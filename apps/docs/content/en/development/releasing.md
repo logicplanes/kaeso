@@ -102,7 +102,7 @@ The **Labels** workflow sets the area labels and `internal` from the files a pul
    git push origin dev:prod
    ```
 
-4. Run the Release workflow on `prod` with the version. Tick **manual** in the workflow's inputs when the release needs steps by hand, so the updater never installs it. A change to the `docker-proxy` service or the `docker` network makes a release manual by itself:
+4. Run the Release workflow on `prod` with the version. Tick **manual** in the workflow's inputs when the release needs steps by hand, so the updater never installs it. A change to the `docker-proxy` or `docker-filter` service, the `docker_filter` volume or the `docker` network makes a release manual by itself. Tick **manual** too when `docker-filter` must allow more than before, since installs keep the filter the installer started:
 
    ```bash
    gh workflow run release.yml --repo logicplanes/kaeso --ref prod \

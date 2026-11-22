@@ -9,7 +9,7 @@ Das Gateway findet Releases und bittet den Updater, eines anzuwenden; der Update
 ```mermaid
 flowchart TD
   accTitle: Wie eine Installation von Releases erfährt und sich aktualisiert
-  accDescr: Das Gateway holt die Liste der Releases von update.kaeso.app, hält seinen Update-Zustand in PostgreSQL und startet ein Update beim Updater mit einem Bearer-Token über das interne Netz updates. Der Updater holt release.json und compose.yaml von github.com, Attestierungen von api.github.com und Images von ghcr.io. Er erreicht den Docker-Socket nur über docker-proxy im internen Netz docker, ebenso der Compose-Runner, den er startet, um Docker Compose mit dem schreibgeschützten Ordner der Installation auszuführen. Der Updater schreibt das Wartungs-Flag, das Caddy liest, um die Update-Seite und die JSON-503 auszuliefern.
+  accDescr: Das Gateway holt die Liste der Releases von update.kaeso.app, hält seinen Update-Zustand in PostgreSQL und startet ein Update beim Updater mit einem Bearer-Token über das interne Netz updates. Der Updater holt release.json und compose.yaml von github.com, Attestierungen von api.github.com und Images von ghcr.io. Er erreicht Docker nur über docker-proxy im internen Netz docker, ebenso der Compose-Runner, den er startet, um Docker Compose mit dem schreibgeschützten Ordner der Installation auszuführen. docker-proxy erreicht den Docker-Socket nur über docker-filter, der prüft, was jeder Aufruf verlangt. Der Updater schreibt das Wartungs-Flag, das Caddy liest, um die Update-Seite und die JSON-503 auszuliefern.
   feed[update.kaeso.app]:::outside
   github[GitHub]:::outside
   subgraph server [Ihr Server]
@@ -19,6 +19,7 @@ flowchart TD
     runner[Compose-Runner]
     folder[(Ordner der Installation)]
     proxy[docker-proxy]
+    filter[docker-filter]
     socket[Docker-Socket]
     flag[(Wartungs-Flag)]
     caddy[Caddy]
@@ -27,7 +28,7 @@ flowchart TD
   gateway --> postgres
   gateway -- startet ein Update --> updater
   github -- Release-Dateien,<br>Attestierungen, Images --> updater
-  updater -- Netz docker --> proxy --> socket
+  updater -- Netz docker --> proxy --> filter --> socket
   updater -- startet --> runner
   folder -- schreibgeschützt --> runner
   runner -- Netz docker --> proxy
@@ -100,7 +101,7 @@ Das Release entsteht nur, wenn `release.json` und jedes Image mit `gh attestatio
 | Feld | Bedeutung |
 | --- | --- |
 | `commit` | Der Commit, auf dem der Release-Workflow lief und den die Attestierungen nennen, nicht der Release-Commit darüber ([Commits und Attestierungen](../releasing.md#commits-und-attestierungen)) |
-| `manual` | Wahr, wenn die Eingabe **manual** des Workflows es sagt oder wenn sich der Dienst `docker-proxy` oder das Netz `docker` von denen des vorigen Releases unterscheiden, so wie das Paket `yaml` beide Dateien liest |
+| `manual` | Wahr, wenn die Eingabe **manual** des Workflows es sagt oder wenn sich der Dienst `docker-proxy` oder `docker-filter`, abgesehen von seinem Image, das Volume `docker_filter` oder das Netz `docker` von denen des vorigen Releases unterscheiden, so wie das Paket `yaml` beide Dateien liest |
 | `updater_protocol` | Das Updater-Protokoll, das das Release braucht. Es ist 2 für jedes Release, seit der Updater die `compose.yaml` einspielt und sich selbst ersetzt |
 | `manual_since` | Das neueste Release bis zu diesem mit `manual: true`, übernommen aus der `release.json` des vorigen Releases |
 | `migrations` | Die neueste PostgreSQL- und ClickHouse-Migration des Releases |
@@ -129,7 +130,7 @@ Beim Start wartet der Updater bis zu zwei Minuten auf Docker. Dann wartet er, bi
 
 Docker Compose kann nicht im Container des Updaters laufen: Den Updater neu anzulegen, würde es beenden. Für ein Release, das die `compose.yaml` ändert, und um sich selbst zu ersetzen, legt der Updater über den Proxy einen Container an, der `kaeso-updater compose <task>` aus dem geprüften Updater-Image des Releases ausführt (`runner.rs`). Das Image enthält ein festgelegtes, statisches Docker-Compose-Programm.
 
-- Er läuft als `0:0` ohne jede Capability außer `DAC_READ_SEARCH`, damit er `.env` und `compose.override.yaml` des installierenden Benutzers liest, mit `no-new-privileges`, schreibgeschütztem Root-Dateisystem, 256 MiB und 128 Prozessen.
+- Er läuft als `0:0` ohne jede Capability außer `DAC_OVERRIDE`, damit er `.env` und `compose.override.yaml` des installierenden Benutzers liest, mit `no-new-privileges`, schreibgeschütztem Root-Dateisystem, 256 MiB und 128 Prozessen.
 - Er bindet `KAESO_DIR` schreibgeschützt unter demselben Pfad ein und arbeitet dort, damit relative Pfade in der `compose.yaml` die Host-Pfade ergeben, die der Proxy prüft. Wie `docker compose` in diesem Ordner liest er die `.env`, aber keine Variable, die nur Ihre Shell exportiert. Der Updater startet keinen, wenn `KAESO_DIR` nicht gesetzt ist oder nicht der Ordner ist, aus dem seine eigene `compose.yaml` kommt (`install_unknown`).
 - Er tritt nur dem Netz `docker` bei, mit dem Alias `updater-runner`, den `-allowfrom` des Proxys nennt, und erreicht Docker unter `tcp://docker-proxy:2375`. Er legt keine API-Version fest, damit Compose sich auf dieselbe einigt wie ein von Hand ausgeführtes `docker compose`, und die Image-Labels, die es schreibt, übereinstimmen.
 - `guard.rs` lehnt alle anderen Einstellungen für ihn ab, und ein Label nennt sein Update.
@@ -138,7 +139,7 @@ Der Updater fragt den Runner ab, bis er endet, behält die letzten Zeilen seines
 
 | Aufgabe | Führt aus | Dienste |
 | --- | --- | --- |
-| `pull` | `pull --quiet --policy missing` | Jeder Dienst außer `updater`, `updater-init` und `docker-proxy`; ein Image, das nicht per Digest festgelegt ist, lehnt es ab, da der Proxy Compose es nicht inspizieren ließe, und ebenso eine Gateway-Einstellung, die das neue Gateway beim Start ablehnen würde (`gateway_settings.rs`), gelesen aus der aufgelösten Umgebung und der Datei, die `KAESO_CONFIG` nennt, weil ein migrierendes Release nicht zurücksetzen kann, sobald sein Gateway gestartet ist. `up` prüft die Einstellungen nicht, damit ein Zurücksetzen das vorherige Release startet |
+| `pull` | `pull --quiet --policy missing` | Jeder Dienst außer `updater`, `updater-init`, `docker-proxy` und `docker-filter`; ein Image, das nicht per Digest festgelegt ist, lehnt es ab, da der Proxy Compose es nicht inspizieren ließe, und ebenso eine Gateway-Einstellung, die das neue Gateway beim Start ablehnen würde (`gateway_settings.rs`), gelesen aus der aufgelösten Umgebung und der Datei, die `KAESO_CONFIG` nennt, weil ein migrierendes Release nicht zurücksetzen kann, sobald sein Gateway gestartet ist. `up` prüft die Einstellungen nicht, damit ein Zurücksetzen das vorherige Release startet |
 | `stop` | `stop gateway console` | Jedes Gateway-Replikat und die Konsole |
 | `up` | `up --detach --wait --wait-timeout 600` | Dieselben wie bei `pull` |
 | `replace` | `up --detach --no-deps --wait` | Jeder Dienst mit einem Image von Kaeso außer Gateway und Konsole, etwa der Updater und Caddy |
@@ -155,9 +156,19 @@ Der Updater erreicht Docker nur unter `http://docker-proxy:2375/`, dessen Allow-
 
 Außerdem erlaubt der Proxy Bind-Mounts nur aus `KAESO_DIR`, dem Ordner der Installation, den die `.env` nennt, und lehnt `VolumesFrom` ab. Ohne `KAESO_DIR` startet er nicht, weil ein leerer Wert jeden Bind-Mount erlauben würde.
 
-Der Proxy prüft den Pfad, aber nicht die Query, und kann `images/create` deshalb nicht auf die Images von Kaeso beschränken. Auch den übrigen Body von `containers/create` kann er nicht lesen, etwa Rechte, Capabilities, Geräte oder Namespaces des Hosts. Außerdem darf ein Runner Dateien in jeden Container kopieren. Die Inspektion eines Containers zeigt seine Umgebung, sodass der Updater die Passwörter jedes Containers lesen kann. Deshalb kommt der Updater Root-Rechten auf dem Host gleich und muss ausdrücklich aktiviert werden. Ein Release, das die `compose.yaml` ändert, kann die Installation innerhalb dieser Grenzen beliebig konfigurieren, sodass das Einspielen der Signatur des Releases vertraut.
+Der Proxy erreicht Docker nur über `docker-filter`, der das Updater-Image als `kaeso-updater docker-filter` ausführt (`docker_filter.rs`). Nur er bindet den Docker-Socket ein, hat kein Netz und stellt dem Proxy einen Socket im Volume `docker_filter` bereit. Er liest, was der Proxy nicht lesen kann, Body und Query jedes Aufrufs, und wendet die Grenzen aus `guard.rs` an, gleich, wer den Aufruf schickt:
 
-`docker-proxy` lässt sich nicht über sich selbst neu anlegen, deshalb kennzeichnet `scripts/release-manifest.mjs` ein Release als manuell, wenn sich der Dienst des Proxys oder sein Netz ändert.
+- Ein neuer Container muss sein Image per Digest nennen, und ein Image aus `ghcr.io/logicplanes` muss eines der drei von Kaeso sein. Er darf weder privilegiert sein noch eine Capability über Dockers Standardsatz hinaus hinzufügen, Geräte einbinden oder den PID-, IPC-, UTS- oder Netz-Namespace des Hosts oder eines anderen Containers teilen.
+- Er darf `SecurityOpt`, `MaskedPaths` und `ReadonlyPaths` nicht lockern, keine Volumes eines anderen Containers übernehmen und weder Runtime noch Volume-Treiber oder Cgroup-Parent wählen. Ein Feld, das Docker außerhalb von `HostConfig` liest oder das der Filter nicht kennt, muss leer sein.
+- Bind-Mounts müssen aus `KAESO_DIR` kommen, und nur dessen `compose.yaml` darf beschreibbar sein. Ein Volume-Mount bekommt keine Treiberoptionen.
+- Ein Container, der als `updater-runner` beitritt, per Name oder Alias, muss die Prüfungen des Compose-Runners bestehen.
+- Ein Pull muss sein Image per Digest nennen. `networks/create` nimmt nur den Bridge-Treiber, `volumes/create` nur den lokalen Treiber ohne Optionen.
+- `PUT archive` kopiert nur in einen Container, der nicht läuft, und ein Start wartet, bis die Kopie fertig ist.
+- Jeden anderen Aufruf lehnt er ab, ebenso einen Body, den Docker anders lesen könnte: einen Feldnamen in anderer Schreibweise, doppelt oder außerhalb von ASCII.
+
+Ein abgelehnter Aufruf bekommt ein `403` im Fehlerformat von Docker, und der Filter protokolliert ihn. Die Inspektion eines Containers zeigt weiterhin seine Umgebung, sodass der Updater die Passwörter jedes Containers lesen kann. Deshalb muss der Updater weiterhin ausdrücklich aktiviert werden. Ein Release, das die `compose.yaml` ändert, kann die Installation innerhalb der Grenzen des Filters beliebig konfigurieren, sodass das Einspielen der Signatur des Releases vertraut.
+
+`docker-proxy` und `docker-filter` lassen sich nicht über den Proxy neu anlegen, deshalb kennzeichnet `scripts/release-manifest.mjs` ein Release als manuell, wenn sich einer der beiden Dienste, das Volume `docker_filter` oder das Netz `docker` ändert. Ein neuer Tag des Updater-Images allein zählt nicht, sodass `docker-filter` die Version behält, die der Installer zuletzt gestartet hat.
 
 `guard.rs` prüft jeden Body, bevor er hinausgeht. Ein neuer Container muss seinen Namen und jedes `HostConfig`-Feld, das einen Container erweitern kann, vom ersetzten übernehmen. Diese Felder umfassen:
 
@@ -169,7 +180,7 @@ Der Proxy prüft den Pfad, aber nicht die Query, und kann `images/create` deshal
 - Die Limits (`Memory`, `PidsLimit`, `Ulimits`)
 - `Init` und `LogConfig`
 
-Ein Pull muss ein Kaeso-Image per Digest nennen, und ein Compose-Runner muss genau die Einstellungen oben bekommen. Diese Prüfungen fangen einen Fehler im Updater ab, nicht jemanden, der ihn kontrolliert.
+Ein Pull muss ein Kaeso-Image per Digest nennen, und ein Compose-Runner muss genau die Einstellungen oben bekommen. Diese Prüfungen fangen einen Fehler im Updater ab; `docker-filter` hält die Grenzen oben auch gegen jemanden, der ihn kontrolliert.
 
 ### Was der Updater prüft
 
@@ -201,8 +212,9 @@ Caddy liest das Wartungs-Flag aus dem Volume `maintenance`. Solange es existiert
 | `crates/kaeso-server/tests/server/updates.rs` | Das Gateway gegen ein Mock-GitHub und einen Mock-Updater: bedingte Anfragen, Backoff und seine Obergrenze von einer Stunde, Manifeste, Rechte, das Audit-Log, die Sperre für ein Update und jedes Ende |
 | `crates/kaeso-updater/tests/verify.rs` | Die echten Attestierungen von Kaeso 0.1.0 bestehen; ein anderes Image, ein anderer Commit, Workflow, eine andere Signatur oder ein anderer Logeintrag nicht |
 | `crates/kaeso-updater/src/guard.rs` | Container, die in einem erweiternden `HostConfig`-Feld vom ersetzten abweichen, andere Namen und andere Images werden abgelehnt, ebenso ein Compose-Runner mit weiteren Einstellungen |
+| `crates/kaeso-updater/tests/docker_filter.rs` | Der Filter gegen eine nachgebildete Docker-API: Jeder Aufruf eines Updates kommt unverändert durch, jeder weitere Container, Pull, jedes Netz, Volume und jede Kopie wird abgelehnt, bevor Docker ihn sieht, und Logs kommen als Strom durch |
 | `crates/kaeso-updater/src/compose_cli.rs` | Der Docker-Compose-Befehl jeder Aufgabe gegen ein nachgebildetes Programm und abgelehnte Images ohne Digest |
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | Der Updater gegen eine nachgebildete Docker-API mit nachgebildeten Compose-Runnern: ein vollständiges Update, eine eingespielte `compose.yaml`, jede Ablehnung, Rollbacks, Runner, die nie enden, Neustarts bei jedem Schritt, das Selbstersetzen, die Zustandsdatei und die API |
-| `scripts/release-manifest.test.mjs` | Das Manifest, die festgelegte `compose.yaml`, ein geänderter `docker-proxy`, `manual_since`, die neuesten Migrationen und der Commit |
-| `e2e/install` | Die Installation mit dem Profil des Updaters, der Proxy und seine Allow-List, ein Compose-Runner, der darüber eine geänderte `compose.yaml` einspielt und Gateway-Einstellungen ablehnt, die das Release ablehnt, ein abgelehnter Bind-Mount außerhalb der Installation und die Antworten von Caddy in jedem Format, solange Kaeso nicht erreichbar ist |
+| `scripts/release-manifest.test.mjs` | Das Manifest, die festgelegte `compose.yaml`, ein geänderter `docker-proxy` oder `docker-filter`, `manual_since`, die neuesten Migrationen und der Commit |
+| `e2e/install` | Die Installation mit dem Profil des Updaters, der Proxy und seine Allow-List, ein Compose-Runner, der darüber eine geänderte `compose.yaml` einspielt und Gateway-Einstellungen ablehnt, die das Release ablehnt, ein abgelehnter Bind-Mount außerhalb der Installation, ein Container, der mehr verlangt als die Dienste von Kaeso und den `docker-filter` ablehnt, und die Antworten von Caddy in jedem Format, solange Kaeso nicht erreichbar ist |
 | `apps/console` | Die Seite Updates in jedem Zustand und die Update-Seite in drei Sprachen |

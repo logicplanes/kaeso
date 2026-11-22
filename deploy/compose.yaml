@@ -13,7 +13,7 @@ services:
     user: "0:0"
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_READ_SEARCH]
+    cap_add: [CHOWN, DAC_OVERRIDE]
     network_mode: none
     mem_limit: 64m
     pids_limit: 32
@@ -150,7 +150,7 @@ services:
     user: "0:0"
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     network_mode: none
     mem_limit: 64m
     pids_limit: 32
@@ -213,11 +213,41 @@ services:
       - -allowDELETE=/v1\.(4[4-9]|[5-9][0-9])/containers/[0-9a-f]{64}
       # Not a path on purpose: socket-proxy refuses to start on it, while an empty value would allow every bind mount.
       - -allowbindmountfrom=${KAESO_DIR:-set KAESO_DIR in .env}
+      - -socketpath=/run/docker-filter/docker.sock
     volumes:
-      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - docker_filter:/run/docker-filter:ro
     networks: [docker]
     healthcheck:
       test: ["CMD", "./healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      docker-filter:
+        condition: service_healthy
+
+  # Holds the Docker socket and checks the bodies docker-proxy passes on: what a new container,
+  # pull, network, volume or copy may ask for.
+  docker-filter:
+    image: ghcr.io/logicplanes/kaeso-updater:0.7.0
+    profiles: [updater]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    user: "0:0"
+    network_mode: none
+    mem_limit: ${DOCKER_FILTER_MEMORY:-64m}
+    pids_limit: ${DOCKER_FILTER_PIDS:-64}
+    logging: *logging
+    command: ["docker-filter"]
+    environment:
+      KAESO_DIR: ${KAESO_DIR:-}
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - docker_filter:/run/docker-filter
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/kaeso-updater", "docker-filter", "healthcheck"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -643,3 +673,4 @@ volumes:
   valkey:
   maintenance:
   updater:
+  docker_filter:

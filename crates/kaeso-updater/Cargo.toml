@@ -13,6 +13,10 @@ publish.workspace = true
 kaeso-update.workspace = true
 kaeso-crypto.workspace = true
 axum.workspace = true
+hyper = { workspace = true, features = ["client"] }
+hyper-util.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
 serde.workspace = true

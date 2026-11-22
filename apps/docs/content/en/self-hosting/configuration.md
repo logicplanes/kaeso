@@ -31,7 +31,7 @@ Apply a change with `docker compose up -d --wait`. A gateway setting written onl
 | `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS`, `KAESO_SMTP_USER`, `KAESO_SMTP_PASSWORD`, `KAESO_SMTP_FROM` | `KAESO_SMTP_HOST`, unless emails are only logged | How the gateway sends email ([email](#email)). |
 | `KAESO_MAIL_TRANSPORT` | no | `log` to only log emails instead of sending them. |
 | `KAESO_UPDATER_TOKEN`, `COMPOSE_PROFILES` | no | The token the gateway and the updater share, and `updater` to start the updater ([the updater](upgrades.md#the-updater)). |
-| `KAESO_DIR` | with the updater | The install's folder, the only folder the updater's Docker proxy allows bind mounts from. |
+| `KAESO_DIR` | with the updater | The install's folder, the only folder the updater's Docker proxy and filter allow bind mounts from. |
 | `DOCKER_SOCKET` | no | The path of Docker's socket for the updater, when it isn't `/var/run/docker.sock`. |
 | `KAESO_SEARCH_ENGINES` | no | `true` to let search engines and AI crawlers index the sign-in page; `false`, the default, keeps the whole install out of them. Compose passes it to the gateway and the console ([search engines](#search-engines)). |
 | `KAESO_TRUSTED_PROXIES` | no | The networks of proxies whose `X-Forwarded-For` the gateway believes, `127.0.0.0/8,::1/128` and `EDGE_SUBNET` by default. Set it to your own proxy's address ([your own reverse proxy](domains-and-tls.md#use-your-own-reverse-proxy)). |
@@ -55,6 +55,7 @@ Every service in `compose.yaml` has a memory limit and a process limit. The defa
 | `valkey` | `VALKEY_MEMORY`, `1g` | `VALKEY_PIDS`, `128` |
 | `updater` | `UPDATER_MEMORY`, `256m` | `UPDATER_PIDS`, `128` |
 | `docker-proxy` | `DOCKER_PROXY_MEMORY`, `128m` | `DOCKER_PROXY_PIDS`, `64` |
+| `docker-filter` | `DOCKER_FILTER_MEMORY`, `64m` | `DOCKER_FILTER_PIDS`, `64` |
 
 Memory takes Docker's units, such as `768m` or `3g`. Docker stops and restarts a service that reaches its memory limit. ClickHouse sizes its own memory use to the limit. PostgreSQL gives a quarter of its limit to shared buffers and plans with three quarters as cache.
 

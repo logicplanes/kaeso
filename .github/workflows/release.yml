@@ -978,7 +978,7 @@ jobs:
             --compose deploy/compose.yaml --compose-out "$RUNNER_TEMP/compose/compose.yaml" \
             --migrations crates/kaeso-store/migrations --manual "$MANUAL" "${since[@]}" > "$out/release.json"
           if [[ "$(jq -r .manual "$out/release.json")" == true ]]; then
-            echo "Installs update to $VERSION by hand: it was marked so, or it changes docker-proxy or its network." >> "$GITHUB_STEP_SUMMARY"
+            echo "Installs update to $VERSION by hand: it was marked so, or it changes docker-proxy, docker-filter or their network." >> "$GITHUB_STEP_SUMMARY"
           fi
           cat "$out/release.json"
           grep -E 'image: ghcr\.io/logicplanes/kaeso-' "$RUNNER_TEMP/compose/compose.yaml"

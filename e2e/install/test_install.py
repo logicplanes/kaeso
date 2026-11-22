@@ -348,7 +348,7 @@ def test_the_updater_writes_its_files_without_root(install):
 def as_runner(install: Install, *args: str) -> subprocess.CompletedProcess:
     work = str(install.work)
     return subprocess.run(
-        ["docker", "run", "--rm", "--user", "0:0", "--cap-drop", "ALL", "--cap-add", "DAC_READ_SEARCH",
+        ["docker", "run", "--rm", "--user", "0:0", "--cap-drop", "ALL", "--cap-add", "DAC_OVERRIDE",
          "--security-opt", "no-new-privileges:true", "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
          "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner", "-v", f"{work}:{work}:ro", "-w", work,
          "-e", "DOCKER_HOST=tcp://docker-proxy:2375", "-e", f"COMPOSE_PROJECT_NAME={PROJECT}", "-e", "HOME=/tmp",
@@ -455,6 +455,21 @@ def test_docker_proxy_refuses_the_runner_a_bind_mount_outside_the_install_folder
         text=True,
     )
     assert version.returncode == 0, "the runner's alias reaches the proxy, unlike any other container"
+
+
+def test_the_docker_filter_refuses_the_runner_a_container_wider_than_kaeso_s_services(install):
+    image = install.env["KAESO_TEST_UPDATER_IMAGE"]
+    for host in ({"Privileged": True}, {"CapAdd": ["SYS_ADMIN"]}, {"PidMode": "host"}, {"Devices": [{"PathOnHost": "/dev/mem", "PathInContainer": "/dev/mem"}]}):
+        body = json.dumps({"Image": image, "HostConfig": host})
+        refused = subprocess.run(
+            ["docker", "run", "--rm", "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner",
+             "--entrypoint", "wget", install.console, "-S", "-qO-", "-T", "5", "--header", "Content-Type: application/json",
+             "--post-data", body, "http://docker-proxy:2375/v1.44/containers/create"],
+            capture_output=True,
+            text=True,
+        )
+        assert "403 Forbidden" in refused.stderr, (host, refused.stderr)
+    assert install.health.get("docker-filter") == "healthy"
 
 
 def test_the_init_services_run_again_over_directories_only_their_services_can_read(install):

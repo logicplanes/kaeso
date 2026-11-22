@@ -31,7 +31,7 @@ services:
 | `KAESO_SMTP_HOST`、`KAESO_SMTP_PORT`、`KAESO_SMTP_TLS`、`KAESO_SMTP_USER`、`KAESO_SMTP_PASSWORD`、`KAESO_SMTP_FROM` | 除非只记录邮件，否则需要 `KAESO_SMTP_HOST` | 网关发送邮件的方式（[电子邮件](#电子邮件)）。 |
 | `KAESO_MAIL_TRANSPORT` | 否 | 设为 `log` 时只记录邮件，不发送。 |
 | `KAESO_UPDATER_TOKEN`、`COMPOSE_PROFILES` | 否 | 网关和更新器共享的令牌，以及用于启动更新器的 `updater`（[更新器](upgrades.md#更新器)）。 |
-| `KAESO_DIR` | 使用更新器时 | 实例文件夹，也是更新器的 Docker 代理唯一允许绑定挂载的来源。 |
+| `KAESO_DIR` | 使用更新器时 | 实例文件夹，也是更新器的 Docker 代理和过滤器唯一允许绑定挂载的来源。 |
 | `DOCKER_SOCKET` | 否 | Docker 套接字不在 `/var/run/docker.sock` 时，供更新器使用的路径。 |
 | `KAESO_SEARCH_ENGINES` | 否 | 设为 `true` 时，搜索引擎和 AI 爬虫可以将登录页面编入索引；默认的 `false` 让整个实例不被它们收录。Compose 会把它传给网关和控制台（[搜索引擎](#搜索引擎)）。 |
 | `KAESO_TRUSTED_PROXIES` | 否 | 网关信任其 `X-Forwarded-For` 的代理网段，默认为 `127.0.0.0/8,::1/128` 和 `EDGE_SUBNET`。请设为您自己代理的地址（[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)）。 |
@@ -55,6 +55,7 @@ services:
 | `valkey` | `VALKEY_MEMORY`，`1g` | `VALKEY_PIDS`，`128` |
 | `updater` | `UPDATER_MEMORY`，`256m` | `UPDATER_PIDS`，`128` |
 | `docker-proxy` | `DOCKER_PROXY_MEMORY`，`128m` | `DOCKER_PROXY_PIDS`，`64` |
+| `docker-filter` | `DOCKER_FILTER_MEMORY`，`64m` | `DOCKER_FILTER_PIDS`，`64` |
 
 内存使用 Docker 的单位，例如 `768m` 或 `3g`。Docker 会停止并重新启动达到内存上限的服务。ClickHouse 会按上限自行调整内存用量。PostgreSQL 把上限的四分之一用作共享缓冲区，并按四分之三的缓存规划查询。
 

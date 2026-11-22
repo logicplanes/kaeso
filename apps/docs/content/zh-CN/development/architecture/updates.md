@@ -9,7 +9,7 @@ order: 5
 ```mermaid
 flowchart TD
   accTitle: 实例如何得知新版本并完成更新
-  accDescr: 网关从 update.kaeso.app 获取版本列表，把更新状态保存在 PostgreSQL 中，并通过内部网络 updates 用 bearer 令牌让更新器开始更新。更新器从 github.com 获取 release.json 和 compose.yaml，从 api.github.com 获取证明，从 ghcr.io 获取镜像。它只通过内部网络 docker 上的 docker-proxy 访问 Docker 套接字；它启动的 compose 运行器也是如此，运行器以只读方式读取实例文件夹并运行 Docker Compose。更新器写入维护标志，Caddy 读取该标志来提供更新页面和 JSON 503。
+  accDescr: 网关从 update.kaeso.app 获取版本列表，把更新状态保存在 PostgreSQL 中，并通过内部网络 updates 用 bearer 令牌让更新器开始更新。更新器从 github.com 获取 release.json 和 compose.yaml，从 api.github.com 获取证明，从 ghcr.io 获取镜像。它只通过内部网络 docker 上的 docker-proxy 访问 Docker；它启动的 compose 运行器也是如此，运行器以只读方式读取实例文件夹并运行 Docker Compose。docker-proxy 只通过 docker-filter 访问 Docker 套接字，docker-filter 检查每个调用要求的内容。更新器写入维护标志，Caddy 读取该标志来提供更新页面和 JSON 503 应答。
   feed[update.kaeso.app]:::outside
   github[GitHub]:::outside
   subgraph server [您的服务器]
@@ -19,6 +19,7 @@ flowchart TD
     runner[Compose 运行器]
     folder[(实例文件夹)]
     proxy[docker-proxy]
+    filter[docker-filter]
     socket[Docker 套接字]
     flag[(维护标志)]
     caddy[Caddy]
@@ -27,7 +28,7 @@ flowchart TD
   gateway --> postgres
   gateway -- 开始更新 --> updater
   github -- 版本文件、<br>证明和镜像 --> updater
-  updater -- 网络 docker --> proxy --> socket
+  updater -- 网络 docker --> proxy --> filter --> socket
   updater -- 启动 --> runner
   folder -- 只读 --> runner
   runner -- 网络 docker --> proxy
@@ -100,7 +101,7 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 | 字段 | 含义 |
 | --- | --- |
 | `commit` | Release 工作流运行所在的提交，也是证明中指明的提交，而不是其上的版本提交（[提交与证明](../releasing.md#提交与证明)） |
-| `manual` | 工作流的 **manual** 输入为真，或者按 `yaml` 包解析两个文件后，`docker-proxy` 服务或 `docker` 网络与上一个版本不同时为真 |
+| `manual` | 工作流的 **manual** 输入为真，或者按 `yaml` 包解析两个文件后，`docker-proxy` 或 `docker-filter` 服务（镜像除外）、`docker_filter` 卷或 `docker` 网络与上一个版本不同时为真 |
 | `updater_protocol` | 该版本需要的更新器协议。自更新器能应用 `compose.yaml` 并替换自身起，每个版本都为 2 |
 | `manual_since` | 截至本版本最新的 `manual: true` 版本，从上一个版本的 `release.json` 继承 |
 | `migrations` | 该版本最新的 PostgreSQL 和 ClickHouse 迁移 |
@@ -129,7 +130,7 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 Docker Compose 不能在更新器自己的容器中运行：重建更新器会终止它。对于修改了 `compose.yaml` 的版本，以及替换自身时，更新器通过代理创建一个容器，用该版本已验证的更新器镜像运行 `kaeso-updater compose <task>`（`runner.rs`）。该镜像带有一个固定版本的静态 Docker Compose 程序。
 
-- 它以 `0:0` 运行，除 `DAC_READ_SEARCH` 外放弃所有 capability，以便读取安装用户的 `.env` 和 `compose.override.yaml`；它带有 `no-new-privileges`、只读根文件系统、256 MiB 内存和 128 个进程的限制。
+- 它以 `0:0` 运行，除 `DAC_OVERRIDE` 外放弃所有 capability，以便读取安装用户的 `.env` 和 `compose.override.yaml`；它带有 `no-new-privileges`、只读根文件系统、256 MiB 内存和 128 个进程的限制。
 - 它以只读方式把 `KAESO_DIR` 挂载到相同路径并在那里工作，这样 `compose.yaml` 中的相对路径会解析为代理检查的宿主机路径。它像在该文件夹中运行的 `docker compose` 一样读取 `.env`，但读不到只在您的 shell 中导出的变量。如果没有设置 `KAESO_DIR`，或者它不是更新器自己的 `compose.yaml` 所在的文件夹，更新器就不会启动运行器（`install_unknown`）。
 - 它只加入 `docker` 网络，使用代理的 `-allowfrom` 中列出的别名 `updater-runner`，并通过 `tcp://docker-proxy:2375` 访问 Docker。它不指定 API 版本，因此 Compose 会协商出与手动运行 `docker compose` 时相同的版本，写入的镜像标签也会一致。
 - `guard.rs` 拒绝为它设置任何其他参数，并用一个标签指明它所属的更新。
@@ -138,7 +139,7 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 
 | 任务 | 运行 | 服务 |
 | --- | --- | --- |
-| `pull` | `pull --quiet --policy missing` | 除 `updater`、`updater-init` 和 `docker-proxy` 外的每个服务；它会拒绝未按摘要固定的镜像，因为代理不允许 Compose 查看这类镜像；它也会拒绝新网关在启动时会拒绝的网关设置（`gateway_settings.rs`），这些设置读自解析后的环境变量和 `KAESO_CONFIG` 指向的文件，因为会迁移数据库的版本一旦启动其网关就无法回退。`up` 不检查这些设置，因此回退时能启动之前的版本 |
+| `pull` | `pull --quiet --policy missing` | 除 `updater`、`updater-init`、`docker-proxy` 和 `docker-filter` 外的每个服务；它会拒绝未按摘要固定的镜像，因为代理不允许 Compose 查看这类镜像；它也会拒绝新网关在启动时会拒绝的网关设置（`gateway_settings.rs`），这些设置读自解析后的环境变量和 `KAESO_CONFIG` 指向的文件，因为会迁移数据库的版本一旦启动其网关就无法回退。`up` 不检查这些设置，因此回退时能启动之前的版本 |
 | `stop` | `stop gateway console` | 每个网关副本和控制台 |
 | `up` | `up --detach --wait --wait-timeout 600` | 与 `pull` 相同 |
 | `replace` | `up --detach --no-deps --wait` | 除网关和控制台外每个使用 Kaeso 镜像的服务，例如更新器和 Caddy |
@@ -155,9 +156,19 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 
 代理还只允许来自 `KAESO_DIR`（即 `.env` 中写明的实例文件夹）的绑定挂载，并拒绝 `VolumesFrom`。未设置 `KAESO_DIR` 时代理不会启动，因为空值会允许所有绑定挂载。
 
-代理只匹配路径而不匹配查询参数，因此无法把 `images/create` 限制为 Kaeso 的镜像。它也无法读取 `containers/create` 请求体的其余部分，例如特权、capabilities、设备或宿主机命名空间。运行器还可以把文件复制进任何容器。查看容器会显示其环境变量，因此更新器可以读取任何容器的密码。因此更新器相当于宿主机的 root 权限，需要主动开启。修改 `compose.yaml` 的版本可以在这些限制内随意配置实例，所以应用文件时信任的是该版本的签名。
+代理只通过 `docker-filter` 访问 Docker，它以 `kaeso-updater docker-filter` 运行更新器镜像（`docker_filter.rs`）。只有它挂载 Docker 套接字，它没有网络，并在 `docker_filter` 卷中为代理提供一个套接字。它读取代理读不到的内容，即每个调用的请求体和查询参数，并应用 `guard.rs` 中的限制，无论调用来自谁：
 
-`docker-proxy` 无法通过它自己重建，因此当代理的服务或其网络发生变化时，`scripts/release-manifest.mjs` 会把该版本标记为需要手动操作。
+- 新容器必须按摘要指定镜像，`ghcr.io/logicplanes` 下的镜像必须是 Kaeso 的三个镜像之一。它不能是特权容器，不能添加 Docker 默认集合之外的 capability，不能映射设备，也不能共享宿主机或其他容器的 PID、IPC、UTS 或网络命名空间。
+- 它不能放宽 `SecurityOpt`、`MaskedPaths` 或 `ReadonlyPaths`，不能沿用其他容器的卷，也不能选择运行时、卷驱动或 cgroup 父级。Docker 在 `HostConfig` 之外读取的字段以及过滤器不认识的字段都必须为空。
+- 绑定挂载必须来自 `KAESO_DIR`，且只有其中的 `compose.yaml` 可以写。卷挂载不能带驱动选项。
+- 以 `updater-runner` 名称或别名加入的容器必须通过 compose 运行器自身的检查。
+- 拉取必须按摘要指定镜像。`networks/create` 只接受 bridge 驱动，`volumes/create` 只接受不带选项的 local 驱动。
+- `PUT archive` 只复制进未运行的容器，启动容器会等到复制完成。
+- 其他调用一律拒绝；Docker 可能以不同方式读取的请求体也会被拒绝：大小写不同、重复出现或包含 ASCII 以外字符的字段名。
+
+被拒绝的调用会收到 Docker 错误格式的 `403`，过滤器会记录日志。查看容器仍会显示其环境变量，因此更新器可以读取任何容器的密码。因此更新器仍需主动开启。修改 `compose.yaml` 的版本可以在过滤器的限制内随意配置实例，所以应用文件时信任的是该版本的签名。
+
+`docker-proxy` 和 `docker-filter` 都无法通过代理重建，因此当这两个服务之一、`docker_filter` 卷或 `docker` 网络发生变化时，`scripts/release-manifest.mjs` 会把该版本标记为需要手动操作。仅更新器镜像的新标签不算变化，因此 `docker-filter` 保持安装程序最后启动的版本。
 
 `guard.rs` 会在每个请求体发出前检查它。新容器必须沿用被替换容器的名称，以及每个可能放宽容器权限的 `HostConfig` 字段。这些字段涵盖：
 
@@ -169,7 +180,7 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 - 资源限制（`Memory`、`PidsLimit`、`Ulimits`）
 - `Init` 和 `LogConfig`
 
-拉取必须按摘要指定 Kaeso 的镜像，compose 运行器必须恰好使用上述设置。这些检查用于拦截更新器自身的错误，而不是拦截控制了更新器的人。
+拉取必须按摘要指定 Kaeso 的镜像，compose 运行器必须恰好使用上述设置。这些检查用于拦截更新器自身的错误；即使有人控制了更新器，`docker-filter` 也会坚持上述限制。
 
 ### 更新器检查的内容
 
@@ -201,8 +212,9 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-server/tests/server/updates.rs` | 网关对接模拟的 GitHub 和更新器：条件请求、退避及其一小时上限、清单、权限、审计日志、单一更新锁以及每种结束方式 |
 | `crates/kaeso-updater/tests/verify.rs` | Kaeso 0.1.0 的真实证明能通过验证；换成其他镜像、提交、工作流、签名或日志条目则不能 |
 | `crates/kaeso-updater/src/guard.rs` | 在会放宽权限的 `HostConfig` 字段上与被替换容器不同的容器、其他名称和其他镜像都会被拒绝，设置更宽的 compose 运行器也会被拒绝 |
+| `crates/kaeso-updater/tests/docker_filter.rs` | 针对模拟 Docker API 的过滤器：更新发出的每个调用都原样通过，每个更宽的容器、拉取、网络、卷和复制都在 Docker 看到之前被拒绝，日志以流的方式传递 |
 | `crates/kaeso-updater/src/compose_cli.rs` | 每个任务对接模拟程序时的 Docker Compose 命令，以及被拒绝的未固定摘要的镜像 |
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
-| `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy`、`manual_since`、最新的迁移和提交 |
-| `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
+| `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
+| `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
 | `apps/console` | 各种状态下的更新页面，以及三种语言的更新中页面 |

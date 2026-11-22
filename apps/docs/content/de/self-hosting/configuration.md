@@ -31,7 +31,7 @@ services:
 | `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS`, `KAESO_SMTP_USER`, `KAESO_SMTP_PASSWORD`, `KAESO_SMTP_FROM` | `KAESO_SMTP_HOST`, sofern E-Mails nicht nur protokolliert werden | Wie das Gateway E-Mails sendet ([E-Mail](#e-mail)). |
 | `KAESO_MAIL_TRANSPORT` | nein | `log`, um E-Mails nur zu protokollieren statt sie zu senden. |
 | `KAESO_UPDATER_TOKEN`, `COMPOSE_PROFILES` | nein | Das Token, das Gateway und Updater teilen, und `updater`, um den Updater zu starten ([Der Updater](upgrades.md#der-updater)). |
-| `KAESO_DIR` | mit dem Updater | Der Ordner der Installation, der einzige, aus dem der Docker-Proxy des Updaters Bind-Mounts erlaubt. |
+| `KAESO_DIR` | mit dem Updater | Der Ordner der Installation, der einzige, aus dem Docker-Proxy und -Filter des Updaters Bind-Mounts erlauben. |
 | `DOCKER_SOCKET` | nein | Der Pfad des Docker-Sockets für den Updater, wenn er nicht `/var/run/docker.sock` ist. |
 | `KAESO_SEARCH_ENGINES` | nein | `true`, damit Suchmaschinen und KI-Crawler die Anmeldeseite indexieren dürfen; `false`, der Standard, hält die ganze Installation von ihnen fern. Compose gibt sie an das Gateway und die Konsole weiter ([Suchmaschinen](#suchmaschinen)). |
 | `KAESO_TRUSTED_PROXIES` | nein | Die Netze von Proxys, deren `X-Forwarded-For` das Gateway vertraut, standardmäßig `127.0.0.0/8,::1/128` und `EDGE_SUBNET`. Setzen Sie es auf die Adresse Ihres eigenen Proxys ([eigener Reverse Proxy](domains-and-tls.md#eigenen-reverse-proxy-verwenden)). |
@@ -55,6 +55,7 @@ Jeder Dienst in `compose.yaml` hat eine Speicher- und eine Prozessgrenze. Die St
 | `valkey` | `VALKEY_MEMORY`, `1g` | `VALKEY_PIDS`, `128` |
 | `updater` | `UPDATER_MEMORY`, `256m` | `UPDATER_PIDS`, `128` |
 | `docker-proxy` | `DOCKER_PROXY_MEMORY`, `128m` | `DOCKER_PROXY_PIDS`, `64` |
+| `docker-filter` | `DOCKER_FILTER_MEMORY`, `64m` | `DOCKER_FILTER_PIDS`, `64` |
 
 Speicher nimmt die Einheiten von Docker, etwa `768m` oder `3g`. Docker beendet einen Dienst, der seine Speichergrenze erreicht, und startet ihn neu. ClickHouse richtet seinen Speicherverbrauch selbst an der Grenze aus. PostgreSQL gibt ein Viertel seiner Grenze den Shared Buffers und plant mit drei Vierteln als Cache.
 

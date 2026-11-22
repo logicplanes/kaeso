@@ -148,15 +148,31 @@ def test_the_docker_proxy_refuses_to_start_without_the_install_folder(services, 
     assert "set KAESO_DIR in .env" in started.stderr + started.stdout
 
 
+def test_the_docker_proxy_reaches_docker_only_through_the_filter_that_checks_request_bodies(services):
+    holders = [name for name, s in services.items() if any(v["target"] == "/var/run/docker.sock" for v in s.get("volumes", []))]
+    assert holders == ["docker-filter"]
+    proxy, checked = services["docker-proxy"], services["docker-filter"]
+    assert "-socketpath=/run/docker-filter/docker.sock" in proxy["command"]
+    assert [(v["source"], v["target"], v.get("read_only", False)) for v in proxy["volumes"]] == [("docker_filter", "/run/docker-filter", True)]
+    assert proxy["depends_on"]["docker-filter"]["condition"] == "service_healthy"
+    assert checked["image"] == services["updater"]["image"]
+    assert checked["command"] == ["docker-filter"]
+    assert checked["network_mode"] == "none"
+    assert checked["environment"]["KAESO_DIR"] == ""
+    assert {v["target"]: v["source"] for v in checked["volumes"]}["/run/docker-filter"] == "docker_filter"
+    assert checked["healthcheck"]["test"] == ["CMD", "/usr/local/bin/kaeso-updater", "docker-filter", "healthcheck"]
+
+
 def test_no_service_gains_privileges_or_keeps_capabilities_it_does_not_need(services):
     needed = {
-        "caddy-init": ["CHOWN", "DAC_READ_SEARCH"],
+        "caddy-init": ["CHOWN", "DAC_OVERRIDE"],
         "caddy": [],
         "gateway": [],
         "console": [],
         "docker-proxy": [],
+        "docker-filter": [],
         "updater": [],
-        "updater-init": ["CHOWN", "DAC_READ_SEARCH", "FOWNER"],
+        "updater-init": ["CHOWN", "DAC_OVERRIDE", "FOWNER"],
         "postgres": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"],
         "clickhouse": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"],
         "valkey": [],
@@ -171,7 +187,7 @@ def test_no_service_gains_privileges_or_keeps_capabilities_it_does_not_need(serv
 def test_the_edge_and_the_kaeso_images_run_without_root_on_read_only_file_systems(services):
     assert services["caddy"]["user"] == "65532:65532"
     assert services["valkey"]["user"] == "999:1000"
-    for name in ("caddy", "gateway", "console", "updater", "docker-proxy"):
+    for name in ("caddy", "gateway", "console", "updater", "docker-proxy", "docker-filter"):
         assert services[name]["read_only"] is True, name
     assert {t.split(":")[0] for t in services["console"]["tmpfs"]} == {"/tmp", "/var/lib/console/data", "/var/lib/console/config"}
     assert services["caddy"]["tmpfs"] == ["/tmp"]

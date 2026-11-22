@@ -102,7 +102,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
    git push origin dev:prod
    ```
 
-4. 在 `prod` 上用版本号运行 Release 工作流。如果版本需要手动步骤，在工作流的输入中勾选 **manual**，这样更新器永远不会安装它。修改 `docker-proxy` 服务或 `docker` 网络的版本会自动标记为需要手动操作：
+4. 在 `prod` 上用版本号运行 Release 工作流。如果版本需要手动步骤，在工作流的输入中勾选 **manual**，这样更新器永远不会安装它。修改 `docker-proxy` 或 `docker-filter` 服务、`docker_filter` 卷或 `docker` 网络的版本会自动标记为需要手动操作。当 `docker-filter` 需要比以前允许更多时，也请勾选 **manual**，因为实例会保持安装程序启动的过滤器：
 
    ```bash
    gh workflow run release.yml --repo logicplanes/kaeso --ref prod \

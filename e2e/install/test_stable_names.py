@@ -19,7 +19,7 @@ VOLUMES = {
     "valkey": "kaeso_valkey",
     "maintenance": "kaeso_maintenance",
 }
-UPDATER_VOLUMES = VOLUMES | {"updater": "kaeso_updater"}
+UPDATER_VOLUMES = VOLUMES | {"updater": "kaeso_updater", "docker_filter": "kaeso_docker_filter"}
 MOUNTS = {
     "caddy-init": [("caddy_data", "/data"), ("caddy_config", "/config"), ("caddy_site", "/site")],
     "caddy": [("caddy_data", "/data"), ("caddy_config", "/config"), ("caddy_site", "/etc/caddy"), ("maintenance", "/srv/maintenance")],
@@ -32,7 +32,8 @@ MOUNTS = {
 UPDATER_MOUNTS = {
     "updater-init": [("maintenance", "/maintenance"), ("updater", "/state")],
     "updater": [("maintenance", "/maintenance"), ("updater", "/state")],
-    "docker-proxy": [],
+    "docker-proxy": [("docker_filter", "/run/docker-filter")],
+    "docker-filter": [("docker_filter", "/run/docker-filter")],
 }
 IMAGES = {
     "caddy-init": "ghcr.io/logicplanes/kaeso-console",
@@ -41,6 +42,7 @@ IMAGES = {
     "console": "ghcr.io/logicplanes/kaeso-console",
     "updater-init": "ghcr.io/logicplanes/kaeso-console",
     "updater": "ghcr.io/logicplanes/kaeso-updater",
+    "docker-filter": "ghcr.io/logicplanes/kaeso-updater",
 }
 
 
