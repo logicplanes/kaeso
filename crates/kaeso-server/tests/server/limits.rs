@@ -1144,24 +1144,36 @@ async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budg
     add_model(&env, "alibaba", "qwen-audio-3.0-asr-flash").await;
     let (small, id) = key_of(&env, "small", json!({})).await;
     limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "day", "amount": "0.001" })).await;
-    let ask_small = |ms: u32| {
-        call(
-            &env,
-            "/v1/chat/completions",
-            Some(&small),
-            false,
-            Some(heard("qwen-audio-3.0-asr-flash", wav_part(ms), "")),
-        )
+    let ask_small = |ms: u32, also: String| {
+        let small = small.clone();
+        let env = &env;
+        async move {
+            call(
+                env,
+                "/v1/chat/completions",
+                Some(&small),
+                false,
+                Some(heard("qwen-audio-3.0-asr-flash", wav_part(ms), &also)),
+            )
+            .await
+        }
     };
-    let r = ask_small(60_000).await;
+    let r = ask_small(60_000, String::new()).await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
         "This request could exceed this key's daily spend budget of 0.001 USD; send shorter audio."
     );
     assert_eq!(env.mock.received().len(), before, "nothing was sent");
-    let r = ask_small(20_000).await;
-    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let mut gate = env.mock.gate();
+    let calls = (0..4).map(|_| ask_small(20_000, gate.marker())).collect();
+    let answers = held(&mut gate, calls).await;
+    assert_eq!(
+        passed(&answers),
+        1,
+        "20 s at $0.000035 a second holds $0.0007 of a $0.001 budget: {:?}",
+        answers.iter().map(|a| a.status).collect::<Vec<_>>()
+    );
 }
 
 #[tokio::test]
