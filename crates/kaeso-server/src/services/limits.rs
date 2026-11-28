@@ -1222,7 +1222,8 @@ async fn run_admit(
             .arg(if l.enforced() { "1" } else { "0" })
             .arg(a.worst.units(l.kind))
             .arg(match l.kind {
-                Kind::SpendBudget if !a.spend_bounded => "0",
+                Kind::SpendBudget if a.spend_bounded => "1",
+                Kind::SpendBudget => "0",
                 _ if a.worst.bounded => "1",
                 _ => "0",
             });

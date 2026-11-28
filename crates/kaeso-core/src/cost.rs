@@ -342,8 +342,8 @@ fn pcm_wav_ms(b: &[u8]) -> Option<u64> {
     Some(ms_at(b.len().saturating_sub(pcm.body), pcm.per_second))
 }
 
-// A decoder plays the stated `data` size when whole chunks, such as `LIST` metadata, fill the
-// rest of the file exactly; anything else after the samples keeps the count to the end.
+// A decoder plays the stated `data` size when whole chunks of metadata, such as `LIST`, fill the
+// rest of the file exactly; anything else, more samples included, keeps the count to the end.
 fn pcm_wav_played_ms(b: &[u8]) -> Option<u64> {
     let pcm = pcm_wav(b)?;
     let end = pcm.body.checked_add(pcm.stated)?;
@@ -367,7 +367,11 @@ fn whole_chunks(mut rest: &[u8]) -> bool {
         let Ok(size) = usize::try_from(size) else {
             return false;
         };
-        if !id.iter().all(|c| (0x20..=0x7e).contains(c)) {
+        // FFmpeg plays a later `data` chunk too; `wavl` and `slnt` hold or stand for samples.
+        let samples = [b"data", b"wavl", b"slnt"]
+            .iter()
+            .any(|s| id == s.as_slice());
+        if samples || !id.iter().all(|c| (0x20..=0x7e).contains(c)) {
             return false;
         }
         let Some(next) = size.checked_add(8).map(|n| n.saturating_add(size & 1)) else {
@@ -1692,15 +1696,26 @@ mod tests {
             MediaUnits::default()
         );
 
-        let mut tagged = pcm(1_000);
-        tagged.extend_from_slice(b"LIST");
-        tagged.extend_from_slice(&31_999u32.to_le_bytes());
-        tagged.resize(tagged.len() + 31_999, b'x');
-        let tagged = kaeso_kpp::AudioInput::new(Source::bytes("audio/wav", tagged));
+        let chunked = |id: &[u8; 4], size: u32| {
+            let mut wav = pcm(1_000);
+            wav.extend_from_slice(id);
+            wav.extend_from_slice(&size.to_le_bytes());
+            wav.resize(wav.len() + size as usize, b'x');
+            wav.push(0);
+            let riff = u32::try_from(wav.len() - 8).unwrap();
+            wav[4..8].copy_from_slice(&riff.to_le_bytes());
+            kaeso_kpp::AudioInput::new(Source::bytes("audio/wav", wav))
+        };
+        let tagged = chunked(b"LIST", 31_999);
         assert_eq!(
             (billed_audio_ms(&tagged), longest_audio_ms(&tagged)),
             (Some(1_000), Some(2_001)),
             "metadata after the samples isn't audio, though a hold counts it"
+        );
+        assert_eq!(
+            billed_audio_ms(&chunked(b"data", 31_999)),
+            Some(2_001),
+            "a second chunk of samples is played too"
         );
         let mut more = pcm(1_000);
         more.resize(more.len() + 32_000, 0);

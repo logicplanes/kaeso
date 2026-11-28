@@ -1139,6 +1139,29 @@ async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budg
     .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
     assert_eq!(env.mock.received().len(), before, "nothing was sent");
+
+    // A model without an output limit or an output price bounds spend by its audio alone.
+    add_model(&env, "alibaba", "qwen-audio-3.0-asr-flash").await;
+    let (small, id) = key_of(&env, "small", json!({})).await;
+    limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "day", "amount": "0.001" })).await;
+    let ask_small = |ms: u32| {
+        call(
+            &env,
+            "/v1/chat/completions",
+            Some(&small),
+            false,
+            Some(heard("qwen-audio-3.0-asr-flash", wav_part(ms), "")),
+        )
+    };
+    let r = ask_small(60_000).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "This request could exceed this key's daily spend budget of 0.001 USD; send shorter audio."
+    );
+    assert_eq!(env.mock.received().len(), before, "nothing was sent");
+    let r = ask_small(20_000).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
 }
 
 #[tokio::test]
