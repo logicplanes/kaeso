@@ -4165,7 +4165,7 @@ fn venice_models_speak_chat_completions_with_venices_prices_and_efforts_and_its_
             glm.fields.output_price,
             glm.fields.cache_read_price
         ),
-        (Some(dec!(1.54)), Some(dec!(4.84)), Some(dec!(0.286)))
+        (Some(dec!(1.33)), Some(dec!(4.18)), Some(dec!(0.247)))
     );
     assert_eq!(
         effort_levels(&glm, DialectId::OpenAiChat),
