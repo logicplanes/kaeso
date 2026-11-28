@@ -2595,9 +2595,8 @@ pub const PROVIDERS: &[Provider] = &[
         // model search instead (services::cloudflare).
         listing: ModelListing::Complete,
         end_user_limit: None,
-        // Workers AI models answer thinking as `reasoning` and the same text again as
-        // `reasoning_content`, and every stream chunk's `usage` counts only that chunk's tokens
-        // until a last chunk with the totals (recorded live); other models' streams are unrecorded.
+        // Workers AI models answer thinking as `reasoning` and again as `reasoning_content`, and
+        // count each stream chunk's own `usage` until a last chunk with the totals (recorded live).
         chat: ChatProfile::compatible("Cloudflare AI Gateway")
             .reasoning_fields(&["reasoning", "reasoning_content"])
             .incremental_usage(&["@cf/"]),

@@ -3,10 +3,8 @@ use serde_json::{Map, Number, Value};
 
 use super::response::decode_usage;
 
-// What a stream has used so far, from the `usage` its chunks carry. Most models count
-// everything so far on every chunk; those `ReplyProfile::incremental_usage` names count each
-// chunk's own tokens, and those counts add up here, so the rest of Kaeso reads them as the
-// others. Such a stream ends with its total in a chunk after the finish.
+// The models `ReplyProfile::incremental_usage` names count each chunk's own tokens; those counts
+// add up here, so the rest of Kaeso reads them as the cumulative counts of every other model.
 pub(crate) struct UsageSoFar {
     prefixes: &'static [&'static str],
     incremental: Option<bool>,

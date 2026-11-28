@@ -1762,9 +1762,8 @@ fn frames_of(bytes: &[u8]) -> Vec<Value> {
     frames(bytes).into_iter().filter(Value::is_object).collect()
 }
 
-// Only the models the profile names count each chunk alone: every other recorded stream decodes
-// to the same events under Cloudflare's profile, running usage included. Cloudflare's own
-// streams end with the same total and reach apps alike.
+// Every other recorded stream decodes to the same events under Cloudflare's profile; Cloudflare's
+// own end with the same total and reach apps alike.
 #[test]
 fn every_stream_fixture_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
     use crate::test_support::cloudflare_egress;
