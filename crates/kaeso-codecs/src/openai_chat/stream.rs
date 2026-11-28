@@ -510,7 +510,7 @@ impl ChatStreamDecoder {
         }
         let mut usage = None;
         if let Some(raw) = known.usage {
-            let (decoded, summed) = self.usage_so_far.read(&raw, self.finished, &self.origin)?;
+            let (decoded, summed) = self.usage_so_far.read(&raw, &self.origin)?;
             if self.finished {
                 self.running_usage = None;
                 usage = Some(decoded);

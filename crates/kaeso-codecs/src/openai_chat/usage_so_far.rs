@@ -24,7 +24,6 @@ impl UsageSoFar {
     pub(crate) fn read(
         &mut self,
         raw: &RawJson,
-        finished: bool,
         origin: &Origin,
     ) -> Result<(Usage, Option<RawJson>), KppError> {
         let usage = decode_usage(raw, origin)?;
@@ -32,11 +31,12 @@ impl UsageSoFar {
             return Ok((usage, None));
         }
         let read = match self.sum.take() {
-            // The total after the finish holds every count at least as high as the sum; a
-            // count of the chunk's own tokens has fewer prompt tokens than the first chunk.
-            Some(sum) if !(finished && covers(&usage, &sum)) => {
+            // A count at least as high as the sum in every token is everything so far: the
+            // provider's total, or a model behind the gateway that counts cumulatively. One of a
+            // chunk's own tokens lacks the prompt tokens the first chunk counted.
+            Some(sum) if !covers(&usage, &sum) => {
                 let earlier = sum.raw.map(|r| r.value).unwrap_or(Value::Null);
-                let added = add(&earlier, &raw.to_value().unwrap_or(Value::Null));
+                let added = add(&earlier, &raw.to_value().unwrap_or(Value::Null), false);
                 let summed = RawJson::try_from(&added).map_err(|e| {
                     KppError::provider(format!(
                         "Kaeso could not add up the provider's streamed usage: {e}."
@@ -56,20 +56,26 @@ fn covers(usage: &Usage, sum: &Usage) -> bool {
         && usage.output_tokens >= sum.output_tokens
 }
 
-fn add(earlier: &Value, more: &Value) -> Value {
+// Token counts add up, and so does Workers AI's `neurons`, whose recorded counts add up to the
+// total's; any other value is the newest one.
+fn counts(key: &str) -> bool {
+    key.ends_with("_tokens") || key == "neurons"
+}
+
+fn add(earlier: &Value, more: &Value, count: bool) -> Value {
     match (earlier, more) {
         (Value::Object(a), Value::Object(b)) => {
             let mut out: Map<String, Value> = a.clone();
             for (key, value) in b {
                 let next = match out.get(key) {
-                    Some(seen) => add(seen, value),
+                    Some(seen) => add(seen, value, counts(key)),
                     None => value.clone(),
                 };
                 out.insert(key.clone(), next);
             }
             Value::Object(out)
         }
-        (Value::Number(a), Value::Number(b)) => Value::Number(add_numbers(a, b)),
+        (Value::Number(a), Value::Number(b)) if count => Value::Number(add_numbers(a, b)),
         (seen, Value::Null) => seen.clone(),
         (_, newer) => newer.clone(),
     }
@@ -98,24 +104,30 @@ mod tests {
         RawJson::try_from(&value).unwrap()
     }
 
-    fn counts(u: &Usage) -> (u64, u64, u64) {
+    fn counted(u: &Usage) -> (u64, u64, u64) {
         (u.total_input_tokens(), u.output_tokens, u.cache_read_tokens)
     }
 
     #[test]
     fn cumulative_usage_is_read_as_sent() {
-        let mut so_far = UsageSoFar::new(false);
-        let origin = Origin::from(DialectId::OpenAiChat);
-        for (n, finished) in [(1, false), (2, false), (3, true)] {
-            let sent = json!({"prompt_tokens": 5, "completion_tokens": n, "total_tokens": 5 + n});
-            let (usage, summed) = so_far.read(&raw(sent), finished, &origin).unwrap();
-            assert_eq!(counts(&usage), (5, n, 0));
-            assert!(summed.is_none());
+        for incremental in [false, true] {
+            let mut so_far = UsageSoFar::new(incremental);
+            let origin = Origin::from(DialectId::OpenAiChat);
+            for n in [1, 2, 2, 3] {
+                let sent =
+                    json!({"prompt_tokens": 5, "completion_tokens": n, "total_tokens": 5 + n});
+                let (usage, summed) = so_far.read(&raw(sent), &origin).unwrap();
+                assert_eq!(counted(&usage), (5, n, 0), "incremental {incremental}");
+                assert!(
+                    summed.is_none(),
+                    "a count of everything so far goes as sent"
+                );
+            }
         }
     }
 
     #[test]
-    fn increments_add_up_and_the_total_after_the_finish_takes_their_place() {
+    fn increments_add_up_and_the_total_takes_their_place() {
         let mut so_far = UsageSoFar::new(true);
         let origin = Origin::from(DialectId::OpenAiChat);
         let chunk = |p: u64, c: u64, cached: u64, neurons: f64| {
@@ -129,14 +141,14 @@ mod tests {
             }))
         };
         let steps = [
-            (chunk(13, 0, 4, 0.5), false, (13, 0, 4)),
-            (chunk(0, 2, 0, 0.25), false, (13, 2, 4)),
-            (chunk(0, 3, 0, 0.25), true, (13, 5, 4)),
-            (chunk(0, 0, 0, 0.0), true, (13, 5, 4)),
+            (chunk(13, 0, 4, 0.5), (13, 0, 4)),
+            (chunk(0, 2, 0, 0.25), (13, 2, 4)),
+            (chunk(0, 3, 0, 0.25), (13, 5, 4)),
+            (chunk(0, 0, 0, 0.0), (13, 5, 4)),
         ];
-        for (sent, finished, expected) in steps {
-            let (usage, summed) = so_far.read(&sent, finished, &origin).unwrap();
-            assert_eq!(counts(&usage), expected);
+        for (sent, expected) in steps {
+            let (usage, summed) = so_far.read(&sent, &origin).unwrap();
+            assert_eq!(counted(&usage), expected);
             let summed = summed.map(|s| s.to_value().unwrap());
             if let Some(s) = &summed {
                 assert_eq!(s["total_tokens"], expected.0 + expected.1, "{s}");
@@ -144,37 +156,34 @@ mod tests {
                 assert_eq!(usage.raw.as_ref().unwrap().value, *s);
             }
         }
-        let (usage, summed) = so_far.read(&chunk(13, 5, 4, 1.0), true, &origin).unwrap();
-        assert_eq!(counts(&usage), (13, 5, 4));
+        let (usage, summed) = so_far.read(&chunk(13, 5, 4, 1.0), &origin).unwrap();
+        assert_eq!(counted(&usage), (13, 5, 4));
         assert!(summed.is_none(), "the provider's own total goes as sent");
         assert_eq!(usage.raw.unwrap().value["neurons"], 1.0);
     }
 
     #[test]
-    fn a_count_that_covers_the_sum_before_the_finish_still_adds_up() {
-        let mut so_far = UsageSoFar::new(true);
-        let origin = Origin::from(DialectId::OpenAiChat);
-        let sent = |c: u64| raw(json!({"prompt_tokens": 0, "completion_tokens": c}));
-        so_far.read(&sent(1), false, &origin).unwrap();
-        let (usage, _) = so_far.read(&sent(2), false, &origin).unwrap();
-        assert_eq!(usage.output_tokens, 3);
-    }
-
-    #[test]
-    fn numbers_add_as_their_kind_and_other_values_follow_the_newest() {
+    fn only_counts_add_up_and_other_values_follow_the_newest() {
         assert_eq!(
             add(
-                &json!({"a": 1, "b": -2, "c": 0.5, "d": "x", "e": [1], "f": 3, "g": {"h": 1}}),
-                &json!({"a": 2, "b": -3, "c": 0.25, "d": "y", "e": [2], "f": null, "i": 4}),
+                &json!({"prompt_tokens": 1, "neurons": 0.5, "ratio": 0.5, "created": 7,
+                    "unit": "x", "list": [1], "seconds": 3, "details": {"audio_tokens": 1}}),
+                &json!({"prompt_tokens": 2, "neurons": 0.25, "ratio": 0.25, "created": 9,
+                    "unit": "y", "list": [2], "seconds": null, "extra": 4,
+                    "details": {"audio_tokens": 2}}),
+                false,
             ),
-            json!({"a": 3, "b": -5, "c": 0.75, "d": "y", "e": [2], "f": 3, "g": {"h": 1}, "i": 4})
+            json!({"prompt_tokens": 3, "neurons": 0.75, "ratio": 0.25, "created": 9,
+                "unit": "y", "list": [2], "seconds": 3, "extra": 4,
+                "details": {"audio_tokens": 3}})
         );
         assert_eq!(
-            add(&json!(u64::MAX), &json!(1)),
+            add(&json!(u64::MAX), &json!(1), true),
             json!(u64::MAX),
             "counts stop at the largest number"
         );
-        assert_eq!(add(&json!(1), &json!(-1.5)), json!(-0.5));
+        assert_eq!(add(&json!(-2), &json!(-3), true), json!(-5));
+        assert_eq!(add(&json!(1), &json!(-1.5), true), json!(-0.5));
     }
 
     #[test]
@@ -182,11 +191,11 @@ mod tests {
         let mut so_far = UsageSoFar::new(true);
         let origin = Origin::from(DialectId::OpenAiChat);
         so_far
-            .read(&raw(json!({"prompt_tokens": 1})), false, &origin)
+            .read(&raw(json!({"prompt_tokens": 1})), &origin)
             .unwrap();
         assert!(
             so_far
-                .read(&raw(json!({"prompt_tokens": "many"})), false, &origin)
+                .read(&raw(json!({"prompt_tokens": "many"})), &origin)
                 .is_err()
         );
     }

@@ -1761,3 +1761,31 @@ fn running_cloudflare_usage_an_app_asked_for_counts_everything_so_far() {
 fn frames_of(bytes: &[u8]) -> Vec<Value> {
     frames(bytes).into_iter().filter(Value::is_object).collect()
 }
+
+// A model behind Cloudflare's gateway that counts cumulatively, or only at the end, reads the
+// same with the counts added up: a count of everything so far takes the sum's place.
+#[test]
+fn every_stream_fixture_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
+    use crate::test_support::cloudflare_egress;
+    let mut checked = 0;
+    for (name, bytes) in fixtures(D, "streams", "sse") {
+        if !include_usage(&bytes) {
+            continue;
+        }
+        let as_sent = decode_whole(&bytes);
+        let added = decode_with(&cloudflare_egress(), &bytes);
+        let last = |events: &[StreamEvent]| {
+            events.iter().rev().find_map(|e| match e {
+                StreamEvent::ResponseDelta(d) => d
+                    .usage
+                    .as_ref()
+                    .map(|u| (u.total_input_tokens(), u.output_tokens)),
+                _ => None,
+            })
+        };
+        assert_eq!(last(&added), last(&as_sent), "{name}");
+        assert_sse_eq(&name, &encode(&as_sent, true), &encode(&added, true));
+        checked += 1;
+    }
+    assert!(checked >= 10, "{checked}");
+}

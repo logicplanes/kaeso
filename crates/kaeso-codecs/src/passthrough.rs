@@ -775,22 +775,13 @@ impl ChatState {
             None => false,
         };
 
-        let finishes = tap
-            .choices
-            .as_deref()
-            .and_then(|c| c.first())
-            .and_then(|ch| ch.finish_reason.as_deref())
-            .is_some_and(|f| !f.is_empty());
         let mut decoded_usage = None;
         let mut summed = None;
         if let Some(usage_raw) = tap.usage
             && usage_raw.get() != "null"
         {
             let raw_json = RawJson::from(usage_raw);
-            match self
-                .usage_so_far
-                .read(&raw_json, self.finished || finishes, &self.origin)
-            {
+            match self.usage_so_far.read(&raw_json, &self.origin) {
                 Ok((decoded, sum)) => {
                     decoded_usage = Some(decoded);
                     summed = sum;
@@ -2247,6 +2238,31 @@ mod tests {
         let _ = pass.feed(frames[..7].concat().as_bytes(), &mut out);
         let _ = pass.finish(&mut out);
         assert_eq!(pass.summary().usage.output_tokens, 3);
+    }
+
+    #[test]
+    fn every_chat_stream_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
+        let ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let mut checked = 0;
+        for (name, bytes) in crate::test_support::fixtures("openai_chat", "streams", "sse") {
+            if !data_chunks(&bytes).iter().any(|c| !c["usage"].is_null()) {
+                continue;
+            }
+            let run = |ctx: &EgressCtx| {
+                let mut pass = for_stream(DialectId::OpenAiChat, ctx, &enc).unwrap();
+                let (out, errs, _) = feed_chunked(pass.as_mut(), &bytes, 37);
+                let usage = pass.summary().usage;
+                (
+                    data_chunks(&out),
+                    errs.len(),
+                    (usage.total_input_tokens(), usage.output_tokens),
+                )
+            };
+            assert_eq!(run(&cloudflare()), run(&ectx), "{name}");
+            checked += 1;
+        }
+        assert!(checked >= 10, "{checked}");
     }
 
     #[test]
