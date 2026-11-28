@@ -333,6 +333,7 @@ pub(super) async fn admit_batch(
         kind,
         at,
         timeout: BATCH_HOLD,
+        spend_bounded: worst.bounded,
         worst,
         unpriced,
         sends_audio: false,

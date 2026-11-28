@@ -2336,8 +2336,8 @@ async fn attempt(
     let mut plan = capability::prepare(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
     rec.outcome().egress = Some(plan.dialect);
-    // A transcription model at chat completions bills the audio it hears by its length, as at
-    // `/v1/audio/transcriptions`; each step of a route sets this for its own model.
+    // A transcription model at chat completions bills the length of the audio it hears; each
+    // step of a route sets this for its own model.
     let heard = match &req {
         Request::Generate(g) => {
             let heard =
@@ -2580,6 +2580,10 @@ async fn attempt(
         &eff.fields,
         &eff.provider,
     );
+    let (worst, spend_bounded) = match &req {
+        Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
+        _ => (worst, worst.bounded),
+    };
     let admission = Admission {
         request_id: rec.outcome().request_id,
         caller: caller.clone(),
@@ -2587,10 +2591,8 @@ async fn attempt(
         kind,
         at: rec.outcome().started_at,
         timeout: timeouts.request,
-        worst: match &req {
-            Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
-            _ => worst,
-        },
+        worst,
+        spend_bounded,
         unpriced: kaeso_core::cost::unpriced_model(
             &eff.fields,
             &entry.overrides,

@@ -338,6 +338,58 @@ fn stated_ms(bytes: &[u8]) -> Option<u64> {
 // stated data size may be short; counting to the end never holds less than a decoder plays. A
 // decoder reads the first `fmt ` chunk only, so a file with several has no length here.
 fn pcm_wav_ms(b: &[u8]) -> Option<u64> {
+    let pcm = pcm_wav(b)?;
+    Some(ms_at(b.len().saturating_sub(pcm.body), pcm.per_second))
+}
+
+// A decoder plays the stated `data` size when whole chunks, such as `LIST` metadata, fill the
+// rest of the file exactly; anything else after the samples keeps the count to the end.
+fn pcm_wav_played_ms(b: &[u8]) -> Option<u64> {
+    let pcm = pcm_wav(b)?;
+    let end = pcm.body.checked_add(pcm.stated)?;
+    let after = end.checked_add(pcm.stated & 1)?;
+    match b.get(after..) {
+        Some(rest) if pcm.stated > 0 && end < b.len() && whole_chunks(rest) => {
+            Some(ms_at(pcm.stated, pcm.per_second))
+        }
+        _ => pcm_wav_ms(b),
+    }
+}
+
+fn whole_chunks(mut rest: &[u8]) -> bool {
+    while !rest.is_empty() {
+        let (Some(id), Some(size)) = (rest.get(..4), rest.get(4..8)) else {
+            return false;
+        };
+        let Ok(size) = <[u8; 4]>::try_from(size).map(u32::from_le_bytes) else {
+            return false;
+        };
+        let Ok(size) = usize::try_from(size) else {
+            return false;
+        };
+        if !id.iter().all(|c| (0x20..=0x7e).contains(c)) {
+            return false;
+        }
+        let Some(next) = size.checked_add(8).map(|n| n.saturating_add(size & 1)) else {
+            return false;
+        };
+        rest = match rest.get(next..) {
+            Some(tail) => tail,
+            // The last chunk may leave out its pad byte.
+            None if size.checked_add(8) == Some(rest.len()) => &[],
+            None => return false,
+        };
+    }
+    true
+}
+
+struct Pcm {
+    per_second: u64,
+    body: usize,
+    stated: usize,
+}
+
+fn pcm_wav(b: &[u8]) -> Option<Pcm> {
     if !b.starts_with(b"RIFF") || b.get(8..12) != Some(b"WAVE".as_slice()) {
         return None;
     }
@@ -376,7 +428,11 @@ fn pcm_wav_ms(b: &[u8]) -> Option<u64> {
                 per_second = Some(rate.checked_mul(frame).filter(|n| *n > 0)?);
             }
             b"data" => {
-                return Some(ms_at(b.len().saturating_sub(body), per_second?));
+                return Some(Pcm {
+                    per_second: per_second?,
+                    body,
+                    stated: size,
+                });
             }
             _ => {}
         }
@@ -393,7 +449,7 @@ pub fn billed_audio_ms(audio: &kaeso_kpp::AudioInput) -> Option<u64> {
 
 fn billed_ms(source: &kaeso_kpp::Source) -> Option<u64> {
     let bytes = uploaded(source)?;
-    if let Some(ms) = pcm_wav_ms(bytes) {
+    if let Some(ms) = pcm_wav_played_ms(bytes) {
         return (ms > 0).then_some(ms);
     }
     stated_ms(bytes).filter(|ms| *ms >= ms_at(bytes.len(), MOST_AUDIO_BYTES_PER_SECOND))
@@ -423,9 +479,8 @@ pub fn priced_by_input_length(prices: &Fields) -> bool {
     prices.unit_prices.iter().flatten().any(per_input_length)
 }
 
-// The audio of the user's turns, as a transcription model at chat completions hears it. A part
-// Kaeso can't read, such as QwenCloud's `input_audio` without `format`, may be audio of a
-// length no one knows.
+// The user turns' audio; a part Kaeso can't read, such as QwenCloud's `input_audio` without
+// `format`, may be audio of a length no one knows.
 fn heard_sources(
     g: &kaeso_kpp::GenerateRequest,
 ) -> impl Iterator<Item = Option<&kaeso_kpp::Source>> {
@@ -440,9 +495,8 @@ fn heard_sources(
         })
 }
 
-// What a model priced by the length of the audio it hears bills a generation for, measured as a
-// transcription's upload is. One part of unknown length leaves the whole unknown, so the cost is
-// never that of the parts Kaeso could measure alone.
+// Measured as a transcription's upload is; one part of unknown length leaves the whole unknown,
+// so a cost is never that of the measurable parts alone.
 pub fn units_heard(g: &kaeso_kpp::GenerateRequest) -> MediaUnits {
     let mut units = MediaUnits::default();
     let mut billed = Some(0u64);
@@ -1636,6 +1690,25 @@ mod tests {
         assert_eq!(
             units_heard(&asked(vec![Block::text("Hi")])),
             MediaUnits::default()
+        );
+
+        let mut tagged = pcm(1_000);
+        tagged.extend_from_slice(b"LIST");
+        tagged.extend_from_slice(&31_999u32.to_le_bytes());
+        tagged.resize(tagged.len() + 31_999, b'x');
+        let tagged = kaeso_kpp::AudioInput::new(Source::bytes("audio/wav", tagged));
+        assert_eq!(
+            (billed_audio_ms(&tagged), longest_audio_ms(&tagged)),
+            (Some(1_000), Some(2_001)),
+            "metadata after the samples isn't audio, though a hold counts it"
+        );
+        let mut more = pcm(1_000);
+        more.resize(more.len() + 32_000, 0);
+        let more = kaeso_kpp::AudioInput::new(Source::bytes("audio/wav", more));
+        assert_eq!(
+            billed_audio_ms(&more),
+            Some(2_000),
+            "a stated size short of samples that aren't chunks counts to the end"
         );
 
         let qwen = Fields {

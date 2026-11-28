@@ -638,13 +638,10 @@ impl WorstCase {
         }
     }
 
-    /// As [`WorstCase::continuing`] for a generation sent to a model that bills the audio it
-    /// hears by its length, as transcription models at chat completions do: the longest that
-    /// audio can last at the dearest price per second, minute or hour of input, besides its
-    /// tokens. Audio sent as a link or a file id, or a part Kaeso can't read, has no bound;
-    /// output tokens without a price need none.
+    /// Adds the longest a generation's audio can last at its dearest price per length; the flag
+    /// says whether spend can be bounded: not for unmeasurable audio, always for free output.
     #[must_use]
-    pub fn hearing(self, g: &kaeso_kpp::GenerateRequest, prices: &Fields) -> WorstCase {
+    pub fn hearing(self, g: &kaeso_kpp::GenerateRequest, prices: &Fields) -> (WorstCase, bool) {
         let longest = crate::cost::longest_heard_ms(g);
         let dearest = prices.unit_prices.as_deref().map(|list| {
             dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
@@ -669,11 +666,11 @@ impl WorstCase {
         let free_output = prices.output_price.is_none()
             && prices.reasoning_price.is_none()
             && prices.price_tiers.as_ref().is_none_or(Vec::is_empty);
-        WorstCase {
-            tokens: self.tokens,
+        let worst = WorstCase {
             nano_usd: self.nano_usd.saturating_add(crate::cost::nano_usd(heard)),
-            bounded: (self.bounded || free_output) && longest.is_some(),
-        }
+            ..self
+        };
+        (worst, (self.bounded || free_output) && longest.is_some())
     }
 
     // Every video at the dearest price per video or second of the model, whatever its
@@ -1130,25 +1127,36 @@ mod tests {
             Block::text("Transcribe this."),
             Block::audio(Source::bytes("audio/wav", wav(60_000))),
         ]);
-        let w = worst(&minute, &prices);
+        let (w, spend) = worst(&minute, &prices);
         assert_eq!(
-            (w.nano_usd, w.bounded),
-            (2_100_000, true),
-            "a minute at $0.000035 a second; output tokens without a price need no bound"
+            (w.nano_usd, w.bounded, spend),
+            (2_100_000, false, true),
+            "a minute at $0.000035 a second; output tokens without a price bound no spend, \
+             though without a limit they bound no token count"
         );
+        let mut limited = prices.clone();
+        limited.output_limit = Some(4_096);
+        let (w, spend) = worst(&minute, &limited);
+        assert_eq!((w.bounded, spend), (true, true));
         let two = hears(vec![
             Block::audio(Source::bytes("audio/wav", wav(60_000))),
             Block::audio(Source::bytes("audio/wav", wav(30_000))),
         ]);
-        assert_eq!(worst(&two, &prices).nano_usd, 3_150_000, "both files");
+        assert_eq!(worst(&two, &prices).0.nano_usd, 3_150_000, "both files");
 
         let mut tokens_too = by_length("second", dec!(0.000035));
         tokens_too.output_price = Some(dec!(1));
-        let w = worst(&minute, &tokens_too);
-        assert!(!w.bounded, "priced output without a limit has no bound");
+        let (w, spend) = worst(&minute, &tokens_too);
+        assert!(
+            !w.bounded && !spend,
+            "priced output without a limit has no bound"
+        );
         tokens_too.output_limit = Some(1_000);
-        let w = worst(&minute, &tokens_too);
-        assert_eq!((w.nano_usd, w.bounded), (2_100_000 + 1_000_000, true));
+        let (w, spend) = worst(&minute, &tokens_too);
+        assert_eq!(
+            (w.nano_usd, w.bounded, spend),
+            (2_100_000 + 1_000_000, true, true)
+        );
 
         for unreadable in [
             Block::audio(link()),
@@ -1165,7 +1173,12 @@ mod tests {
                 Block::audio(Source::bytes("audio/wav", wav(1_000))),
                 unreadable,
             ]);
-            assert!(!worst(&g, &prices).bounded, "{g:?}");
+            let (w, spend) = worst(&g, &limited);
+            assert!(!spend, "{g:?}");
+            assert!(
+                w.bounded,
+                "the tokens of unmeasurable audio stay bounded: {g:?}"
+            );
         }
     }
 

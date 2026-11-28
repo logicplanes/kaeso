@@ -150,6 +150,25 @@ async fn an_asr_model_at_chat_completions_is_priced_by_the_seconds_of_audio_it_h
     assert_eq!(kaeso_server::services::logs::cost_basis(&o), "measured");
     assert_eq!(r.header("kaeso-cost"), Some("0.000105"));
 
+    // Metadata after the samples, such as a `LIST` chunk, isn't audio.
+    let mut tagged = super::audio::wav(3_000);
+    tagged.extend_from_slice(b"LIST\x00\x7d\x00\x00");
+    tagged.resize(tagged.len() + 32_000, b'x');
+    let data = {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(&tagged)
+    };
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(heard(ASR, json!({ "data": data, "format": "wav" }), "")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-cost"), Some("0.000105"));
+
     // `/v1/audio/transcriptions` prices the same model alike.
     let clip = super::audio::wav(2_000);
     let r = super::audio::upload_file(

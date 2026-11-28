@@ -1120,6 +1120,25 @@ async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budg
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.header("kaeso-cost"), Some("unknown"));
     used(&env, lim, "0.0028").await;
+
+    // Such audio leaves spend unbounded, not tokens: qwen3-asr-flash may answer 4,096 tokens.
+    let (capped, id) = key_of(&env, "capped", json!({})).await;
+    limit(&env, json!({ "level": "key", "key": id, "kind": "token_rate", "period": "minute", "amount": 50 })).await;
+    let before = env.mock.received().len();
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&capped),
+        false,
+        Some(heard(
+            "qwen3-asr-flash",
+            json!({ "data": "https://example.com/memo.wav" }),
+            "",
+        )),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert_eq!(env.mock.received().len(), before, "nothing was sent");
 }
 
 #[tokio::test]
@@ -1682,6 +1701,7 @@ async fn a_request_without_an_output_bound_runs_alone_under_a_fresh_budget() {
                 nano_usd: 1_000,
                 bounded,
             },
+            spend_bounded: bounded,
             unpriced: None,
             sends_audio: false,
         };
@@ -1731,6 +1751,7 @@ async fn admit_alone(
         kind: kaeso_kpp::RequestKind::Generate,
         at,
         timeout: Duration::from_secs(600),
+        spend_bounded: worst.bounded,
         worst,
         unpriced: None,
         sends_audio: false,
@@ -1887,6 +1908,7 @@ async fn requests_count_as_in_flight_for_as_long_as_their_model_may_take() {
                 nano_usd: 600_000_000,
                 bounded: true,
             },
+            spend_bounded: true,
             unpriced: None,
             sends_audio: false,
         };
@@ -1948,6 +1970,7 @@ async fn open_reservations_are_totalled_as_they_come_go_and_expire() {
                 nano_usd: 100_000_000,
                 bounded: true,
             },
+            spend_bounded: true,
             unpriced: None,
             sends_audio: false,
         };
