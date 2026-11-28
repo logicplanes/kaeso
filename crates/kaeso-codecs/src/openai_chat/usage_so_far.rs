@@ -23,7 +23,7 @@ impl UsageSoFar {
     }
 
     // The usage after a chunk's `usage`, and its JSON when that isn't what the chunk says. The
-    // stream's model, as its chunk names it, decides how its counts are read.
+    // stream's first model decides how its counts are read; until one is named, the sum waits.
     pub(crate) fn read(
         &mut self,
         raw: &RawJson,
@@ -32,11 +32,10 @@ impl UsageSoFar {
         origin: &Origin,
     ) -> Result<(Usage, Option<RawJson>), KppError> {
         let usage = decode_usage(raw, origin)?;
-        let prefixes = self.prefixes;
-        let incremental = *self
-            .incremental
-            .get_or_insert_with(|| prefixes.iter().any(|p| model.starts_with(p)));
-        if !incremental {
+        if self.incremental.is_none() && !model.is_empty() {
+            self.incremental = Some(self.prefixes.iter().any(|p| model.starts_with(p)));
+        }
+        if self.prefixes.is_empty() || self.incremental == Some(false) {
             return Ok((usage, None));
         }
         let read = match self.sum.take() {
@@ -52,10 +51,14 @@ impl UsageSoFar {
                 })?;
                 (decode_usage(&summed, origin)?, Some(summed))
             }
-            _ => (usage, None),
+            _ => (usage.clone(), None),
         };
         self.sum = Some(read.0.clone());
-        Ok(read)
+        Ok(if self.incremental == Some(true) {
+            read
+        } else {
+            (usage, None)
+        })
     }
 }
 
@@ -169,6 +172,24 @@ mod tests {
         assert_eq!(counted(&usage), (13, 5, 4));
         assert!(summed.is_none(), "the provider's own total goes as sent");
         assert_eq!(usage.raw.unwrap().value["neurons"], 1.0);
+    }
+
+    #[test]
+    fn counts_before_the_stream_names_its_model_wait_for_it() {
+        let origin = Origin::from(DialectId::OpenAiChat);
+        let sent = |p: u64, c: u64| raw(json!({"prompt_tokens": p, "completion_tokens": c}));
+        for (model, expected) in [
+            (WORKERS_AI, [(13, 0), (13, 1), (13, 3)]),
+            ("openai/gpt-6-luna", [(13, 0), (0, 1), (0, 2)]),
+        ] {
+            let mut so_far = UsageSoFar::new(&["@cf/"]);
+            let mut seen = Vec::new();
+            for (named, p, c) in [("", 13, 0), (model, 0, 1), (model, 0, 2)] {
+                let (usage, _) = so_far.read(&sent(p, c), named, false, &origin).unwrap();
+                seen.push((usage.total_input_tokens(), usage.output_tokens));
+            }
+            assert_eq!(seen, expected, "{model}");
+        }
     }
 
     #[test]

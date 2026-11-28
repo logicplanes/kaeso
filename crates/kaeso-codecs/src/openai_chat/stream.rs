@@ -169,6 +169,7 @@ pub(crate) struct ChatStreamDecoder {
     running_usage: Option<Usage>,
     usage_so_far: UsageSoFar,
     summed_usage: Option<RawJson>,
+    model: String,
     finished: bool,
     done: bool,
     inert: bool,
@@ -205,6 +206,7 @@ impl ChatStreamDecoder {
             running_usage: None,
             usage_so_far: UsageSoFar::new(ctx.chat_profile.reply.incremental_usage),
             summed_usage: None,
+            model: String::new(),
             finished: false,
             done: false,
             inert: false,
@@ -437,6 +439,9 @@ impl ChatStreamDecoder {
         }
         let obfuscation = extra.shift_remove("obfuscation");
         nulls_to_verbatim(&mut extra, &mut verbatim);
+        if self.model.is_empty() {
+            self.model = env_text(&env, "model");
+        }
 
         let mut form = Map::new();
         let mut events = Vec::new();
@@ -510,10 +515,9 @@ impl ChatStreamDecoder {
         }
         let mut usage = None;
         if let Some(raw) = known.usage {
-            let model = env_text(&env, "model");
             let (decoded, summed) =
                 self.usage_so_far
-                    .read(&raw, &model, self.finished, &self.origin)?;
+                    .read(&raw, &self.model, self.finished, &self.origin)?;
             if self.finished {
                 self.running_usage = None;
                 usage = Some(decoded);
