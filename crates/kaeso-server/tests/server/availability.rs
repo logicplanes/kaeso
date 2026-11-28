@@ -594,11 +594,18 @@ async fn deprecated_models_say_so_in_the_catalogue_and_the_anthropic_listing() {
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     assert_eq!(r.body["deprecated"], true);
-    assert_eq!(entry(&env, "gpt-4o").await["deprecated"], false);
+    assert_eq!(entry(&env, "claude-haiku-4-5").await["deprecated"], false);
     let r = call(&env, "/v1/models/gpt-4", Some(&env.key), true, None).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.json()["lifecycle"], "deprecated");
-    let r = call(&env, "/v1/models/gpt-4o", Some(&env.key), true, None).await;
+    let r = call(
+        &env,
+        "/v1/models/claude-haiku-4-5",
+        Some(&env.key),
+        true,
+        None,
+    )
+    .await;
     assert_eq!(r.json()["lifecycle"], "active");
     let r = call(
         &env,

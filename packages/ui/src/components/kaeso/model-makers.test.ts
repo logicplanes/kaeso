@@ -27,12 +27,15 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   jaredpalmer: "a developer's own account",
   shibing624: "a developer's own account",
   whereisai: "a developer's own account",
+  alpindale: "a developer's own account",
   "anthracite-org": "a community group that fine-tunes other makers' models",
   gryphe: "a community group that fine-tunes other makers' models",
   mancer: "a community group that fine-tunes other makers' models",
   sao10k: "a community group that fine-tunes other makers' models",
   thedrummer: "a community group that fine-tunes other makers' models",
   undi95: "a community group that fine-tunes other makers' models",
+  radixark: "an inference company whose model is post-trained from another maker's",
+  tngtech: "a consultancy that merges other makers' models",
   stealth: "a code name for an unannounced model",
   tbc: "a code name for an unannounced model",
 };
@@ -109,6 +112,7 @@ const NOT_THE_FAMILY_MAKER = new Set([
   "openrouter/aion-labs/aion-rp-llama-3.1-8b",
   "openrouter/sao10k/l3-lunaris-8b",
   "openrouter/sao10k/l3.1-euryale-70b",
+  "openrouter/tngtech/deepseek-r1t2-chimera",
   "venice/olafangensan-glm-4.7-flash-heretic",
 ]);
 const familyMaker = (family: string | null) => (family ? FAMILY_MAKERS.find(([pattern]) => pattern.test(family))?.[1] : undefined);
@@ -154,6 +158,8 @@ describe("model makers", () => {
     ["@cf/qwen/qwen3-30b-a3b-fp8", "Alibaba"],
     ["@cf/meta/llama-3.1-8b-instruct", "Meta"],
     ["accounts/fireworks/models/kimi-k3", "Moonshot"],
+    ["fw-glm-5.3", "Z.ai"],
+    ["elorian-labs/glimpse-1.0", "Elorian"],
     ["~anthropic/claude-latest", "Anthropic"],
     ["openai-gpt-62-astra", "OpenAI"],
     ["zai-org-glm-5-2", "Z.ai"],

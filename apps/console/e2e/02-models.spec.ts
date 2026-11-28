@@ -73,14 +73,14 @@ test("one model's values are reviewed before adding; a changed value becomes an 
   await openModels(page);
   await page.getByRole("button", { name: "Add models" }).first().click();
   const dialog = page.getByRole("dialog");
-  await searchFor(page, "gpt-5.4-nano");
-  await pick(page, "gpt-5.4-nano");
+  await searchFor(page, "gpt-6-sol");
+  await pick(page, "gpt-6-sol");
   await dialog.getByRole("button", { name: "Review values" }).click();
-  await expect(dialog.getByRole("heading", { name: "Review gpt-5.4-nano" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Review gpt-6-sol" })).toBeVisible();
   await dialog.getByLabel("Input price").fill("0.25");
   await dialog.getByRole("button", { name: "Add model" }).click();
-  await expect(page.getByText("Added gpt-5.4-nano")).toBeVisible();
-  await expect(row(page, "gpt-5.4-nano").getByText("Overridden 1")).toBeVisible();
+  await expect(page.getByText("Added gpt-6-sol")).toBeVisible();
+  await expect(row(page, "gpt-6-sol").getByText("Overridden 1")).toBeVisible();
 });
 
 test("models are picked from the keyboard: Space selects, a row's review button opens its values, ⌘Enter adds", async ({ page }) => {
@@ -89,7 +89,7 @@ test("models are picked from the keyboard: Space selects, a row's review button 
   const dialog = page.getByRole("dialog", { name: "Add models" });
   const search = dialog.getByRole("searchbox", { name: "Search models" });
   await expect(search).toBeFocused();
-  await page.keyboard.type("gpt-4.1");
+  await page.keyboard.type("gpt-5.5");
   const hits = dialog.getByRole("grid", { name: "Models in KPMR" }).getByRole("rowgroup").last().getByRole("row");
   await expect(hits).toHaveCount(2);
   await expect(dialog.getByText("Requests to these models fail until someone adds a key for OpenAI on the Providers page.")).toBeVisible();
@@ -104,7 +104,7 @@ test("models are picked from the keyboard: Space selects, a row's review button 
     await expect(control).toBeFocused();
   }
   await page.keyboard.press("Tab");
-  await expect(hit(page, "gpt-4.1")).toBeFocused();
+  await expect(hit(page, "gpt-5.5")).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(dialog.getByRole("checkbox", { name: "Select all rows" })).toBeFocused();
   for (const column of ["Model", "Context", "Per 1M in / out", "Released"]) {
@@ -112,27 +112,27 @@ test("models are picked from the keyboard: Space selects, a row's review button 
     await expect(dialog.getByRole("columnheader", { name: column }).getByRole("button")).toBeFocused();
   }
   await page.keyboard.press("ArrowDown");
-  await expect(hit(page, "gpt-4.1")).toBeFocused();
+  await expect(hit(page, "gpt-5.5")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(dialog.getByRole("button", { name: "Add 1 model" })).toBeVisible();
   await page.keyboard.press("ArrowDown");
-  await expect(hit(page, "gpt-4.1-mini")).toBeFocused();
+  await expect(hit(page, "gpt-5.5-pro")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(dialog.getByRole("button", { name: "Add 2 models" })).toBeVisible();
   await page.keyboard.press("Space");
   await expect(dialog.getByRole("button", { name: "Add 1 model" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page.getByText("Added 1 model")).toBeVisible();
-  await expect(row(page, "gpt-4.1")).toBeVisible();
+  await expect(row(page, "gpt-5.5")).toBeVisible();
 
   await page.getByRole("button", { name: "Add models" }).first().click();
   await expect(search).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("gpt-4.1-mini");
+  await page.keyboard.type("gpt-5.5-pro");
   await expect(hits).toHaveCount(1);
-  const review = hit(page, "gpt-4.1-mini").getByRole("button", { name: "Review gpt-4.1-mini" });
+  const review = hit(page, "gpt-5.5-pro").getByRole("button", { name: "Review gpt-5.5-pro" });
   for (let i = 0; i < 16; i++) {
-    const focused = await expect(hit(page, "gpt-4.1-mini"))
+    const focused = await expect(hit(page, "gpt-5.5-pro"))
       .toBeFocused({ timeout: 200 })
       .then(
         () => true,
@@ -144,10 +144,10 @@ test("models are picked from the keyboard: Space selects, a row's review button 
   await page.keyboard.press("ArrowRight");
   await expect(review).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Review gpt-4.1-mini" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Review gpt-5.5-pro" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page.getByText("Added gpt-4.1-mini")).toBeVisible();
-  await expect(row(page, "gpt-4.1-mini")).toBeVisible();
+  await expect(page.getByText("Added gpt-5.5-pro")).toBeVisible();
+  await expect(row(page, "gpt-5.5-pro")).toBeVisible();
 });
 
 test("a model KPMR doesn't list is added as a custom model with its required fields", async ({ page }) => {
@@ -174,8 +174,8 @@ test("a model KPMR doesn't list is added as a custom model with its required fie
 
 test("the model sheet shows where values come from, resets an override and edits overrides", async ({ page }) => {
   await openModels(page);
-  await row(page, "gpt-5.4-nano").click();
-  const sheet = page.getByRole("dialog", { name: "GPT-5.4 nano" });
+  await row(page, "gpt-6-sol").click();
+  const sheet = page.getByRole("dialog", { name: "GPT-6 Sol" });
   await expect(sheet.getByText("override", { exact: true })).toHaveCount(1);
   await sheet.getByRole("button", { name: "Reset to KPMR" }).click();
   await expect(page.getByText("Input price reset to KPMR")).toBeVisible();
@@ -226,15 +226,15 @@ test("aliases: build a route with a fallback, warn about a shadowed model, renam
   await page.getByRole("button", { name: "Back to aliases" }).click();
   await expect(row(page, "fast", "Aliases")).toContainText("GPT-5.4 mini → GPT-5.6");
   await page.getByRole("button", { name: "Create alias" }).first().click();
-  await page.getByLabel("Name").fill("gpt-5.4-nano");
-  await expect(page.getByText("Apps that send `gpt-5.4-nano` get this alias, not the model with the same name.")).toBeVisible();
+  await page.getByLabel("Name").fill("gpt-6-sol");
+  await expect(page.getByText("Apps that send `gpt-6-sol` get this alias, not the model with the same name.")).toBeVisible();
   await page.getByRole("treeitem", { name: /^Model.*No model yet/ }).click();
   await page.getByRole("complementary", { name: "Step settings" }).getByRole("button", { name: /^Model/ }).click();
   await page.getByRole("option", { name: /^GPT-5\.6/ }).click();
   await page.getByRole("button", { name: "Create alias" }).click();
-  await expect(page.getByText("Alias gpt-5.4-nano created")).toBeVisible();
+  await expect(page.getByText("Alias gpt-6-sol created")).toBeVisible();
   await page.getByRole("button", { name: "Back to aliases" }).click();
-  await expect(row(page, "gpt-5.4-nano", "Aliases").getByText("Shadows a model")).toBeVisible();
+  await expect(row(page, "gpt-6-sol", "Aliases").getByText("Shadows a model")).toBeVisible();
 
   await row(page, "fast", "Aliases").click();
   await page.getByRole("treeitem", { name: /^Start/ }).click();

@@ -35,10 +35,11 @@ fn day(d: Date) -> String {
     kpmr::day::format(d)
 }
 
-// Publishes the built-in catalogue with `gpt-4o` retiring on `shutdown` in favour of
+// Publishes the built-in catalogue with `gpt-4o` retiring on `shutdown` in favour of a current
 // `replacement`, as a KPMR sync would.
 async fn retire(env: &Env, model: &str, deprecated: Date, shutdown: Date, replacement: &str) {
     let mut doc = common::kpmr::built_in();
+    common::kpmr::model(&mut doc, "openai", replacement)["status"] = json!("active");
     let m = common::kpmr::model(&mut doc, "openai", model);
     m["status"] = json!(if shutdown <= today(env) {
         "retired"
@@ -375,11 +376,11 @@ async fn a_move_adds_a_missing_replacement_and_refuses_a_model_without_one() {
     assert_eq!(moved.status, StatusCode::OK, "{:?}", moved.body);
     assert!(model_id(&env, "gpt-4.1").await.starts_with("model_"));
 
-    let mini = model_id(&env, "gpt-4o-mini").await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
     let r = env
         .app
         .get(
-            &format!("{}/deprecations/{mini}/move", base(&env)),
+            &format!("{}/deprecations/{haiku}/move", base(&env)),
             &env.owner.cookie,
         )
         .await;
