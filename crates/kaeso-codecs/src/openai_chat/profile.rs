@@ -111,10 +111,10 @@ pub struct ReplyProfile {
     /// travels with the reasoning block and goes back in this field.
     pub encrypted_reasoning: Option<&'static str>,
     pub error_detail: &'static [&'static str],
-    /// Whether the `usage` on a stream's chunks counts only that chunk's tokens, as Cloudflare
-    /// AI Gateway's does, instead of everything so far. Kaeso adds the counts up; a count after
-    /// the finish that is at least the sum is the provider's total and takes its place.
-    pub incremental_usage: bool,
+    /// The prefixes of the model ids whose streams' `usage` counts only each chunk's own tokens
+    /// instead of everything so far, as Cloudflare's Workers AI models (`@cf/`) do. Kaeso adds
+    /// their counts up; a count after the finish that is at least the sum is the total.
+    pub incremental_usage: &'static [&'static str],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -188,7 +188,7 @@ impl ReplyProfile {
         reasoning_fields: &[],
         encrypted_reasoning: None,
         error_detail: &[],
-        incremental_usage: false,
+        incremental_usage: &[],
     };
 }
 
@@ -370,11 +370,11 @@ impl ChatProfile {
         self
     }
 
-    /// The provider's streamed usage counts each chunk's own tokens
-    /// ([`ReplyProfile::incremental_usage`]).
+    /// The streamed usage of models whose ids start with one of `prefixes` counts each chunk's
+    /// own tokens ([`ReplyProfile::incremental_usage`]).
     #[must_use]
-    pub const fn incremental_usage(mut self) -> Self {
-        self.reply.incremental_usage = true;
+    pub const fn incremental_usage(mut self, prefixes: &'static [&'static str]) -> Self {
+        self.reply.incremental_usage = prefixes;
         self
     }
 

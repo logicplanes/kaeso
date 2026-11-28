@@ -775,13 +775,24 @@ impl ChatState {
             None => false,
         };
 
+        let finishes = tap
+            .choices
+            .as_deref()
+            .and_then(|c| c.first())
+            .and_then(|ch| ch.finish_reason.as_deref())
+            .is_some_and(|f| !f.is_empty());
         let mut decoded_usage = None;
         let mut summed = None;
         if let Some(usage_raw) = tap.usage
             && usage_raw.get() != "null"
         {
             let raw_json = RawJson::from(usage_raw);
-            match self.usage_so_far.read(&raw_json, &self.origin) {
+            match self.usage_so_far.read(
+                &raw_json,
+                &self.model,
+                self.finished || finishes,
+                &self.origin,
+            ) {
                 Ok((decoded, sum)) => {
                     decoded_usage = Some(decoded);
                     summed = sum;
@@ -2244,13 +2255,24 @@ mod tests {
     fn every_chat_stream_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
         let ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
         let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let body = br#"{"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":true,
+            "stream_options":{"include_usage":true,"continuous_usage_stats":true}}"#;
+        let asked = EncodeCtx::for_request(
+            dispatch::decode_request(
+                DialectId::OpenAiChat,
+                RequestKind::Generate,
+                body,
+                &crate::HeaderList::new(),
+            )
+            .unwrap(),
+        );
         let mut checked = 0;
         for (name, bytes) in crate::test_support::fixtures("openai_chat", "streams", "sse") {
             if !data_chunks(&bytes).iter().any(|c| !c["usage"].is_null()) {
                 continue;
             }
-            let run = |ctx: &EgressCtx| {
-                let mut pass = for_stream(DialectId::OpenAiChat, ctx, &enc).unwrap();
+            let run = |ctx: &EgressCtx, enc: &EncodeCtx| {
+                let mut pass = for_stream(DialectId::OpenAiChat, ctx, enc).unwrap();
                 let (out, errs, _) = feed_chunked(pass.as_mut(), &bytes, 37);
                 let usage = pass.summary().usage;
                 (
@@ -2259,7 +2281,14 @@ mod tests {
                     (usage.total_input_tokens(), usage.output_tokens),
                 )
             };
-            assert_eq!(run(&cloudflare()), run(&ectx), "{name}");
+            assert_eq!(run(&cloudflare(), &enc), run(&ectx, &enc), "{name}");
+            if !name.starts_with("providers/cloudflare-ai-gateway/") {
+                assert_eq!(
+                    run(&cloudflare(), &asked),
+                    run(&ectx, &asked),
+                    "{name}: running usage as sent"
+                );
+            }
             checked += 1;
         }
         assert!(checked >= 10, "{checked}");

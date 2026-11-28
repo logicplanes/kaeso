@@ -1762,8 +1762,9 @@ fn frames_of(bytes: &[u8]) -> Vec<Value> {
     frames(bytes).into_iter().filter(Value::is_object).collect()
 }
 
-// A model behind Cloudflare's gateway that counts cumulatively, or only at the end, reads the
-// same with the counts added up: a count of everything so far takes the sum's place.
+// Only the models the profile names count each chunk alone: every other recorded stream decodes
+// to the same events under Cloudflare's profile, running usage included. Cloudflare's own
+// streams end with the same total and reach apps alike.
 #[test]
 fn every_stream_fixture_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
     use crate::test_support::cloudflare_egress;
@@ -1774,6 +1775,9 @@ fn every_stream_fixture_reads_the_same_when_its_usage_may_count_each_chunk_alone
         }
         let as_sent = decode_whole(&bytes);
         let added = decode_with(&cloudflare_egress(), &bytes);
+        if !name.starts_with("providers/cloudflare-ai-gateway/") {
+            assert_eq!(added, as_sent, "{name}");
+        }
         let last = |events: &[StreamEvent]| {
             events.iter().rev().find_map(|e| match e {
                 StreamEvent::ResponseDelta(d) => d

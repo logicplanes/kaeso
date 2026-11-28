@@ -67,7 +67,7 @@ nav: 网关
 |---|---|---|
 | `/client/v4/accounts/{account_id}/ai/v1/…` | `EgressCtx::api_root` | 对于 Chat Completions、Responses、Messages 和嵌入，密钥的账户取代 `/v1`（[API 根路径](openai-chat-inference-clouds.md#api-根路径)）；密钥的网关写入 `cf-aig-gateway-id`。 |
 | `message.reasoning` 和 `reasoning_content`、`delta.reasoning` 和 `reasoning_content` | `Block::Reasoning` | 两个字段中是相同的文本；配置读取 `reasoning`，Chat 应用会原样收到 `reasoning_content`。 |
-| 每个流式分块中的 `usage`，以及最后一个包含全部用量的分块 | `Usage` | 每个分块只统计自身的 Token，因此 profile 的 `incremental_usage()` 会把这些数字相加（[运行中的用量](openai-chat.md#流createchatcompletionstreamresponse)）。`finish_reason` 之后的最后一个分块包含总数，由它取代相加的结果；网关后面按累计方式计数的模型给出的数字也一样。 |
+| 每个流式分块中的 `usage`，以及最后一个包含全部用量的分块 | `Usage` | 来自 Workers AI 模型的每个分块只统计自身的 Token，因此 profile 的 `incremental_usage(["@cf/"])` 会把它们相加（[运行中的用量](openai-chat.md#流createchatcompletionstreamresponse)）。`finish_reason` 之后的最后一个分块包含总数，由它取代相加的结果。其他模型的流没有录制，因此它们的用量按其他服务商的方式读取。 |
 | `usage.neurons` | `raw` 用量 | Workers AI 自己的单位；Kaeso 按 Token 计价。 |
 | `refusal`、`annotations`、`audio`、`function_call`、`tool_calls: []`、`token_ids` | extras | 为 Chat 应用往返保留。 |
 | `{"errors": [{"code", "message"}], "success": false}` | `KppError` | Cloudflare 自己的封装，用于被拒绝的令牌（401，代码 10000）、余额不足（402，代码 2021）、未知模型（404，代码 7003）或已停用模型（410，代码 7010）、图片链接（400，代码 6004）以及被拒绝的推理强度（400，代码 8001）。类型取决于状态码；消息沿用 Cloudflare 的。 |

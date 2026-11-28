@@ -37,7 +37,7 @@ pub(crate) const CLOUDFLARE_SO_FAR: [(u64, u64); 9] = [
 pub(crate) fn cloudflare_egress() -> EgressCtx {
     EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true)).with_chat_profile(
         crate::openai_chat::profile::ChatProfile::compatible("Cloudflare AI Gateway")
-            .incremental_usage(),
+            .incremental_usage(&["@cf/"]),
     )
 }
 
