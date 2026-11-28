@@ -4,6 +4,88 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.5-rc.5] - 2026-11-28
+
+This release candidate makes Kaeso accept many requests it used to refuse when an app's format and the model's format differ, covering NextChat, AutoGen, Gemini CLI, LangChain, the Vercel AI SDK and others on Claude, Grok and DeepSeek. Token counts for models whose provider can't count are now Kaeso's marked estimate, and installs stay out of search engines unless `KAESO_SEARCH_ENGINES` allows indexing the sign-in page. The console's icons move to Octicons, which requires a change in apps that pass `lucide` icons to the UI library's `Icon`. The built-in catalogue refreshes to KPMR data of 28 November 2026.
+
+- **Breaking:** Apps that import icons from `lucide` to pass to `Icon` must take them from `@logicplanes/kaeso-ui/octicons` or the icon vocabulary instead; apps that use the vocabulary change nothing. ([#1557](https://github.com/logicplanes/kaeso/pull/1557))
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.5-rc.4...v0.7.5-rc.5](https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.4...v0.7.5-rc.5)
+
+### Added
+
+- Stop sequences, `seed` and output limits below 16 tokens now work for requests from another format to Grok and other models served through OpenAI Responses. Kaeso ends the reply itself at a stop sequence or at the app's limit (sending 16 for a limit below 16) and names those fields in `kaeso-adapted`. It leaves out `seed` and names it in `kaeso-left-out`. A Responses app's own limit below 16 is still refused. ([#1556](https://github.com/logicplanes/kaeso/pull/1556))
+- OpenAI-format model lists now describe each model in the fields of OpenRouter's model list: `name`, `context_length`, `top_provider`, `architecture`, `pricing` and `supported_parameters`. The data comes from the project's catalogue, overrides included, and prices are the base prices requests are costed at, in USD per token. ([#1562](https://github.com/logicplanes/kaeso/pull/1562))
+- The new setting `search_engines` (`KAESO_SEARCH_ENGINES`, default `false`) decides whether search engines and AI crawlers may index an install. Off, the console and the gateway answer `/robots.txt` with `Disallow: /` and send `X-Robots-Tag: noindex, nofollow`. On, the console's `robots.txt` allows the sign-in page and the files that draw it, and the gateway stays `noindex`. Instance settings shows the state read-only, and every deploy path carries the value. ([#1576](https://github.com/logicplanes/kaeso/pull/1576))
+- JSON mode now works with Claude and Amazon Bedrock, which have none: Kaeso asks for one JSON object in a sentence at the end of the system prompt and names the app's field in `kaeso-adapted`. The reply is passed through as it is with no retry, so a reply cut at the output limit isn't JSON. ([#1589](https://github.com/logicplanes/kaeso/pull/1589))
+- A JSON schema for a model without structured output, such as DeepSeek, whose provider has a JSON mode now goes as that JSON mode plus the schema in the system prompt, and the app's field is named in `kaeso-adapted`. Only a schema with an object root goes this way, and the schema is instructed, not enforced. Where the provider has no JSON mode, including DeepSeek's Anthropic-format endpoint, the schema is still refused. ([#1598](https://github.com/logicplanes/kaeso/pull/1598))
+
+### Changed
+
+- The release banner on the organization's home now lays its artwork behind the words and can be closed with a button. The console remembers the closed release's version in `localStorage` (`kaeso:release-dismissed`), and a newer release brings the banner back. A pre-release reads New pre-release or Pre-release, running now. In the UI library, `Announcement` gains `scheme` and `onDismiss`, and `ReleaseArt` gains a `strip` shape. ([#1524](https://github.com/logicplanes/kaeso/pull/1524))
+- The console sidebar shows a project's full name: the switcher no longer draws up-down arrows. Search becomes a lone icon button at the foot beside the account, with its name and shortcut in the tooltip. It is the new `Sidebar.Action`, which closes the navigation on a phone. ([#1549](https://github.com/logicplanes/kaeso/pull/1549))
+- Every icon in the console, the docs and the UI library is now drawn with Octicons instead of Lucide. The icon vocabulary keeps every name, the drawings are exported as `@logicplanes/kaeso-ui/octicons`, and `Icon` draws a 16px grid filled in `currentColor`. Apps that passed `lucide` icons to `Icon` take them from `@logicplanes/kaeso-ui/octicons` or the vocabulary. ([#1557](https://github.com/logicplanes/kaeso/pull/1557))
+- Token counts for models whose provider can't count, such as DeepSeek, Mistral and Grok, now get Kaeso's own estimate in the app's format instead of a 400, marked with `kaeso-adapted: count_estimated`. Nothing is sent to the provider. A request with audio or video is still refused, models whose provider counts are asked as before, and ChatGPT plans still refuse counts. ([#1563](https://github.com/logicplanes/kaeso/pull/1563))
+- A fresh or air-gapped install starts with KPMR's model data of 28 November 2026: 3081 models from the 50 providers Kaeso calls, up from 2936, with no provider or model removed. Running gateways already have it from their hourly sync. A project that follows a model line KPMR no longer lists keeps its current model. ([#1605](https://github.com/logicplanes/kaeso/pull/1605))
+- Rust dependencies are updated: `bytes`, `sqlx`, `redis`, `clap`, `rand`, `zeroize`, `uuid`, `prost` and `regex` to their next patch or minor releases, and `tower-http` from 0.6 to 0.7. ([#1582](https://github.com/logicplanes/kaeso/pull/1582), [#1584](https://github.com/logicplanes/kaeso/pull/1584))
+- JavaScript dependencies are updated: `@testing-library/jest-dom` to 8.0.0, and a group of 18 minor and patch updates including `@anthropic-ai/sdk`, `openai`, `astro`, `eslint` and `vitest`. ([#1588](https://github.com/logicplanes/kaeso/pull/1588), [#1602](https://github.com/logicplanes/kaeso/pull/1602))
+
+#### Gateway
+
+- The `jiff` dependency moves to its 1.0 release. ([#1583](https://github.com/logicplanes/kaeso/pull/1583))
+
+#### Documentation
+
+- The performance page shows the newest benchmark run, with Kaeso 0.7.0 to 0.7.4 each run as its own gateway next to LiteLLM Rust, LiteLLM Python, Bifrost and Portkey. A per-version table covers capacity, added latency, CPU and peak memory. It states that 0.7.4 dropped a wait at the end of each reply, which cost 13% fewer requests a second and 14% more CPU per request than 0.7.3, and that the next release restores it. ([#1523](https://github.com/logicplanes/kaeso/pull/1523))
+- The KPP docs have a page of their own, Responses providers, for the providers that speak OpenAI Responses, as the Chat Completions and Messages providers already have. The mapping page keeps a pointer under the same heading. ([#1555](https://github.com/logicplanes/kaeso/pull/1555))
+- The coding tools page now sets up Gemini CLI, Qwen Code, OpenCode chat models, Crush, Goose, Aider, Continue and Open WebUI, and notes that Claude Code's own `/cost` uses its Claude price table. Calling models gains a Use frameworks section for LangChain, LlamaIndex and LiteLLM. ([#1566](https://github.com/logicplanes/kaeso/pull/1566))
+- Hosted web search across formats has a page of its own in the KPP docs, moved word for word out of the crossing-formats page, which had reached the docs' per-page size budget. Links to the section point to the new page. ([#1600](https://github.com/logicplanes/kaeso/pull/1600))
+
+#### Self-hosting
+
+- The Compose package moves to newer ClickHouse and Mailpit patch or minor releases and to Valkey 9.2.0. ([#1578](https://github.com/logicplanes/kaeso/pull/1578))
+- The Go image in the console's Dockerfile moves to a newer patch release, and the distroless base image of the gateway and updater Dockerfiles moves to a newer digest. ([#1580](https://github.com/logicplanes/kaeso/pull/1580), [#1581](https://github.com/logicplanes/kaeso/pull/1581))
+- The OpenTofu lock files for the Google Cloud managed and quick-server deployments move the Google provider to its next minor release. ([#1585](https://github.com/logicplanes/kaeso/pull/1585))
+
+### Fixed
+
+- Chat apps that send OpenAI's default values on every request, such as `presence_penalty: 0`, `frequency_penalty: 0`, `logprobs: false` or `store: false`, now work with Claude, Grok and other models. Kaeso leaves out a value equal to the field's documented default where the target format or the provider's profile would refuse the field, and names it in `kaeso-left-out`. Any other value is refused as before, so `presence_penalty: 0.5` to Claude is still a 400. ([#1550](https://github.com/logicplanes/kaeso/pull/1550))
+- Errors a retry can't fix now carry `x-should-retry: false` in every format, so Claude Code, Codex and the SDKs stop at once. A budget used up until it resets sends `Retry-After` with the seconds until the period resets, and OpenAI formats answer it as 429 `insufficient_quota`; Anthropic apps keep 429 `rate_limit_error`. Rate limits, overloads, timeouts and provider errors get no header unless the error itself says a retry is futile. Browsers may read `x-should-retry`. ([#1551](https://github.com/logicplanes/kaeso/pull/1551))
+- Multi-agent apps such as AutoGen and CrewAI now work with Claude, Grok and other models. Kaeso leaves out a Chat message's participant `name` where the target format or the provider's profile can't take it, and names it in `kaeso-left-out` by the app's message, such as `messages[1].name`. Chat providers that take names get them as before, and other unknown message fields are still refused. ([#1552](https://github.com/logicplanes/kaeso/pull/1552))
+- Forcing a tool on DeepSeek's reasoning models now works in every format. Kaeso sends the request with thinking off, which DeepSeek needs, and names the app's reasoning field in `kaeso-adapted`. A Chat request that carries DeepSeek's own `thinking` field goes as written. ([#1553](https://github.com/logicplanes/kaeso/pull/1553))
+- Anthropic apps that write `type: custom` on their tools, such as LiteLLM, now work with DeepSeek, whose Anthropic endpoint answered with a raw 422. Kaeso sends the tools without `type`. Server tools keep their `type`, and Moonshot's profile is unchanged. ([#1554](https://github.com/logicplanes/kaeso/pull/1554))
+- Gemini CLI now works with every model. Kaeso leaves out `topK` for targets without top-k sampling (Chat Completions, Responses, Bedrock Converse, and Anthropic-format providers that ignore `top_k`) and names it in `kaeso-left-out`. Anthropic and Gemini still get it. ([#1558](https://github.com/logicplanes/kaeso/pull/1558))
+- A chat, Responses, Messages or Gemini request without audio to a transcription model, such as `grok-voice-transcribe-2.0`, is refused before anything is sent, with a message pointing to `/v1/audio/transcriptions`. It no longer marks the model Unavailable for the project, because an availability listing that leaves a transcription model out is now inconclusive. A request with audio goes to the provider when the app and Kaeso both use Chat Completions or Gemini; elsewhere it gets the same refusal. Transcriptions and translations are unchanged. ([#1559](https://github.com/logicplanes/kaeso/pull/1559))
+- Tool loops of Responses apps that point to earlier reasoning by id, such as the Vercel AI SDK's, now work with reasoning models. Kaeso gives back the reasoning it returned, kept encrypted for `continuity.reasoning_ttl` and readable only with the API key that made the request. A reference whose reasoning is no longer kept is refused with a 400 and `param: input`. ([#1560](https://github.com/logicplanes/kaeso/pull/1560))
+- The Anthropic SDKs' tool runner now works through Kaeso. A request with `thread` is refused with Anthropic's own `thread_unsupported_request` rejection, so the runner, with `unsupported_request_behavior` set to `continue_unthreaded`, sends the whole conversation instead. `thread: null` is left out for every provider and named in `kaeso-left-out`. ([#1561](https://github.com/logicplanes/kaeso/pull/1561))
+- JSON-schema output now works with Claude for schemas from other formats. Kaeso closes every object with `additionalProperties: false`, turns `oneOf` into `anyOf`, moves keywords Claude refuses, such as `minimum`, `maxItems` or `multipleOf`, into the schema's description, and serves `strict: false` and a schema `description`. Each change is named in `kaeso-adapted`, and Anthropic apps' own schemas are sent as written. ([#1564](https://github.com/logicplanes/kaeso/pull/1564))
+- Gemini apps that describe tools and output with Gemini's own `Schema` (`OBJECT`, `STRING`, `nullable`), as the Google GenAI SDKs do, now work with every model. Kaeso writes it as JSON Schema for every target except Gemini, which still gets the schema as written. ([#1565](https://github.com/logicplanes/kaeso/pull/1565))
+- The project overview's latest requests name the source that reported a request, such as `Claude Code (source)`, instead of calling it Playground, which now marks only the Playground's own requests. The request inspector says Reported by for an observed request without a known source. ([#1567](https://github.com/logicplanes/kaeso/pull/1567))
+- Analytics name every model KPMR knows, including ones only a source reported. A source's model id that ends in a setting, such as `claude-opus-4-6-thinking`, counts as the model only when the model takes that setting. Usage with `group_by=model` gains a `name` on each row. Rows logged earlier are not rewritten. ([#1568](https://github.com/logicplanes/kaeso/pull/1568))
+- Tool turns of DeepSeek and other Chat providers that send empty content beside tool calls now reach Responses, Messages and Gemini apps without an empty message, text block or part, so the Vercel AI SDK's tool loop works with them. Chat apps still get the empty content back, and an empty reply without tool calls is unchanged. ([#1569](https://github.com/logicplanes/kaeso/pull/1569))
+- A Chat request with `n` above 1, or a Gemini request with `candidateCount` above 1, is refused with a message that says Kaeso returns one choice or candidate per request, instead of blaming the app's own format. The error kind and `param` stay the same. A provider reply with several choices or candidates becomes a provider error that a retry can't help. ([#1570](https://github.com/logicplanes/kaeso/pull/1570))
+- Tools from Chat, Anthropic and Gemini apps that don't set `strict` now go to Grok and other models served through OpenAI Responses with `strict: false`, so optional arguments stay optional. A tool that sets `strict` and a Responses app's own tools go as written. ([#1571](https://github.com/logicplanes/kaeso/pull/1571))
+- Streamed Chat Completions and Responses replies now work with older openai-go readers such as mods. A keepalive is the comment line `: keepalive` alone, without a blank line, and an event the app's format leaves out, such as Claude's `ping`, no longer earns one right away. A large hidden event still does. ([#1572](https://github.com/logicplanes/kaeso/pull/1572))
+- google-genai's automatic function calling now works with every model. Kaeso leaves a Gemini function's return schema (`response` and `responseJsonSchema`) out for other formats and names it in `kaeso-left-out`. A declaration key such as `behavior` is still refused. ([#1573](https://github.com/logicplanes/kaeso/pull/1573))
+- Chat Completions streams with `include_usage` now carry the usage once, in a last chunk of their own with `choices: []`, for every provider, as OpenAI sends them. Chunks with a choice go with `usage: null`, so clients that add up usage, such as LangChain, count it once. Running usage an app asked for with `continuous_usage_stats` still goes as sent. ([#1574](https://github.com/logicplanes/kaeso/pull/1574), [#1599](https://github.com/logicplanes/kaeso/pull/1599))
+- A Platform API body with a field of the wrong type now names the field and what it takes, such as `embeddings` must be one of `openai_embeddings`, `null`, instead of answering that the body is not valid JSON, which is kept for JSON that doesn't parse. A custom provider's embeddings model needs no output limit, and its outputs may be `embedding`. ([#1575](https://github.com/logicplanes/kaeso/pull/1575))
+- Replies Kaeso ends itself for Grok keep to their own request: the response cache key covers where Kaeso ends the reply, usage counts all output read from the provider, and a delta goes out only as far as a small limit reaches. DeepSeek keeps thinking with a server tool such as `deepseek_web_search`. Claude output schemas with `allOf` are joined, and an open object without keys, such as a dictionary, is refused with its path instead of closed to `{}`. ([#1596](https://github.com/logicplanes/kaeso/pull/1596))
+- The Vercel AI SDK's tool loops now work with models that write text before a tool call: Kaeso keeps that text like the reasoning before it and gives it back where an `item_reference` to a message points. This applies only to Responses apps that leave `store` on, in projects that allow responses stored at the provider, which is off by default; otherwise such requests get a 400 with `param: input`. References to other assistant messages stay refused. ([#1597](https://github.com/logicplanes/kaeso/pull/1597))
+
+#### Gateway
+
+- The MCP `show_usage_stats` tool names the sources that reported requests in its breakdown by key, as the console does (`Claude Code (source)`, or `A source` for one the user can't see), instead of a raw `source:` id, in the view and in the text summary. ([#1590](https://github.com/logicplanes/kaeso/pull/1590))
+
+#### Console
+
+- The console translates the refusal of a token count for a transcription model into German and Chinese instead of showing it in English. ([#1604](https://github.com/logicplanes/kaeso/pull/1604))
+
+#### Self-hosting
+
+- The Coolify, Dokploy, CapRover and Helm templates, and the other self-hosting templates that pin them, now run the same ClickHouse and Valkey releases as the Compose package. ([#1603](https://github.com/logicplanes/kaeso/pull/1603))
+
 ## [0.7.5-rc.4] - 2026-11-26
 
 This release candidate moves the console sidebar's collapse button from the foot to the head, next to the organization or project switcher. The foot now holds only the account. No change is marked as breaking.
@@ -1877,7 +1959,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.4...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.5...HEAD
+[0.7.5-rc.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.5
 [0.7.5-rc.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.4
 [0.7.5-rc.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.3
 [0.7.5-rc.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.2
