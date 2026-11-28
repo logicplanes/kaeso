@@ -118,14 +118,14 @@ const MAKERS = {
   interfaze: { name: "Interfaze", mark: "interfaze", namespaces: ["interfaze"] },
   quiverai: { name: "QuiverAI", mark: "quiverai", namespaces: ["quiverai"] },
   paperinstruments: { name: "Paper Instruments", mark: "paperinstruments", namespaces: ["paperinstruments"] },
-  elorian: { name: "Elorian", mark: "elorian", namespaces: ["elorian"] },
+  elorian: { name: "Elorian", mark: "elorian", namespaces: ["elorian", "elorian-labs"] },
   apodex: { name: "Apodex", mark: "apodex", namespaces: ["apodex"] },
   recursive: { name: "Recursive", mark: "recursive", namespaces: ["recursive"] },
-  ricursive: { name: "Ricursive Intelligence", mark: "ricursiveai", namespaces: ["ricursiveai"] },
+  ricursive: { name: "Ricursive Intelligence", mark: "ricursiveai", namespaces: ["ricursiveai", "ricursive-ai"] },
   respan: { name: "Respan", mark: "respan", namespaces: ["respan"] },
   nace: { name: "Nace.AI", mark: "nace-ai", namespaces: ["nace-ai"] },
   teleai: { name: "TeleAI", mark: "xingchen-agi", namespaces: ["xingchen-agi", "teleai"] },
-  mindlab: { name: "Mind Lab", mark: "mindai", namespaces: ["mindai"] },
+  mindlab: { name: "Mind Lab", mark: "mindai", namespaces: ["mindai", "mindlab"] },
   unbiased: { name: "Unbiased", mark: "unbiased", namespaces: ["unbiased"] },
   dolphin: { name: "Dolphin AI", mark: "cognitivecomputations", namespaces: ["cognitivecomputations", "dphn"] },
   inferencenet: { name: "Inference.net", mark: "inference-net", namespaces: ["inference-net"], names: /^schematron-/ },
@@ -157,6 +157,8 @@ const REGION = /^(?:global|apac|us-gov|[a-z]{2})\.(?=[a-z0-9-]+\.)/;
 const ACCOUNT = /^accounts\/[^/]+\/(models|routers)\//;
 // Venice writes embedding models as `text-embedding-<model>`.
 const EMBEDDING = /^text-embedding-/;
+// Azure writes the models Fireworks serves on Microsoft Foundry as `fw-<model>`: `fw-glm-5.3`.
+const FOUNDRY_FIREWORKS = /^fw-/;
 // Folders hosts write before every model: fal's `fal-ai/`, Workers AI's `@cf/`.
 const HOST_FOLDERS: ReadonlySet<string> = new Set(["fal-ai", "cf"]);
 
@@ -178,7 +180,7 @@ export function modelMaker(model: string): ModelMaker | undefined {
   if (outer !== undefined && !HOST_FOLDERS.has(outer)) return undefined;
   const prefix = prefixes.find((space) => name.startsWith(`${space}-`));
   if (prefix) return byNamespace.get(prefix);
-  for (const part of [name, name.replace(EMBEDDING, ""), ...nearest]) {
+  for (const part of [name, name.replace(EMBEDDING, ""), name.replace(FOUNDRY_FIREWORKS, ""), ...nearest]) {
     const rule = rules.find((r) => r.names?.test(part));
     if (rule) return rule;
   }

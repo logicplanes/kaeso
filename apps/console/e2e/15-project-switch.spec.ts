@@ -56,8 +56,8 @@ test("switching projects client-side shows the new project's data, at its top, w
     });
     expect(res.ok()).toBe(true);
   }
-  const wide = await projectWithUsage(page, org, "Switch wide", ["gpt-5.4-mini", "gpt-5.4-nano"], 4);
-  const narrow = await projectWithUsage(page, org, "Switch narrow", ["gpt-5.4-nano"], 1);
+  const wide = await projectWithUsage(page, org, "Switch wide", ["gpt-5.4-mini", "gpt-6-sol"], 4);
+  const narrow = await projectWithUsage(page, org, "Switch narrow", ["gpt-6-sol"], 1);
 
   await page.goto(`/orgs/${org}/projects/${wide}/analytics/breakdown?by=model`);
   await page.setViewportSize({ width: 1440, height: 220 });
@@ -72,7 +72,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Switch narrow/, description: "Switch project" })).toBeVisible();
   await expect(breakdownRows(page)).toHaveCount(1);
-  await expect(breakdownRows(page).first()).toContainText("gpt-5.4-nano");
+  await expect(breakdownRows(page).first()).toContainText("gpt-6-sol");
   expect(await page.locator("main > div.overflow-y-auto").evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
 
   await page.goBack();
