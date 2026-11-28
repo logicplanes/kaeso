@@ -2295,6 +2295,31 @@ mod tests {
     }
 
     #[test]
+    fn a_model_named_only_on_a_chunk_without_usage_still_adds_its_counts_up() {
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let sent = crate::test_support::workers_ai_named_once();
+        let mut pass = for_stream(DialectId::OpenAiChat, &cloudflare(), &enc).unwrap();
+        let (mut out, errs, _) = feed_chunked(pass.as_mut(), sent.as_bytes(), 29);
+        let err = errs
+            .into_iter()
+            .next()
+            .expect("the stream ended unfinished");
+        out.extend(pass.encode_error(&err));
+        let usage: Vec<Value> = data_chunks(&out)
+            .into_iter()
+            .filter(|c| !c["usage"].is_null())
+            .map(|c| c["usage"].clone())
+            .collect();
+        assert_eq!(usage.len(), 1, "{}", String::from_utf8_lossy(&out));
+        assert_eq!(
+            (&usage[0]["prompt_tokens"], &usage[0]["completion_tokens"]),
+            (&serde_json::json!(13), &serde_json::json!(3))
+        );
+        let logged = pass.summary().usage;
+        assert_eq!((logged.total_input_tokens(), logged.output_tokens), (13, 3));
+    }
+
+    #[test]
     fn running_cloudflare_usage_an_app_asked_for_counts_everything_so_far() {
         let body = br#"{"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":true,
             "stream_options":{"include_usage":true,"continuous_usage_stats":true}}"#;

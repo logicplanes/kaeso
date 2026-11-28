@@ -53,6 +53,18 @@ pub(crate) fn cloudflare_frames() -> Vec<String> {
         .collect()
 }
 
+// The model named once, on a chunk without usage, still decides how later counts read.
+pub(crate) fn workers_ai_named_once() -> String {
+    [
+        r#"{"id":"c","object":"chat.completion.chunk","model":"@cf/zai-org/glm-4.7-flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}"#,
+        r#"{"id":"c","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}],"usage":{"prompt_tokens":13,"completion_tokens":1,"total_tokens":14}}"#,
+        r#"{"id":"c","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":" there"},"finish_reason":null}],"usage":{"prompt_tokens":0,"completion_tokens":2,"total_tokens":2}}"#,
+    ]
+    .iter()
+    .map(|c| format!("data: {c}\n\n"))
+    .collect()
+}
+
 pub(crate) fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures")
 }

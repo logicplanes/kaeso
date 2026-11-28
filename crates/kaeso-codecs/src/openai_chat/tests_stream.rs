@@ -1793,3 +1793,18 @@ fn every_stream_fixture_reads_the_same_when_its_usage_may_count_each_chunk_alone
     }
     assert!(checked >= 10, "{checked}");
 }
+
+#[test]
+fn a_model_named_only_on_a_chunk_without_usage_still_adds_its_counts_up() {
+    use crate::test_support::{cloudflare_egress, workers_ai_named_once};
+    let events = decode_with(&cloudflare_egress(), workers_ai_named_once().as_bytes());
+    assert!(events.iter().any(|e| matches!(e, StreamEvent::Error(_))));
+    let out = encode(&events, true);
+    let usage: Vec<Value> = frames_of(&out)
+        .into_iter()
+        .filter(|c| !c["usage"].is_null())
+        .map(|c| c["usage"].clone())
+        .collect();
+    assert_eq!(usage.len(), 1, "{}", String::from_utf8_lossy(&out));
+    assert_eq!(counts(&usage[0]), (json!(13), json!(3), json!(16)));
+}
