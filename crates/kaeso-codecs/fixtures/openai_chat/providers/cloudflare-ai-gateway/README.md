@@ -38,7 +38,7 @@ Recorded live on 2026-11-12 with `cargo xtask record` and a token with Workers A
 | the API path names the account: `/client/v4/accounts/{account_id}/ai/v1` | the key's account becomes `EgressCtx::base_path`, its gateway the `cf-aig-gateway-id` header | REST API page |
 | errors come in Cloudflare's envelope, `{"errors": [{"code", "message"}], "success": false}`, not OpenAI's `error` object | `KppError` with Cloudflare's message; the kind follows the status | live |
 | Workers AI models send thinking twice, as `reasoning` and `reasoning_content` | the profile reads `reasoning`; Chat apps get `reasoning_content` back as it came | live |
-| every stream chunk carries `usage` for its own tokens, and the totals come in a last chunk | the last usage wins | live |
+| every stream chunk carries `usage` for its own tokens, and the totals come in a last chunk | the profile's `incremental_usage()` adds the counts up; the totals take the sum's place | live |
 | `usage.neurons`, Workers AI's billing unit | raw usage; Kaeso prices tokens from the catalogue | live |
 | no model listing in a model format (`GET …/ai/v1/models` answers 405) | a model check asks the Workers AI model search for `@cf/` models, and calls other models inconclusive after checking the key | live |
 | models Cloudflare serves only through Messages or Responses | KPMR's `gateway.egress_dialect` per model, from the model's catalogue page | catalogue |

@@ -2596,9 +2596,11 @@ pub const PROVIDERS: &[Provider] = &[
         listing: ModelListing::Complete,
         end_user_limit: None,
         // Workers AI models answer thinking as `reasoning` and the same text again as
-        // `reasoning_content` (recorded live).
+        // `reasoning_content`, and every stream chunk's `usage` counts only that chunk's tokens
+        // until a last chunk with the totals (recorded live).
         chat: ChatProfile::compatible("Cloudflare AI Gateway")
-            .reasoning_fields(&["reasoning", "reasoning_content"]),
+            .reasoning_fields(&["reasoning", "reasoning_content"])
+            .incremental_usage(),
         responses: ResponsesProfile::compatible("Cloudflare AI Gateway"),
         messages: MessagesProfile::compatible("Cloudflare AI Gateway"),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,

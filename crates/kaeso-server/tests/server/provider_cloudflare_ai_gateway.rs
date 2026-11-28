@@ -14,6 +14,7 @@ const GATEWAY: &str = "kaeso-gateway";
 const WORKERS_AI: &str = "@cf/zai-org/glm-4.7-flash";
 const CLAUDE: &str = "anthropic/claude-sonnet-5.5";
 const GPT: &str = "openai/gpt-6-luna";
+const DEEPSEEK: &str = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 fn fixture(folder: &str, name: &str) -> String {
     format!("[mock:fixture=../providers/cloudflare-ai-gateway/{folder}/{name}]")
@@ -156,6 +157,107 @@ async fn a_claude_model_goes_out_as_messages_and_a_streamed_reply_reports_its_wh
         (&json!(17), &json!(400)),
         "{usage}"
     );
+}
+
+// The recorded stream's chunks count only their own tokens: 13 prompt tokens on the first, the
+// completion tokens one chunk at a time, and the totals on the last before `[DONE]`.
+#[tokio::test]
+async fn the_request_log_counts_every_token_of_a_stream_wherever_it_ends() {
+    let env = env_with(None).await;
+    let project = format!("/orgs/{}/projects/{}", env.owner.org_id, env.project);
+    let r = env
+        .app
+        .post(
+            &format!("{project}/models"),
+            json!({ "provider": "cloudflare-ai-gateway", "model_id": DEEPSEEK }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    // DeepSeek V4.1 Flash on Workers AI: $0.30 a million prompt tokens, $1.20 a million
+    // completion tokens.
+    let priced = |prompt: i64, completion: i64| {
+        rust_decimal::Decimal::new(prompt * 30 + completion * 120, 8)
+    };
+    // Without content logging a Chat app's stream is checked on its way through, else decoded.
+    for logging in [false, true] {
+        let r = env
+            .app
+            .call(
+                Method::PATCH,
+                &format!("{project}/logs/settings"),
+                Some(json!({ "content_logging": logging })),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        // Events sent, then a broken connection or the end; chunk 7 finishes the reply.
+        for (events, cut) in [(4, true), (7, false), (8, false), (10, false)] {
+            for anthropic in [false, true] {
+                let case = format!(
+                    "content logging {logging}, {events} events, cut {cut}, Messages app {anthropic}"
+                );
+                let marker = format!(
+                    "Hi {} [mock:events={events}]{}",
+                    fixture("streams", "recorded-stream-include-usage"),
+                    if cut { " [mock:cut]" } else { "" }
+                );
+                let (path, mut body) = if anthropic {
+                    ("/v1/messages", messages(DEEPSEEK, &marker))
+                } else {
+                    let mut body = chat(DEEPSEEK, &marker);
+                    body["stream_options"] = json!({ "include_usage": true });
+                    ("/v1/chat/completions", body)
+                };
+                body["stream"] = json!(true);
+                let r = call(&env, path, Some(&env.key), anthropic, Some(body)).await;
+                assert_eq!(r.status, StatusCode::OK, "{case}: {}", r.text());
+                let completion = if cut { 5 } else { 11 };
+                if !anthropic {
+                    let usage: Vec<Value> = r
+                        .text()
+                        .lines()
+                        .filter_map(|l| l.strip_prefix("data: "))
+                        .filter_map(|d| serde_json::from_str::<Value>(d).ok())
+                        .filter(|c| c["usage"].is_object())
+                        .collect();
+                    assert_eq!(usage.len(), 1, "{case}: {}", r.text());
+                    assert_eq!(usage[0]["choices"], json!([]), "{case}");
+                    assert_eq!(
+                        (
+                            &usage[0]["usage"]["prompt_tokens"],
+                            &usage[0]["usage"]["completion_tokens"]
+                        ),
+                        (&json!(13), &json!(completion)),
+                        "{case}"
+                    );
+                }
+                let id = r.header("kaeso-request-id").unwrap().to_owned();
+                let o = env.capture.recorded(&id).await;
+                assert_eq!(o.status, if cut { 502 } else { 200 }, "{case}");
+                let u = o.usage.clone().unwrap();
+                if cut && (logging || anthropic) {
+                    // The decoder reports no usage for a reply cut before its finish; the log
+                    // estimates it.
+                    assert!(o.usage_estimated, "{case}: {u:?}");
+                    continue;
+                }
+                assert!(!o.usage_estimated, "{case}");
+                assert_eq!(
+                    (u.total_input_tokens(), u.output_tokens),
+                    (13, completion),
+                    "{case}"
+                );
+                let (_, cost) = kaeso_server::services::usage::costed(&o);
+                let expected = if cut {
+                    rust_decimal::Decimal::ZERO
+                } else {
+                    priced(13, 11)
+                };
+                assert_eq!(cost, expected, "{case}");
+            }
+        }
+    }
 }
 
 #[tokio::test]

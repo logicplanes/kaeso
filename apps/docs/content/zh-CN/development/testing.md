@@ -225,6 +225,7 @@ e2e/.venv/bin/pytest -q e2e/sdk
 | 提示中的 `[mock:gen=N]` | 编造一个含 N 个 token 的回复，以每 4 个 token 一个文本增量的方式流式发送，速率为每秒 80 个 token，或 `[mock:tps=N]` 设定的速率 |
 | 提示中的 `[mock:endless]` 与 `[mock:gen=N]` | 无限重复编造的流中的文本增量，每个增量在发送时才编码。速率超过每毫秒一个增量时，每毫秒的增量合为一个数据块发送 |
 | 提示中的 `[mock:delta=C]` 与 `[mock:gen=N]` | 让编造的回复中每个文本增量至少有 C 个字符，而不是 16 个 |
+| 提示中的 `[mock:events=N]` | 只发送流 fixture 的前 N 个事件并在那里结束流；与 `[mock:cut]` 一起使用时，连接在这些事件之后断开，而不是在流的一半之后 |
 | 提示中的 `[mock:tag=NAME]` | 为流命名，使 `MockProvider::closed_at(NAME)` 返回它在结束前被关闭的时间 |
 | 提示中的 `[mock:fail=MODEL FIXTURE]` | 用该错误 fixture 回答发往该模型的请求；`stall` 永不回答，第三部分以毫秒为单位时会延迟这么久再回答 |
 | 提示中的 `[mock:flaky=NAME N FIXTURE]` | 让携带它的前 N 个请求以该错误 fixture 失败（`drop` 表示连接中断），之后的请求正常回答 |

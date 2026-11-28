@@ -11,9 +11,10 @@ use super::convert::{nulls_to_verbatim, parse_ext, to_raw};
 use super::error::{decode_body, with_detail};
 use super::profile::ReplyReasoning;
 use super::response::{
-    ChatPart, FORM_THINKING, REASONING_CONTENT, decode_finish, decode_usage, plain_text_part,
-    read_part, take_empty_reasoning_field, take_reasoning_field,
+    ChatPart, FORM_THINKING, REASONING_CONTENT, decode_finish, plain_text_part, read_part,
+    take_empty_reasoning_field, take_reasoning_field,
 };
+use super::usage_so_far::UsageSoFar;
 use super::wire::{ChunkChoice, ChunkWire, ToolCallChunk};
 use crate::codec::{EgressCtx, StreamDecoder};
 use crate::sse::{SseEvent, SseItem, SseParser};
@@ -166,6 +167,8 @@ pub(crate) struct ChatStreamDecoder {
     error_detail: &'static [&'static str],
     tools: IndexMap<u32, ToolState>,
     running_usage: Option<Usage>,
+    usage_so_far: UsageSoFar,
+    summed_usage: Option<RawJson>,
     finished: bool,
     done: bool,
     inert: bool,
@@ -200,6 +203,8 @@ impl ChatStreamDecoder {
             error_detail: ctx.chat_profile.reply.error_detail,
             tools: IndexMap::new(),
             running_usage: None,
+            usage_so_far: UsageSoFar::new(ctx.chat_profile.reply.incremental_usage),
+            summed_usage: None,
             finished: false,
             done: false,
             inert: false,
@@ -352,7 +357,12 @@ impl ChatStreamDecoder {
             self.fail(out, err);
             return;
         }
-        match self.chunk(&raw, framing) {
+        let chunk = self.chunk(&raw, framing);
+        let event = match self.summed_usage.take() {
+            Some(usage) if chunk.as_ref().is_ok_and(Vec::is_empty) => with_usage(event, &usage),
+            _ => event,
+        };
+        match chunk {
             Ok(events) if events.is_empty() && self.thinking_parts => {
                 self.extra(crate::sse::frame_extra(&without_content_parts(event)), out);
             }
@@ -500,17 +510,22 @@ impl ChatStreamDecoder {
         }
         let mut usage = None;
         if let Some(raw) = known.usage {
-            let decoded = decode_usage(&raw, &self.origin)?;
+            let (decoded, summed) = self.usage_so_far.read(&raw, self.finished, &self.origin)?;
             if self.finished {
                 self.running_usage = None;
                 usage = Some(decoded);
             } else {
                 form.insert(
                     FORM_RUNNING_USAGE.to_owned(),
-                    raw.to_value().unwrap_or(Value::Null),
+                    summed
+                        .as_ref()
+                        .unwrap_or(&raw)
+                        .to_value()
+                        .unwrap_or(Value::Null),
                 );
                 self.running_usage = Some(decoded);
             }
+            self.summed_usage = summed;
         }
         if stop_usage.is_some() || usage.is_some() {
             let mut delta = ResponseDelta::new(stop_usage.flatten(), usage);
@@ -1123,6 +1138,22 @@ pub(crate) fn generated_call_id(scope: &str, index: impl std::fmt::Display) -> S
     } else {
         format!("call_kaeso_{scope}_{index}")
     }
+}
+
+// A chunk kept whole carries the usage so far in place of its own count, as the chunks the
+// decoder reads do.
+fn with_usage(mut event: SseEvent, usage: &RawJson) -> SseEvent {
+    let replaced =
+        serde_json::from_str::<IndexMap<String, &serde_json::value::RawValue>>(&event.data)
+            .ok()
+            .and_then(|mut chunk| {
+                *chunk.get_mut("usage")? = usage.as_raw();
+                serde_json::to_string(&chunk).ok()
+            });
+    if let Some(data) = replaced {
+        event.data = data;
+    }
+    event
 }
 
 // A chunk that carries nothing readable, such as Mistral's empty thinking chunk that closes its
