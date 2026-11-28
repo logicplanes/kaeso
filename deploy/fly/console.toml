@@ -3,7 +3,7 @@
 primary_region = "fra"
 
 [build]
-  image = "ghcr.io/logicplanes/kaeso-console:0.7.5-rc.4"
+  image = "ghcr.io/logicplanes/kaeso-console:0.7.5-rc.5"
 
 [env]
   # gateway.toml sets the same, since the gateway reads it too.
