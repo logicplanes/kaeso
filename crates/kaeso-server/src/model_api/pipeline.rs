@@ -2336,6 +2336,17 @@ async fn attempt(
     let mut plan = capability::prepare(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
     rec.outcome().egress = Some(plan.dialect);
+    // A transcription model at chat completions bills the audio it hears by its length, as at
+    // `/v1/audio/transcriptions`; each step of a route sets this for its own model.
+    let heard = match &req {
+        Request::Generate(g) => {
+            let heard =
+                eff.transcribes_only && kaeso_core::cost::priced_by_input_length(&eff.fields);
+            rec.outcome().media = heard.then(|| kaeso_core::cost::units_heard(g));
+            heard
+        }
+        _ => false,
+    };
     if sh.generation && plan.dialect != DialectId::ElevenLabs {
         return Err(fail(Stage::Capability)(super::generations::not_elevenlabs(
             &eff,
@@ -2556,6 +2567,19 @@ async fn attempt(
     let restored_tokens =
         kaeso_core::estimate::tokens_of_bytes(u64::try_from(restored_bytes).unwrap_or(u64::MAX));
 
+    let worst = WorstCase::continuing(
+        &req,
+        request_bytes,
+        keeping
+            .as_ref()
+            .map_or(
+                0,
+                crate::services::stored_responses::Keeping::earlier_tokens,
+            )
+            .saturating_add(restored_tokens),
+        &eff.fields,
+        &eff.provider,
+    );
     let admission = Admission {
         request_id: rec.outcome().request_id,
         caller: caller.clone(),
@@ -2563,29 +2587,25 @@ async fn attempt(
         kind,
         at: rec.outcome().started_at,
         timeout: timeouts.request,
-        worst: WorstCase::continuing(
-            &req,
-            request_bytes,
-            keeping
-                .as_ref()
-                .map_or(
-                    0,
-                    crate::services::stored_responses::Keeping::earlier_tokens,
-                )
-                .saturating_add(restored_tokens),
-            &eff.fields,
-            &eff.provider,
-        ),
+        worst: match &req {
+            Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
+            _ => worst,
+        },
         unpriced: kaeso_core::cost::unpriced_model(
             &eff.fields,
             &entry.overrides,
-            kind,
+            if heard {
+                RequestKind::Transcription
+            } else {
+                kind
+            },
             &eff.model_id,
         )
         .or_else(|| kaeso_core::cost::unpriced(&req, plan.dialect, eff.provider.responses())),
         sends_audio: match &req {
             Request::Transcription(_) => true,
             Request::Speech(s) => s.audio.is_some(),
+            Request::Generate(_) => heard,
             _ => false,
         },
     };

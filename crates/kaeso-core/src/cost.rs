@@ -314,8 +314,8 @@ const MOST_AUDIO_BYTES_PER_SECOND: u64 = 64_000;
 
 // Audio sent as a link or a file id is never read, so only the provider's reply can say its
 // length.
-fn uploaded(audio: &kaeso_kpp::AudioInput) -> Option<&[u8]> {
-    match &audio.source {
+fn uploaded(source: &kaeso_kpp::Source) -> Option<&[u8]> {
+    match source {
         kaeso_kpp::Source::Base64(b) => Some(&b.data),
         _ => None,
     }
@@ -388,7 +388,11 @@ fn pcm_wav_ms(b: &[u8]) -> Option<u64> {
 // The length to bill uploaded audio by when the provider reports none: an uncompressed WAV's
 // exact length, else the length the file states, unless that is too short for the file's size.
 pub fn billed_audio_ms(audio: &kaeso_kpp::AudioInput) -> Option<u64> {
-    let bytes = uploaded(audio)?;
+    billed_ms(&audio.source)
+}
+
+fn billed_ms(source: &kaeso_kpp::Source) -> Option<u64> {
+    let bytes = uploaded(source)?;
     if let Some(ms) = pcm_wav_ms(bytes) {
         return (ms > 0).then_some(ms);
     }
@@ -399,12 +403,74 @@ pub fn billed_audio_ms(audio: &kaeso_kpp::AudioInput) -> Option<u64> {
 // length the file states and the length its size allows at the lowest bitrate. `None` for audio
 // sent as a link or a file id.
 pub fn longest_audio_ms(audio: &kaeso_kpp::AudioInput) -> Option<u64> {
-    let bytes = uploaded(audio)?;
+    longest_ms(&audio.source)
+}
+
+fn longest_ms(source: &kaeso_kpp::Source) -> Option<u64> {
+    let bytes = uploaded(source)?;
     if let Some(ms) = pcm_wav_ms(bytes) {
         return Some(ms);
     }
     let by_size = ms_at(bytes.len(), LEAST_AUDIO_BYTES_PER_SECOND);
     Some(stated_ms(bytes).map_or(by_size, |ms| ms.max(by_size)))
+}
+
+pub fn per_input_length(price: &UnitPrice) -> bool {
+    price.of == "input" && matches!(price.per.as_str(), "second" | "minute" | "hour")
+}
+
+pub fn priced_by_input_length(prices: &Fields) -> bool {
+    prices.unit_prices.iter().flatten().any(per_input_length)
+}
+
+// The audio of the user's turns, as a transcription model at chat completions hears it. A part
+// Kaeso can't read, such as QwenCloud's `input_audio` without `format`, may be audio of a
+// length no one knows.
+fn heard_sources(
+    g: &kaeso_kpp::GenerateRequest,
+) -> impl Iterator<Item = Option<&kaeso_kpp::Source>> {
+    g.messages
+        .iter()
+        .filter(|m| m.role == kaeso_kpp::Role::User)
+        .flat_map(|m| &m.blocks)
+        .filter_map(|b| match b {
+            kaeso_kpp::Block::Audio(a) => Some(Some(&a.source)),
+            kaeso_kpp::Block::Unknown(_) => Some(None),
+            _ => None,
+        })
+}
+
+// What a model priced by the length of the audio it hears bills a generation for, measured as a
+// transcription's upload is. One part of unknown length leaves the whole unknown, so the cost is
+// never that of the parts Kaeso could measure alone.
+pub fn units_heard(g: &kaeso_kpp::GenerateRequest) -> MediaUnits {
+    let mut units = MediaUnits::default();
+    let mut billed = Some(0u64);
+    let mut any = false;
+    for source in heard_sources(g) {
+        any = true;
+        billed = billed
+            .zip(source.and_then(billed_ms))
+            .map(|(sum, ms)| sum.saturating_add(ms));
+    }
+    match billed {
+        _ if !any => {}
+        Some(ms) => {
+            units.input_ms = ms;
+            units.measured = true;
+        }
+        None => {
+            units.input_length_unknown = true;
+            units.longest_input_ms = longest_heard_ms(g);
+        }
+    }
+    units
+}
+
+pub fn longest_heard_ms(g: &kaeso_kpp::GenerateRequest) -> Option<u64> {
+    heard_sources(g).try_fold(0u64, |sum, source| {
+        source.and_then(longest_ms).map(|ms| sum.saturating_add(ms))
+    })
 }
 
 const MS_PER_SECOND: Decimal = Decimal::from_parts(1_000, 0, 0, false, 0);
@@ -589,7 +655,14 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     let Some(prices) = prices else {
         return false;
     };
-    let tokens = !measured_tokens || tokens_priced(usage, prices);
+    let units_billed = media
+        .filter(|m| m.measured())
+        .is_some_and(|units| units_priced(units, prices));
+    // A model priced by its units alone bills none of the tokens its provider reports beside
+    // them, as QwenCloud's ASR models report tokens and bill seconds of audio.
+    let tokens = !measured_tokens
+        || tokens_priced(usage, prices)
+        || (units_billed && !prices_tokens(prices));
     let media = match media.filter(|m| m.measured()) {
         // A provider bills a media request by one kind of unit, such as the minutes of a sound
         // effect, not also by the characters of its prompt; a token-billed model reports tokens.
@@ -599,6 +672,24 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     // Searches without a price leave part of what the provider bills unknown.
     let searches = usage.web_searches.is_none_or(|n| n == 0) || search_price(prices).is_some();
     tokens && media && searches
+}
+
+fn prices_tokens(prices: &Fields) -> bool {
+    [
+        prices.input_price,
+        prices.output_price,
+        prices.cache_read_price,
+        prices.cache_write_price,
+        prices.input_image_price,
+        prices.output_image_price,
+        prices.cache_read_image_price,
+        prices.input_audio_price,
+        prices.output_audio_price,
+        prices.reasoning_price,
+    ]
+    .iter()
+    .any(Option::is_some)
+        || prices.price_tiers.as_ref().is_some_and(|t| !t.is_empty())
 }
 
 // Every kind of token the request used has the price `cost` bills it at, with the same
@@ -1481,6 +1572,104 @@ mod tests {
         };
         assert!(is_priced(&images_only, Some(&image_price), None));
         assert!(!is_priced(&Usage::new(500, 0), Some(&image_price), None));
+    }
+
+    fn pcm(ms: u32) -> Vec<u8> {
+        let data = ms * 32;
+        let mut b = b"RIFF".to_vec();
+        b.extend_from_slice(&(36 + data).to_le_bytes());
+        b.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+        b.extend_from_slice(&16_000u32.to_le_bytes());
+        b.extend_from_slice(&32_000u32.to_le_bytes());
+        b.extend_from_slice(b"\x02\0\x10\0data");
+        b.extend_from_slice(&data.to_le_bytes());
+        b.resize(b.len() + data as usize, 0);
+        b
+    }
+
+    #[test]
+    fn a_chat_request_to_a_transcription_model_is_billed_by_the_audio_it_sends() {
+        use kaeso_kpp::{Block, GenerateRequest, Message, Role, Source};
+        let asked = |blocks: Vec<Block>| {
+            let mut g = GenerateRequest::new("qwen3-asr-flash");
+            g.messages.push(Message::new(Role::User, blocks));
+            g.messages.push(Message::new(
+                Role::Assistant,
+                vec![Block::audio(Source::bytes("audio/wav", pcm(9_000)))],
+            ));
+            g
+        };
+        let wav = |ms| Block::audio(Source::bytes("audio/wav", pcm(ms)));
+        let units = units_heard(&asked(vec![
+            Block::text("Transcribe."),
+            wav(3_000),
+            wav(1_500),
+        ]));
+        assert_eq!(
+            (units.input_ms, units.measured, units.input_length_unknown),
+            (4_500, true, false),
+            "the user's audio, not the assistant's"
+        );
+        let link = Block::audio(Source::Url("https://example.com/a.wav".into()));
+        let units = units_heard(&asked(vec![wav(3_000), link]));
+        assert_eq!(
+            (
+                units.input_ms,
+                units.input_length_unknown,
+                units.longest_input_ms
+            ),
+            (0, true, None),
+            "a link leaves the whole length unknown"
+        );
+        let uncompressed_and_unknown = units_heard(&asked(vec![
+            wav(3_000),
+            Block::audio(Source::bytes("audio/mpeg", vec![0u8; 1_000])),
+        ]));
+        assert_eq!(
+            (
+                uncompressed_and_unknown.input_length_unknown,
+                uncompressed_and_unknown.longest_input_ms
+            ),
+            (true, Some(3_000 + 2_000)),
+            "limits are charged the longest it can last"
+        );
+        assert_eq!(
+            units_heard(&asked(vec![Block::text("Hi")])),
+            MediaUnits::default()
+        );
+
+        let qwen = Fields {
+            unit_prices: Some(vec![unit("second", "input", dec!(0.000035))]),
+            ..Fields::default()
+        };
+        assert!(priced_by_input_length(&qwen));
+        let heard = MediaUnits {
+            input_ms: 4_000,
+            measured: true,
+            ..MediaUnits::default()
+        };
+        let reported = Usage::new(42, 12);
+        assert!(
+            is_priced(&reported, Some(&qwen), Some(&heard)),
+            "QwenCloud reports tokens and bills the seconds"
+        );
+        assert_eq!(
+            cost_with_media(&reported, &qwen, Some(&heard)),
+            dec!(0.00014)
+        );
+        let both = Fields {
+            output_price: Some(dec!(1)),
+            ..qwen.clone()
+        };
+        assert!(
+            !is_priced(&Usage::new(42, 12), Some(&both), Some(&heard)),
+            "input tokens of a model that prices tokens too have no price"
+        );
+        assert!(!is_priced(&reported, Some(&qwen), None));
+        assert!(!priced_by_input_length(&Fields {
+            unit_prices: Some(vec![unit("minute", "output", dec!(0.1))]),
+            ..Fields::default()
+        }));
     }
 
     #[test]

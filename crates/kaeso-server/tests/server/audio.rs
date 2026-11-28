@@ -79,7 +79,7 @@ async fn upload(env: &Env, path: &str, fields: &[(&str, &str)]) -> Answer {
     upload_file(env, path, fields, ("file", "a.mp3", "audio/mpeg", MP3)).await
 }
 
-async fn upload_file(
+pub(crate) async fn upload_file(
     env: &Env,
     path: &str,
     fields: &[(&str, &str)],
@@ -342,7 +342,7 @@ async fn other_providers_speak_in_their_own_forms() {
 }
 
 // 16 kHz, mono, 16-bit PCM: 32,000 bytes a second.
-fn wav(ms: u32) -> Vec<u8> {
+pub(crate) fn wav(ms: u32) -> Vec<u8> {
     let data = ms * 32;
     let mut b = b"RIFF".to_vec();
     b.extend_from_slice(&(36 + data).to_le_bytes());

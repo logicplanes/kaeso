@@ -638,6 +638,44 @@ impl WorstCase {
         }
     }
 
+    /// As [`WorstCase::continuing`] for a generation sent to a model that bills the audio it
+    /// hears by its length, as transcription models at chat completions do: the longest that
+    /// audio can last at the dearest price per second, minute or hour of input, besides its
+    /// tokens. Audio sent as a link or a file id, or a part Kaeso can't read, has no bound;
+    /// output tokens without a price need none.
+    #[must_use]
+    pub fn hearing(self, g: &kaeso_kpp::GenerateRequest, prices: &Fields) -> WorstCase {
+        let longest = crate::cost::longest_heard_ms(g);
+        let dearest = prices.unit_prices.as_deref().map(|list| {
+            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
+                size: None,
+                quality: None,
+                resolution: None,
+                audio: None,
+                duration: None,
+                ..p.clone()
+            })
+        });
+        let priced = Fields {
+            unit_prices: dearest,
+            ..Fields::default()
+        };
+        let units = crate::cost::MediaUnits {
+            input_ms: longest.unwrap_or(0),
+            ..crate::cost::MediaUnits::default()
+        };
+        let heard =
+            crate::cost::cost_with_media(&kaeso_kpp::Usage::default(), &priced, Some(&units));
+        let free_output = prices.output_price.is_none()
+            && prices.reasoning_price.is_none()
+            && prices.price_tiers.as_ref().is_none_or(Vec::is_empty);
+        WorstCase {
+            tokens: self.tokens,
+            nano_usd: self.nano_usd.saturating_add(crate::cost::nano_usd(heard)),
+            bounded: (self.bounded || free_output) && longest.is_some(),
+        }
+    }
+
     // Every video at the dearest price per video or second of the model, whatever its
     // resolution, sound or length, and token-priced video up to the model's output limit. A
     // job without a length priced by the second, or by the token without a limit, has no bound.
@@ -721,7 +759,7 @@ fn priced_by_length(prices: Option<&[crate::catalogue::UnitPrice]>) -> bool {
     prices
         .into_iter()
         .flatten()
-        .any(|p| p.of == "input" && matches!(p.per.as_str(), "second" | "minute" | "hour"))
+        .any(crate::cost::per_input_length)
 }
 
 pub fn exceeds(child: &Limit, parent: &Limit, rates: &RateBook) -> bool {
@@ -1071,6 +1109,64 @@ mod tests {
             w.nano_usd, 308_334,
             "the dearest tier with the largest minimum"
         );
+    }
+
+    fn hears(parts: Vec<kaeso_kpp::Block>) -> kaeso_kpp::GenerateRequest {
+        let mut g = kaeso_kpp::GenerateRequest::new("qwen3-asr-flash");
+        g.messages
+            .push(kaeso_kpp::Message::new(kaeso_kpp::Role::User, parts));
+        g
+    }
+
+    #[test]
+    fn a_chat_request_to_a_model_billed_by_audio_length_reserves_the_longest_its_audio_lasts() {
+        use kaeso_kpp::{Block, Source};
+        let prices = by_length("second", dec!(0.000035));
+        let worst = |g: &kaeso_kpp::GenerateRequest, prices: &Fields| {
+            let request = kaeso_kpp::Request::Generate(g.clone());
+            WorstCase::of(&request, 2_000_000, prices, openai()).hearing(g, prices)
+        };
+        let minute = hears(vec![
+            Block::text("Transcribe this."),
+            Block::audio(Source::bytes("audio/wav", wav(60_000))),
+        ]);
+        let w = worst(&minute, &prices);
+        assert_eq!(
+            (w.nano_usd, w.bounded),
+            (2_100_000, true),
+            "a minute at $0.000035 a second; output tokens without a price need no bound"
+        );
+        let two = hears(vec![
+            Block::audio(Source::bytes("audio/wav", wav(60_000))),
+            Block::audio(Source::bytes("audio/wav", wav(30_000))),
+        ]);
+        assert_eq!(worst(&two, &prices).nano_usd, 3_150_000, "both files");
+
+        let mut tokens_too = by_length("second", dec!(0.000035));
+        tokens_too.output_price = Some(dec!(1));
+        let w = worst(&minute, &tokens_too);
+        assert!(!w.bounded, "priced output without a limit has no bound");
+        tokens_too.output_limit = Some(1_000);
+        let w = worst(&minute, &tokens_too);
+        assert_eq!((w.nano_usd, w.bounded), (2_100_000 + 1_000_000, true));
+
+        for unreadable in [
+            Block::audio(link()),
+            Block::Unknown(kaeso_kpp::RawItem::new(
+                kaeso_kpp::DialectId::OpenAiChat,
+                kaeso_kpp::RawJson::from_string(
+                    r#"{"type":"input_audio","input_audio":{"data":"https://example.com/a.wav"}}"#
+                        .into(),
+                )
+                .unwrap(),
+            )),
+        ] {
+            let g = hears(vec![
+                Block::audio(Source::bytes("audio/wav", wav(1_000))),
+                unreadable,
+            ]);
+            assert!(!worst(&g, &prices).bounded, "{g:?}");
+        }
     }
 
     #[test]

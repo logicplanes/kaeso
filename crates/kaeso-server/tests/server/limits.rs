@@ -1052,6 +1052,76 @@ async fn parallel_transcriptions_never_overrun_a_spend_budget() {
     used(&env, lim, "0.009").await;
 }
 
+// QwenCloud bills its ASR models by the second of audio at chat completions too.
+#[tokio::test]
+async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budget() {
+    use super::provider_alibaba::{heard, wav_part};
+    let env = common::v1::env(None, None).await;
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/credentials", env.owner.org_id),
+            json!({ "provider": "alibaba", "name": "QwenCloud", "secret": "sk-test-qwencloud-budget-0000000000000" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    add_model(&env, "alibaba", "qwen3-asr-flash").await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "day", "amount": "0.003" })).await;
+    let ask = |audio: Value, also: String| {
+        let secret = secret.clone();
+        let env = &env;
+        async move {
+            call(
+                env,
+                "/v1/chat/completions",
+                Some(&secret),
+                false,
+                Some(heard("qwen3-asr-flash", audio, &also)),
+            )
+            .await
+        }
+    };
+    let mut gate = env.mock.gate();
+    let calls = (0..6)
+        .map(|_| ask(wav_part(60_000), gate.marker()))
+        .collect();
+    let answers = held(&mut gate, calls).await;
+    assert_eq!(
+        passed(&answers),
+        1,
+        "a minute at $0.000035 a second holds $0.0021 of a $0.003 budget: {:?}",
+        answers.iter().map(|a| a.status).collect::<Vec<_>>()
+    );
+    for a in answers.iter().filter(|a| a.status != StatusCode::OK) {
+        assert_eq!(a.status, StatusCode::TOO_MANY_REQUESTS, "{}", a.text());
+    }
+    let lim = lim["id"].as_str().unwrap();
+    used(&env, lim, "0.0021").await;
+
+    let r = ask(wav_part(20_000), String::new()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    used(&env, lim, "0.0028").await;
+
+    let r = ask(wav_part(60_000), String::new()).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "This request could exceed this key's daily spend budget of 0.003 USD; send shorter audio."
+    );
+
+    // Audio Kaeso can't read has no bound: it runs when nothing else does, at an unknown cost.
+    let r = ask(
+        json!({ "data": "https://example.com/memo.wav" }),
+        String::new(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-cost"), Some("unknown"));
+    used(&env, lim, "0.0028").await;
+}
+
 #[tokio::test]
 async fn parallel_voice_changes_never_overrun_a_spend_budget() {
     let env = common::v1::env(None, None).await;
