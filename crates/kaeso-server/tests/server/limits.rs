@@ -1174,6 +1174,10 @@ async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budg
         "20 s at $0.000035 a second holds $0.0007 of a $0.001 budget: {:?}",
         answers.iter().map(|a| a.status).collect::<Vec<_>>()
     );
+    for a in answers.iter().filter(|a| a.status != StatusCode::OK) {
+        assert_eq!(a.status, StatusCode::TOO_MANY_REQUESTS, "{}", a.text());
+        assert_eq!(a.header("retry-after"), Some("1"), "{}", a.text());
+    }
 }
 
 #[tokio::test]
