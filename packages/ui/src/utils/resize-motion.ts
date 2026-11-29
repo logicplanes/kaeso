@@ -75,7 +75,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       const to = sizeOf(box);
       const style = getComputedStyle(box);
       const duration = ms(style.getPropertyValue("--k-duration-dialog"));
-      const easing = style.getPropertyValue("--k-ease-standard").trim() || "ease-out";
+      const easing = style.getPropertyValue("--k-ease-move").trim() || "ease-out";
       if (running && origin && size && near(to, size)) return play(origin, to, duration, easing, at);
       size = to;
       const resized = view !== (view = viewport());

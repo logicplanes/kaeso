@@ -8,4 +8,5 @@ export type {
   SidebarProps,
   SidebarProviderProps,
   SidebarSwitcherProps,
+  SidebarToggleOptions,
 } from "./sidebar.js";

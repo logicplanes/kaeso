@@ -60,12 +60,11 @@ describe("Sidebar resizing", () => {
     fireEvent.pointerLeave(edge());
     expect(screen.queryByText("Drag")).toBeNull();
     fireEvent.pointerDown(edge(), { clientX: 248 });
+    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 250 })));
+    expect(document.body.style.cursor).toBe("");
+    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 270 })));
     expect(document.body.style.cursor).toBe("col-resize");
-    act(() => {
-      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 250 }));
-      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 270 }));
-      edge().dispatchEvent(new PointerEvent("pointerup"));
-    });
+    act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
     expect(screen.getByRole("status")).toHaveTextContent("expanded full 270");
     expect(document.body.style.cursor).toBe("");
     fireEvent.pointerDown(edge(), { clientX: 270 });
@@ -73,7 +72,7 @@ describe("Sidebar resizing", () => {
     expect(screen.getByRole("status")).toHaveTextContent("collapsed");
   });
 
-  it("stores the width once, when the drag ends, not on every move", () => {
+  it("follows the pointer by itself while dragging, and tells the app and storage the width once, when the drag ends", () => {
     render(
       <Sidebar.Provider storageKey="console">
         <Sidebar>
@@ -82,14 +81,19 @@ describe("Sidebar resizing", () => {
         <State />
       </Sidebar.Provider>,
     );
+    const column = screen.getByRole("navigation").closest(".sidebar-motion");
     fireEvent.pointerDown(edge(), { clientX: 248 });
     act(() => {
       edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 252 }));
       edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 264 }));
     });
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 264");
+    expect(column).toHaveStyle({ width: "264px" });
+    expect(screen.getByRole("navigation")).toHaveStyle({ "--k-sidebar-width": "264px" });
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 248");
     expect(localStorage.getItem("kaeso:console:width")).toBeNull();
     act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 264");
+    expect(column).toHaveStyle({ width: "264px" });
     expect(localStorage.getItem("kaeso:console:width")).toBe("264");
   });
 
@@ -127,6 +131,7 @@ describe("Sidebar resizing", () => {
       </Sidebar.Provider>,
     );
     fireEvent.pointerDown(edge(), { clientX: 248 });
+    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 260 })));
     expect(document.body.style.cursor).toBe("col-resize");
     unmount();
     expect(document.body.style.cursor).toBe("");

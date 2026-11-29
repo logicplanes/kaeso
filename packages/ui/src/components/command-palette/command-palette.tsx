@@ -264,17 +264,18 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(fu
   const settled = useScopedDialog(inline ? false : isOpen);
   const session = useOpenSession(isOpen);
   if (inline) return <Palette {...props} close={() => undefined} rootRef={ref} />;
+  // No motion on purpose: the palette opens many times a day, mostly from ⌘K, and any animation only delays it.
   return (
     <BaseDialog.Root open={isOpen} onOpenChange={(o: boolean) => setOpen(o)} onOpenChangeComplete={settled}>
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay backdrop-motion" />
+        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay" />
         <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center px-16 pt-palette">
           <BaseDialog.Popup
             ref={ref}
             aria-label={t("commandPalette.label", "Command palette")}
             initialFocus={focus.initialFocus}
             finalFocus={focus.finalFocus}
-            className="flex w-640 max-w-full flex-col overflow-hidden rounded-palette bg-raised text-fg shadow-dialog outline-none dialog-motion"
+            className="flex w-640 max-w-full flex-col overflow-hidden rounded-palette bg-raised text-fg shadow-dialog outline-none"
           >
             <Palette key={session} {...props} close={() => setOpen(false)} />
           </BaseDialog.Popup>

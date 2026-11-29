@@ -90,7 +90,7 @@ beforeEach(() => {
   FakeObserver.all = [];
   runs = [];
   size = { w: 560, h: 300 };
-  tokens = { "--k-duration-dialog": "200ms", "--k-ease-standard": "cubic-bezier(0.2, 0, 0, 1)" };
+  tokens = { "--k-duration-dialog": "200ms", "--k-ease-move": "cubic-bezier(0.77, 0, 0.175, 1)" };
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
     const shown = el.hasAttribute("data-resizing") ? reached : size;
@@ -128,7 +128,7 @@ describe("useResizeMotion", () => {
       { width: "560px", height: "300px" },
       { width: "560px", height: "420px" },
     ]);
-    expect(runs[0]!.options).toEqual({ duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    expect(runs[0]!.options).toEqual({ duration: 200, easing: "cubic-bezier(0.77, 0, 0.175, 1)" });
     expect(box()).toHaveAttribute("data-resizing");
     expect(box().style.cssText).toBe("");
     expect(box().querySelector("[data-dialog-body]")).toHaveAttribute("data-resize-clip");

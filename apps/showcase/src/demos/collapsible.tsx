@@ -3,7 +3,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Collapsible",
-  description: "Disclosure rows: a pill row with the title 12px in, a chevron at its end that turns in 200ms, and a measured height animation.",
+  description: "Disclosure rows: a pill row with the title 12px in, a chevron at its end that turns in 180ms, and content that fades in at its full height.",
   group: "Components",
   entry: "collapsible",
   import: "Collapsible",

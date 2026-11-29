@@ -4,6 +4,7 @@ import { usePortalContainer } from "../../utils/portal-context.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { cn } from "../../utils/cn.js";
+import { useSwipeDismiss } from "../../utils/swipe-dismiss.js";
 import { useUiText } from "../../i18n/context.js";
 
 const PEEK_LEAVE = 160;
@@ -35,13 +36,15 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
   }, [open, peek, onOpenChange]);
   const popup = useRef<HTMLDivElement | null>(null);
   const [contained, setContained] = useState(false);
+  const [swiped, setSwiped] = useState<HTMLDivElement | null>(null);
   const refs = useMemo(
     () =>
-      mergeRefs(popup, ref, (el: HTMLDivElement | null) => {
+      mergeRefs(popup, ref, setSwiped, (el: HTMLDivElement | null) => {
         if (el) setContained(!!el.closest('[data-app-frame="parent"]'));
       }),
     [ref],
   );
+  useSwipeDismiss(swiped, "left", sheet.close, open && !peek);
   const place = contained ? "absolute" : "fixed";
   return (
     <Dialog.Root open={open} onOpenChange={(o: boolean) => onOpenChange(o)} modal={!peek}>
@@ -54,7 +57,10 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
           data-nav-sheet=""
           initialFocus={peek ? false : () => popup.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? true}
           {...(returnFocus ? { finalFocus: returnFocus } : {})}
-          className={cn(place, "top-0 bottom-0 left-0 z-40 flex overflow-hidden bg-panel shadow-dialog outline-none safe-area-sheet sheet-motion")}
+          className={cn(
+            place,
+            "top-0 bottom-0 left-0 z-40 flex touch-pan-y touch-pinch-zoom overflow-hidden bg-panel shadow-dialog outline-none safe-area-sheet sheet-motion",
+          )}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest(LEAVES_NAVIGATION)) onOpenChange(false);
           }}

@@ -19,7 +19,7 @@ import {
 import { Collapsible } from "@base-ui/react/collapsible";
 import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 import { cn } from "../../utils/cn.js";
-import { observeResize } from "../../utils/observe-resize.js";
+import { holdResizes, observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { showsText, useHiddenDescription } from "../../utils/hidden-description.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
@@ -65,16 +65,20 @@ export const KAESO_SIDEBAR_VARIANTS = {
 } as const;
 export const KAESO_SIDEBAR_DEFAULT_VARIANTS = { mode: "expanded", item: "default", caption: "secondary" } as const;
 
+export interface SidebarToggleOptions {
+  /** Slide the sidebar and the page instead of switching at once; leave it off for keyboard toggles, which never animate. Default `true`. */
+  animate?: boolean | undefined;
+}
+
 interface SidebarCtx {
   rail: boolean;
   setRail: (v: boolean) => void;
   collapsed: boolean;
-  setCollapsed: (v: boolean) => void;
+  setCollapsed: (v: boolean, options?: SidebarToggleOptions) => void;
   peeking: boolean;
   setPeeking: (v: boolean) => void;
   width: number;
   setWidth: (v: number) => void;
-  previewWidth: (v: number | null) => void;
   storageKey: string | undefined;
   shortcut: boolean;
 }
@@ -87,11 +91,16 @@ const Ctx = createContext<SidebarCtx>({
   setPeeking: () => undefined,
   width: 248,
   setWidth: () => undefined,
-  previewWidth: () => undefined,
   storageKey: undefined,
   shortcut: false,
 });
 export const useSidebar = () => useContext(Ctx);
+
+// Items, groups and the brand only need these two; reading them apart from the rest keeps a collapse,
+// a drag or a peek from rendering every row of the sidebar again.
+const LayoutCtx = createContext<{ rail: boolean; storageKey: string | undefined }>({ rail: false, storageKey: undefined });
+const useLayout = () => useContext(LayoutCtx);
+const SlideCtx = createContext<{ current: boolean }>({ current: false });
 
 export interface SidebarProviderProps {
   children: ReactNode;
@@ -103,17 +112,18 @@ export interface SidebarProviderProps {
 export function Provider({ children, storageKey, defaultRail = false, shortcut = true }: SidebarProviderProps) {
   const [rail, setRail] = useStoredState(storageKey ? `${storageKey}:rail` : undefined, defaultRail);
   const [storedWidth, setWidth] = useStoredState(storageKey ? `${storageKey}:width` : undefined, 248);
-  const [preview, previewWidth] = useState<number | null>(null);
-  const width = clampWidth(preview ?? storedWidth);
+  const width = clampWidth(storedWidth);
   const [collapsed, setCollapsedState] = useStoredState(storageKey ? `${storageKey}:collapsed` : undefined, false);
   const [peeking, setPeeking] = useState(false);
   const lastFocus = useRef<HTMLElement | null>(null);
+  const slide = useRef(false);
   const setCollapsed = useCallback(
-    (v: boolean) => {
+    (v: boolean, options?: SidebarToggleOptions) => {
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const leaving = v && !!active?.closest("[data-sidebar-root]");
       const returning = !v && !!active?.closest("[data-sidebar-expand]");
       if (leaving) lastFocus.current = active;
+      slide.current = options?.animate ?? true;
       setCollapsedState(v);
       setPeeking(false);
       if (leaving) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-sidebar-expand]")?.focus());
@@ -132,16 +142,23 @@ export function Provider({ children, storageKey, defaultRail = false, shortcut =
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest(TYPING))) return;
       if (document.querySelector('[aria-modal="true"]') || !window.matchMedia("(min-width: 1024px)").matches) return;
-      setCollapsed(!collapsed);
+      setCollapsed(!collapsed, { animate: false });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [collapsed, setCollapsed, shortcut]);
   const value = useMemo(
-    () => ({ rail, setRail, collapsed, setCollapsed, peeking, setPeeking, width, setWidth, previewWidth, storageKey, shortcut }),
+    () => ({ rail, setRail, collapsed, setCollapsed, peeking, setPeeking, width, setWidth, storageKey, shortcut }),
     [rail, setRail, collapsed, setCollapsed, peeking, width, setWidth, storageKey, shortcut],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const layout = useMemo(() => ({ rail, storageKey }), [rail, storageKey]);
+  return (
+    <Ctx.Provider value={value}>
+      <LayoutCtx.Provider value={layout}>
+        <SlideCtx.Provider value={slide}>{children}</SlideCtx.Provider>
+      </LayoutCtx.Provider>
+    </Ctx.Provider>
+  );
 }
 Provider.displayName = "Sidebar.Provider";
 
@@ -159,8 +176,46 @@ export const SIDEBAR_MAX = 280;
 
 const clampWidth = (v: number) => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Number.isFinite(v) ? v : 248)));
 
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const offsetX = (el: HTMLElement) => {
+  const transform = getComputedStyle(el).transform;
+  return !transform || transform === "none" || typeof DOMMatrixReadOnly === "undefined" ? 0 : new DOMMatrixReadOnly(transform).m41;
+};
+const ms = (v: string) => (parseFloat(v) || 0) * (/\ds\s*$/.test(v) ? 1000 : 1);
+
+// The column changes size once and the sidebar and the page slide into place on the compositor: animating the
+// column's width instead lays the whole page out again, and runs every resize observer in it, on every frame.
+function slideColumn(column: HTMLElement, panel: HTMLElement, from: number, to: number, hidden: boolean, panelWidth: number) {
+  if (typeof panel.animate !== "function") return;
+  const style = getComputedStyle(column);
+  const timing = { duration: ms(style.getPropertyValue("--k-duration-sheet")), easing: style.getPropertyValue("--k-ease-drawer").trim() || "ease-out" };
+  const frame = column.closest("[data-app-frame]");
+  // A page inside another app frame (an embedded preview) already moves with the column that holds it.
+  const pages = [...(frame ?? column.ownerDocument).querySelectorAll<HTMLElement>("[data-sidebar-follows]")].filter(
+    (el) => el.closest("[data-app-frame]") === frame,
+  );
+  for (const page of pages) {
+    const at = offsetX(page) + from - to;
+    for (const running of page.getAnimations()) running.cancel();
+    holdResizes(page.animate([{ transform: `translateX(${at}px)` }, { transform: "translateX(0)" }], timing).finished);
+  }
+  const running = panel.getAnimations();
+  const at = running.length ? offsetX(panel) : hidden ? 0 : -panelWidth;
+  for (const r of running) r.cancel();
+  column.setAttribute("data-sliding", "");
+  const slide = panel.animate([{ transform: `translateX(${at}px)` }, { transform: `translateX(${hidden ? -panelWidth : 0}px)` }], {
+    ...timing,
+    fill: "forwards",
+  });
+  slide.onfinish = () => {
+    column.removeAttribute("data-sliding");
+    slide.cancel();
+  };
+}
+
 const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable = true, className, children, style, "aria-label": ariaLabel, ...props }, ref) {
-  const { rail, width, setWidth, previewWidth, collapsed, setCollapsed } = useSidebar();
+  const { rail, width, setWidth, collapsed, setCollapsed } = useSidebar();
+  const slide = useContext(SlideCtx);
   const t = useUiText();
   const [hint, setHint] = useState<number | null>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -168,6 +223,10 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
   const [dragging, setDragging] = useState(false);
   const endDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => endDrag.current?.(), []);
+  const column = useRef<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
+  const navEl = useRef<HTMLElement | null>(null);
+  const navRef = useMemo(() => mergeRefs(navEl, ref), [ref]);
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
@@ -178,25 +237,34 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       const startW = width;
       let moved = false;
       let last = startW;
+      // The column follows the pointer by itself; React hears of the width once, when the drag ends.
+      const follow = (w: number) => {
+        if (column.current) column.current.style.width = `${w}px`;
+        if (panel.current) panel.current.style.width = `${w}px`;
+        navEl.current?.style.setProperty("--k-sidebar-width", `${w}px`);
+      };
       const move = (ev: PointerEvent) => {
-        if (Math.abs(ev.clientX - startX) > 3) {
+        if (!moved && Math.abs(ev.clientX - startX) > 3) {
           moved = true;
           setDragging(true);
+          document.body.style.cursor = "col-resize";
+          document.body.style.userSelect = "none";
         }
         if (!moved) return;
         last = clampWidth(startW + ev.clientX - startX);
-        previewWidth(last);
+        follow(last);
       };
       const end = () => {
         handle.removeEventListener("pointermove", move);
         handle.removeEventListener("pointerup", up);
         handle.removeEventListener("pointercancel", end);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
+        if (moved) {
+          document.body.style.cursor = "";
+          document.body.style.userSelect = "";
+        }
         endDrag.current = null;
         setDragging(false);
         if (moved) setWidth(last);
-        previewWidth(null);
       };
       const up = () => {
         end();
@@ -206,17 +274,25 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       handle.addEventListener("pointermove", move);
       handle.addEventListener("pointerup", up);
       handle.addEventListener("pointercancel", end);
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
       endDrag.current = end;
     },
-    [width, setWidth, previewWidth, setCollapsed],
+    [width, setWidth, setCollapsed],
   );
   const floating = useContext(SidebarFloatingContext);
   const hidden = collapsed && !floating;
+  const shown = hidden ? 0 : rail ? 60 : width;
+  const before = useRef({ shown, hidden });
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = { shown, hidden };
+    const animate = slide.current;
+    slide.current = false;
+    if (was.hidden === hidden || !animate || reducedMotion() || !column.current || !panel.current) return;
+    slideColumn(column.current, panel.current, was.shown, shown, hidden, rail ? 60 : width);
+  }, [shown, hidden, slide, rail, width]);
   const nav = (
     <nav
-      ref={ref}
+      ref={navRef}
       aria-label={ariaLabel ?? t("sidebar.main", "Main")}
       data-rail={rail || undefined}
       data-sidebar-root=""
@@ -236,11 +312,12 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
   return (
     <div className="relative flex h-full shrink-0">
       <div
+        ref={column}
         className="sidebar-motion relative h-full shrink-0"
-        style={{ width: hidden ? 0 : rail ? 60 : width }}
+        style={{ width: shown }}
         {...(hidden ? { "data-collapsed": "", inert: true, "aria-hidden": true } : {})}
       >
-        <div className="sidebar-content-motion h-full" style={{ width: rail ? 60 : width }}>
+        <div ref={panel} className="h-full" style={{ width: rail ? 60 : width }}>
           {nav}
         </div>
       </div>
@@ -273,7 +350,7 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
             }
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setCollapsed(true);
+              setCollapsed(true, { animate: false });
             }
           }}
           className="group/edge absolute top-0 right-0 z-10 h-full w-8 cursor-col-resize rounded-pill focus-ring-inset"
@@ -318,7 +395,7 @@ export interface SidebarBrandProps {
 }
 
 const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBrand({ lead, href, label = "Kaeso", children, className }, ref) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   if (lead) {
     return (
       <Header ref={ref} className={cn(rail ? "justify-center" : "gap-2 pr-8 pl-12", className)}>
@@ -483,7 +560,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
   },
   ref,
 ) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   const t = useUiText();
   const hasCaption = showsText(caption);
   const named = showsText(label);
@@ -552,7 +629,7 @@ const Place = forwardRef<HTMLElement, SidebarPlaceProps>(function SidebarPlace(
   { avatar, label, children, href, header, footer, "aria-label": ariaLabel, className, "data-force": force },
   ref,
 ) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   const t = useUiText();
   const LinkComp = useLinkComponent();
   const named = showsText(label);
@@ -640,7 +717,7 @@ function PlaceName({ label }: { label: string }) {
 }
 
 const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarContent({ className, ...props }, ref) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   useEffect(() => {
@@ -661,10 +738,16 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
       root.removeAttribute("data-scrolled-over");
     };
   }, []);
+  // Browsers read touch-action only up to the nearest scroller, so this list has to leave sideways drags to the
+  // phone sheet around it, which closes on a swipe.
   return (
     <div
       ref={refs}
-      className={cn("flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto overscroll-contain pt-8 pb-16 scrollbar-quiet", rail ? "px-8" : "px-12", className)}
+      className={cn(
+        "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-16 overflow-y-auto overscroll-contain pt-8 pb-16 scrollbar-quiet",
+        rail ? "px-8" : "px-12",
+        className,
+      )}
       {...props}
     />
   );
@@ -672,7 +755,7 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
 Content.displayName = "Sidebar.Content";
 
 const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarFooter({ className, ...props }, ref) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   return (
     <div
       ref={ref}
@@ -700,7 +783,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
   { label, id, defaultOpen = true, collapsible = true, children, className },
   ref,
 ) {
-  const { storageKey, rail } = useSidebar();
+  const { storageKey, rail } = useLayout();
   const [open, setOpen] = useStoredState(storageKey && id ? `${storageKey}:group:${id}` : undefined, defaultOpen);
   const labelId = useId();
   if (!label || !collapsible || rail) {
@@ -756,7 +839,7 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
   { children, icon, leading, href, onClick, active, count, trailing, depth = 0, shortcut, className, "data-force": force },
   ref,
 ) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   const LinkComp = useLinkComponent();
   const sheet = useContext(SidebarSheetContext);
   const label = useRef<HTMLSpanElement>(null);
@@ -863,7 +946,7 @@ export type SidebarActionProps = {
 };
 
 const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function SidebarAction({ icon, label, shortcut, onClick, className }, ref) {
-  const { rail } = useSidebar();
+  const { rail } = useLayout();
   const sheet = useContext(SidebarSheetContext);
   const activate = () => {
     onClick?.();
@@ -899,10 +982,10 @@ const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | unde
     : collapsed
       ? t("sidebar.expand", "Expand sidebar")
       : t("sidebar.collapse", "Collapse sidebar");
-  const onClick = () => {
-    if (sheet?.peek) setCollapsed(false);
+  const onClick = (e: MouseEvent<HTMLButtonElement>) => {
+    if (sheet?.peek) setCollapsed(false, { animate: false });
     else if (sheet) sheet.close();
-    else setCollapsed(!collapsed);
+    else setCollapsed(!collapsed, { animate: e.detail > 0 });
   };
   return (
     <Tooltip content={label} {...(shortcut && !(sheet && !sheet.peek) ? { shortcut: ["["] } : {})}>

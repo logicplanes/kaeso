@@ -59,7 +59,7 @@ window.kaesoResize = {
     const samples = [];
     this.samples = samples;
     this.duration = box ? parseFloat(getComputedStyle(box).getPropertyValue("--k-duration-dialog")) : 0;
-    this.easing = box ? getComputedStyle(box).getPropertyValue("--k-ease-standard").trim() : "";
+    this.easing = box ? getComputedStyle(box).getPropertyValue("--k-ease-move").trim() : "";
     this.recording = true;
     const painted = new MessageChannel();
     const sample = () => {
