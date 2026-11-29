@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Toast as BaseToast } from "@base-ui/react/toast";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -247,7 +247,21 @@ export interface ToasterProps {
   timeout?: number | undefined;
 }
 
+// Base UI pauses toast timers while the window is blurred but not while the tab is hidden, which a phone's app
+// switcher or a minimised window does without a blur: tell it the same way the browser would.
+function usePauseWhileHidden() {
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === "hidden") window.dispatchEvent(new FocusEvent("blur"));
+      else if (document.hasFocus()) window.dispatchEvent(new FocusEvent("focus"));
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+}
+
 export const Toaster = forwardRef<HTMLDivElement, ToasterProps>(function Toaster({ limit = 3, timeout = 5000 }, ref) {
+  usePauseWhileHidden();
   return (
     <BaseToast.Provider toastManager={toastManager} limit={limit} timeout={timeout}>
       <List limit={limit} viewportRef={ref} />

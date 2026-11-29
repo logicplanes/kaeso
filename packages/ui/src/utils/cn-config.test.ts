@@ -69,7 +69,7 @@ const fullConfig = (): Config<string, string> =>
         radius: Object.keys(radius),
         shadow: Object.keys(shadow),
         "font-weight": ["regular", "medium", "semibold"],
-        ease: ["standard", "overlay", "exit", "pulse"],
+        ease: ["standard", "overlay", "exit", "move", "drawer", "pulse"],
       },
       classGroups: {
         material: [

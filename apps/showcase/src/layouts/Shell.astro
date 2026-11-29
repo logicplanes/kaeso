@@ -49,7 +49,7 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
         </span>
       </div>
     </header>
-    <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel lg:pt-8">
+    <main data-sidebar-follows class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel lg:pt-8">
       <button
         type="button"
         data-sidebar-expand
@@ -77,9 +77,9 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
     document.querySelectorAll<HTMLButtonElement>("[data-open-search]").forEach((b) => (b.onclick = () => window.dispatchEvent(new Event("kaeso:open-search"))));
     document.querySelectorAll<HTMLButtonElement>("[data-sidebar-expand]").forEach((b) => {
       let intent: ReturnType<typeof setTimeout> | undefined;
-      b.onclick = () => {
+      b.onclick = (e) => {
         clearTimeout(intent);
-        window.dispatchEvent(new Event("kaeso:expand-sidebar"));
+        window.dispatchEvent(new CustomEvent("kaeso:expand-sidebar", { detail: { animate: e.detail > 0 } }));
       };
       b.onpointerenter = () => (intent = setTimeout(() => window.dispatchEvent(new Event("kaeso:peek-sidebar")), 750));
       b.onpointerleave = () => clearTimeout(intent);

@@ -22,7 +22,7 @@ export const docs = {
       reserveLabels: 'Every label this button can show ("Copy key", "Copied"). The button keeps the width of the widest, so a state change never resizes it.',
       shortcut: "A shortcut hint: after the label (lg and xl, and in menus), or in the tooltip of an icon-only button.",
       size: "The height, from `xs` (24px) to `xl` (48px).",
-      static: "Keeps the button still when pressed, for a control whose 0.96 press would distract; it still darkens.",
+      static: "Keeps the button still when pressed, for a control whose 0.97 press would distract; it still darkens.",
       target: "Where the link opens, as on an `a` element.",
       tooltip: "Turns off an icon-only button's tooltip, for when a visible label sits next to it or the button has a tooltip of its own.",
       tooltipSide: "Where an icon-only button's tooltip appears.",

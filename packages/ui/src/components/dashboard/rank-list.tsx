@@ -55,7 +55,7 @@ export const RankList = forwardRef<
     if (!moved.length) return;
     void el.offsetHeight;
     for (const r of moved) {
-      r.style.transition = "translate var(--k-duration-chart) var(--k-ease-standard)";
+      r.style.transition = "translate var(--k-duration-chart) var(--k-ease-move)";
       r.style.translate = "";
     }
   }, [order]);

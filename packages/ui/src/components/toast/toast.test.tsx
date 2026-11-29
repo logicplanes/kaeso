@@ -107,6 +107,33 @@ describe("toasts that carry the fix or the way back", () => {
   });
 });
 
+describe("toasts on a hidden tab", () => {
+  it("tell the toasts the window is away while the tab is hidden, and back once it shows with focus", () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const focused = vi.spyOn(document, "hasFocus");
+    const heard: string[] = [];
+    const listen = (e: Event) => heard.push(e.type);
+    window.addEventListener("blur", listen, true);
+    window.addEventListener("focus", listen, true);
+    try {
+      render(<Toaster />);
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      visibility.mockReturnValue("visible");
+      focused.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      focused.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(heard).toEqual(["blur", "focus"]);
+    } finally {
+      window.removeEventListener("blur", listen, true);
+      window.removeEventListener("focus", listen, true);
+      visibility.mockRestore();
+      focused.mockRestore();
+    }
+  });
+});
+
 describe("the toast's close button", () => {
   it("sits at the end of a toast that stays and dismisses it, while a toast that leaves by itself has none", async () => {
     render(<Toaster />);

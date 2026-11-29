@@ -1,5 +1,5 @@
 @custom-variant hover {
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       @slot;
     }
@@ -135,7 +135,7 @@
 
 @utility transition-arrive {
   transition-property: margin, opacity;
-  transition-duration: 200ms;
+  transition-duration: var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-standard);
 }
 
@@ -152,7 +152,7 @@
   background-image: var(--k-primary-gradient);
   color: var(--k-on-ink);
   box-shadow: var(--k-primary-shadow);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       background-color: var(--k-ink-hover);
     }
@@ -171,7 +171,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   &:disabled,
@@ -189,7 +189,7 @@
   background-image: var(--k-danger-gradient);
   color: var(--k-on-danger);
   box-shadow: var(--k-danger-shadow);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       filter: brightness(1.08);
     }
@@ -208,7 +208,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   &:disabled,
@@ -242,7 +242,7 @@
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
   box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       background-color: var(--k-fill-control-hover, var(--k-raised-hover));
       box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
@@ -261,7 +261,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   &:disabled,
@@ -277,7 +277,7 @@
 @utility material-ghost {
   background-color: transparent;
   color: var(--k-text);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       background-color: var(--k-fill-1);
     }
@@ -294,7 +294,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   &:disabled,
@@ -308,7 +308,7 @@
 @utility material-soft {
   background-color: var(--k-fill-1);
   color: var(--k-text);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       background-color: var(--k-fill-2);
     }
@@ -325,7 +325,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   &:disabled,
@@ -340,7 +340,7 @@
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-danger-text);
   box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       background-color: var(--k-danger-tint);
       box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
@@ -359,7 +359,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
   }
   &:disabled,
@@ -376,7 +376,7 @@
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
   box-shadow: var(--k-shadow-field);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"], :focus-within) {
       box-shadow: var(--k-shadow-field-hover);
     }
@@ -426,7 +426,7 @@
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
   box-shadow: var(--k-shadow-selector);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
       box-shadow: var(--k-shadow-selector-hover);
     }
@@ -468,7 +468,7 @@
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
   box-shadow: var(--k-shadow-composer);
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover:not(:has(textarea:disabled), :has(textarea:focus-visible)) {
       box-shadow: var(--k-shadow-composer-hover);
     }
@@ -490,7 +490,7 @@
   }
   /* Ghost controls in the button row sit on the raised surface, where fill-1 disappears in dark. */
   & .material-ghost {
-    @media (hover: hover) {
+    @media (hover: hover) and (pointer: fine) {
       &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
         background-color: var(--k-raised-hover);
       }
@@ -631,54 +631,50 @@
 @utility w-anchor {
   width: var(--k-anchor-width, var(--anchor-width));
 }
+/* Popups grow from their trigger (Base UI's --transform-origin), never from nothing. One opened or closed from the
+   keyboard (data-instant: Enter on the trigger, Escape, a tooltip reached by focus or right after another) appears
+   and goes at once. */
 @utility popup-motion {
+  transform-origin: var(--transform-origin, center);
   transition-property: opacity, transform;
   transition-duration: var(--k-duration-overlay);
   transition-timing-function: var(--k-ease-overlay);
-  --k-shift-x: 0px;
-  --k-shift-y: -4px;
-  &[data-side="top"] {
-    --k-shift-y: 4px;
-  }
-  &[data-side="left"],
-  &[data-side="inline-start"] {
-    --k-shift-x: 4px;
-    --k-shift-y: 0px;
-  }
-  &[data-side="right"],
-  &[data-side="inline-end"] {
-    --k-shift-x: -4px;
-    --k-shift-y: 0px;
-  }
-  &[data-starting-style] {
-    opacity: 0;
-    transform: translate(var(--k-shift-x), var(--k-shift-y));
-  }
+  &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
+    transform: scale(0.95);
+  }
+  &[data-ending-style] {
     transition-duration: var(--k-duration-close-overlay);
     transition-timing-function: var(--k-ease-exit);
   }
+  &[data-instant] {
+    transition-duration: 0ms;
+  }
 }
+/* Dialogs grow in place, centred. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
 @utility dialog-motion {
   transition-property: opacity, transform;
   transition-duration: var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-overlay);
-  &[data-starting-style] {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+  &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
+    transform: scale(0.95);
+  }
+  &[data-ending-style] {
     transition-duration: var(--k-duration-close-dialog);
     transition-timing-function: var(--k-ease-exit);
     pointer-events: none;
+  }
+  :root:not([data-k-pointer]) & {
+    transition-duration: 0ms;
   }
 }
 @utility backdrop-motion {
   transition-property: opacity;
   transition-duration: var(--k-duration-dialog);
-  transition-timing-function: var(--k-ease-overlay);
+  transition-timing-function: var(--k-ease-standard);
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
@@ -687,11 +683,14 @@
     transition-duration: var(--k-duration-close-dialog);
     pointer-events: none;
   }
+  :root:not([data-k-pointer]) & {
+    transition-duration: 0ms;
+  }
 }
 @utility sheet-motion {
   transition-property: opacity, transform;
   transition-duration: var(--k-duration-sheet);
-  transition-timing-function: var(--k-ease-overlay);
+  transition-timing-function: var(--k-ease-drawer);
   --k-sheet-from: translateX(16px);
   &[data-side="left"] {
     --k-sheet-from: translateX(-16px);
@@ -709,11 +708,15 @@
     transition-timing-function: var(--k-ease-exit);
     pointer-events: none;
   }
+  :root:not([data-k-pointer]) &,
+  &[data-swiping] {
+    transition-duration: 0ms;
+  }
 }
 @utility indicator-motion {
   transition-property: transform, width, height, translate, left, top;
   transition-duration: var(--k-duration-indicator);
-  transition-timing-function: var(--k-ease-overlay);
+  transition-timing-function: var(--k-ease-move);
 }
 
 @keyframes k-pulse {
@@ -1261,7 +1264,7 @@
   }
   transition-property: translate;
   transition-duration: var(--k-duration-roll);
-  transition-timing-function: var(--k-ease-overlay);
+  transition-timing-function: var(--k-ease-move);
   @media (prefers-reduced-motion: reduce) {
     transition-duration: 0s;
   }
@@ -1416,7 +1419,7 @@
     --choice-invalid-hover: inset 0 0 0 2px CanvasText;
     --choice-focus: Highlight;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     :where([data-choice]:not([data-disabled], [data-readonly]):hover) > &,
     :where([data-choice-row]:hover) :where([data-choice]:not([data-disabled], [data-readonly])) > & {
       box-shadow: var(--choice-ring-hover);
@@ -1440,7 +1443,7 @@
   :where([data-choice][aria-invalid="true"]) > & {
     box-shadow: var(--choice-invalid);
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     :where([data-choice][aria-invalid="true"]:not([data-disabled], [data-readonly]):hover) > &,
     :where([data-choice-row]:hover) :where([data-choice][aria-invalid="true"]:not([data-disabled], [data-readonly])) > & {
       box-shadow: var(--choice-invalid-hover);
@@ -1518,7 +1521,7 @@
       --thumb-on: Canvas;
     }
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:not([data-disabled], [data-readonly]):hover,
     :where([data-choice-row]:hover) &:not([data-disabled], [data-readonly]) {
       box-shadow: var(--track-ring-hover);
@@ -1549,7 +1552,7 @@
   box-shadow: var(--thumb-shadow);
   transition-property: translate, transform, scale;
   transition-duration: var(--k-duration-indicator), var(--k-duration-indicator), var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-overlay), var(--k-ease-overlay), var(--k-ease-standard);
+  transition-timing-function: var(--k-ease-move), var(--k-ease-move), var(--k-ease-standard);
   @media (prefers-reduced-motion: no-preference) {
     :where([data-choice]:not([data-disabled], [data-readonly]):active) > &,
     :where([data-choice-row]:active) :where([data-choice]:not([data-disabled], [data-readonly])) > &,
@@ -1602,7 +1605,7 @@
   &[data-force~="focus"] {
     outline-color: var(--k-focus);
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:not([data-disabled]):hover {
       box-shadow:
         0 0 0 2px var(--k-bg-panel),
@@ -1643,16 +1646,19 @@
   background-color: var(--k-control-on-fill);
 }
 
+/* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
+   out everything below the panel again on every frame. */
 @utility collapse-motion {
-  height: var(--collapsible-panel-height, auto);
   overflow: clip;
-  transition-property: height, opacity;
+  transition-property: opacity;
   transition-duration: var(--k-duration-disclosure);
-  transition-timing-function: var(--k-ease-overlay);
-  &[data-starting-style],
-  &[data-ending-style] {
-    height: 0;
+  transition-timing-function: var(--k-ease-standard);
+  &[data-starting-style] {
     opacity: 0;
+  }
+  &[data-ending-style] {
+    opacity: 0;
+    transition-duration: 0ms;
   }
 }
 
@@ -1784,6 +1790,7 @@
 @keyframes k-layer-in {
   from {
     opacity: 0;
+    filter: blur(2px);
   }
 }
 @utility animate-layer-in {
@@ -1867,7 +1874,7 @@
 .k-toast-surface {
   transition-property: width, height, border-radius;
   transition-duration: var(--k-duration-toast-in);
-  transition-timing-function: var(--k-ease-overlay);
+  transition-timing-function: var(--k-ease-move);
 }
 .k-toast[data-behind]:not([data-expanded]) {
   height: var(--toast-frontmost-height, auto);
@@ -1942,7 +1949,7 @@
 @utility width-motion {
   transition-property: width;
   transition-duration: var(--k-duration-chart);
-  transition-timing-function: var(--k-ease-overlay);
+  transition-timing-function: var(--k-ease-move);
 }
 /* A decision model's box over an image: a data line with a halo in the panel's colour, so it reads on light and dark pictures. */
 @utility ring-box {
@@ -2030,17 +2037,8 @@
 
 @utility sidebar-motion {
   overflow: clip;
-  transition-property: width;
-  transition-duration: var(--k-duration-disclosure);
-  transition-timing-function: var(--k-ease-overlay);
-}
-@utility sidebar-content-motion {
-  transition-property: opacity, transform;
-  transition-duration: var(--k-duration-disclosure);
-  transition-timing-function: var(--k-ease-overlay);
-  [data-collapsed] > & {
-    opacity: 0;
-    transform: translateX(-8px);
+  &[data-sliding] {
+    overflow: visible;
   }
 }
 /* The sidebar's foot mirrors its head; when the row is tight the last control (a language name) truncates first. */

@@ -87,7 +87,11 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           onToggle={() => setNavOpen((o) => !o)}
           toggleRef={toggle}
         />
-        <Main id={mainId} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-main-top">
+        <Main
+          id={mainId}
+          data-sidebar-follows=""
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-main-top"
+        >
           {children}
         </Main>
         {corner && <div className={cn(fill === "parent" ? "absolute" : "fixed", "right-16 bottom-16 z-10 flex items-center gap-8")}>{corner}</div>}
@@ -260,9 +264,9 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       data-sidebar-expand=""
       aria-label={collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation")}
       shortcut={collapsed && shortcut ? ["["] : undefined}
-      onClick={() => {
+      onClick={(e) => {
         clearTimeout(intent.current);
-        if (collapsed && wide()) setCollapsed(false);
+        if (collapsed && wide()) setCollapsed(false, { animate: e.detail > 0 });
         else openNav();
       }}
       className={cn("hidden", collapsed && "lg:inline-flex", className)}

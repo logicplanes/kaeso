@@ -20,7 +20,7 @@ export const meta = {
 function Collapsed({ peek }: { peek: boolean }) {
   const { setCollapsed, setPeeking } = useSidebar();
   useEffect(() => {
-    setCollapsed(true);
+    setCollapsed(true, { animate: false });
     if (peek) setPeeking(true);
   }, [peek, setCollapsed, setPeeking]);
   return null;

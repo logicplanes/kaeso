@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLayoutWidth } from "../hooks/use-layout-width.js";
+import { holdResizes } from "./observe-resize.js";
 
 class FakeObserver {
   static all: FakeObserver[] = [];
@@ -106,6 +107,41 @@ describe("observeResize", () => {
     startFrame();
     expect(screen.getByTestId("first")).toHaveTextContent("210");
     expect(screen.getByTestId("second")).toHaveTextContent("310");
+  });
+
+  it("keeps what it measured while a slide holds it, and applies it in the frame after the slide", async () => {
+    render(<Anchor name="page" width="900px" />);
+    (globalThis as Globals).IS_REACT_ACT_ENVIRONMENT = false;
+    let end!: () => void;
+    holdResizes(new Promise<void>((resolve) => (end = resolve)));
+    screen.getByTestId("page").style.width = "1148px";
+    observerStep();
+    startFrame();
+    expect(screen.getByTestId("page")).toHaveTextContent("900");
+    end();
+    await Promise.resolve();
+    expect(frames).toHaveLength(1);
+    startFrame();
+    expect(screen.getByTestId("page")).toHaveTextContent("1148");
+  });
+
+  it("lets a newer hold replace one that is cut short, and applies only once the newer one ends", async () => {
+    render(<Anchor name="page" width="900px" />);
+    (globalThis as Globals).IS_REACT_ACT_ENVIRONMENT = false;
+    let endNewer!: () => void;
+    let cutShort!: (reason: Error) => void;
+    holdResizes(new Promise<void>((_, reject) => (cutShort = reject)));
+    holdResizes(new Promise<void>((resolve) => (endNewer = resolve)));
+    screen.getByTestId("page").style.width = "652px";
+    observerStep();
+    cutShort(new Error("cancelled"));
+    await Promise.resolve();
+    startFrame();
+    expect(screen.getByTestId("page")).toHaveTextContent("900");
+    endNewer();
+    await Promise.resolve();
+    startFrame();
+    expect(screen.getByTestId("page")).toHaveTextContent("652");
   });
 
   it("measures once where the browser has no ResizeObserver", () => {

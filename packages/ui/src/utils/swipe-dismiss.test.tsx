@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { useSwipeDismiss } from "./swipe-dismiss.js";
+
+function Sheet({ onDismiss }: { onDismiss: () => void }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useSwipeDismiss(el, "left", onDismiss);
+  return (
+    <div ref={setEl} data-testid="sheet">
+      Navigation
+    </div>
+  );
+}
+
+function setup() {
+  const onDismiss = vi.fn();
+  render(<Sheet onDismiss={onDismiss} />);
+  const sheet = screen.getByTestId("sheet");
+  Object.defineProperty(sheet, "offsetWidth", { configurable: true, value: 320 });
+  return { sheet, onDismiss };
+}
+
+type Point = { x: number; y?: number; at: number; id?: number; type?: string; primary?: boolean };
+function send(el: HTMLElement, kind: "pointerdown" | "pointermove" | "pointerup", p: Point) {
+  const e = new PointerEvent(kind, {
+    clientX: p.x,
+    clientY: p.y ?? 400,
+    pointerId: p.id ?? 1,
+    pointerType: p.type ?? "touch",
+    isPrimary: p.primary ?? true,
+    button: 0,
+  });
+  Object.defineProperty(e, "timeStamp", { value: p.at });
+  act(() => {
+    el.dispatchEvent(e);
+  });
+}
+function swipe(el: HTMLElement, xs: number[], step: number, extra: Partial<Point> = {}) {
+  send(el, "pointerdown", { x: xs[0]!, at: 0, ...extra });
+  xs.slice(1).forEach((x, i) => send(el, "pointermove", { x, at: (i + 1) * step, ...extra }));
+  send(el, "pointerup", { x: xs.at(-1)!, at: xs.length * step, ...extra });
+}
+
+describe("useSwipeDismiss", () => {
+  it("follows a finger toward the edge and lets a quick flick close the sheet, however short", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    send(sheet, "pointermove", { x: 180, at: 10 });
+    expect(sheet).toHaveStyle({ transform: "translateX(-20px)" });
+    expect(sheet).toHaveAttribute("data-swiping");
+    send(sheet, "pointermove", { x: 160, at: 20 });
+    send(sheet, "pointerup", { x: 160, at: 30 });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(sheet).toHaveStyle({ transform: "translateX(-100%)" });
+    expect(sheet).not.toHaveAttribute("data-swiping");
+  });
+
+  it("closes after a slow drag past a quarter of its width, and springs back from a shorter one", () => {
+    const { sheet, onDismiss } = setup();
+    swipe(sheet, [200, 180, 160, 140], 400);
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(sheet.style.transform).toBe("");
+    swipe(sheet, [200, 170, 140, 110], 400);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("resists a drag away from the edge and never closes for it", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 100, at: 0 });
+    send(sheet, "pointermove", { x: 220, at: 10 });
+    const moved = Number(/translateX\(([\d.]+)px\)/.exec(sheet.style.transform)?.[1]);
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThan(40);
+    send(sheet, "pointerup", { x: 220, at: 20 });
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it("leaves vertical drags to scrolling, and ignores the mouse and a second finger", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, y: 400, at: 0 });
+    send(sheet, "pointermove", { x: 195, y: 300, at: 10 });
+    send(sheet, "pointermove", { x: 100, y: 290, at: 20 });
+    send(sheet, "pointerup", { x: 100, y: 290, at: 30 });
+    swipe(sheet, [200, 150, 100], 10, { type: "mouse" });
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    send(sheet, "pointerdown", { x: 300, at: 5, id: 2, primary: false });
+    send(sheet, "pointermove", { x: 100, at: 10, id: 2, primary: false });
+    send(sheet, "pointerup", { x: 100, at: 15, id: 2, primary: false });
+    expect(sheet.style.transform).toBe("");
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+});

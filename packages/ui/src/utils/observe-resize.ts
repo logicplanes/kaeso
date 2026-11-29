@@ -2,9 +2,11 @@ import { flushSync } from "react-dom";
 
 const due = new Set<() => void>();
 let frame: number | null = null;
+let held: Promise<unknown> | null = null;
 
 function commitDue() {
   frame = null;
+  if (held) return;
   const runs = [...due];
   due.clear();
   flushSync(() => {
@@ -17,6 +19,18 @@ export function nextFrame(run: () => void): () => void {
   due.add(run);
   frame ??= requestAnimationFrame(commitDue);
   return () => due.delete(run);
+}
+
+// Keeps what resizes measure until `until` settles, then applies it in one frame: a sliding sidebar resizes the page
+// once, and the page's tables and charts answer that after the slide instead of taking the main thread during it.
+export function holdResizes(until: Promise<unknown>) {
+  held = until;
+  const release = () => {
+    if (held !== until) return;
+    held = null;
+    if (due.size) frame ??= requestAnimationFrame(commitDue);
+  };
+  until.then(release, release);
 }
 
 export function observeResize(targets: Iterable<Element>, onResize: (entries: readonly ResizeObserverEntry[]) => void): () => void {

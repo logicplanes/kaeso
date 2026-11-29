@@ -36,7 +36,7 @@ export const ReasoningFrame = forwardRef<HTMLDivElement, ReasoningFrameProps>(fu
         <Icon
           icon={icons.chevronRight}
           size="xs"
-          className="shrink-0 text-fg-tertiary transition-transform duration-180 ease-overlay group-hover/think:text-fg-secondary group-data-panel-open/think:rotate-90"
+          className="shrink-0 text-fg-tertiary transition-transform duration-180 ease-move group-hover/think:text-fg-secondary group-data-panel-open/think:rotate-90"
         />
         <span className={cn("shrink-0 font-medium", live && "animate-pulse-quiet reduced:animate-none")}>{heading}</span>
         <span aria-hidden={previewHidden || undefined} className="min-w-0 flex-1 truncate text-fg-tertiary group-data-panel-open/think:invisible">

@@ -103,7 +103,7 @@ function SyncCollapsed() {
       else document.documentElement.removeAttribute("data-sidebar-collapsed");
     };
     apply();
-    const expand = () => setCollapsed(false);
+    const expand = (e: Event) => setCollapsed(false, { animate: (e as CustomEvent<{ animate?: boolean }>).detail?.animate ?? true });
     document.addEventListener("astro:after-swap", apply);
     window.addEventListener("kaeso:expand-sidebar", expand);
     return () => {
