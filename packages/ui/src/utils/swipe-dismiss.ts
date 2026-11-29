@@ -6,11 +6,11 @@ export const DISMISS_DISTANCE = 0.25;
 const SLOP = 8;
 const STRETCH = 40;
 // The flick's speed is read over the last 100ms before release, so a slow drag that ends in a pause never counts.
-// Where the finger was when that window began comes from the moves around it. A moving finger reports at least every
-// few frames, even when the browser coalesces moves, so between two moves further apart than MOVING it rested at the
-// earlier one and moved only in the last MOVING before the later one: a flick after a rest can arrive as a single move.
+// Where the finger was when that window began comes from the reports around it: a finger already moving moved between
+// them, however far apart the browser delivered them; a finger that had been still (touch-down, or no change since the
+// report before) only started within the frame before the next report, so a flick after a rest can be a single move.
 const RECENT = 100;
-const MOVING = 50;
+const FRAME = 17;
 
 export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", onDismiss: () => void, enabled = true) {
   useEffect(() => {
@@ -25,17 +25,22 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     const sample = (x: number, at: number) => {
       samples.push({ x, at });
       const inWindow = samples.findIndex((s) => at - s.at <= RECENT);
-      samples = samples.slice(Math.max(0, inWindow - 1));
+      samples = samples.slice(Math.max(0, inWindow - 2));
+    };
+    const samplesOf = (e: PointerEvent) => {
+      const coalesced = e.getCoalescedEvents?.() ?? [];
+      for (const c of coalesced.length ? coalesced : [e]) sample(c.clientX, c.timeStamp);
     };
     const releaseSpeed = () => {
       const last = samples.at(-1);
       if (!last) return 0;
       const cutoff = last.at - RECENT;
       const next = samples.findIndex((s) => s.at >= cutoff);
-      const [before, after] = [samples[next - 1], samples[next]];
+      const [earlier, before, after] = [samples[next - 2], samples[next - 1], samples[next]];
       let from = samples[0] ?? last;
       if (before && after) {
-        const moving = Math.min(after.at - before.at, MOVING);
+        const still = !earlier || earlier.x === before.x;
+        const moving = still ? Math.min(after.at - before.at, FRAME) : after.at - before.at;
         const share = Math.min(1, Math.max(0, cutoff - (after.at - moving)) / moving);
         from = { x: before.x + (after.x - before.x) * share, at: cutoff };
       }
@@ -62,7 +67,7 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointer) return;
       dx = e.clientX - startX;
-      sample(e.clientX, e.timeStamp);
+      samplesOf(e);
       if (!dragging) {
         const dy = e.clientY - startY;
         if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) return reset();

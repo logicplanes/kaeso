@@ -21,8 +21,8 @@ function setup() {
   return { sheet, onDismiss };
 }
 
-type Point = { x: number; y?: number; at: number; id?: number; type?: string; primary?: boolean };
-function send(el: HTMLElement, kind: "pointerdown" | "pointermove" | "pointerup", p: Point) {
+type Point = { x: number; y?: number; at: number; id?: number; type?: string; primary?: boolean; coalesced?: { x: number; at: number }[] };
+function event(kind: string, p: Point) {
   const e = new PointerEvent(kind, {
     clientX: p.x,
     clientY: p.y ?? 400,
@@ -32,6 +32,11 @@ function send(el: HTMLElement, kind: "pointerdown" | "pointermove" | "pointerup"
     button: 0,
   });
   Object.defineProperty(e, "timeStamp", { value: p.at });
+  return e;
+}
+function send(el: HTMLElement, kind: "pointerdown" | "pointermove" | "pointerup", p: Point) {
+  const e = event(kind, p);
+  if (p.coalesced) Object.defineProperty(e, "getCoalescedEvents", { value: () => p.coalesced!.map((c) => event(kind, { ...p, ...c })) });
   act(() => {
     el.dispatchEvent(e);
   });
@@ -107,6 +112,40 @@ describe("useSwipeDismiss", () => {
     send(sheet, "pointermove", { x: 175, at: 2000 });
     send(sheet, "pointerup", { x: 175, at: 2016 });
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on a short flick after a rest that slows down before the release", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    send(sheet, "pointermove", { x: 180, at: 1000 });
+    for (const [x, at] of [
+      [179, 1016],
+      [178, 1032],
+      [177, 1048],
+      [176, 1064],
+      [175, 1080],
+    ] as const)
+      send(sheet, "pointermove", { x, at });
+    send(sheet, "pointerup", { x: 175, at: 1090 });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the moves a browser packs into one event, so a slow drag delivered late stays open", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    send(sheet, "pointermove", {
+      x: 188,
+      at: 1000,
+      coalesced: [
+        { x: 198, at: 900 },
+        { x: 196, at: 925 },
+        { x: 193, at: 950 },
+        { x: 190, at: 975 },
+        { x: 188, at: 1000 },
+      ],
+    });
+    send(sheet, "pointerup", { x: 188, at: 1001 });
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it("stays open when the finger pauses after a flick before lifting", () => {
