@@ -6,6 +6,7 @@ export const DISMISS_DISTANCE = 0.25;
 const SLOP = 8;
 const STRETCH = 40;
 // The flick's speed is read over the last 100ms before release, so a slow drag that ends in a pause never counts.
+// The last position before that window stays as its start: a finger that rested there was still there when it began.
 const RECENT = 100;
 
 export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", onDismiss: () => void, enabled = true) {
@@ -20,7 +21,15 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     let samples: { x: number; at: number }[] = [];
     const sample = (x: number, at: number) => {
       samples.push({ x, at });
-      samples = samples.filter((s) => at - s.at <= RECENT);
+      const inWindow = samples.findIndex((s) => at - s.at <= RECENT);
+      samples = samples.slice(Math.max(0, inWindow - 1));
+    };
+    const releaseSpeed = () => {
+      const last = samples.at(-1);
+      const first = samples[0];
+      if (!last || !first) return 0;
+      const from = Math.max(first.at, last.at - RECENT);
+      return last.at > from ? ((last.x - first.x) * toward) / (last.at - from) : 0;
     };
     const place = (offset: number) => {
       const out = offset * toward > 0 ? offset : (offset * STRETCH) / (STRETCH + Math.abs(offset));
@@ -59,8 +68,7 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
       const swiped = dragging;
       const toEdge = dx * toward;
       sample(e.clientX, e.timeStamp);
-      const [first, last] = [samples[0], samples.at(-1)];
-      const speed = first && last && last.at > first.at ? ((last.x - first.x) * toward) / (last.at - first.at) : 0;
+      const speed = releaseSpeed();
       reset();
       if (!swiped) return;
       if (toEdge > 0 && (speed > DISMISS_VELOCITY || toEdge > el.offsetWidth * DISMISS_DISTANCE)) {

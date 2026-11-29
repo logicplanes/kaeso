@@ -74,6 +74,22 @@ describe("useSwipeDismiss", () => {
     expect(sheet.style.transform).toBe("");
   });
 
+  it("closes on a quick flick after the finger rested, even when the flick arrives as one move", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    send(sheet, "pointermove", { x: 175, at: 2000 });
+    send(sheet, "pointerup", { x: 175, at: 2016 });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open when the finger pauses after a flick before lifting", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    send(sheet, "pointermove", { x: 175, at: 120 });
+    send(sheet, "pointerup", { x: 175, at: 420 });
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it("resists a drag away from the edge and never closes for it", () => {
     const { sheet, onDismiss } = setup();
     send(sheet, "pointerdown", { x: 100, at: 0 });
