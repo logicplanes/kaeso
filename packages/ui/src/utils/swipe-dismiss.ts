@@ -6,8 +6,10 @@ export const DISMISS_DISTANCE = 0.25;
 const SLOP = 8;
 const STRETCH = 40;
 // The flick's speed is read over the last 100ms before release, so a slow drag that ends in a pause never counts.
-// The last position before that window stays as its start: a finger that rested there was still there when it began.
+// Where the finger was when that window began comes from the moves around it; moves further apart than REST mean the
+// finger rested, so it was still at the earlier one (a flick after a rest can arrive as a single move).
 const RECENT = 100;
+const REST = 50;
 
 export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", onDismiss: () => void, enabled = true) {
   useEffect(() => {
@@ -26,10 +28,16 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     };
     const releaseSpeed = () => {
       const last = samples.at(-1);
-      const first = samples[0];
-      if (!last || !first) return 0;
-      const from = Math.max(first.at, last.at - RECENT);
-      return last.at > from ? ((last.x - first.x) * toward) / (last.at - from) : 0;
+      if (!last) return 0;
+      const cutoff = last.at - RECENT;
+      const next = samples.findIndex((s) => s.at >= cutoff);
+      const [before, after] = [samples[next - 1], samples[next]];
+      let from = samples[0] ?? last;
+      if (before && after) {
+        const rested = after.at - before.at > REST;
+        from = { x: rested ? before.x : before.x + ((after.x - before.x) * (cutoff - before.at)) / (after.at - before.at), at: cutoff };
+      }
+      return last.at > from.at ? ((last.x - from.x) * toward) / (last.at - from.at) : 0;
     };
     const place = (offset: number) => {
       const out = offset * toward > 0 ? offset : (offset * STRETCH) / (STRETCH + Math.abs(offset));

@@ -74,6 +74,14 @@ describe("useSwipeDismiss", () => {
     expect(sheet.style.transform).toBe("");
   });
 
+  it("stays open for a steady drag just under the flick speed whose moves straddle the start of the last 100ms", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    for (let i = 1; i <= 6; i++) send(sheet, "pointermove", { x: 200 - 2 * i, at: 19 * i });
+    send(sheet, "pointerup", { x: 188, at: 117 });
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it("closes on a quick flick after the finger rested, even when the flick arrives as one move", () => {
     const { sheet, onDismiss } = setup();
     send(sheet, "pointerdown", { x: 200, at: 0 });
