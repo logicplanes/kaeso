@@ -1,6 +1,6 @@
 {
   "name": "kaeso-mcp-views",
-  "version": "0.7.5-rc.5",
+  "version": "0.7.5-rc.6",
   "private": true,
   "type": "module",
   "description": "The interactive views Kaeso's MCP server shows in hosts that support MCP Apps.",
