@@ -6,11 +6,11 @@ export const DISMISS_DISTANCE = 0.25;
 const SLOP = 8;
 const STRETCH = 40;
 // The flick's speed is read over the last 100ms before release, so a slow drag that ends in a pause never counts.
-// Where the finger was when that window began comes from the moves around it. A moving finger reports at least once a
-// frame, so between two moves further apart it rested at the earlier one and only moved in the last frame before the
-// later one: a flick after a rest can arrive as a single move.
+// Where the finger was when that window began comes from the moves around it. A moving finger reports at least every
+// few frames, even when the browser coalesces moves, so between two moves further apart than MOVING it rested at the
+// earlier one and moved only in the last MOVING before the later one: a flick after a rest can arrive as a single move.
 const RECENT = 100;
-const FRAME = 17;
+const MOVING = 50;
 
 export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", onDismiss: () => void, enabled = true) {
   useEffect(() => {
@@ -35,7 +35,7 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
       const [before, after] = [samples[next - 1], samples[next]];
       let from = samples[0] ?? last;
       if (before && after) {
-        const moving = Math.min(after.at - before.at, FRAME);
+        const moving = Math.min(after.at - before.at, MOVING);
         const share = Math.min(1, Math.max(0, cutoff - (after.at - moving)) / moving);
         from = { x: before.x + (after.x - before.x) * share, at: cutoff };
       }

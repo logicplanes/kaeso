@@ -82,6 +82,25 @@ describe("useSwipeDismiss", () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
+  it("stays open for a slow drag whose moves the browser coalesced around the start of the last 100ms", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    for (const [x, at] of [
+      [198, 16],
+      [197, 32],
+      [195, 48],
+      [192, 80],
+      [190, 96],
+      [188, 112],
+      [187, 128],
+      [185, 144],
+      [183, 160],
+    ] as const)
+      send(sheet, "pointermove", { x, at });
+    send(sheet, "pointerup", { x: 183, at: 161 });
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it("closes on a quick flick after the finger rested, even when the flick arrives as one move", () => {
     const { sheet, onDismiss } = setup();
     send(sheet, "pointerdown", { x: 200, at: 0 });
