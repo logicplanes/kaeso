@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.7.5-rc.6"
+    "version": "0.7.5-rc.7"
   },
   "paths": {
     "/platform/v1/auth/demo": {
@@ -49739,7 +49739,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.7.5-rc.6"
+            "example": "0.7.5-rc.7"
           }
         }
       },
@@ -50998,7 +50998,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.5-rc.6"
+            "example": "0.7.5-rc.7"
           },
           "github_stars": {
             "type": [
@@ -51776,7 +51776,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.5-rc.6"
+            "example": "0.7.5-rc.7"
           },
           "releases": {
             "type": "array",
