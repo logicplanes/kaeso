@@ -40,6 +40,26 @@ describe("Icon", () => {
     expect(new Set(objects.map((name) => icons[name])).size).toBe(objects.length);
   });
 
+  it("draws a company's mark only for that company, never as a generic icon", async () => {
+    const drawings: Record<string, unknown> = await import("../../icons/octicons.js");
+    const primerMarks = [
+      "Copilot",
+      "CopilotError",
+      "CopilotWarning",
+      "Dependabot",
+      "Hubot",
+      "LogoGist",
+      "LogoGithub",
+      "LockupGithub",
+      "MarkGithub",
+      "Mcp",
+      "Squirrel",
+      "Vscode",
+    ];
+    expect(primerMarks.filter((name) => name in drawings)).toEqual(["MarkGithub"]);
+    expect(Object.entries(icons).flatMap(([name, drawing]) => (drawing === drawings.MarkGithub ? [name] : []))).toEqual(["github"]);
+  });
+
   it("draws one icon until it changes, then shrinks the old one out as the new one grows in", () => {
     const { container, rerender } = render(<Icon icon={icons.copy} label="Copy" />);
     expect(container.querySelectorAll("svg")).toHaveLength(1);
