@@ -67,6 +67,9 @@ pub struct Admission {
     pub at: OffsetDateTime,
     pub timeout: Duration,
     pub worst: WorstCase,
+    // Whether spend budgets can bound the request apart from its tokens: audio billed by a
+    // length Kaeso can't measure leaves spend unbounded, while its tokens stay bounded.
+    pub spend_bounded: bool,
     pub unpriced: Option<Unpriced>,
     // A transcription, a translation or a voice change is billed by the audio it sends, so a
     // refusal asks for shorter audio rather than fewer output tokens.

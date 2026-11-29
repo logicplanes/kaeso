@@ -71,6 +71,7 @@ console.log(transcript.text);
 - **翻译**只发给有翻译端点的服务商：OpenAI、Groq 和 Together AI。
 - **QwenCloud 的**文件转写模型（`*-filetrans`）只回复异步任务，其流式和实时模型只接受 WebSocket 连接，因此会被拒绝。
 - **转写模型只做转写。** 这是指 [KPMR](../kpmr/index.md) 将类型标为 `transcription` 的模型，或 KPMR 未列出、接受音频而不接受文本并返回文本的模型。这类模型会在发送任何内容之前拒绝不带音频的 Chat、Responses、Messages 和 Gemini 请求：“The model `grok-voice-transcribe-2.0` is a transcription model; send it to `/v1/audio/transcriptions`.” 只有当应用发出的格式和 Kaeso 发给模型的格式都是 Chat Completions 或 Gemini（可携带音频的格式）时，带音频的请求才会到达服务商。Kaeso 把音频转换为 Chat Completions 时只发送 base64，因此 Gemini 应用的 `fileData` 无法到达以这种方式提供的模型（[音频和视频](../development/kpp/media.md#音频和视频)）。Gemini、QwenCloud 和 Mistral 在那里提供这些模型。对于 Gemini 和 QwenCloud 的模型，以及在 Kaeso 中没有转写端点的服务商，拒绝信息为“The model `gemini-3.5-transcribe` only transcribes; send it audio.” 令牌计数请求会被拒绝，批处理也不接受转写模型。
+- **发给转写模型的 Chat 请求按音频计费。** 按音频的秒、分钟或小时计价的模型（例如 QwenCloud 的 `qwen3-asr-flash`），费用是 Chat 请求所发送音频的时长。Kaeso 像处理转写一样从文件中读取该时长（见下文），而不是依据服务商报告的令牌。以链接发送的音频，或 Kaeso 无法读取的部分（例如 QwenCloud 不带 `format` 的 `input_audio`），费用为**未知**，在硬性预算下也无法限定（[限额和预算](../console/limits-and-budgets.md#应用看到的内容)）。
 
 ## 服务商
 

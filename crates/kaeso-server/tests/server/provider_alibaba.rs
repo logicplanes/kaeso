@@ -12,6 +12,27 @@ const SECRET: &str = "sk-ws-0123456789abcdef-alibaba-test-credential";
 const FLASH: &str = "qwen3.7-flash";
 const EFFORT: &str = "qwen3.8-flash";
 const EMBED: &str = "text-embedding-v4";
+const ASR: &str = "qwen3-asr-flash";
+// QwenCloud's chat completion with a transcript and usage in tokens and `seconds`.
+const ASR_REPLY: &str =
+    "[mock:fixture=../../openai_transcriptions/providers/alibaba/responses/chat]";
+
+// A chat request with audio for a transcription model, as QwenCloud's documentation shows one.
+pub(crate) fn heard(model: &str, audio: Value, also: &str) -> Value {
+    json!({
+        "model": model,
+        "messages": [
+            { "role": "system", "content": format!("{ASR_REPLY} {also}") },
+            { "role": "user", "content": [{ "type": "input_audio", "input_audio": audio }] }
+        ]
+    })
+}
+
+pub(crate) fn wav_part(ms: u32) -> Value {
+    use base64::Engine as _;
+    let data = base64::engine::general_purpose::STANDARD.encode(super::audio::wav(ms));
+    json!({ "data": data, "format": "wav" })
+}
 
 fn fixture(folder: &str, name: &str) -> String {
     format!("[mock:fixture=../providers/alibaba/{folder}/{name}]")
@@ -88,6 +109,118 @@ fn sse_data(text: &str) -> Vec<Value> {
         .filter_map(|l| l.strip_prefix("data: "))
         .filter_map(|d| serde_json::from_str(d).ok())
         .collect()
+}
+
+#[tokio::test]
+async fn an_asr_model_at_chat_completions_is_priced_by_the_seconds_of_audio_it_hears() {
+    let env = env().await;
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project),
+            json!({ "provider": "alibaba", "model_id": ASR }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(heard(ASR, wav_part(3_000), "")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        r.json()["choices"][0]["message"]["content"],
+        "Welcome to Alibaba Cloud."
+    );
+    let o = env.outcomes().await.into_iter().last().unwrap();
+    let media = o.media.clone().unwrap();
+    assert_eq!((media.input_ms, media.measured), (3_000, true));
+    assert_eq!(o.usage.as_ref().unwrap().total_input_tokens(), 42);
+    assert!(kaeso_server::services::usage::cost_known(&o));
+    let (_, cost) = kaeso_server::services::usage::costed(&o);
+    assert_eq!(
+        cost,
+        "0.000105".parse::<rust_decimal::Decimal>().unwrap(),
+        "3 s at $0.000035 a second; QwenCloud's tokens aren't billed"
+    );
+    assert_eq!(kaeso_server::services::logs::cost_basis(&o), "measured");
+    assert_eq!(r.header("kaeso-cost"), Some("0.000105"));
+
+    // Metadata after the samples, such as a `LIST` chunk, isn't audio.
+    let mut tagged = super::audio::wav(3_000);
+    tagged.extend_from_slice(b"LIST\x00\x7d\x00\x00");
+    tagged.resize(tagged.len() + 32_000, b'x');
+    let riff = u32::try_from(tagged.len() - 8).unwrap();
+    tagged[4..8].copy_from_slice(&riff.to_le_bytes());
+    let data = {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(&tagged)
+    };
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(heard(ASR, json!({ "data": data, "format": "wav" }), "")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-cost"), Some("0.000105"));
+
+    // `/v1/audio/transcriptions` prices the same model alike.
+    let clip = super::audio::wav(2_000);
+    let r = super::audio::upload_file(
+        &env,
+        "/v1/audio/transcriptions",
+        &[("model", ASR)],
+        ("file", "a.wav", "audio/wav", &clip),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let o = env.outcomes().await.into_iter().last().unwrap();
+    assert_eq!(o.media.as_ref().unwrap().input_ms, 2_000);
+    assert!(kaeso_server::services::usage::cost_known(&o));
+    assert_eq!(
+        kaeso_server::services::usage::costed(&o).1,
+        "0.00007".parse::<rust_decimal::Decimal>().unwrap()
+    );
+
+    // QwenCloud's own `input_audio` without `format` can't be read, so its length is unknown.
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(heard(
+            ASR,
+            json!({ "data": "https://example.com/memo.wav" }),
+            "",
+        )),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let o = env.outcomes().await.into_iter().last().unwrap();
+    assert!(o.media.as_ref().unwrap().input_length_unknown);
+    assert!(!kaeso_server::services::usage::cost_known(&o));
+    assert_eq!(r.header("kaeso-cost"), Some("unknown"));
+
+    // A model priced by the token keeps its token price at chat completions.
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(chat(FLASH, "Hi")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let o = env.outcomes().await.into_iter().last().unwrap();
+    assert!(o.media.is_none());
+    assert!(kaeso_server::services::usage::cost_known(&o));
 }
 
 #[tokio::test]

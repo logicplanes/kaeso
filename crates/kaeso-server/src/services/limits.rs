@@ -1221,7 +1221,12 @@ async fn run_admit(
             .arg(l.units(&book))
             .arg(if l.enforced() { "1" } else { "0" })
             .arg(a.worst.units(l.kind))
-            .arg(if a.worst.bounded { "1" } else { "0" });
+            .arg(match l.kind {
+                Kind::SpendBudget if a.spend_bounded => "1",
+                Kind::SpendBudget => "0",
+                _ if a.worst.bounded => "1",
+                _ => "0",
+            });
     }
     script.arg(in_flight_ttl(a.timeout));
     let mut conn = state.valkey.conn();

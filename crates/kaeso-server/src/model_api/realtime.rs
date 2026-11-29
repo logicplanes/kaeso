@@ -289,6 +289,7 @@ impl Opening {
             at: self.started_at,
             timeout: MAX_SESSION,
             worst: WorstCase::default(),
+            spend_bounded: false,
             unpriced: kaeso_core::cost::unpriced_model(
                 &eff.fields,
                 &entry.overrides,
