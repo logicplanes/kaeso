@@ -4,6 +4,27 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.5-rc.7] - 2026-11-29
+
+This release smooths the console and UI library: the sidebar no longer stutters, menus, dialogs, tooltips and sheets open faster, and the phone navigation closes with a swipe. Agents and service accounts get neutral icons, and the organization overview no longer leaves an empty gap above Activity when no banner shows. Kaeso's own Ed25519 signature checks move to curve25519-dalek 5.1.0, which fixes RUSTSEC-2026-0620.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.5-rc.6...v0.7.5-rc.7](https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.6...v0.7.5-rc.7)
+
+### Fixed
+
+- Agents and service accounts no longer show GitHub Copilot's and Dependabot's marks: `icons.agent` and `icons.serviceAccount` now draw neutral Octicons drawings, and `icons.arrowRight` draws an arrow instead of a second chevron. `Copilot` and `Dependabot` are no longer exported from `@logicplanes/kaeso-ui/octicons`. The client marks in Connect a client are unchanged. ([#1610](https://github.com/logicplanes/kaeso/pull/1610))
+- The sidebar collapses and expands by changing the layout once, then slides together with the page, and a second toggle mid-slide reverses smoothly. Dragging to resize has no transition, and from the keyboard the sidebar switches at once. Popups grow from 0.95 at their trigger; popups opened from the keyboard or closed with Escape appear and go at once, as do dialogs, sheets and backdrops while the last input was a key. The command palette has no animation, and the phone navigation closes with a swipe. The motion tokens get new `move` and `drawer` curves and adjusted durations, all under 300 ms; no token is removed or renamed. ([#1612](https://github.com/logicplanes/kaeso/pull/1612))
+
+#### Console
+
+- The organization overview no longer shows an empty 48px band between the header and Activity when neither the release banner nor the retiring-models banner is shown. The two banners now sit in one stack that carries the spacing below and between them and disappears when both render nothing. ([#1611](https://github.com/logicplanes/kaeso/pull/1611))
+
+### Security
+
+- Kaeso's own Ed25519 signature checks use curve25519-dalek 5.1.0, which fixes RUSTSEC-2026-0620, a scalar multiplication bug in the AVX-512 backend affecting versions 1.1.0 to 5.0.0. Version 4.1.3 remains through `openidconnect` and `sigstore`, and no fixed 4.x release exists. Per the advisory, the 4.x line selects the AVX-512 backend only when compiled with a nightly compiler and Kaeso builds on the stable toolchain, so the advisory is ignored for it with that reason. ([#1613](https://github.com/logicplanes/kaeso/pull/1613))
+
 ## [0.7.5-rc.6] - 2026-11-29
 
 This release fixes two cost and usage problems in the gateway. A Cloudflare AI Gateway stream of a Workers AI model that ends before its last chunk now logs and bills all the tokens Cloudflare counted. Chat completions to transcription models priced by the second, minute or hour of audio, such as QwenCloud's `qwen3-asr-flash`, are now priced by the audio they send, including under spend budgets, except where the audio's length is unknown.
@@ -1972,7 +1993,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.6...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.7...HEAD
+[0.7.5-rc.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.7
 [0.7.5-rc.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.6
 [0.7.5-rc.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.5
 [0.7.5-rc.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.4
