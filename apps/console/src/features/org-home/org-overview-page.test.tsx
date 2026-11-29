@@ -121,7 +121,13 @@ describe("the organization overview", () => {
     const news = await screen.findByRole("group", { name: "News" });
     await user.click(within(news).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Activity" })).toBeInTheDocument();
+    const activity = screen.getByRole("group", { name: "Activity" });
+    let section: HTMLElement | null = activity;
+    while (section && !section.previousElementSibling?.classList.contains("empty:hidden")) section = section.parentElement;
+    const banners = section?.previousElementSibling;
+    expect(banners).toBeEmptyDOMElement();
+    expect(banners).toHaveClass("mb-48", "empty:hidden");
+    expect(section).not.toHaveClass("mt-48");
     cleanup();
 
     await renderApp(`/orgs/${ORG}`);
