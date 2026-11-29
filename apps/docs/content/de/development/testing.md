@@ -225,6 +225,7 @@ Der Mock-Anbieter (`crates/kaeso-testkit/src/mock_provider.rs`) wählt seine Ant
 | `[mock:gen=N]` im Prompt | Erfindet eine Antwort aus N Tokens, gestreamt als ein Text-Delta pro 4 Tokens mit 80 Tokens pro Sekunde oder der Rate, die `[mock:tps=N]` festlegt |
 | `[mock:endless]` mit `[mock:gen=N]` im Prompt | Wiederholt die Text-Deltas des erfundenen Streams ohne Ende und kodiert jedes erst, wenn es gesendet wird. Bei mehr als einem Delta pro Millisekunde gehen die Deltas jeder Millisekunde als ein Chunk hinaus |
 | `[mock:delta=C]` mit `[mock:gen=N]` im Prompt | Macht jedes Text-Delta der erfundenen Antwort mindestens C Zeichen lang statt 16 |
+| `[mock:events=N]` im Prompt | Sendet nur die ersten N Ereignisse einer Stream-Fixture und beendet den Stream dort; mit `[mock:cut]` bricht die Verbindung nach ihnen ab statt nach der Hälfte des Streams |
 | `[mock:tag=NAME]` im Prompt | Benennt den Stream, sodass `MockProvider::closed_at(NAME)` angibt, wann er vor seinem Ende geschlossen wurde |
 | `[mock:fail=MODEL FIXTURE]` im Prompt | Beantwortet die Anfragen an dieses Modell mit diesem Fehler-Fixture; `stall` antwortet nie, und ein dritter Teil in Millisekunden antwortet so spät |
 | `[mock:flaky=NAME N FIXTURE]` im Prompt | Lässt die ersten N Anfragen, die es tragen, mit diesem Fehler-Fixture scheitern, oder mit `drop` an einer abgebrochenen Verbindung, und beantwortet die folgenden |

@@ -9,6 +9,7 @@ pub(crate) mod response;
 mod stream;
 mod stream_encode;
 mod transcription;
+pub(crate) mod usage_so_far;
 mod wire;
 
 #[cfg(test)]
