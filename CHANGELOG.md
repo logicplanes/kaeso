@@ -4,6 +4,19 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.5-rc.6] - 2026-11-29
+
+This release fixes two cost and usage problems in the gateway. A Cloudflare AI Gateway stream of a Workers AI model that ends before its last chunk now logs and bills all the tokens Cloudflare counted. Chat completions to transcription models priced by the second, minute or hour of audio, such as QwenCloud's `qwen3-asr-flash`, are now priced by the audio they send, including under spend budgets, except where the audio's length is unknown.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.5-rc.5...v0.7.5-rc.6](https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.5...v0.7.5-rc.6)
+
+### Fixed
+
+- A Cloudflare AI Gateway stream that ends before its last chunk now logs and bills every token Cloudflare counted, not only the last chunk's. Cloudflare puts `usage` on each chunk counting only that chunk's tokens, which Kaeso read as cumulative. For Workers AI models (ids starting with `@cf/`) Kaeso now adds the counts up, and an app that asks for `include_usage` gets the summed usage once, in the final `choices: []` chunk. Other models through the gateway and other providers are read as before. ([#1606](https://github.com/logicplanes/kaeso/pull/1606))
+- Chat completions to a transcription model priced by the second, minute or hour of input audio, such as QwenCloud's `qwen3-asr-flash`, are now priced by the audio they send, so the request log shows a cost and spend budgets no longer refuse the request as a model they can't price. Audio sent as a link, a file id or a part Kaeso can't read leaves the length unknown; QwenCloud's own `input_audio` without `format` is such a part, so its cost stays unknown. An uncompressed WAV is now billed by its stated `data` size when whole metadata chunks such as `LIST` fill the rest of the file, for `/v1/audio/transcriptions` and the voice changer too. ([#1607](https://github.com/logicplanes/kaeso/pull/1607))
+
 ## [0.7.5-rc.5] - 2026-11-28
 
 This release candidate makes Kaeso accept many requests it used to refuse when an app's format and the model's format differ, covering NextChat, AutoGen, Gemini CLI, LangChain, the Vercel AI SDK and others on Claude, Grok and DeepSeek. Token counts for models whose provider can't count are now Kaeso's marked estimate, and installs stay out of search engines unless `KAESO_SEARCH_ENGINES` allows indexing the sign-in page. The console's icons move to Octicons, which requires a change in apps that pass `lucide` icons to the UI library's `Icon`. The built-in catalogue refreshes to KPMR data of 28 November 2026.
@@ -1959,7 +1972,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.5...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.6...HEAD
+[0.7.5-rc.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.6
 [0.7.5-rc.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.5
 [0.7.5-rc.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.4
 [0.7.5-rc.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.3
