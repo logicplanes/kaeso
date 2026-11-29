@@ -31,13 +31,15 @@ export function OrgOverviewPage({ org }: { org: string }) {
       />
       <AppFrame.Body padding="page">
         <div className="flex flex-col">
-          <Suspense fallback={<ReleaseBannerPending />}>
-            <ReleaseBanner />
-          </Suspense>
-          <Suspense fallback={null}>
-            <RetiringProjects org={org} />
-          </Suspense>
-          <div className="mt-48">
+          <div className="mb-48 flex flex-col gap-24 empty:hidden">
+            <Suspense fallback={<ReleaseBannerPending />}>
+              <ReleaseBanner />
+            </Suspense>
+            <Suspense fallback={null}>
+              <RetiringProjects org={org} />
+            </Suspense>
+          </div>
+          <div>
             <HomeMetrics
               org={org}
               canUsage={canUsage}
