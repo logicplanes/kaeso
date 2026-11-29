@@ -970,6 +970,13 @@
   .collapse-motion {
     animation-duration: 0s !important;
   }
+  /* What happens at once without reduced motion stays at once with it, against the fast fade above. */
+  .popup-motion[data-instant],
+  :root:not([data-k-pointer]) :is(.dialog-motion, .backdrop-motion, .sheet-motion),
+  .sheet-motion[data-swiping],
+  .collapse-motion[data-ending-style] {
+    transition-duration: 0ms !important;
+  }
 }
 
 @utility safe-area-bar {

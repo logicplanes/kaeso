@@ -5,6 +5,8 @@ export const DISMISS_VELOCITY = 0.11;
 export const DISMISS_DISTANCE = 0.25;
 const SLOP = 8;
 const STRETCH = 40;
+// The flick's speed is read over the last 100ms before release, so a slow drag that ends in a pause never counts.
+const RECENT = 100;
 
 export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", onDismiss: () => void, enabled = true) {
   useEffect(() => {
@@ -13,9 +15,13 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     let pointer: number | null = null;
     let startX = 0;
     let startY = 0;
-    let startAt = 0;
     let dx = 0;
     let dragging = false;
+    let samples: { x: number; at: number }[] = [];
+    const sample = (x: number, at: number) => {
+      samples.push({ x, at });
+      samples = samples.filter((s) => at - s.at <= RECENT);
+    };
     const place = (offset: number) => {
       const out = offset * toward > 0 ? offset : (offset * STRETCH) / (STRETCH + Math.abs(offset));
       el.style.transform = `translateX(${out}px)`;
@@ -30,18 +36,19 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
       pointer = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
-      startAt = e.timeStamp;
       dx = 0;
+      samples = [];
+      sample(e.clientX, e.timeStamp);
     };
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointer) return;
       dx = e.clientX - startX;
+      sample(e.clientX, e.timeStamp);
       if (!dragging) {
         const dy = e.clientY - startY;
         if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) return reset();
         if (Math.abs(dx) <= SLOP) return;
         dragging = true;
-        startAt = e.timeStamp;
         el.setAttribute("data-swiping", "");
         el.setPointerCapture?.(e.pointerId);
       }
@@ -51,7 +58,9 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
       if (e.pointerId !== pointer) return;
       const swiped = dragging;
       const toEdge = dx * toward;
-      const speed = toEdge / Math.max(1, e.timeStamp - startAt);
+      sample(e.clientX, e.timeStamp);
+      const [first, last] = [samples[0], samples.at(-1)];
+      const speed = first && last && last.at > first.at ? ((last.x - first.x) * toward) / (last.at - first.at) : 0;
       reset();
       if (!swiped) return;
       if (toEdge > 0 && (speed > DISMISS_VELOCITY || toEdge > el.offsetWidth * DISMISS_DISTANCE)) {

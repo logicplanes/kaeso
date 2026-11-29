@@ -189,8 +189,12 @@ function slideColumn(column: HTMLElement, panel: HTMLElement, from: number, to: 
   if (typeof panel.animate !== "function") return;
   const style = getComputedStyle(column);
   const timing = { duration: ms(style.getPropertyValue("--k-duration-sheet")), easing: style.getPropertyValue("--k-ease-drawer").trim() || "ease-out" };
-  const frame = column.closest("[data-app-frame]") ?? column.ownerDocument;
-  for (const page of frame.querySelectorAll<HTMLElement>("[data-sidebar-follows]")) {
+  const frame = column.closest("[data-app-frame]");
+  // A page inside another app frame (an embedded preview) already moves with the column that holds it.
+  const pages = [...(frame ?? column.ownerDocument).querySelectorAll<HTMLElement>("[data-sidebar-follows]")].filter(
+    (el) => el.closest("[data-app-frame]") === frame,
+  );
+  for (const page of pages) {
     const at = offsetX(page) + from - to;
     for (const running of page.getAnimations()) running.cancel();
     holdResizes(page.animate([{ transform: `translateX(${at}px)` }, { transform: "translateX(0)" }], timing).finished);

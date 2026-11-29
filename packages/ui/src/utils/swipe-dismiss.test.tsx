@@ -65,6 +65,15 @@ describe("useSwipeDismiss", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("reads a flick from the last moments only, so a slow drag that crosses the slop just before release stays open", () => {
+    const { sheet, onDismiss } = setup();
+    send(sheet, "pointerdown", { x: 200, at: 0 });
+    for (let i = 1; i <= 9; i++) send(sheet, "pointermove", { x: 200 - i, at: i * 20 });
+    send(sheet, "pointerup", { x: 191, at: 196 });
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(sheet.style.transform).toBe("");
+  });
+
   it("resists a drag away from the edge and never closes for it", () => {
     const { sheet, onDismiss } = setup();
     send(sheet, "pointerdown", { x: 100, at: 0 });
