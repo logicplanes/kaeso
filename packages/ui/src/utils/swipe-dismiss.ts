@@ -5,10 +5,8 @@ export const DISMISS_VELOCITY = 0.11;
 export const DISMISS_DISTANCE = 0.25;
 const SLOP = 8;
 const STRETCH = 40;
-// The flick's speed is read over the last 100ms before release, so a slow drag that ends in a pause never counts.
-// Where the finger was when that window began comes from the reports around it: a finger already moving moved between
-// them, however far apart the browser delivered them; a finger that had been still (touch-down, or no change since the
-// report before) only started within the frame before the next report, so a flick after a rest can be a single move.
+// Speed is read over the last 100ms before release. Its start lies between the reports around it, or, after a still
+// report (touch-down, or no change), within the frame before the next one, so a flick after a rest can be one move.
 const RECENT = 100;
 const FRAME = 17;
 

@@ -631,9 +631,8 @@
 @utility w-anchor {
   width: var(--k-anchor-width, var(--anchor-width));
 }
-/* Popups grow from their trigger (Base UI's --transform-origin), never from nothing. One opened or closed from the
-   keyboard (data-instant: Enter on the trigger, Escape, a tooltip reached by focus or right after another) appears
-   and goes at once. */
+/* Popups grow from their trigger (Base UI's --transform-origin), never from nothing; opened or closed from the
+   keyboard, or a tooltip right after another (data-instant), they appear and go at once. */
 @utility popup-motion {
   transform-origin: var(--transform-origin, center);
   transition-property: opacity, transform;
