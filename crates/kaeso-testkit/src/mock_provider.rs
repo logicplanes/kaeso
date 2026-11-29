@@ -760,7 +760,14 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
         if let Some(fixture) = name.strip_prefix("stream:") {
             let bytes = std::fs::read(fixture_file(&dir, "streams", fixture, "sse"))
                 .unwrap_or_else(|e| panic!("mock: no stream fixture {dialect}/{fixture}: {e}"));
-            return sse(ctx.shared.clone(), bytes, StreamMode::Normal, None, None);
+            return sse(
+                ctx.shared.clone(),
+                bytes,
+                StreamMode::Normal,
+                None,
+                None,
+                None,
+            );
         }
         return error_response(&dir, name);
     }
@@ -860,7 +867,8 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
             StreamMode::Normal
         };
         let steps = marker(&text, "steps").map(|name| ctx.shared.gate(name));
-        return sse(ctx.shared.clone(), bytes, mode, steps, tag);
+        let events = marker(&text, "events").and_then(|n| n.parse().ok());
+        return sse(ctx.shared.clone(), bytes, mode, steps, tag, events);
     }
     let file = match (dialect, path.as_str()) {
         ("anthropic_messages", "/v1/messages/count_tokens") => counting_fixture(
@@ -1767,12 +1775,15 @@ impl Drop for Guard {
     }
 }
 
+// `keep` sends only a stream's first events (`[mock:events=N]`), then ends it, or breaks the
+// connection with `[mock:cut]`, which otherwise sends half of them.
 fn sse(
     shared: Arc<Shared>,
     bytes: Vec<u8>,
     mode: StreamMode,
     steps: Option<Arc<GateState>>,
     tag: Option<String>,
+    keep: Option<usize>,
 ) -> Response {
     shared.streams_started.fetch_add(1, Ordering::SeqCst);
     let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
@@ -1780,9 +1791,13 @@ fn sse(
         .split_inclusive("\n\n")
         .map(|e| Bytes::from(e.to_owned()))
         .collect();
-    if mode == StreamMode::Cut {
-        let keep = events.len() / 2;
-        events.truncate(keep.max(1));
+    match keep {
+        Some(n) => events.truncate(n),
+        None if mode == StreamMode::Cut => {
+            let half = events.len() / 2;
+            events.truncate(half.max(1));
+        }
+        None => {}
     }
     let guard = Guard {
         shared,

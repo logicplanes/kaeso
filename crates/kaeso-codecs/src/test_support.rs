@@ -20,6 +20,50 @@ pub(crate) fn messages_profile_for(name: &str) -> MessagesProfile {
     }
 }
 
+// Cloudflare AI Gateway's stream chunks count only their own tokens: the prompt and completion
+// tokens used up to and including each chunk of its recorded stream, which ends with the total.
+pub(crate) const CLOUDFLARE_SO_FAR: [(u64, u64); 9] = [
+    (13, 0),
+    (13, 1),
+    (13, 3),
+    (13, 5),
+    (13, 6),
+    (13, 8),
+    (13, 11),
+    (13, 11),
+    (13, 11),
+];
+
+pub(crate) fn cloudflare_egress() -> EgressCtx {
+    EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true)).with_chat_profile(
+        crate::openai_chat::profile::ChatProfile::compatible("Cloudflare AI Gateway")
+            .incremental_usage(&["@cf/"]),
+    )
+}
+
+// The recorded stream's frames, `[DONE]` last.
+pub(crate) fn cloudflare_frames() -> Vec<String> {
+    let path = fixtures_dir().join(
+        "openai_chat/providers/cloudflare-ai-gateway/streams/recorded-stream-include-usage.sse",
+    );
+    std::fs::read_to_string(path)
+        .unwrap()
+        .split_inclusive("\n\n")
+        .map(str::to_owned)
+        .collect()
+}
+
+pub(crate) fn workers_ai_named_once() -> String {
+    [
+        r#"{"id":"c","object":"chat.completion.chunk","model":"@cf/zai-org/glm-4.7-flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}"#,
+        r#"{"id":"c","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}],"usage":{"prompt_tokens":13,"completion_tokens":1,"total_tokens":14}}"#,
+        r#"{"id":"c","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":" there"},"finish_reason":null}],"usage":{"prompt_tokens":0,"completion_tokens":2,"total_tokens":2}}"#,
+    ]
+    .iter()
+    .map(|c| format!("data: {c}\n\n"))
+    .collect()
+}
+
 pub(crate) fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures")
 }

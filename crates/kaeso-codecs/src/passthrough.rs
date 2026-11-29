@@ -526,6 +526,7 @@ struct ChatState {
     model: String,
     usage: Usage,
     running_usage: Option<Usage>,
+    usage_so_far: crate::openai_chat::usage_so_far::UsageSoFar,
     usage_chunk: Option<Vec<u8>>,
     stop: StopReason,
     started: bool,
@@ -554,6 +555,9 @@ impl ChatPassthrough {
                 model: String::new(),
                 usage: Usage::default(),
                 running_usage: None,
+                usage_so_far: crate::openai_chat::usage_so_far::UsageSoFar::new(
+                    ctx.chat_profile.reply.incremental_usage,
+                ),
                 usage_chunk: None,
                 stop: StopReason::EndTurn,
                 started: false,
@@ -771,13 +775,28 @@ impl ChatState {
             None => false,
         };
 
+        let finishes = tap
+            .choices
+            .as_deref()
+            .and_then(|c| c.first())
+            .and_then(|ch| ch.finish_reason.as_deref())
+            .is_some_and(|f| !f.is_empty());
         let mut decoded_usage = None;
+        let mut summed = None;
         if let Some(usage_raw) = tap.usage
             && usage_raw.get() != "null"
         {
             let raw_json = RawJson::from(usage_raw);
-            match crate::openai_chat::response::decode_usage(&raw_json, &self.origin) {
-                Ok(decoded) => decoded_usage = Some(decoded),
+            match self.usage_so_far.read(
+                &raw_json,
+                &self.model,
+                self.finished || finishes,
+                &self.origin,
+            ) {
+                Ok((decoded, sum)) => {
+                    decoded_usage = Some(decoded);
+                    summed = sum;
+                }
                 Err(err) => {
                     self.release_before_error(out);
                     self.inert = true;
@@ -786,6 +805,17 @@ impl ChatState {
                 }
             }
         }
+        // The chunk goes on with the usage so far where the provider counted only its own.
+        let rewritten = summed.as_ref().and_then(|sum| {
+            let data = chunk_with_usage(&frame.data, UsageOut::Set(sum.as_raw()))?;
+            let mut bytes = Vec::new();
+            write_frame(&data, raw, frame.has_non_plain_framing, &mut bytes)
+                .then_some((data, bytes))
+        });
+        let (data, raw): (&str, &[u8]) = match &rewritten {
+            Some((data, bytes)) => (data, bytes),
+            None => (&frame.data, raw),
+        };
 
         if let Some(ch) = tap.choices.as_deref().and_then(|c| c.first()) {
             if let Some(delta) = &ch.delta {
@@ -876,7 +906,7 @@ impl ChatState {
             if has_non_null_usage && choices_empty {
                 return;
             }
-            if write_usage(&frame.data, raw, frame.has_non_plain_framing, false, out) {
+            if write_usage(data, raw, frame.has_non_plain_framing, false, out) {
                 return;
             }
         }
@@ -897,11 +927,11 @@ impl ChatState {
             && has_non_null_usage
             && tap.choices.as_ref().is_some_and(|c| !c.is_empty())
         {
-            if let Some(chunk) = usage_chunk(&frame.data) {
+            if let Some(chunk) = usage_chunk(data) {
                 self.usage_chunk = Some(chunk);
             }
             if !self.running_usage_asked
-                && write_usage(&frame.data, raw, frame.has_non_plain_framing, true, out)
+                && write_usage(data, raw, frame.has_non_plain_framing, true, out)
             {
                 return;
             }
@@ -925,26 +955,36 @@ fn write_usage(
     null_usage: bool,
     out: &mut Vec<u8>,
 ) -> bool {
-    let Ok(mut map) = serde_json::from_str::<IndexMap<String, &RawValue>>(data) else {
-        return false;
-    };
-    let found = if null_usage {
-        match (
-            map.get_mut("usage"),
-            serde_json::from_str::<&RawValue>("null"),
-        ) {
-            (Some(usage), Ok(null)) => {
-                *usage = null;
-                true
-            }
-            _ => false,
-        }
+    let usage = if null_usage {
+        UsageOut::Null
     } else {
-        map.shift_remove("usage").is_some()
+        UsageOut::Removed
     };
-    if !found {
-        return false;
+    chunk_with_usage(data, usage)
+        .is_some_and(|json| write_frame(&json, raw, has_non_plain_framing, out))
+}
+
+enum UsageOut<'a> {
+    Removed,
+    Null,
+    Set(&'a RawValue),
+}
+
+// The chunk's JSON with its `usage` changed; `None` when it has none.
+fn chunk_with_usage(data: &str, usage: UsageOut<'_>) -> Option<String> {
+    let mut map = serde_json::from_str::<IndexMap<String, &RawValue>>(data).ok()?;
+    match usage {
+        UsageOut::Removed => {
+            map.shift_remove("usage")?;
+        }
+        UsageOut::Null => *map.get_mut("usage")? = serde_json::from_str("null").ok()?,
+        UsageOut::Set(value) => *map.get_mut("usage")? = value,
     }
+    serde_json::to_string(&map).ok()
+}
+
+// The frame `raw` again with `json` as its data.
+fn write_frame(json: &str, raw: &[u8], has_non_plain_framing: bool, out: &mut Vec<u8>) -> bool {
     let start = out.len();
     if has_non_plain_framing {
         // Preserve non-data SSE fields (id, retry, etc.) by rewriting only the `data:` line.
@@ -955,11 +995,7 @@ fn write_usage(
         for (line, eol) in split_sse_lines(text) {
             if line == "data" || line.starts_with("data:") {
                 if !wrote_data {
-                    let Ok(json) = serde_json::to_string(&map) else {
-                        out.truncate(start);
-                        return false;
-                    };
-                    write_data_lines(&json, if eol.is_empty() { "\n" } else { eol }, out);
+                    write_data_lines(json, if eol.is_empty() { "\n" } else { eol }, out);
                     wrote_data = true;
                 }
             } else {
@@ -972,11 +1008,7 @@ fn write_usage(
         }
         return wrote_data;
     }
-    let Ok(json) = serde_json::to_string(&map) else {
-        out.truncate(start);
-        return false;
-    };
-    write_data_lines(&json, "\n", out);
+    write_data_lines(json, "\n", out);
     out.extend_from_slice(b"\n");
     true
 }
@@ -2143,6 +2175,188 @@ mod tests {
         let with_usage = finishing.iter().filter(|c| !c["usage"].is_null()).count();
         assert_eq!(with_usage, 1, "{finishing:?}");
         assert_usage_once("cut by an error", failed.as_bytes(), &out);
+    }
+
+    use crate::test_support::{
+        CLOUDFLARE_SO_FAR, cloudflare_egress as cloudflare, cloudflare_frames,
+    };
+
+    #[test]
+    fn cloudflare_counts_add_up_wherever_its_stream_is_cut() {
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let frames = cloudflare_frames();
+        assert_eq!(frames.len(), CLOUDFLARE_SO_FAR.len() + 1, "[DONE] last");
+        for (cut, &(prompt, completion)) in CLOUDFLARE_SO_FAR.iter().enumerate() {
+            let sent = frames[..=cut].concat();
+            let mut pass = for_stream(DialectId::OpenAiChat, &cloudflare(), &enc).unwrap();
+            let mut out = Vec::new();
+            assert!(
+                pass.feed(sent.as_bytes(), &mut out).error.is_none(),
+                "{cut}"
+            );
+            let ended = pass.finish(&mut out);
+            // Chunk 7 finishes: a stream cut after it ends without `[DONE]`, still complete.
+            assert_eq!(ended.error.is_none(), cut >= 6, "{cut}");
+            if let Some(err) = ended.error {
+                out.extend(pass.encode_error(&err));
+            }
+            let chunks = data_chunks(&out);
+            let text = String::from_utf8_lossy(&out);
+            let with: Vec<&Value> = chunks.iter().filter(|c| !c["usage"].is_null()).collect();
+            assert_eq!(with.len(), 1, "{cut}: {text}");
+            assert_eq!(with[0]["choices"], serde_json::json!([]), "{cut}: {text}");
+            let usage = &with[0]["usage"];
+            assert_eq!(
+                (&usage["prompt_tokens"], &usage["completion_tokens"]),
+                (&prompt.into(), &completion.into()),
+                "{cut}: {text}"
+            );
+            assert_eq!(usage["total_tokens"], prompt + completion, "{cut}: {text}");
+            let after = chunks.iter().skip_while(|c| c["usage"].is_null()).count();
+            assert_eq!(
+                after,
+                if cut >= 6 { 1 } else { 2 },
+                "only an error follows: {text}"
+            );
+
+            let summary = pass.summary();
+            assert_eq!(summary.complete, cut >= 6, "{cut}");
+            assert!(summary.tally.final_usage, "{cut}");
+            assert_eq!(
+                (
+                    summary.usage.total_input_tokens(),
+                    summary.usage.output_tokens
+                ),
+                (prompt, completion),
+                "{cut}"
+            );
+        }
+
+        let whole = frames.concat();
+        let mut pass = for_stream(DialectId::OpenAiChat, &cloudflare(), &enc).unwrap();
+        let (out, errs, ended) = feed_chunked(pass.as_mut(), whole.as_bytes(), 37);
+        assert!(errs.is_empty() && ended, "{errs:?}");
+        assert_usage_once("whole", whole.as_bytes(), &out);
+        assert_eq!(said(&out), said(whole.as_bytes()));
+        let usage = pass.summary().usage;
+        assert_eq!((usage.total_input_tokens(), usage.output_tokens), (13, 11));
+
+        // Read as cumulative, as every other provider's, the same stream cut after chunk 7
+        // would count 3 tokens.
+        let ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+        let mut pass = for_stream(DialectId::OpenAiChat, &ectx, &enc).unwrap();
+        let mut out = Vec::new();
+        let _ = pass.feed(frames[..7].concat().as_bytes(), &mut out);
+        let _ = pass.finish(&mut out);
+        assert_eq!(pass.summary().usage.output_tokens, 3);
+    }
+
+    #[test]
+    fn every_chat_stream_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
+        let ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let body = br#"{"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":true,
+            "stream_options":{"include_usage":true,"continuous_usage_stats":true}}"#;
+        let asked = EncodeCtx::for_request(
+            dispatch::decode_request(
+                DialectId::OpenAiChat,
+                RequestKind::Generate,
+                body,
+                &crate::HeaderList::new(),
+            )
+            .unwrap(),
+        );
+        let mut checked = 0;
+        for (name, bytes) in crate::test_support::fixtures("openai_chat", "streams", "sse") {
+            if !data_chunks(&bytes).iter().any(|c| !c["usage"].is_null()) {
+                continue;
+            }
+            let run = |ctx: &EgressCtx, enc: &EncodeCtx| {
+                let mut pass = for_stream(DialectId::OpenAiChat, ctx, enc).unwrap();
+                let (out, errs, _) = feed_chunked(pass.as_mut(), &bytes, 37);
+                let usage = pass.summary().usage;
+                (
+                    data_chunks(&out),
+                    errs.len(),
+                    (usage.total_input_tokens(), usage.output_tokens),
+                )
+            };
+            assert_eq!(run(&cloudflare(), &enc), run(&ectx, &enc), "{name}");
+            if !name.starts_with("providers/cloudflare-ai-gateway/") {
+                assert_eq!(
+                    run(&cloudflare(), &asked),
+                    run(&ectx, &asked),
+                    "{name}: running usage as sent"
+                );
+            }
+            checked += 1;
+        }
+        assert!(checked >= 10, "{checked}");
+    }
+
+    #[test]
+    fn a_model_named_only_on_a_chunk_without_usage_still_adds_its_counts_up() {
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let sent = crate::test_support::workers_ai_named_once();
+        let mut pass = for_stream(DialectId::OpenAiChat, &cloudflare(), &enc).unwrap();
+        let (mut out, errs, _) = feed_chunked(pass.as_mut(), sent.as_bytes(), 29);
+        let err = errs
+            .into_iter()
+            .next()
+            .expect("the stream ended unfinished");
+        out.extend(pass.encode_error(&err));
+        let usage: Vec<Value> = data_chunks(&out)
+            .into_iter()
+            .filter(|c| !c["usage"].is_null())
+            .map(|c| c["usage"].clone())
+            .collect();
+        assert_eq!(usage.len(), 1, "{}", String::from_utf8_lossy(&out));
+        assert_eq!(
+            (&usage[0]["prompt_tokens"], &usage[0]["completion_tokens"]),
+            (&serde_json::json!(13), &serde_json::json!(3))
+        );
+        let logged = pass.summary().usage;
+        assert_eq!((logged.total_input_tokens(), logged.output_tokens), (13, 3));
+    }
+
+    #[test]
+    fn running_cloudflare_usage_an_app_asked_for_counts_everything_so_far() {
+        let body = br#"{"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":true,
+            "stream_options":{"include_usage":true,"continuous_usage_stats":true}}"#;
+        let req = dispatch::decode_request(
+            DialectId::OpenAiChat,
+            RequestKind::Generate,
+            body,
+            &crate::HeaderList::new(),
+        )
+        .unwrap();
+        let enc = EncodeCtx::for_request(req);
+        let whole = cloudflare_frames().concat();
+        let mut pass = for_stream(DialectId::OpenAiChat, &cloudflare(), &enc).unwrap();
+        let (out, errs, ended) = feed_chunked(pass.as_mut(), whole.as_bytes(), 23);
+        assert!(errs.is_empty() && ended, "{errs:?}");
+        let chunks = data_chunks(&out);
+        assert_eq!(
+            chunks.last().map(|c| &c["choices"]),
+            Some(&serde_json::json!([])),
+            "the usage chunk OpenAI's shape ends with"
+        );
+        let counted: Vec<(Value, Value)> = chunks
+            .iter()
+            .take(CLOUDFLARE_SO_FAR.len())
+            .map(|c| {
+                (
+                    c["usage"]["prompt_tokens"].clone(),
+                    c["usage"]["completion_tokens"].clone(),
+                )
+            })
+            .collect();
+        let expected: Vec<(Value, Value)> = CLOUDFLARE_SO_FAR
+            .iter()
+            .map(|&(p, c)| (p.into(), c.into()))
+            .collect();
+        assert_eq!(counted, expected);
+        assert_eq!(said(&out), said(whole.as_bytes()));
     }
 
     #[test]

@@ -225,6 +225,7 @@ The mock provider (`crates/kaeso-testkit/src/mock_provider.rs`) chooses its repl
 | `[mock:gen=N]` in the prompt | Makes up a reply of N tokens, streamed as a text delta per 4 tokens at 80 tokens a second, or the rate `[mock:tps=N]` sets |
 | `[mock:endless]` with `[mock:gen=N]` in the prompt | Repeats the made-up stream's text deltas without end, encoding each only when it is sent. A pace above a delta a millisecond sends each millisecond's deltas as one chunk |
 | `[mock:delta=C]` with `[mock:gen=N]` in the prompt | Makes each text delta of the made-up reply at least C characters long instead of 16 |
+| `[mock:events=N]` in the prompt | Sends only a stream fixture's first N events and ends the stream there; with `[mock:cut]` the connection breaks after them instead of after half the stream |
 | `[mock:tag=NAME]` in the prompt | Names the stream, so `MockProvider::closed_at(NAME)` returns when it was closed before its end |
 | `[mock:fail=MODEL FIXTURE]` in the prompt | Answers the requests for that model with that error fixture; `stall` never answers, and a third part in milliseconds answers that late |
 | `[mock:flaky=NAME N FIXTURE]` in the prompt | Fails the first N requests that carry it with that error fixture, or `drop` for a broken connection, and answers the ones after |

@@ -2595,10 +2595,11 @@ pub const PROVIDERS: &[Provider] = &[
         // model search instead (services::cloudflare).
         listing: ModelListing::Complete,
         end_user_limit: None,
-        // Workers AI models answer thinking as `reasoning` and the same text again as
-        // `reasoning_content` (recorded live).
+        // Workers AI models answer thinking as `reasoning` and again as `reasoning_content`, and
+        // count each stream chunk's own `usage` until a last chunk with the totals (recorded live).
         chat: ChatProfile::compatible("Cloudflare AI Gateway")
-            .reasoning_fields(&["reasoning", "reasoning_content"]),
+            .reasoning_fields(&["reasoning", "reasoning_content"])
+            .incremental_usage(&["@cf/"]),
         responses: ResponsesProfile::compatible("Cloudflare AI Gateway"),
         messages: MessagesProfile::compatible("Cloudflare AI Gateway"),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,

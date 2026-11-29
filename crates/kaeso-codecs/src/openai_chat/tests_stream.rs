@@ -1615,3 +1615,195 @@ fn a_recorded_stream_cut_by_an_error_after_its_usage_keeps_the_newest_counts() {
     assert_eq!(Some(anywhere[0]), before_error.last());
     assert_eq!(anywhere[0]["choices"], json!([]));
 }
+
+fn decode_with(ctx: &EgressCtx, bytes: &[u8]) -> Vec<StreamEvent> {
+    let mut decoder = OpenAiChat::stream_decoder(ctx);
+    let mut events = decoder.feed(bytes);
+    events.extend(decoder.finish());
+    events
+}
+
+fn counts(usage: &Value) -> (Value, Value, Value) {
+    (
+        usage["prompt_tokens"].clone(),
+        usage["completion_tokens"].clone(),
+        usage["total_tokens"].clone(),
+    )
+}
+
+#[test]
+fn cloudflare_counts_add_up_wherever_its_stream_is_cut() {
+    use crate::test_support::{CLOUDFLARE_SO_FAR, cloudflare_egress, cloudflare_frames};
+    let frames = cloudflare_frames();
+    for (cut, &(prompt, completion)) in CLOUDFLARE_SO_FAR.iter().enumerate() {
+        let events = decode_with(&cloudflare_egress(), frames[..=cut].concat().as_bytes());
+        let failed = events.iter().any(|e| matches!(e, StreamEvent::Error(_)));
+        // Chunk 7 finishes: a stream cut after it ends without `[DONE]`, still complete.
+        assert_eq!(failed, cut < 6, "{cut}: {events:?}");
+        let reported = events.iter().rev().find_map(|e| match e {
+            StreamEvent::ResponseDelta(d) => d.usage.as_ref(),
+            _ => None,
+        });
+        match reported {
+            Some(u) => assert_eq!(
+                (u.total_input_tokens(), u.output_tokens),
+                (prompt, completion),
+                "{cut}"
+            ),
+            None => assert!(failed, "{cut}: a finished stream reports its usage"),
+        }
+
+        let out = encode(&events, true);
+        let text = String::from_utf8_lossy(&out);
+        let chunks: Vec<Value> = frames_of(&out);
+        let with: Vec<&Value> = chunks.iter().filter(|c| !c["usage"].is_null()).collect();
+        assert_eq!(with.len(), 1, "{cut}: {text}");
+        assert_eq!(with[0]["choices"], json!([]), "{cut}: {text}");
+        assert_eq!(
+            counts(&with[0]["usage"]),
+            (json!(prompt), json!(completion), json!(prompt + completion)),
+            "{cut}: {text}"
+        );
+        let after = chunks.iter().skip_while(|c| c["usage"].is_null()).count();
+        assert_eq!(
+            after,
+            if failed { 2 } else { 1 },
+            "only an error follows: {text}"
+        );
+    }
+
+    let whole = frames.concat();
+    let events = decode_with(&cloudflare_egress(), whole.as_bytes());
+    let totals: Vec<(u64, u64)> = events
+        .iter()
+        .filter_map(|e| match e {
+            StreamEvent::ResponseDelta(d) => d.usage.as_ref(),
+            _ => None,
+        })
+        .map(|u| (u.total_input_tokens(), u.output_tokens))
+        .collect();
+    assert_eq!(
+        totals,
+        [(13, 11); 3],
+        "each finish chunk reports the count so far"
+    );
+    assert_sse_eq(
+        "whole",
+        &chat_usage_in_its_own_chunk(whole.as_bytes()),
+        &encode(&events, true),
+    );
+    let hidden = String::from_utf8(encode(&events, false)).unwrap();
+    assert!(!hidden.contains("usage"), "{hidden}");
+}
+
+#[test]
+fn a_cloudflare_chunk_kept_whole_carries_the_count_so_far() {
+    use crate::test_support::{cloudflare_egress, cloudflare_frames};
+    let frames = cloudflare_frames();
+    let own = |usage: Value| {
+        format!(
+            "data: {}\n\n",
+            json!({"id":"c","object":"chat.completion.chunk","created":1,"model":"m",
+                "choices":[],"usage":usage})
+        )
+    };
+    let sent = [
+        frames[0].clone(),
+        frames[1].clone(),
+        own(json!({"prompt_tokens":0,"completion_tokens":4,"total_tokens":4})),
+    ]
+    .concat();
+    let events = decode_with(&cloudflare_egress(), sent.as_bytes());
+    assert!(events.iter().any(|e| matches!(e, StreamEvent::Extra(_))));
+    let out = encode(&events, true);
+    let usage: Vec<Value> = frames_of(&out)
+        .into_iter()
+        .filter(|c| !c["usage"].is_null())
+        .map(|c| c["usage"].clone())
+        .collect();
+    assert_eq!(usage.len(), 1, "{}", String::from_utf8_lossy(&out));
+    assert_eq!(counts(&usage[0]), (json!(13), json!(5), json!(18)));
+}
+
+#[test]
+fn running_cloudflare_usage_an_app_asked_for_counts_everything_so_far() {
+    use crate::test_support::{CLOUDFLARE_SO_FAR, cloudflare_egress, cloudflare_frames};
+    let events = decode_with(
+        &cloudflare_egress(),
+        cloudflare_frames().concat().as_bytes(),
+    );
+    let body = br#"{"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":true,
+        "stream_options":{"include_usage":true,"continuous_usage_stats":true}}"#;
+    let req = OpenAiChat::decode_request(RequestKind::Generate, body, &HeaderList::new()).unwrap();
+    let mut encoder = OpenAiChat::stream_encoder(&EncodeCtx::for_request(req));
+    let mut out = Vec::new();
+    for event in &events {
+        out.extend(encoder.encode(event).unwrap());
+    }
+    out.extend(encoder.finish().unwrap());
+    let counted: Vec<(Value, Value)> = frames_of(&out)
+        .iter()
+        .take(CLOUDFLARE_SO_FAR.len())
+        .map(|c| {
+            (
+                c["usage"]["prompt_tokens"].clone(),
+                c["usage"]["completion_tokens"].clone(),
+            )
+        })
+        .collect();
+    let expected: Vec<(Value, Value)> = CLOUDFLARE_SO_FAR
+        .iter()
+        .map(|&(p, c)| (json!(p), json!(c)))
+        .collect();
+    assert_eq!(counted, expected, "{}", String::from_utf8_lossy(&out));
+}
+
+fn frames_of(bytes: &[u8]) -> Vec<Value> {
+    frames(bytes).into_iter().filter(Value::is_object).collect()
+}
+
+// Every other recorded stream decodes to the same events under Cloudflare's profile; Cloudflare's
+// own end with the same total and reach apps alike.
+#[test]
+fn every_stream_fixture_reads_the_same_when_its_usage_may_count_each_chunk_alone() {
+    use crate::test_support::cloudflare_egress;
+    let mut checked = 0;
+    for (name, bytes) in fixtures(D, "streams", "sse") {
+        if !include_usage(&bytes) {
+            continue;
+        }
+        let as_sent = decode_whole(&bytes);
+        let added = decode_with(&cloudflare_egress(), &bytes);
+        if !name.starts_with("providers/cloudflare-ai-gateway/") {
+            assert_eq!(added, as_sent, "{name}");
+        }
+        let last = |events: &[StreamEvent]| {
+            events.iter().rev().find_map(|e| match e {
+                StreamEvent::ResponseDelta(d) => d
+                    .usage
+                    .as_ref()
+                    .map(|u| (u.total_input_tokens(), u.output_tokens)),
+                _ => None,
+            })
+        };
+        assert_eq!(last(&added), last(&as_sent), "{name}");
+        assert_sse_eq(&name, &encode(&as_sent, true), &encode(&added, true));
+        checked += 1;
+    }
+    assert!(checked >= 10, "{checked}");
+}
+
+#[test]
+fn a_model_named_only_on_a_chunk_without_usage_still_adds_its_counts_up() {
+    use crate::test_support::{cloudflare_egress, workers_ai_named_once};
+    let events = decode_with(&cloudflare_egress(), workers_ai_named_once().as_bytes());
+    assert!(events.iter().any(|e| matches!(e, StreamEvent::Error(_))));
+    let out = encode(&events, true);
+    let usage: Vec<Value> = frames_of(&out)
+        .into_iter()
+        .filter(|c| !c["usage"].is_null())
+        .map(|c| c["usage"].clone())
+        .collect();
+    assert_eq!(usage.len(), 1, "{}", String::from_utf8_lossy(&out));
+    assert_eq!(counts(&usage[0]), (json!(13), json!(3), json!(16)));
+}
