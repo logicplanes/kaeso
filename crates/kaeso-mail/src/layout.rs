@@ -697,7 +697,7 @@ fn body(content: &Content) -> Markup {
                     @if content.action.is_some() { (PreEscaped(BUTTON_GAP)) }
                     (PreEscaped(vml(&l.url, l.label, false)))
                     (PreEscaped("<!--[if !mso]><!-->"))
-                    a.(class::TEXT).(class::RULE).k-second href=(l.url) target="_blank" style={ (style::SECOND) (if content.action.is_some() { "margin-left:8px;" } else { "" }) } { (l.label) }
+                    a.(class::TEXT).(class::RULE).k-second.k-next[content.action.is_some()] href=(l.url) target="_blank" style={ (style::SECOND) (if content.action.is_some() { "margin:8px 0 0 0;" } else { "" }) } { (l.label) }
                     (PreEscaped("<!--<![endif]-->"))
                 }
             } }

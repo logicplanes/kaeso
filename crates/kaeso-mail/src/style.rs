@@ -73,7 +73,7 @@ pub(crate) const METER_FILL: &str = concat!(
 pub(crate) const METER_REST: &str = "font-size:0;mso-line-height-rule:exactly;";
 
 pub(crate) const SECOND: &str = concat!(
-    "display:inline-block;padding:11px 23px;border:1px solid ",
+    "display:block;padding:11px 23px;border:1px solid ",
     token!(rule),
     ";border-radius:9999px;font-family:",
     token!(font),
@@ -207,7 +207,7 @@ pub(crate) const FOOTNOTE_LINK: &str =
     concat!("color:", token!(tertiary), ";text-decoration:underline;");
 
 pub(crate) const BUTTON: &str = concat!(
-    "display:inline-block;padding:12px 24px;border-radius:9999px;background-color:",
+    "display:block;padding:12px 24px;border-radius:9999px;background-color:",
     token!(ink),
     ";color:",
     token!(on_ink),
@@ -217,7 +217,7 @@ pub(crate) const BUTTON: &str = concat!(
 );
 
 pub(crate) const COVER: &str = concat!(
-    "display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:16px;text-decoration:none;background-color:",
+    "display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:12px;text-decoration:none;background-color:",
     token!(ink),
     ";",
     text!(15 / 24, 600, on_ink),
@@ -309,7 +309,7 @@ macro_rules! dark_rules {
 
 macro_rules! wide {
     () => {
-        ".k-gutter{padding:32px 24px 48px 24px!important}.k-h1{font-size:28px!important;line-height:36px!important}.k-dt{width:144px!important}.k-bar{display:table-cell!important}"
+        ".k-gutter{padding:32px 24px 48px 24px!important}.k-h1{font-size:28px!important;line-height:36px!important}.k-dt{width:144px!important}.k-bar{display:table-cell!important}.k-cover{border-radius:16px!important}.k-button{display:inline-block!important}.k-second{display:inline-block!important}.k-next{margin:0 0 0 8px!important}"
     };
 }
 
@@ -334,7 +334,6 @@ pub(crate) const STYLESHEET: &str = concat!(
     "table,td{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}",
     "img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic}",
     "a[x-apple-data-detectors],#MessageViewBody a{color:inherit!important;text-decoration:none!important;font:inherit!important}",
-    "@media (max-width:480px){.k-cover{border-radius:12px!important}.k-button{display:block!important}.k-second{display:block!important;margin:8px 0 0 0!important}}",
     "@media (min-width:481px){",
     wide!(),
     "}",
