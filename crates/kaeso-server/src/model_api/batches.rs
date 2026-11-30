@@ -888,7 +888,12 @@ async fn upload(
         (filename, checked, held)
     };
     drop(bytes);
-    pipeline::admit_follow_up(state, caller, Some(checked.entry)).await?;
+    pipeline::admit_follow_up(
+        state,
+        caller,
+        kaeso_core::limits::Target::new(checked.entry, checked.provider.id()),
+    )
+    .await?;
     let mut joined = checked.lines.join(&b'\n');
     joined.push(b'\n');
     let joined = check_stored_lines(state, caller, &checked, joined).await?;

@@ -1045,8 +1045,10 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
+            // Renamed with limit scopes: during a rolling update, an older release would read a
+            // scoped entry as a limit on every request.
             project_limits: TieredCache::new(
-                "plim",
+                "plim2",
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),
@@ -1173,7 +1175,7 @@ impl Caches {
                 Some(("opk", key)) => self.org_keys.drop_local(key).await,
                 Some(("cred", group)) => self.credentials.drop_group(group),
                 Some(("pmod", key)) => self.project_models.drop_local(key).await,
-                Some(("plim", key)) => self.project_limits.drop_local(key).await,
+                Some(("plim2", key)) => self.project_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg", key)) => self.response_cache.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
@@ -1345,7 +1347,7 @@ mod tests {
         assert!(caches.is_subscribed());
         caches.project_limits.get_or_load("p", load).await.ok();
         assert_eq!(loads.load(Ordering::SeqCst), 1);
-        caches.apply(Invalidation::Message("plim:p".into())).await;
+        caches.apply(Invalidation::Message("plim2:p".into())).await;
         caches.project_limits.get_or_load("p", load).await.ok();
         assert_eq!(loads.load(Ordering::SeqCst), 2);
         caches.apply(Invalidation::Disconnected).await;

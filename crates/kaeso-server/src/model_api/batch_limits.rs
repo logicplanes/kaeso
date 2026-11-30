@@ -330,6 +330,7 @@ pub(super) async fn admit_batch(
         request_id: RequestId::from_uuid(batch_id),
         caller: caller.clone(),
         catalogue_model_id: entry.id,
+        provider: super::hooks::Serving::of(&eff.provider),
         kind,
         at,
         timeout: BATCH_HOLD,
@@ -338,11 +339,13 @@ pub(super) async fn admit_batch(
         unpriced,
         sends_audio: false,
     };
-    state
+    let held = state
         .limits
         .admit(state, &admission)
         .await
-        .map_err(pipeline::limited)
+        .map_err(pipeline::limited)?;
+    crate::services::limits::note_batch_hold(state, &admission.request_id.to_string(), &held).await;
+    Ok(held)
 }
 
 pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {
@@ -356,7 +359,7 @@ pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {
     crate::services::limits::release_batch_hold(
         state,
         &caller,
-        row.catalogue_model_id,
+        kaeso_core::limits::Target::new(row.catalogue_model_id, &row.provider),
         RequestId::from_uuid(row.id),
         row.created_at,
         state.clock.now(),

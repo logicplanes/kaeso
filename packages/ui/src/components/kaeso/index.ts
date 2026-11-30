@@ -38,6 +38,8 @@ export { EffectiveAccess, KAESO_EFFECTIVE_ACCESS_DEFAULT_VARIANTS, KAESO_EFFECTI
 export type { EffectiveAccessProps } from "./effective-access.js";
 export { KAESO_PROVIDER_PICKER_DEFAULT_VARIANTS, KAESO_PROVIDER_PICKER_VARIANTS, ProviderPicker, useProviderGroups } from "./provider-picker.js";
 export type { ProviderPickerOption, ProviderPickerProps } from "./provider-picker.js";
+export { KAESO_SCOPE_PICKER_DEFAULT_VARIANTS, KAESO_SCOPE_PICKER_VARIANTS, ScopePicker } from "./scope-picker.js";
+export type { ScopePickerModel, ScopePickerProps, ScopePickerProvider, ScopePickerValue } from "./scope-picker.js";
 export { GrantSummary, KAESO_GRANT_SUMMARY_DEFAULT_VARIANTS, KAESO_GRANT_SUMMARY_VARIANTS } from "./grant-summary.js";
 export type { GrantSummaryProps } from "./grant-summary.js";
 export { CLIENT_MARKS, ClientButton, KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS, KAESO_CLIENT_BUTTON_VARIANTS } from "./client-button.js";

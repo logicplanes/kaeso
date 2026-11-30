@@ -26,7 +26,7 @@ import { clientLabel } from "~/format/clients";
 import { fullDayLabel, utcDay } from "~/format/period";
 import { dialectLabel, limitKindLabel, periodLabel } from "~/format/labels";
 import { limitAmount, limitUse } from "~/format/limit-use";
-import { t } from "~/i18n";
+import { locale, t } from "~/i18n";
 import { LimitFigure } from "~/kaeso/limit-figure";
 import { change, METRICS, metricTotal, type MetricId } from "~/kaeso/overview/metrics";
 import { PREVIOUS } from "~/kaeso/overview/parts";
@@ -320,7 +320,7 @@ function Budgets({ v }: { v: SharedView }) {
             <CellInset>
               <Meter
                 value={Number(l.used) / amount}
-                label={[periodLabel(l.period), l.model].filter(Boolean).join(" · ")}
+                label={[periodLabel(l.period), sharedScope(l)].filter(Boolean).join(" · ")}
                 valueLabel={<LimitFigure figure={use} />}
                 valueText={use.exact}
                 caption={
@@ -340,3 +340,8 @@ function Budgets({ v }: { v: SharedView }) {
     </Dashboard>
   );
 }
+
+// A shared link carries no provider names, so a provider shows by its id, a model as `provider/model`;
+// a snapshot made before scopes held several entries has only `model`.
+const sharedScope = (l: { model?: string | null; models?: string[]; providers?: string[] }): string =>
+  new Intl.ListFormat(locale(), { type: "conjunction" }).format([...(l.providers ?? []), ...(l.models?.length ? l.models : l.model ? [l.model] : [])]);
