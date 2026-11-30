@@ -61,8 +61,9 @@ fn in_flight_ttl(timeout: Duration) -> i64 {
     i64::try_from(timeout.saturating_add(IN_FLIGHT_MARGIN).as_secs()).unwrap_or(i64::MAX)
 }
 
-// A counter's open reservations live in `<key>:f` (expiry by request) and `<key>:r` (amount by
-// request); `<key>:j` names those that started videos or image generations still being made.
+// A limit's open reservations live in `<holds>:f` (expiry by request) and `<holds>:r` (amount by
+// request), under `Limit::holds`, which stays when the limit's scope and so its counter change;
+// `<holds>:j` names those that started videos or image generations still being made.
 // `#held` and `#n` in `:r` keep their total and count, and `#jobheld` and `#jobs` those of the
 // jobs, so an admission costs the same with 5 or 5,000 streams open; a count that disagrees with
 // `:f`, as while an older release still writes, or a total a minute old is summed again from the
@@ -85,10 +86,12 @@ local function release(key, req)
 end
 ";
 
+// `KEYS` holds each limit's counter, then each limit's holds.
 const ADMIT: &str = r"
 local now = tonumber(ARGV[1])
 local req = ARGV[2]
 local ttl = tonumber(ARGV[#ARGV])
+local limits = #KEYS / 2
 local missing = {}
 local own = {}
 local used = {}
@@ -143,7 +146,7 @@ local function flying(key)
   end
   return n, held, jobs, by_jobs
 end
-for i = 1, #KEYS do
+for i = 1, limits do
   local b = 3 + (i - 1) * 5
   local t = tonumber(ARGV[b])
   local units = tonumber(ARGV[b + 1])
@@ -151,6 +154,7 @@ for i = 1, #KEYS do
   local reserve = tonumber(ARGV[b + 3])
   local bounded = ARGV[b + 4] == '1'
   local key = KEYS[i]
+  local holds = KEYS[limits + i]
   if t == 1 or t == 2 then
     local fields = redis.call('HGETALL', key)
     local sum = 0
@@ -180,7 +184,7 @@ for i = 1, #KEYS do
         if reserve > units then return {4, i} end
         return {1, i, retry}
       end
-      local n, held = flying(key)
+      local n, held = flying(holds)
       if n > 0 and sum + held + reserve > units then return {3, i} end
       own[i] = reserve
     end
@@ -197,7 +201,7 @@ for i = 1, #KEYS do
       if count > 0 then avg = math.ceil(v / count) end
       local mine = math.max(avg, reserve)
       if bounded and v + reserve > units then return {4, i} end
-      local n, held, jobs, by_jobs = flying(key)
+      local n, held, jobs, by_jobs = flying(holds)
       if n > 0 then
         if not bounded and avg <= 0 and n > jobs then return {3, i} end
         if v + held + mine > units then
@@ -214,14 +218,14 @@ if #missing > 0 then
   for _, i in ipairs(missing) do table.insert(out, i) end
   return out
 end
-for i = 1, #KEYS do
+for i = 1, limits do
   local t = tonumber(ARGV[3 + (i - 1) * 5])
   if t == 1 then
     redis.call('HINCRBY', KEYS[i], tostring(now), 1)
     redis.call('EXPIRE', KEYS[i], 120)
   elseif own[i] ~= nil then
-    local f = KEYS[i] .. ':f'
-    local r = KEYS[i] .. ':r'
+    local f = KEYS[limits + i] .. ':f'
+    local r = KEYS[limits + i] .. ':r'
     local before = tonumber(redis.call('HGET', r, req) or '0')
     if redis.call('ZADD', f, now + ttl, req) == 1 then redis.call('HINCRBY', r, '#n', 1) end
     redis.call('HSET', r, req, own[i])
@@ -232,7 +236,7 @@ for i = 1, #KEYS do
 end
 -- What each limit has used and when its rate window frees it; -1 where there is nothing to say.
 local out = {0}
-for i = 1, #KEYS do
+for i = 1, limits do
   table.insert(out, used[i] or -1)
   table.insert(out, resets[i] or -1)
 end
@@ -253,19 +257,22 @@ end
 return 1
 ";
 
+// `KEYS` holds each limit's counter, then each limit's holds.
 const CHARGE: &str = r"
 local now = tonumber(ARGV[1])
 local req = ARGV[2]
 local succeeded = ARGV[3] == '1'
+local limits = #KEYS / 2
 local out = {}
-for i = 1, #KEYS do
+for i = 1, limits do
   local b = 4 + (i - 1) * 3
   local t = tonumber(ARGV[b])
   local add = tonumber(ARGV[b + 1])
   local ttl = tonumber(ARGV[b + 2])
   local key = KEYS[i]
+  local holds = KEYS[limits + i]
   if t == 2 then
-    release(key, req)
+    release(holds, req)
     if add > 0 then
       redis.call('HINCRBY', key, tostring(now), add)
       redis.call('EXPIRE', key, 120)
@@ -273,7 +280,7 @@ for i = 1, #KEYS do
     table.insert(out, -1)
     table.insert(out, -1)
   elseif t == 3 then
-    release(key, req)
+    release(holds, req)
     local v = redis.call('HGET', key, 'v')
     if v then
       local after = tonumber(v)
@@ -365,13 +372,14 @@ end
 return 1
 ";
 
+// `KEYS` holds each distrusted counter followed by its limit's holds.
 const INVALIDATE: &str = r"
 local at = 1
-for i = 1, #KEYS do
+for i = 1, #KEYS, 2 do
   local n = tonumber(ARGV[at])
   at = at + 1
   for _ = 1, n do
-    release(KEYS[i], ARGV[at])
+    release(KEYS[i + 1], ARGV[at])
     at = at + 1
   end
   redis.call('DEL', KEYS[i])
@@ -425,6 +433,8 @@ pub struct Distrusted {
 struct Doubt {
     until: i64,
     requests: Vec<String>,
+    /// The limit's holds, where the requests' reservations are let go of.
+    holds: String,
 }
 
 impl Distrusted {
@@ -447,6 +457,7 @@ impl Distrusted {
             let known = counters.entry(key).or_default();
             known.until = known.until.max(doubt.until);
             known.requests.extend(doubt.requests);
+            known.holds = doubt.holds;
         }
     }
 
@@ -1146,10 +1157,10 @@ fn reserves(l: &Limit) -> bool {
 
 fn reservation(state: &AppState, a: &Admission, applicable: &[&Limit]) -> Reservation {
     Reservation {
-        counters: applicable
+        holds: applicable
             .iter()
             .filter(|l| reserves(l))
-            .map(|l| state.valkey.key(&l.counter(a.at)))
+            .map(|l| state.valkey.key(&l.holds(a.at)))
             .collect(),
         ttl: in_flight_ttl(a.timeout),
         left: Vec::new(),
@@ -1165,7 +1176,7 @@ pub async fn release(
         return Ok(());
     }
     let mut script = RELEASE_SCRIPT.prepare_invoke();
-    for key in &held.counters {
+    for key in &held.holds {
         script.key(key);
     }
     script.arg(request_id);
@@ -1186,7 +1197,7 @@ pub async fn extend(
     }
     let until = state.clock.now().unix_timestamp().saturating_add(held.ttl);
     let mut script = EXTEND_SCRIPT.prepare_invoke();
-    for key in &held.counters {
+    for key in &held.holds {
         script.key(key);
     }
     script.arg(request_id).arg(until).arg(held.ttl);
@@ -1247,6 +1258,9 @@ async fn run_admit(
                 _ if a.worst.bounded => "1",
                 _ => "0",
             });
+    }
+    for l in applicable {
+        script.key(state.valkey.key(&l.holds(a.at)));
     }
     script.arg(in_flight_ttl(a.timeout));
     let mut conn = state.valkey.conn();
@@ -1363,6 +1377,9 @@ async fn run_charge(
             .arg(add)
             .arg(ttl(l.period));
     }
+    for l in charged {
+        script.key(state.valkey.key(&l.holds(at)));
+    }
     let mut conn = state.valkey.conn();
     let out: Vec<i64> = tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async(&mut conn))
         .await
@@ -1416,7 +1433,7 @@ pub async fn hold_job(
         .arg(job_hold());
     for l in &held {
         script
-            .key(state.valkey.key(&l.counter(at)))
+            .key(state.valkey.key(&l.holds(at)))
             .arg(script_type(l.kind));
     }
     script.key(held_key(state, request_id));
@@ -1491,6 +1508,7 @@ async fn distrust(state: &AppState, charged: &[&Limit], request_id: &str, at: Of
                 Doubt {
                     until: now.saturating_add(ttl(l.period)),
                     requests: vec![request_id.to_owned()],
+                    holds: state.valkey.key(&l.holds(at)),
                 },
             )
         })
@@ -1533,7 +1551,7 @@ async fn settle(
 async fn invalidate(state: &AppState, doubts: &[(String, Doubt)]) -> Result<(), LimitsError> {
     let mut script = INVALIDATE_SCRIPT.prepare_invoke();
     for (key, doubt) in doubts {
-        script.key(key).arg(doubt.requests.len());
+        script.key(key).key(&doubt.holds).arg(doubt.requests.len());
         for request in &doubt.requests {
             script.arg(request);
         }
@@ -1610,7 +1628,7 @@ pub async fn note_batch_hold(state: &AppState, request_id: &str, held: &Reservat
     }
     let key = batch_held_key(state, request_id);
     let mut pipe = redis::pipe();
-    pipe.cmd("SADD").arg(&key).arg(&held.counters).ignore();
+    pipe.cmd("SADD").arg(&key).arg(&held.holds).ignore();
     pipe.cmd("EXPIRE").arg(&key).arg(held.ttl).ignore();
     let mut conn = state.valkey.conn();
     match tokio::time::timeout(VALKEY_DEADLINE, pipe.query_async::<()>(&mut conn)).await {
@@ -1633,7 +1651,7 @@ pub async fn release_batch_hold(
     let mut conn = state.valkey.conn();
     // A batch an earlier release admitted noted nothing; releasing a counter it never held
     // changes nothing.
-    let mut counters: Vec<String> = tokio::time::timeout(
+    let mut holds: Vec<String> = tokio::time::timeout(
         VALKEY_DEADLINE,
         redis::cmd("SMEMBERS").arg(&noted).query_async(&mut conn),
     )
@@ -1654,18 +1672,18 @@ pub async fn release_batch_hold(
             .filter(|l| !l.kind.is_rate() && l.enforced())
         {
             for at in [created_at, now] {
-                let key = state.valkey.key(&l.counter(at));
-                if !counters.contains(&key) {
-                    counters.push(key);
+                let key = state.valkey.key(&l.holds(at));
+                if !holds.contains(&key) {
+                    holds.push(key);
                 }
             }
         }
     }
-    if counters.is_empty() {
+    if holds.is_empty() {
         return;
     }
     let held = Reservation {
-        counters,
+        holds,
         ttl: 0,
         left: Vec::new(),
     };

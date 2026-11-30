@@ -96,7 +96,8 @@ impl Serving {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reservation {
-    pub(crate) counters: Vec<String>,
+    /// The holds (`Limit::holds`) the request reserved on.
+    pub(crate) holds: Vec<String>,
     pub(crate) ttl: i64,
     /// How much of each enforced limit was left when the request was admitted.
     pub(crate) left: Vec<Left>,
@@ -122,7 +123,7 @@ pub struct Left {
 
 impl Reservation {
     pub fn is_held(&self) -> bool {
-        !self.counters.is_empty()
+        !self.holds.is_empty()
     }
 }
 

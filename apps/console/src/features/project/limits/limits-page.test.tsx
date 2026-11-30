@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { USER, signedIn, without } from "~/test/fixtures";
+import { USER, providers, signedIn, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const LIMITS = "orgs/:org/projects/:project/limits";
@@ -394,14 +394,16 @@ describe("LimitsPage", () => {
     signedIn();
     stubProject({ limits: [] });
     on("GET", "orgs/:org/credentials", { data: [credential({ id: "cred_voices", name: "Voices", provider: "elevenlabs" })] });
+    on("GET", "orgs/:org/providers", page([...providers, { ...providers[0], id: "lab", name: "Lab", custom: true } as (typeof providers)[number]]));
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: /^Counts requests to/ }));
-    const providers = await screen.findByRole("group", { name: "Providers" });
-    expect(within(providers).getByRole("option", { name: /ElevenLabs/ })).toBeInTheDocument();
-    expect(within(providers).getByRole("option", { name: /Anthropic/ }), "and the catalogue's providers").toBeInTheDocument();
+    const offered = await screen.findByRole("group", { name: "Providers" });
+    expect(within(offered).getByRole("option", { name: /ElevenLabs/ })).toBeInTheDocument();
+    expect(within(offered).getByRole("option", { name: /^Lab/ }), "a custom provider without models").toBeInTheDocument();
+    expect(within(offered).getByRole("option", { name: /Anthropic/ }), "and the catalogue's providers").toBeInTheDocument();
   });
 
   it("shows the API's message when adding is refused", async () => {
@@ -773,6 +775,10 @@ describe("LimitsPage", () => {
     expect(shown()[1]).toMatch(/^Spend budgetHardAnthropic/);
     expect(shown()[2], "a limit on an Anthropic model counts Anthropic too").toMatch(/^Token budget/);
     expect(requests("GET", LIMITS).map((r) => r.query.get("provider"))).toContain("anthropic");
+    await user.click(screen.getByRole("button", { description: "Provider" }));
+    await user.click(await screen.findByRole("option", { name: "All providers" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => expect(shown()).toHaveLength(4));
   });
 
   it("asks the gateway which limits count a provider, so a viewer without the catalogue sees model limits too", async () => {
@@ -783,6 +789,20 @@ describe("LimitsPage", () => {
 
     await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(3));
     expect(screen.getAllByRole("gridcell")[2], "the gateway knows the model's provider").toHaveTextContent(/^Token budget/);
+  });
+
+  it("offers the providers the organization has keys for, so a viewer without the catalogue can pick one a limit names only by model", async () => {
+    signedIn({ projectRights: without("models.view") });
+    stubProject({ limits: scoped().filter((l) => l.id === "lim_mixed"), models: models() });
+    on("GET", "orgs/:org/credentials", { data: [credential({ id: "cred_claude", name: "Claude", provider: "anthropic" })] });
+    const { user, router } = await renderApp(projectPath("limits"));
+
+    await user.click(await screen.findByRole("button", { description: "Provider" }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ provider: "anthropic" }));
+    await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(2));
+    expect(screen.getAllByRole("gridcell")[1], "Claude Sonnet 4.5 is Anthropic's").toHaveTextContent(/^Token budget/);
+    expect(requests("GET", "orgs/:org/projects/:project/models")).toHaveLength(0);
   });
 
   it("says when no limit counts the provider in the address, and offers every provider again", async () => {

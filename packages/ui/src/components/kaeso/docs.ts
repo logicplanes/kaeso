@@ -174,7 +174,8 @@ export const docs = {
       defaultValue: "The providers and models chosen at first, when you don't control the value.",
       disabled: "Turns it off: the list doesn't open and the chips can't be removed.",
       everyLabel: 'The first option and the pill\'s text while nothing is chosen, such as "Every provider and model"; choosing it clears the choice.',
-      models: "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show only once chosen.",
+      models:
+        "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.",
       onValueChange: "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.",
       providers: "The providers to offer: id, name and whether the organization has connected it, which lists it first.",
       size: "The height of the pill.",

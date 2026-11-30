@@ -296,11 +296,22 @@ pub struct Limit {
 }
 
 impl Limit {
+    /// What the limit has used in the period `now` falls in. A scoped limit's counter carries
+    /// its scope, so a scope that changes counts on a counter of its own, rebuilt from what the
+    /// new scope used; a rebuild of the old one can't reach it.
     pub fn counter(&self, now: OffsetDateTime) -> String {
         match self.scope.fingerprint() {
             Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
-            None => format!("lim:{}:{}", self.id, self.period.instance(now)),
+            None => self.holds(now),
         }
+    }
+
+    /// Where the requests, jobs and batches admitted under the limit hold their reservations in
+    /// the period `now` falls in: one place per limit and period, whatever its scope. Work
+    /// admitted under a scope stays held when the scope changes, and is let go of by the
+    /// request, job or batch that made the hold, which keeps this key.
+    pub fn holds(&self, now: OffsetDateTime) -> String {
+        format!("lim:{}:{}", self.id, self.period.instance(now))
     }
 
     pub fn enforced(&self) -> bool {
@@ -1058,6 +1069,11 @@ mod tests {
             "the same in every release"
         );
         assert!(scoped.starts_with(&format!("lim:{}:s", l.id)) && scoped.ends_with(":m2026-11"));
+        assert_eq!(
+            l.holds(now),
+            format!("lim:{}:m2026-11", l.id),
+            "holds stay with the limit"
+        );
         l.scope = mixed(&[(opus, "anthropic")], &["openai", "anthropic"]);
         assert_ne!(
             l.counter(now),

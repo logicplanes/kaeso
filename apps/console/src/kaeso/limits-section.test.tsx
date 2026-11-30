@@ -44,9 +44,10 @@ const totalTokens = limit({
   subject: grace,
 });
 
-async function memberLimits(limits = [projectBudget, memberBudget], rights: readonly string[] = ALL_PROJECT_RIGHTS) {
+async function memberLimits(limits = [projectBudget, memberBudget], rights: readonly string[] = ALL_PROJECT_RIGHTS, also?: () => void) {
   signedIn({ projectRights: rights });
   projectData({ members: [projectMember()], models: [sonnet], limits });
+  also?.();
   on("GET", "orgs/:org/projects/:project/members/:user", projectMember());
   on("GET", "orgs/:org/projects/:project/members/:user/rights", memberRights(["project.view"]));
   const view = await renderApp(projectPath("members?member=usr_grace"));
@@ -222,6 +223,19 @@ describe("LimitsSection", () => {
         { level: "member", user: "usr_grace", kind: "token_rate", amount: "120", period: "minute", hard: true, alert_thresholds: [] },
       ]),
     );
+  });
+
+  it("drafts a limit on every request while the catalogue can't be read", async () => {
+    on("POST", LIMITS, memberBudget);
+    const { user, section } = await memberLimits([], ALL_PROJECT_RIGHTS, () =>
+      on("GET", "orgs/:org/projects/:project/models", apiError(503, "unavailable", "Try again shortly.")),
+    );
+
+    const amount = await startDraft(user, section);
+    await user.type(amount, "10");
+    expect(within(section).getByText("Counts every request.")).toBeInTheDocument();
+    await user.click(addButton(section));
+    await waitFor(() => expect(requests("POST", LIMITS).map((r) => (r.body as { amount: string }).amount)).toEqual(["10"]));
   });
 
   it("drops the draft on cancel and shows the API's message when adding fails", async () => {

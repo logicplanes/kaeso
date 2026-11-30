@@ -761,6 +761,16 @@ async fn limits_of_key(env: &Env, key: &str) -> Vec<Value> {
     r.body["data"].as_array().unwrap().clone()
 }
 
+async fn remove(
+    tx: &mut sqlx::PgConnection,
+    model: &str,
+) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
+    sqlx::query("DELETE FROM catalogue_models WHERE id = $1")
+        .bind(catalogue_uuid(model))
+        .execute(tx)
+        .await
+}
+
 #[tokio::test]
 async fn two_removals_of_a_limits_last_models_at_once_take_the_limit_with_them() {
     let env = common::v1::env(None, None).await;
@@ -770,51 +780,27 @@ async fn two_removals_of_a_limits_last_models_at_once_take_the_limit_with_them()
     let id = lim["id"].as_str().unwrap();
     let pg = env.app.state.pg.clone();
     let mut first = pg.begin().await.unwrap();
-    sqlx::query("DELETE FROM catalogue_models WHERE id = $1")
-        .bind(catalogue_uuid(&haiku))
-        .execute(&mut *first)
+    remove(&mut first, &haiku).await.unwrap();
+
+    // While the first removal is open, the second can't check the scope: it waits for the
+    // project's limits lock, so it can never see the first one's model still there.
+    let mut second = pg.begin().await.unwrap();
+    sqlx::query("SET LOCAL lock_timeout = '200ms'")
+        .execute(&mut *second)
         .await
         .unwrap();
-    let (pid_tx, pid_rx) = tokio::sync::oneshot::channel::<i32>();
-    let second = {
-        let pg = pg.clone();
-        let gpt4o = catalogue_uuid(&gpt4o);
-        tokio::spawn(async move {
-            let mut tx = pg.begin().await.unwrap();
-            let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
-                .fetch_one(&mut *tx)
-                .await
-                .unwrap();
-            pid_tx.send(pid).unwrap();
-            sqlx::query("DELETE FROM catalogue_models WHERE id = $1")
-                .bind(gpt4o)
-                .execute(&mut *tx)
-                .await
-                .unwrap();
-            tx.commit().await.unwrap();
-        })
-    };
-    let pid = pid_rx.await.unwrap();
-    let mut waits = false;
-    for _ in 0..500 {
-        waits = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted)",
-        )
-        .bind(pid)
-        .fetch_one(&pg)
-        .await
-        .unwrap();
-        if waits {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
-    assert!(
-        waits,
-        "the second removal waits for the project's limits lock"
+    let waited = remove(&mut second, &gpt4o).await.unwrap_err();
+    assert_eq!(
+        waited.as_database_error().and_then(|e| e.code()).as_deref(),
+        Some("55P03"),
+        "{waited}"
     );
+    second.rollback().await.unwrap();
+
     first.commit().await.unwrap();
-    second.await.unwrap();
+    let mut second = pg.begin().await.unwrap();
+    remove(&mut second, &gpt4o).await.unwrap();
+    second.commit().await.unwrap();
     let r = env
         .app
         .get(&format!("{}/limits/{id}", base(&env)), &env.owner.cookie)

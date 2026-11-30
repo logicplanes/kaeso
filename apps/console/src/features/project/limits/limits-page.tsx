@@ -128,7 +128,11 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
 
   const all = useMemo(() => limits.data ?? [], [limits.data]);
   const scoped = useMemo(() => {
+    // The catalogue's providers, those the organization has keys for or added itself, which
+    // stand in for the catalogue to people who can't see it, and those limits name.
     const ids = new Set(catalogue.map((m) => m.provider));
+    for (const k of keys) ids.add(k.provider);
+    for (const p of providers.list) if (p.custom) ids.add(p.id);
     for (const l of all) for (const p of l.providers) ids.add(p);
     if (search.provider) ids.add(search.provider);
     return providerOptions(providers, keys, [...ids]);

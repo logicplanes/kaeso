@@ -1251,8 +1251,8 @@ async fn follow_up_routes_and_jobs_leave_key_fragments_out_of_provider_errors() 
     );
 }
 
-#[tokio::test]
-async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
+/// An OpenAI stand-in that takes one batch, `batch-up-1`, and reports it completed.
+async fn one_batch_upstream() -> String {
     let upstream = axum::Router::new()
         .route(
             "/v1/files",
@@ -1286,6 +1286,56 @@ async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
     tokio::spawn(async move {
         let _ = axum::serve(listener, upstream).await;
     });
+    up_url
+}
+
+/// A file of one line that reserves about 150 tokens of a token budget.
+async fn fit_file(env: &Env) -> String {
+    let fit_line = json!({
+        "custom_id": "fit-1",
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": { "model": "gpt-4o", "messages": [{ "role": "user", "content": "Say blue." }], "max_tokens": 140 }
+    })
+    .to_string();
+    upload(env, &env.key, &[fit_line]).await.json()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The holds a batch noted when it was admitted.
+async fn noted_holds(env: &Env) -> Vec<String> {
+    let mut conn = env.app.state.valkey.conn();
+    let noted: Vec<String> = redis::cmd("KEYS")
+        .arg(env.app.state.valkey.key("batchhold:*"))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    let mut holds = Vec::new();
+    for key in noted {
+        let mut members: Vec<String> = redis::cmd("SMEMBERS")
+            .arg(&key)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        holds.append(&mut members);
+    }
+    holds
+}
+
+async fn holding(env: &Env, holds: &str) -> i64 {
+    let mut conn = env.app.state.valkey.conn();
+    redis::cmd("ZCARD")
+        .arg(format!("{holds}:f"))
+        .query_async::<i64>(&mut conn)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
+    let up_url = one_batch_upstream().await;
     let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
     let limits_path = format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project);
     let budget = env
@@ -1298,50 +1348,13 @@ async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
         .await
         .expect_status(StatusCode::CREATED);
     let budget_id = budget.body["id"].as_str().unwrap().to_owned();
-    let fit_line = json!({
-        "custom_id": "fit-1",
-        "method": "POST",
-        "url": "/v1/chat/completions",
-        "body": { "model": "gpt-4o", "messages": [{ "role": "user", "content": "Say blue." }], "max_tokens": 140 }
-    })
-    .to_string();
-    let fit_file = upload(&env, &env.key, &[fit_line]).await.json()["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let fit_file = fit_file(&env).await;
     let created = create(&env, &env.key, &fit_file).await;
     assert_eq!(created.status, StatusCode::OK, "{}", created.text());
     let batch_id = created.json()["id"].as_str().unwrap().to_owned();
-
-    let mut conn = env.app.state.valkey.conn();
-    let noted: Vec<String> = redis::cmd("KEYS")
-        .arg(env.app.state.valkey.key("batchhold:*"))
-        .query_async(&mut conn)
-        .await
-        .unwrap();
-    assert_eq!(noted.len(), 1, "{noted:?}");
-    let counters: Vec<String> = redis::cmd("SMEMBERS")
-        .arg(&noted[0])
-        .query_async(&mut conn)
-        .await
-        .unwrap();
-    assert_eq!(
-        counters.len(),
-        1,
-        "the OpenAI budget's counter: {counters:?}"
-    );
-    let holding = |conn: &mut redis::aio::ConnectionManager| {
-        let key = format!("{}:f", counters[0]);
-        let mut conn = conn.clone();
-        async move {
-            redis::cmd("ZCARD")
-                .arg(key)
-                .query_async::<i64>(&mut conn)
-                .await
-                .unwrap()
-        }
-    };
-    assert_eq!(holding(&mut conn).await, 1);
+    let holds = noted_holds(&env).await;
+    assert_eq!(holds.len(), 1, "the OpenAI budget's holds: {holds:?}");
+    assert_eq!(holding(&env, &holds[0]).await, 1);
 
     env.app
         .call(
@@ -1364,14 +1377,66 @@ async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
     assert_eq!(settled.status, StatusCode::OK, "{}", settled.text());
     assert_eq!(settled.json()["status"], "completed");
     assert_eq!(
-        holding(&mut conn).await,
+        holding(&env, &holds[0]).await,
         0,
-        "the hold on the counter it reserved is gone, though the budget no longer counts OpenAI"
+        "the hold it made is gone, though the budget no longer counts OpenAI"
     );
-    let left: Vec<String> = redis::cmd("KEYS")
-        .arg(env.app.state.valkey.key("batchhold:*"))
-        .query_async(&mut conn)
+    assert!(noted_holds(&env).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_budget_widened_while_a_batch_runs_keeps_counting_what_it_holds() {
+    let up_url = one_batch_upstream().await;
+    let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
+    let limits_path = format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project);
+    let budget = env
+        .app
+        .post(
+            &limits_path,
+            json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 250, "hard": true, "providers": ["openai"] }),
+            Some(&env.owner.cookie),
+        )
         .await
-        .unwrap();
-    assert!(left.is_empty(), "{left:?}");
+        .expect_status(StatusCode::CREATED);
+    let budget_id = budget.body["id"].as_str().unwrap().to_owned();
+    let fit_file = fit_file(&env).await;
+    let first = create(&env, &env.key, &fit_file).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    let first_id = first.json()["id"].as_str().unwrap().to_owned();
+    let holds = noted_holds(&env).await;
+    assert_eq!(holds.len(), 1, "{holds:?}");
+
+    env.app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{limits_path}/{budget_id}"),
+            Some(json!({ "providers": ["openai", "anthropic"] })),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let second = create(&env, &env.key, &fit_file).await;
+    assert_eq!(
+        second.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "the first batch's reservation still counts under the wider scope: {}",
+        second.text()
+    );
+
+    let settled = send(
+        &env,
+        &env.key,
+        "GET",
+        &format!("/v1/batches/{first_id}"),
+        None,
+        vec![],
+    )
+    .await;
+    assert_eq!(settled.status, StatusCode::OK, "{}", settled.text());
+    assert_eq!(settled.json()["status"], "completed");
+    assert_eq!(
+        holding(&env, &holds[0]).await,
+        0,
+        "settling let go of its hold"
+    );
 }
