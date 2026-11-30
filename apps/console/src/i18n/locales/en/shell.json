@@ -26,6 +26,8 @@
   "shell.export.saved": "{size} in {duration}",
   "shell.export.started": "Export started",
   "shell.goToOverview": "Go to the overview",
+  "shell.group.access": "Access",
+  "shell.group.gateway": "Gateway",
   "shell.home": "Kaeso home",
   "shell.instance": "Instance",
   "shell.keyword.connectors": "connectors",

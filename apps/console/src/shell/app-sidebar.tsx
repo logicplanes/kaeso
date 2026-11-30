@@ -9,7 +9,7 @@ import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
 import { Picture, ProjectSwitcher } from "./project-switcher";
-import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
+import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
 
 export function AppSidebar() {
@@ -67,17 +67,23 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
-      <Sidebar.Group>
-        {pages.map((p) => {
-          const href = p.path ? `${base}/${p.path}` : base;
-          const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
-          return (
-            <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
-              {p.label()}
-            </Sidebar.Item>
-          );
-        })}
-      </Sidebar.Group>
+      {PROJECT_GROUPS.map((group) => {
+        const own = pages.filter((p) => p.group === group.id);
+        if (!own.length) return null;
+        return (
+          <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
+            {own.map((p) => {
+              const href = p.path ? `${base}/${p.path}` : base;
+              const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
+              return (
+                <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
+                  {p.label()}
+                </Sidebar.Item>
+              );
+            })}
+          </Sidebar.Group>
+        );
+      })}
     </div>
   );
 }

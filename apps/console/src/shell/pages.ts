@@ -29,7 +29,17 @@ export interface ProjectPage {
   right: string;
   /** The letter that opens the page after `g`; the shortcuts, the palette, the sidebar and the shortcut sheet all read it. */
   key: string;
+  group: ProjectGroup;
 }
+
+export type ProjectGroup = "use" | "gateway" | "access";
+
+/** The project's pages in the sidebar: what it does first, then what it serves, then who may change it. */
+export const PROJECT_GROUPS: { id: ProjectGroup; label?: () => string }[] = [
+  { id: "use" },
+  { id: "gateway", label: () => t("shell.group.gateway", "Gateway") },
+  { id: "access", label: () => t("shell.group.access", "Access") },
+];
 
 export const PROJECT_PAGES: ProjectPage[] = [
   {
@@ -39,6 +49,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "",
     right: "usage.view",
     key: "o",
+    group: "use",
   },
   {
     id: "analytics",
@@ -47,9 +58,8 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "analytics",
     right: "usage.view",
     key: "u",
+    group: "use",
   },
-  { id: "playground", label: () => t("shell.page.playground", "Playground"), icon: icons.code, path: "playground", right: "playground.use", key: "y" },
-  { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k" },
   {
     id: "logs",
     label: () => t("shell.page.requestLogs", "Request logs"),
@@ -57,12 +67,31 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "logs",
     right: "logs.metadata.view",
     key: "l",
+    group: "use",
   },
-  { id: "sources", label: () => t("shell.page.sources", "Sources"), icon: icons.source, path: "sources", right: "sources.view", key: "r" },
-  { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m" },
-  { id: "tools", label: () => t("shell.page.tools", "Tools"), icon: icons.tools, path: "tools", right: "tools.view", key: "t" },
-  { id: "limits", label: () => t("shell.page.limits", "Limits"), icon: icons.limit, path: "limits", right: "limits.view", key: "i" },
-  { id: "members", label: () => t("common.members", "Members"), icon: icons.members, path: "members", right: "project.members.view", key: "e" },
+  {
+    id: "playground",
+    label: () => t("shell.page.playground", "Playground"),
+    icon: icons.code,
+    path: "playground",
+    right: "playground.use",
+    key: "y",
+    group: "use",
+  },
+  { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k", group: "gateway" },
+  { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m", group: "gateway" },
+  { id: "tools", label: () => t("shell.page.tools", "Tools"), icon: icons.tools, path: "tools", right: "tools.view", key: "t", group: "gateway" },
+  { id: "sources", label: () => t("shell.page.sources", "Sources"), icon: icons.source, path: "sources", right: "sources.view", key: "r", group: "gateway" },
+  { id: "limits", label: () => t("shell.page.limits", "Limits"), icon: icons.limit, path: "limits", right: "limits.view", key: "i", group: "gateway" },
+  {
+    id: "members",
+    label: () => t("common.members", "Members"),
+    icon: icons.members,
+    path: "members",
+    right: "project.members.view",
+    key: "e",
+    group: "access",
+  },
   {
     id: "service-accounts",
     label: () => t("shell.page.serviceAccounts", "Service accounts"),
@@ -70,8 +99,17 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "service-accounts",
     right: "service_accounts.view",
     key: "v",
+    group: "access",
   },
-  { id: "audit-log", label: () => t("shell.page.auditLog", "Audit log"), icon: icons.audit, path: "audit-log", right: "project.audit_log.view", key: "a" },
+  {
+    id: "audit-log",
+    label: () => t("shell.page.auditLog", "Audit log"),
+    icon: icons.audit,
+    path: "audit-log",
+    right: "project.audit_log.view",
+    key: "a",
+    group: "access",
+  },
   {
     id: "settings",
     label: () => t("common.settings", "Settings"),
@@ -79,6 +117,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "settings",
     right: "project.view",
     key: "p",
+    group: "access",
   },
 ];
 

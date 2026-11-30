@@ -20,7 +20,7 @@ export const SettingsGroup = forwardRef<HTMLDivElement, { children: ReactNode; c
   function SettingsGroup({ children, className, ...props }, ref) {
     return (
       <GroupSurface.Provider value={true}>
-        <div ref={ref} role="group" className={cn("flex flex-col overflow-hidden rounded-group bg-raised shadow-xs", className)} {...props}>
+        <div ref={ref} role="group" data-framed="" className={cn("flex flex-col overflow-hidden rounded-group bg-raised shadow-xs", className)} {...props}>
           {children}
         </div>
       </GroupSurface.Provider>

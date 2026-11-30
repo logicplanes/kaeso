@@ -41,6 +41,32 @@ describe("the sidebar in a project", () => {
     expect(await within(nav).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" })).toBeInTheDocument();
   });
 
+  it("groups the project's pages: what it does first, then what the gateway serves, then who has access", async () => {
+    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "project.members.view") });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const names = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    expect(names(await within(nav).findByRole("group", { name: "Gateway" }))).toEqual(["API keys", "Models", "Tools", "Sources", "Limits"]);
+    expect(names(within(nav).getByRole("group", { name: "Access" }))).toEqual(["Service accounts", "Audit log", "Settings"]);
+    const all = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(all.slice(0, 5)).toEqual(["All projects", "Overview", "Analytics", "Request logs", "Playground"]);
+  });
+
+  it("leaves out the heading of a group none of whose pages the person may see", async () => {
+    signedIn({ projectRights: ["usage.view", "limits.view"] });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(await within(nav).findByRole("group", { name: "Gateway" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("group", { name: "Access" })).not.toBeInTheDocument();
+  });
+
   it("switches to another project on the same page", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/limits", page([]));
