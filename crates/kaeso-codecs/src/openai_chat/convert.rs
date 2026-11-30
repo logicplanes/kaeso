@@ -642,10 +642,11 @@ pub(crate) fn decode_tool_call(
         verbatim,
         ..
     } = call;
-    // Clients such as Cursor replay a streamed call with its delta's `index`, which only repeats
-    // the call's position (`ChatCompletionMessageToolCallChunk`), so it is form, not data.
+    // Cursor replays a call with its stream delta's `index` (`ChatCompletionMessageToolCallChunk`);
+    // history pairs calls and results by `id`, so in a request the index is form, not data.
     let index = extra
         .get(FORM_INDEX)
+        .filter(|_| !from_provider)
         .and_then(|v| v.parse::<u64>().ok())
         .inspect(|_| {
             extra.shift_remove(FORM_INDEX);

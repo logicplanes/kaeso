@@ -1,7 +1,8 @@
-use kaeso_kpp::{DialectId, KppError, Request, RequestKind};
+use kaeso_kpp::{Block, DialectId, KppError, Reply, Request, RequestKind, StreamMode};
 use serde_json::{Value, json};
 
-use crate::codec::{EgressCtx, HeaderList};
+use super::OpenAiChat;
+use crate::codec::{Codec, EgressCtx, HeaderList};
 use crate::dispatch;
 use crate::test_support::fixtures;
 
@@ -119,4 +120,28 @@ fn an_index_that_is_not_a_position_is_still_refused() {
             "{index}: a Chat provider gets it as sent"
         );
     }
+}
+
+#[test]
+fn a_providers_reply_keeps_a_tool_calls_index_where_it_was() {
+    let body = json!({"id": "chatcmpl-1", "object": "chat.completion", "created": 0, "model": "m",
+        "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant",
+            "content": null, "tool_calls": [{"id": "call_1", "index": 0, "type": "function",
+                "function": {"name": "read", "arguments": "{}"}}]}}]});
+    let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off);
+    let reply =
+        OpenAiChat::decode_response(200, &HeaderList::new(), body.to_string().as_bytes(), &ctx)
+            .unwrap();
+    let Reply::Generate(r) = reply else {
+        panic!("{reply:?}")
+    };
+    let Some(Block::ToolCall(call)) = r.blocks.first() else {
+        panic!("{:?}", r.blocks)
+    };
+    assert!(
+        call.extras.fields.contains_key("index"),
+        "the logged reply keeps its form: {:?}",
+        call.extras
+    );
+    assert!(!call.extras.form.contains_key("index"));
 }
