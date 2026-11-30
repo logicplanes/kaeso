@@ -5,6 +5,7 @@ import { LimitsPage, type LimitsSearch } from "~/features/project/limits/limits-
 const limitsSearch = (s: Record<string, unknown>): LimitsSearch => ({
   ...(s.level === "project" || s.level === "member" || s.level === "key" ? { level: s.level } : {}),
   ...(s.sort === "used" ? { sort: "used" as const } : {}),
+  ...(typeof s.provider === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.provider) ? { provider: s.provider } : {}),
   ...(s.add === true || s.add === "true" ? { add: true } : {}),
 });
 

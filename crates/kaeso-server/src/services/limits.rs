@@ -5,14 +5,14 @@ use std::time::Duration;
 use futures::future::BoxFuture;
 use kaeso_core::cost::Unpriced;
 use kaeso_core::currency::RateBook;
-use kaeso_core::limits::{self, Kind, Level, Limit, Period, Subject};
+use kaeso_core::limits::{self, Kind, Level, Limit, Period, Subject, Target};
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits as store;
 use redis::Script;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::model_api::hooks::{Admission, Caller, Left, Limits, Refusal, Reservation};
+use crate::model_api::hooks::{Admission, Caller, Left, Limits, Refusal, Reservation, Serving};
 use crate::services::exchange_rates as rates;
 use crate::state::AppState;
 
@@ -518,7 +518,7 @@ pub async fn admit_tool_call(
         }
     };
     let applicable = kaeso_core::limits::applicable_to_tools(&all, project, member, key);
-    count_one(state, &applicable, at).await
+    count_one(state, &applicable, at, None).await
 }
 
 // A request that reaches a provider outside the model pipeline, such as asking how a video job
@@ -528,7 +528,7 @@ pub async fn admit_tool_call(
 pub async fn admit_follow_up(
     state: &AppState,
     caller: &Caller,
-    model: Option<Uuid>,
+    target: Option<Target<'_>>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
     let all = match project_limits(state, caller.project_id).await {
@@ -544,9 +544,9 @@ pub async fn admit_follow_up(
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        model,
+        target,
     );
-    count_one(state, &applicable, at).await
+    count_one(state, &applicable, at, target.map(|t| t.provider)).await
 }
 
 // Asked before a request's guardrails run, so a caller over its request rate can't make Kaeso
@@ -604,16 +604,18 @@ pub async fn within_request_rates(
         if used >= l.units(&book) {
             let oldest = live.iter().map(|(s, _)| *s).min().unwrap_or(now);
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-            return Err(refusal(l, at, Why::Over(oldest + 60 - now)));
+            return Err(refusal(l, at, Why::Over(oldest + 60 - now), None));
         }
     }
     Ok(())
 }
 
+// `provider` names the provider a refusal by a limit on it blames: the request's own.
 async fn count_one(
     state: &AppState,
     applicable: &[&Limit],
     at: OffsetDateTime,
+    provider: Option<&str>,
 ) -> Result<(), Refusal> {
     if applicable.is_empty() {
         return Ok(());
@@ -675,7 +677,11 @@ async fn count_one(
                 .min()
                 .unwrap_or(now);
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-            refused = Some(refusal(l, at, Why::Over(oldest + 60 - now)));
+            let by = provider.map(|id| Serving {
+                id: id.to_owned(),
+                name: provider_name(id),
+            });
+            refused = Some(refusal(l, at, Why::Over(oldest + 60 - now), by.as_ref()));
         }
     }
     if refused.is_some() {
@@ -696,7 +702,7 @@ async fn count_one(
 pub async fn session_within_budgets(
     state: &AppState,
     caller: &Caller,
-    model: Uuid,
+    (model, provider): (Uuid, &Serving),
     at: OffsetDateTime,
     spent_nano_usd: i64,
 ) -> Result<(), Refusal> {
@@ -708,7 +714,7 @@ pub async fn session_within_budgets(
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        model,
+        Target::new(model, &provider.id),
     );
     for l in applicable
         .into_iter()
@@ -717,10 +723,41 @@ pub async fn session_within_budgets(
         let used = current(state, caller.project_id, l, at).await.unwrap_or(0);
         if used.saturating_add(spent_nano_usd) >= l.units(&rates::book(state)) {
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-            return Err(refusal(l, at, Why::Over(0)));
+            return Err(refusal(l, at, Why::Over(0), Some(provider)));
         }
     }
     Ok(())
+}
+
+/// Drops what a budget has counted in its current period, as when its scope changed: the next
+/// request it limits counts again what the new scope used. Requests in flight keep their holds.
+pub async fn recount(state: &AppState, l: &Limit, now: OffsetDateTime) {
+    if l.kind.is_rate() {
+        return;
+    }
+    let key = state.valkey.key(&l.counter(now));
+    let mut conn = state.valkey.conn();
+    let dropped = tokio::time::timeout(
+        VALKEY_DEADLINE,
+        redis::cmd("DEL").arg(&key).query_async::<i64>(&mut conn),
+    )
+    .await;
+    if !matches!(dropped, Ok(Ok(_))) {
+        tracing::warn!(
+            "cannot drop the counter of a budget whose scope changed; it is dropped before the next request it limits"
+        );
+        let at = state.clock.now().unix_timestamp();
+        state.distrusted.add(
+            at,
+            vec![(
+                key,
+                Doubt {
+                    until: at.saturating_add(ttl(l.period)),
+                    requests: Vec::new(),
+                },
+            )],
+        );
+    }
 }
 
 pub async fn forget(state: &AppState, project: Uuid) {
@@ -749,12 +786,25 @@ enum Why {
     TooLarge { audio: bool },
 }
 
-fn refusal(l: &Limit, now: OffsetDateTime, why: Why) -> Refusal {
-    let scope = if l.model.is_some() {
-        " for this model"
-    } else {
-        ""
-    };
+// What part of a limit's scope the refused request fell under: its provider when the limit names
+// it, so a limit on a whole provider says which; else its model.
+fn scope_words(l: &Limit, by: Option<&Serving>) -> String {
+    if l.scope.is_every() {
+        return String::new();
+    }
+    match by {
+        Some(p) if l.scope.names_provider(&p.id) => format!(" for {}", p.name),
+        _ => " for this model".to_owned(),
+    }
+}
+
+// A follow-up knows only the provider's id; a custom provider is named by it.
+fn provider_name(id: &str) -> String {
+    kaeso_core::provider::provider(id).map_or_else(|| id.to_owned(), |p| p.name.to_owned())
+}
+
+fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Refusal {
+    let scope = scope_words(l, by);
     match why {
         Why::Busy => Refusal {
             status: 429,
@@ -901,15 +951,15 @@ async fn rebuild(
         _ => tokens,
     };
     let since = l.period.start(now);
-    let used = store::used(&state.pg, project, l.subject, l.model, since).await?;
+    let used = store::used(&state.pg, project, l.subject, &l.scope, since).await?;
     let gate = state.charging.rebuilding().await;
-    let (p_tokens, p_cost, p_requests) = state.usage.pending(project, l.subject, l.model, since);
+    let (p_tokens, p_cost, p_requests) = state.usage.pending(project, l.subject, &l.scope, since);
     let value = units(used.tokens.saturating_add(p_tokens), used.cost + p_cost);
     let count = used.succeeded.saturating_add(p_requests);
     let average = if count == 0 {
         let window =
             now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
-        let history = store::used(&state.pg, project, l.subject, l.model, Some(window)).await?;
+        let history = store::used(&state.pg, project, l.subject, &l.scope, Some(window)).await?;
         if history.succeeded > 0 {
             let total = units(history.tokens, history.cost);
             total.saturating_add(history.succeeded - 1) / history.succeeded
@@ -979,7 +1029,7 @@ impl Limits for ValkeyLimits {
                 a.caller.project_id,
                 member_of(&a.caller),
                 a.caller.key_id,
-                a.catalogue_model_id,
+                Target::new(a.catalogue_model_id, &a.provider.id),
             )
             .into_iter()
             .filter(|l| l.kind != Kind::TokenRate || a.timeout <= Duration::from_secs(24 * 60 * 60))
@@ -1004,7 +1054,7 @@ impl Limits for ValkeyLimits {
                 let refused = |i: usize, why: Why| {
                     let l = applicable.get(i).copied().ok_or_else(unavailable)?;
                     metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-                    let mut r = refusal(l, a.at, why);
+                    let mut r = refusal(l, a.at, why, Some(&a.provider));
                     // Nothing is left of a limit that is used up or held by requests in flight.
                     r.left = match why {
                         Why::Over(retry) => left(l, a.at, l.units(&book), retry, &book),
@@ -1112,7 +1162,8 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
             l.subject.level().as_str(),
             l.period.as_str()
         ),
-        model: l.model.is_some(),
+        model: !l.scope.models.is_empty(),
+        provider: !l.scope.providers.is_empty(),
         spend: l.kind == Kind::SpendBudget,
         limit: l.units(book),
         remaining: l.units(book).saturating_sub(used).max(0),
@@ -1264,7 +1315,7 @@ pub struct Charge {
 pub async fn prepare_observed(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     at: OffsetDateTime,
 ) {
     let all = match project_limits(state, caller.project_id).await {
@@ -1279,7 +1330,7 @@ pub async fn prepare_observed(
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     );
     for l in applicable.into_iter().filter(|l| !l.kind.is_rate()) {
         if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
@@ -1291,7 +1342,7 @@ pub async fn prepare_observed(
 pub async fn charge(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     request_id: &str,
     at: OffsetDateTime,
     usage: Charge,
@@ -1302,7 +1353,7 @@ pub async fn charge(
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     );
     let charged: Vec<&Limit> = applicable
         .into_iter()
@@ -1371,7 +1422,7 @@ fn job_hold() -> i64 {
 pub async fn hold_job(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     request_id: &str,
     at: OffsetDateTime,
 ) -> Result<(), LimitsError> {
@@ -1381,7 +1432,7 @@ pub async fn hold_job(
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     )
     .into_iter()
     .filter(|l| l.kind != Kind::RequestRate)
@@ -1560,7 +1611,7 @@ pub async fn current(
     if v.is_some() {
         return v;
     }
-    let used = store::used(&state.pg, project, l.subject, l.model, l.period.start(now))
+    let used = store::used(&state.pg, project, l.subject, &l.scope, l.period.start(now))
         .await
         .map_err(|e| unreadable(&LimitsError::Store(e)))
         .ok()?;
@@ -1581,7 +1632,7 @@ fn unreadable(e: &LimitsError) {
 pub async fn release_batch_hold(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     request_id: kaeso_core::id::RequestId,
     created_at: OffsetDateTime,
     now: OffsetDateTime,
@@ -1594,7 +1645,7 @@ pub async fn release_batch_hold(
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     );
     let mut counters = Vec::new();
     for l in applicable

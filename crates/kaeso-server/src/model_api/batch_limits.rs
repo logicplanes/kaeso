@@ -330,6 +330,7 @@ pub(super) async fn admit_batch(
         request_id: RequestId::from_uuid(batch_id),
         caller: caller.clone(),
         catalogue_model_id: entry.id,
+        provider: super::hooks::Serving::of(&eff.provider),
         kind,
         at,
         timeout: BATCH_HOLD,
@@ -356,7 +357,7 @@ pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {
     crate::services::limits::release_batch_hold(
         state,
         &caller,
-        row.catalogue_model_id,
+        kaeso_core::limits::Target::new(row.catalogue_model_id, &row.provider),
         RequestId::from_uuid(row.id),
         row.created_at,
         state.clock.now(),

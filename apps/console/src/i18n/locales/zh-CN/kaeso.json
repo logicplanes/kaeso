@@ -139,7 +139,7 @@
   "kaeso.limits.added": "限额已添加",
   "kaeso.limits.allModels": "所有模型",
   "kaeso.limits.edit": "编辑限额",
-  "kaeso.limits.editHint": "{limit}；要更改类型、周期或模型，需移除后重新添加。",
+  "kaeso.limits.editHint": "{limit}；要更改类型或周期，需移除后重新添加。",
   "kaeso.limits.editThe": "编辑{limit}",
   "kaeso.limits.enterAmount": "输入额度",
   "kaeso.limits.higherThanAbove": "高于{level, select, project {项目} other {成员}}的{limit}；下级限额不能高于上级",
@@ -583,5 +583,13 @@
   "kaeso.share.members": "此组织已登录的成员",
   "kaeso.share.anyone": "任何持有链接的人",
   "kaeso.share.anyoneOff": "此组织仅允许面向其成员的链接",
-  "kaeso.share.expires": "过期时间"
+  "kaeso.share.expires": "过期时间",
+  "kaeso.limitEditor.scope": "统计发往以下对象的请求",
+  "kaeso.limitEditor.everyRequest": "所有服务商和模型",
+  "kaeso.limitScope.every": "统计每一个请求。",
+  "kaeso.limitScope.modelAt": "{provider} 的 {model}",
+  "kaeso.limitScope.more": "{count, plural, other {另外 # 个}}",
+  "kaeso.limitScope.counts": "统计发往{list}的请求。",
+  "kaeso.limitScope.moreNamed": "另外 {count} 个：{names}",
+  "kaeso.limitScope.plus": "+{count}"
 }

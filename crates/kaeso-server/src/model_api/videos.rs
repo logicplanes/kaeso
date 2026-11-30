@@ -807,7 +807,15 @@ async fn reach(asking: &Asking<'_>, row: &VideoRow) -> Result<Reached, KppError>
         .counted
         .swap(true, std::sync::atomic::Ordering::Relaxed)
     {
-        pipeline::admit_follow_up(state, &asking.viewer.caller, row.catalogue_model_id).await?;
+        pipeline::admit_follow_up(
+            state,
+            &asking.viewer.caller,
+            kaeso_core::limits::Target {
+                model: row.catalogue_model_id,
+                provider: &row.provider,
+            },
+        )
+        .await?;
     }
     let dialect: DialectId = row.dialect.parse().map_err(|_| unavailable())?;
     let provider = match kaeso_core::provider::provider(&row.provider) {

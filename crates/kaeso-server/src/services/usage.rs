@@ -140,7 +140,7 @@ impl Batch {
         &self,
         project: Uuid,
         subject: Subject,
-        model: Option<Uuid>,
+        scope: &limits::Scope,
         since: Option<Date>,
     ) -> (i64, Decimal, i64) {
         let state = lock(&self.rows);
@@ -155,7 +155,12 @@ impl Batch {
                 Subject::ServiceAccount(s) => r.service_account_id == Some(s),
                 Subject::Key(k) => r.api_key_id == Some(k),
             })
-            .filter(|r| model.is_none_or(|m| r.catalogue_model_id == Some(m)))
+            .filter(|r| {
+                scope.matches(limits::Target {
+                    model: r.catalogue_model_id,
+                    provider: &r.provider,
+                })
+            })
             .filter(|r| since.is_none_or(|d| r.day >= d))
             .fold((0_i64, Decimal::ZERO, 0_i64), |(t, c, n), r| {
                 (
@@ -514,10 +519,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         api_key_id: caller.key_id,
         catalogue_model_id: outcome.catalogue_model_id,
         model_id: outcome.model_id.clone().unwrap_or_default(),
-        provider: outcome
-            .custom_provider
-            .clone()
-            .unwrap_or_else(|| outcome.provider.unwrap_or_default().to_owned()),
+        provider: outcome.provider_id().to_owned(),
         ingress_dialect: outcome.ingress.as_str().to_owned(),
         egress_dialect: outcome
             .egress
@@ -550,7 +552,8 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     let request_id = outcome.request_id.to_string();
     let at = outcome.budget_at.unwrap_or(outcome.started_at);
     if served(outcome) && billed_when_done(outcome) && !outcome.job_billed {
-        let held = engine::hold_job(state, &caller, entry, &request_id, at).await;
+        let target = limits::Target::new(entry, outcome.provider_id());
+        let held = engine::hold_job(state, &caller, target, &request_id, at).await;
         drop(finishing);
         if let Err(e) = held {
             metrics::counter!(crate::metrics::VALKEY_FAILURES, "operation" => "reservation")
@@ -564,7 +567,8 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         nano_usd: cost::nano_usd(charged_cost(outcome, &usage, c)),
         succeeded: !outcome.is_error(),
     };
-    let charged = engine::charge(state, &caller, entry, &request_id, at, charge).await;
+    let target = limits::Target::new(entry, outcome.provider_id());
+    let charged = engine::charge(state, &caller, target, &request_id, at, charge).await;
     drop(finishing);
     match charged {
         Ok(moved) => {
@@ -946,7 +950,12 @@ mod tests {
         let project = Uuid::from_u128(1);
         let pending = || {
             batch
-                .pending(project, Subject::Project(project), None, None)
+                .pending(
+                    project,
+                    Subject::Project(project),
+                    &limits::Scope::default(),
+                    None,
+                )
                 .0
         };
         batch.add(row(1, 1, "a"));
@@ -1011,7 +1020,12 @@ mod tests {
         }
         let project = Uuid::from_u128(1);
         assert_eq!(
-            batch.pending(project, Subject::Project(project), None, None),
+            batch.pending(
+                project,
+                Subject::Project(project),
+                &limits::Scope::default(),
+                None
+            ),
             (1600, Decimal::ZERO, 800)
         );
         let taken: Vec<(u128, String, i64)> = batch
@@ -1097,7 +1111,7 @@ mod tests {
                         id: Uuid::nil(),
                         subject: Subject::Project(Uuid::nil()),
                         kind,
-                        model: None,
+                        scope: limits::Scope::default(),
                         period,
                         amount: amount.parse().unwrap(),
                         currency: (kind == limits::Kind::SpendBudget).then(|| "EUR".to_owned()),

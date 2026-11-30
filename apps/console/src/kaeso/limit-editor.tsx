@@ -1,15 +1,13 @@
 import { useMemo } from "react";
-import { Field, NumberInput, Segmented, Select, Switch, TagInput, Text } from "@logicplanes/kaeso-ui";
-import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
+import { Field, NumberInput, ScopePicker, Segmented, Select, Switch, TagInput, Text } from "@logicplanes/kaeso-ui";
 import type { CatalogueModelView, LimitView } from "~/api/generated/types";
-import { catalogueModelOption } from "./model-options";
-import { useModelPickerProviders } from "./providers";
+import { scopeModels, scopeSentence } from "./limit-scope";
+import { useModelPickerProviders, useProviders } from "./providers";
 import { USD } from "~/format/currency";
 import { currencySymbol } from "~/format/prices";
 import { limitKindLabel, limitUnit } from "~/format/labels";
 import { t } from "~/i18n";
 import { useOrgCurrency } from "./org-money";
-import { useOrgPrices } from "./org-prices";
 
 export type LimitKind = "request_rate" | "token_rate" | "token_budget" | "spend_budget" | "tool_call_rate";
 type BudgetPeriod = "day" | "month" | "total";
@@ -18,7 +16,9 @@ export interface LimitDraft {
   kind: LimitKind;
   amount: string;
   period: "minute" | BudgetPeriod;
-  model: string | null;
+  /** The scope: catalogue models and provider ids; both empty, every request. */
+  models: string[];
+  providers: string[];
   hard: boolean;
   alert_thresholds: number[];
 }
@@ -28,12 +28,21 @@ export const draftOf = (limit: LimitView): LimitDraft => ({
   kind: limit.kind as LimitDraft["kind"],
   amount: limit.amount,
   period: limit.period as LimitDraft["period"],
-  model: limit.model ?? null,
+  models: [...limit.models],
+  providers: [...limit.providers],
   hard: limit.hard,
   alert_thresholds: limit.alert_thresholds,
 });
 
-export const newLimit = (): LimitDraft => ({ kind: "spend_budget", amount: "", period: "month", model: null, hard: true, alert_thresholds: [50, 80, 100] });
+export const newLimit = (): LimitDraft => ({
+  kind: "spend_budget",
+  amount: "",
+  period: "month",
+  models: [],
+  providers: [],
+  hard: true,
+  alert_thresholds: [50, 80, 100],
+});
 
 const isRate = (k: LimitKind) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
 
@@ -79,12 +88,16 @@ export function limitProblem(d: LimitDraft, currency: string = USD): string | nu
   return null;
 }
 
+export const scopeOf = (d: LimitDraft) => (d.kind === "tool_call_rate" ? { models: [], providers: [] } : { models: d.models, providers: d.providers });
+
 export function limitBody(d: LimitDraft) {
+  const scope = scopeOf(d);
   return {
     kind: d.kind,
     amount: d.amount,
     period: isRate(d.kind) ? "minute" : d.period,
-    ...(d.model ? { model: d.model } : {}),
+    ...(scope.models.length ? { models: scope.models } : {}),
+    ...(scope.providers.length ? { providers: scope.providers } : {}),
     hard: isRate(d.kind) ? true : d.hard,
     alert_thresholds: alertThresholds(d),
   };
@@ -106,11 +119,11 @@ export function LimitEditor({
   const set = (patch: Partial<LimitDraft>) => onChange({ ...value, ...patch });
   const currency = useOrgCurrency(org);
   const rate = isRate(value.kind);
-  const prices = useOrgPrices(org);
-  const options = useMemo(() => models.map((m) => catalogueModelOption(m, prices)), [models, prices]);
+  const names = useProviders(org);
+  const options = useMemo(() => scopeModels(models), [models]);
   const providers = useModelPickerProviders(
     org,
-    useMemo(() => [...new Set(models.map((m) => m.provider))], [models]),
+    useMemo(() => [...new Set([...models.map((m) => m.provider), ...value.providers])], [models, value.providers]),
   );
   return (
     <div className="flex flex-col gap-16">
@@ -123,11 +136,26 @@ export function LimitEditor({
             set({
               kind: k as LimitKind,
               period: isRate(k as LimitKind) ? "minute" : value.period === "minute" ? "month" : value.period,
-              ...(k === "tool_call_rate" ? { model: null } : {}),
+              ...(k === "tool_call_rate" ? { models: [], providers: [] } : {}),
             })
           }
           options={KINDS.map((k) => ({ value: k, label: limitKindLabel(k), description: kindHelp(k, currency) }))}
         />
+      )}
+      {value.kind !== "tool_call_rate" && (
+        <div className="flex flex-col gap-8">
+          <ScopePicker
+            label={t("kaeso.limitEditor.scope", "Counts requests to")}
+            everyLabel={t("kaeso.limitEditor.everyRequest", "Every provider and model")}
+            providers={providers}
+            models={options}
+            value={{ models: value.models, providers: value.providers }}
+            onValueChange={(scope) => set({ models: scope.models, providers: scope.providers })}
+          />
+          <Text variant="small" tone="secondary" aria-live="polite">
+            {scopeSentence(value, models, (id) => names.name(id))}
+          </Text>
+        </div>
       )}
       <NumberInput
         label={t("kaeso.limitEditor.amount", "Amount")}
@@ -161,19 +189,6 @@ export function LimitEditor({
             />
           </Field>
         )
-      )}
-      {!fixedKind && value.kind !== "tool_call_rate" && (
-        <ModelPicker
-          label={t("common.model", "Model")}
-          appearance="default"
-          size="md"
-          fullWidth
-          allLabel={t("kaeso.limits.allModels", "All models")}
-          value={value.model}
-          onValueChange={(m) => set({ model: m || null })}
-          options={options}
-          providers={providers}
-        />
       )}
       {!rate && (
         <Switch

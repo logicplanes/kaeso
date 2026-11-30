@@ -618,7 +618,7 @@ fn pending_usage_saturates_instead_of_overflowing() {
     let (tokens, _, requests) = batch.pending(
         project,
         kaeso_core::limits::Subject::Project(project),
-        None,
+        &kaeso_core::limits::Scope::default(),
         None,
     );
     assert_eq!((tokens, requests), (i64::MAX, 2));

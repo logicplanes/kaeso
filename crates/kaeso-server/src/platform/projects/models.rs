@@ -1084,6 +1084,7 @@ pub async fn delete(
         .await?;
     tx.commit().await?;
     service::forget(&state, row.project_id).await;
+    crate::services::limits::forget(&state, row.project_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

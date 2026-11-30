@@ -26,6 +26,7 @@ const memberRate = limit({
   used: "3",
   resets_at: null,
   model: "cm_sonnet",
+  models: ["cm_sonnet"],
   subject: grace,
   alert_thresholds: [80],
 });
@@ -39,6 +40,7 @@ const totalTokens = limit({
   hard: false,
   resets_at: null,
   model: "cm_retired",
+  models: ["cm_retired"],
   subject: grace,
 });
 
@@ -61,7 +63,7 @@ async function startDraft(user: UserEvent, section: HTMLElement) {
 }
 
 describe("LimitsSection", () => {
-  it("shows each limit's use, period, model and reset", async () => {
+  it("shows each limit's use, period, what it counts and reset", async () => {
     const toolRate = limit({
       id: "lim_tools",
       level: "member",
@@ -154,8 +156,10 @@ describe("LimitsSection", () => {
     await user.clear(amount);
     await user.type(amount, "1000");
     await user.click(within(section).getByRole("radio", { name: "Total" }));
-    await user.click(within(section).getByRole("button", { name: "Model" }));
+    await user.click(within(section).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Sonnet 4.5/ }));
+    await user.keyboard("{Escape}");
+    expect(within(section).getByText("Counts requests to Sonnet 4.5.")).toBeInTheDocument();
     const hard = within(section).getByRole("switch", { name: /Refuse requests when used up/ });
     expect(within(section).getByText("A hard budget: requests are refused once it is used up.")).toBeInTheDocument();
     await user.click(hard);
@@ -180,7 +184,7 @@ describe("LimitsSection", () => {
           kind: "token_budget",
           amount: "1000",
           period: "total",
-          model: "cm_sonnet",
+          models: ["cm_sonnet"],
           hard: false,
           alert_thresholds: [80, 90, 100],
         },
@@ -208,7 +212,7 @@ describe("LimitsSection", () => {
     await user.click(within(section).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Tool call rate/ }));
     expect(within(section).getByText("tool calls / min")).toBeInTheDocument();
-    expect(within(section).queryByRole("combobox", { name: "Model" })).not.toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: /^Counts requests to/ })).not.toBeInTheDocument();
     await user.click(within(section).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Token rate/ }));
     await user.click(addButton(section));
@@ -241,7 +245,7 @@ describe("LimitsSection", () => {
 
     await user.click(await within(section).findByRole("button", { name: "Edit the monthly spend budget of 20 USD" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
-    expect(within(dialog).getByText("The monthly spend budget of 20 USD; to change its kind, period or model, remove it and add another.")).toBeInTheDocument();
+    expect(within(dialog).getByText("The monthly spend budget of 20 USD; to change its kind or period, remove it and add another.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("combobox", { name: "What it limits" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("radio", { name: "Day" })).not.toBeInTheDocument();
     const amount = within(dialog).getByRole("spinbutton", { name: "Amount" });
@@ -253,7 +257,7 @@ describe("LimitsSection", () => {
 
     expect(await notifications().findByText("Limit saved")).toBeInTheDocument();
     expect(requests("PATCH", LIMIT).map((r) => [r.params.limit, r.body])).toEqual([
-      ["lim_member", { amount: "25", alert_thresholds: [50, 80, 100], hard: false }],
+      ["lim_member", { amount: "25", alert_thresholds: [50, 80, 100], models: [], providers: [], hard: false }],
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit limit" })).not.toBeInTheDocument());
   });
@@ -278,7 +282,9 @@ describe("LimitsSection", () => {
     await user.clear(within(dialog).getByRole("spinbutton", { name: "Amount" }));
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "90");
     await user.click(within(dialog).getByRole("button", { name: "Save limit" }));
-    await waitFor(() => expect(requests("PATCH", LIMIT).map((r) => r.body)).toEqual([{ amount: "90", alert_thresholds: [] }]));
+    await waitFor(() =>
+      expect(requests("PATCH", LIMIT).map((r) => r.body)).toEqual([{ amount: "90", alert_thresholds: [], models: ["cm_sonnet"], providers: [] }]),
+    );
   });
 
   it("removes a limit after confirming", async () => {

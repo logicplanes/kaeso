@@ -63,6 +63,7 @@ pub struct Admission {
     pub request_id: RequestId,
     pub caller: Caller,
     pub catalogue_model_id: Uuid,
+    pub provider: Serving,
     pub kind: RequestKind,
     pub at: OffsetDateTime,
     pub timeout: Duration,
@@ -74,6 +75,23 @@ pub struct Admission {
     // A transcription, a translation or a voice change is billed by the audio it sends, so a
     // refusal asks for shorter audio rather than fewer output tokens.
     pub sends_audio: bool,
+}
+
+/// The provider an attempt goes to: its id, which limits name, and its name, which a refusal
+/// shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Serving {
+    pub id: String,
+    pub name: String,
+}
+
+impl Serving {
+    pub fn of(p: &kaeso_core::providers::ProviderRef) -> Serving {
+        Serving {
+            id: p.id().to_owned(),
+            name: p.name().to_owned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -89,8 +107,10 @@ pub struct Reservation {
 pub struct Left {
     /// `<level>.<kind>.<period>`, such as `key.requests.minute`.
     pub name: String,
-    /// The limit is one model's own.
+    /// The limit names models.
     pub model: bool,
+    /// The limit names providers.
+    pub provider: bool,
     /// The amounts are nano-USD, written as USD; else whole requests or tokens.
     pub spend: bool,
     pub limit: i64,
@@ -279,6 +299,14 @@ pub struct FellBack {
 impl Outcome {
     pub fn is_error(&self) -> bool {
         self.status >= 400
+    }
+
+    /// The provider as usage and limits name it: a custom provider's own id, not its label.
+    pub fn provider_id(&self) -> &str {
+        self.custom_provider
+            .as_deref()
+            .or(self.provider)
+            .unwrap_or_default()
     }
 }
 

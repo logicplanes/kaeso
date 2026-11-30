@@ -160,6 +160,27 @@ export const docs = {
       value: "The chosen role's id, when you control it.",
     },
   },
+  ScopePicker: {
+    description:
+      "Choosing what something counts: every request, or any mix of providers and models, each model under its provider with its name and id. A searchable list opens from a pill; the choice shows as removable chips with each provider's mark.",
+    props: {
+      description: "One sentence of help under the label.",
+      error: "A message under the control that says what is wrong with the choice.",
+      label: "The visible label.",
+      layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
+      optional: "Adds “Optional” to the label, for forms where most fields are required.",
+      required: "Marks it as required in a form.",
+      "aria-label": "What the picker is for, when there is no visible label; it names the pill and the list.",
+      defaultValue: "The providers and models chosen at first, when you don't control the value.",
+      disabled: "Turns it off: the list doesn't open and the chips can't be removed.",
+      everyLabel: 'The first option and the pill\'s text while nothing is chosen, such as "Every provider and model"; choosing it clears the choice.',
+      models: "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show only once chosen.",
+      onValueChange: "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.",
+      providers: "The providers to offer: id, name and whether the organization has connected it, which lists it first.",
+      size: "The height of the pill.",
+      value: "The chosen provider ids and model values, when you control them.",
+    },
+  },
   SecretReveal: {
     description:
       'The one-time secret: calm, centered, certain. The secret on a well (selected on click), a plain warning, a large "Copy key" that becomes "Key copied" without changing size, and a `.env` tab with the gateway\'s URL and the key beside SDK snippets that read the key from the environment.',

@@ -278,6 +278,7 @@ pub async fn delete(
     .fetch_all(&mut *db)
     .await?;
     let models = u64::try_from(projects.len()).unwrap_or(u64::MAX);
+    projects.extend(crate::pg::limits::forget_provider(&mut *db, org_id, provider).await?);
     projects.sort_unstable();
     projects.dedup();
     Ok(Some(Removed {

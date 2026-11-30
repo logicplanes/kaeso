@@ -13,7 +13,7 @@ fn limit(amount: i64) -> Vec<Limit> {
         id: uuid::Uuid::nil(),
         subject: Subject::Project(uuid::Uuid::nil()),
         kind: Kind::TokenBudget,
-        model: None,
+        scope: kaeso_core::limits::Scope::default(),
         period: Period::Day,
         amount: amount.into(),
         currency: None,

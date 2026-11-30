@@ -93,6 +93,8 @@ export function limit(overrides: Partial<LimitView> = {}): LimitView {
     hard: true,
     alert_thresholds: [80],
     model: null,
+    models: [],
+    providers: [],
     resets_at: "2026-11-01T00:00:00Z",
     subject: { type: "project", id: PROJECT },
     description: "monthly spend budget of 50 USD",
