@@ -251,7 +251,8 @@ pub async fn get(
            SELECT array_agg(x.catalogue_model_id ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS models, \
              array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
              array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL) AS providers \
-           FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.project_id = $1 AND l.id = $2",
+           FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.project_id = $1 AND l.id = $2 \
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL)",
         project_id,
         id
     )
@@ -280,7 +281,7 @@ pub async fn list(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<Vec<Limit
              array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
              array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL) AS providers \
            FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.project_id = $1 \
-         ORDER BY l.level, l.id",
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL) ORDER BY l.level, l.id",
         project_id
     )
     .fetch_all(db)
@@ -298,7 +299,7 @@ pub async fn list_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<Limit
              array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
              array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL) AS providers \
            FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.org_id = $1 \
-         ORDER BY l.id",
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL) ORDER BY l.id",
         org_id
     )
     .fetch_all(db)

@@ -814,9 +814,6 @@ pub async fn update(
         .ok_or_else(|| ApiError::internal("changed limit vanished"))?;
     tx.commit().await?;
     engine::forget(&state, project).await;
-    if rescoped {
-        engine::recount(&state, &l, ctx.now).await;
-    }
     Ok((
         etag(r.revision),
         Json(view(&state, project, &r, ctx.now).await?),
@@ -902,7 +899,7 @@ pub(crate) async fn key_limits(
     (org, project): (Uuid, Uuid),
     key: Uuid,
     member: Option<Subject>,
-    specs: &[KeyLimit],
+    (specs, copied): (&[KeyLimit], bool),
     currency: &str,
 ) -> ApiResult<Vec<Limit>> {
     store::lock_project(&mut **tx, project).await?;
@@ -924,9 +921,12 @@ pub(crate) async fn key_limits(
             alert_thresholds: spec.alert_thresholds.clone(),
         };
         let l = limit_from(state, (org, project), Subject::Key(key), &req, currency).await?;
-        if out
-            .iter()
-            .any(|o| o.kind == l.kind && o.scope.same(&l.scope) && o.period == l.period)
+        // A rotated key keeps every limit of the key it replaces, also two whose scopes became
+        // the same as models left them: each is still enforced, and dropping one could loosen it.
+        if !copied
+            && out
+                .iter()
+                .any(|o| o.kind == l.kind && o.scope.same(&l.scope) && o.period == l.period)
         {
             return Err(ApiError::invalid(
                 "limits",

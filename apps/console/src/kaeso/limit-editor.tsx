@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Field, NumberInput, ScopePicker, Segmented, Select, Switch, TagInput, Text } from "@logicplanes/kaeso-ui";
 import type { CatalogueModelView, LimitView } from "~/api/generated/types";
 import { scopeModels, scopeSentence } from "./limit-scope";
-import { useModelPickerProviders, useProviders } from "./providers";
+import { useModelPickerProviders, useOrgProviderKeys, useProviders } from "./providers";
 import { USD } from "~/format/currency";
 import { currencySymbol } from "~/format/prices";
 import { limitKindLabel, limitUnit } from "~/format/labels";
@@ -121,9 +121,22 @@ export function LimitEditor({
   const rate = isRate(value.kind);
   const names = useProviders(org);
   const options = useMemo(() => scopeModels(models), [models]);
+  const { keys } = useOrgProviderKeys(org);
+  // Providers the catalogue serves, plus those the organization reaches without a catalogue model
+  // (a key or a custom provider), as voice listings reach ElevenLabs.
   const providers = useModelPickerProviders(
     org,
-    useMemo(() => [...new Set([...models.map((m) => m.provider), ...value.providers])], [models, value.providers]),
+    useMemo(
+      () => [
+        ...new Set([
+          ...models.map((m) => m.provider),
+          ...keys.map((k) => k.provider),
+          ...names.list.filter((p) => p.custom).map((p) => p.id),
+          ...value.providers,
+        ]),
+      ],
+      [models, keys, names.list, value.providers],
+    ),
   );
   return (
     <div className="flex flex-col gap-16">

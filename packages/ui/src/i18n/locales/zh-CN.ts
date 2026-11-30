@@ -453,6 +453,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "scopePicker.providers": "服务商",
   "scopePicker.search": "搜索服务商和模型",
   "scopePicker.withProvider": "随 {provider} 计入",
+  "scopePicker.deprecated": "已弃用",
   "searchInput.clear": "清除搜索",
   "searchInput.placeholder": "搜索",
   "secretReveal.copied": "密钥已复制",

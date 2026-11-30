@@ -341,6 +341,7 @@ function Budgets({ v }: { v: SharedView }) {
   );
 }
 
-// A shared link carries no provider names, so a provider shows by its id, a model as `provider/model`.
+// A shared link carries no provider names, so a provider shows by its id, a model as `provider/model`;
+// a snapshot made before scopes held several entries has only `model`.
 const sharedScope = (l: { model?: string | null; models?: string[]; providers?: string[] }): string =>
-  new Intl.ListFormat(locale(), { type: "conjunction" }).format([...(l.providers ?? []), ...(l.models ?? (l.model ? [l.model] : []))]);
+  new Intl.ListFormat(locale(), { type: "conjunction" }).format([...(l.providers ?? []), ...(l.models?.length ? l.models : l.model ? [l.model] : [])]);

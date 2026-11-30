@@ -168,7 +168,7 @@ async fn create_key(
                 (project.project.org_id, project.project.id),
                 id.uuid(),
                 member,
-                specs,
+                (specs, rotation.is_some()),
                 &ctx.org()?.org.currency,
             )
             .await?

@@ -29,9 +29,14 @@ ALTER TABLE limits
 -- As a model scope's limit went with its model before, a limit goes once the catalogue loses
 -- the last model it names. Kaeso changes a scope by adding entries before removing others, and
 -- clears `scoped` before removing the last one, so its own changes never trip this.
+-- Two transactions that each remove one of a limit's last two entries would each still see the
+-- other's; the project's limits lock, which Kaeso's own changes take too, makes the second wait,
+-- and the check after it is a new statement, so it sees the first one's removal.
 CREATE FUNCTION limits_drop_emptied_scope() RETURNS trigger
     LANGUAGE plpgsql AS $$
 BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('limits:' || l.project_id::text, 0))
+        FROM limits l WHERE l.id = OLD.limit_id;
     DELETE FROM limits l
         WHERE l.id = OLD.limit_id
           AND l.scoped

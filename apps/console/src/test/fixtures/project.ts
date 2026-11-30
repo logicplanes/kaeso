@@ -322,7 +322,11 @@ export function projectData(d: ProjectData = {}): void {
           (!query.get("level") || l.level === query.get("level")) &&
           (!query.get("key") || l.subject.id === query.get("key")) &&
           (!query.get("user") || l.subject.id === query.get("user")) &&
-          (!query.get("service_account") || l.subject.id === query.get("service_account")),
+          (!query.get("service_account") || l.subject.id === query.get("service_account")) &&
+          // As the gateway does: the limit names the provider or one of its models.
+          (!query.get("provider") ||
+            (l.providers ?? []).includes(query.get("provider") ?? "") ||
+            (l.models ?? []).some((m) => (d.models ?? []).some((c) => c.id === m && c.provider === query.get("provider")))),
       ),
     ),
   );

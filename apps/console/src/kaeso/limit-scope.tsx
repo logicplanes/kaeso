@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ProviderBadge, Tag, Tooltip, type ScopePickerModel } from "@logicplanes/kaeso-ui";
 import type { CatalogueModelView } from "~/api/generated/types";
 import { catalogueQuery } from "~/api/queries/models";
+import { useProjectRights } from "~/auth/rights";
 import { modelName } from "~/format/models";
 import { locale, t } from "~/i18n";
 import { useProviders } from "./providers";
@@ -52,13 +53,6 @@ export function scopeSentence(scope: LimitScope, catalogue: readonly CatalogueMo
   return t("kaeso.limitScope.counts", "Counts requests to {list}.", { list });
 }
 
-/** Whether a limit counts requests a provider serves: it names the provider or one of its models. */
-export function countsProvider(scope: LimitScope, provider: string, catalogue: readonly CatalogueModelView[]): boolean {
-  if (scope.providers.includes(provider)) return true;
-  const ids = new Set(scope.models);
-  return catalogue.some((m) => m.provider === provider && ids.has(m.id));
-}
-
 /** Whether every request `child` counts is counted by `parent` too; a model is covered by itself or by its provider. */
 export function scopeCovers(parent: LimitScope, child: LimitScope, catalogue: readonly CatalogueModelView[]): boolean {
   if (everyRequest(parent)) return true;
@@ -86,7 +80,8 @@ export function scopeModels(catalogue: readonly CatalogueModelView[]): ScopePick
 
 export function useScopeNames(org: string, project: string) {
   const providers = useProviders(org);
-  const catalogue = useQuery(catalogueQuery(org, project));
+  // Without the right to see the catalogue a model reads as its id.
+  const catalogue = useQuery({ ...catalogueQuery(org, project), enabled: useProjectRights(org, project).has("models.view") });
   const models = useMemo(() => catalogue.data ?? [], [catalogue.data]);
   return { providerName: (id: string) => providers.name(id), catalogue: models };
 }

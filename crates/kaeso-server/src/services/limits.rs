@@ -729,37 +729,6 @@ pub async fn session_within_budgets(
     Ok(())
 }
 
-/// Drops what a budget has counted in its current period, as when its scope changed: the next
-/// request it limits counts again what the new scope used. Requests in flight keep their holds.
-pub async fn recount(state: &AppState, l: &Limit, now: OffsetDateTime) {
-    if l.kind.is_rate() {
-        return;
-    }
-    let key = state.valkey.key(&l.counter(now));
-    let mut conn = state.valkey.conn();
-    let dropped = tokio::time::timeout(
-        VALKEY_DEADLINE,
-        redis::cmd("DEL").arg(&key).query_async::<i64>(&mut conn),
-    )
-    .await;
-    if !matches!(dropped, Ok(Ok(_))) {
-        tracing::warn!(
-            "cannot drop the counter of a budget whose scope changed; it is dropped before the next request it limits"
-        );
-        let at = state.clock.now().unix_timestamp();
-        state.distrusted.add(
-            at,
-            vec![(
-                key,
-                Doubt {
-                    until: at.saturating_add(ttl(l.period)),
-                    requests: Vec::new(),
-                },
-            )],
-        );
-    }
-}
-
 pub async fn forget(state: &AppState, project: Uuid) {
     state
         .caches
@@ -1629,6 +1598,28 @@ fn unreadable(e: &LimitsError) {
     tracing::warn!(error = %e, "cannot read what a limit has used");
 }
 
+fn batch_held_key(state: &AppState, request_id: &str) -> String {
+    state.valkey.key(&format!("batchhold:{request_id}"))
+}
+
+/// Notes the counters a batch reserved on when it was admitted, so its release finds them even
+/// after its limits changed scope or stopped applying to it.
+pub async fn note_batch_hold(state: &AppState, request_id: &str, held: &Reservation) {
+    if !held.is_held() {
+        return;
+    }
+    let key = batch_held_key(state, request_id);
+    let mut pipe = redis::pipe();
+    pipe.cmd("SADD").arg(&key).arg(&held.counters).ignore();
+    pipe.cmd("EXPIRE").arg(&key).arg(held.ttl).ignore();
+    let mut conn = state.valkey.conn();
+    match tokio::time::timeout(VALKEY_DEADLINE, pipe.query_async::<()>(&mut conn)).await {
+        Ok(Ok(())) => {}
+        // Its release still finds what its limits hold now.
+        Ok(Err(_)) | Err(_) => tracing::warn!("cannot note what a batch holds"),
+    }
+}
+
 pub async fn release_batch_hold(
     state: &AppState,
     caller: &Caller,
@@ -1637,26 +1628,37 @@ pub async fn release_batch_hold(
     created_at: OffsetDateTime,
     now: OffsetDateTime,
 ) {
-    let Ok(all) = project_limits(state, caller.project_id).await else {
-        return;
-    };
-    let applicable = limits::applicable(
-        &all,
-        caller.project_id,
-        member_of(caller),
-        caller.key_id,
-        target,
-    );
-    let mut counters = Vec::new();
-    for l in applicable
-        .into_iter()
-        .filter(|l| !l.kind.is_rate() && l.enforced())
-    {
-        let start_key = state.valkey.key(&l.counter(created_at));
-        counters.push(start_key.clone());
-        let now_key = state.valkey.key(&l.counter(now));
-        if now_key != start_key {
-            counters.push(now_key);
+    let request_id = request_id.to_string();
+    let noted = batch_held_key(state, &request_id);
+    let mut conn = state.valkey.conn();
+    // A batch an earlier release admitted noted nothing; releasing a counter it never held
+    // changes nothing.
+    let mut counters: Vec<String> = tokio::time::timeout(
+        VALKEY_DEADLINE,
+        redis::cmd("SMEMBERS").arg(&noted).query_async(&mut conn),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or_default();
+    if let Ok(all) = project_limits(state, caller.project_id).await {
+        let applicable = limits::applicable(
+            &all,
+            caller.project_id,
+            member_of(caller),
+            caller.key_id,
+            target,
+        );
+        for l in applicable
+            .into_iter()
+            .filter(|l| !l.kind.is_rate() && l.enforced())
+        {
+            for at in [created_at, now] {
+                let key = state.valkey.key(&l.counter(at));
+                if !counters.contains(&key) {
+                    counters.push(key);
+                }
+            }
         }
     }
     if counters.is_empty() {
@@ -1667,8 +1669,10 @@ pub async fn release_batch_hold(
         ttl: 0,
         left: Vec::new(),
     };
-    state
-        .limits
-        .release(state, &held, &request_id.to_string())
-        .await;
+    state.limits.release(state, &held, &request_id).await;
+    let _ = tokio::time::timeout(
+        VALKEY_DEADLINE,
+        redis::cmd("DEL").arg(&noted).query_async::<()>(&mut conn),
+    )
+    .await;
 }

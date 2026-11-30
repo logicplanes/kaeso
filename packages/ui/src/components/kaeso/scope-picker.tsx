@@ -5,6 +5,7 @@ import { cn } from "../../utils/cn.js";
 import { CommandList, type CommandListGroup, type CommandListItem } from "../command-list/command-list.js";
 import { PickerPopover, PickerTrigger } from "../command-list/picker-popover.js";
 import { Highlight } from "../combobox/combobox.js";
+import { Switch } from "../switch/switch.js";
 import { Tag } from "../tag/tag.js";
 import { useField, useFieldControl, withField, type FieldWrapProps } from "../field/field.js";
 import { ProviderBadge, providerName } from "./identity.js";
@@ -99,6 +100,7 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
   const current = props.value ?? own;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [showDeprecated, setShowDeprecated] = useState(false);
   const every = everyLabel ?? t("scopePicker.every", "Every provider and model");
 
   const providerById = useMemo(() => new Map(providers.map((p) => [p.id, p])), [providers]);
@@ -155,7 +157,7 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
       }));
     const byProvider = new Map<string, ScopePickerModel[]>();
     for (const m of models) {
-      if (m.deprecated && !current.models.includes(m.value)) continue;
+      if (m.deprecated && !showDeprecated && !current.models.includes(m.value)) continue;
       const list = byProvider.get(m.provider);
       if (list) list.push(m);
       else byProvider.set(m.provider, [m]);
@@ -177,7 +179,11 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
           items: list.map((m) => {
             const model = m.model ?? m.value;
             const name = m.name ?? model;
-            const note = covered ? t("scopePicker.withProvider", "With {provider}", { provider: nameOf(id) }) : undefined;
+            const note = covered
+              ? t("scopePicker.withProvider", "With {provider}", { provider: nameOf(id) })
+              : m.deprecated
+                ? t("scopePicker.deprecated", "Deprecated")
+                : undefined;
             return {
               value: modelValue(m.value),
               label: name,
@@ -194,7 +200,10 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
       ...(providerItems.length ? [{ id: "providers", label: t("scopePicker.providers", "Providers"), items: providerItems }] : []),
       ...modelGroups,
     ];
-  }, [open, order, providerById, nameOf, models, current.models, chosenProviders, every, t, formatNumber]);
+  }, [open, order, providerById, nameOf, models, current.models, chosenProviders, every, t, formatNumber, showDeprecated]);
+  // Deprecated models stay out of the way until asked for, as in the model picker; one already
+  // chosen always shows.
+  const hasDeprecated = models.some((m) => m.deprecated && !current.models.includes(m.value));
 
   const selected = useMemo(() => {
     if (current.providers.length === 0 && current.models.length === 0) return [EVERY];
@@ -253,6 +262,11 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
           onQueryChange={setQuery}
           placeholder={t("scopePicker.search", "Search providers and models")}
           emptyText={t("scopePicker.noMatch", "No provider or model matches")}
+          toolbar={
+            hasDeprecated ? (
+              <Switch size="sm" label={t("modelPicker.showDeprecated", "Show deprecated")} checked={showDeprecated} onCheckedChange={setShowDeprecated} />
+            ) : undefined
+          }
           autoFocus
         />
       </PickerPopover>

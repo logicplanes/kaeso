@@ -244,6 +244,34 @@ impl Scope {
                 }))
     }
 
+    /// A short stable name of what the scope names, `None` for every request. Counters carry
+    /// it, so a scope that changes, by an edit or a model leaving, starts on counters of its
+    /// own: what the old scope counted, its holds and a rebuild of it still running can't reach
+    /// them.
+    pub fn fingerprint(&self) -> Option<String> {
+        if self.is_every() {
+            return None;
+        }
+        // FNV-1a of each entry, summed so the order doesn't matter and nothing is sorted on the
+        // way to a counter; the same in every process and release, unlike the standard
+        // library's hasher.
+        fn fnv(tag: u8, bytes: &[u8]) -> u64 {
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in std::iter::once(&tag).chain(bytes) {
+                hash ^= u64::from(*b);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            hash
+        }
+        let hash = self
+            .models
+            .iter()
+            .map(|m| fnv(b'm', m.id.as_bytes()))
+            .chain(self.providers.iter().map(|p| fnv(b'p', p.as_bytes())))
+            .fold(0u64, u64::wrapping_add);
+        Some(format!("s{hash:016x}"))
+    }
+
     /// Two scopes that count the same requests, whatever their order.
     pub fn same(&self, other: &Scope) -> bool {
         let ids = |s: &Scope| s.models.iter().map(|m| m.id).collect::<Vec<_>>();
@@ -269,7 +297,10 @@ pub struct Limit {
 
 impl Limit {
     pub fn counter(&self, now: OffsetDateTime) -> String {
-        format!("lim:{}:{}", self.id, self.period.instance(now))
+        match self.scope.fingerprint() {
+            Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
+            None => format!("lim:{}:{}", self.id, self.period.instance(now)),
+        }
     }
 
     pub fn enforced(&self) -> bool {
@@ -994,6 +1025,50 @@ mod tests {
                 "A limit names at most 100 models and providers."
             )
         );
+    }
+
+    #[test]
+    fn a_scoped_limit_counts_on_counters_of_its_scope() {
+        let (opus, flash) = (Uuid::from_u128(1), Uuid::from_u128(3));
+        let now = datetime!(2026-11-30 9:00 UTC);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(5),
+        );
+        assert_eq!(l.counter(now), format!("lim:{}:m2026-11", l.id));
+        l.scope = mixed(
+            &[(flash, "deepseek"), (opus, "anthropic")],
+            &["openai", "anthropic"],
+        );
+        let scoped = l.counter(now);
+        let same = mixed(
+            &[(opus, "anthropic"), (flash, "deepseek")],
+            &["anthropic", "openai"],
+        );
+        assert_eq!(
+            same.fingerprint(),
+            l.scope.fingerprint(),
+            "order doesn't matter"
+        );
+        assert_eq!(
+            l.scope.fingerprint().as_deref(),
+            Some("s7e08acdd0ed66bda"),
+            "the same in every release"
+        );
+        assert!(scoped.starts_with(&format!("lim:{}:s", l.id)) && scoped.ends_with(":m2026-11"));
+        l.scope = mixed(&[(opus, "anthropic")], &["openai", "anthropic"]);
+        assert_ne!(
+            l.counter(now),
+            scoped,
+            "a model leaving starts fresh counters"
+        );
+        assert_ne!(
+            providers(&["ab"]).fingerprint(),
+            providers(&["a", "b"]).fingerprint()
+        );
+        assert_eq!(Scope::default().fingerprint(), None);
     }
 
     #[test]

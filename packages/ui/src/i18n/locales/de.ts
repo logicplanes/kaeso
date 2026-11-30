@@ -453,6 +453,7 @@ const de: Readonly<Record<string, string>> = {
   "scopePicker.providers": "Anbieter",
   "scopePicker.search": "Anbieter und Modelle suchen",
   "scopePicker.withProvider": "Mit {provider}",
+  "scopePicker.deprecated": "Veraltet",
   "searchInput.clear": "Suche leeren",
   "searchInput.placeholder": "Suchen",
   "secretReveal.copied": "Schlüssel kopiert",

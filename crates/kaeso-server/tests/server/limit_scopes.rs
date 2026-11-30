@@ -620,3 +620,211 @@ async fn a_limit_goes_with_the_last_model_or_custom_provider_its_scope_names() {
         (&json!([gpt4o]), &json!([]))
     );
 }
+
+fn catalogue_uuid(id: &str) -> uuid::Uuid {
+    id.parse::<kaeso_core::id::CatalogueModelId>()
+        .unwrap()
+        .uuid()
+}
+
+async fn gpt_capped(env: &Env, key: &str) -> Answer {
+    call(
+        env,
+        "/v1/messages",
+        Some(key),
+        true,
+        Some(json!({ "model": "gpt-4o", "max_tokens": MOCK_OUTPUT_TOKENS, "messages": [{ "role": "user", "content": "Hi" }] })),
+    )
+    .await
+}
+
+async fn delete_model(env: &Env, id: &str) {
+    let r = env
+        .app
+        .call(
+            Method::DELETE,
+            &format!("{}/models/{id}", base(env)),
+            None,
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_budget_that_loses_a_model_stops_counting_what_that_model_used() {
+    let env = common::v1::env(None, None).await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
+    let gpt4o = model_id(&env, "gpt-4o").await;
+    for _ in 0..2 {
+        assert_eq!(claude(&env, &env.key).await.status, StatusCode::OK);
+    }
+    settle(&env).await;
+    let lim = limit(&env, json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 2 * TOKENS, "models": [haiku, gpt4o] })).await;
+    let id = lim["id"].as_str().unwrap();
+    used(&env, id, &(2 * TOKENS).to_string()).await;
+    let r = gpt_capped(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+
+    delete_model(&env, &haiku).await;
+    assert_eq!(view(&env, id).await["models"], json!([gpt4o]));
+    used(&env, id, "0").await;
+    let r = gpt_capped(&env, &env.key).await;
+    assert_eq!(
+        r.status,
+        StatusCode::OK,
+        "what Claude used left with Claude: {}",
+        r.text()
+    );
+}
+
+#[tokio::test]
+async fn a_rate_moved_to_another_provider_starts_a_window_of_its_own() {
+    let env = common::v1::env(None, None).await;
+    let lim = limit(&env, json!({ "level": "project", "kind": "request_rate", "period": "minute", "amount": 1, "providers": ["anthropic"] })).await;
+    let id = lim["id"].as_str().unwrap();
+    assert_eq!(claude(&env, &env.key).await.status, StatusCode::OK);
+    let r = claude(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/limits/{id}", base(&env)),
+            Some(json!({ "providers": ["openai"] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let r = gpt(&env, &env.key, "gpt-4o").await;
+    assert_eq!(
+        r.status,
+        StatusCode::OK,
+        "Anthropic's request isn't OpenAI's: {}",
+        r.text()
+    );
+    let r = gpt(&env, &env.key, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert!(message(&r).contains("for OpenAI;"), "{}", message(&r));
+}
+
+#[tokio::test]
+async fn a_rotated_key_keeps_two_limits_whose_scopes_became_the_same() {
+    let env = common::v1::env(None, None).await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
+    let gpt4o = model_id(&env, "gpt-4o").await;
+    let (_, key) = key_of(&env, "rotating", json!({})).await;
+    limit(&env, json!({ "level": "key", "key": key, "kind": "token_budget", "period": "month", "amount": 2000, "models": [haiku, gpt4o] })).await;
+    limit(&env, json!({ "level": "key", "key": key, "kind": "token_budget", "period": "month", "amount": 1000, "hard": false, "models": [gpt4o] })).await;
+    delete_model(&env, &haiku).await;
+
+    let r = env
+        .app
+        .post(
+            &format!("{}/keys/{key}/rotate", base(&env)),
+            json!({ "grace_hours": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let new = r.body["id"].as_str().unwrap();
+    let mut kept: Vec<(String, bool, Value)> = limits_of_key(&env, new)
+        .await
+        .iter()
+        .map(|l| {
+            (
+                l["amount"].as_str().unwrap().to_owned(),
+                l["hard"].as_bool().unwrap(),
+                l["models"].clone(),
+            )
+        })
+        .collect();
+    kept.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        kept,
+        vec![
+            ("1000".to_owned(), false, json!([gpt4o])),
+            ("2000".to_owned(), true, json!([gpt4o])),
+        ]
+    );
+}
+
+async fn limits_of_key(env: &Env, key: &str) -> Vec<Value> {
+    let r = env
+        .app
+        .get(
+            &format!("{}/limits?key={key}", base(env)),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    r.body["data"].as_array().unwrap().clone()
+}
+
+#[tokio::test]
+async fn two_removals_of_a_limits_last_models_at_once_take_the_limit_with_them() {
+    let env = common::v1::env(None, None).await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
+    let gpt4o = model_id(&env, "gpt-4o").await;
+    let lim = limit(&env, json!({ "level": "project", "kind": "request_rate", "period": "minute", "amount": 100, "models": [haiku, gpt4o] })).await;
+    let id = lim["id"].as_str().unwrap();
+    let pg = env.app.state.pg.clone();
+    let mut first = pg.begin().await.unwrap();
+    sqlx::query("DELETE FROM catalogue_models WHERE id = $1")
+        .bind(catalogue_uuid(&haiku))
+        .execute(&mut *first)
+        .await
+        .unwrap();
+    let (pid_tx, pid_rx) = tokio::sync::oneshot::channel::<i32>();
+    let second = {
+        let pg = pg.clone();
+        let gpt4o = catalogue_uuid(&gpt4o);
+        tokio::spawn(async move {
+            let mut tx = pg.begin().await.unwrap();
+            let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap();
+            pid_tx.send(pid).unwrap();
+            sqlx::query("DELETE FROM catalogue_models WHERE id = $1")
+                .bind(gpt4o)
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+        })
+    };
+    let pid = pid_rx.await.unwrap();
+    let mut waits = false;
+    for _ in 0..500 {
+        waits = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted)",
+        )
+        .bind(pid)
+        .fetch_one(&pg)
+        .await
+        .unwrap();
+        if waits {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert!(
+        waits,
+        "the second removal waits for the project's limits lock"
+    );
+    first.commit().await.unwrap();
+    second.await.unwrap();
+    let r = env
+        .app
+        .get(&format!("{}/limits/{id}", base(&env)), &env.owner.cookie)
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{:?}", r.body);
+    let left: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM limits WHERE scoped AND NOT EXISTS (SELECT 1 FROM limit_scopes s WHERE s.limit_id = limits.id)",
+    )
+    .fetch_one(&pg)
+    .await
+    .unwrap();
+    assert_eq!(left, 0, "no limit is left with an emptied scope");
+}

@@ -339,11 +339,13 @@ pub(super) async fn admit_batch(
         unpriced,
         sends_audio: false,
     };
-    state
+    let held = state
         .limits
         .admit(state, &admission)
         .await
-        .map_err(pipeline::limited)
+        .map_err(pipeline::limited)?;
+    crate::services::limits::note_batch_hold(state, &admission.request_id.to_string(), &held).await;
+    Ok(held)
 }
 
 pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {

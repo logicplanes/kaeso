@@ -44,7 +44,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { Share, lastDays } from "~/kaeso/share";
 import { LimitFigure } from "~/kaeso/limit-figure";
-import { ScopeChips, countsProvider, sameScope, useScopeNames } from "~/kaeso/limit-scope";
+import { ScopeChips, sameScope, useScopeNames } from "~/kaeso/limit-scope";
 import { providerOptions, useOrgProviderKeys, useProviders } from "~/kaeso/providers";
 
 type Level = "project" | "member" | "key";
@@ -97,6 +97,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const limits = useQuery(limitsQuery(org, project));
+  // The gateway knows each named model's provider, which the catalogue may not show to everyone.
+  const forProvider = useQuery({ ...limitsQuery(org, project, { provider: search.provider ?? "" }), enabled: !!search.provider });
   const subjectName = useSubjectName(org, project);
   const archivedKey = useArchivedKey(org, project);
   const [adding, setAdding] = useState(!!search.add);
@@ -131,7 +133,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
     if (search.provider) ids.add(search.provider);
     return providerOptions(providers, keys, [...ids]);
   }, [catalogue, all, providers, keys, search.provider]);
-  const byProvider = (x: LimitView) => !search.provider || countsProvider(x, search.provider, catalogue);
+  const counted = new Set((forProvider.data ?? []).map((x) => x.id));
+  const byProvider = (x: LimitView) => !search.provider || counted.has(x.id);
   const levelList = levels();
   const level = levelList.find((l) => l.value === search.level);
   const groups: ListGroup[] = levelList
@@ -244,9 +247,9 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         }
       />
       <AppFrame.Body padding="list">
-        {limits.isPending ? (
+        {limits.isPending || (search.provider && forProvider.isPending) ? (
           <List aria-label={t("limits.title", "Limits")} items={[]} loading />
-        ) : limits.isError ? (
+        ) : limits.isError || forProvider.isError ? (
           <LoadFailed title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
         ) : groups.length === 0 && search.provider ? (
           <Empty

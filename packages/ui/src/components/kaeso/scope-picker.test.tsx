@@ -59,8 +59,10 @@ describe("ScopePicker", () => {
     const list = await open(user);
     expect(groupNames(list)).toEqual(["Providers", "Anthropic", "DeepSeek", "OpenAI"]);
     expect(within(list).getByRole("option", { name: /Claude Opus 5.5/ })).toHaveTextContent("claude-opus-5-5");
-    expect(within(list).queryByRole("option", { name: /GPT-4/ }), "deprecated models stay out until chosen").not.toBeInTheDocument();
+    expect(within(list).queryByRole("option", { name: /GPT-4/ }), "deprecated models stay out until asked for").not.toBeInTheDocument();
     expect(within(list).getByRole("option", { name: "Every provider and model" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("switch", { name: "Show deprecated" }));
+    expect(within(screen.getByRole("listbox")).getByRole("option", { name: /GPT-4/ })).toHaveTextContent("Deprecated");
   });
 
   it("chooses providers and models as removable chips, and a provider takes over its models", async () => {
