@@ -96,7 +96,6 @@ impl Serving {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reservation {
-    /// The holds (`Limit::holds`) the request reserved on.
     pub(crate) holds: Vec<String>,
     pub(crate) ttl: i64,
     /// How much of each enforced limit was left when the request was admitted.

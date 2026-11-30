@@ -1045,9 +1045,8 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
-            // Named anew when limits got scopes: a release before them would read an entry with
-            // a scope as a limit on every request. Each release's invalidations empty the other's
-            // local caches, which is all a rolling update needs.
+            // Renamed with limit scopes: during a rolling update, an older release would read a
+            // scoped entry as a limit on every request.
             project_limits: TieredCache::new(
                 "plim2",
                 valkey.clone(),

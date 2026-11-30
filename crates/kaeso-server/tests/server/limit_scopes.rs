@@ -782,25 +782,43 @@ async fn two_removals_of_a_limits_last_models_at_once_take_the_limit_with_them()
     let mut first = pg.begin().await.unwrap();
     remove(&mut first, &haiku).await.unwrap();
 
-    // While the first removal is open, the second can't check the scope: it waits for the
-    // project's limits lock, so it can never see the first one's model still there.
-    let mut second = pg.begin().await.unwrap();
-    sqlx::query("SET LOCAL lock_timeout = '200ms'")
-        .execute(&mut *second)
+    let (started, pid) = tokio::sync::oneshot::channel::<i32>();
+    let second = {
+        let (pg, gpt4o) = (pg.clone(), gpt4o.clone());
+        tokio::spawn(async move {
+            let mut tx = pg.begin().await.unwrap();
+            let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap();
+            started.send(pid).unwrap();
+            remove(&mut tx, &gpt4o).await.unwrap();
+            tx.commit().await.unwrap();
+        })
+    };
+    // The second removal must check the scope only after the first commits: it waits for the
+    // project's limits lock, and its check then sees the first removal.
+    let pid = pid.await.unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        let waits: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted)",
+        )
+        .bind(pid)
+        .fetch_one(&pg)
         .await
         .unwrap();
-    let waited = remove(&mut second, &gpt4o).await.unwrap_err();
-    assert_eq!(
-        waited.as_database_error().and_then(|e| e.code()).as_deref(),
-        Some("55P03"),
-        "{waited}"
-    );
-    second.rollback().await.unwrap();
-
+        if waits {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the second removal never waited for the limits lock"
+        );
+        tokio::task::yield_now().await;
+    }
     first.commit().await.unwrap();
-    let mut second = pg.begin().await.unwrap();
-    remove(&mut second, &gpt4o).await.unwrap();
-    second.commit().await.unwrap();
+    second.await.unwrap();
     let r = env
         .app
         .get(&format!("{}/limits/{id}", base(&env)), &env.owner.cookie)

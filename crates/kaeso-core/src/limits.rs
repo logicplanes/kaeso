@@ -244,17 +244,12 @@ impl Scope {
                 }))
     }
 
-    /// A short stable name of what the scope names, `None` for every request. Counters carry
-    /// it, so a scope that changes, by an edit or a model leaving, starts on counters of its
-    /// own: what the old scope counted, its holds and a rebuild of it still running can't reach
-    /// them.
     pub fn fingerprint(&self) -> Option<String> {
         if self.is_every() {
             return None;
         }
-        // FNV-1a of each entry, summed so the order doesn't matter and nothing is sorted on the
-        // way to a counter; the same in every process and release, unlike the standard
-        // library's hasher.
+        // FNV-1a per entry, summed: order-free without sorting, and stable across processes and
+        // releases, unlike the standard library's hasher.
         fn fnv(tag: u8, bytes: &[u8]) -> u64 {
             let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
             for b in std::iter::once(&tag).chain(bytes) {
@@ -296,9 +291,7 @@ pub struct Limit {
 }
 
 impl Limit {
-    /// What the limit has used in the period `now` falls in. A scoped limit's counter carries
-    /// its scope, so a scope that changes counts on a counter of its own, rebuilt from what the
-    /// new scope used; a rebuild of the old one can't reach it.
+    // Carries the scope, so a changed scope counts afresh and old rebuilds can't write into it.
     pub fn counter(&self, now: OffsetDateTime) -> String {
         match self.scope.fingerprint() {
             Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
@@ -306,10 +299,7 @@ impl Limit {
         }
     }
 
-    /// Where the requests, jobs and batches admitted under the limit hold their reservations in
-    /// the period `now` falls in: one place per limit and period, whatever its scope. Work
-    /// admitted under a scope stays held when the scope changes, and is let go of by the
-    /// request, job or batch that made the hold, which keeps this key.
+    // Not scoped, so work admitted before a scope changed stays held and is released where held.
     pub fn holds(&self, now: OffsetDateTime) -> String {
         format!("lim:{}:{}", self.id, self.period.instance(now))
     }

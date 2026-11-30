@@ -433,7 +433,6 @@ pub struct Distrusted {
 struct Doubt {
     until: i64,
     requests: Vec<String>,
-    /// The limit's holds, where the requests' reservations are let go of.
     holds: String,
 }
 

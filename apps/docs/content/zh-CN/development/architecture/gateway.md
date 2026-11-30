@@ -164,7 +164,9 @@ cargo xtask kpmr
 
 ## 用量和请求日志
 
-模型 API 把每个结束的请求交给一个接收器。它把请求的用量加到内存中的一个批次里，按天、项目、密钥、成员、模型、路由以及付费的服务商密钥归类，并每 10 秒把该批次写入 PostgreSQL 的 `usage_daily`。同一个接收器还会在 Valkey 中计入限额计数器，这些计数器从 `usage_daily` 和该批次重建。重建会等待那些已加入批次但尚未计入计数器的请求（`limits::Charging`），因此每个请求只计一次。计数器的键包含其限额的统计范围：范围因编辑或模型离开目录而改变时，限额改用新的计数器，按新范围的用量重建，旧范围的重建无法写入它。进行中的请求、任务和批处理的预留则无论范围如何，都按限额和周期存放在同一处（`Limit::holds`）：范围扩大时它们继续计入，并由发起者释放。用量页面、Platform API 的 `usage` 端点以及实例中各组织的合计只读取 `usage_daily`。
+模型 API 把每个结束的请求交给一个接收器。它把请求的用量加到内存中的一个批次里，按天、项目、密钥、成员、模型、路由以及付费的服务商密钥归类，并每 10 秒把该批次写入 PostgreSQL 的 `usage_daily`。同一个接收器还会在 Valkey 中计入限额计数器，这些计数器从 `usage_daily` 和该批次重建。重建会等待那些已加入批次但尚未计入计数器的请求（`limits::Charging`），因此每个请求只计一次。用量页面、Platform API 的 `usage` 端点以及实例中各组织的合计只读取 `usage_daily`。
+
+有统计范围的限额，其计数器键包含该范围（`Limit::counter`）。范围改变时，限额改用新的计数器，按新范围的用量重建。进行中的请求、任务和批处理的预留保存在 `Limit::holds` 下，每个限额和周期一个键。范围扩大时它们继续计入，并由发起者在原处释放。
 
 请求日志通过各自的缓冲区写入 ClickHouse 的 `request_log` 和 `request_content`。没有 `clickhouse.url` 时，`AppState::clickhouse` 为 `None`：网关不运行 ClickHouse 迁移，不启动日志写入器，不为日志保留请求体，日志端点返回 `404`。Anthropic Messages、Chat Completions、Responses 或 Gemini 格式的请求体，会把历史中每个不小于 512 字节的元素（`system`/`instructions`/`systemInstruction`、每条消息或输入 item、每个工具）在每个项目中只存一次到 `request_content_part`，以其 SHA-256 的前 16 字节为键，并在原位置保留 `{"$kaeso_part":"<hash>"}`；`request_parts` 记录其数量，读取时按字节原样拼回。按项目缓存已写入的哈希，同一部分每小时最多重写一次；按时间范围删除时，`last_at` 距范围结束不足一小时的部分会被保留。用量迁移到 PostgreSQL 后，ClickHouse 迁移 0007 删除了 ClickHouse 自己的 `usage_daily`。通过 MCP 门户的工具调用写入 `tool_calls` 和 `tool_call_content`。
 
