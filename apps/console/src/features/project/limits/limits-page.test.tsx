@@ -824,19 +824,20 @@ describe("LimitsPage", () => {
 
   it("says the limits couldn't load when the ones counting a provider fail, and loads them again", async () => {
     signedIn();
-    stubProject({ limits: scoped() });
-    let failing = true;
+    stubProject({ limits: scoped(), models: models() });
     on("GET", "orgs/:org/projects/:project/limits", ({ query }: { query: URLSearchParams }) =>
-      query.get("provider") && failing ? apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly.") : page(scoped()),
+      query.get("provider") ? apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly.") : page(scoped()),
     );
     const { user } = await renderApp(projectPath("limits?provider=anthropic"));
 
     const failed = await screen.findByRole("heading", { name: "The limits couldn't load" });
     const alert = failed.closest("[role=alert]") as HTMLElement;
     expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
-    failing = false;
+    stubProject({ limits: scoped(), models: models() });
     await user.click(within(alert).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(3));
+    expect(screen.getAllByRole("gridcell")[2], "only the limits that count Anthropic").toHaveTextContent(/^Token budget/);
+    expect(screen.queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
   });
 
   it("says when no limit counts the provider in the address, and offers every provider again", async () => {
