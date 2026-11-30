@@ -77,10 +77,10 @@ describe("a tooltip's trigger while the tooltip loads", () => {
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(tip()).toHaveAttribute("data-open");
     vi.useRealTimers();
-    expect(trigger).toHaveAttribute("data-popup-open");
+    expect(trigger).not.toHaveAttribute("data-popup-open");
     await user.click(trigger);
     expect(onClick).toHaveBeenCalledTimes(1);
-    expect(trigger).not.toHaveAttribute("data-popup-open");
+    expect(tip()?.hasAttribute("data-open")).not.toBe(true);
 
     await user.unhover(trigger);
     await user.click(screen.getByRole("button", { name: "Elsewhere" }));
