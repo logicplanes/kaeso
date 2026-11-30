@@ -27,6 +27,7 @@ Everything else reads the version instead of stating it. A page writes `\{{versi
 | `dev` | The default branch, where all work lands | Pull requests only ([get it merged](contributing.md#get-it-merged)) |
 | `prod` | The latest release's tagged commit, or the commit about to become a release | The maintainer, always as a fast-forward |
 | `hotfix/X.Y.Z` | A fix for the latest release, branched from its tag | The maintainer, who pushes it to `prod` |
+| `claude-plugin` | The latest release's commit, where Claude's plugin directory reads the Claude Code plugin | The Release workflow's Tag job, always as a fast-forward |
 
 `dev` and `prod` can't be deleted or force-pushed, only the maintainer can push to `prod`, and a `v*` tag can't be moved or deleted.
 
@@ -121,7 +122,7 @@ The **Labels** workflow sets the area labels and `internal` from the files a pul
    git push origin dev
    ```
 
-   The plugin directory on claude.ai reads the Claude Code plugin from `prod`, so its listing shows the released version once `prod` has the release commit.
+   The plugin directory on claude.ai reads the Claude Code plugin from `claude-plugin`. Only the Tag job moves that branch, to each release commit, so the directory scans every version once. The plugin's **Tracked branch or tag** in the directory's developer portal stays `claude-plugin`.
 
 6. Deploy the sites from the release's tag ([deploy the sites](#deploy-the-sites)).
 
@@ -147,7 +148,7 @@ Release jobs restore no cache that another run could have written. The images bu
 
 The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md` and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that these changes, apart from `CHANGELOG.md`, equal what `node scripts/version.mjs set` writes in a job of its own.
 
-The Tag job pushes the tag and then fast-forwards `prod` to the release commit, or leaves that push to you in step 5. Every image, package and asset is built from the tag.
+The Tag job pushes the tag and then fast-forwards `prod` to the release commit, or leaves that push to you in step 5. It also fast-forwards `claude-plugin` to the release commit, or shows the command for it in its summary. Every image, package and asset is built from the tag.
 
 `gh attestation verify` and the updater check the attestations of the images and of `release.json`. They name the commit the run started on, since GitHub signs them for the run, and `release.json` names the same commit. The build provenance inside each image, which BuildKit writes, names the tag's commit as its source. The tag's commit is therefore the attested commit, or a release commit directly on top of it that changes only the version and the changelog.
 

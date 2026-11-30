@@ -7,6 +7,8 @@ description: Use when the user asks about their Kaeso AI gateway, such as its or
 
 Kaeso is a self-hosted AI gateway. The `kaeso` MCP server gives you one tool per Platform API operation you are allowed to use, named after its operation id, such as `get_orgs_org_usage`, and `show_usage_stats`, which draws usage as a view.
 
+If this conversation has no Kaeso tools, tell the user that you can't reach their Kaeso install from here. Don't answer from memory, and don't guess ids, numbers or settings.
+
 ## Calling the tools
 
 - Start with `get_me_memberships` to find the user's organizations. Ids look like `org_…` and `proj_…`.
