@@ -142,9 +142,10 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
     change({ ...current, models: current.models.includes(value) ? current.models.filter((m) => m !== value) : [...current.models, value] });
   };
 
+  // Only whether there is a search changes the groups, so typing keeps the list's search cache.
+  const searching = query.trim() !== "";
   const groups = useMemo<CommandListGroup[]>(() => {
     if (!open) return [];
-    const searching = query.trim() !== "";
     const providerItems: CommandListItem[] = order
       .filter((id) => providerById.has(id) && (searching || !providerById.get(id)?.searchOnly || chosenProviders.has(id)))
       .map((id) => ({
@@ -203,7 +204,7 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
       ...(providerItems.length ? [{ id: "providers", label: t("scopePicker.providers", "Providers"), items: providerItems }] : []),
       ...modelGroups,
     ];
-  }, [open, order, providerById, nameOf, models, current.models, chosenProviders, every, t, formatNumber, showDeprecated, query]);
+  }, [open, order, providerById, nameOf, models, current.models, chosenProviders, every, t, formatNumber, showDeprecated, searching]);
   // Deprecated models stay out of the way until asked for, as in the model picker; one already
   // chosen always shows.
   const hasDeprecated = models.some((m) => m.deprecated && !current.models.includes(m.value));

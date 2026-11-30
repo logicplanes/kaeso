@@ -34,7 +34,7 @@ A limit can't be higher than the same limit one level up that counts all of its 
 
 A limit counts every request, or only the requests to the providers and models it names. Under **Counts requests to**, choose any mix of them, such as Anthropic and OpenAI, or Claude Opus and Claude Sonnet, or Anthropic plus `deepseek-flash` at DeepSeek. The sentence under the choice says what the limit counts.
 
-A request counts when its model is named or the provider that serves it is. A provider is a built-in provider or one of the organization's [custom providers](custom-providers.md). Naming a provider covers all of its models, so its models leave the choice.
+A request counts when its model is named or the provider that serves it is. A provider is a built-in provider or one of the organization's [custom providers](custom-providers.md). The list shows the catalogue's providers, those with a key and custom providers; search finds any other, such as ElevenLabs for voice listings. Naming a provider covers all of its models, so its models leave the choice.
 
 - **Alias routes.** Each step counts against the limits of its own model and provider. When a limit on one provider refuses a step, the route [falls back](../concepts/alias-routes.md) on `limited` to the next step. That step counts against its own provider's limits.
 - **Every kind of request.** Chats, embeddings, images, videos, audio, batches and realtime sessions count by the model and provider that serve them. A [source's](../sources/index.md) requests count by the provider it reported.

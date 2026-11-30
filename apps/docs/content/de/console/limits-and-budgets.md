@@ -34,7 +34,7 @@ Ein Limit kann nicht höher sein als dasselbe Limit eine Ebene darüber, das all
 
 Ein Limit zählt jede Anfrage oder nur die Anfragen an die Anbieter und Modelle, die es nennt. Wählen Sie unter **Zählt Anfragen an** eine beliebige Mischung, etwa Anthropic und OpenAI, Claude Opus und Claude Sonnet oder Anthropic und dazu `deepseek-flash` bei DeepSeek. Der Satz unter der Auswahl sagt, was das Limit zählt.
 
-Eine Anfrage zählt, wenn ihr Modell genannt ist oder der Anbieter, der sie bedient. Ein Anbieter ist ein eingebauter Anbieter oder einer der [eigenen Anbieter](custom-providers.md) der Organisation. Ein genannter Anbieter umfasst alle seine Modelle, daher verlassen seine Modelle die Auswahl.
+Eine Anfrage zählt, wenn ihr Modell genannt ist oder der Anbieter, der sie bedient. Ein Anbieter ist ein eingebauter Anbieter oder einer der [eigenen Anbieter](custom-providers.md) der Organisation. Die Liste zeigt die Anbieter des Katalogs, die mit einem Schlüssel und die eigenen; jeden anderen finden Sie über die Suche, etwa ElevenLabs für Stimmenlisten. Ein genannter Anbieter umfasst alle seine Modelle, daher verlassen seine Modelle die Auswahl.
 
 - **Alias-Routen.** Jeder Schritt zählt gegen die Limits seines eigenen Modells und Anbieters. Lehnt ein Limit für einen Anbieter einen Schritt ab, [weicht](../concepts/alias-routes.md) die Route bei `limited` auf den nächsten Schritt aus. Dieser Schritt zählt gegen die Limits seines eigenen Anbieters.
 - **Jede Art von Anfrage.** Chats, Embeddings, Bilder, Videos, Audio, Batches und Echtzeit-Sitzungen zählen nach dem Modell und Anbieter, die sie bedienen. Die Anfragen einer [Quelle](../sources/index.md) zählen nach dem Anbieter, den sie meldet.

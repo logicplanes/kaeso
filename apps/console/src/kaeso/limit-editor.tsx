@@ -122,9 +122,8 @@ export function LimitEditor({
   const names = useProviders(org);
   const options = useMemo(() => scopeModels(models), [models]);
   const { keys } = useOrgProviderKeys(org);
-  // The catalogue's providers, those the organization has keys for or added, and the chosen ones
-  // come first; any other provider is found by search, as voice listings reach ElevenLabs without
-  // a catalogue model and a person may not see the organization's keys.
+  // Other providers stay reachable by search: voice listings reach ElevenLabs without a model, and
+  // not everyone may read the organization's keys.
   const listed = useMemo(
     () =>
       new Set([...models.map((m) => m.provider), ...keys.map((k) => k.provider), ...names.list.filter((p) => p.custom).map((p) => p.id), ...value.providers]),

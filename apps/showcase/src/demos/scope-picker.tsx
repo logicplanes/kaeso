@@ -7,6 +7,7 @@ const providers: ScopePickerProvider[] = [
   { id: "openai", name: "OpenAI", connected: true },
   { id: "deepseek", name: "DeepSeek", connected: true },
   { id: "google", name: "Google AI Studio" },
+  { id: "elevenlabs", name: "ElevenLabs", searchOnly: true },
 ];
 
 const models: ScopePickerModel[] = [
