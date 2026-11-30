@@ -38,6 +38,8 @@ jobs:
         uses: anthropics/claude-plugins-official/plugins/claude-security@d0d514288960e7a78e1a76e4a3ec694416458726
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Devin pushes most branches here; the action refuses an app it is not told to trust.
+          allowed_bots: devin-ai-integration[bot]
           suggest_patches: later
 
       # Without this step, "Re-run all jobs" posts the review's comments again.
@@ -63,6 +65,8 @@ jobs:
         uses: anthropics/claude-plugins-official/plugins/claude-security@d0d514288960e7a78e1a76e4a3ec694416458726
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Devin pushes most branches here; the action refuses an app it is not told to trust.
+          allowed_bots: devin-ai-integration[bot]
           suggest_patches: later
           report: ${{ needs.claude-security.outputs.report }}
 
