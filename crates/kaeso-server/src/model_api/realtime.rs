@@ -285,6 +285,7 @@ impl Opening {
             request_id: self.request_id,
             caller: caller.clone(),
             catalogue_model_id: entry.id,
+            provider: super::hooks::Serving::of(&eff.provider),
             kind,
             at: self.started_at,
             timeout: MAX_SESSION,
@@ -702,7 +703,7 @@ impl Session {
                     if let Err(refusal) = crate::services::limits::session_within_budgets(
                         &state,
                         &self.caller,
-                        self.catalogue_model_id,
+                        (self.catalogue_model_id, &super::hooks::Serving::of(&self.eff.provider)),
                         state.clock.now(),
                         spent,
                     )

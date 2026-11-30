@@ -1284,5 +1284,18 @@
   "A quiet row of column headings above the rows, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row's `meta`, one for the date. Left out on a phone, where the metadata moves under the title.": "行上方一行低调的列标题，用于元数据只是数字（上下文窗口、价格、月份）的列表：一个对应标题，一个按行的 `meta` 排布，一个对应日期。在手机上省略，因为元数据会移到标题下方。",
   "What happens to controls that don't fit: wrap to a second line, or on a phone scroll sideways on one line; use scroll for a bar of many filters.": "放不下的控件如何处理：换到第二行，或在手机上保持一行并横向滚动；筛选条件较多的工具栏使用 scroll。",
   "Controls that don't fit move to a second line (default)": "放不下的控件移到第二行（默认）",
-  "On a phone the bar stays one line and scrolls sideways, fading at the cut edge; for a bar of many filters": "在手机上工具栏保持一行并横向滚动，在截断的边缘渐隐；用于筛选条件较多的工具栏"
+  "On a phone the bar stays one line and scrolls sideways, fading at the cut edge; for a bar of many filters": "在手机上工具栏保持一行并横向滚动，在截断的边缘渐隐；用于筛选条件较多的工具栏",
+  "Choosing what a limit counts: every request, or any mix of providers and models, shown as removable chips.": "选择限额统计的范围：每一个请求，或任意组合的服务商和模型，以可移除的标签显示。",
+  "A limit's scope": "限额的统计范围",
+  "Nothing chosen yet": "尚未选择",
+  "What the picker is for, when there is no visible label; it names the pill and the list.": "没有可见标签时说明该选择器的用途；用于命名按钮和列表。",
+  "The providers and models chosen at first, when you don't control the value.": "不由您控制值时，最初选中的服务商和模型。",
+  "Turns it off: the list doesn't open and the chips can't be removed.": "将其关闭：列表不会打开，标签也无法移除。",
+  "A message under the control that says what is wrong with the choice.": "控件下方的提示，说明所选内容有什么问题。",
+  "The first option and the pill's text while nothing is chosen, such as \"Every provider and model\"; choosing it clears the choice.": "第一个选项，以及未选择任何内容时按钮上的文字，例如“所有服务商和模型”；选择它会清空所选内容。",
+  "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.": "提供的模型：其值、服务商、模型 ID、名称以及是否已弃用。已弃用的模型在被选中后显示，或通过列表中的“显示已弃用”开关显示。",
+  "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.": "以所选的服务商 ID 和模型值调用。选择某个服务商时会移除其模型，因为该服务商已涵盖它们。",
+  "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.": "提供的服务商：ID、名称、组织是否已连接它（已连接的排在前面），以及是否仅在搜索时显示。",
+  "The height of the pill.": "按钮的高度。",
+  "The chosen provider ids and model values, when you control them.": "由您控制时，所选的服务商 ID 和模型值。"
 }

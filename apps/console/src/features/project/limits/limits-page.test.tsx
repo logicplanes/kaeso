@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { USER, signedIn, without } from "~/test/fixtures";
-import { hoverReason, notifications } from "~/test/fixtures/org";
+import { USER, membership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
+import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const LIMITS = "orgs/:org/projects/:project/limits";
@@ -43,6 +43,7 @@ const everyLevel = () => [
     used: "0",
     subject: { type: "key", id: "key_web" },
     model: "cm_sonnet",
+    models: ["cm_sonnet"],
   }),
   limit({ id: "lim_gone", level: "key", kind: "spend_budget", amount: "0", subject: { type: "key", id: "key_gone" } }),
 ];
@@ -72,7 +73,7 @@ describe("LimitsPage", () => {
       "Grace HopperHardRequest rate · Per minute · All models3 of 60Last minute",
       "ci-deploy (service account)SoftToken budget · In total · All models0 of 100K0 of 100,000Never resets",
       "Keys2",
-      "checkout-webHardToken rate · Per minute · Claude Sonnet 4.50 of 1K0 of 1,000Last minute",
+      "checkout-webHardClaude Sonnet 4.5Token rate · Per minuteClaude Sonnet 4.50 of 1K0 of 1,000Last minute",
       expect.stringMatching(/^key_goneHardSpend budget · Per month · All models\$12\.50 of \$0\.00Resets /),
     ]);
   });
@@ -109,7 +110,7 @@ describe("LimitsPage", () => {
         .find(Boolean);
       expect(figure).toHaveClass("md:text-right", "md:whitespace-nowrap");
       expect(figure?.className).not.toMatch(/(^|\s)(md:)?w-\d/);
-      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-120");
+      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "sm:w-120");
       expect(
         within(row)
           .getByText(/^(Last minute|Never resets|Resets )/)
@@ -277,14 +278,16 @@ describe("LimitsPage", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Request rate/ }));
     expect(within(dialog).getByText("Rates count over a sliding minute and always refuse requests above them.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Model" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
+    await user.keyboard("{Escape}");
+    expect(within(dialog).getByText("Counts requests to Claude Sonnet 4.5.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox", { name: "Alert at" })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
     expect(await notifications().findByText("Added the request rate of 80 requests per minute")).toBeInTheDocument();
     expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
-      { level: "member", user: "usr_grace", kind: "request_rate", amount: "80", period: "minute", model: "cm_sonnet", hard: true, alert_thresholds: [] },
+      { level: "member", user: "usr_grace", kind: "request_rate", amount: "80", period: "minute", models: ["cm_sonnet"], hard: true, alert_thresholds: [] },
     ]);
   });
 
@@ -377,13 +380,46 @@ describe("LimitsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await within(dialog).findByText("What's the limit?");
     await waitFor(() => expect(requests("GET", LIMITS).map((r) => Object.fromEntries(r.query))).toContainEqual({ level: "member", user: USER }));
-    const model = within(dialog).getByRole("button", { name: "Model" });
-    await user.click(model);
+    const scope = within(dialog).getByRole("button", { name: /^Counts requests to/ });
+    expect(scope).toHaveTextContent("Every provider and model");
+    expect(within(dialog).getByText("Counts every request.")).toBeInTheDocument();
+    await user.click(scope);
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
-    expect(model).toHaveTextContent("Claude Sonnet 4.5");
-    await user.click(model);
-    await user.click(await screen.findByRole("option", { name: "All models" }));
-    expect(model).toHaveTextContent("All models");
+    expect(scope).toHaveTextContent("1 provider or model");
+    await user.click(await screen.findByRole("option", { name: "Every provider and model" }));
+    expect(scope).toHaveTextContent("Every provider and model");
+  });
+
+  it("finds any provider by search, also for someone who can't see the organization's keys", async () => {
+    const rights = membership().rights.filter((r) => r !== "provider_credentials.view");
+    signedIn({ session: whoAmI({ memberships: [membership({ rights })] }) });
+    stubProject({ limits: [] });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Counts requests to/ }));
+    const list = await screen.findByRole("listbox");
+    expect(within(list).queryByRole("option", { name: /Eleven\s*Labs/ }), "only the catalogue's providers at first").not.toBeInTheDocument();
+    await user.keyboard("eleven");
+    expect(await within(list).findByRole("option", { name: /Eleven\s*Labs/ }), "a provider without a key or a model").toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/credentials")).toHaveLength(0);
+  });
+
+  it("offers a provider the organization reaches without a catalogue model, as voice listings reach ElevenLabs", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    on("GET", "orgs/:org/credentials", { data: [credential({ id: "cred_voices", name: "Voices", provider: "elevenlabs" })] });
+    on("GET", "orgs/:org/providers", page([...providers, { ...providers[0], id: "lab", name: "Lab", custom: true } as (typeof providers)[number]]));
+    const { user } = await renderApp(projectPath("limits?add=true"));
+
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Counts requests to/ }));
+    const offered = await screen.findByRole("group", { name: "Providers" });
+    expect(within(offered).getByRole("option", { name: /ElevenLabs/ })).toBeInTheDocument();
+    expect(within(offered).getByRole("option", { name: /^Lab/ }), "a custom provider without models").toBeInTheDocument();
+    expect(within(offered).getByRole("option", { name: /Anthropic/ }), "and the catalogue's providers").toBeInTheDocument();
   });
 
   it("shows the API's message when adding is refused", async () => {
@@ -414,7 +450,7 @@ describe("LimitsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save limit" }));
     expect(await notifications().findByText("Limit saved")).toBeInTheDocument();
     expect(requests("PATCH", ONE_LIMIT).map((r) => [r.params.limit, r.headers.get("if-match"), r.body])).toEqual([
-      ["lim_month", '"1"', { amount: "75", alert_thresholds: [80], hard: true }],
+      ["lim_month", '"1"', { amount: "75", alert_thresholds: [80], models: [], providers: [], hard: true }],
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit limit" })).not.toBeInTheDocument());
 
@@ -695,5 +731,144 @@ describe("LimitsPage", () => {
     await user.click(screen.getByRole("combobox", { name: "Sort" }));
     await user.click(await screen.findByRole("option", { name: "Most used" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ sort: "used" }));
+  });
+
+  const scoped = () => [
+    limit({ id: "lim_anthropic", amount: "200", providers: ["anthropic"], description: "monthly spend budget of 200 USD" }),
+    limit({
+      id: "lim_mixed",
+      kind: "token_budget",
+      amount: "1000",
+      used: "10",
+      providers: ["deepseek", "google", "openai"],
+      models: ["cm_sonnet"],
+      description: "monthly token budget of 1000 tokens",
+    }),
+    limit({ id: "lim_all", kind: "request_rate", period: "minute", amount: "60", used: "1", resets_at: null, alert_thresholds: [] }),
+  ];
+
+  const models = () => [
+    catalogueModel(),
+    catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-5", effective: { ...catalogueModel().effective, display_name: "GPT-5" } }),
+  ];
+  const cell = (text: RegExp) => {
+    const found = screen.getAllByRole("gridcell").find((c) => text.test(c.textContent ?? ""));
+    if (!found) throw new Error(`no row reads ${text}`);
+    return found;
+  };
+
+  it("shows what each limit counts as chips with marks, folding the rest into a count", async () => {
+    signedIn();
+    stubProject({ limits: scoped() });
+    await renderApp(projectPath("limits"));
+
+    await screen.findAllByText("Anthropic");
+    const anthropic = cell(/^Spend budgetHardAnthropic/);
+    expect(anthropic).toHaveTextContent("Per month");
+    const mixed = cell(/^Token budget/);
+    expect(mixed).toHaveTextContent(/^Token budgetHardDeepSeekGoogle AI Studio\+2Per monthDeepSeek\+3/);
+    expect(
+      within(mixed).getByLabelText("3 more: Google AI Studio, OpenAI, Claude Sonnet 4.5").parentElement?.parentElement,
+      "on a phone, one chip and the rest counted on the second line",
+    ).toHaveClass("sm:hidden");
+    expect(within(mixed).getByLabelText("2 more: OpenAI, Claude Sonnet 4.5")).toHaveAccessibleDescription("OpenAI and Claude Sonnet 4.5");
+    expect(cell(/^Request rate/)).toHaveTextContent("Per minute · All models");
+    expect(within(anthropic).getByText("Hard").closest("[aria-description]")).toHaveAttribute("aria-description", "Refuses requests once it is used up.");
+  });
+
+  it("narrows the list to the limits that count a provider, kept in the address, and says when none do", async () => {
+    signedIn();
+    stubProject({ limits: scoped(), models: models() });
+    const { user, router } = await renderApp(projectPath("limits"));
+
+    const picker = await screen.findByRole("button", { description: "Provider" });
+    expect(picker).toHaveTextContent("All providers");
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ provider: "anthropic" }));
+    const shown = () => screen.getAllByRole("gridcell").map((c) => c.textContent ?? "");
+    await waitFor(() => expect(shown()).toHaveLength(3));
+    expect(shown()[1]).toMatch(/^Spend budgetHardAnthropic/);
+    expect(shown()[2], "a limit on an Anthropic model counts Anthropic too").toMatch(/^Token budget/);
+    expect(requests("GET", LIMITS).map((r) => r.query.get("provider"))).toContain("anthropic");
+    await user.click(screen.getByRole("button", { description: "Provider" }));
+    await user.click(await screen.findByRole("option", { name: "All providers" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => expect(shown()).toHaveLength(4));
+  });
+
+  it("asks the gateway which limits count a provider, so a viewer without the catalogue sees model limits too", async () => {
+    signedIn();
+    stubProject({ limits: scoped(), models: models() });
+    on("GET", "orgs/:org/projects/:project/models", apiError(403, "forbidden", "You can't see this project's models."));
+    await renderApp(projectPath("limits?provider=anthropic"));
+
+    await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(3));
+    expect(screen.getAllByRole("gridcell")[2], "the gateway knows the model's provider").toHaveTextContent(/^Token budget/);
+  });
+
+  it("offers the providers the organization has keys for, so a viewer without the catalogue can pick one a limit names only by model", async () => {
+    signedIn({ projectRights: without("models.view") });
+    stubProject({ limits: scoped().filter((l) => l.id === "lim_mixed"), models: models() });
+    on("GET", "orgs/:org/credentials", { data: [credential({ id: "cred_claude", name: "Claude", provider: "anthropic" })] });
+    const { user, router } = await renderApp(projectPath("limits"));
+
+    await user.click(await screen.findByRole("button", { description: "Provider" }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ provider: "anthropic" }));
+    await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(2));
+    expect(screen.getAllByRole("gridcell")[1], "Claude Sonnet 4.5 is Anthropic's").toHaveTextContent(/^Token budget/);
+    expect(requests("GET", "orgs/:org/projects/:project/models")).toHaveLength(0);
+  });
+
+  it("says when no limit counts the provider in the address, and offers every provider again", async () => {
+    signedIn();
+    stubProject({ limits: scoped() });
+    const { user, router } = await renderApp(projectPath("limits?provider=mistral"));
+
+    expect(await screen.findByText("No limits count Mistral")).toBeInTheDocument();
+    expect(screen.getByRole("button", { description: "Provider" }), "the picker names the provider the list shows").toHaveTextContent("Mistral");
+    expect(screen.getByText("A limit counts a provider when it names the provider or one of its models.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show all providers" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(await screen.findAllByRole("gridcell")).toHaveLength(4);
+  });
+
+  it("changes what a limit counts from its edit dialog", async () => {
+    signedIn();
+    stubProject({ limits: scoped(), models: models() });
+    on("PATCH", ONE_LIMIT, ({ body }: { body: Record<string, unknown> }) => limit(body as never));
+    const { user } = await renderApp(projectPath("limits"));
+
+    await screen.findAllByText("Anthropic");
+    await user.click(cell(/^Spend budgetHardAnthropic/));
+    const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
+    expect(within(dialog).getByText("Counts requests to Anthropic.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
+    await user.keyboard("{Escape}");
+    expect(within(dialog).getByText("Counts requests to Anthropic and OpenAI.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Remove Anthropic" }));
+    expect(within(dialog).getByText("Counts requests to OpenAI.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save limit" }));
+    await waitFor(() =>
+      expect(requests("PATCH", ONE_LIMIT).map((r) => [r.params.limit, r.body])).toEqual([
+        ["lim_anthropic", { amount: "200", alert_thresholds: [80], models: [], providers: ["openai"], hard: true }],
+      ]),
+    );
+  });
+
+  it("reads a scope's model by its provider once several providers are named", async () => {
+    signedIn();
+    stubProject({ limits: [], models: models() });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await within(dialog).findByText("What's the limit?");
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
+    await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
+    await user.keyboard("{Escape}");
+    expect(within(dialog).getByText("Counts requests to OpenAI and Claude Sonnet 4.5 at Anthropic.")).toBeInTheDocument();
   });
 });

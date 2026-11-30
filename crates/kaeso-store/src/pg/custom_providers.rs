@@ -251,6 +251,17 @@ pub async fn delete(
     org_id: Uuid,
     provider: &str,
 ) -> Result<Option<Removed>, StoreError> {
+    // The provider and its models leave limit scopes: each project's limits lock comes first,
+    // in the order a limit change takes it, and in one order across projects.
+    let limited = sqlx::query_scalar!(
+        "SELECT DISTINCT project_id FROM limits WHERE org_id = $1 ORDER BY project_id",
+        org_id
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    for project in limited {
+        crate::pg::limits::lock_project(&mut *db, project).await?;
+    }
     let gone = sqlx::query!(
         "DELETE FROM custom_providers WHERE org_id = $1 AND provider = $2",
         org_id,
@@ -278,6 +289,7 @@ pub async fn delete(
     .fetch_all(&mut *db)
     .await?;
     let models = u64::try_from(projects.len()).unwrap_or(u64::MAX);
+    projects.extend(crate::pg::limits::forget_provider(&mut *db, org_id, provider).await?);
     projects.sort_unstable();
     projects.dedup();
     Ok(Some(Removed {

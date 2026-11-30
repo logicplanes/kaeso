@@ -331,8 +331,9 @@ describe("CreateKeyDialog", () => {
     await user.click(await screen.findByRole("option", { name: /GPT-5 mini/ }));
     await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
-    await user.click(within(dialog).getByRole("button", { name: "Model" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /GPT-5 mini/ }));
+    await user.keyboard("{Escape}");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5");
 
     for (let i = 0; i < 3; i++) await user.click(within(dialog).getByRole("button", { name: "Back" }));
@@ -344,7 +345,7 @@ describe("CreateKeyDialog", () => {
 
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Models" })).not.toHaveTextContent("GPT-5 mini"));
     expect(within(dialog).getByRole("button", { name: "Models" })).toHaveTextContent("Sonnet 4.5");
-    expect(within(dialog).getByRole("button", { name: "Model" })).toHaveTextContent("All models");
+    expect(within(dialog).getByRole("button", { name: /^Counts requests to/ })).toHaveTextContent("Every provider and model");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     await screen.findByRole("dialog", { name: "Key created" });

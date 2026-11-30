@@ -384,7 +384,15 @@ async fn reach(
     row: &ImageGenerationRow,
 ) -> Result<Reached, KppError> {
     if let Some(caller) = caller {
-        pipeline::admit_follow_up(state, caller, row.catalogue_model_id).await?;
+        pipeline::admit_follow_up(
+            state,
+            caller,
+            kaeso_core::limits::Target {
+                model: row.catalogue_model_id,
+                provider: &row.provider,
+            },
+        )
+        .await?;
     }
     let dialect: DialectId = row.dialect.parse().map_err(|_| unavailable())?;
     let provider = match kaeso_core::provider::provider(&row.provider) {

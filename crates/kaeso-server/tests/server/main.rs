@@ -39,6 +39,7 @@ mod key_pools;
 mod key_rotation;
 mod key_safeguards;
 mod keys;
+mod limit_scopes;
 mod limits;
 mod log_parts;
 mod logged_secrets;

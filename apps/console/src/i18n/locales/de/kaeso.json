@@ -139,7 +139,7 @@
   "kaeso.limits.added": "Limit hinzugefügt",
   "kaeso.limits.allModels": "Alle Modelle",
   "kaeso.limits.edit": "Limit bearbeiten",
-  "kaeso.limits.editHint": "{limit}; Art, Zeitraum und Modell lassen sich nur mit einem neuen Limit ändern.",
+  "kaeso.limits.editHint": "{limit}; Art und Zeitraum lassen sich nur mit einem neuen Limit ändern.",
   "kaeso.limits.editThe": "{limit} bearbeiten",
   "kaeso.limits.enterAmount": "Wert eingeben",
   "kaeso.limits.higherThanAbove": "Höher als {level, select, project {das Limit des Projekts} other {das Limit des Mitglieds}} ({limit}); eine untere Ebene darf nicht höher sein als die darüber",
@@ -583,5 +583,13 @@
   "kaeso.share.members": "Angemeldete Mitglieder dieser Organisation",
   "kaeso.share.anyone": "Alle mit dem Link",
   "kaeso.share.anyoneOff": "Diese Organisation erlaubt Links nur für ihre Mitglieder",
-  "kaeso.share.expires": "Läuft ab"
+  "kaeso.share.expires": "Läuft ab",
+  "kaeso.limitEditor.scope": "Zählt Anfragen an",
+  "kaeso.limitEditor.everyRequest": "Alle Anbieter und Modelle",
+  "kaeso.limitScope.every": "Zählt jede Anfrage.",
+  "kaeso.limitScope.modelAt": "{model} bei {provider}",
+  "kaeso.limitScope.more": "{count, plural, one {# weiteres} other {# weitere}}",
+  "kaeso.limitScope.counts": "Zählt Anfragen an {list}.",
+  "kaeso.limitScope.moreNamed": "{count} weitere: {names}",
+  "kaeso.limitScope.plus": "+{count}"
 }

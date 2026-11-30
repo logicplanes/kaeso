@@ -76,8 +76,16 @@ pub struct SharedLimit {
     #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or\n\
         `spend_budget`."]
     pub kind: String,
-    #[doc = "The one model it counts, as `provider/model`; `null` for every model."]
+    #[doc = "The one model of a limit that names exactly one model and no provider, as\n\
+        `provider/model`; else `null`."]
     pub model: Option<String>,
+    #[doc = "The models it counts, as `provider/model`."]
+    #[serde(default)]
+    pub models: Vec<String>,
+    #[doc = "The providers whose requests it counts, by id. With `models` empty too, it counts\n\
+        every request."]
+    #[serde(default)]
+    pub providers: Vec<String>,
     #[doc = "`minute`, `day`, `month` or `total`."]
     pub period: String,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in `currency`."]
@@ -508,7 +516,7 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
             Subject::Key(k) => keys.push(k),
             Subject::Project(_) => {}
         }
-        models.extend(l.model);
+        models.extend(l.scope.model_ids());
         found.push((l, view));
     }
     let mut member_names: HashMap<Uuid, String> = store::user_names(&state.pg, &users)
@@ -557,7 +565,14 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
             name,
             number,
             kind: view.kind.to_owned(),
-            model: l.model.and_then(|m| model_names.get(&m).cloned()),
+            model: view.model.and_then(|m| model_names.get(&m.uuid()).cloned()),
+            models: l
+                .scope
+                .models
+                .iter()
+                .filter_map(|m| model_names.get(&m.id).cloned())
+                .collect(),
+            providers: l.scope.providers.clone(),
             period: view.period.to_owned(),
             amount: view.amount,
             currency: view.currency,

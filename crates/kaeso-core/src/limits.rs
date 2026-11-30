@@ -166,12 +166,122 @@ impl Subject {
     }
 }
 
+/// A catalogue model a limit names, with the provider that serves it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ScopedModel {
+    pub id: Uuid,
+    pub provider: String,
+}
+
+/// What a limit counts: every request when empty, else only the requests served by one of its
+/// models or by one of its providers.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Scope {
+    pub models: Vec<ScopedModel>,
+    pub providers: Vec<String>,
+}
+
+/// The catalogue model and the provider that serve a request, as limits see it. Observed
+/// requests may have no catalogue model; a request that reached no provider has no target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Target<'a> {
+    pub model: Option<Uuid>,
+    pub provider: &'a str,
+}
+
+impl<'a> Target<'a> {
+    pub fn new(model: Uuid, provider: &'a str) -> Target<'a> {
+        Target {
+            model: Some(model),
+            provider,
+        }
+    }
+}
+
+pub const MAX_SCOPE: usize = 100;
+
+impl Scope {
+    pub fn new(mut models: Vec<ScopedModel>, mut providers: Vec<String>) -> Scope {
+        models.sort();
+        models.dedup_by(|a, b| a.id == b.id);
+        providers.sort();
+        providers.dedup();
+        Scope { models, providers }
+    }
+
+    pub fn is_every(&self) -> bool {
+        self.models.is_empty() && self.providers.is_empty()
+    }
+
+    pub fn entries(&self) -> usize {
+        self.models.len() + self.providers.len()
+    }
+
+    pub fn model_ids(&self) -> Vec<Uuid> {
+        self.models.iter().map(|m| m.id).collect()
+    }
+
+    pub fn names_provider(&self, provider: &str) -> bool {
+        !provider.is_empty() && self.providers.iter().any(|p| p == provider)
+    }
+
+    pub fn matches(&self, target: Target<'_>) -> bool {
+        self.is_every()
+            || target
+                .model
+                .is_some_and(|m| self.models.iter().any(|s| s.id == m))
+            || self.names_provider(target.provider)
+    }
+
+    /// Whether every request `other` counts is counted here too: a model is covered by itself
+    /// or by its provider.
+    pub fn covers(&self, other: &Scope) -> bool {
+        self.is_every()
+            || (!other.is_every()
+                && other.providers.iter().all(|p| self.names_provider(p))
+                && other.models.iter().all(|m| {
+                    self.models.iter().any(|s| s.id == m.id) || self.names_provider(&m.provider)
+                }))
+    }
+
+    pub fn fingerprint(&self) -> Option<String> {
+        if self.is_every() {
+            return None;
+        }
+        // FNV-1a per entry, summed: order-free without sorting, and stable across processes and
+        // releases, unlike the standard library's hasher.
+        fn fnv(tag: u8, bytes: &[u8]) -> u64 {
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in std::iter::once(&tag).chain(bytes) {
+                hash ^= u64::from(*b);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            hash
+        }
+        let hash = self
+            .models
+            .iter()
+            .map(|m| fnv(b'm', m.id.as_bytes()))
+            .chain(self.providers.iter().map(|p| fnv(b'p', p.as_bytes())))
+            .fold(0u64, u64::wrapping_add);
+        Some(format!("s{hash:016x}"))
+    }
+
+    /// Two scopes that count the same requests, whatever their order.
+    pub fn same(&self, other: &Scope) -> bool {
+        let ids = |s: &Scope| s.models.iter().map(|m| m.id).collect::<Vec<_>>();
+        ids(self) == ids(other) && self.providers == other.providers
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limit {
     pub id: Uuid,
     pub subject: Subject,
     pub kind: Kind,
-    pub model: Option<Uuid>,
+    // Required, so a shared cache entry an earlier release wrote, with a single `model`, never
+    // reads as a limit for every request: it fails to parse and is loaded from PostgreSQL.
+    pub scope: Scope,
     pub period: Period,
     pub amount: Decimal,
     #[serde(default)]
@@ -181,7 +291,16 @@ pub struct Limit {
 }
 
 impl Limit {
+    // Carries the scope, so a changed scope counts afresh and old rebuilds can't write into it.
     pub fn counter(&self, now: OffsetDateTime) -> String {
+        match self.scope.fingerprint() {
+            Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
+            None => self.holds(now),
+        }
+    }
+
+    // Not scoped, so work admitted before a scope changed stays held and is released where held.
+    pub fn holds(&self, now: OffsetDateTime) -> String {
         format!("lim:{}:{}", self.id, self.period.instance(now))
     }
 
@@ -282,10 +401,16 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
         }
         _ => {}
     }
-    if l.kind == Kind::ToolCallRate && l.model.is_some() {
+    if l.kind == Kind::ToolCallRate && !l.scope.is_every() {
         return Err(invalid(
-            "model",
-            "A tool call rate counts every tool; leave `model` out.",
+            scope_field(&l.scope),
+            "A tool call rate counts every tool; name no models or providers.",
+        ));
+    }
+    if l.scope.entries() > MAX_SCOPE {
+        return Err(invalid(
+            scope_field(&l.scope),
+            "A limit names at most 100 models and providers.",
         ));
     }
     if l.kind.is_rate() && !l.thresholds.is_empty() {
@@ -306,24 +431,32 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
     Ok(())
 }
 
+fn scope_field(s: &Scope) -> &'static str {
+    if s.models.is_empty() {
+        "providers"
+    } else {
+        "models"
+    }
+}
+
 pub fn amount<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Decimal>, D::Error> {
     crate::decimal::deserialize_with(d, crate::decimal::parse_non_negative)
 }
 
-pub fn applicable(
-    limits: &[Limit],
+pub fn applicable<'l>(
+    limits: &'l [Limit],
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
-    model: Uuid,
-) -> Vec<&Limit> {
+    target: Target<'_>,
+) -> Vec<&'l Limit> {
     limits
         .iter()
         .filter(|l| {
             let subject = l.subject == Subject::Project(project)
                 || Some(l.subject) == member
                 || key.is_some_and(|k| l.subject == Subject::Key(k));
-            subject && l.kind != Kind::ToolCallRate && l.model.is_none_or(|m| m == model)
+            subject && l.kind != Kind::ToolCallRate && l.scope.matches(target)
         })
         .collect()
 }
@@ -347,15 +480,15 @@ pub fn applicable_to_tools(
 }
 
 // A request that reaches a provider outside the model pipeline counts against the request rates
-// of its project, its member and its key: those for every model, and those for its model when it
-// names one.
-pub fn applicable_to_follow_ups(
-    limits: &[Limit],
+// of its project, its member and its key: those for every request, and those whose scope names
+// its model or provider when it has them.
+pub fn applicable_to_follow_ups<'l>(
+    limits: &'l [Limit],
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
-    model: Option<Uuid>,
-) -> Vec<&Limit> {
+    target: Option<Target<'_>>,
+) -> Vec<&'l Limit> {
     limits
         .iter()
         .filter(|l| {
@@ -363,7 +496,7 @@ pub fn applicable_to_follow_ups(
                 && (l.subject == Subject::Project(project)
                     || Some(l.subject) == member
                     || key.is_some_and(|k| l.subject == Subject::Key(k)))
-                && l.model.is_none_or(|m| Some(m) == model)
+                && target.map_or(l.scope.is_every(), |t| l.scope.matches(t))
         })
         .collect()
 }
@@ -762,7 +895,7 @@ fn priced_by_length(prices: Option<&[crate::catalogue::UnitPrice]>) -> bool {
 pub fn exceeds(child: &Limit, parent: &Limit, rates: &RateBook) -> bool {
     child.kind == parent.kind
         && child.period == parent.period
-        && (parent.model.is_none() || parent.model == child.model)
+        && parent.scope.covers(&child.scope)
         && match (child.amount_usd(rates), parent.amount_usd(rates)) {
             (Some(c), Some(p)) => c > p,
             _ => child.currency() == parent.currency() && child.amount > parent.amount,
@@ -794,7 +927,7 @@ mod tests {
             id: Uuid::now_v7(),
             subject,
             kind,
-            model: None,
+            scope: Scope::default(),
             period,
             amount,
             currency: (kind == Kind::SpendBudget).then(|| "USD".to_owned()),
@@ -805,6 +938,223 @@ mod tests {
 
     fn validate_usd(l: &Limit) -> Result<(), LimitError> {
         validate(l, &RateBook::default())
+    }
+
+    fn models(list: &[(Uuid, &str)]) -> Scope {
+        Scope::new(
+            list.iter()
+                .map(|(id, provider)| ScopedModel {
+                    id: *id,
+                    provider: (*provider).to_owned(),
+                })
+                .collect(),
+            Vec::new(),
+        )
+    }
+
+    fn providers(list: &[&str]) -> Scope {
+        Scope::new(Vec::new(), list.iter().map(|p| (*p).to_owned()).collect())
+    }
+
+    fn mixed(models_of: &[(Uuid, &str)], providers_of: &[&str]) -> Scope {
+        let m = models(models_of);
+        Scope::new(m.models, providers(providers_of).providers)
+    }
+
+    #[test]
+    fn a_scope_counts_a_request_its_model_or_its_provider_matches() {
+        let (opus, sonnet, flash) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+        let every = Scope::default();
+        assert!(every.matches(Target::new(opus, "anthropic")));
+        assert!(every.matches(Target {
+            model: None,
+            provider: ""
+        }));
+
+        let two_models = models(&[(opus, "anthropic"), (sonnet, "anthropic")]);
+        assert!(two_models.matches(Target::new(sonnet, "anthropic")));
+        assert!(
+            !two_models.matches(Target::new(Uuid::from_u128(9), "anthropic")),
+            "another model of the same provider"
+        );
+
+        let anthropic_and_flash = mixed(&[(flash, "deepseek")], &["anthropic"]);
+        assert!(anthropic_and_flash.matches(Target::new(Uuid::from_u128(9), "anthropic")));
+        assert!(anthropic_and_flash.matches(Target::new(flash, "deepseek")));
+        assert!(!anthropic_and_flash.matches(Target::new(Uuid::from_u128(8), "deepseek")));
+        assert!(
+            anthropic_and_flash.matches(Target {
+                model: None,
+                provider: "anthropic"
+            }),
+            "an observed request without a catalogue model counts by its provider"
+        );
+        assert!(!providers(&["anthropic"]).matches(Target {
+            model: None,
+            provider: ""
+        }));
+        assert_eq!(anthropic_and_flash.entries(), 2);
+        assert!(!anthropic_and_flash.is_every());
+    }
+
+    #[test]
+    fn scopes_are_sets() {
+        let a = Uuid::from_u128(1);
+        let scope = mixed(
+            &[(a, "openai"), (a, "openai")],
+            &["openai", "anthropic", "openai"],
+        );
+        assert_eq!(scope.models.len(), 1);
+        assert_eq!(scope.providers, ["anthropic", "openai"]);
+        assert!(scope.same(&mixed(&[(a, "openai")], &["openai", "anthropic"])));
+        assert!(!scope.same(&mixed(&[(a, "openai")], &["openai"])));
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(5),
+        );
+        l.scope = providers(&[]);
+        assert!(l.scope.is_every());
+        let many: Vec<String> = (0..=MAX_SCOPE).map(|i| format!("p{i}")).collect();
+        l.scope = Scope::new(Vec::new(), many);
+        let refused = validate_usd(&l).unwrap_err();
+        assert_eq!(
+            (refused.field, refused.message.as_str()),
+            (
+                "providers",
+                "A limit names at most 100 models and providers."
+            )
+        );
+    }
+
+    #[test]
+    fn a_scoped_limit_counts_on_counters_of_its_scope() {
+        let (opus, flash) = (Uuid::from_u128(1), Uuid::from_u128(3));
+        let now = datetime!(2026-11-30 9:00 UTC);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(5),
+        );
+        assert_eq!(l.counter(now), format!("lim:{}:m2026-11", l.id));
+        l.scope = mixed(
+            &[(flash, "deepseek"), (opus, "anthropic")],
+            &["openai", "anthropic"],
+        );
+        let scoped = l.counter(now);
+        let same = mixed(
+            &[(opus, "anthropic"), (flash, "deepseek")],
+            &["anthropic", "openai"],
+        );
+        assert_eq!(
+            same.fingerprint(),
+            l.scope.fingerprint(),
+            "order doesn't matter"
+        );
+        assert_eq!(
+            l.scope.fingerprint().as_deref(),
+            Some("s7e08acdd0ed66bda"),
+            "the same in every release"
+        );
+        assert!(scoped.starts_with(&format!("lim:{}:s", l.id)) && scoped.ends_with(":m2026-11"));
+        assert_eq!(
+            l.holds(now),
+            format!("lim:{}:m2026-11", l.id),
+            "holds stay with the limit"
+        );
+        l.scope = mixed(&[(opus, "anthropic")], &["openai", "anthropic"]);
+        assert_ne!(
+            l.counter(now),
+            scoped,
+            "a model leaving starts fresh counters"
+        );
+        assert_ne!(
+            providers(&["ab"]).fingerprint(),
+            providers(&["a", "b"]).fingerprint()
+        );
+        assert_eq!(Scope::default().fingerprint(), None);
+    }
+
+    #[test]
+    fn a_parent_covers_a_child_whose_every_model_and_provider_it_counts() {
+        let (opus, flash) = (Uuid::from_u128(1), Uuid::from_u128(3));
+        let anthropic = providers(&["anthropic"]);
+        assert!(anthropic.covers(&models(&[(opus, "anthropic")])));
+        assert!(!anthropic.covers(&models(&[(flash, "deepseek")])));
+        assert!(!anthropic.covers(&Scope::default()), "every request");
+        assert!(Scope::default().covers(&anthropic));
+        assert!(mixed(&[(flash, "deepseek")], &["anthropic"]).covers(&mixed(
+            &[(flash, "deepseek"), (opus, "anthropic")],
+            &["anthropic"]
+        )));
+        assert!(!anthropic.covers(&providers(&["anthropic", "openai"])));
+
+        let p = Subject::Project(Uuid::nil());
+        let k = Subject::Key(Uuid::nil());
+        let mut parent = limit(p, Kind::SpendBudget, Period::Month, dec!(200));
+        parent.scope = anthropic.clone();
+        let mut child = limit(k, Kind::SpendBudget, Period::Month, dec!(300));
+        child.scope = models(&[(opus, "anthropic")]);
+        assert!(
+            exceeds(&child, &parent, &RateBook::default()),
+            "$300 on Claude Opus is more than $200 on all of Anthropic"
+        );
+        child.scope = mixed(&[(opus, "anthropic"), (flash, "deepseek")], &[]);
+        assert!(
+            !exceeds(&child, &parent, &RateBook::default()),
+            "DeepSeek's model is outside Anthropic's budget"
+        );
+    }
+
+    #[test]
+    fn provider_limits_apply_only_to_requests_their_providers_serve() {
+        let project = Uuid::from_u128(1);
+        let (opus, gpt) = (Uuid::from_u128(2), Uuid::from_u128(3));
+        let mut anthropic = limit(
+            Subject::Project(project),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(200),
+        );
+        anthropic.scope = providers(&["anthropic"]);
+        let every = limit(
+            Subject::Project(project),
+            Kind::TokenRate,
+            Period::Minute,
+            dec!(1000),
+        );
+        let mut requests = limit(
+            Subject::Project(project),
+            Kind::RequestRate,
+            Period::Minute,
+            dec!(10),
+        );
+        requests.scope = providers(&["openai"]);
+        let all = [anthropic.clone(), every.clone(), requests.clone()];
+        assert_eq!(
+            applicable(&all, project, None, None, Target::new(opus, "anthropic")),
+            [&anthropic, &every]
+        );
+        assert_eq!(
+            applicable(&all, project, None, None, Target::new(gpt, "openai")),
+            [&every, &requests]
+        );
+        assert_eq!(
+            applicable_to_follow_ups(
+                &all,
+                project,
+                None,
+                None,
+                Some(Target {
+                    model: None,
+                    provider: "openai"
+                })
+            ),
+            [&requests]
+        );
+        assert!(applicable_to_follow_ups(&all, project, None, None, None).is_empty());
     }
 
     fn euros() -> RateBook {
@@ -1697,9 +2047,9 @@ mod tests {
             Uuid::now_v7(),
         );
         let mut scoped = limit(Subject::Key(key), Kind::TokenBudget, Period::Day, dec!(100));
-        scoped.model = Some(model);
+        scoped.scope = models(&[(model, "openai")]);
         let mut elsewhere = limit(Subject::Key(key), Kind::TokenBudget, Period::Day, dec!(100));
-        elsewhere.model = Some(other_model);
+        elsewhere.scope = models(&[(other_model, "openai")]);
         let all = vec![
             limit(
                 Subject::Project(project),
@@ -1728,10 +2078,11 @@ mod tests {
                 dec!(1),
             ),
         ];
-        let got = applicable(&all, project, Some(Subject::User(user)), Some(key), model);
+        let at = Target::new(model, "openai");
+        let got = applicable(&all, project, Some(Subject::User(user)), Some(key), at);
         assert_eq!(got.len(), 3);
         assert!(got.contains(&&scoped));
-        let got = applicable(&all, project, Some(Subject::User(user)), None, model);
+        let got = applicable(&all, project, Some(Subject::User(user)), None, at);
         assert_eq!(got.len(), 2);
         assert!(got.iter().all(|l| !matches!(l.subject, Subject::Key(_))));
     }
@@ -1757,13 +2108,13 @@ mod tests {
             "other periods are independent"
         );
         let mut scoped = child.clone();
-        scoped.model = Some(Uuid::now_v7());
+        scoped.scope = models(&[(Uuid::now_v7(), "openai")]);
         assert!(
             exceeds(&scoped, &parent, &RateBook::default()),
             "an all-models parent covers model limits"
         );
         let mut scoped_parent = parent.clone();
-        scoped_parent.model = Some(Uuid::now_v7());
+        scoped_parent.scope = models(&[(Uuid::now_v7(), "openai")]);
         assert!(
             !exceeds(&child, &scoped_parent, &RateBook::default()),
             "a model parent does not cover other models"
@@ -1885,7 +2236,7 @@ mod tests {
         let all = [tools.clone(), requests.clone()];
         let model = Uuid::from_u128(3);
         assert_eq!(
-            applicable(&all, project, None, Some(key), model),
+            applicable(&all, project, None, Some(key), Target::new(model, "openai")),
             [&requests]
         );
         assert_eq!(
@@ -1893,9 +2244,11 @@ mod tests {
             [&tools]
         );
         assert!(applicable_to_tools(&all, project, None, None).is_empty());
-        tools.model = Some(model);
-        assert_eq!(validate_usd(&tools).map_err(|e| e.field), Err("model"));
-        tools.model = None;
+        tools.scope = models(&[(model, "openai")]);
+        assert_eq!(validate_usd(&tools).map_err(|e| e.field), Err("models"));
+        tools.scope = providers(&["openai"]);
+        assert_eq!(validate_usd(&tools).map_err(|e| e.field), Err("providers"));
+        tools.scope = Scope::default();
         tools.amount = dec!(1.5);
         assert_eq!(validate_usd(&tools).map_err(|e| e.field), Err("amount"));
     }
@@ -1912,9 +2265,9 @@ mod tests {
             dec!(30),
         );
         let mut own = every.clone();
-        own.model = Some(model);
+        own.scope = models(&[(model, "openai")]);
         let mut other = every.clone();
-        other.model = Some(Uuid::from_u128(4));
+        other.scope = models(&[(Uuid::from_u128(4), "openai")]);
         let tokens = limit(
             Subject::Project(project),
             Kind::TokenRate,
@@ -1929,13 +2282,28 @@ mod tests {
         );
         let all = [every.clone(), own.clone(), other, tokens, tools];
         assert_eq!(
-            applicable_to_follow_ups(&all, project, None, Some(key), Some(model)),
+            applicable_to_follow_ups(
+                &all,
+                project,
+                None,
+                Some(key),
+                Some(Target::new(model, "openai"))
+            ),
             [&every, &own]
         );
         assert_eq!(
             applicable_to_follow_ups(&all, project, None, Some(key), None),
             [&every]
         );
-        assert!(applicable_to_follow_ups(&all, project, None, None, Some(model)).is_empty());
+        assert!(
+            applicable_to_follow_ups(
+                &all,
+                project,
+                None,
+                None,
+                Some(Target::new(model, "openai"))
+            )
+            .is_empty()
+        );
     }
 }

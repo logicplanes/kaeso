@@ -150,6 +150,9 @@ pub fn limits_header(left: &[super::hooks::Left], with_spend: bool) -> Option<He
             if l.model {
                 item.push_str(";model");
             }
+            if l.provider {
+                item.push_str(";provider");
+            }
             if l.spend {
                 item.push_str(&format!(
                     ";limit={};remaining={}",
