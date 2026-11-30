@@ -456,7 +456,7 @@ impl ProjectUse {
             heading: false,
             share: self
                 .size()
-                .filter(|_| largest > 0.0)
+                .filter(|s| *s > 0.0 && largest > 0.0)
                 .map(|s| ((s / largest * 100.0).round() as u32).clamp(1, 100)),
         }
     }

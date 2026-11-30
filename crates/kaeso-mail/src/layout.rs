@@ -312,7 +312,6 @@ pub(crate) struct Link {
 pub(crate) struct Detail {
     pub label: &'static str,
     pub value: String,
-    /// The value's parts, drawn one pill each; the text part keeps the value.
     pub chips: Vec<String>,
 }
 
@@ -329,7 +328,6 @@ pub(crate) struct Stat {
     pub value: String,
 }
 
-/// How much of a limit is used, drawn as a bar; its details say the same in words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Meter {
     pub label: &'static str,
@@ -342,7 +340,6 @@ pub(crate) struct Row {
     pub cells: Vec<String>,
     pub text: String,
     pub heading: bool,
-    /// The row's part of the largest row, in percent, drawn as a bar under it.
     pub share: Option<u32>,
 }
 
@@ -880,14 +877,14 @@ fn items(list: &List) -> Markup {
     };
     html! {
         (frame(html! {
-            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" lang=[list.lang.map(Locale::tag)] {
+            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
                 @if let Some(label) = list.label {
                     tr { td.(class::PANEL).(class::TERTIARY) bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "padding-left:20px;padding-right:20px;border-radius:11px 11px 0 0;" } {
                         h2 style=(style::LIST_HEAD) { (label) }
                     } }
                 }
                 @for item in &list.items {
-                    tr { td.(class::SECONDARY) style={ (style::LIST_ITEM) (top()) } { (item) } }
+                    tr { td.(class::SECONDARY) lang=[list.lang.map(Locale::tag)] style={ (style::LIST_ITEM) (top()) } { (item) } }
                 }
                 @for group in &list.groups {
                     tr { td.(class::TERTIARY) style={ (style::LIST_GROUP) (top()) } { (group.title) } }

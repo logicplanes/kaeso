@@ -319,7 +319,7 @@ macro_rules! tiles {
     };
 }
 
-/// Outlook's Word engine reads no media query, so it gets the wide layout outright.
+// Outlook's Word engine reads no media query, so it gets the wide layout outright.
 pub(crate) const OUTLOOK_HEAD: &str = concat!(
     "<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>",
     "<style>table,td,div,p,a,h1,h2{font-family:'Segoe UI',Arial,sans-serif!important}",

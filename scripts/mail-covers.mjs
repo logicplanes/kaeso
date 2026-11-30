@@ -14,7 +14,6 @@ export const COVERS = [
   { name: "apps", art: { version: 1, seed: 7212, style: "glow", palette: 4 } },
 ];
 
-// An email without a cover opens with a band, a strip of the same light, one per kind of notice.
 export const BANDS = [
   { name: "request", art: { version: 1, seed: 4410, style: "glow", palette: 10 } },
   { name: "security", art: { version: 1, seed: 1893, style: "glow", palette: 9 } },
@@ -24,7 +23,6 @@ export const BANDS = [
 ];
 const BAND = { height: 144, left: 60, width: 132 };
 
-// The wordmark stands where a release's glow sets its name: white, in the middle.
 const MARK = { width: 232 };
 
 function wordmark(place, bandTop = 0) {

@@ -3755,6 +3755,80 @@ mod tests {
     }
 
     #[test]
+    fn a_project_without_spend_draws_no_bar() {
+        use crate::notices::*;
+        let links = Links {
+            settings: "https://kaeso.example.com/settings".to_owned(),
+            unsubscribe: None,
+        };
+        let project = |name: &str, cost: &str| ProjectUse {
+            organization: "Acme".to_owned(),
+            name: name.to_owned(),
+            requests: None,
+            cost: Some(Amount::new(cost, "USD")),
+        };
+        let email = notice(
+            Locale::En,
+            TO,
+            None,
+            &Fact::CostReport {
+                month: date!(2026 - 10 - 01),
+                total: &Amount::new("300.00", "USD"),
+                projects: vec![project("Checkout", "300.00"), project("Support", "0.00")],
+            },
+            Because::Right("costs.org.view"),
+            URL,
+            &links,
+        );
+        let shares: Vec<_> = email
+            .content
+            .table
+            .unwrap()
+            .rows
+            .iter()
+            .filter(|r| !r.heading)
+            .map(|r| r.share)
+            .collect();
+        assert_eq!(shares, [Some(100), None]);
+    }
+
+    #[test]
+    fn only_the_release_notes_lines_are_marked_english() {
+        for lang in [Locale::De, Locale::ZhCn] {
+            let emails = all_in(lang);
+            let email = emails
+                .iter()
+                .find(|e| e.kind == EmailKind::InstanceUpdates && !e.content.list.items.is_empty())
+                .unwrap();
+            let html = email.render(&instance()).html;
+            assert_eq!(
+                html.matches("lang=\"en\"").count(),
+                email.content.list.items.len()
+            );
+            assert!(!html.contains("<table lang=\"en\""));
+            assert!(!html.contains("border=\"0\" lang=\"en\""));
+        }
+    }
+
+    #[test]
+    fn outlook_gets_a_shape_for_each_button() {
+        for email in all_in(Locale::En) {
+            let html = email.render(&instance()).html;
+            let buttons = [
+                email.content.action.as_ref().map(|a| a.url.as_str()),
+                email.content.link.as_ref().map(|l| l.url.as_str()),
+            ];
+            for url in buttons.into_iter().flatten() {
+                assert!(html.contains(&format!("<v:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{url}\"")), "{url}");
+            }
+            assert_eq!(
+                html.matches("<v:roundrect").count(),
+                buttons.iter().flatten().count()
+            );
+        }
+    }
+
+    #[test]
     fn the_outlook_button_fits_each_language() {
         for lang in Locale::ALL {
             for email in all_in(lang) {
