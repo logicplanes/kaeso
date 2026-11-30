@@ -55,6 +55,7 @@ async fn provider_columns_accept_exactly_the_provider_id_rule() {
             "catalogue_models",
             "custom_providers",
             "image_generations",
+            "limit_scopes",
             "provider_credentials",
             "usage_daily",
             "videos"

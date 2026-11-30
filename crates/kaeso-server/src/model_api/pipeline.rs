@@ -722,9 +722,9 @@ pub(super) fn limited(refusal: super::hooks::Refusal) -> KppError {
 pub(super) async fn admit_follow_up(
     state: &AppState,
     caller: &Caller,
-    model: Option<uuid::Uuid>,
+    target: kaeso_core::limits::Target<'_>,
 ) -> Result<(), KppError> {
-    crate::services::limits::admit_follow_up(state, caller, model, state.clock.now())
+    crate::services::limits::admit_follow_up(state, caller, Some(target), state.clock.now())
         .await
         .map_err(limited)
 }
@@ -2588,6 +2588,7 @@ async fn attempt(
         request_id: rec.outcome().request_id,
         caller: caller.clone(),
         catalogue_model_id: entry.id,
+        provider: super::hooks::Serving::of(&eff.provider),
         kind,
         at: rec.outcome().started_at,
         timeout: timeouts.request,

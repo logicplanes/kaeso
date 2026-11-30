@@ -16257,6 +16257,24 @@
             "schema": {
               "$ref": "#/components/schemas/ApiKeyId"
             }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only limits that name this provider or one of its models.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only limits that name this catalogue model.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            }
           }
         ],
         "responses": {
@@ -16584,7 +16602,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Changes a limit's amount, hardness or alert thresholds.",
+        "summary": "Changes a limit's amount, hardness, alert thresholds or scope.",
         "description": "With `If-Match`, only while the limit is still at that revision; a\nnewer one answers 412.\n\n**Right:** `limits.manage` on the project in the path.",
         "operationId": "patchOrgsOrgProjectsProjectLimitsLimit",
         "parameters": [
@@ -34668,17 +34686,37 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/CatalogueModelId",
-                "description": "One catalogue model; every model when absent."
+                "description": "One catalogue model, as `models` with one; send `model` or `models`, not both."
               },
               {
                 "type": "null"
               }
             ]
           },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "Catalogue models whose requests it counts."
+          },
           "period": {
             "type": "string",
             "description": "`minute` for rates; `day`, `month` or `total` for budgets.",
             "example": "day"
+          },
+          "providers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Providers whose requests it counts, by id; without `model`, `models` and\n`providers` it counts every request."
           }
         },
         "additionalProperties": false
@@ -35046,17 +35084,40 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/CatalogueModelId",
-                "description": "One catalogue model; every model when absent."
+                "description": "One catalogue model, as `models` with one; send `model` or `models`, not both."
               },
               {
                 "type": "null"
               }
             ]
           },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "Catalogue models whose requests it counts."
+          },
           "period": {
             "type": "string",
             "description": "`minute` for rates; `day`, `month` or `total` for budgets.",
             "example": "month"
+          },
+          "providers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Providers whose requests it counts, by id. Without `model`, `models` and\n`providers` it counts every request; at most 100 models and providers together.",
+            "example": [
+              "anthropic"
+            ]
           },
           "service_account": {
             "oneOf": [
@@ -35123,6 +35184,37 @@
               "null"
             ],
             "description": "Hard or soft (budgets)."
+          },
+          "model": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueModelId",
+                "description": "One catalogue model in place of the scope's models, as `models` with one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "New catalogue models of the scope; `[]` names none."
+          },
+          "providers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "New providers of the scope; `[]` names none. A budget whose scope changes counts\nagain what its new scope used in the current period."
           }
         },
         "additionalProperties": false
@@ -35135,6 +35227,8 @@
           "level",
           "subject",
           "kind",
+          "models",
+          "providers",
           "period",
           "amount",
           "hard",
@@ -35186,7 +35280,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `token_budget` or `spend_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
           },
           "level": {
             "type": "string",
@@ -35196,12 +35290,19 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/CatalogueModelId",
-                "description": "One catalogue model, or `null` for every model."
+                "description": "The one catalogue model of a limit whose scope names exactly one model and no\nprovider; else `null`. `models` and `providers` hold the whole scope."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "The catalogue models whose requests it counts."
           },
           "observed": {
             "type": [
@@ -35213,6 +35314,16 @@
           "period": {
             "type": "string",
             "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The providers whose requests it counts, by id: built-in providers and the\norganization's custom providers. A request counts when its model is in `models` or the\nprovider that serves it is in `providers`; with both empty, every request counts.",
+            "example": [
+              "anthropic"
+            ]
           },
           "resets_at": {
             "type": [
@@ -37005,6 +37116,8 @@
                 "level",
                 "subject",
                 "kind",
+                "models",
+                "providers",
                 "period",
                 "amount",
                 "hard",
@@ -37056,7 +37169,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`request_rate`, `token_rate`, `token_budget` or `spend_budget`."
+                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
                 },
                 "level": {
                   "type": "string",
@@ -37066,12 +37179,19 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/CatalogueModelId",
-                      "description": "One catalogue model, or `null` for every model."
+                      "description": "The one catalogue model of a limit whose scope names exactly one model and no\nprovider; else `null`. `models` and `providers` hold the whole scope."
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogueModelId"
+                  },
+                  "description": "The catalogue models whose requests it counts."
                 },
                 "observed": {
                   "type": [
@@ -37083,6 +37203,16 @@
                 "period": {
                   "type": "string",
                   "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+                },
+                "providers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The providers whose requests it counts, by id: built-in providers and the\norganization's custom providers. A request counts when its model is in `models` or the\nprovider that serves it is in `providers`; with both empty, every request counts.",
+                  "example": [
+                    "anthropic"
+                  ]
                 },
                 "resets_at": {
                   "type": [
@@ -48231,7 +48361,14 @@
               "string",
               "null"
             ],
-            "description": "The one model it counts, as `provider/model`; `null` for every model."
+            "description": "The one model of a limit that names exactly one model and no provider, as\n`provider/model`; else `null`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models it counts, as `provider/model`."
           },
           "name": {
             "type": [
@@ -48252,6 +48389,13 @@
           "period": {
             "type": "string",
             "description": "`minute`, `day`, `month` or `total`."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The providers whose requests it counts, by id. With `models` empty too, it counts\nevery request."
           },
           "resets_at": {
             "type": [

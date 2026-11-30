@@ -1,6 +1,6 @@
-use kaeso_core::limits::{Kind, Limit, Period, Subject};
+use kaeso_core::limits::{Kind, Limit, Period, Scope, ScopedModel, Subject};
 use rust_decimal::Decimal;
-use sqlx::PgExecutor;
+use sqlx::{PgConnection, PgExecutor};
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
@@ -16,7 +16,11 @@ pub struct LimitRow {
     pub service_account_id: Option<Uuid>,
     pub api_key_id: Option<Uuid>,
     pub kind: String,
-    pub catalogue_model_id: Option<Uuid>,
+    pub scoped: bool,
+    /// The catalogue models its scope names, and beside each the provider that serves it.
+    pub models: Vec<Uuid>,
+    pub model_providers: Vec<String>,
+    pub providers: Vec<String>,
     pub period: String,
     pub amount: Decimal,
     pub currency: Option<String>,
@@ -42,11 +46,28 @@ impl LimitRow {
             ("key", None, None, Some(k)) => Subject::Key(k),
             _ => return Err(corrupt("subject")),
         };
+        if self.models.len() != self.model_providers.len() {
+            return Err(corrupt("scope"));
+        }
+        let scope = Scope::new(
+            self.models
+                .iter()
+                .zip(&self.model_providers)
+                .map(|(id, provider)| ScopedModel {
+                    id: *id,
+                    provider: provider.clone(),
+                })
+                .collect(),
+            self.providers.clone(),
+        );
+        if scope.is_every() == self.scoped {
+            return Err(corrupt("scope"));
+        }
         Ok(Limit {
             id: self.id,
             subject,
             kind: Kind::parse(&self.kind).ok_or_else(|| corrupt("kind"))?,
-            model: self.catalogue_model_id,
+            scope,
             period: Period::parse(&self.period).ok_or_else(|| corrupt("period"))?,
             amount: self.amount,
             currency: self.currency.clone(),
@@ -70,7 +91,7 @@ fn subject_columns(s: Subject) -> (&'static str, Option<Uuid>, Option<Uuid>, Opt
 }
 
 pub async fn insert(
-    db: impl PgExecutor<'_>,
+    db: &mut PgConnection,
     org_id: Uuid,
     project_id: Uuid,
     l: &Limit,
@@ -79,7 +100,7 @@ pub async fn insert(
     let thresholds: Vec<i16> = l.thresholds.iter().map(|t| i16::from(*t)).collect();
     let r = sqlx::query!(
         "INSERT INTO limits (id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, \
-         catalogue_model_id, period, amount, currency, hard, alert_thresholds) \
+         scoped, period, amount, currency, hard, alert_thresholds) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT DO NOTHING",
         l.id,
         org_id,
@@ -89,38 +110,95 @@ pub async fn insert(
         account,
         key,
         l.kind.as_str(),
-        l.model,
+        !l.scope.is_every(),
         l.period.as_str(),
         l.amount,
         l.currency.as_deref(),
         l.hard,
         &thresholds
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?;
-    Ok(r.rows_affected() == 1)
+    if r.rows_affected() != 1 {
+        return Ok(false);
+    }
+    add_scope(db, l).await?;
+    Ok(true)
+}
+
+async fn add_scope(db: &mut PgConnection, l: &Limit) -> Result<(), StoreError> {
+    sqlx::query!(
+        "INSERT INTO limit_scopes (limit_id, catalogue_model_id, provider) \
+         SELECT $1::uuid, m, NULL::text FROM unnest($2::uuid[]) AS m \
+         UNION ALL SELECT $1::uuid, NULL::uuid, p FROM unnest($3::text[]) AS p \
+         ON CONFLICT DO NOTHING",
+        l.id,
+        &l.scope.model_ids(),
+        &l.scope.providers
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(())
 }
 
 pub async fn update(
-    db: impl PgExecutor<'_>,
+    db: &mut PgConnection,
     project_id: Uuid,
     l: &Limit,
 ) -> Result<bool, StoreError> {
     let thresholds: Vec<i16> = l.thresholds.iter().map(|t| i16::from(*t)).collect();
-    Ok(sqlx::query!(
-        "UPDATE limits SET amount = $3, currency = $6, hard = $4, alert_thresholds = $5, revision = revision + 1, \
-         updated_at = now() WHERE project_id = $1 AND id = $2",
+    let changed = sqlx::query!(
+        "UPDATE limits SET amount = $3, currency = $6, hard = $4, alert_thresholds = $5, scoped = $7, \
+         revision = revision + 1, updated_at = now() WHERE project_id = $1 AND id = $2",
         project_id,
         l.id,
         l.amount,
         l.hard,
         &thresholds,
-        l.currency.as_deref()
+        l.currency.as_deref(),
+        !l.scope.is_every()
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?
     .rows_affected()
-        == 1)
+        == 1;
+    if !changed {
+        return Ok(false);
+    }
+    // New entries first and `scoped` already set: the trigger that drops a limit whose scope
+    // empties must never see this one empty on the way.
+    add_scope(db, l).await?;
+    sqlx::query!(
+        "DELETE FROM limit_scopes WHERE limit_id = $1 \
+         AND (catalogue_model_id IS NULL OR catalogue_model_id <> ALL($2::uuid[])) \
+         AND (provider IS NULL OR provider <> ALL($3::text[]))",
+        l.id,
+        &l.scope.model_ids(),
+        &l.scope.providers
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(true)
+}
+
+/// Takes a provider out of the scope of every limit of an organization, as when its custom
+/// provider is deleted; a limit that named nothing else goes with it.
+pub async fn forget_provider(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    provider: &str,
+) -> Result<Vec<Uuid>, StoreError> {
+    let mut projects = sqlx::query_scalar!(
+        "DELETE FROM limit_scopes s USING limits l WHERE s.limit_id = l.id AND l.org_id = $1 \
+         AND s.provider = $2 RETURNING l.project_id",
+        org_id,
+        provider
+    )
+    .fetch_all(db)
+    .await?;
+    projects.sort_unstable();
+    projects.dedup();
+    Ok(projects)
 }
 
 pub async fn delete(
@@ -166,8 +244,15 @@ pub async fn get(
 ) -> Result<Option<LimitRow>, StoreError> {
     Ok(sqlx::query_as!(
         LimitRow,
-        "SELECT id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, catalogue_model_id, \
-         period, amount, currency, hard, alert_thresholds, created_at, updated_at, revision FROM limits WHERE project_id = $1 AND id = $2",
+        "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, l.kind, l.scoped, \
+         coalesce(s.models, '{}') AS \"models!\", coalesce(s.model_providers, '{}') AS \"model_providers!\", \
+         coalesce(s.providers, '{}') AS \"providers!\", l.period, l.amount, l.currency, l.hard, l.alert_thresholds, \
+         l.created_at, l.updated_at, l.revision FROM limits l LEFT JOIN LATERAL ( \
+           SELECT array_agg(x.catalogue_model_id ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS models, \
+             array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
+             array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL) AS providers \
+           FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.project_id = $1 AND l.id = $2 \
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL)",
         project_id,
         id
     )
@@ -188,9 +273,15 @@ pub async fn lock_project(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<(
 pub async fn list(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<Vec<LimitRow>, StoreError> {
     Ok(sqlx::query_as!(
         LimitRow,
-        "SELECT id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, catalogue_model_id, \
-         period, amount, currency, hard, alert_thresholds, created_at, updated_at, revision FROM limits WHERE project_id = $1 \
-         ORDER BY level, id",
+        "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, l.kind, l.scoped, \
+         coalesce(s.models, '{}') AS \"models!\", coalesce(s.model_providers, '{}') AS \"model_providers!\", \
+         coalesce(s.providers, '{}') AS \"providers!\", l.period, l.amount, l.currency, l.hard, l.alert_thresholds, \
+         l.created_at, l.updated_at, l.revision FROM limits l LEFT JOIN LATERAL ( \
+           SELECT array_agg(x.catalogue_model_id ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS models, \
+             array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
+             array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL) AS providers \
+           FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.project_id = $1 \
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL) ORDER BY l.level, l.id",
         project_id
     )
     .fetch_all(db)
@@ -200,9 +291,15 @@ pub async fn list(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<Vec<Limit
 pub async fn list_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<LimitRow>, StoreError> {
     Ok(sqlx::query_as!(
         LimitRow,
-        "SELECT id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, catalogue_model_id, \
-         period, amount, currency, hard, alert_thresholds, created_at, updated_at, revision FROM limits WHERE org_id = $1 \
-         ORDER BY id",
+        "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, l.kind, l.scoped, \
+         coalesce(s.models, '{}') AS \"models!\", coalesce(s.model_providers, '{}') AS \"model_providers!\", \
+         coalesce(s.providers, '{}') AS \"providers!\", l.period, l.amount, l.currency, l.hard, l.alert_thresholds, \
+         l.created_at, l.updated_at, l.revision FROM limits l LEFT JOIN LATERAL ( \
+           SELECT array_agg(x.catalogue_model_id ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS models, \
+             array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
+             array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL) AS providers \
+           FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true WHERE l.org_id = $1 \
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL) ORDER BY l.id",
         org_id
     )
     .fetch_all(db)
@@ -338,7 +435,7 @@ pub async fn used(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     subject: Subject,
-    model: Option<Uuid>,
+    scope: &Scope,
     since: Option<Date>,
 ) -> Result<Used, StoreError> {
     let (level, user, account, key) = subject_columns(subject);
@@ -346,14 +443,17 @@ pub async fn used(
         "SELECT coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0)::bigint AS \"tokens!\", \
            coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily WHERE project_id = $1 \
            AND ($2 <> 'member' OR user_id IS NOT DISTINCT FROM $3 AND service_account_id IS NOT DISTINCT FROM $4) \
-           AND ($5::uuid IS NULL OR api_key_id = $5) AND ($6::uuid IS NULL OR catalogue_model_id = $6) \
-           AND ($7::date IS NULL OR day >= $7)",
+           AND ($5::uuid IS NULL OR api_key_id = $5) \
+           AND ($6 OR catalogue_model_id = ANY($7::uuid[]) OR provider = ANY($8::text[])) \
+           AND ($9::date IS NULL OR day >= $9)",
         project_id,
         level,
         user,
         account,
         key,
-        model,
+        scope.is_every(),
+        &scope.model_ids(),
+        &scope.providers,
         since
     )
     .fetch_one(db)
@@ -370,7 +470,7 @@ pub async fn used_observed(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     subject: Subject,
-    model: Option<Uuid>,
+    scope: &Scope,
     since: Option<Date>,
 ) -> Result<Used, StoreError> {
     let (level, user, account, key) = subject_columns(subject);
@@ -379,14 +479,17 @@ pub async fn used_observed(
            coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily WHERE project_id = $1 \
            AND source_id IS NOT NULL \
            AND ($2 <> 'member' OR user_id IS NOT DISTINCT FROM $3 AND service_account_id IS NOT DISTINCT FROM $4) \
-           AND ($5::uuid IS NULL OR api_key_id = $5) AND ($6::uuid IS NULL OR catalogue_model_id = $6) \
-           AND ($7::date IS NULL OR day >= $7)",
+           AND ($5::uuid IS NULL OR api_key_id = $5) \
+           AND ($6 OR catalogue_model_id = ANY($7::uuid[]) OR provider = ANY($8::text[])) \
+           AND ($9::date IS NULL OR day >= $9)",
         project_id,
         level,
         user,
         account,
         key,
-        model,
+        scope.is_every(),
+        &scope.model_ids(),
+        &scope.providers,
         since
     )
     .fetch_one(db)

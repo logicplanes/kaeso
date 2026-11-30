@@ -44,6 +44,7 @@ pub async fn of_org(
 pub async fn forget(state: &AppState, projects: impl IntoIterator<Item = Uuid>) {
     for project in projects {
         crate::services::catalogue::forget(state, project).await;
+        crate::services::limits::forget(state, project).await;
     }
 }
 

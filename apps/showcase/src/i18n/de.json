@@ -1280,5 +1280,18 @@
   "The tile's size, as a provider's tile.": "Die Größe der Kachel, wie bei einem Anbieter.",
   "Shows the name beside the tile.": "Zeigt den Namen neben der Kachel.",
   "Hides the tile from assistive technology, where the text beside it already names the client.": "Verbirgt die Kachel vor Hilfstechnologien, wo der Text daneben den Client schon nennt.",
-  "The 1px rule under the heading. Turn it off above content that draws its own frame, such as a Dashboard.": "Die 1px-Linie unter der Überschrift. Schalte sie über Inhalten aus, die ihren eigenen Rahmen zeichnen, etwa einem Dashboard."
+  "The 1px rule under the heading. Turn it off above content that draws its own frame, such as a Dashboard.": "Die 1px-Linie unter der Überschrift. Schalte sie über Inhalten aus, die ihren eigenen Rahmen zeichnen, etwa einem Dashboard.",
+  "Choosing what a limit counts: every request, or any mix of providers and models, shown as removable chips.": "Die Wahl, was ein Limit zählt: jede Anfrage oder eine beliebige Mischung aus Anbietern und Modellen, als entfernbare Chips.",
+  "A limit's scope": "Der Umfang eines Limits",
+  "Nothing chosen yet": "Noch nichts gewählt",
+  "What the picker is for, when there is no visible label; it names the pill and the list.": "Wofür die Auswahl dient, wenn kein sichtbares Label da ist; es benennt die Pille und die Liste.",
+  "The providers and models chosen at first, when you don't control the value.": "Die anfangs gewählten Anbieter und Modelle, wenn Sie den Wert nicht selbst steuern.",
+  "Turns it off: the list doesn't open and the chips can't be removed.": "Schaltet sie aus: Die Liste öffnet sich nicht, und die Chips lassen sich nicht entfernen.",
+  "A message under the control that says what is wrong with the choice.": "Eine Meldung unter dem Steuerelement, die sagt, was an der Wahl nicht stimmt.",
+  "The first option and the pill's text while nothing is chosen, such as \"Every provider and model\"; choosing it clears the choice.": "Die erste Option und der Text der Pille, solange nichts gewählt ist, etwa „Alle Anbieter und Modelle“; sie zu wählen leert die Auswahl.",
+  "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.": "Die angebotenen Modelle: Wert, Anbieter, Modell-ID, Name und ob sie veraltet sind. Veraltete Modelle erscheinen, wenn sie gewählt sind oder über den Schalter „Veraltete anzeigen“ der Liste.",
+  "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.": "Wird mit den gewählten Anbieter-IDs und Modellwerten aufgerufen. Wer einen Anbieter wählt, entfernt dessen Modelle, die er schon umfasst.",
+  "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.": "Die angebotenen Anbieter: ID, Name, ob die Organisation ihn verbunden hat, was ihn zuerst listet, und ob er erst bei einer Suche erscheint.",
+  "The height of the pill.": "Die Höhe der Pille.",
+  "The chosen provider ids and model values, when you control them.": "Die gewählten Anbieter-IDs und Modellwerte, wenn Sie sie selbst steuern."
 }

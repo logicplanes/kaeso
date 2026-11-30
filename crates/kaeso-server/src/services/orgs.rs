@@ -193,8 +193,12 @@ pub async fn purge(
         .await?
         .iter()
         .filter_map(|l| l.limit().ok())
-        .map(|l| state.valkey.key(&l.counter(now)))
-        .flat_map(|k| [format!("{k}:f"), k])
+        .flat_map(|l| {
+            [
+                format!("{}:f", state.valkey.key(&l.holds(now))),
+                state.valkey.key(&l.counter(now)),
+            ]
+        })
         .collect();
     let projects = kaeso_store::pg::projects::ids_of_org(&mut *tx, org).await?;
     crate::services::keys::forget_org(state, org).await;

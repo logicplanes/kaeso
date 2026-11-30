@@ -400,7 +400,10 @@ const messages = (): Rule[] => [
   rule("errors.agentRequest.forPortal", () => t("errors.agentRequest.forPortal", "This sign-in is for a project's MCP portal; reload the page.")),
   rule("errors.agentRequest.forAgent", () => t("errors.agentRequest.forAgent", "This sign-in is for an agent, not a project's MCP portal; reload the page.")),
   rule("errors.toolCalls.status", () => t("errors.toolCalls.status", "`status` must be `ok`, `error` or `refused`.")),
-  rule("errors.limits.toolCallRateModel", () => t("errors.limits.toolCallRateModel", "A tool call rate counts every tool; leave `model` out.")),
+  rule("errors.limits.toolCallRateScope", () => t("errors.limits.toolCallRateScope", "A tool call rate counts every tool; name no models or providers.")),
+  rule("errors.limits.modelOrModels", () => t("errors.limits.modelOrModels", "Send `model` or `models`, not both.")),
+  rule("errors.limits.noSuchProvider", (v) => t("errors.limits.noSuchProvider", "No provider `{id}` in this organization.", v)),
+  rule("errors.limits.scopeSize", () => t("errors.limits.scopeSize", "A limit names at most 100 models and providers.")),
   rule("errors.notFound.toolCall", () => t("errors.notFound.toolCall", "No such tool call, or you cannot see it.")),
   rule("errors.notFound.mcpServer", () => t("errors.notFound.mcpServer", "No such MCP server, or you cannot see it.")),
   rule("errors.notFound.tool", () => t("errors.notFound.tool", "No such tool, or you cannot see it.")),
@@ -758,8 +761,8 @@ const messages = (): Rule[] => [
   rule("errors.rateLimitsNoAlerts", () => t("errors.rateLimitsNoAlerts", "Rate limits have no alerts; leave `alert_thresholds` out.")),
   rule("errors.noActiveServiceAccountId", () => t("errors.noActiveServiceAccountId", "No active service account with this id in the project.")),
   rule("errors.noActiveKeyId", () => t("errors.noActiveKeyId", "No active key with this id in the project.")),
-  rule("errors.limitExists", () => t("errors.limitExists", "This subject already has a limit of this kind, model and period.")),
-  rule("errors.limitOncePerKind", () => t("errors.limitOncePerKind", "Each kind, model and period may appear once.")),
+  rule("errors.limitExists", () => t("errors.limitExists", "This subject already has a limit of this kind, scope and period.")),
+  rule("errors.limitOncePerKind", () => t("errors.limitOncePerKind", "Each kind, scope and period may appear once.")),
   rule("errors.limitAboveParent", (v) => t("errors.limitAboveParent", "This limit is higher than the {limit} of {who} ({amount}).", v), {
     limit: "limit",
     who: "who",
@@ -1386,6 +1389,7 @@ const limits = (): Rule[] => [
   rule("errors.limit.monthlySpendBudget", (v) => t("errors.limit.monthlySpendBudget", "monthly spend budget of {amount} USD", v), { amount: "number" }),
   rule("errors.limit.totalSpendBudget", (v) => t("errors.limit.totalSpendBudget", "total spend budget of {amount} USD", v), { amount: "number" }),
   rule("errors.limit.forModel", (v) => t("errors.limit.forModel", "{limit} for this model", v), { limit: "limit" }),
+  rule("errors.limit.forProvider", (v) => t("errors.limit.forProvider", "{limit} for {provider}", v), { limit: "limit" }),
 ];
 
 const owners = (): Rule[] => [
