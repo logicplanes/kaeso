@@ -11,6 +11,13 @@ const lightness = (rgb: string) => {
   return r + g + b;
 };
 
+// Waits for the style change to start (two frames) and for every transition on the element to end.
+const settled = (el: Locator) =>
+  el.evaluate(async (node) => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    await Promise.all(node.getAnimations().map((a) => a.finished));
+  });
+
 async function pointAt(page: Page, el: Locator) {
   await el.scrollIntoViewIfNeeded();
   const box = await el.boundingBox();
@@ -32,7 +39,8 @@ test("an invalid field keeps its red ring under the pointer", async ({ page }) =
   const field = page.locator(".material-field:has([aria-invalid=true])").first();
   const rest = await look(field);
   await pointAt(page, field);
-  await page.waitForTimeout(300);
+  await settled(field);
+  expect(rest.ring).toContain("rgb(239, 68, 68)");
   expect((await look(field)).ring).toBe(rest.ring);
 });
 
@@ -41,22 +49,27 @@ test("a select opened by a click shows its open ring at once and keeps it when t
   const trigger = page.getByRole("combobox").first();
   await trigger.click();
   await expect(page.getByRole("listbox")).toBeVisible();
-  await page.waitForTimeout(300);
+  await settled(trigger);
   const open_ = await look(trigger);
+  expect(open_.ring).toContain("0px 0px 0px 2px");
   await pointAt(page, page.getByRole("option").nth(1));
-  await page.waitForTimeout(300);
+  await settled(trigger);
   expect(await look(trigger)).toEqual(open_);
 });
 
 test("a menu button keeps its open fill when the pointer moves from it into the menu", async ({ page }) => {
   await open(page, "/components/menu/examples");
   const trigger = page.locator("button.material-ghost[aria-haspopup=menu]").first();
+  await pointAt(page, trigger);
+  await settled(trigger);
+  const hovered = await look(trigger);
   await trigger.click();
   await expect(page.getByRole("menu")).toBeVisible();
-  await page.waitForTimeout(300);
+  await settled(trigger);
   const open_ = await look(trigger);
+  expect(open_.fill).not.toBe(hovered.fill);
   await pointAt(page, page.getByRole("menuitem").first());
-  await page.waitForTimeout(300);
+  await settled(trigger);
   expect(await look(trigger)).toEqual(open_);
 });
 
@@ -83,4 +96,28 @@ test("a pressed toggle darkens under the pointer instead of turning lighter", as
   await pointAt(page, pressed);
   await expect.poll(async () => (await look(pressed)).fill).not.toBe(rest.fill);
   expect(lightness((await look(pressed)).fill)).toBeLessThan(lightness(rest.fill));
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a tapped calendar day shows that it is chosen, with no hover left on it", async ({ page }) => {
+    await open(page, "/components/date-picker/examples");
+    await page.getByRole("button", { description: "Period", exact: true }).first().tap();
+    const calendar = page.getByRole("dialog", { name: "Choose a date range" });
+    await expect(calendar).toBeVisible();
+    const day = calendar.locator("td.k-day:not(.k-disabled):not(.k-outside) > button", { hasText: /^12$/ }).first();
+    await day.tap();
+    await expect(day.locator("xpath=..")).toHaveClass(/k-range-start|k-selected/);
+    await settled(day);
+    const ink = await day.evaluate((node) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--k-ink)";
+      node.parentElement!.appendChild(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
+    expect((await look(day)).fill).toBe(ink);
+  });
 });
