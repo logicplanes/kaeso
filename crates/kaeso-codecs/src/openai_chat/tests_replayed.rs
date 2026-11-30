@@ -124,14 +124,11 @@ fn an_index_that_is_not_a_position_is_still_refused() {
 
 #[test]
 fn a_providers_reply_keeps_a_tool_calls_index_where_it_was() {
-    let body = json!({"id": "chatcmpl-1", "object": "chat.completion", "created": 0, "model": "m",
-        "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant",
-            "content": null, "tool_calls": [{"id": "call_1", "index": 0, "type": "function",
-                "function": {"name": "read", "arguments": "{}"}}]}}]});
+    let body = include_bytes!(
+        "../../fixtures/openai_chat/providers/ollama-cloud/responses/recorded-tools-single.json"
+    );
     let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off);
-    let reply =
-        OpenAiChat::decode_response(200, &HeaderList::new(), body.to_string().as_bytes(), &ctx)
-            .unwrap();
+    let reply = OpenAiChat::decode_response(200, &HeaderList::new(), body, &ctx).unwrap();
     let Reply::Generate(r) = reply else {
         panic!("{reply:?}")
     };
