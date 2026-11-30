@@ -26,7 +26,7 @@ Kaeso, the open-source, self-hosted AI gateway ([kaeso.app](https://kaeso.app)):
 | `fuzz/`         | cargo-fuzz targets for every KPP decoder                                                                                                                         |                                                      |
 | `openapi.json`  | The Platform API document, generated from the gateway's code                                                                                                     |                                                      |
 | `scripts/`      | The package, licence and site checks, and the release's steps: version, changelog, release notes and `release.json`                                              |                                                      |
-| `.github/`      | The CI, Release, Labels, Audits, Fuzz and Scorecard workflows, the labeler's rules, Dependabot, CODEOWNERS, and the issue, discussion and pull request templates |                                                      |
+| `.github/`      | The CI, Release, Labels, Audits, Fuzz, Scorecard and Claude Security workflows, the labeler's rules, Dependabot, CODEOWNERS, and the issue, discussion and pull request templates |                                                      |
 
 ## Setup
 
