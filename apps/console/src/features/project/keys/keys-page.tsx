@@ -66,7 +66,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const [query, setQuery] = useState("");
   const list = useMemo(() => findKeys(keys.data ?? [], query, search.sort), [keys.data, query, search.sort]);
   const narrowed = !!owner || !!query.trim();
-  const bare = keys.isSuccess && keys.data.length === 0 && !narrowed && scope === "active";
+  const bare = keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived";
   const groups: ListGroup[] = useMemo(
     () =>
       (scope === "all" ? STATES : ([scope] as const))

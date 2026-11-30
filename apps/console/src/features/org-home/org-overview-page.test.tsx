@@ -279,6 +279,16 @@ describe("the organization overview", () => {
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
   });
 
+  it("says the projects couldn't load instead of claiming there are none", async () => {
+    signedIn();
+    usage();
+    on("GET", "orgs/:org/projects", apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly."));
+    await renderApp(`/orgs/${ORG}`);
+    expect((await screen.findAllByRole("heading", { name: "Couldn't load these rows" })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "No projects yet" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No projects you can see" })).not.toBeInTheDocument();
+  });
+
   it("offers to create the first project in an organization without projects", async () => {
     signedIn({ projects: [] });
     usage();

@@ -271,6 +271,9 @@ describe("RankList", () => {
     rerender(<RankList aria-label="Models" items={[]} error="Couldn't load the models" />);
     expect(screen.getByRole("heading", { name: "Couldn't load the models" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    rerender(<RankList aria-label="Models" items={[{ id: "a", label: "GPT-6 Sol", value: "12" }]} error onRetry={onRetry} />);
+    expect(screen.getByText("GPT-6 Sol")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     rerender(<RankList aria-label="Models" items={[]} error loading rows={2} />);
     expect(screen.getByRole("list")).toHaveAttribute("aria-busy", "true");
   });

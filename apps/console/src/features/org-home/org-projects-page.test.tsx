@@ -190,6 +190,17 @@ describe("organization projects", () => {
     expect(await screen.findByRole("dialog", { name: "Create project" })).toBeInTheDocument();
   });
 
+  it("keeps the search and its way out when a search finds no project on another tab", async () => {
+    signedIn({ projects: [project({ archived_at: "2026-11-01T00:00:00Z" })] });
+    const { user } = await renderApp(`${PATH}`);
+    await user.click(await screen.findByRole("tab", { name: "All" }));
+    await user.type(await screen.findByRole("searchbox", { name: "Search projects" }), "zzz");
+    await user.click(screen.getByRole("tab", { name: "Active" }));
+    expect(await screen.findByRole("heading", { name: "No projects match" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search projects" })).toHaveValue("zzz");
+    expect(screen.getByRole("button", { name: "Create project" })).toBeInTheDocument();
+  });
+
   it("offers to create the first project in an organization without projects", async () => {
     signedIn({ projects: [] });
     on("POST", PROJECTS, ({ body }: { body: { name: string } }) => project({ id: "proj_new", name: body.name }));

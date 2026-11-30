@@ -114,7 +114,7 @@ function ProjectsCell({ org }: { org: string }) {
         </Button>
       }
     >
-      {!projects.isPending && total === 0 ? (
+      {!projects.isPending && !projects.isError && total === 0 ? (
         <CellInset>
           <Empty
             size="sm"

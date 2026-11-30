@@ -79,7 +79,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
     };
   });
 
-  const bare = accounts.isSuccess && list.length === 0 && scope === "active";
+  const bare = accounts.isSuccess && list.length === 0 && scope !== "archived";
   return (
     <>
       <ProjectHeader

@@ -1002,7 +1002,6 @@
   "The id of the row whose detail is open, in a sheet beside the table: it keeps the selected fill and is marked aria-current.": "其详情在表格旁的面板中打开的那一行的 ID：该行保持选中填充，并标记为 aria-current。",
   "Force a state on the first row for state matrices: hover, pressed, focus.": "在状态矩阵中为第一行强制设定状态：hover、pressed、focus。",
   "What to show when there are no rows: an `Empty` with the page's own sentence, such as \"No requests yet\" or, behind filters, \"No requests match\". Without it the table says \"No rows\".": "没有行时显示的内容：带有页面自身文案的 `Empty`，例如“暂无请求”，或在筛选后显示“没有匹配的请求”。不传时表格显示“无行”。",
-  "The rows failed to load: the table says so where its rows would be and offers Try again (`onRetry`), or, without it, says to reload the page. Errors are toasts, so the value isn't shown; toast the message where the request fails.": "行加载失败：表格在本应显示行的位置说明这一点，并提供“重试”（`onRetry`）；未传入时则提示刷新页面。错误以 toast 呈现，因此不显示该值；请在请求失败处用 toast 显示消息。",
   "Adds a checkbox to every row, named after the row's first text column; Space, Shift with the arrows and ⌘A select from the keyboard.": "为每一行添加复选框，以该行第一个文本列命名；可用空格键、Shift 加方向键和 ⌘A 通过键盘选择。",
   "What is absent and the next step: a title, one sentence, one action.": "缺少什么以及下一步：一个标题、一句话、一个操作。",
   "The one action that makes something appear; put a link to read more in the description.": "让内容出现的唯一操作；“了解更多”的链接放在描述里。",
@@ -1021,7 +1020,6 @@
   "For toggle pills (DisplayOptions): sets aria-pressed, and `true` draws the selected soft fill whatever the variant, so a toggle needs no variant swap.": "用于切换胶囊（DisplayOptions）：设置 aria-pressed，`true` 时无论哪种变体都绘制选中的柔和填充，因此切换时无需更换变体。",
   "Show at most this many; the rest become \"+3\", which names them in a tooltip.": "最多显示这么多；其余的显示为“+3”，并在提示框中列出他们的名字。",
   "Shows the empty state (`emptyText`) in place of the data, over the baseline and the category axis. By default it shows when there is no value at all; zeros are data.": "在基线和类别轴上方显示空状态（`emptyText`），代替数据。默认在完全没有数值时显示；0 也是数据。",
-  "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. Errors are toasts, so the value isn't shown; pass `true` and toast the message where the request fails.": "数据加载失败：图表保持高度，隐藏图例和表格切换，并安静地说明，有 `onRetry` 时提供“重试”，否则提示刷新页面。错误以 Toast 呈现，因此不显示该值；传入 `true`，并在请求失败处用 Toast 显示消息。",
   "Formats values in the tooltip, the table and beside horizontal bars. Without it, values are written in full and the axis in short form (1.2M); the axis takes the room its widest label needs, and long category names in a ranking end in an ellipsis with the full name on hover.": "格式化提示框、表格和水平条旁的数值。不传时，数值完整显示，坐标轴使用简写（120万）；坐标轴按最宽的标签预留空间，排名中过长的类别名以省略号结尾，悬停时显示全名。",
   "The data is loading: the chart keeps its height and is marked busy; data already on screen dims and breathes, and with none yet the plot is a skeleton.": "数据加载中：图表保持高度并标记为忙碌；已显示的数据变淡并轻微闪动，尚无数据时绘图区显示骨架。",
   "Marks the `first` or `last` category as covering only part of its span: its bars are drawn faint with a dashed edge, like a partial line, and its tooltip says \"partial\". `ongoing` marks the last one as still counting, such as today, and says \"so far\".": "将第一个（`first`）或最后一个（`last`）类别标记为只覆盖部分区间：其柱形以浅色和虚线边缘绘制，与部分折线一致，提示框标注“部分”。`ongoing` 将最后一个标记为仍在统计（例如今天），并标注“截至目前”。",
@@ -1313,5 +1311,7 @@
   "Stands in for that many lines of text, the last one shorter, and takes the place of `shape`; with `shape=\"fields\"`, how many label and value pairs.": "代表相应行数的文字，最后一行较短，并取代 `shape`；与 `shape=\"fields\"` 一起使用时，表示标签与值的对数。",
   "The shape it stands in for: a line of text, a few words inside a line of text, a control, a circle, a 48px trend line, a sheet's label and value pairs, or a block.": "所代表内容的形状：一行文字、一行文字中的几个词、一个控件、一个圆形、一条 48px 的趋势线、侧边面板的标签与值，或一个块。",
   "Set when the rows couldn't load: it takes the place of the list, so a failure never reads as nothing in this period. A string becomes its title.": "行无法加载时设置：它会取代列表，避免把失败误读为“此时间段没有内容”。传入字符串时会作为标题。",
-  "Loads the rows again; shows Try again under a failure.": "重新加载这些行；失败时在下方显示“重试”。"
+  "Loads the rows again; shows Try again under a failure.": "重新加载这些行；失败时在下方显示“重试”。",
+  "The rows failed to load: the table says so where its rows would be and offers Try again (`onRetry`), or, without it, says to reload the page. A string names what failed (\"Requests couldn't load\") and becomes the title; the gateway's message stays in the toast where the request fails.": "行加载失败：表格在本应显示行的位置说明情况，并提供“重试”（`onRetry`）；没有它时则提示刷新页面。传入字符串说明失败的内容（“无法加载请求”）并作为标题；网关的消息仍显示在请求失败处的通知中。",
+  "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. A string names what failed and becomes the title; the gateway's message stays in the toast where the request fails.": "数据加载失败：图表保持高度，隐藏图例和表格切换，并低调地说明情况；有 `onRetry` 时提供“重试”，否则提示刷新页面。传入字符串说明失败的内容并作为标题；网关的消息仍显示在请求失败处的通知中。"
 }

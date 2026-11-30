@@ -77,7 +77,7 @@ export const RankList = forwardRef<
         ))}
       </ol>
     );
-  if (error && !loading)
+  if (error && !loading && items.length === 0)
     return (
       <div className="px-12">
         <Empty

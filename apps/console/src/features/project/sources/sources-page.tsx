@@ -108,7 +108,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
     };
   });
 
-  const bare = sources.isSuccess && list.length === 0 && scope === "active";
+  const bare = sources.isSuccess && list.length === 0 && scope !== "archived";
   return (
     <>
       <ProjectHeader

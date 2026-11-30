@@ -58,7 +58,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
     return sort === "cost" ? Number(row?.converted_cost ?? 0) : (row?.requests ?? 0);
   };
   const all = [...(projects.data ?? [])].sort((a, b) => (sort ? amount(b.id) - amount(a.id) : 0) || compareNames(a.name, b.name));
-  const bare = projects.isSuccess && all.length === 0 && scope !== "archived";
+  const bare = projects.isSuccess && all.length === 0 && scope !== "archived" && !query.trim();
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
   const requests = (id: string) => {

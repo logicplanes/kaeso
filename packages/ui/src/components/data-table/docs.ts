@@ -14,7 +14,7 @@ export const docs = {
       empty:
         'What to show when there are no rows: an `Empty` with the page\'s own sentence, such as "No requests yet" or, behind filters, "No requests match". Without it the table says "No rows".',
       error:
-        "The rows failed to load: the table says so where its rows would be and offers Try again (`onRetry`), or, without it, says to reload the page. Errors are toasts, so the value isn't shown; toast the message where the request fails.",
+        "The rows failed to load: the table says so where its rows would be and offers Try again (`onRetry`), or, without it, says to reload the page. A string names what failed (\"Requests couldn't load\") and becomes the title; the gateway's message stays in the toast where the request fails.",
       freshRowIds: "Rows that just arrived (a live list): each shows a fill that fades out over a second.",
       getRowId: "Returns a row's stable id, for selection and keys.",
       hasMore: "Whether more rows can be loaded.",
