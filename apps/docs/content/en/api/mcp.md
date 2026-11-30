@@ -24,9 +24,9 @@ Each client below signs in with OAuth on its own. It finds Kaeso's sign-in from 
 
 ### Claude Code
 
-The command above adds the server to the current project. Add `--scope user` to make it available in every project. `/mcp` signs in, and signs in again after you revoke the agent.
+The command above adds the server to the current project. Add `--scope user` to make it available in every project. `/mcp` signs in, and signs in again after you revoke the agent. If `/mcp` doesn't list `kaeso` yet, restart Claude Code.
 
-The Kaeso plugin adds Kaeso's skill, which teaches the agent the server's tools and, if the server isn't connected yet, asks for your install's address and connects it:
+The Kaeso plugin adds Kaeso's skill, which teaches the agent how to use the server's tools. The plugin holds no server, so add the server with the command above as well:
 
 ```text
 /plugin install kaeso --marketplace logicplanes/kaeso
@@ -36,13 +36,17 @@ To get each release of the plugin, turn on auto-update for the `kaeso` marketpla
 
 ### Claude on the web, desktop and mobile, and Cowork
 
-These can't run commands, so add Kaeso as a custom connector. Open **Customize** › **Connectors**, choose **Add custom connector**, enter `Kaeso` as the name and your install's MCP address, then choose **Connect** and sign in. Or open this link with your install's address percent-encoded after `connectorUrl=`, which fills in the form:
+These can't run commands, so add Kaeso as a custom connector. Claude reaches it from Anthropic's servers, so your install's address must start with `https://` and open from any network. An install on `localhost`, a private network or a VPN works only in Claude Code.
+
+Open **Customize** › **Connectors**, choose **Add custom connector**, enter `Kaeso` as the name and your install's MCP address, then choose **Connect** and sign in. Leave **Advanced settings** empty: Kaeso needs no client ID or secret. Or open this link with your install's address percent-encoded after `connectorUrl=`, which fills in the form:
 
 ```text
 https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Kaeso&connectorUrl=https%3A%2F%2Fkaeso.example.com%2Fmcp
 ```
 
-The console's **Add to Claude** button builds this link with your install's address. A new conversation has the tools. The Kaeso plugin's skill gives the same steps to an agent that has no tools yet, so you can also ask Claude to connect Kaeso.
+The console's **Add to Claude** button builds this link with your install's address. The connector works on the web, in the apps and in Cowork with the same Claude account. On a Team or Enterprise plan, an owner adds Kaeso once in the organization's connector settings, and each member then connects it.
+
+A new conversation has the tools. If they're missing, turn on **Kaeso** in the tools menu below the message box. If **Connect** opens nothing, allow pop-ups for claude.ai. The Kaeso plugin in Claude's directory adds the same skill as in Claude Code.
 
 ### Codex
 

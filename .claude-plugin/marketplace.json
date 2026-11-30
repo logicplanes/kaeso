@@ -11,7 +11,7 @@
     {
       "name": "kaeso",
       "source": "./plugins/kaeso",
-      "description": "Manage your self-hosted Kaeso AI gateway from your agent: organizations, projects, keys, models, limits, usage and logs, with only the rights you grant.",
+      "description": "Teaches Claude to work with your self-hosted Kaeso AI gateway through its tools, in conversations that have them: organizations, projects, keys, models, routes, limits, usage and logs.",
       "category": "development"
     }
   ]
