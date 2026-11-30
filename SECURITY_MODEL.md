@@ -8,9 +8,9 @@ Kaeso is a self-hosted, multi-tenant AI gateway (Rust, Tokio, Axum). Apps send m
 
 Boundaries:
 
-- Internet → gateway public paths (`/v1`, `/v1beta`, `/v2`, `/platform/v1` incl. unauthenticated `auth/*`, `/mcp`, `/mcp/<project id>`, `/oauth/*`, health).
+- Internet → gateway public paths (`/v1`, `/v1beta`, `/v2`, `/platform/v1` incl. unauthenticated `auth/*`, `/mcp`, `/mcp/<project id>`, `/oauth/*`, `/ingest/*` with a source key `sk-kso-src-…`, health).
 - Organization ↔ organization, project ↔ project, instance admin ↔ organizations.
-- Gateway → admin-chosen outbound URLs (custom provider base URLs, MCP servers, OIDC issuers, CIMD URLs, provider result links), through the SSRF guard.
+- Gateway → outbound URLs, through the SSRF guard: chosen by admins (custom provider base URLs, MCP servers, OIDC issuers), by providers (result links), or by any MCP client before sign-in (a CIMD `client_id` URL, `mcp/oauth.rs`).
 - Gateway → updater (bearer token, internal network) → Docker socket proxy.
 - Trusted: operator (master keys, `.env`, DB passwords), PostgreSQL, ClickHouse, Valkey, Docker host, GitHub attestations / `update.kaeso.app` as far as the updater's checks allow.
 
@@ -18,7 +18,7 @@ Boundaries:
 
 | Name               | Covers                                                                                                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Model API**      | `crates/kaeso-server/src/model_api`, pipeline, `services/limits.rs`, `cache.rs` (response cache), `ingest`                                                               |
+| **Model API**      | `crates/kaeso-server/src/model_api`, pipeline, `services/limits.rs`, `services/response_cache.rs`, `ingest`                                                              |
 | **Platform API**   | `crates/kaeso-server/src/platform` (incl. `auth/*`, `access.rs`, `grants.rs`, `rights.rs`), `src/auth`, `src/scim`, `crates/kaeso-core/src/rights`, `crates/kaeso-store` |
 | **MCP**            | `crates/kaeso-server/src/mcp` (OAuth, CIMD), `src/portal`, `services/mcp_*`, `crates/kaeso-mcp`, `crates/kaeso-upstream/src/mcp.rs`                                      |
 | **KPP codecs**     | `crates/kaeso-kpp`, `crates/kaeso-codecs`                                                                                                                                |
@@ -30,17 +30,17 @@ Boundaries:
 
 ## Entry points and who can reach them
 
-| Attacker                                       | Reaches                                                                                                                |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Anyone on the internet                         | All public paths above, incl. sign-in, sign-up, invitations, reset, first-run setup link, OIDC callbacks, `/mcp` OAuth |
-| API key holder                                 | Model requests and MCP portal calls within the key's models, tools and limits                                          |
-| Organization member                            | Console session (`__Host-kaeso_session`) with org/project/custom-role rights                                           |
-| Org admin / owner                              | Their own organization only                                                                                            |
-| Instance admin                                 | Instance settings, users, updates — no rights inside organizations                                                     |
-| Model provider / custom provider server        | Every byte of replies, streams, headers, error bodies, result links, usage                                             |
-| MCP server an org added                        | Tool definitions, tool answers, OAuth metadata, token responses                                                        |
-| SSO identity provider                          | Discovery and token responses for its own organization                                                                 |
-| Author of prompts / output the console renders | Markdown, code blocks, links, images, file names                                                                       |
+| Attacker                                       | Reaches                                                                                                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Anyone on the internet                         | All public paths above, incl. sign-in, sign-up, invitations, reset, first-run setup link, OIDC callbacks, `/mcp` OAuth                                                                     |
+| API key holder                                 | Model requests and MCP portal calls within the key's models, tools and limits                                                                                                              |
+| Organization member                            | Console session (`__Host-kaeso_session`) with org/project/custom-role rights                                                                                                               |
+| Org admin / owner                              | Their own organization only                                                                                                                                                                |
+| Instance admin                                 | Instance settings, users, updates; in organizations only listing, creating, renaming and deleting them, listing members and appointing owners (`platform/instance`) — no organization role |
+| Model provider / custom provider server        | Every byte of replies, streams, headers, error bodies, result links, usage                                                                                                                 |
+| MCP server an org added                        | Tool definitions, tool answers, OAuth metadata, token responses                                                                                                                            |
+| SSO identity provider                          | Discovery and token responses for its own organization                                                                                                                                     |
+| Author of prompts / output the console renders | Markdown, code blocks, links, images, file names                                                                                                                                           |
 
 Who can get an account depends on the install: it may enable public sign-up and the read-only demo (`auth.demo_user`), so every attacker in the table is assumed.
 
@@ -57,7 +57,7 @@ Who can get an account depends on the install: it may enable public sign-up and 
 - Sessions: `__Host-` cookie (`platform/cookies.rs`), recent-sign-in gate `require_recent_sign_in` (15 min).
 - Passwords: Argon2 (`kaeso-crypto/src/password.rs`); tokens from `random_token`; HMAC with key-ring rotation and constant-time verify (`kaeso-crypto/src/mac.rs`); AES-256-GCM envelope sealing (`envelope.rs`, `keyring.rs`); secrets held in `secrecy` types.
 - SSRF guard (`kaeso-upstream/src/guard.rs`): `Reach` policy, `GuardedResolver` checks every resolved address per connection, `check_literal` for IP literals, link-local/metadata refused even with an allowlist, no proxy.
-- Response cache entries in Valkey are MAC-signed with the master key (`cache.rs`) and reloaded from PostgreSQL when the tag fails.
+- Shared configuration cache entries in Valkey are MAC-signed with the master key (`cache.rs`) and reloaded from PostgreSQL when the tag fails; response cache entries are sealed with the master key (`services/response_cache.rs`), and one that cannot be opened is a miss that goes to the provider.
 - Signed KPMR catalogue: ed25519 `kpmr-signature` verification (`kaeso-core/src/kpmr.rs`).
 - Updater: release and images verified against GitHub build attestations by sha256 digest (`kaeso-updater/src/verify.rs`), pinned by digest; Docker reached only through `wollomatic/socket-proxy` with a read-only socket mount.
 - Body size limits (`http/body.rs`), decompression limits (`http/decompress.rs`), body timeouts.
@@ -67,7 +67,7 @@ Who can get an account depends on the install: it may enable public sign-up and 
 
 ## Security Invariants
 
-**Authorization / tenant isolation (CWE-639, CWE-862, CWE-269).** Every `orgs/{org}` and project route is registered through `Secure::route` with exactly one `Access` right; handlers read the organization and project only from `Ctx::org()` / `Ctx::project()`, never from a path or body id alone. Every `kaeso-store` PostgreSQL query and every ClickHouse query (`clickhouse/logs.rs`) filters by the authenticated org id. Grants follow `grants.rs`: give only held rights, act only on peers, only owners manage owners. Instance-admin routes (`platform/instance`) never reach org data. Anti-pattern: a handler that loads a row by id and checks membership afterwards, or a store function without an `org_id` predicate.
+**Authorization / tenant isolation (CWE-639, CWE-862, CWE-269).** Every `orgs/{org}` and project route is registered through `Secure::route` with exactly one `Access` right; handlers read the organization and project only from `Ctx::org()` / `Ctx::project()`, never from a path or body id alone. Every `kaeso-store` PostgreSQL query and every ClickHouse query (`clickhouse/logs.rs`) filters by the authenticated org id. Grants follow `grants.rs`: give only held rights, act only on peers, only owners manage owners. SCIM (`scim/mod.rs`) authorizes by its bearer token, whose organization must equal the one in the path. Instance-admin routes (`platform/instance`) reach only an organization's record, its member list and owner appointment, never its keys, logs or settings. Anti-pattern: a handler that loads a row by id and checks membership afterwards, or a store function without an `org_id` predicate.
 
 **Authentication and sessions (CWE-287, CWE-384, CWE-640, CWE-307).** Sign-in, magic link, invitation, reset and setup tokens come from `random_token`, are single-use and are compared through `MacKey::verify`; sessions use the `__Host-kaeso_session` cookie and are rotated at sign-in. `kaeso-server/src/auth/throttle.rs` covers every credential-guessing path; TOTP and required SSO cannot be skipped by alternative sign-in methods; "recent sign-in" actions call `require_recent_sign_in`. The demo user (`auth/demo.rs`) can change nothing.
 
@@ -81,7 +81,7 @@ Who can get an account depends on the install: it may enable public sign-up and 
 
 **Secrets (CWE-532, CWE-200, CWE-312).** Provider keys, master keys, API key secrets, session ids, tokens, TOTP secrets and passwords stay in `secrecy` / redacting types; they never reach `tracing`, metrics, error messages, audit events, ClickHouse rows or API responses (`tests/server/logged_secrets.rs` guards it). Provider credentials are stored sealed (`envelope.rs`) and only unsealed in the upstream call.
 
-**Cryptography (CWE-327, CWE-208).** AES-256-GCM with fresh nonces from the OS RNG; HMAC-SHA256 tags compared in constant time; key ring keeps old keys for verification only. KPMR catalogues are accepted only with a valid ed25519 signature from a pinned key.
+**Cryptography (CWE-327, CWE-208).** AES-256-GCM with fresh nonces from the OS RNG; HMAC-SHA256 tags compared in constant time; new data is sealed and tagged with the active master key; the key ring keeps older keys to open envelopes and verify tags made with them until they are resealed. KPMR catalogues are accepted only with a valid ed25519 signature from a pinned key.
 
 **Untrusted decoding / resource exhaustion (CWE-400, CWE-770, CWE-248).** KPP decoders and the SSE / MCP JSON-RPC parsers never panic and bound memory on both client requests and provider replies; request bodies go through `http/body.rs` limits and `decompress.rs` caps. Every field ends in a typed field, an `Extras` entry, `Unknown` or `Unsupported`; nothing from one dialect is carried into another against the cross-format allowlist.
 
@@ -89,24 +89,25 @@ Who can get an account depends on the install: it may enable public sign-up and 
 
 **Cache and cross-request isolation (CWE-524).** Response cache, kept reasoning and stored responses are keyed by org, project and key scope; Valkey entries are MAC-verified on load.
 
-**MCP OAuth and portal (CWE-601, CWE-863).** `/mcp` OAuth enforces exact redirect URI match, PKCE, single-use codes, token audience and scope, and consent; CIMD fetches go through the guard. The portal (`portal/auth.rs`, `portal/call.rs`) only calls tools that are on, approved, not held after a definition change, inside the caller's tool access with `tools.use` (and the Tools ability for keys); per-person connections serve only their owner.
+**MCP OAuth and portal (CWE-601, CWE-863).** `/mcp` OAuth enforces exact redirect URI match (only the port of an `http` loopback redirect may differ, RFC 8252 section 7.3), PKCE, single-use codes, token audience and scope, and consent; CIMD fetches go through the guard. The portal (`portal/auth.rs`, `portal/call.rs`) only calls tools that are on, approved, not held after a definition change, inside the caller's tool access with `tools.use` (and the Tools ability for keys); per-person connections serve only their owner.
 
 **Updater and supply chain (CWE-494, CWE-829).** The updater accepts requests only with the gateway's bearer token, applies only `release.json` and images whose attestations come from Kaeso's Release workflow, pins by digest and writes only the services, mounts and commands the release names. The socket proxy limits Docker API calls; the socket mount is read-only and never a bind of an arbitrary path.
 
-**Deployment (IaC).** Compose and Helm keep PostgreSQL, ClickHouse and Valkey on internal networks only; containers run as non-root with read-only root file systems; generated secrets (`helm/templates/generated-secret.yaml`) are random and never defaulted.
+**Deployment (IaC).** Compose and Helm keep PostgreSQL, ClickHouse and Valkey on internal networks only; every container drops all capabilities; the gateway, console, Caddy, updater and Valkey run as non-root, and the gateway, console, Caddy, updater and socket proxy have read-only root file systems (the init containers and the socket proxy run as root; PostgreSQL and ClickHouse keep writable root file systems); generated secrets (`helm/templates/generated-secret.yaml`) are random and never defaulted.
 
 ## Out of scope / accepted risk
 
 - Owners and admins seeing and changing everything in their own organization (except rules that hold even for owners: instance isolation, updater checks, provider-key secrecy toward the API). Auditors reading prompts/outputs **is** in scope.
 - An operator with DB, Valkey, master-key or Docker-host access.
 - Harmful or wrong model output content; prompt injection through MCP tool answers (a changed definition getting past `hold` is in scope).
+- The documentation site is out of scope except for markup injection through what it renders, which `SECURITY.md` keeps in scope.
 - Self-XSS needing the victim to paste into their own console.
 - DoS needing a flood from a valid key within its own limits; spending one's own budget.
 - Rates and soft budgets passing while Valkey is unreachable (hard budgets refuse).
 - Findings only in tests, mocks, benchmarks, fixtures, build scripts or CI.
 - Missing rate limits on session-only endpoints affecting only the caller's account.
 - Dependency advisories already tracked by `cargo deny` / Dependabot unless reachable from untrusted input.
-- Paths: `crates/kaeso-testkit`, `crates/kaeso-bench`, `crates/kpp-conformance`, `crates/xtask`, `e2e/`, `fuzz/`, `scripts/`, `.github/`, `apps/docs`, `apps/showcase`, `deploy/` cloud templates (aws, azure, gcp, fly, coolify, dokploy, caprover, `.do`, `.railway`, `render.yaml`).
+- Paths: `crates/kaeso-testkit`, `crates/kaeso-bench`, `crates/kpp-conformance`, `crates/xtask`, `e2e/`, `fuzz/`, `scripts/`, `.github/`, `apps/showcase`, `deploy/` cloud templates (aws, azure, gcp, fly, coolify, dokploy, caprover, `.do`, `.railway`, `render.yaml`).
 
 ## Severity
 
