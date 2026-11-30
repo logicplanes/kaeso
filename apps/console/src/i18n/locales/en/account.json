@@ -50,7 +50,7 @@
   "account.codesStored": "I stored these codes",
   "account.confirmCodesStored": "Tick “I stored these codes” first",
   "account.connectClaudeApps": "For claude.ai, the desktop and mobile apps and Cowork: this adds Kaeso as a custom connector.",
-  "account.connectClaudePlugin": "Then install the plugin too: its Kaeso skill teaches your agent how to use the tools.",
+  "account.connectClaudePlugin": "Optional: the plugin adds Kaeso's skill, which teaches your agent how to use the tools.",
   "account.connectClaudeServer": "In Claude Code, connect the server, then run /mcp to sign in.",
   "account.connectClient": "Add to {client}",
   "account.connectCursorHint": "Or install Kaeso from the Cursor Marketplace and enter {origin} as KAESO_URL.",

@@ -122,7 +122,7 @@ The **Labels** workflow sets the area labels and `internal` from the files a pul
    git push origin dev
    ```
 
-   The plugin directory on claude.ai reads the Claude Code plugin from `claude-plugin`. Only the Tag job moves that branch, to each release commit, so the directory scans every version once.
+   The plugin directory on claude.ai reads the Claude Code plugin from `claude-plugin`. Only the Tag job moves that branch, to each release commit, so the directory scans every version once. The plugin's **Tracked branch or tag** in the directory's developer portal stays `claude-plugin`.
 
 6. Deploy the sites from the release's tag ([deploy the sites](#deploy-the-sites)).
 

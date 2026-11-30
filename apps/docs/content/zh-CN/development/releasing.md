@@ -122,7 +122,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
    git push origin dev
    ```
 
-   claude.ai 上的插件目录从 `claude-plugin` 读取 Claude Code 插件。只有 Tag 作业会移动这个分支，每次都移到版本提交，因此目录对每个版本只检查一次。
+   claude.ai 上的插件目录从 `claude-plugin` 读取 Claude Code 插件。只有 Tag 作业会移动这个分支，每次都移到版本提交，因此目录对每个版本只检查一次。在目录的开发者门户中，插件的 **Tracked branch or tag** 始终设为 `claude-plugin`。
 
 6. 从该版本的标签部署网站（[部署网站](#部署网站)）。
 

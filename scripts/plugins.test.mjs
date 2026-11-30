@@ -131,7 +131,7 @@ test("the Claude Code plugin declares no MCP server and nothing in it tells Clau
   const [entry] = json(".claude-plugin/marketplace.json").plugins;
   const texts = [
     ...files(CLAUDE)
-      .filter((file) => [".md", ".json", ".txt", ".yaml", ".yml"].includes(extname(file)))
+      .filter((file) => !IMAGES[extname(file).toLowerCase()])
       .map((file) => [file, text(file)]),
     [".claude-plugin/marketplace.json", JSON.stringify(entry)],
   ];

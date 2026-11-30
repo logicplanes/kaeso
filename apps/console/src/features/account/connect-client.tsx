@@ -33,7 +33,7 @@ function Steps({ client }: { client: ClientMark }) {
         </Text>
         <CodeBlock copy lang="bash" code={`claude mcp add --transport http --scope user kaeso ${mcpUrl()}`} />
         <Text variant="small" tone="secondary">
-          {t("account.connectClaudePlugin", "Then install the plugin too: its Kaeso skill teaches your agent how to use the tools.")}
+          {t("account.connectClaudePlugin", "Optional: the plugin adds Kaeso's skill, which teaches your agent how to use the tools.")}
         </Text>
         <CodeBlock copy lang="text" code="/plugin install kaeso --marketplace logicplanes/kaeso" />
       </div>

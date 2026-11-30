@@ -122,7 +122,7 @@ Der Workflow **Labels** setzt die Bereichs-Labels und `internal` bei jedem Push 
    git push origin dev
    ```
 
-   Das Plugin-Verzeichnis auf claude.ai liest das Claude-Code-Plugin aus `claude-plugin`. Nur der Job Tag bewegt diesen Branch, jeweils auf den Release-Commit. Das Verzeichnis prüft deshalb jede Version einmal.
+   Das Plugin-Verzeichnis auf claude.ai liest das Claude-Code-Plugin aus `claude-plugin`. Nur der Job Tag bewegt diesen Branch, jeweils auf den Release-Commit. Das Verzeichnis prüft deshalb jede Version einmal. Im Entwicklerportal des Verzeichnisses bleibt **Tracked branch or tag** des Plugins auf `claude-plugin`.
 
 6. Verteilen Sie die Websites vom Tag des Releases ([Websites verteilen](#websites-verteilen)).
 
