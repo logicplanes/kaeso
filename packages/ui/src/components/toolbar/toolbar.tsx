@@ -56,9 +56,12 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: s
     };
     fade();
     bar.addEventListener("scroll", fade, { passive: true });
-    const stop = observeResize([bar], fade);
+    const sized = () => (overflow === "scroll" ? observeResize([bar, ...bar.children], fade) : () => {});
+    let stop = sized();
     const watch = new MutationObserver(() => {
       rove();
+      stop();
+      stop = sized();
       fade();
     });
     watch.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
