@@ -340,7 +340,7 @@ describe("Tool calls in the request logs", () => {
     projectData({ members: [projectMember()] });
     on("GET", CALLS, apiError(403, "permission_denied", "These calls are hidden from you."));
     const { user } = await renderApp(projectPath("logs?kind=tools&call=call_9999"));
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await screen.findByText("Tool calls couldn't load")).toBeInTheDocument();
     on("GET", CALLS, apiError(503, "unavailable", "Request logs are unavailable right now; try again shortly."));
     on("GET", `${CALLS}/:call`, apiError(404, "not_found", "No such tool call, or you cannot see it."));
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Try again" }));

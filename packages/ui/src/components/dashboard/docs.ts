@@ -66,7 +66,8 @@ export const docs = {
     props: {
       "aria-label": "The list's accessible name.",
       empty: 'What an empty list says: "Nothing in this period".',
-      error: "Set when the rows couldn't load: it takes the place of the list, so a failure never reads as nothing in this period. A string becomes its title.",
+      error:
+        "Set when the rows couldn't load. With no rows yet it takes the place of the list, so a failure never reads as nothing in this period; rows already shown stay after a failed refresh. A string becomes its title.",
       items:
         'The rows: `id`, `label`, `value`, `secondary` (the share or a time), `change` against the previous period (a fraction with its `better` side, or a word such as "New"; on a phone it takes the place of `secondary`, so the label keeps its room) and `share` for the bar; leave `share` out for plain rows.',
       loading: "While the rows load: `rows` lines of their shape.",

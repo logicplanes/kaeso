@@ -111,7 +111,7 @@ describe("organization providers", () => {
     signedIn();
     on("GET", CREDENTIALS, apiError(400, "invalid_request", "The credentials store is locked."));
     const { user } = await renderApp(PATH);
-    expect(await within(await table()).findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await within(await table()).findByText("The provider keys couldn't load")).toBeInTheDocument();
     expect(await notifications().findAllByText("The credentials store is locked.")).not.toHaveLength(0);
     keys([production]);
     await user.click(within(await table()).getByRole("button", { name: "Try again" }));
