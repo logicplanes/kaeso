@@ -122,22 +122,19 @@ export function LimitEditor({
   const names = useProviders(org);
   const options = useMemo(() => scopeModels(models), [models]);
   const { keys } = useOrgProviderKeys(org);
-  // Providers the catalogue serves, plus those the organization reaches without a catalogue model
-  // (a key or a custom provider), as voice listings reach ElevenLabs.
-  const providers = useModelPickerProviders(
-    org,
-    useMemo(
-      () => [
-        ...new Set([
-          ...models.map((m) => m.provider),
-          ...keys.map((k) => k.provider),
-          ...names.list.filter((p) => p.custom).map((p) => p.id),
-          ...value.providers,
-        ]),
-      ],
-      [models, keys, names.list, value.providers],
-    ),
+  // The catalogue's providers, those the organization has keys for or added, and the chosen ones
+  // come first; any other provider is found by search, as voice listings reach ElevenLabs without
+  // a catalogue model and a person may not see the organization's keys.
+  const listed = useMemo(
+    () =>
+      new Set([...models.map((m) => m.provider), ...keys.map((k) => k.provider), ...names.list.filter((p) => p.custom).map((p) => p.id), ...value.providers]),
+    [models, keys, names.list, value.providers],
   );
+  const offered = useModelPickerProviders(
+    org,
+    useMemo(() => [...new Set([...listed, ...names.list.map((p) => p.id)])], [listed, names.list]),
+  );
+  const providers = useMemo(() => offered.map((p) => (listed.has(p.id) ? p : { ...p, searchOnly: true })), [offered, listed]);
   return (
     <div className="flex flex-col gap-16">
       {!fixedKind && (

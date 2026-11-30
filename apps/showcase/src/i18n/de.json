@@ -1291,7 +1291,7 @@
   "The first option and the pill's text while nothing is chosen, such as \"Every provider and model\"; choosing it clears the choice.": "Die erste Option und der Text der Pille, solange nichts gewählt ist, etwa „Alle Anbieter und Modelle“; sie zu wählen leert die Auswahl.",
   "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.": "Die angebotenen Modelle: Wert, Anbieter, Modell-ID, Name und ob sie veraltet sind. Veraltete Modelle erscheinen, wenn sie gewählt sind oder über den Schalter „Veraltete anzeigen“ der Liste.",
   "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.": "Wird mit den gewählten Anbieter-IDs und Modellwerten aufgerufen. Wer einen Anbieter wählt, entfernt dessen Modelle, die er schon umfasst.",
-  "The providers to offer: id, name and whether the organization has connected it, which lists it first.": "Die angebotenen Anbieter: ID, Name und ob die Organisation ihn verbunden hat, was ihn zuerst listet.",
+  "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.": "Die angebotenen Anbieter: ID, Name, ob die Organisation ihn verbunden hat, was ihn zuerst listet, und ob er erst bei einer Suche erscheint.",
   "The height of the pill.": "Die Höhe der Pille.",
   "The chosen provider ids and model values, when you control them.": "Die gewählten Anbieter-IDs und Modellwerte, wenn Sie sie selbst steuern."
 }

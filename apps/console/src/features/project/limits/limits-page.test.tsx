@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { USER, providers, signedIn, without } from "~/test/fixtures";
+import { USER, membership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
@@ -388,6 +388,22 @@ describe("LimitsPage", () => {
     expect(scope).toHaveTextContent("1 provider or model");
     await user.click(await screen.findByRole("option", { name: "Every provider and model" }));
     expect(scope).toHaveTextContent("Every provider and model");
+  });
+
+  it("finds any provider by search, also for someone who can't see the organization's keys", async () => {
+    const rights = membership().rights.filter((r) => r !== "provider_credentials.view");
+    signedIn({ session: whoAmI({ memberships: [membership({ rights })] }) });
+    stubProject({ limits: [] });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Counts requests to/ }));
+    const list = await screen.findByRole("listbox");
+    expect(within(list).queryByRole("option", { name: /Eleven\s*Labs/ }), "only the catalogue's providers at first").not.toBeInTheDocument();
+    await user.keyboard("eleven");
+    expect(await within(list).findByRole("option", { name: /Eleven\s*Labs/ }), "a provider without a key or a model").toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/credentials")).toHaveLength(0);
   });
 
   it("offers a provider the organization reaches without a catalogue model, as voice listings reach ElevenLabs", async () => {

@@ -22,6 +22,8 @@ export interface ScopePickerProvider {
   id: string;
   name?: string | undefined;
   connected?: boolean | undefined;
+  /** Listed only while the search has text, or once chosen: a provider few limits name. */
+  searchOnly?: boolean | undefined;
 }
 
 export interface ScopePickerModel {
@@ -142,8 +144,9 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
 
   const groups = useMemo<CommandListGroup[]>(() => {
     if (!open) return [];
+    const searching = query.trim() !== "";
     const providerItems: CommandListItem[] = order
-      .filter((id) => providerById.has(id))
+      .filter((id) => providerById.has(id) && (searching || !providerById.get(id)?.searchOnly || chosenProviders.has(id)))
       .map((id) => ({
         value: providerValue(id),
         label: nameOf(id),
@@ -200,7 +203,7 @@ export const ScopePicker = forwardRef<HTMLButtonElement, ScopePickerProps>(funct
       ...(providerItems.length ? [{ id: "providers", label: t("scopePicker.providers", "Providers"), items: providerItems }] : []),
       ...modelGroups,
     ];
-  }, [open, order, providerById, nameOf, models, current.models, chosenProviders, every, t, formatNumber, showDeprecated]);
+  }, [open, order, providerById, nameOf, models, current.models, chosenProviders, every, t, formatNumber, showDeprecated, query]);
   // Deprecated models stay out of the way until asked for, as in the model picker; one already
   // chosen always shows.
   const hasDeprecated = models.some((m) => m.deprecated && !current.models.includes(m.value));

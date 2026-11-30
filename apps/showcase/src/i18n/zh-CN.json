@@ -1291,7 +1291,7 @@
   "The first option and the pill's text while nothing is chosen, such as \"Every provider and model\"; choosing it clears the choice.": "第一个选项，以及未选择任何内容时按钮上的文字，例如“所有服务商和模型”；选择它会清空所选内容。",
   "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.": "提供的模型：其值、服务商、模型 ID、名称以及是否已弃用。已弃用的模型在被选中后显示，或通过列表中的“显示已弃用”开关显示。",
   "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.": "以所选的服务商 ID 和模型值调用。选择某个服务商时会移除其模型，因为该服务商已涵盖它们。",
-  "The providers to offer: id, name and whether the organization has connected it, which lists it first.": "提供的服务商：ID、名称以及组织是否已连接它；已连接的排在前面。",
+  "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.": "提供的服务商：ID、名称、组织是否已连接它（已连接的排在前面），以及是否仅在搜索时显示。",
   "The height of the pill.": "按钮的高度。",
   "The chosen provider ids and model values, when you control them.": "由您控制时，所选的服务商 ID 和模型值。"
 }

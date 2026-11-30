@@ -8,6 +8,7 @@ const providers = [
   { id: "openai", name: "OpenAI" },
   { id: "anthropic", name: "Anthropic", connected: true },
   { id: "deepseek", name: "DeepSeek" },
+  { id: "elevenlabs", name: "ElevenLabs", searchOnly: true },
 ];
 
 const models: ScopePickerModel[] = [
@@ -63,6 +64,19 @@ describe("ScopePicker", () => {
     expect(within(list).getByRole("option", { name: "Every provider and model" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("switch", { name: "Show deprecated" }));
     expect(within(screen.getByRole("listbox")).getByRole("option", { name: /GPT-4/ })).toHaveTextContent("Deprecated");
+  });
+
+  it("lists a search-only provider once the search finds it", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    const list = await open(user);
+    expect(within(list).queryByRole("option", { name: /ElevenLabs/ })).not.toBeInTheDocument();
+    await user.keyboard("eleven");
+    await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: /Eleven\s*Labs/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ providers: ["elevenlabs"], models: [] });
+    await user.clear(screen.getByRole("combobox"));
+    expect(within(screen.getByRole("listbox")).getByRole("option", { name: /ElevenLabs/ }), "a chosen one stays listed").toBeInTheDocument();
   });
 
   it("chooses providers and models as removable chips, and a provider takes over its models", async () => {

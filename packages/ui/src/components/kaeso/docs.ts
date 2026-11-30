@@ -177,7 +177,8 @@ export const docs = {
       models:
         "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.",
       onValueChange: "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.",
-      providers: "The providers to offer: id, name and whether the organization has connected it, which lists it first.",
+      providers:
+        "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.",
       size: "The height of the pill.",
       value: "The chosen provider ids and model values, when you control them.",
     },
