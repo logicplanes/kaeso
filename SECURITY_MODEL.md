@@ -7,6 +7,7 @@ This is the threat model of Kaeso: its components, trust boundaries, assets, the
 Kaeso is a self-hosted, multi-tenant AI gateway (Rust, Tokio, Axum). Apps send model requests with OpenAI / Anthropic / Google / ElevenLabs SDKs and a Kaeso API key (`sk-kso-…`); Kaeso checks the key, rights and limits, picks a provider key and calls the provider. A React console on the same origin manages everything through the Platform API. One install serves many organizations (projects, members, roles, API keys, provider keys, budgets, request logs, MCP portal).
 
 Boundaries:
+
 - Internet → gateway public paths (`/v1`, `/v1beta`, `/v2`, `/platform/v1` incl. unauthenticated `auth/*`, `/mcp`, `/mcp/<project id>`, `/oauth/*`, health).
 - Organization ↔ organization, project ↔ project, instance admin ↔ organizations.
 - Gateway → admin-chosen outbound URLs (custom provider base URLs, MCP servers, OIDC issuers, CIMD URLs, provider result links), through the SSRF guard.
@@ -15,31 +16,31 @@ Boundaries:
 
 ## Components
 
-| Name | Covers |
-| --- | --- |
-| **Model API** | `crates/kaeso-server/src/model_api`, pipeline, `services/limits.rs`, `cache.rs` (response cache), `ingest` |
-| **Platform API** | `crates/kaeso-server/src/platform` (incl. `auth/*`, `access.rs`, `grants.rs`, `rights.rs`), `src/auth`, `src/scim`, `crates/kaeso-core/src/rights`, `crates/kaeso-store` |
-| **MCP** | `crates/kaeso-server/src/mcp` (OAuth, CIMD), `src/portal`, `services/mcp_*`, `crates/kaeso-mcp`, `crates/kaeso-upstream/src/mcp.rs` |
-| **KPP codecs** | `crates/kaeso-kpp`, `crates/kaeso-codecs` |
-| **Outbound guard** | `crates/kaeso-upstream` (`guard.rs`, provider clients), `crates/kaeso-core/src/net.rs` |
-| **Console** | `apps/console`, `apps/mcp-views`, `packages/ui`, `deploy/console` (Caddy) |
-| **Updater** | `crates/kaeso-updater`, `crates/kaeso-update`, `crates/kaeso-server/src/services/updates.rs` |
-| **Crypto & mail** | `crates/kaeso-crypto`, `crates/kaeso-mail` |
-| **Deployment** | `deploy/compose.yaml`, `deploy/*.Dockerfile`, `deploy/helm` |
+| Name               | Covers                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Model API**      | `crates/kaeso-server/src/model_api`, pipeline, `services/limits.rs`, `cache.rs` (response cache), `ingest`                                                               |
+| **Platform API**   | `crates/kaeso-server/src/platform` (incl. `auth/*`, `access.rs`, `grants.rs`, `rights.rs`), `src/auth`, `src/scim`, `crates/kaeso-core/src/rights`, `crates/kaeso-store` |
+| **MCP**            | `crates/kaeso-server/src/mcp` (OAuth, CIMD), `src/portal`, `services/mcp_*`, `crates/kaeso-mcp`, `crates/kaeso-upstream/src/mcp.rs`                                      |
+| **KPP codecs**     | `crates/kaeso-kpp`, `crates/kaeso-codecs`                                                                                                                                |
+| **Outbound guard** | `crates/kaeso-upstream` (`guard.rs`, provider clients), `crates/kaeso-core/src/net.rs`                                                                                   |
+| **Console**        | `apps/console`, `apps/mcp-views`, `packages/ui`, `deploy/console` (Caddy)                                                                                                |
+| **Updater**        | `crates/kaeso-updater`, `crates/kaeso-update`, `crates/kaeso-server/src/services/updates.rs`                                                                             |
+| **Crypto & mail**  | `crates/kaeso-crypto`, `crates/kaeso-mail`                                                                                                                               |
+| **Deployment**     | `deploy/compose.yaml`, `deploy/*.Dockerfile`, `deploy/helm`                                                                                                              |
 
 ## Entry points and who can reach them
 
-| Attacker | Reaches |
-| --- | --- |
-| Anyone on the internet | All public paths above, incl. sign-in, sign-up, invitations, reset, first-run setup link, OIDC callbacks, `/mcp` OAuth |
-| API key holder | Model requests and MCP portal calls within the key's models, tools and limits |
-| Organization member | Console session (`__Host-kaeso_session`) with org/project/custom-role rights |
-| Org admin / owner | Their own organization only |
-| Instance admin | Instance settings, users, updates — no rights inside organizations |
-| Model provider / custom provider server | Every byte of replies, streams, headers, error bodies, result links, usage |
-| MCP server an org added | Tool definitions, tool answers, OAuth metadata, token responses |
-| SSO identity provider | Discovery and token responses for its own organization |
-| Author of prompts / output the console renders | Markdown, code blocks, links, images, file names |
+| Attacker                                       | Reaches                                                                                                                |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Anyone on the internet                         | All public paths above, incl. sign-in, sign-up, invitations, reset, first-run setup link, OIDC callbacks, `/mcp` OAuth |
+| API key holder                                 | Model requests and MCP portal calls within the key's models, tools and limits                                          |
+| Organization member                            | Console session (`__Host-kaeso_session`) with org/project/custom-role rights                                           |
+| Org admin / owner                              | Their own organization only                                                                                            |
+| Instance admin                                 | Instance settings, users, updates — no rights inside organizations                                                     |
+| Model provider / custom provider server        | Every byte of replies, streams, headers, error bodies, result links, usage                                             |
+| MCP server an org added                        | Tool definitions, tool answers, OAuth metadata, token responses                                                        |
+| SSO identity provider                          | Discovery and token responses for its own organization                                                                 |
+| Author of prompts / output the console renders | Markdown, code blocks, links, images, file names                                                                       |
 
 Who can get an account depends on the install: it may enable public sign-up and the read-only demo (`auth.demo_user`), so every attacker in the table is assumed.
 
