@@ -34,7 +34,6 @@ export interface ProjectPage {
 
 export type ProjectGroup = "use" | "gateway" | "access";
 
-/** The project's pages in the sidebar: what it does first, then what it serves, then who may change it. */
 export const PROJECT_GROUPS: { id: ProjectGroup; label?: () => string }[] = [
   { id: "use" },
   { id: "gateway", label: () => t("shell.group.gateway", "Gateway") },
