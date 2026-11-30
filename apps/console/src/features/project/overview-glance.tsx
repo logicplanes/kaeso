@@ -172,7 +172,10 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
   const base = projectPath(org, project);
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
   if (!rights.has("limits.view")) return null;
-  const list = limits.data ?? [];
+  const all = limits.data ?? [];
+  // The month's spend cell above draws the spend budget against what was spent; here it would be the same bar twice.
+  const above = rights.has("costs.view") && all.some((l) => l.kind === "spend_budget");
+  const list = above ? all.filter((l) => l.kind !== "spend_budget") : all;
   return (
     <DashboardCell
       className={className}
@@ -191,7 +194,9 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
             </Text>
           ) : !limits.isPending && list.length === 0 ? (
             <Text variant="small" tone="tertiary">
-              {t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
+              {above
+                ? t("project.overview.onlyBudget", "The spend budget above is this project's only limit.")
+                : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
             </Text>
           ) : (
             list.map((l) => <Limit key={l.id} limit={l} />)

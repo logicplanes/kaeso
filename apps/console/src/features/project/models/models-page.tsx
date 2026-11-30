@@ -332,7 +332,21 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 }
               />
             ) : (
-              <List aria-label={common.models()} groups={groups} onOpen={(item) => setSearch({ model: item.id })} />
+              <List
+                aria-label={common.models()}
+                groups={groups}
+                headings={{
+                  title: t("models.heading.model", "Model"),
+                  meta: (
+                    <span className="hidden items-center gap-8 md:flex">
+                      <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
+                      <span className="min-w-96 text-right">{t("models.heading.price", "Price per 1M")}</span>
+                    </span>
+                  ),
+                  date: t("models.field.released", "Released"),
+                }}
+                onOpen={(item) => setSearch({ model: item.id })}
+              />
             )}
           </AppFrame.Body>
         </>

@@ -59,9 +59,16 @@ export interface ListGroup {
 
 type Flat = { kind: "header"; group: ListGroup; key: string } | { kind: "row"; item: ListItemData; depth: 0 | 1; lastChild: boolean; key: string };
 
+export interface ListHeadings {
+  title?: ReactNode | undefined;
+  meta?: ReactNode | undefined;
+  date?: ReactNode | undefined;
+}
+
 export interface ListProps {
   items?: ListItemData[] | undefined;
   groups?: ListGroup[] | undefined;
+  headings?: ListHeadings | undefined;
   onOpen?: ((item: ListItemData) => void) | undefined;
   selectable?: boolean | undefined;
   selected?: Set<string> | undefined;
@@ -99,6 +106,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   {
     items,
     groups,
+    headings,
     onOpen,
     selectable,
     selected: selectedProp,
@@ -394,7 +402,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         <div role="row">
           <div role="gridcell">{empty}</div>
         </div>
-      ) : virtual && VirtualRows ? (
+      ) : null}
+      {headings && !narrow && !none && <Headings headings={headings} dated={dated} selectable={!!selectable} ruled={!groups} />}
+      {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
         <VirtualRows
           count={flat.length}
           estimateSize={estimateSize}
@@ -417,6 +427,31 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   );
 });
 List.displayName = "List";
+
+function Headings({ headings, dated, selectable, ruled }: { headings: ListHeadings; dated: boolean; selectable: boolean; ruled: boolean }) {
+  const card = useInset();
+  const padded = useGutterPadded();
+  return (
+    <div role="row" className={card || padded ? "px-0" : "px-24"}>
+      <div className={cn("flex h-32 items-center gap-12 text-small text-fg-tertiary", card ? "px-20" : "px-12", ruled && !card && "row-rule")}>
+        {selectable && <span aria-hidden className="size-18 shrink-0" />}
+        <span role="columnheader" className="min-w-0 flex-1 truncate">
+          {headings.title}
+        </span>
+        {headings.meta && (
+          <span role="columnheader" className="flex shrink-0 items-center gap-6">
+            {headings.meta}
+          </span>
+        )}
+        {(headings.date || dated) && (
+          <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}>
+            {headings.date}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function rowTone(card: boolean, selected: boolean) {
   if (selected)

@@ -76,6 +76,7 @@
   "project.overview.neverResets": "Wird nie zurückgesetzt",
   "project.overview.noErrors": "Keine fehlgeschlagenen Anfragen.",
   "project.overview.noLimits": "Keine Projektlimits. Schlüssel und Mitglieder können eigene haben.",
+  "project.overview.onlyBudget": "Das Ausgabenbudget oben ist das einzige Limit dieses Projekts.",
   "project.overview.noModel": "Kein Modell",
   "project.overview.noRequests": "Keine Anfragen in diesem Zeitraum",
   "project.overview.playground": "Playground",

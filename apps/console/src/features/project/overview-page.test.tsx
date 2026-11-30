@@ -179,13 +179,41 @@ describe("the project overview", () => {
     expect(within(keys).getAllByRole("button")[0]).toHaveTextContent("checkout-web");
     expect(await screen.findByRole("list", { name: "Members" })).toHaveTextContent("Developer");
     const limits = screen.getByRole("heading", { name: "Limits" }).closest("section") as HTMLElement;
-    expect(within(limits).getByText("Hard limit")).toBeInTheDocument();
+    expect(screen.getAllByText("Hard limit")).toHaveLength(1);
+    expect(limits).toHaveTextContent("The spend budget above is this project's only limit.");
     expect(screen.getAllByRole("link", { name: "Manage" }).map((l) => l.getAttribute("href"))).toEqual([
       projectPath("limits"),
       projectPath("models"),
       projectPath("keys"),
       projectPath("members"),
     ]);
+  });
+
+  it("draws the spend budget once, beside the month's spend, and leaves it out of the limits", async () => {
+    signedIn();
+    projectData({
+      limits: [
+        limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" }),
+        limit({ id: "lim_rate", kind: "request_rate", period: "minute", amount: "600", used: "12" }),
+      ],
+    });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(limits).toHaveTextContent("12 of 600"));
+    expect(limits).not.toHaveTextContent("Spend budget");
+    expect(screen.getAllByText("Spend budget")).toHaveLength(1);
+  });
+
+  it("says the spend budget above is the only limit, rather than that the project has none", async () => {
+    signedIn();
+    projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(limits).toHaveTextContent("The spend budget above is this project's only limit."));
   });
 
   it("words every kind of limit by its window", async () => {

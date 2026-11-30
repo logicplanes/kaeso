@@ -54,10 +54,8 @@ function ProjectsCell({ org }: { org: string }) {
   });
   const rows = shown.map((p, i) => {
     const days = byBucket(daily[i]?.data ?? [], from, today);
-    return { p, i, days, requests: days.at(-1)?.row?.requests ?? 0 };
+    return { p, i, days, requests: usageOf(p.id)?.requests ?? 0 };
   });
-  // The six with the most requests in 14 days, in the order of the number each row shows: today's.
-  if (canUsage) rows.sort((a, b) => b.requests - a.requests || a.i - b.i);
   const items: RankItem[] = rows.map(({ p, i, days, requests }) => ({
     id: p.id,
     label: (
@@ -92,7 +90,7 @@ function ProjectsCell({ org }: { org: string }) {
   return (
     <DashboardCell
       className="lg:col-span-2"
-      title={canUsage ? t("orgHome.projectsToday", "Projects, requests today") : t("common.projects", "Projects")}
+      title={canUsage ? t("orgHome.projectsRequests", "Projects, requests in 14 days") : t("common.projects", "Projects")}
       {...(canUsage ? { href: `${orgPath(org)}/analytics/projects` } : {})}
       actions={
         <Button size="sm" variant="ghost" href={`${orgPath(org)}/projects`}>

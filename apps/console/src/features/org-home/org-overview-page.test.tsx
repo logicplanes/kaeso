@@ -195,18 +195,18 @@ describe("the organization overview", () => {
     models(0);
     on("GET", "orgs/:org/projects", () => new Promise(() => {}));
     await renderApp(`/orgs/${ORG}`);
-    const cell = (await screen.findByRole("link", { name: /Projects, requests today/ })).closest("section") as HTMLElement;
+    const cell = (await screen.findByRole("link", { name: /Projects, requests in 14 days/ })).closest("section") as HTMLElement;
     expect(within(cell).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
-  it("lists the projects by today's requests and opens one", async () => {
+  it("lists the projects by their requests in the 14 days their trends draw, and opens one", async () => {
     signedIn();
     usage();
     models(0);
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*12/));
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*3/);
+    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
+    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
     await user.click(within(list).getByRole("button", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
   });
@@ -230,11 +230,11 @@ describe("the organization overview", () => {
     }));
     await renderApp(`/orgs/${ORG}`);
     const onPhone = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*12/));
+    await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(onPhone).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
   });
 
-  it("orders the projects by the number it shows, today's requests, not by the last 14 days", async () => {
+  it("shows each project's requests over the 14 days its trend draws, not today's alone", async () => {
     signedIn();
     usage();
     on("GET", "orgs/:org/projects/:project/usage", ({ params }: { params: Record<string, string> }) => ({
@@ -242,9 +242,10 @@ describe("the organization overview", () => {
     }));
     models(0);
     await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("link", { name: /Projects, requests in 14 days/ })).toBeInTheDocument();
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Support triage.*265/));
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Checkout assistant.*12/);
+    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
+    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
     expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 

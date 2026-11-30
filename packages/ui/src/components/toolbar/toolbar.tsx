@@ -12,15 +12,23 @@ export const KAESO_TOOLBAR_VARIANTS = {
     },
     inset: { classes: "min-h-48 gap-8 px-0 py-6", description: "48px without side padding, inside padded content" },
   },
+  overflow: {
+    wrap: { classes: "flex-wrap", description: "Controls that don't fit move to a second line (default)" },
+    scroll: {
+      classes: "flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scrollbar-none max-sm:scroll-fade-x max-sm:*:shrink-0",
+      description: "On a phone the bar stays one line and scrolls sideways, fading at the cut edge; for a bar of many filters",
+    },
+  },
 } as const;
-export const KAESO_TOOLBAR_DEFAULT_VARIANTS = { size: "md" } as const;
+export const KAESO_TOOLBAR_DEFAULT_VARIANTS = { size: "md", overflow: "wrap" } as const;
 
 export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
   size?: keyof typeof KAESO_TOOLBAR_VARIANTS.size | undefined;
+  overflow?: keyof typeof KAESO_TOOLBAR_VARIANTS.overflow | undefined;
   "aria-label": string;
 }
 
-const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: sizeProp, className, onKeyDown, onFocus, ...props }, ref) {
+const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: sizeProp, overflow = "wrap", className, onKeyDown, onFocus, ...props }, ref) {
   const inset = useInset();
   const size = sizeProp ?? (inset ? "inset" : "md");
   const own = useRef<HTMLDivElement | null>(null);
@@ -47,7 +55,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: s
       ref={refs}
       role="toolbar"
       aria-orientation="horizontal"
-      className={cn("flex shrink-0 flex-wrap items-center", KAESO_TOOLBAR_VARIANTS.size[size].classes, className)}
+      className={cn("flex shrink-0 items-center", KAESO_TOOLBAR_VARIANTS.size[size].classes, KAESO_TOOLBAR_VARIANTS.overflow[overflow].classes, className)}
       onFocus={(e) => {
         onFocus?.(e);
         const bar = own.current;

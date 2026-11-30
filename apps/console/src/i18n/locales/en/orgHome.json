@@ -367,7 +367,7 @@
   "orgHome.projectTrend": "{project}: requests per day, the last 14 days",
   "orgHome.projectsAndUnassigned": "{projects}, and every unassigned project",
   "orgHome.projectsFailed": "The projects couldn't load",
-  "orgHome.projectsToday": "Projects, requests today",
+  "orgHome.projectsRequests": "Projects, requests in 14 days",
   "orgHome.providerKeyOrProject": "Provider, key or project",
   "orgHome.providerKeys": "Provider keys",
   "orgHome.providerKeysFailed": "The provider keys couldn't load",

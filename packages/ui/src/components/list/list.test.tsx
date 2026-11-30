@@ -74,6 +74,15 @@ describe("List", () => {
     expect(screen.getByRole("gridcell").lastElementChild).toHaveTextContent("Expires in 30 days");
   });
 
+  it("names its columns in a heading row above the rows, and draws none over an empty list", () => {
+    const headings = { title: "Model", meta: "Price per 1M", date: "Released" };
+    const { rerender } = render(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10", date: "Sep 2026" }]} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
+    expect(screen.getAllByRole("columnheader")[2]!.style.minWidth).toBe("max(112px, var(--k-list-date, 0px))");
+    rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" />);
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+    expect(screen.getByText("No models yet")).toBeInTheDocument();
+  });
   it("puts a leading avatar before the title", () => {
     render(<List aria-label="Members" items={[{ id: "ada", title: "Ada", leading: <span data-testid="avatar" /> }]} />);
     const cell = screen.getByRole("gridcell");

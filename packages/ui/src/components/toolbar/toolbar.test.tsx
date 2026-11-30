@@ -38,6 +38,14 @@ describe("Toolbar keyboard", () => {
     </>
   );
 
+  it("wraps by default, and with overflow scroll stays one line that scrolls sideways on a phone", () => {
+    const { rerender } = render(<Toolbar aria-label="Filter requests" />);
+    expect(screen.getByRole("toolbar")).toHaveClass("flex-wrap");
+    expect(screen.getByRole("toolbar")).not.toHaveClass("max-sm:overflow-x-auto");
+    rerender(<Toolbar aria-label="Filter requests" overflow="scroll" />);
+    expect(screen.getByRole("toolbar")).toHaveClass("max-sm:flex-nowrap", "max-sm:overflow-x-auto", "max-sm:scroll-fade-x");
+  });
+
   it("is one tab stop, and Tab comes back to the control that last had focus", async () => {
     render(bar);
     screen.getByRole("button", { name: "Before" }).focus();

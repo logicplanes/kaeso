@@ -122,7 +122,7 @@ describe("Settings rows", () => {
   });
 
   it("marks the group as framed, so a section's heading above it draws no rule against the group's own edge", () => {
-    render(<SettingsGroup aria-label="Account" />);
+    render(<SettingsGroup aria-label="Account">Name</SettingsGroup>);
     expect(screen.getByRole("group", { name: "Account" })).toHaveAttribute("data-framed");
   });
 

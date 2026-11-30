@@ -78,7 +78,7 @@
   "orgHome.projectTrend": "{project}: Anfragen pro Tag, die letzten 14 Tage",
   "orgHome.projectsAndUnassigned": "{projects} und alle übrigen Projekte",
   "orgHome.projectsFailed": "Die Projekte konnten nicht geladen werden",
-  "orgHome.projectsToday": "Projekte, Anfragen heute",
+  "orgHome.projectsRequests": "Projekte, Anfragen in 14 Tagen",
   "orgHome.providerKeyOrProject": "Anbieter, Schlüssel oder Projekt",
   "orgHome.providerKeys": "Anbieter-Schlüssel",
   "orgHome.providerKeysFailed": "Die Anbieter-Schlüssel konnten nicht geladen werden",
