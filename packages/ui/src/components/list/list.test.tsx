@@ -79,6 +79,10 @@ describe("List", () => {
     const { rerender } = render(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10", date: "Sep 2026" }]} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
     expect(screen.getAllByRole("columnheader")[2]!.style.minWidth).toBe("max(112px, var(--k-list-date, 0px))");
+    expect(screen.getByRole("grid", { name: "Models" })).toHaveAttribute("aria-rowcount", "2");
+    expect(screen.getAllByRole("row").map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2"]);
+    rerender(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10" }]} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M"]);
     rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" />);
     expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
     expect(screen.getByText("No models yet")).toBeInTheDocument();

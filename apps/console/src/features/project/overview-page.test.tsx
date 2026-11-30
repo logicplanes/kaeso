@@ -206,6 +206,22 @@ describe("the project overview", () => {
     expect(screen.getAllByText("Spend budget")).toHaveLength(1);
   });
 
+  it("keeps a second spend budget under the limits, since the month's spend draws only the first", async () => {
+    signedIn();
+    projectData({
+      limits: [
+        limit({ id: "lim_month", kind: "spend_budget", period: "month", amount: "110", used: "71.45" }),
+        limit({ id: "lim_day", kind: "spend_budget", period: "day", amount: "9", used: "2" }),
+      ],
+    });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(limits).toHaveTextContent("Spend budget"));
+    expect(screen.getAllByText("Spend budget")).toHaveLength(2);
+  });
+
   it("says the spend budget above is the only limit, rather than that the project has none", async () => {
     signedIn();
     projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" })] });

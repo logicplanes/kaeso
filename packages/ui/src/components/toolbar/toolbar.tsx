@@ -3,6 +3,7 @@ import { cn } from "../../utils/cn.js";
 import { useInset } from "../../utils/inset.js";
 import { arrowFocus, rowItems } from "../../utils/arrow-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
+import { observeResize } from "../../utils/observe-resize.js";
 
 export const KAESO_TOOLBAR_VARIANTS = {
   size: {
@@ -46,10 +47,27 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: s
       }
     };
     rove();
-    const watch = new MutationObserver(rove);
+    const fade = () => {
+      if (overflow !== "scroll") return;
+      const start = Math.abs(bar.scrollLeft);
+      const end = bar.scrollWidth - bar.clientWidth - start;
+      bar.style.setProperty("--scroll-area-overflow-x-start", `${Math.max(0, start)}px`);
+      bar.style.setProperty("--scroll-area-overflow-x-end", `${Math.max(0, end)}px`);
+    };
+    fade();
+    bar.addEventListener("scroll", fade, { passive: true });
+    const stop = observeResize([bar], fade);
+    const watch = new MutationObserver(() => {
+      rove();
+      fade();
+    });
     watch.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
-    return () => watch.disconnect();
-  }, []);
+    return () => {
+      watch.disconnect();
+      bar.removeEventListener("scroll", fade);
+      stop();
+    };
+  }, [overflow]);
   return (
     <div
       ref={refs}
