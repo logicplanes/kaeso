@@ -11,7 +11,7 @@ const lightness = (rgb: string) => {
   return r + g + b;
 };
 
-// Waits for the style change to start (two frames) and for every transition on the element to end.
+// A transition only shows up in getAnimations() once the style change has been applied a frame later.
 const settled = (el: Locator) =>
   el.evaluate(async (node) => {
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -101,23 +101,23 @@ test("a pressed toggle darkens under the pointer instead of turning lighter", as
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("a tapped calendar day shows that it is chosen, with no hover left on it", async ({ page }) => {
+  test("a calendar day takes no hover fill, so a tap never leaves one behind", async ({ page }) => {
     await open(page, "/components/date-picker/examples");
     await page.getByRole("button", { description: "Period", exact: true }).first().tap();
     const calendar = page.getByRole("dialog", { name: "Choose a date range" });
     await expect(calendar).toBeVisible();
-    const day = calendar.locator("td.k-day:not(.k-disabled):not(.k-outside) > button", { hasText: /^12$/ }).first();
-    await day.tap();
-    await expect(day.locator("xpath=..")).toHaveClass(/k-range-start|k-selected/);
+    const day = calendar
+      .locator("td.k-day:not(.k-selected, .k-range-start, .k-range-end, .k-range-middle, .k-disabled, .k-outside, .k-today) > button")
+      .first();
+    const rest = await look(day);
+    await day.evaluate((node) => node.setAttribute("data-probe", ""));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-probe]" });
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
     await settled(day);
-    const ink = await day.evaluate((node) => {
-      const probe = document.createElement("span");
-      probe.style.backgroundColor = "var(--k-ink)";
-      node.parentElement!.appendChild(probe);
-      const color = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return color;
-    });
-    expect((await look(day)).fill).toBe(ink);
+    expect((await look(day)).fill).toBe(rest.fill);
   });
 });
