@@ -24,9 +24,9 @@ claude mcp add --transport http kaeso https://kaeso.example.com/mcp
 
 ### Claude Code
 
-上面的命令会把服务器添加到当前项目。加上 `--scope user` 后，它在每个项目中都可用。`/mcp` 用于登录，撤销智能体之后也用它重新登录。
+上面的命令会把服务器添加到当前项目。加上 `--scope user` 后，它在每个项目中都可用。`/mcp` 用于登录，撤销智能体之后也用它重新登录。如果 `/mcp` 还没有列出 `kaeso`，请重启 Claude Code。
 
-Kaeso 插件会添加 Kaeso 的技能。它教智能体使用服务器的工具；如果服务器尚未连接，它会询问您实例的地址并完成连接：
+Kaeso 插件会添加 Kaeso 的技能，教智能体如何使用服务器的工具。插件本身不包含服务器，因此还需用上面的命令添加服务器：
 
 ```text
 /plugin install kaeso --marketplace logicplanes/kaeso
@@ -36,13 +36,17 @@ Kaeso 插件会添加 Kaeso 的技能。它教智能体使用服务器的工具�
 
 ### 网页版、桌面版和移动版 Claude 以及 Cowork
 
-这些环境无法运行命令，请将 Kaeso 添加为自定义连接器。打开**Customize** › **Connectors**，选择 **Add custom connector**，名称填 `Kaeso`，再填入实例的 MCP 地址，然后选择 **Connect** 并登录。也可以打开下面的链接，在 `connectorUrl=` 之后填入经百分号编码的实例地址，表单会自动填好：
+这些环境无法运行命令，请将 Kaeso 添加为自定义连接器。Claude 从 Anthropic 的服务器访问它，因此实例地址必须以 `https://` 开头，并能从任何网络打开。位于 `localhost`、私有网络或 VPN 之后的实例只能在 Claude Code 中使用。
+
+打开**Customize** › **Connectors**，选择 **Add custom connector**，名称填 `Kaeso`，再填入实例的 MCP 地址，然后选择 **Connect** 并登录。**Advanced settings** 留空即可：Kaeso 不需要客户端 ID 或密钥。也可以打开下面的链接，在 `connectorUrl=` 之后填入经百分号编码的实例地址，表单会自动填好：
 
 ```text
 https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Kaeso&connectorUrl=https%3A%2F%2Fkaeso.example.com%2Fmcp
 ```
 
-控制台的**添加到 Claude** 按钮会用您实例的地址生成这个链接。之后的新对话就有这些工具。Kaeso 插件的技能会向还没有工具的智能体给出同样的步骤，所以您也可以直接请 Claude 连接 Kaeso。
+控制台的**添加到 Claude** 按钮会用您实例的地址生成这个链接。使用同一个 Claude 账户时，该连接器在网页版、各应用和 Cowork 中都可用。在 Team 或 Enterprise 套餐中，由所有者在组织的连接器设置中添加一次 Kaeso，之后每位成员各自连接。
+
+之后的新对话就有这些工具。如果没有出现，请在输入框下方的工具菜单中开启 **Kaeso**。如果选择 **Connect** 后没有反应，请允许 claude.ai 弹出窗口。Claude 目录中的 Kaeso 插件会添加与 Claude Code 中相同的技能。
 
 ### Codex
 
