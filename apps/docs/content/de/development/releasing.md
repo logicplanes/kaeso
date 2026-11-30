@@ -27,6 +27,7 @@ Alles andere liest die Version, statt sie zu nennen. Eine Seite schreibt `\{{ver
 | `dev` | Der Standard-Branch, auf dem alle Arbeit landet | Nur Pull Requests ([Pull Request mergen lassen](contributing.md#pull-request-mergen-lassen)) |
 | `prod` | Der getaggte Commit des neuesten Releases oder der Commit, der gleich ein Release wird | Der Maintainer, immer als Fast-Forward |
 | `hotfix/X.Y.Z` | Eine Korrektur für das neueste Release, von dessen Tag abgezweigt | Der Maintainer, der ihn nach `prod` pusht |
+| `claude-plugin` | Der Commit des neuesten Releases, aus dem das Plugin-Verzeichnis von Claude das Claude-Code-Plugin liest | Der Job Tag des Release-Workflows, immer als Fast-Forward |
 
 `dev` und `prod` lassen sich weder löschen noch per Force-Push überschreiben, nur der Maintainer kann nach `prod` pushen, und ein `v*`-Tag lässt sich weder verschieben noch löschen.
 
@@ -121,7 +122,7 @@ Der Workflow **Labels** setzt die Bereichs-Labels und `internal` bei jedem Push 
    git push origin dev
    ```
 
-   Das Plugin-Verzeichnis auf claude.ai liest das Claude-Code-Plugin aus `prod`. Sein Eintrag zeigt die veröffentlichte Version deshalb, sobald `prod` den Release-Commit hat.
+   Das Plugin-Verzeichnis auf claude.ai liest das Claude-Code-Plugin aus `claude-plugin`. Nur der Job Tag bewegt diesen Branch, jeweils auf den Release-Commit. Das Verzeichnis prüft deshalb jede Version einmal.
 
 6. Verteilen Sie die Websites vom Tag des Releases ([Websites verteilen](#websites-verteilen)).
 
@@ -147,7 +148,7 @@ Release-Jobs stellen keinen Cache wieder her, den ein anderer Lauf geschrieben h
 
 Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md` und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass diese Änderungen außer `CHANGELOG.md` dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
 
-Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Release-Commit, oder er überlässt Ihnen diesen Push in Schritt 5. Jedes Image, jedes Paket und jedes Asset wird aus dem Tag gebaut.
+Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Release-Commit, oder er überlässt Ihnen diesen Push in Schritt 5. Außerdem bringt er `claude-plugin` per Fast-Forward auf den Release-Commit oder zeigt in seiner Zusammenfassung den Befehl dafür. Jedes Image, jedes Paket und jedes Asset wird aus dem Tag gebaut.
 
 `gh attestation verify` und der Updater prüfen die Attestierungen der Images und von `release.json`. Sie nennen den Commit, auf dem der Lauf begann, denn GitHub signiert sie für den Lauf, und `release.json` nennt denselben Commit. Die Build-Provenienz in jedem Image, die BuildKit schreibt, nennt den Commit des Tags als Quelle. Der Commit des Tags ist also der attestierte Commit oder ein Release-Commit direkt darauf, der nur Version und Changelog ändert.
 

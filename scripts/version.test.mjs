@@ -25,7 +25,7 @@ const tree = (version, extra = {}) => ({
   "CHANGELOG.md": `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-10-16\n`,
   "apps/docs/content/en/index.md": "This documentation describes Kaeso {{version}}.\n",
   "pnpm-lock.yaml": `packages:\n  find-proc@${version}: {}\n`,
-  "plugins/kaeso/.claude-plugin/plugin.json": `{\n  "name": "kaeso",\n  "version": "${version}",\n  "icon": "./assets/icon.png"\n}\n`,
+  "plugins/kaeso/.claude-plugin/plugin.json": `{\n  "name": "kaeso",\n  "version": "${version}",\n  "icon": "./.claude-plugin/icon.png"\n}\n`,
   "plugins/kaeso-cursor/.cursor-plugin/plugin.json": `{\n  "name": "kaeso",\n  "version": "${version}",\n  "logo": "assets/logo.svg"\n}\n`,
   ...extra,
 });
