@@ -228,8 +228,9 @@ describe("LimitsPage", () => {
 
     await screen.findByText("No limits yet");
     const buttons = screen.getAllByRole("button", { name: "Add limit" });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[1] as HTMLElement);
+    expect(buttons).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    await user.click(buttons[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Add limit/ })).toBeInTheDocument();
   });
 

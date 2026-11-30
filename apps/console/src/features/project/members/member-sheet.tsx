@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertDialog, Button, DialogScope, Empty, KeyValue, Section, Sheet, Skeleton, icons } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -78,17 +79,17 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
   });
   const self = userId === session.user.id;
 
-  if (member.isPending || access.isPending || !cat || !roles) return <Skeleton className="w-full" />;
+  if (member.isPending || access.isPending || !cat || !roles) return <Skeleton shape="fields" />;
   if (member.isError) {
-    return (
+    return isApiError(member.error) && member.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(member.error) && member.error.type === "not_found"
-            ? t("project.members.notFound", "This member doesn't exist or was removed.")
-            : t("project.members.loadFailed", "Couldn't load this member.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("project.members.notFound", "This member doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.members.back", "Back to members")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={member} title={t("project.members.loadFailed", "Couldn't load this member.")} />
     );
   }
   const m = member.data;

@@ -98,7 +98,7 @@ export function SharedPage({ token }: { token: string }) {
     return (
       <Frame>
         <Skeleton className="w-320" />
-        <Skeleton className="w-full" />
+        <Skeleton lines={4} />
       </Frame>
     );
   }

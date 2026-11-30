@@ -24,6 +24,7 @@
   "limits.noneMember": "Noch keine Mitgliedslimits",
   "limits.noneProject": "Noch keine Projektlimits",
   "limits.observedShort": "{amount} von Quellen gemeldet",
+  "limits.readAbout": "Mehr über Limits lesen",
   "limits.rowActions": "Aktionen für {limit}",
   "limits.serviceAccount": "Dienstkonto",
   "limits.soft": "Weich",

@@ -8,6 +8,7 @@ import {
   Combobox,
   Empty,
   Icon,
+  Link,
   List,
   Menu,
   Meter,
@@ -21,6 +22,7 @@ import {
   icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
 import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
 import { toast } from "~/shell/toast";
@@ -188,6 +190,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       };
     })
     .filter((g) => g.items.length > 0);
+  const bare = limits.isSuccess && groups.length === 0 && !level && !search.provider;
   const remove = (x: LimitView) => {
     setRemoving(x);
     setRemoveOpen(true);
@@ -214,7 +217,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         }
         actions={
           <span className="flex flex-wrap items-center justify-end gap-8">
-            {scoped.length > 1 && (
+            {!bare && scoped.length > 1 && (
               <ProviderPicker
                 appearance="select"
                 size="sm"
@@ -225,28 +228,32 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                 onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
               />
             )}
-            <Select
-              aria-label={t("limits.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={search.sort ?? "level"}
-              onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
-              options={[
-                { value: "level", label: t("limits.sortLevel", "Level") },
-                { value: "used", label: t("limits.sortUsed", "Most used") },
-              ]}
-            />
+            {!bare && (
+              <Select
+                aria-label={t("limits.sort", "Sort")}
+                size="sm"
+                icon={icons.sort}
+                value={search.sort ?? "level"}
+                onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
+                options={[
+                  { value: "level", label: t("limits.sortLevel", "Level") },
+                  { value: "used", label: t("limits.sortUsed", "Most used") },
+                ]}
+              />
+            )}
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canManage}
-              {...(reason ? { disabledReason: reason } : {})}
-              onClick={() => setAdding(true)}
-            >
-              {t("limits.add", "Add limit")}
-            </Button>
+            {!bare && (
+              <Button
+                size="sm"
+                variant="primary"
+                leadingIcon={icons.add}
+                disabled={!canManage}
+                {...(reason ? { disabledReason: reason } : {})}
+                onClick={() => setAdding(true)}
+              >
+                {t("limits.add", "Add limit")}
+              </Button>
+            )}
           </span>
         }
       />
@@ -254,25 +261,37 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         {limits.isPending || (search.provider && forProvider.isPending) ? (
           <List aria-label={t("limits.title", "Limits")} items={[]} loading />
         ) : limits.isError || forProvider.isError ? (
-          <LoadFailed title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
+          <LoadFailed query={limits.isError ? limits : forProvider} title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
         ) : groups.length === 0 && search.provider ? (
           <Empty
-            size="lg"
+            size="md"
+            icon={icons.search}
             title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
             description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
             actions={<Button onClick={() => go({ level: search.level, sort: search.sort })}>{t("limits.showAllProviders", "Show all providers")}</Button>}
           />
         ) : groups.length === 0 ? (
           <Empty
-            size="lg"
+            {...(level ? { size: "md" as const } : { icon: icons.limit })}
             title={level ? level.none : t("limits.none", "No limits yet")}
             description={level ? level.empty : t("limits.emptyAll", "Spend budgets and rate limits; a request must pass every one that applies.")}
             actions={
-              canManage ? (
-                <Button variant="primary" onClick={() => setAdding(true)}>
-                  {t("limits.add", "Add limit")}
-                </Button>
-              ) : undefined
+              level ? undefined : (
+                <>
+                  <Button
+                    variant="primary"
+                    leadingIcon={icons.add}
+                    disabled={!canManage}
+                    {...(reason ? { disabledReason: reason } : {})}
+                    onClick={() => setAdding(true)}
+                  >
+                    {t("limits.add", "Add limit")}
+                  </Button>
+                  <Link variant="action" href={docsPage("/console/limits-and-budgets")} external>
+                    {t("limits.readAbout", "Read about limits")}
+                  </Link>
+                </>
+              )
             }
           />
         ) : (

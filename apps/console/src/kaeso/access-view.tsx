@@ -14,7 +14,7 @@ export function AccessView({
   rights: readonly HeldRight[] | undefined;
   label: string;
 }) {
-  if (!cat || !rights) return <Skeleton className="w-full" />;
+  if (!cat || !rights) return <Skeleton lines={4} />;
   const where = scope === "org" ? "org" : "project";
   const granted = new Set(rights.map((r) => r.right));
   const groups = rightsGroups(cat, scope, { granted, sources: sourcesOf(cat, rights, where) });

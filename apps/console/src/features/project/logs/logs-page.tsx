@@ -7,11 +7,11 @@ import {
   DataTable,
   DisplayOptions,
   Empty,
-  type FilterChipChoice,
-  type FilterChipProps,
-  useProviderGroups,
   Toolbar,
   icons,
+  useProviderGroups,
+  type FilterChipChoice,
+  type FilterChipProps,
 } from "@logicplanes/kaeso-ui";
 import { useModelGroups } from "@logicplanes/kaeso-ui/playground";
 import { isApiError } from "~/api/errors";
@@ -482,6 +482,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             onRetry={() => void logs.refetch()}
             empty={
               <Empty
+                size="md"
+                icon={filtered && !unavailable ? icons.search : icons.requestLog}
                 title={
                   unavailable
                     ? t("logs.unavailable", "Request logs are unavailable for now")

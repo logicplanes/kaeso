@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, Empty, icons, Input, List, StepDialog, Text } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, Empty, Input, Link, List, StepDialog, Text, icons } from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
@@ -78,6 +79,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
     };
   });
 
+  const bare = accounts.isSuccess && list.length === 0 && scope === "active";
   return (
     <>
       <ProjectHeader
@@ -93,36 +95,47 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
           />
         }
         actions={
-          <Button
-            size="sm"
-            variant="primary"
-            leadingIcon={icons.add}
-            disabled={!canCreate}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setCreating(true)}
-          >
-            {t("project.serviceAccounts.create", "Create service account")}
-          </Button>
+          bare ? undefined : (
+            <Button
+              size="sm"
+              variant="primary"
+              leadingIcon={icons.add}
+              disabled={!canCreate}
+              {...(reason ? { disabledReason: reason } : {})}
+              onClick={() => setCreating(true)}
+            >
+              {t("project.serviceAccounts.create", "Create service account")}
+            </Button>
+          )
         }
       />
       <AppFrame.Body padding="list">
         {accounts.isPending ? (
           <List aria-label={t("project.serviceAccounts.title", "Service accounts")} items={[]} loading />
         ) : accounts.isError ? (
-          <LoadFailed title={t("project.serviceAccounts.listFailed", "The service accounts couldn't load")} size="md" />
+          <LoadFailed query={accounts} title={t("project.serviceAccounts.listFailed", "The service accounts couldn't load")} size="md" />
         ) : scope === "archived" && list.length === 0 ? (
-          <Empty size="lg" title={t("project.serviceAccounts.noneArchived", "No archived service accounts")} />
+          <Empty size="md" title={t("project.serviceAccounts.noneArchived", "No archived service accounts")} />
         ) : list.length === 0 ? (
           <Empty
-            size="lg"
+            icon={icons.serviceAccount}
             title={t("project.serviceAccounts.none", "No service accounts yet")}
             description={t("project.serviceAccounts.noneHint", "Give a deployment or a pipeline keys that outlast the people who made them.")}
             actions={
-              canCreate ? (
-                <Button variant="primary" onClick={() => setCreating(true)}>
+              <>
+                <Button
+                  variant="primary"
+                  leadingIcon={icons.add}
+                  disabled={!canCreate}
+                  {...(reason ? { disabledReason: reason } : {})}
+                  onClick={() => setCreating(true)}
+                >
                   {t("project.serviceAccounts.create", "Create service account")}
                 </Button>
-              ) : undefined
+                <Link variant="action" href={docsPage("/console/members-and-roles")} external>
+                  {t("project.serviceAccounts.readAbout", "Read about service accounts")}
+                </Link>
+              </>
             }
           />
         ) : (

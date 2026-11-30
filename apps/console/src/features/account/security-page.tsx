@@ -43,7 +43,7 @@ export function SecurityPage() {
       description={t("account.securityHint", "How you sign in: your password, a second factor and single sign-on.")}
     >
       {me.isError ? (
-        <LoadFailed title={t("account.securityFailed", "Your security settings couldn't load")} />
+        <LoadFailed query={me} title={t("account.securityFailed", "Your security settings couldn't load")} />
       ) : !m ? (
         <SettingsLoading rows={2} />
       ) : (

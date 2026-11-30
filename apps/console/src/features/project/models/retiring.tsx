@@ -73,7 +73,7 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
       {retiring.isPending ? (
         <List aria-label={t("models.retiring.title", "Retiring")} items={[]} loading />
       ) : retiring.isError ? (
-        <LoadFailed title={t("models.retiring.loadFailed", "The retiring models couldn't load")} />
+        <LoadFailed query={retiring} title={t("models.retiring.loadFailed", "The retiring models couldn't load")} />
       ) : list.length === 0 ? (
         <Empty
           size="lg"

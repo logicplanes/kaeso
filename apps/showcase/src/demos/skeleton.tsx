@@ -12,7 +12,11 @@ export const meta = {
 export const examples = [
   { id: "row", title: "Rows", fn: "Rows" },
   { id: "metric", title: "Metric row", fn: "Metric" },
+  { id: "fields", title: "Details", fn: "Fields", description: "A sheet or a details panel still loading: label and value pairs in KeyValue's columns." },
 ];
+export function Fields() {
+  return <Skeleton shape="fields" lines={4} className="w-280" />;
+}
 export function Rows() {
   return (
     <div className="flex w-480 flex-col gap-4">
@@ -50,6 +54,9 @@ export function States() {
       </StateSection>
       <StateSection title="Rows">
         <Rows />
+      </StateSection>
+      <StateSection title="Details">
+        <Skeleton shape="fields" className="w-400" />
       </StateSection>
     </>
   );

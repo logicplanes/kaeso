@@ -168,7 +168,8 @@ describe("organization general settings", () => {
     on("GET", "orgs/:org", apiError(403, "forbidden", "The gateway failed."));
     await renderApp(PATH);
     expect(await screen.findByText("The organization couldn't load")).toBeInTheDocument();
-    expect(screen.getByText("The notification says why; try again from there.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The organization couldn't load" }).closest("[role=alert]")).toHaveTextContent("The gateway failed.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("rejects pictures that aren't images and removes the current one", async () => {

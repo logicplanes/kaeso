@@ -108,9 +108,12 @@ describe("KeysPage", () => {
     const { user } = await renderApp(projectPath("keys"));
 
     expect(await screen.findByText("No keys yet")).toBeInTheDocument();
-    expect(screen.getByText("Create a key, then send it with every request to the gateway.")).toBeInTheDocument();
+    expect(screen.getByText("Apps send a key with every request; each key gets its own limits and logs.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Read about keys/ })).toHaveAttribute("href", "https://docs.kaeso.app/console/api-keys");
+    expect(screen.queryByRole("searchbox", { name: "Search keys" })).not.toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "Create key" });
-    await user.click(buttons[buttons.length - 1] as HTMLElement);
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Create key/ })).toBeInTheDocument();
   });
 

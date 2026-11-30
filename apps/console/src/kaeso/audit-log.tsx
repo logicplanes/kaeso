@@ -5,15 +5,15 @@ import {
   Button,
   CodeBlock,
   Combobox,
+  CopyButton,
   DataTable,
   DateRangePicker,
   DiffView,
   Empty,
   FilterRow,
-  CopyButton,
+  Input,
   KeyValue,
   Link,
-  Input,
   Section,
   Sheet,
   Skeleton,
@@ -262,6 +262,7 @@ export function AuditLog({
         onRetry={() => void log.refetch()}
         empty={
           <Empty
+            icon={filtered ? icons.search : icons.audit}
             title={filtered ? t("kaeso.audit.noMatch", "No events match") : t("kaeso.audit.empty", "No events yet")}
             description={
               filtered ? t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.") : t("kaeso.audit.emptyHint", "Every change is recorded here.")
@@ -400,9 +401,11 @@ function AuditEventSheet({
       footer={e && actions ? actions(e) : undefined}
     >
       {(own ? rowsLoading : event.isPending) ? (
-        <Skeleton className="w-full" />
+        <Skeleton shape="fields" />
       ) : !e ? (
         <Empty
+          size="md"
+          {...(isApiError(event.error) && event.error.type === "not_found" ? { icon: icons.search } : { icon: icons.warning, tone: "error" as const })}
           title={
             isApiError(event.error) && event.error.type === "not_found"
               ? t("kaeso.audit.eventMissing", "This event doesn't exist")

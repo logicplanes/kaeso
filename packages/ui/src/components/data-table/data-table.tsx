@@ -783,15 +783,16 @@ function DataTableInner<T>(
           {error ? (
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
-                <div role="alert">
+                <div>
                   <GutterContent>
                     <Empty
                       size="compact"
+                      tone="error"
                       title={t("dataTable.loadFailed", "Couldn't load these rows")}
                       {...(onRetry ? {} : { description: t("dataTable.reloadToRetry", "Reload the page to try again.") })}
                       actions={
                         onRetry && (
-                          <Button size="sm" onClick={onRetry}>
+                          <Button size="sm" leadingIcon={icons.retry} onClick={onRetry}>
                             {t("dataTable.tryAgain", "Try again")}
                           </Button>
                         )

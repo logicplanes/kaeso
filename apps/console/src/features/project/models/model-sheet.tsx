@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertDialog, Badge, Button, DialogScope, Empty, KeyValue, Link, Menu, ModelLabel, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { api, data, ifMatch } from "~/api/client";
@@ -82,17 +83,17 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
       if (error.status === 412) setEditing(null);
     },
   });
-  if (model.isPending) return <Skeleton className="w-full" />;
+  if (model.isPending) return <Skeleton shape="fields" />;
   if (model.isError) {
-    return (
+    return isApiError(model.error) && model.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(model.error) && model.error.type === "not_found"
-            ? t("models.notFound", "This model doesn't exist or was removed.")
-            : t("models.loadFailed", "Couldn't load this model.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("models.notFound", "This model doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("models.backToModels", "Back to models")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={model} title={t("models.loadFailed", "Couldn't load this model.")} />
     );
   }
   const m = model.data;

@@ -1,6 +1,24 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AppFrame, Badge, Banner, Button, Code, Empty, FilterChip, Input, List, Status, Switch, Text, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
+import {
+  AppFrame,
+  Badge,
+  Banner,
+  Button,
+  Code,
+  Empty,
+  FilterChip,
+  Input,
+  Link,
+  List,
+  Status,
+  Switch,
+  Text,
+  Toolbar,
+  icons,
+  type ListGroup,
+} from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
 import { api, data } from "~/api/client";
 import type { ProjectToolView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
@@ -239,10 +257,10 @@ export function ToolsTab({
         {tools.isPending || servers.isPending ? (
           <List aria-label={t("project.tools.title", "Tools")} items={[]} loading />
         ) : tools.isError || servers.isError ? (
-          <LoadFailed title={t("project.tools.loadFailed", "The tools couldn't load")} />
+          <LoadFailed query={tools.isError ? tools : servers} title={t("project.tools.loadFailed", "The tools couldn't load")} />
         ) : groups.length === 0 ? (
           <Empty
-            size="lg"
+            {...(filtering ? { size: "md" as const, icon: icons.search } : { icon: icons.tools })}
             title={filtering ? t("project.tools.noMatches", "No tools match") : t("project.tools.empty", "No tools yet")}
             description={
               filtering
@@ -260,9 +278,12 @@ export function ToolsTab({
                   {t("project.tools.clearFilters", "Clear filters")}
                 </Button>
               ) : (
-                <Button variant="primary" onClick={() => setSearch({ tab: "servers" })}>
-                  {t("project.tools.useServer", "Use a server")}
-                </Button>
+                <>
+                  <Button onClick={() => setSearch({ tab: "servers" })}>{t("project.tools.useServer", "Use a server")}</Button>
+                  <Link variant="action" href={docsPage("/console/tools")} external>
+                    {t("project.tools.readAbout", "Read about tools")}
+                  </Link>
+                </>
               )
             }
           />

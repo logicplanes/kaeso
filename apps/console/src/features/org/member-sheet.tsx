@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -77,11 +77,13 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
     },
   });
 
-  if (member.isPending || !cat || !roles || (rights.has("members.view") && access.isPending)) return <Skeleton className="w-full" />;
+  if (member.isPending || !cat || !roles || (rights.has("members.view") && access.isPending)) return <Skeleton shape="fields" />;
   if (member.isError) {
     const gone = isApiError(member.error) && member.error.type === "not_found";
     return (
       <Empty
+        size="md"
+        icon={icons.search}
         title={gone ? t("org.member.gone", "This member doesn't exist or was removed.") : t("org.member.unavailable", "This member can't be shown right now.")}
         actions={<Button onClick={onClose}>{t("org.member.back", "Back to members")}</Button>}
       />

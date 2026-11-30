@@ -8,6 +8,7 @@ import {
   Checkbox,
   Empty,
   Input,
+  Link,
   List,
   Radio,
   RadioGroup,
@@ -21,6 +22,7 @@ import {
   icons,
   type StepDialogResult,
 } from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
@@ -106,6 +108,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
     };
   });
 
+  const bare = sources.isSuccess && list.length === 0 && scope === "active";
   return (
     <>
       <ProjectHeader
@@ -115,36 +118,47 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
         path="sources"
         tabs={<ScopeTabs label={t("project.sources.title", "Sources")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
-          <Button
-            size="sm"
-            variant="primary"
-            leadingIcon={icons.add}
-            disabled={!canAdd}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setAdding(true)}
-          >
-            {t("project.sources.add", "Add source")}
-          </Button>
+          bare ? undefined : (
+            <Button
+              size="sm"
+              variant="primary"
+              leadingIcon={icons.add}
+              disabled={!canAdd}
+              {...(reason ? { disabledReason: reason } : {})}
+              onClick={() => setAdding(true)}
+            >
+              {t("project.sources.add", "Add source")}
+            </Button>
+          )
         }
       />
       <AppFrame.Body padding="list">
         {sources.isPending ? (
           <List aria-label={t("project.sources.title", "Sources")} items={[]} loading />
         ) : sources.isError ? (
-          <LoadFailed title={t("project.sources.listFailed", "The sources couldn't load")} size="md" />
+          <LoadFailed query={sources} title={t("project.sources.listFailed", "The sources couldn't load")} size="md" />
         ) : list.length === 0 && scope === "archived" ? (
-          <Empty size="lg" title={t("project.sources.noneArchived", "No archived sources")} />
+          <Empty size="md" title={t("project.sources.noneArchived", "No archived sources")} />
         ) : list.length === 0 ? (
           <Empty
-            size="lg"
+            icon={icons.source}
             title={t("project.sources.none", "No sources yet")}
             description={t("project.sources.noneHint", "Count the requests Claude Code, Codex or a gateway make without going through Kaeso.")}
             actions={
-              canAdd ? (
-                <Button variant="primary" onClick={() => setAdding(true)}>
+              <>
+                <Button
+                  variant="primary"
+                  leadingIcon={icons.add}
+                  disabled={!canAdd}
+                  {...(reason ? { disabledReason: reason } : {})}
+                  onClick={() => setAdding(true)}
+                >
                   {t("project.sources.add", "Add source")}
                 </Button>
-              ) : undefined
+                <Link variant="action" href={docsPage("/sources")} external>
+                  {t("project.sources.readAbout", "Read about sources")}
+                </Link>
+              </>
             }
           />
         ) : (

@@ -58,6 +58,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
     return sort === "cost" ? Number(row?.converted_cost ?? 0) : (row?.requests ?? 0);
   };
   const all = [...(projects.data ?? [])].sort((a, b) => (sort ? amount(b.id) - amount(a.id) : 0) || compareNames(a.name, b.name));
+  const bare = projects.isSuccess && all.length === 0 && scope !== "archived";
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
   const requests = (id: string) => {
@@ -78,52 +79,57 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
         page={t("common.projects", "Projects")}
         tabs={<ScopeTabs label={t("common.projects", "Projects")} value={scope} onChange={setScope} />}
         actions={
-          <Button
-            size="sm"
-            variant="primary"
-            leadingIcon={icons.add}
-            disabled={!canCreate}
-            {...(createReason ? { disabledReason: createReason } : {})}
-            onClick={() => setCreating(true)}
-          >
-            {t("orgHome.createProject", "Create project")}
-          </Button>
+          bare ? undefined : (
+            <Button
+              size="sm"
+              variant="primary"
+              leadingIcon={icons.add}
+              disabled={!canCreate}
+              {...(createReason ? { disabledReason: createReason } : {})}
+              onClick={() => setCreating(true)}
+            >
+              {t("orgHome.createProject", "Create project")}
+            </Button>
+          )
         }
       />
-      <FilterRow>
-        <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("orgHome.searchProjects", "Search projects")}
-            placeholder={t("orgHome.projectName", "Project name")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-          />
-        </div>
-        {seesUsage && (
-          <Select
-            aria-label={t("orgHome.sort", "Sort")}
-            size="sm"
-            icon={icons.sort}
-            value={sort ?? "name"}
-            onValueChange={setSort}
-            options={[
-              { value: "name", label: t("orgHome.sortName", "Name") },
-              { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
-              ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
-            ]}
-          />
-        )}
-      </FilterRow>
+      {!bare && (
+        <FilterRow>
+          <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
+            <Input
+              type="search"
+              size="sm"
+              aria-label={t("orgHome.searchProjects", "Search projects")}
+              placeholder={t("orgHome.projectName", "Project name")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onClear={() => setQuery("")}
+            />
+          </div>
+          {seesUsage && (
+            <Select
+              aria-label={t("orgHome.sort", "Sort")}
+              size="sm"
+              icon={icons.sort}
+              value={sort ?? "name"}
+              onValueChange={setSort}
+              options={[
+                { value: "name", label: t("orgHome.sortName", "Name") },
+                { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
+                ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
+              ]}
+            />
+          )}
+        </FilterRow>
+      )}
       <AppFrame.Body padding="list">
         {projects.isError && all.length === 0 ? (
-          <LoadFailed title={t("orgHome.projectsFailed", "The projects couldn't load")} />
+          <LoadFailed query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
         ) : !projects.isPending && list.length === 0 ? (
           words ? (
             <Empty
               size="md"
+              icon={icons.search}
               title={t("orgHome.noProjectsMatch", "No projects match")}
               description={t("orgHome.searchAnotherProject", "Search by another project name.")}
             />
@@ -131,14 +137,23 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
             <Empty size="md" title={t("orgHome.noArchivedProjects", "No archived projects")} />
           ) : (
             <Empty
-              title={t("orgHome.noProjects", "No projects you can see")}
-              description={t("orgHome.noProjectsHint", "Projects you belong to are listed here.")}
+              icon={icons.project}
+              title={rights.has("projects.view.all") ? t("orgHome.noProjectsYet", "No projects yet") : t("orgHome.noProjects", "No projects you can see")}
+              description={
+                rights.has("projects.view.all")
+                  ? t("orgHome.noProjectsYetHint", "A project holds the keys, models and limits of one app or team.")
+                  : t("orgHome.noProjectsHint", "Projects you belong to are listed here.")
+              }
               actions={
-                canCreate && (
-                  <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
-                    {t("orgHome.createProject", "Create project")}
-                  </Button>
-                )
+                <Button
+                  variant="primary"
+                  leadingIcon={icons.add}
+                  disabled={!canCreate}
+                  {...(createReason ? { disabledReason: createReason } : {})}
+                  onClick={() => setCreating(true)}
+                >
+                  {t("orgHome.createProject", "Create project")}
+                </Button>
               }
             />
           )

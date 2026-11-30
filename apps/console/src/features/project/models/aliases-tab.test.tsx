@@ -129,7 +129,9 @@ describe("AliasesTab", () => {
     setUp({ rights: without("models.manage"), list: [] });
     await renderApp(projectPath("models?tab=aliases"));
     expect(await screen.findByText("No aliases yet")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Create alias" })).toHaveLength(1);
+    const create = screen.getAllByRole("button", { name: "Create alias" });
+    expect(create).toHaveLength(1);
+    expect(create[0]).toHaveAttribute("aria-disabled", "true");
   });
 
   it("says the aliases couldn't load instead of offering the first one", async () => {
@@ -150,8 +152,8 @@ describe("AliasesTab", () => {
       /^A name like fast that apps send as model; it falls back when a model fails\.$/,
     );
     const create = screen.getAllByRole("button", { name: "Create alias" });
-    expect(create).toHaveLength(2);
-    await user.click(create[1] as HTMLElement);
+    expect(create).toHaveLength(1);
+    await user.click(create[0] as HTMLElement);
     expect(await screen.findByRole("heading", { name: "New alias" })).toBeInTheDocument();
     expect(window.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models/aliases/new`);
   });

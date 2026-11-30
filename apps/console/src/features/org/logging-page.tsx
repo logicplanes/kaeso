@@ -11,20 +11,22 @@ import {
   Input,
   Link,
   NumberInput,
+  Section,
   Select,
   SettingsGroup,
   SettingsRow,
-  Section,
   Skeleton,
-  StatGroup,
   Stat,
+  StatGroup,
   StepDialog,
   Switch,
   Table,
   Tabs,
   Text,
+  icons,
   type DateRange,
 } from "@logicplanes/kaeso-ui";
+import { SettingsLoading } from "~/shell/settings-page";
 import { formatBytes, formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { OrgLogSettings } from "~/api/generated/types";
@@ -78,7 +80,7 @@ export function OrgLoggingPage({ org, tab }: { org: string; tab: LoggingTab }) {
 function LogsOff() {
   return (
     <Empty
-      size="lg"
+      icon={icons.hide}
       title={t("org.logging.off", "Request logs are off on this install")}
       description={t("org.logging.offHint", "Usage, limits and budgets still count every request; instance admins can turn logs on.")}
     />
@@ -127,8 +129,8 @@ function LogSettings({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const settings = useQuery(logSettingsQuery(org));
   const s = settings.data;
-  if (settings.isError) return <LoadFailed title={t("org.logging.settingsFailed", "The log settings couldn't load")} />;
-  if (!s) return <Skeleton className="h-full w-full" />;
+  if (settings.isError) return <LoadFailed query={settings} title={t("org.logging.settingsFailed", "The log settings couldn't load")} />;
+  if (!s) return <SettingsLoading rows={4} />;
   return <LogSettingsForm key={org} org={org} settings={s} canManage={rights.has("logs.settings.manage")} />;
 }
 
@@ -341,7 +343,7 @@ function Storage({ org }: { org: string }) {
   return (
     <div className="mt-40 flex flex-col gap-24">
       {storage.isError ? (
-        <LoadFailed title={t("org.logging.storageFailed", "The log storage couldn't load")} />
+        <LoadFailed query={storage} title={t("org.logging.storageFailed", "The log storage couldn't load")} />
       ) : (
         <StatGroup aria-label={t("org.logging.totals", "Log storage in total")}>
           <Stat
@@ -373,7 +375,12 @@ function Storage({ org }: { org: string }) {
       {s && (
         <>
           {s.projects.length === 0 ? (
-            <Empty title={t("org.logging.noLogs", "No request logs yet")} />
+            <Empty
+              size="md"
+              icon={icons.requestLog}
+              title={t("org.logging.noLogs", "No request logs yet")}
+              description={t("org.logging.noLogsHint", "Storage shows here once a project has logged a request.")}
+            />
           ) : (
             <Table aria-label={t("org.logging.byProject", "Storage by project")}>
               <Table.Head>
@@ -466,9 +473,9 @@ function Deletions({ org }: { org: string }) {
         }
       >
         {jobs.isError ? (
-          <LoadFailed title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="md" />
+          <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="md" />
         ) : jobs.isPending ? (
-          <Skeleton className="w-full" />
+          <Skeleton lines={4} />
         ) : list.length === 0 ? (
           <Text variant="small" tone="secondary">
             {t("org.logging.noDeletions", "No deletions yet.")}

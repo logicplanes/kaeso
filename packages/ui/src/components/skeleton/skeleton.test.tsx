@@ -31,4 +31,14 @@ describe("Skeleton", () => {
     expect(word).toHaveClass("inline-block", "align-middle", "w-80");
     expect(word).toHaveAttribute("aria-hidden", "true");
   });
+
+  it("stands in for a sheet's label and value pairs in KeyValue's columns, five unless told", () => {
+    const { container, rerender } = render(<Skeleton shape="fields" />);
+    const root = container.firstElementChild!;
+    expect(root).toHaveAttribute("aria-hidden");
+    expect(root).toHaveClass("grid-cols-kv");
+    expect(root.querySelectorAll(".rounded-bar")).toHaveLength(10);
+    rerender(<Skeleton shape="fields" lines={3} />);
+    expect(container.firstElementChild!.querySelectorAll(".rounded-bar")).toHaveLength(6);
+  });
 });

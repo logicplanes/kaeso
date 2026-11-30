@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, DialogScope, Empty, FilterRow, Button, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, FilterRow, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { api, data } from "~/api/client";
@@ -172,9 +172,10 @@ export function InvitesPanel({ org }: { org: string }) {
         loading={invites.isPending}
         empty={
           invites.isError ? (
-            <LoadFailed title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />
+            <LoadFailed query={invites} title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />
           ) : all ? (
             <Empty
+              icon={icons.mail}
               size="md"
               title={t("org.invites.noneYet", "No invitations yet")}
               description={t("org.invites.noneYetHint", "Invite people by email; each link works for 21 days.")}

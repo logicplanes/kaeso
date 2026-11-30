@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -37,11 +37,12 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
       <SettingsPage title={t("account.agent", "Agent")} context={t("account.agents", "Agents")}>
         {gone ? (
           <Empty
+            icon={icons.search}
             title={t("account.agentGone", "This agent was revoked or doesn't exist.")}
             actions={<Button href="/settings/account/agents">{t("account.backToAgents", "Back to agents")}</Button>}
           />
         ) : (
-          <LoadFailed title={t("account.agentFailed", "This agent couldn't load")} />
+          <LoadFailed query={view} title={t("account.agentFailed", "This agent couldn't load")} />
         )}
       </SettingsPage>
     );
@@ -261,11 +262,11 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
       description={t("account.agentActivityHint", "Every tool call of the last 90 days.")}
     >
       {activity.isError ? (
-        <LoadFailed title={t("account.agentActivityFailed", "The activity couldn't load")} />
+        <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
       ) : activity.isPending ? (
         <SettingsLoading rows={3} />
       ) : calls.length === 0 ? (
-        <Empty size="md" title={t("account.agentNoActivity", "No tool calls yet")} />
+        <Empty icon={icons.tools} size="md" title={t("account.agentNoActivity", "No tool calls yet")} />
       ) : (
         <SettingsGroup>
           {calls.map((c) => {

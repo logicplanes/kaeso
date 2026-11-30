@@ -105,8 +105,11 @@ describe("TimeseriesChart", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalled();
     rerender(<TimeseriesChart aria-label="Spend" series={series(hours(4))} error />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load this chart. Reload the page to try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load this chart");
+    expect(screen.getByRole("alert")).toHaveTextContent("Reload the page to try again.");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    rerender(<TimeseriesChart aria-label="Spend" series={series(hours(4))} error="Couldn't load the spend" onRetry={onRetry} />);
+    expect(screen.getByRole("heading", { name: "Couldn't load the spend" })).toBeInTheDocument();
   });
 });
 

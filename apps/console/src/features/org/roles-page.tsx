@@ -40,7 +40,7 @@ export function RolesPanel({
   return (
     <>
       {!roles ? (
-        <Skeleton className="w-full" />
+        <Skeleton lines={4} />
       ) : (
         <div className="mt-16 flex flex-col gap-40">
           <Section

@@ -283,7 +283,8 @@ describe("the organization overview", () => {
     signedIn({ projects: [] });
     usage();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByText("No projects you can see")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeInTheDocument();
+    expect(screen.getByText("A project holds the keys, models and limits of one app or team.")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Create project" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`));
     expect(await screen.findByRole("dialog", { name: "Create project" })).toBeInTheDocument();

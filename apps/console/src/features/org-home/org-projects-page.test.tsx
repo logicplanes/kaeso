@@ -194,9 +194,11 @@ describe("organization projects", () => {
     signedIn({ projects: [] });
     on("POST", PROJECTS, ({ body }: { body: { name: string } }) => project({ id: "proj_new", name: body.name }));
     const { user, router } = await renderApp(PATH);
-    expect(await screen.findByText("No projects you can see")).toBeInTheDocument();
-    const [, inEmpty] = screen.getAllByRole("button", { name: "Create project" });
-    await user.click(inEmpty as HTMLElement);
+    expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Search projects" })).not.toBeInTheDocument();
+    const create = screen.getAllByRole("button", { name: "Create project" });
+    expect(create).toHaveLength(1);
+    await user.click(create[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Create project" });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Checkout assistant");
     await user.click(within(dialog).getByRole("button", { name: "Create project" }));

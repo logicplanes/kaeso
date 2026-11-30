@@ -78,7 +78,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 3. **Only token values exist.** `bg-panel`, `text-fg-secondary`, `h-36`, `rounded-pill`. There is no `bg-blue-500`, no `p-7`, no arbitrary values, no `dark:`.
 4. **Wrap inputs in `Field`** (or give them `label`) for the label, hint and error. A bare input without a label or an `aria-label` is a bug.
 5. **One primary button per view.** Everything else is secondary or ghost.
-6. **No decorative cards and no decorative icons.** Content sits on the panel; empty states and dialogs carry words.
+6. **No decorative cards and no decorative icons.** Content sits on the panel; empty states and dialogs carry words. An empty page or section may show its place's own icon above them (`Empty icon`), never another.
 7. **Color only for data and status**, and a status always has a word.
 8. **Use the formatters** for money, tokens, durations and dates: `useFormatters()` in components, so they follow the nearest `LocaleProvider` on the server too; `@logicplanes/kaeso-ui/format` outside React. Money stays an exact decimal string.
 9. **Use the icon vocabulary**: `icons.key`, `icons.model`, never an icon picked by look.

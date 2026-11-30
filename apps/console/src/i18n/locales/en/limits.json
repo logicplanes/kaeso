@@ -31,6 +31,7 @@
   "limits.noneProject": "No project limits yet",
   "limits.observedShort": "{amount} reported by sources",
   "limits.provider": "Provider",
+  "limits.readAbout": "Read about limits",
   "limits.rowActions": "Actions for the {limit}",
   "limits.serviceAccount": "Service account",
   "limits.showAllProviders": "Show all providers",

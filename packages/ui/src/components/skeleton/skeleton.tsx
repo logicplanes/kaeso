@@ -12,6 +12,10 @@ export const KAESO_SKELETON_VARIANTS = {
     circle: { classes: "rounded-pill", description: "Avatars and icons" },
     control: { classes: "h-36 rounded-pill", description: "The shape of a 36px control" },
     trend: { classes: "h-48 rounded-well", description: "The plate of a 48px trend line, such as a dashboard cell's fluid Sparkline" },
+    fields: {
+      classes: "grid grid-cols-kv content-start",
+      description: "Label and value pairs in KeyValue's columns, for a sheet or a details panel still loading; `lines` sets how many (5 by default)",
+    },
   },
 } as const;
 export const KAESO_SKELETON_DEFAULT_VARIANTS = { shape: "block" } as const;
@@ -22,8 +26,25 @@ export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const BASE = "bg-fill-2 animate-pulse-quiet forced-colors:outline forced-colors:-outline-offset-1";
+const FIELD_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-2/3"];
 
 export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton({ shape = "block", lines, className, ...props }, ref) {
+  if (shape === "fields") {
+    return (
+      <div ref={ref} aria-hidden className={cn(KAESO_SKELETON_VARIANTS.shape.fields.classes, className)} {...props}>
+        {Array.from({ length: lines ?? 5 }, (_, i) => (
+          <div key={i} className="contents">
+            <div className="flex h-36 items-center">
+              <div className={cn(BASE, KAESO_SKELETON_VARIANTS.shape.line.classes, "w-80")} />
+            </div>
+            <div className="flex h-36 items-center">
+              <div className={cn(BASE, KAESO_SKELETON_VARIANTS.shape.line.classes, FIELD_WIDTHS[i % FIELD_WIDTHS.length])} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (lines !== undefined) {
     return (
       <div ref={ref} aria-hidden className={cn("flex flex-col gap-8", className)} {...props}>

@@ -17,6 +17,7 @@ import {
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -111,17 +112,17 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
     },
   });
 
-  if (account.isPending) return <Skeleton className="w-full" />;
+  if (account.isPending) return <Skeleton shape="fields" />;
   if (account.isError) {
-    return (
+    return isApiError(account.error) && account.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(account.error) && account.error.type === "not_found"
-            ? t("project.serviceAccounts.notFound", "This service account doesn't exist or was removed.")
-            : t("project.serviceAccounts.loadFailed", "Couldn't load this service account.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("project.serviceAccounts.notFound", "This service account doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.serviceAccounts.back", "Back to service accounts")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={account} title={t("project.serviceAccounts.loadFailed", "Couldn't load this service account.")} />
     );
   }
   const a = account.data;

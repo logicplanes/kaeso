@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Banner, Button, Empty, JsonView, KeyValue, Section, Sheet, Skeleton, Status, Text } from "@logicplanes/kaeso-ui";
+import { Badge, Banner, Button, Empty, JsonView, KeyValue, Section, Sheet, Skeleton, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { ProjectToolView } from "~/api/generated/types";
 import { projectToolsQuery } from "~/api/queries/tools";
@@ -19,7 +19,7 @@ export function ToolSheet({ org, project, toolId, onClose }: { org: string; proj
 }
 
 function Gone() {
-  return <Empty title={t("project.tools.gone", "This tool isn't in the project anymore.")} />;
+  return <Empty size="md" icon={icons.search} title={t("project.tools.gone", "This tool isn't in the project anymore.")} />;
 }
 
 function ToolBody({ org, project, tool }: { org: string; project: string; tool: ProjectToolView }) {

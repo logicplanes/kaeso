@@ -260,6 +260,20 @@ describe("RankList", () => {
     rerender(<RankList aria-label="Recent errors" items={[]} empty="Nothing in this period" />);
     expect(screen.getByText("Nothing in this period")).toBeInTheDocument();
   });
+
+  it("says its rows couldn't load instead of claiming there were none, and loads them again", () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(<RankList aria-label="Models" items={[]} empty="Nothing in this period" error onRetry={onRetry} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load these rows");
+    expect(screen.queryByText("Nothing in this period")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(<RankList aria-label="Models" items={[]} error="Couldn't load the models" />);
+    expect(screen.getByRole("heading", { name: "Couldn't load the models" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    rerender(<RankList aria-label="Models" items={[]} error loading rows={2} />);
+    expect(screen.getByRole("list")).toHaveAttribute("aria-busy", "true");
+  });
 });
 
 describe("Legend and Delta", () => {

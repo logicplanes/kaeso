@@ -6,7 +6,6 @@ import {
   DialogScope,
   Empty,
   FilterRow,
-  icons,
   Input,
   KeyDisplay,
   KeyValue,
@@ -18,6 +17,7 @@ import {
   Skeleton,
   StepDialog,
   Text,
+  icons,
   type CodeTab,
   type StepDialogResult,
 } from "@logicplanes/kaeso-ui";
@@ -171,7 +171,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         onOpen={(item) => onOpen(item.id)}
         empty={
           keys.isError ? (
-            <LoadFailed title={t("org.platformKeys.loadFailed", "The platform keys couldn't load")} size="md" />
+            <LoadFailed query={keys} title={t("org.platformKeys.loadFailed", "The platform keys couldn't load")} size="md" />
           ) : (
             <Empty
               size="md"
@@ -381,16 +381,18 @@ function PlatformKeySheet({
       {...(k ? { actions: actions(k) } : {})}
     >
       {key.isPending ? (
-        <Skeleton className="w-full" />
+        <Skeleton shape="fields" />
       ) : key.isError ? (
-        <Empty
-          title={
-            isApiError(key.error) && key.error.type === "not_found"
-              ? t("org.platformKeys.notFound", "This platform key doesn't exist or was removed.")
-              : t("org.platformKeys.loadOneFailed", "Couldn't load this platform key.")
-          }
-          actions={<Button onClick={onClose}>{t("org.platformKeys.back", "Back to platform keys")}</Button>}
-        />
+        isApiError(key.error) && key.error.type === "not_found" ? (
+          <Empty
+            size="md"
+            icon={icons.search}
+            title={t("org.platformKeys.notFound", "This platform key doesn't exist or was removed.")}
+            actions={<Button onClick={onClose}>{t("org.platformKeys.back", "Back to platform keys")}</Button>}
+          />
+        ) : (
+          <LoadFailed size="md" query={key} title={t("org.platformKeys.loadOneFailed", "Couldn't load this platform key.")} />
+        )
       ) : (
         <PlatformKeyDetails org={org} k={key.data} />
       )}
