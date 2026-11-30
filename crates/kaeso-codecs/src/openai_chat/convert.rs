@@ -24,6 +24,7 @@ pub(crate) const FORM_BREAKPOINT_MODE: &str = "mode";
 pub(crate) const FORM_ARGUMENTS: &str = "arguments";
 pub(crate) const FORM_NO_TYPE: &str = "no_type";
 pub(crate) const FORM_ID: &str = "id";
+pub(crate) const FORM_INDEX: &str = "index";
 pub(crate) const FORM_REFUSAL_PART: &str = "part";
 pub(crate) const FORM_BARE_FILE_DATA: &str = "bare_file_data";
 
@@ -637,10 +638,18 @@ pub(crate) fn decode_tool_call(
     let call: Ext<ToolCall> = parse_ext(raw.as_raw(), "tool call", from_provider)?;
     let Ext {
         known,
-        extra,
+        mut extra,
         verbatim,
         ..
     } = call;
+    // Clients such as Cursor replay a streamed call with its delta's `index`, which only repeats
+    // the call's position (`ChatCompletionMessageToolCallChunk`), so it is form, not data.
+    let index = extra
+        .get(FORM_INDEX)
+        .and_then(|v| v.parse::<u64>().ok())
+        .inspect(|_| {
+            extra.shift_remove(FORM_INDEX);
+        });
     let Ext {
         known: function,
         extra: fn_extra,
@@ -672,6 +681,12 @@ pub(crate) fn decode_tool_call(
     }
     if let Some(form) = id_form {
         block.extras.form.insert(FORM_ID.to_owned(), form);
+    }
+    if let Some(index) = index {
+        block
+            .extras
+            .form
+            .insert(FORM_INDEX.to_owned(), index.into());
     }
     Ok(Block::ToolCall(block))
 }
@@ -705,7 +720,13 @@ pub(crate) fn encode_tool_call(call: &ToolCallBlock, name: &str) -> Result<RawJs
         },
         function: ext_nested(function, &call.extras, "function"),
     };
-    to_raw(&ext_with(wire, &call.extras))
+    let mut ext = ext_with(wire, &call.extras);
+    if call.extras.is_from(DIALECT)
+        && let Some(index) = call.extras.form_value(DIALECT, FORM_INDEX)
+    {
+        ext.extra.insert(FORM_INDEX.to_owned(), to_raw(index)?);
+    }
+    to_raw(&ext)
 }
 
 pub(crate) const FORM_KEPT_CALLS: &str = "kept_calls";

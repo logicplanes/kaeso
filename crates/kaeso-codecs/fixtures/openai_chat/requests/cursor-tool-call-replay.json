@@ -1,0 +1,147 @@
+{
+  "model": "claude-sonnet-5-5",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a coding assistant working in the user's workspace."
+    },
+    {
+      "role": "user",
+      "content": "<user_info>The workspace is a small TypeScript project.</user_info>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Where is the greeting defined?"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Let me look."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Check the source folder too."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll read the entry file and search for the greeting."
+        }
+      ],
+      "tool_calls": [
+        {
+          "id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+          "index": 0,
+          "type": "function",
+          "function": {
+            "name": "read_file",
+            "arguments": "{\"path\": \"src/index.ts\"}"
+          }
+        },
+        {
+          "id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+          "index": 1,
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "arguments": "{\"pattern\": \"greeting\", \"path\": \"src\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "name": "read_file",
+      "tool_call_id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+      "content": [
+        {
+          "type": "text",
+          "text": "import { greeting } from \"./greeting\";\nconsole.log(greeting);"
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "name": "grep",
+      "tool_call_id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+      "content": [
+        {
+          "type": "text",
+          "text": "src/greeting.ts:1:export const greeting = \"Hello\";"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Thanks. Now rename it to welcome."
+        }
+      ]
+    }
+  ],
+  "stream": true,
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file from the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The file to read."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "grep",
+        "description": "Search the workspace for a pattern.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pattern"
+          ]
+        }
+      }
+    }
+  ],
+  "user": "00000000-0000-4000-8000-000000000000",
+  "stream_options": {
+    "include_usage": true
+  }
+}
