@@ -800,22 +800,25 @@ async fn two_removals_of_a_limits_last_models_at_once_take_the_limit_with_them()
     // project's limits lock, and its check then sees the first removal.
     let pid = pid.await.unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    loop {
-        let waits: bool = sqlx::query_scalar(
+    let mut waits = false;
+    while !waits && !second.is_finished() {
+        waits = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted)",
         )
         .bind(pid)
         .fetch_one(&pg)
         .await
         .unwrap();
-        if waits {
-            break;
-        }
         assert!(
             std::time::Instant::now() < deadline,
-            "the second removal never waited for the limits lock"
+            "the second removal neither waited for the limits lock nor ended"
         );
         tokio::task::yield_now().await;
+    }
+    if !waits {
+        // Its own failure, if it failed, says more than the missing wait.
+        second.await.unwrap();
+        panic!("the second removal ended without waiting for the limits lock");
     }
     first.commit().await.unwrap();
     second.await.unwrap();
