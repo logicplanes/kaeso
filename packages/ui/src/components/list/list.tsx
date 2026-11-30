@@ -449,7 +449,7 @@ function Headings({ headings, dated, selectable, ruled }: { headings: ListHeadin
   const card = useInset();
   const padded = useGutterPadded();
   return (
-    <div role="row" aria-rowindex={1} className={card || padded ? "px-0" : "px-24"}>
+    <div role="row" aria-rowindex={1} className={card || padded ? "px-0" : "px-gutter"}>
       <div className={cn("flex h-32 items-center gap-12 text-small text-fg-tertiary", card ? "px-20" : "px-12", ruled && !card && "row-rule")}>
         {selectable && <span aria-hidden className="size-18 shrink-0" />}
         <span role="columnheader" className="min-w-0 flex-1 truncate">
@@ -515,14 +515,14 @@ function LoadingRows({ density, grouped }: { density: keyof typeof KAESO_LIST_VA
   return (
     <div role="presentation">
       {grouped && (
-        <div role="presentation" className={padded ? "px-0" : "px-24"}>
+        <div role="presentation" className={padded ? "px-0" : "px-gutter"}>
           <div className="flex h-36 items-center px-12">
             <Skeleton shape="line" className="w-80" />
           </div>
         </div>
       )}
       {[62, 48, 70, 54, 40, 58].map((w, i) => (
-        <div key={i} role="presentation" className={padded ? "px-0" : "px-24"}>
+        <div key={i} role="presentation" className={padded ? "px-0" : "px-gutter"}>
           <div className={cn("flex items-center gap-12 px-12", KAESO_LIST_VARIANTS.density[density].classes)}>
             <Skeleton shape="line" className="min-w-0" style={{ width: `${w}%` }} />
             <span className="flex-1" />
@@ -589,7 +589,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     <div
       role="row"
       aria-rowindex={index !== undefined ? index + (headed ? 2 : 1) : undefined}
-      className={card ? cn("px-0", index !== undefined && index > 0 && "hairline-t") : padded ? "px-0" : "px-24"}
+      className={card ? cn("px-0", index !== undefined && index > 0 && "hairline-t") : padded ? "px-0" : "px-gutter"}
     >
       <div
         ref={ref}
@@ -763,7 +763,7 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
       role="row"
       aria-rowindex={index !== undefined ? index + (headed ? 2 : 1) : undefined}
       onFocus={onFocus}
-      className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", padded ? "px-0" : "px-24")}
+      className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", padded ? "px-0" : "px-gutter")}
     >
       <div role="gridcell" className={cn("flex h-36 items-center gap-4", card && "pr-12 pl-8")}>
         <button

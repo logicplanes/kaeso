@@ -330,10 +330,10 @@ describe("List on the gutter", () => {
   it("puts every row's fill and every group header on the 24px gutter, and their content 12px inside", () => {
     render(<List aria-label="Keys" groups={[{ id: "active", title: "Active", items }]} />);
     const header = screen.getByRole("button", { name: /Active/ });
-    expect(header.closest("[role=row]")).toHaveClass("px-24");
+    expect(header.closest("[role=row]")).toHaveClass("px-gutter");
     expect(header).toHaveClass("px-12");
     const row = screen.getByRole("gridcell", { name: /checkout-web/ });
-    expect(row.parentElement).toHaveClass("px-24");
+    expect(row.parentElement).toHaveClass("px-gutter");
     expect(row).toHaveClass("px-12", "row-rule");
     expect(row).not.toHaveClass("rounded-item");
     expect(row.className).not.toMatch(/(^| )-m[lrx]-/);

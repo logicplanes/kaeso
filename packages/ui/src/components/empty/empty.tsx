@@ -29,7 +29,7 @@ export const Empty = forwardRef<HTMLDivElement, EmptyProps>(function Empty({ tit
   const inset = useInset();
   const padded = useGutterPadded();
   return (
-    <div ref={ref} className={cn("flex flex-col", KAESO_EMPTY_VARIANTS.size[size].classes, inset ? "px-20" : !padded && "px-24", className)}>
+    <div ref={ref} className={cn("flex flex-col", KAESO_EMPTY_VARIANTS.size[size].classes, inset ? "px-20" : !padded && "px-gutter", className)}>
       <div className={cn("flex flex-col", TEXT[size])}>
         <h2 className={cn("font-semibold text-fg text-balance", TITLE[size])}>{title}</h2>
         {description && <p className={cn("max-w-44ch text-fg-secondary text-pretty", DESCRIPTION[size])}>{description}</p>}

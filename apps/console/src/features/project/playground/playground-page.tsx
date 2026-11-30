@@ -448,7 +448,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                 })}
               </CompareGrid>
             </div>
-            <div className="mx-24 mt-4 mb-24 flex shrink-0 justify-center">
+            <div className="mx-gutter mt-4 mb-24 flex shrink-0 justify-center">
               <div className="flex w-full max-w-800 min-w-0 flex-col gap-12">
                 <Composer
                   ref={composer}

@@ -2080,3 +2080,22 @@
 [data-k-theming] *::after {
   transition: none !important;
 }
+
+@utility px-gutter {
+  padding-inline: 16px;
+  @media (width >= 40rem) {
+    padding-inline: 24px;
+  }
+}
+@utility mx-gutter {
+  margin-inline: 16px;
+  @media (width >= 40rem) {
+    margin-inline: 24px;
+  }
+}
+@utility left-gutter {
+  left: 16px;
+  @media (width >= 40rem) {
+    left: 24px;
+  }
+}

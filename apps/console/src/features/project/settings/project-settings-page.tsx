@@ -113,7 +113,7 @@ function General({
   const locked = !canUpdate ? needs("project.update") : archived ? archivedReadOnly() : undefined;
   const reason = locked ?? (!next ? t("org.general.enterName", "Enter a name") : next === name ? t("org.noChange", "No change to save") : undefined);
   return (
-    <Section spacing="settings" title={common.project()}>
+    <Section title={common.project()}>
       <SettingsGroup>
         <PictureRow
           org={org}

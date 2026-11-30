@@ -8,8 +8,8 @@ import { observeResize } from "../../utils/observe-resize.js";
 export const KAESO_TOOLBAR_VARIANTS = {
   size: {
     md: {
-      classes: "min-h-48 gap-8 px-24 py-6",
-      description: "48px, 24px side padding, under the page header (default); one tab stop, arrows move between controls",
+      classes: "min-h-48 gap-8 px-gutter py-6",
+      description: "48px, the gutter at its sides, under the page header (default); one tab stop, arrows move between controls",
     },
     inset: { classes: "min-h-48 gap-8 px-0 py-6", description: "48px without side padding, inside padded content" },
   },

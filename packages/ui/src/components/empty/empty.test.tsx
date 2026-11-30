@@ -36,19 +36,19 @@ describe("Empty", () => {
         <Empty title="No tools yet" />
       </GutterContent>,
     );
-    expect(container.firstElementChild).toHaveClass("px-24");
+    expect(container.firstElementChild).toHaveClass("px-gutter");
     rerender(
       <GutterContent>
         <Empty title="No tools yet" />
       </GutterContent>,
     );
-    expect(container.firstElementChild).not.toHaveClass("px-24");
+    expect(container.firstElementChild).not.toHaveClass("px-gutter");
     rerender(
       <InsetContent>
         <Empty size="md" title="No members" />
       </InsetContent>,
     );
     expect(container.firstElementChild).toHaveClass("px-20");
-    expect(container.firstElementChild).not.toHaveClass("px-24");
+    expect(container.firstElementChild).not.toHaveClass("px-gutter");
   });
 });

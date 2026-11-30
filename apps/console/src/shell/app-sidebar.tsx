@@ -64,27 +64,31 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const pages = useProjectPages(org, project);
   const pathname = useLocation({ select: (l) => l.pathname });
   const base = projectPath(org, project);
+  const groups = PROJECT_GROUPS.flatMap((group) => {
+    const own = pages.filter((p) => p.group === group.id);
+    if (!own.length) return [];
+    return [
+      <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
+        {own.map((p) => {
+          const href = p.path ? `${base}/${p.path}` : base;
+          const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
+          return (
+            <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
+              {p.label()}
+            </Sidebar.Item>
+          );
+        })}
+      </Sidebar.Group>,
+    ];
+  });
   return (
-    <div className="flex flex-col gap-4">
-      <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
-      {PROJECT_GROUPS.map((group) => {
-        const own = pages.filter((p) => p.group === group.id);
-        if (!own.length) return null;
-        return (
-          <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
-            {own.map((p) => {
-              const href = p.path ? `${base}/${p.path}` : base;
-              const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
-              return (
-                <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
-                  {p.label()}
-                </Sidebar.Item>
-              );
-            })}
-          </Sidebar.Group>
-        );
-      })}
-    </div>
+    <>
+      <div className="flex flex-col gap-4">
+        <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
+        {groups[0]}
+      </div>
+      {groups.slice(1)}
+    </>
   );
 }
 
