@@ -432,7 +432,15 @@ impl ProjectUse {
         }
     }
 
-    fn row(&self, lang: Locale, with_cost: bool) -> Row {
+    fn size(&self) -> Option<f64> {
+        let figure = self
+            .requests
+            .as_deref()
+            .or(self.cost.as_ref().map(|c| c.value.as_str()))?;
+        figure.parse().ok()
+    }
+
+    fn row(&self, lang: Locale, with_cost: bool, largest: f64) -> Row {
         let mut cells = vec![self.name.clone()];
         cells.extend(self.requests.as_deref().map(|r| lang.number(r)));
         if with_cost {
@@ -446,6 +454,10 @@ impl ProjectUse {
             cells,
             text: self.line(lang),
             heading: false,
+            share: self
+                .size()
+                .filter(|_| largest > 0.0)
+                .map(|s| ((s / largest * 100.0).round() as u32).clamp(1, 100)),
         }
     }
 }
@@ -484,6 +496,23 @@ fn projects_table(lang: Locale, projects: &[ProjectUse], requests: bool) -> Opti
     if with_cost {
         head.push(cost);
     }
+    // Costs in two currencies have no common scale, so only one currency draws bars.
+    let one_scale = requests
+        || projects
+            .iter()
+            .filter_map(|p| p.cost.as_ref())
+            .map(|c| c.currency.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            == 1;
+    let largest = if one_scale {
+        projects
+            .iter()
+            .filter_map(ProjectUse::size)
+            .fold(0.0, f64::max)
+    } else {
+        0.0
+    };
     let orgs = organizations(projects);
     let rows = if orgs.len() > 1 {
         orgs.iter()
@@ -492,17 +521,21 @@ fn projects_table(lang: Locale, projects: &[ProjectUse], requests: bool) -> Opti
                     cells: vec![(*org).to_owned()],
                     text: (*org).to_owned(),
                     heading: true,
+                    share: None,
                 })
                 .chain(
                     projects
                         .iter()
                         .filter(|p| p.organization == *org)
-                        .map(|p| p.row(lang, with_cost)),
+                        .map(|p| p.row(lang, with_cost, largest)),
                 )
             })
             .collect()
     } else {
-        projects.iter().map(|p| p.row(lang, with_cost)).collect()
+        projects
+            .iter()
+            .map(|p| p.row(lang, with_cost, largest))
+            .collect()
     };
     Some(Table { head, rows })
 }
@@ -857,7 +890,7 @@ impl Fact<'_> {
                     Locale::En | Locale::De => ", ",
                     Locale::ZhCn => "、",
                 });
-                vec![Label::TopModels.of(lang, list)]
+                vec![Label::TopModels.of(lang, list).chips(top_models.clone())]
             }
             Fact::InstanceUpdate {
                 version,

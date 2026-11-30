@@ -4,39 +4,69 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assets = join(root, "crates/kaeso-mail/assets");
-const { art } = await import(join(root, "packages/tokens/src/tokens.ts"));
 const { drawReleaseArt, serializeArt, RELEASE_ART_VIEW } = await import(join(root, "packages/ui/src/components/release-art/drawing.ts"));
 
 export const COVERS = [
-  { name: "release", art: { version: 1, seed: 2611, style: "bauhaus", palette: 0 } },
-  { name: "welcome", art: { version: 1, seed: 1407, style: "arcs", palette: 2 } },
-  { name: "summary", art: { version: 1, seed: 3301, style: "waves", palette: 6 } },
-  { name: "costs", art: { version: 1, seed: 905, style: "albers", palette: 4 } },
-  { name: "apps", art: { version: 1, seed: 7212, style: "truchet", palette: 1 } },
+  { name: "release", art: { version: 1, seed: 2611, style: "glow", palette: 1 } },
+  { name: "welcome", art: { version: 1, seed: 1407, style: "glow", palette: 0 } },
+  { name: "summary", art: { version: 1, seed: 3301, style: "glow", palette: 3 } },
+  { name: "costs", art: { version: 1, seed: 905, style: "glow", palette: 2 } },
+  { name: "apps", art: { version: 1, seed: 7212, style: "glow", palette: 4 } },
 ];
 
-// The wordmark sits where the release art keeps its corner clear for a title, 40 units in.
-const MARK = { x: 40, bottom: 40, width: 168 };
+// An email without a cover opens with a band, a strip of the same light, one per kind of notice.
+export const BANDS = [
+  { name: "request", art: { version: 1, seed: 4410, style: "glow", palette: 10 } },
+  { name: "security", art: { version: 1, seed: 1893, style: "glow", palette: 9 } },
+  { name: "org", art: { version: 1, seed: 6027, style: "glow", palette: 6 } },
+  { name: "alert", art: { version: 1, seed: 3158, style: "glow", palette: 7 } },
+  { name: "notice", art: { version: 1, seed: 7741, style: "glow", palette: 8 } },
+];
+const BAND = { height: 144, left: 60, width: 132 };
 
-function wordmark(color) {
+// The wordmark stands where a release's glow sets its name: white, in the middle.
+const MARK = { width: 232 };
+
+function wordmark(place, bandTop = 0) {
   const svg = readFileSync(join(assets, "wordmark-light.svg"), "utf8");
-  const [, x, y, w] = /viewBox="([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg).map(Number);
+  const [, x, y, w, h] = /viewBox="([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg).map(Number);
   const fill = svg.slice(svg.lastIndexOf("<g "));
   const paths = [...fill.matchAll(/<path d="([^"]+)"\/>/g)].map((m) => `<path d="${m[1]}"/>`).join("");
-  const scale = MARK.width / w;
-  const height = (MARK.width / 4) | 0;
-  const { h } = RELEASE_ART_VIEW.wide;
-  return `<g fill="${color}" transform="translate(${MARK.x} ${h - MARK.bottom - height}) scale(${scale.toFixed(6)}) translate(${-x} ${-y})">${paths}</g>`;
+  const view = RELEASE_ART_VIEW.wide;
+  const width = place === "band" ? BAND.width : MARK.width;
+  const scale = width / w;
+  const left = place === "band" ? BAND.left : (view.w - width) / 2;
+  const top = place === "band" ? bandTop + (BAND.height - h * scale) / 2 : (view.h - h * scale) / 2;
+  return `<g fill="#ffffff" transform="translate(${left.toFixed(2)} ${top.toFixed(2)}) scale(${scale.toFixed(6)}) translate(${-x} ${-y})">${paths}</g>`;
+}
+
+function light(spec) {
+  const svg = serializeArt(drawReleaseArt(spec, { shape: "wide", idPrefix: "cover" }));
+  // A photograph's grain costs a PNG eight times its bytes, so a cover carries the light without it.
+  return svg.replace(/<filter[^]*?<\/filter>/, "").replace(/ filter="url\(#[^"]+\)"/, "");
 }
 
 export function cover(spec) {
-  const svg = serializeArt(drawReleaseArt(spec, { shape: "wide", idPrefix: "cover" }));
-  const ground = art.grounds[art.palettes[spec.palette].ground];
-  return `${svg.replace(/<\/svg>$/, `${wordmark(ground.text)}</svg>`)}\n`;
+  return `${light(spec).replace(/<\/svg>$/, `${wordmark("cover")}</svg>`)}\n`;
+}
+
+// A band keeps the edge its light rises from, and takes the first seed whose light stands clear of the wordmark.
+export function band(spec) {
+  const view = RELEASE_ART_VIEW.wide;
+  for (let seed = spec.seed; ; seed++) {
+    const svg = light({ ...spec, seed });
+    const [, cx, cy] = /id="cover-bloom"[^>]* cx="([-\d.]+)" cy="([-\d.]+)"/.exec(svg).map(Number);
+    if (cx < view.w * 0.6 || cx > view.w * 0.85) continue;
+    const top = cy < view.h / 2 ? 0 : view.h - BAND.height;
+    const strip = svg.replace(/viewBox="[^"]+"/, `viewBox="0 ${top} ${view.w} ${BAND.height}"`);
+    return `${strip.replace(/<\/svg>$/, `${wordmark("band", top)}</svg>`)}\n`;
+  }
 }
 
 export const file = (name) => join(assets, `cover-${name}.svg`);
+export const bandFile = (name) => join(assets, `band-${name}.svg`);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const c of COVERS) writeFileSync(file(c.name), cover(c.art));
+  for (const b of BANDS) writeFileSync(bandFile(b.name), band(b.art));
 }

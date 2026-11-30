@@ -1,6 +1,6 @@
 use time::PrimitiveDateTime;
 
-use crate::layout::{Content, Cover, Instance, Label, Reason, never};
+use crate::layout::{Content, Cover, Instance, Label, Meter, Reason, never};
 use crate::locale::{Locale, zh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1373,6 +1373,11 @@ pub fn budget_alert(lang: Locale, to: &str, alert: &BudgetAlert<'_>, url: &str) 
         heading.clone(),
         Content::new(lang, heading, Reason::Alert)
             .sentence(sentence)
+            .meter(Meter {
+                label: Label::Used.text(lang),
+                value: p,
+                percent: *percent,
+            })
             .details(budget_details(
                 lang,
                 organization,
@@ -2100,11 +2105,7 @@ mod tests {
             }
             let heads = match email.content.cover {
                 Some(cover) => vec![format!(r#"src="cid:{}""#, cover.image().cid)],
-                None => vec![
-                    r#"src="cid:wordmark-light@kaeso""#.to_owned(),
-                    r#"src="cid:wordmark-dark@kaeso""#.to_owned(),
-                    r#"alt="Kaeso""#.to_owned(),
-                ],
+                None => vec![r#"src="cid:band-"#.to_owned(), r#"alt="Kaeso""#.to_owned()],
             };
             for needle in heads {
                 assert!(r.html.contains(&needle), "{kind}: {needle}");
@@ -2480,7 +2481,7 @@ mod tests {
             };
             assert_eq!(email.content.eyebrow.as_deref(), Some(scope.as_str()));
             assert!(
-                r.html.contains(&format!(">{scope}</p>")),
+                r.html.contains(&format!(">{scope}</span>")),
                 "{}",
                 email.kind.as_str()
             );
@@ -3699,7 +3700,7 @@ mod tests {
         assert!(r.html.contains(">40 USD (80\u{a0}%)</td>"));
         let labels = r
             .html
-            .matches("class=\"k-tertiary k-dt\" width=\"168\"")
+            .matches("class=\"k-tertiary k-dt\" width=\"104\"")
             .count();
         assert_eq!(labels, 6);
         let zh = budget_alert(

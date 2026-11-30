@@ -6,22 +6,6 @@ pub struct Image {
     pub png: &'static [u8],
 }
 
-pub const WORDMARK_LIGHT: Image = Image {
-    cid: "wordmark-light@kaeso",
-    width: 64,
-    height: 16,
-    png: include_bytes!("../assets/wordmark-light.png"),
-};
-
-pub const WORDMARK_DARK: Image = Image {
-    cid: "wordmark-dark@kaeso",
-    width: 64,
-    height: 16,
-    png: include_bytes!("../assets/wordmark-dark.png"),
-};
-
-pub const WORDMARKS: [Image; 2] = [WORDMARK_LIGHT, WORDMARK_DARK];
-
 macro_rules! cover {
     ($name:literal) => {
         Image {
@@ -47,12 +31,36 @@ pub const COVERS: [Image; 5] = [
     COVER_APPS,
 ];
 
+macro_rules! band {
+    ($name:literal) => {
+        Image {
+            cid: concat!("band-", $name, "@kaeso"),
+            width: 560,
+            height: 96,
+            png: include_bytes!(concat!("../assets/band-", $name, ".png")),
+        }
+    };
+}
+
+pub const BAND_REQUEST: Image = band!("request");
+pub const BAND_SECURITY: Image = band!("security");
+pub const BAND_ORG: Image = band!("org");
+pub const BAND_ALERT: Image = band!("alert");
+pub const BAND_NOTICE: Image = band!("notice");
+
+pub const BANDS: [Image; 5] = [
+    BAND_REQUEST,
+    BAND_SECURITY,
+    BAND_ORG,
+    BAND_ALERT,
+    BAND_NOTICE,
+];
+
 #[cfg(test)]
 mod tests {
 
     use super::*;
 
-    const WORDMARK_SCALE: u32 = 3;
     const COVER_SCALE: u32 = 2;
 
     fn render(svg: &str, width: u32) -> Vec<u8> {
@@ -82,12 +90,10 @@ mod tests {
     #[test]
     fn the_pngs_are_the_svgs_rendered() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
-        let wordmarks = WORDMARKS.map(|i| (i, WORDMARK_SCALE));
-        let covers = COVERS.map(|i| (i, COVER_SCALE));
-        for (image, scale) in wordmarks.into_iter().chain(covers) {
+        for image in COVERS.into_iter().chain(BANDS) {
             let name = name(&image);
             let svg = std::fs::read_to_string(format!("{dir}/{name}.svg")).unwrap();
-            let png = render(&svg, image.width * scale);
+            let png = render(&svg, image.width * COVER_SCALE);
             if std::env::var_os("KAESO_UPDATE_MAIL_ASSETS").is_some() {
                 std::fs::write(format!("{dir}/{name}.png"), &png).unwrap();
                 continue;
@@ -100,21 +106,12 @@ mod tests {
     }
 
     #[test]
-    fn wordmarks_are_three_times_their_display_size_and_small() {
-        for image in WORDMARKS {
-            let (w, h) = size(image.png);
-            assert_eq!((w, h), (image.width * 3, image.height * 3), "{}", image.cid);
-            assert!(image.png.len() < 8 * 1024, "{}", image.cid);
-        }
-    }
-
-    #[test]
-    fn covers_are_twice_their_display_size_and_under_60_kib() {
-        for image in COVERS {
+    fn covers_and_bands_are_twice_their_display_size_and_under_120_kib() {
+        for image in COVERS.into_iter().chain(BANDS) {
             let (w, h) = size(image.png);
             assert_eq!((w, h), (image.width * 2, image.height * 2), "{}", image.cid);
             assert!(
-                image.png.len() < 60 * 1024,
+                image.png.len() < 120 * 1024,
                 "{}: {} bytes",
                 image.cid,
                 image.png.len()
@@ -124,7 +121,7 @@ mod tests {
 
     #[test]
     fn every_image_has_its_own_content_id() {
-        let all: Vec<&str> = WORDMARKS.iter().chain(&COVERS).map(|i| i.cid).collect();
+        let all: Vec<&str> = COVERS.iter().chain(&BANDS).map(|i| i.cid).collect();
         for cid in &all {
             assert_eq!(all.iter().filter(|c| *c == cid).count(), 1, "{cid}");
         }

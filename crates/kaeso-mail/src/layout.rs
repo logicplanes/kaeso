@@ -34,6 +34,31 @@ pub(crate) enum Reason {
 }
 
 impl Reason {
+    fn band(self) -> assets::Image {
+        match self {
+            Reason::Request => assets::BAND_REQUEST,
+            Reason::Security => assets::BAND_SECURITY,
+            Reason::Org => assets::BAND_ORG,
+            Reason::Alert => assets::BAND_ALERT,
+            Reason::Notice => assets::BAND_NOTICE,
+        }
+    }
+
+    fn kind(self, lang: Locale) -> Option<&'static str> {
+        Some(match (lang, self) {
+            (_, Reason::Request | Reason::Notice) => return None,
+            (Locale::En, Reason::Security) => "Security",
+            (Locale::En, Reason::Org) => "Organization",
+            (Locale::En, Reason::Alert) => "Alert",
+            (Locale::De, Reason::Security) => "Sicherheit",
+            (Locale::De, Reason::Org) => "Organisation",
+            (Locale::De, Reason::Alert) => "Warnung",
+            (Locale::ZhCn, Reason::Security) => "安全",
+            (Locale::ZhCn, Reason::Org) => "组织",
+            (Locale::ZhCn, Reason::Alert) => "提醒",
+        })
+    }
+
     fn tail(self, lang: Locale) -> &'static str {
         match (lang, self) {
             (_, Reason::Request | Reason::Notice) => match lang {
@@ -199,6 +224,7 @@ impl Label {
         Detail {
             label: self.text(lang),
             value: value.into(),
+            chips: Vec::new(),
         }
     }
 }
@@ -241,37 +267,31 @@ impl Cover {
 
     pub(crate) fn alt(self, lang: Locale) -> &'static str {
         match (lang, self) {
-            (Locale::En, Cover::Release) => {
-                "The Kaeso wordmark beside release art of orange, yellow and blue shapes"
-            }
-            (Locale::En, Cover::Welcome) => {
-                "The Kaeso wordmark beside arcs of teal, coral and gold"
-            }
-            (Locale::En, Cover::Summary) => {
-                "The Kaeso wordmark beside rows of peaks like a usage chart"
-            }
-            (Locale::En, Cover::Costs) => "The Kaeso wordmark beside nested orange and red squares",
-            (Locale::En, Cover::Apps) => "The Kaeso wordmark beside a pattern of linked red curves",
+            (Locale::En, Cover::Release) => "The Kaeso wordmark on black, lit by a blue glow",
+            (Locale::En, Cover::Welcome) => "The Kaeso wordmark on black, lit by a green glow",
+            (Locale::En, Cover::Summary) => "The Kaeso wordmark on black, lit by a violet glow",
+            (Locale::En, Cover::Costs) => "The Kaeso wordmark on black, lit by an orange glow",
+            (Locale::En, Cover::Apps) => "The Kaeso wordmark on black, lit by a cyan glow",
             (Locale::De, Cover::Release) => {
-                "Der Kaeso-Schriftzug neben Release-Grafik aus orangen, gelben und blauen Formen"
+                "Der Kaeso-Schriftzug auf Schwarz, von einem blauen Leuchten erhellt"
             }
             (Locale::De, Cover::Welcome) => {
-                "Der Kaeso-Schriftzug neben Bögen in Petrol, Koralle und Gold"
+                "Der Kaeso-Schriftzug auf Schwarz, von einem grünen Leuchten erhellt"
             }
             (Locale::De, Cover::Summary) => {
-                "Der Kaeso-Schriftzug neben Reihen von Spitzen wie in einem Nutzungsdiagramm"
+                "Der Kaeso-Schriftzug auf Schwarz, von einem violetten Leuchten erhellt"
             }
             (Locale::De, Cover::Costs) => {
-                "Der Kaeso-Schriftzug neben ineinanderliegenden orangen und roten Quadraten"
+                "Der Kaeso-Schriftzug auf Schwarz, von einem orangen Leuchten erhellt"
             }
             (Locale::De, Cover::Apps) => {
-                "Der Kaeso-Schriftzug neben einem Muster aus verbundenen roten Bögen"
+                "Der Kaeso-Schriftzug auf Schwarz, von einem türkisen Leuchten erhellt"
             }
-            (Locale::ZhCn, Cover::Release) => "Kaeso 字标，旁边是由橙、黄、蓝色图形组成的版本插图",
-            (Locale::ZhCn, Cover::Welcome) => "Kaeso 字标，旁边是青绿、珊瑚红和金色的弧线",
-            (Locale::ZhCn, Cover::Summary) => "Kaeso 字标，旁边是一排排如用量图表般的峰线",
-            (Locale::ZhCn, Cover::Costs) => "Kaeso 字标，旁边是层层嵌套的橙色和红色方块",
-            (Locale::ZhCn, Cover::Apps) => "Kaeso 字标，旁边是由相连红色弧线组成的图案",
+            (Locale::ZhCn, Cover::Release) => "黑色背景上的 Kaeso 字标，被蓝色光晕照亮",
+            (Locale::ZhCn, Cover::Welcome) => "黑色背景上的 Kaeso 字标，被绿色光晕照亮",
+            (Locale::ZhCn, Cover::Summary) => "黑色背景上的 Kaeso 字标，被紫色光晕照亮",
+            (Locale::ZhCn, Cover::Costs) => "黑色背景上的 Kaeso 字标，被橙色光晕照亮",
+            (Locale::ZhCn, Cover::Apps) => "黑色背景上的 Kaeso 字标，被青色光晕照亮",
         }
     }
 }
@@ -292,6 +312,15 @@ pub(crate) struct Link {
 pub(crate) struct Detail {
     pub label: &'static str,
     pub value: String,
+    /// The value's parts, drawn one pill each; the text part keeps the value.
+    pub chips: Vec<String>,
+}
+
+impl Detail {
+    pub(crate) fn chips(mut self, chips: Vec<String>) -> Detail {
+        self.chips = chips;
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -300,11 +329,21 @@ pub(crate) struct Stat {
     pub value: String,
 }
 
+/// How much of a limit is used, drawn as a bar; its details say the same in words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Meter {
+    pub label: &'static str,
+    pub value: String,
+    pub percent: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row {
     pub cells: Vec<String>,
     pub text: String,
     pub heading: bool,
+    /// The row's part of the largest row, in percent, drawn as a bar under it.
+    pub share: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -348,6 +387,7 @@ pub(crate) struct Content {
     pub preheader: Option<String>,
     pub cover: Option<Cover>,
     pub stats: Vec<Stat>,
+    pub meter: Option<Meter>,
     pub details: Vec<Detail>,
     pub table: Option<Table>,
     pub list: List,
@@ -368,6 +408,7 @@ impl Content {
             preheader: None,
             cover: None,
             stats: Vec::new(),
+            meter: None,
             details: Vec::new(),
             table: None,
             list: List::default(),
@@ -387,6 +428,11 @@ impl Content {
 
     pub(crate) fn stats(mut self, stats: Vec<Stat>) -> Content {
         self.stats = stats;
+        self
+    }
+
+    pub(crate) fn meter(mut self, meter: Meter) -> Content {
+        self.meter = Some(meter);
         self
     }
 
@@ -446,7 +492,7 @@ impl Content {
     pub(crate) fn images(&self) -> Vec<assets::Image> {
         match self.cover {
             Some(cover) => vec![cover.image()],
-            None => assets::WORDMARKS.to_vec(),
+            None => vec![self.reason.band()],
         }
     }
 
@@ -558,7 +604,7 @@ pub(crate) fn html(subject: &str, content: &Content, instance: &Instance) -> Str
             meta name="color-scheme" content="light dark";
             meta name="supported-color-schemes" content="light dark";
             title { (subject) }
-            (PreEscaped(OUTLOOK_HEAD))
+            (PreEscaped(style::OUTLOOK_HEAD))
             style { (PreEscaped(style::STYLESHEET)) }
         }
         body.(class::BG) style=(style::CANVAS_STYLE) {
@@ -568,15 +614,33 @@ pub(crate) fn html(subject: &str, content: &Content, instance: &Instance) -> Str
             }
             div.(class::BG) role="article" aria-roledescription="email" aria-label=(subject) lang=(content.lang.tag()) style=(style::CANVAS_STYLE) {
                 table.(class::BG) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor=(style::CANVAS) style=(style::CANVAS_STYLE) {
-                    tr { td.k-gutter align="left" style="padding:40px 32px 48px 32px;" {
+                    tr { td.k-gutter align="center" style="padding:16px 16px 32px 16px;" {
                         (PreEscaped(OUTLOOK_COLUMN_OPEN))
-                        div style={ "max-width:" (style::COLUMN) "px;" } {
-                            table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
-                                @match content.cover {
-                                    Some(c) => tr { td style="padding:0 0 32px 0;" { (cover(c, content.lang)) } },
-                                    None => tr { td style="padding:0 0 40px 0;" { (logo()) } },
+                        div style=(style::COLUMN) {
+                            @match content.cover {
+                                Some(c) => (cover(c, content.lang)),
+                                None => (band(content.reason)),
+                            }
+                            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
+                                tr { td align="left" style="padding:32px 0 32px 0;" {
+                                    table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
+                                        (body(content))
+                                    }
+                                } }
+                                @if let Some(n) = &content.note {
+                                    tr { td align="left" style="padding:0 0 32px 0;" {
+                                        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
+                                            tr { td.(class::PANEL) bgcolor=(style::PANEL) style=(style::NOTE_STRIP) {
+                                                p.(class::TERTIARY) style=(style::NOTE) { (n) }
+                                            } }
+                                        }
+                                    } }
                                 }
-                                (body(content, instance))
+                            }
+                            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
+                                tr { td align="left" style=(style::FOOTER_CELL) {
+                                    (sender(content, instance))
+                                } }
                             }
                         }
                         (PreEscaped(OUTLOOK_COLUMN_CLOSE))
@@ -589,12 +653,21 @@ pub(crate) fn html(subject: &str, content: &Content, instance: &Instance) -> Str
     page.into_string()
 }
 
-fn body(content: &Content, instance: &Instance) -> Markup {
+fn body(content: &Content) -> Markup {
     let list = &content.list;
     html! {
-        @if let Some(e) = &content.eyebrow {
-            tr { td style="padding:0 0 8px 0;" {
-                p.(class::TERTIARY) style=(style::EYEBROW) { (e) }
+        @let kind = content.reason.kind(content.lang).filter(|_| content.cover.is_none());
+        @if kind.is_some() || content.eyebrow.is_some() {
+            tr { td style="padding:0 0 16px 0;" {
+                p style="margin:0;" {
+                    @if let Some(k) = kind {
+                        span.(class::CHIP) style=(style::KIND) { (k) }
+                        @if content.eyebrow.is_some() { (PreEscaped("&nbsp;&nbsp;")) }
+                    }
+                    @if let Some(e) = &content.eyebrow {
+                        span.(class::PANEL).(class::TERTIARY) style=(style::EYEBROW) { (e) }
+                    }
+                }
             } }
         }
         tr { td {
@@ -608,8 +681,11 @@ fn body(content: &Content, instance: &Instance) -> Markup {
         @if !content.stats.is_empty() {
             tr { td style="padding:32px 0 0 0;" { (stats(&content.stats)) } }
         }
+        @if let Some(m) = &content.meter {
+            tr { td style="padding:32px 0 0 0;" { (meter(m)) } }
+        }
         @if !content.details.is_empty() {
-            tr { td style="padding:24px 0 0 0;" { (details(&content.details)) } }
+            tr { td style={ "padding:" (if content.stats.is_empty() && content.meter.is_none() { "24px" } else { "8px" }) " 0 0 0;" } { (details(&content.details)) } }
         }
         @if let Some(t) = &content.table {
             tr { td style="padding:32px 0 0 0;" { (table(t)) } }
@@ -617,62 +693,124 @@ fn body(content: &Content, instance: &Instance) -> Markup {
         @if !list.is_empty() {
             tr { td style="padding:32px 0 0 0;" { (items(list)) } }
         }
-        @if let Some(a) = &content.action {
-            tr { td style="padding:32px 0 0 0;" { (button(a)) } }
-        }
-        @if let Some(l) = &content.link {
-            tr { td style="padding:16px 0 0 0;" {
-                a.(class::TEXT) href=(l.url) target="_blank" style=(style::LINK) { (l.label) }
+        @if content.action.is_some() || content.link.is_some() {
+            tr { td style="padding:32px 0 0 0;" {
+                @if let Some(a) = &content.action { (button(a)) }
+                @if let Some(l) = &content.link {
+                    @if content.action.is_some() { (PreEscaped(BUTTON_GAP)) }
+                    (PreEscaped(vml(&l.url, l.label, false)))
+                    (PreEscaped("<!--[if !mso]><!-->"))
+                    a.(class::TEXT).(class::RULE).k-second href=(l.url) target="_blank" style={ (style::SECOND) (if content.action.is_some() { "margin-left:8px;" } else { "" }) } { (l.label) }
+                    (PreEscaped("<!--<![endif]-->"))
+                }
             } }
         }
-        @if let Some(n) = &content.note {
-            tr { td style="padding:24px 0 0 0;" {
-                p.(class::TERTIARY) style=(style::NOTE) { (n) }
-            } }
+    }
+}
+
+fn band(reason: Reason) -> Markup {
+    let image = reason.band();
+    html! {
+        img src={ "cid:" (image.cid) } width=(image.width) height=(image.height) alt="Kaeso" class="k-cover" style=(style::COVER);
+    }
+}
+
+fn sender(content: &Content, instance: &Instance) -> Markup {
+    html! {
+        p.(class::TERTIARY) style=(style::FOOTER) {
+            (footer(content.lang).0)
+            a href=(instance.url) style=(style::FOOTER_LINK) { (instance.name) }
+            (footer(content.lang).1)
+            (content.reason.tail(content.lang))
         }
-        tr { td style="padding:48px 0 0 0;" {
-            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
-                tr { td style={ (style::RULE) "padding:24px 0 0 0;" } {
-                    p.(class::TERTIARY) style=(style::FOOTER) {
-                        (footer(content.lang).0)
-                        a href=(instance.url) style=(style::FOOTER_LINK) { (instance.name) }
-                        (footer(content.lang).1)
-                        (content.reason.tail(content.lang))
-                    }
-                    @if let Some(f) = &content.footnote {
-                        p.(class::TERTIARY) style=(style::FOOTNOTE) {
-                            (f.because)
-                            @for (i, link) in f.links.iter().enumerate() {
-                                @if i == 0 { " " } @else { " · " }
-                                a href=(link.url) style=(style::FOOTNOTE_LINK) { (link.label) }
-                            }
-                        }
-                    }
-                } }
+        @if let Some(f) = &content.footnote {
+            p.(class::TERTIARY) style=(style::FOOTNOTE) {
+                (f.because)
+                @for (i, link) in f.links.iter().enumerate() {
+                    @if i == 0 { br; } @else { " · " }
+                    a href=(link.url) style=(style::FOOTNOTE_LINK) { (link.label) }
+                }
             }
-        } }
+        }
     }
 }
 
 fn cover(cover: Cover, lang: Locale) -> Markup {
     let image = cover.image();
     html! {
-        img src={ "cid:" (image.cid) } width=(image.width) height=(image.height) alt=(cover.alt(lang)) style=(style::COVER);
+        img src={ "cid:" (image.cid) } width=(image.width) height=(image.height) alt=(cover.alt(lang)) class="k-cover" style=(style::COVER);
     }
 }
 
 fn stats(stats: &[Stat]) -> Markup {
-    let last = stats.len().saturating_sub(1);
-    let width = format!("{}%", 100 / stats.len().max(1));
     html! {
-        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
-            tr { td.(class::PANEL) bgcolor=(style::PANEL) style=(style::PANEL_STYLE) {
+        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;border-collapse:separate;" {
+            tr {
+                @for (i, s) in stats.iter().enumerate() {
+                    @if i > 0 { td.k-gap width="8" height="8" style="display:block;height:8px;font-size:0;line-height:0;" { (PreEscaped("&nbsp;")) } }
+                    td.(class::RULE).k-tile valign="top" style=(style::TILE) {
+                        p.(class::TERTIARY) style=(style::STAT_LABEL) { (s.label) }
+                        p.(class::TEXT).k-stat-value style=(style::STAT_VALUE) { (s.value) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn meter(m: &Meter) -> Markup {
+    let used = m.percent.min(100);
+    html! {
+        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
+            tr { td.(class::RULE) style=(style::PANEL_STYLE) {
                 table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
                     tr {
-                        @for (i, s) in stats.iter().enumerate() {
-                            td valign="top" width=(width) style={ "padding:0 " (if i == last { "0" } else { "16px" }) " 0 0;" } {
-                                p.(class::TEXT).k-stat-value style=(style::STAT_VALUE) { (s.value) }
-                                p.(class::TERTIARY) style=(style::STAT_LABEL) { (s.label) }
+                        td align="left" valign="bottom" { p.(class::TEXT).k-stat-value style=(style::STAT_VALUE) { (m.value) } }
+                        td align="right" valign="bottom" style="padding:0 0 4px 16px;" { p.(class::TERTIARY) style=(style::STAT_LABEL) { (m.label) } }
+                    }
+                }
+                table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
+                    tr { td style="padding:12px 0 0 0;" { (bar_of(used, "8")) } }
+                }
+            } }
+        }
+    }
+}
+
+fn bar_of(percent: u32, height: &str) -> Markup {
+    let used = percent.min(100);
+    let size = format!("height:{height}px;line-height:{height}px;");
+    html! {
+        table.(class::TRACK) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor=(style::TRACK) style=(style::METER_TRACK) {
+            tr {
+                @if used > 0 {
+                    td.(class::FILL) width={ (used) "%" } bgcolor=(style::INK) style={ (style::METER_FILL) (size) } { (PreEscaped("&nbsp;")) }
+                }
+                @if used < 100 {
+                    td width={ (100 - used) "%" } style={ (style::METER_REST) (size) } { (PreEscaped("&nbsp;")) }
+                }
+            }
+        }
+    }
+}
+
+fn details(details: &[Detail]) -> Markup {
+    html! {
+        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
+            tr { td.(class::RULE) style=(style::DETAILS) {
+                table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
+                    @for (i, d) in details.iter().enumerate() {
+                        tr {
+                            td.(class::TERTIARY).k-dt width="104" style={ (style::DETAIL_LABEL) (if i == 0 { "" } else { style::RULE_TOP }) } { (d.label) }
+                            @if d.chips.is_empty() {
+                                td.(class::TEXT) style={ (style::DETAIL_VALUE) (if i == 0 { "" } else { style::RULE_TOP }) } { (d.value) }
+                            } @else {
+                                td.(class::TEXT) style={ (style::DETAIL_VALUE) "padding-top:8px;padding-bottom:0;" (if i == 0 { "" } else { style::RULE_TOP }) } {
+                                    @for c in &d.chips {
+                                        span.(class::TEXT).(class::PANEL) style=(style::CHIP) { (c) }
+                                        " "
+                                    }
+                                }
                             }
                         }
                     }
@@ -682,110 +820,120 @@ fn stats(stats: &[Stat]) -> Markup {
     }
 }
 
-fn details(details: &[Detail]) -> Markup {
+fn table(t: &Table) -> Markup {
+    let bars = t.rows.iter().any(|r| r.share.is_some());
+    let columns = t.head.len() + usize::from(bars);
+    let last = t.head.len();
     html! {
-        table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
-            @for d in details {
+        (frame(html! {
+            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
                 tr {
-                    td.(class::TERTIARY).k-dt width="168" style=(style::DETAIL_LABEL) { (d.label) }
-                    td.(class::TEXT) style=(style::DETAIL_VALUE) { (d.value) }
+                    @for (i, h) in t.head.iter().enumerate() {
+                        @if i == 0 {
+                            td.(class::PANEL).(class::TERTIARY) align="left" bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "padding-left:20px;border-radius:" (if last == 1 { "11px 11px 0 0;padding-right:20px;" } else { "11px 0 0 0;" }) } { (h) }
+                            @if bars { td.(class::PANEL).k-bar width="120" bgcolor=(style::PANEL) style={ "display:none;" (style::TABLE_HEAD) } { (PreEscaped("&nbsp;")) } }
+                        } @else {
+                            td.(class::PANEL).(class::TERTIARY) align="right" bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "text-align:right;padding-right:" (if i + 1 == last { "20px;border-radius:0 11px 0 0;" } else { "0;" }) } { (h) }
+                        }
+                    }
+                }
+                @for (n, row) in t.rows.iter().enumerate() {
+                    @if row.heading {
+                        tr { td.(class::TERTIARY) colspan=(columns) style={ (style::TABLE_GROUP) (style::RULE_TOP) } { (row.cells.concat()) } }
+                    } @else {
+                        @let after_group = n > 0 && t.rows.get(n - 1).is_some_and(|r| r.heading);
+                        tr {
+                        @for (i, cell) in row.cells.iter().enumerate() {
+                            @if i == 0 {
+                                td.(class::TEXT) style={ (style::TABLE_CELL) (if after_group { "" } else { style::RULE_TOP }) } { (cell) }
+                                @if bars {
+                                    td.(class::RULE).k-bar width="120" valign="middle" style={ "display:none;" (style::TABLE_BAR) (if after_group { "" } else { style::RULE_TOP }) } {
+                                        @if let Some(share) = row.share { (bar_of(share, "6")) }
+                                    }
+                                }
+                            } @else {
+                                td.(class::TEXT) align="right" style={ (style::TABLE_NUMBER) "padding-right:" (if i + 1 == last { "20px;" } else { "0;" }) (if after_group { "" } else { style::RULE_TOP }) } { (cell) }
+                            }
+                        }
+                        }
+                    }
                 }
             }
-            tr { td colspan="2" style={ (style::RULE) "font-size:0;line-height:0;" } { "\u{200b}" } }
-        }
+        }))
     }
 }
 
-fn table(t: &Table) -> Markup {
-    let columns = t.head.len();
+fn frame(inner: Markup) -> Markup {
     html! {
-        table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
-            tr {
-                @for (i, h) in t.head.iter().enumerate() {
-                    @if i == 0 {
-                        td.(class::TERTIARY) align="left" style=(style::TABLE_HEAD) { (h) }
-                    } @else {
-                        td.(class::TERTIARY) align="right" style={ (style::TABLE_HEAD) "padding-left:16px;text-align:right;" } { (h) }
-                    }
-                }
-            }
-            @for (n, row) in t.rows.iter().enumerate() {
-                @if row.heading {
-                    tr { td.(class::TEXT) colspan=(columns) style={ (style::TABLE_GROUP) (if n == 0 { "padding-top:8px;" } else { "" }) } { (row.cells.concat()) } }
-                } @else { tr {
-                    @for (i, cell) in row.cells.iter().enumerate() {
-                        @if i == 0 {
-                            td.(class::TEXT) style=(style::TABLE_CELL) { (cell) }
-                        } @else {
-                            td.(class::TEXT) align="right" style=(style::TABLE_NUMBER) { (cell) }
-                        }
-                    }
-                } }
-            }
-            tr { td colspan=(columns) style={ (style::RULE) "font-size:0;line-height:0;" } { "\u{200b}" } }
+        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
+            tr { td.(class::RULE) style=(style::FRAME) { (inner) } }
         }
     }
 }
 
 fn items(list: &List) -> Markup {
+    let mut first = list.label.is_none();
+    let mut top = || {
+        let rule = if first { "" } else { style::RULE_TOP };
+        first = false;
+        rule
+    };
     html! {
-        @if let Some(label) = list.label {
-            h2.(class::TEXT) style={ (style::SECTION) "padding:0 0 8px 0;" } { (label) }
-        }
-        @if !list.items.is_empty() {
-            (bullets(&list.items, list.lang))
-        }
-        @for (i, group) in list.groups.iter().enumerate() {
-            p.(class::TERTIARY) style={ (style::EYEBROW) "padding:" (if i == 0 && list.items.is_empty() { "0" } else { "16px" }) " 0 8px 0;" } { (group.title) }
-            (bullets(&group.items, list.lang))
-        }
-        @if let Some(more) = &list.more {
-            p.(class::TERTIARY) style={ (style::NOTE) "padding:0 0 0 16px;" } { (more) }
-        }
-    }
-}
-
-fn bullets(items: &[String], lang: Option<Locale>) -> Markup {
-    html! {
-        table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" lang=[lang.map(Locale::tag)] {
-            @for item in items {
-                tr {
-                    td.(class::TERTIARY) style={ (style::BULLET) "padding:0 0 8px 0;" } { "•" }
-                    td.(class::SECONDARY) style={ (style::BODY) "padding:0 0 8px 0;" } { (item) }
+        (frame(html! {
+            table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" lang=[list.lang.map(Locale::tag)] {
+                @if let Some(label) = list.label {
+                    tr { td.(class::PANEL).(class::TERTIARY) bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "padding-left:20px;padding-right:20px;border-radius:11px 11px 0 0;" } {
+                        h2 style=(style::LIST_HEAD) { (label) }
+                    } }
+                }
+                @for item in &list.items {
+                    tr { td.(class::SECONDARY) style={ (style::LIST_ITEM) (top()) } { (item) } }
+                }
+                @for group in &list.groups {
+                    tr { td.(class::TERTIARY) style={ (style::LIST_GROUP) (top()) } { (group.title) } }
+                    @for item in &group.items {
+                        tr { td.(class::SECONDARY) style={ (style::LIST_ITEM) "padding-top:0;" } { (item) } }
+                    }
+                }
+                @if let Some(more) = &list.more {
+                    tr { td.(class::TERTIARY) style={ (style::LIST_MORE) (top()) } { (more) } }
                 }
             }
-        }
-    }
-}
-
-fn logo() -> Markup {
-    let light = assets::WORDMARK_LIGHT;
-    let dark = assets::WORDMARK_DARK;
-    html! {
-        img.(class::LOGO_LIGHT) src={ "cid:" (light.cid) } width=(light.width) height=(light.height) alt="Kaeso" style=(style::LOGO);
-        (PreEscaped("<!--[if !mso]><!-->"))
-        div.(class::LOGO_DARK) style=(style::LOGO_DARK_WRAP) {
-            img src={ "cid:" (dark.cid) } width=(dark.width) height=(dark.height) alt="Kaeso" style=(style::LOGO);
-        }
-        (PreEscaped("<!--<![endif]-->"))
+        }))
     }
 }
 
 fn button(action: &Action) -> Markup {
-    let width = vml_width(action.label);
-    let href = escape(&action.url);
-    let label = escape(action.label);
-    let vml = format!(
-        r#"<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{href}" style="height:48px;v-text-anchor:middle;width:{width}px;" arcsize="50%" stroke="f" fillcolor="{ink}"><w:anchorlock/><center style="color:{on_ink};font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:600;">{label}</center></v:roundrect><![endif]-->"#,
-        ink = style::INK,
-        on_ink = style::ON_INK,
-    );
     html! {
-        (PreEscaped(vml))
+        (PreEscaped(vml(&action.url, action.label, true)))
         (PreEscaped("<!--[if !mso]><!-->"))
         a.(class::BUTTON) href=(action.url) target="_blank" style=(style::BUTTON) { (action.label) }
         (PreEscaped("<!--<![endif]-->"))
     }
+}
+
+fn vml(url: &str, label: &str, filled: bool) -> String {
+    let width = vml_width(label);
+    let href = escape(url);
+    let label = escape(label);
+    let (paint, color) = if filled {
+        (
+            format!(r#"stroke="f" fillcolor="{}""#, style::INK),
+            style::ON_INK,
+        )
+    } else {
+        (
+            format!(
+                r#"strokecolor="{}" strokeweight="1px" fillcolor="{}""#,
+                style::RULE,
+                style::CANVAS
+            ),
+            style::INK,
+        )
+    };
+    format!(
+        r#"<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{href}" style="height:48px;v-text-anchor:middle;width:{width}px;" arcsize="50%" {paint}><w:anchorlock/><center style="color:{color};font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:600;">{label}</center></v:roundrect><![endif]-->"#
+    )
 }
 
 fn vml_width(label: &str) -> usize {
@@ -804,12 +952,9 @@ fn escape(s: &str) -> String {
     html! { (s) }.into_string()
 }
 
-const OUTLOOK_HEAD: &str = concat!(
-    "<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>",
-    "<style>table,td,div,p,a,h1,h2{font-family:'Segoe UI',Arial,sans-serif!important}</style><![endif]-->",
-);
+const BUTTON_GAP: &str = "<!--[if mso]>&nbsp;&nbsp;&nbsp;<![endif]-->";
 
-const OUTLOOK_COLUMN_OPEN: &str = r#"<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" align="left"><tr><td><![endif]-->"#;
+const OUTLOOK_COLUMN_OPEN: &str = r#"<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->"#;
 const OUTLOOK_COLUMN_CLOSE: &str = "<!--[if mso]></td></tr></table><![endif]-->";
 
 const PREVIEW_FILL: &str = "&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;";
@@ -865,7 +1010,7 @@ mod tests {
                     image.cid,
                     cover.alt(lang)
                 )));
-                assert!(!html.contains("cid:wordmark-light@kaeso"));
+                assert!(!html.contains("cid:band-"));
                 assert!(cover.alt(lang).contains("Kaeso"));
                 assert_eq!(content.images(), vec![image]);
                 assert!(html.find(image.cid) < html.find("<h1"));
@@ -874,12 +1019,16 @@ mod tests {
     }
 
     #[test]
-    fn without_a_cover_the_wordmark_heads_the_email_and_no_cover_is_attached() {
+    fn without_a_cover_a_band_with_the_wordmark_heads_the_email() {
         let content = Content::new(Locale::En, "Heading", Reason::Security);
         let html = page(&content);
-        assert!(html.contains(r#"src="cid:wordmark-light@kaeso""#));
+        assert!(
+            html.contains(
+                r#"<img src="cid:band-security@kaeso" width="560" height="96" alt="Kaeso""#
+            )
+        );
         assert!(!html.contains("cid:cover-"));
-        assert_eq!(content.images(), assets::WORDMARKS.to_vec());
+        assert_eq!(content.images(), vec![assets::BAND_SECURITY]);
     }
 
     #[test]
@@ -896,11 +1045,13 @@ mod tests {
                         cells: vec!["Acme".to_owned()],
                         text: "Acme".to_owned(),
                         heading: true,
+                        share: None,
                     },
                     Row {
                         cells: vec!["Checkout".to_owned(), "$30.10".to_owned()],
                         text: "Checkout: $30.10".to_owned(),
                         heading: false,
+                        share: Some(100),
                     },
                 ],
             }))
@@ -925,14 +1076,14 @@ mod tests {
             ">Project</td>",
             r#"align="right" style="#,
             ">$30.10</td>",
-            r#"colspan="2" style="#,
+            r#"colspan="3" style="#,
             ">Acme</td>",
-            ">Acme / Checkout</p>",
+            ">Acme / Checkout</td>",
             ">Content logging is off</td>",
             ">What changed</h2>",
             r#"lang="en""#,
             ">Faster streams</td>",
-            ">And 3 more changes.</p>",
+            ">And 3 more changes.</td>",
             r#"href="https://example.com/notes""#,
         ] {
             assert!(html.contains(needle), "{needle}");
