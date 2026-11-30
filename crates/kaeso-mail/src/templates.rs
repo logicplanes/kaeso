@@ -3780,16 +3780,12 @@ mod tests {
             URL,
             &links,
         );
-        let shares: Vec<_> = email
-            .content
-            .table
-            .unwrap()
-            .rows
-            .iter()
-            .filter(|r| !r.heading)
-            .map(|r| r.share)
-            .collect();
-        assert_eq!(shares, [Some(100), None]);
+        let html = email.render(&instance()).html;
+        assert_eq!(html.matches("line-height:6px;").count(), 1);
+        assert_eq!(
+            html.matches("width=\"100%\" bgcolor=\"#0a0a0a\"").count(),
+            1
+        );
     }
 
     #[test]
