@@ -25,6 +25,8 @@
   "shell.export.saved": "{size} in {duration}",
   "shell.export.started": "Export gestartet",
   "shell.goToOverview": "Zur Übersicht",
+  "shell.group.administration": "Verwaltung",
+  "shell.group.gateway": "Gateway",
   "shell.home": "Kaeso-Startseite",
   "shell.instance": "Instanz",
   "shell.keyword.cost": "Kosten",

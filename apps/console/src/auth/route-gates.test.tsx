@@ -44,6 +44,20 @@ describe("a project page the person can't open", () => {
     expect(JSON.parse(window.localStorage.getItem("kaeso:last") ?? "null")).toEqual({ org: ORG, project: PROJECT });
   });
 
+  it("lands on the playground before the request logs, which an install can switch off", async () => {
+    signedIn({ projectRights: ["logs.metadata.view", "playground.use"] });
+    on("GET", "orgs/:org/projects/:project/models", { data: [] });
+    await renderApp(BASE);
+    await waitFor(() => expect(window.location.pathname).toBe(`${BASE}/playground`));
+  });
+
+  it("lands on the request logs when they are the only page the person may open", async () => {
+    signedIn({ projectRights: ["logs.metadata.view"] });
+    on("GET", "orgs/:org/projects/:project/logs", page([]));
+    await renderApp(BASE);
+    await waitFor(() => expect(window.location.pathname).toBe(`${BASE}/logs`));
+  });
+
   it("moves from the overview without a notice", async () => {
     signedIn({ projectRights: ["limits.view"] });
     on("GET", "orgs/:org/projects/:project/limits", page([]));

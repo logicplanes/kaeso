@@ -7,7 +7,7 @@ import { Text } from "../text/text.js";
 export const KAESO_PAGE_HEADER_VARIANTS = {
   size: {
     md: {
-      classes: "min-h-52 flex-wrap gap-x-12 gap-y-8 px-24 py-10 sm:h-52 sm:flex-nowrap sm:py-0",
+      classes: "min-h-52 flex-wrap gap-x-12 gap-y-8 px-gutter py-10 sm:h-52 sm:flex-nowrap sm:py-0",
       description:
         "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); on a phone the actions sit beside a title that fits and under one that doesn't, wrap rather than run off the edge, and the tabs take a row of their own",
     },

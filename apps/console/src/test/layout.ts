@@ -1,1 +1,1 @@
-export const insidePageGutter = (el: HTMLElement): boolean => el.closest("main .px-24") !== null;
+export const insidePageGutter = (el: HTMLElement): boolean => el.closest("main .px-gutter") !== null;

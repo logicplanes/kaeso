@@ -65,7 +65,7 @@ const fullConfig = (): Config<string, string> =>
       theme: {
         color: colors,
         text: Object.keys(type),
-        spacing: lengths.map(String),
+        spacing: [...lengths.map(String), "gutter"],
         radius: Object.keys(radius),
         shadow: Object.keys(shadow),
         "font-weight": ["regular", "medium", "semibold"],

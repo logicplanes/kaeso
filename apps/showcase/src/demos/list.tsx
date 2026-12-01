@@ -215,6 +215,18 @@ export function States() {
           </InsetContent>
         </div>
       </StateSection>
+      <StateSection title="Column headings over bare figures">
+        <div className="w-640">
+          <List
+            aria-label="Models"
+            headings={{ title: "Model", meta: "Price per 1M", date: "Released" }}
+            items={[
+              { id: "m_1", title: "Claude Haiku 5.5", meta: "$0.10 / $0.50", date: "Oct 2026" },
+              { id: "m_2", title: "GPT-6 Sol", meta: "$2 / $10", date: "Sep 2026" },
+            ]}
+          />
+        </div>
+      </StateSection>
       <StateSection title="Selecting, with the floating bar">
         <div className="relative h-160 w-560 contain-layout">
           <PortalContainer>
