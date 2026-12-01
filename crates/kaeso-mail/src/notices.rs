@@ -432,15 +432,16 @@ impl ProjectUse {
         }
     }
 
-    fn size(&self) -> Option<f64> {
-        let figure = self
-            .requests
-            .as_deref()
-            .or(self.cost.as_ref().map(|c| c.value.as_str()))?;
-        figure.parse().ok()
+    fn size(&self, by_requests: bool) -> Option<u128> {
+        let figure = if by_requests {
+            self.requests.as_deref()?
+        } else {
+            self.cost.as_ref()?.value.as_str()
+        };
+        millionths(figure)
     }
 
-    fn row(&self, lang: Locale, with_cost: bool, largest: f64) -> Row {
+    fn row(&self, lang: Locale, with_cost: bool, by_requests: bool, largest: u128) -> Row {
         let mut cells = vec![self.name.clone()];
         cells.extend(self.requests.as_deref().map(|r| lang.number(r)));
         if with_cost {
@@ -455,11 +456,26 @@ impl ProjectUse {
             text: self.line(lang),
             heading: false,
             share: self
-                .size()
-                .filter(|s| *s > 0.0 && largest > 0.0)
-                .map(|s| ((s / largest * 100.0).round() as u32).clamp(1, 100)),
+                .size(by_requests)
+                .filter(|s| *s > 0 && largest > 0)
+                .and_then(|s| u32::try_from((s * 100 + largest / 2) / largest).ok())
+                .map(|percent| percent.clamp(1, 100)),
         }
     }
+}
+
+fn millionths(figure: &str) -> Option<u128> {
+    let (whole, fraction) = figure.split_once('.').unwrap_or((figure, ""));
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() || !digits(whole) || !digits(fraction) {
+        return None;
+    }
+    let fraction: String = fraction
+        .chars()
+        .chain(std::iter::repeat('0'))
+        .take(6)
+        .collect();
+    format!("{whole}{fraction}").parse().ok()
 }
 
 fn organizations(projects: &[ProjectUse]) -> Vec<&str> {
@@ -508,10 +524,11 @@ fn projects_table(lang: Locale, projects: &[ProjectUse], requests: bool) -> Opti
     let largest = if one_scale {
         projects
             .iter()
-            .filter_map(ProjectUse::size)
-            .fold(0.0, f64::max)
+            .filter_map(|p| p.size(requests))
+            .max()
+            .unwrap_or(0)
     } else {
-        0.0
+        0
     };
     let orgs = organizations(projects);
     let rows = if orgs.len() > 1 {
@@ -527,14 +544,14 @@ fn projects_table(lang: Locale, projects: &[ProjectUse], requests: bool) -> Opti
                     projects
                         .iter()
                         .filter(|p| p.organization == *org)
-                        .map(|p| p.row(lang, with_cost, largest)),
+                        .map(|p| p.row(lang, with_cost, requests, largest)),
                 )
             })
             .collect()
     } else {
         projects
             .iter()
-            .map(|p| p.row(lang, with_cost, largest))
+            .map(|p| p.row(lang, with_cost, requests, largest))
             .collect()
     };
     Some(Table { head, rows })
@@ -2589,5 +2606,56 @@ mod shared_link_tests {
             line(Locale::En, &fact(false)),
             "Usage was shared with the organization"
         );
+    }
+}
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+
+    fn project(name: &str, requests: Option<&str>, cost: Option<(&str, &str)>) -> ProjectUse {
+        ProjectUse {
+            organization: "Acme".to_owned(),
+            name: name.to_owned(),
+            requests: requests.map(str::to_owned),
+            cost: cost.map(|(value, currency)| Amount::new(value, currency)),
+        }
+    }
+
+    fn shares(projects: &[ProjectUse], requests: bool) -> Vec<Option<u32>> {
+        projects_table(Locale::En, projects, requests)
+            .map(|t| t.rows.iter().map(|r| r.share).collect())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn bars_compare_the_exact_figures_of_one_scale() {
+        let costs = [
+            project("Checkout", None, Some(("300.00", "USD"))),
+            project("Support", None, Some(("112.50", "USD"))),
+            project("Batch", None, Some(("0.01", "USD"))),
+        ];
+        assert_eq!(shares(&costs, false), [Some(100), Some(38), Some(1)]);
+        let requests = [
+            project("Checkout", Some("9120"), Some(("1.00", "USD"))),
+            project("Support", Some("960"), Some(("30.00", "USD"))),
+            project("Research", None, Some(("90.00", "USD"))),
+        ];
+        assert_eq!(shares(&requests, true), [Some(100), Some(11), None]);
+        let currencies = [
+            project("Checkout", None, Some(("10", "USD"))),
+            project("Support", None, Some(("10", "EUR"))),
+        ];
+        assert_eq!(shares(&currencies, false), [None, None]);
+    }
+
+    #[test]
+    fn figures_are_read_as_millionths() {
+        assert_eq!(millionths("12"), Some(12_000_000));
+        assert_eq!(millionths("0.5"), Some(500_000));
+        assert_eq!(millionths("12.3456789"), Some(12_345_678));
+        for broken in ["", ".5", "-1", "1e3", "1,000", "12.5.1"] {
+            assert_eq!(millionths(broken), None, "{broken}");
+        }
     }
 }

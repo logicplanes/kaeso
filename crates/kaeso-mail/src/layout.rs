@@ -668,11 +668,11 @@ fn body(content: &Content) -> Markup {
             } }
         }
         tr { td {
-            h1.(class::TEXT).k-h1 style=(style::HEADING) { (content.heading) }
+            h1.(class::TEXT).k-h1 style=(style::HEADING) { (unbroken_compounds(&content.heading, Size::Heading)) }
         } }
         @if let Some(s) = &content.sentence {
             tr { td style="padding:12px 0 0 0;" {
-                p.(class::SECONDARY) style=(style::LEAD) { (s) }
+                p.(class::SECONDARY) style=(style::LEAD) { (unbroken_compounds(s, Size::Lead)) }
             } }
         }
         @if !content.stats.is_empty() {
@@ -703,6 +703,53 @@ fn body(content: &Content) -> Markup {
             } }
         }
     }
+}
+
+// Browsers may break a line after any hyphen, which splits names such as ci-deploy or two-factor.
+// A compound that fits a 320px screen at the text's size stays on one line; longer ones may break.
+fn unbroken_compounds(text: &str, size: Size) -> Markup {
+    html! {
+        @for (i, word) in text.split(' ').enumerate() {
+            @if i > 0 { " " }
+            @if is_compound(word) && size.fits(word) {
+                span style=(style::UNBROKEN) { (word) }
+            } @else {
+                (word)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Size {
+    Heading,
+    Lead,
+}
+
+impl Size {
+    fn fits(self, word: &str) -> bool {
+        let ems: f32 = word
+            .chars()
+            .map(|c| match c {
+                '-' | '.' | ',' | ':' | ';' => 0.4,
+                c if c.is_uppercase() || is_wide(c) => 1.0,
+                c if c.is_ascii_digit() => 0.65,
+                _ => 0.6,
+            })
+            .sum();
+        let px = match self {
+            Size::Heading => 24.0,
+            Size::Lead => 16.0,
+        };
+        ems * px <= 256.0
+    }
+}
+
+fn is_compound(word: &str) -> bool {
+    let chars: Vec<char> = word.chars().collect();
+    chars
+        .windows(3)
+        .any(|w| matches!(w, [a, '-', b] if a.is_alphanumeric() && b.is_alphanumeric()))
 }
 
 fn band(reason: Reason) -> Markup {
@@ -1026,6 +1073,36 @@ mod tests {
         );
         assert!(!html.contains("cid:cover-"));
         assert_eq!(content.images(), vec![assets::BAND_SECURITY]);
+    }
+
+    #[test]
+    fn short_compounds_stay_on_one_line() {
+        let content = Content::new(
+            Locale::En,
+            "Your key ci-deploy and Zwei-Faktor-Authentifizierung",
+            Reason::Notice,
+        )
+        .sentence("claude-opus-latest moved to claude-opus-5-5.");
+        let html = page(&content);
+        for kept in ["ci-deploy", "claude-opus-latest", "claude-opus-5-5."] {
+            assert!(
+                html.contains(&format!(
+                    r#"<span style="white-space:nowrap;">{kept}</span>"#
+                )),
+                "{kept}"
+            );
+        }
+        assert!(html.contains(" Zwei-Faktor-Authentifizierung</h1>"));
+        assert!(!html.contains(r#"nowrap;">Your"#));
+        assert!(Size::Heading.fits("claude-opus-latest"));
+        assert!(!Size::Heading.fits("PRODUCTION-EU-WEST-1"));
+        assert!(Size::Lead.fits("production-eu-west-1"));
+        assert_eq!(
+            text(&content, &Instance::new("https://kaeso.example.com/"))
+                .lines()
+                .next(),
+            Some("Your key ci-deploy and Zwei-Faktor-Authentifizierung")
+        );
     }
 
     #[test]

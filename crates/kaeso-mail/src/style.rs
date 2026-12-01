@@ -203,8 +203,11 @@ pub(crate) const FOOTER_LINK: &str = concat!("color:", token!(tertiary), ";text-
 
 pub(crate) const FOOTNOTE: &str = concat!("margin:4px 0 0 0;", text!(12 / 18, 400, tertiary),);
 
-pub(crate) const FOOTNOTE_LINK: &str =
-    concat!("color:", token!(tertiary), ";text-decoration:underline;");
+pub(crate) const FOOTNOTE_LINK: &str = concat!(
+    "display:inline-block;line-height:24px;color:",
+    token!(tertiary),
+    ";text-decoration:underline;"
+);
 
 pub(crate) const BUTTON: &str = concat!(
     "display:block;padding:12px 24px;border-radius:9999px;background-color:",
@@ -229,6 +232,8 @@ pub(crate) const PANEL_STYLE: &str = concat!(
     token!(rule),
     ";border-radius:12px;"
 );
+
+pub(crate) const UNBROKEN: &str = "white-space:nowrap;";
 
 pub(crate) const PREHEADER: &str = "display:none;overflow:hidden;max-height:0;max-width:0;mso-hide:all;font-size:1px;line-height:1px;";
 
@@ -319,10 +324,11 @@ macro_rules! tiles {
     };
 }
 
-// Outlook's Word engine reads no media query, so it gets the wide layout outright.
+// Outlook's Word engine reads no media query, so it gets the wide layout outright. It also
+// draws any element whose first font isn't installed in Times New Roman, spans included.
 pub(crate) const OUTLOOK_HEAD: &str = concat!(
-    "<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>",
-    "<style>table,td,div,p,a,h1,h2{font-family:'Segoe UI',Arial,sans-serif!important}",
+    "<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>",
+    "<style>table,td,div,p,a,span,h1,h2{font-family:'Segoe UI',Arial,sans-serif!important}",
     wide!(),
     tiles!(),
     "</style><![endif]-->",

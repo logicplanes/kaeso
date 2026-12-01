@@ -40,7 +40,7 @@ function wordmark(place, bandTop = 0) {
 
 function light(spec) {
   const svg = serializeArt(drawReleaseArt(spec, { shape: "wide", idPrefix: "cover" }));
-  // A photograph's grain costs a PNG eight times its bytes, so a cover carries the light without it.
+  // The art's grain is noise that would add a third to each JPEG, so a cover carries the light without it.
   return svg.replace(/<filter[^]*?<\/filter>/, "").replace(/ filter="url\(#[^"]+\)"/, "");
 }
 

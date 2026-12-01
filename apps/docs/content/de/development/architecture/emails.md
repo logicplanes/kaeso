@@ -11,7 +11,7 @@ Jede E-Mail, die Kaeso sendet, stammt aus `crates/kaeso-mail`: ein Layout, ein a
 | Teil | In der Anmelde-E-Mail | Stil |
 | --- | --- | --- |
 | Titelbild oder Band | Die Wortmarke Kaeso auf der Release-Grafik von Kaeso | Jede E-Mail beginnt mit einer Grafik: Ankündigungen mit einem [Titelbild](#titelbilder), alle anderen mit einem schmalen Band derselben Grafik |
-| Wo, wenn eine Benachrichtigung eine Organisation oder ein Projekt betrifft | Acme / Checkout | `small`, tertiär, über der Überschrift |
+| Wo, wenn eine Benachrichtigung eine Organisation oder ein Projekt betrifft | Acme / Checkout | Eine graue Pille, `caption`, tertiär, über der Überschrift |
 | Ein Chip, bei Sicherheits-, Organisations- und Warn-E-Mails | Sicherheit | Eine gefüllte Pille, `caption`, neben dem Ort |
 | Überschrift | Bei Kaeso anmelden | `title-lg` |
 | Ein Satz | Der Link funktioniert einmal und läuft in 15 Minuten ab. | `body-lg`, sekundär |
@@ -46,8 +46,9 @@ Text und HTML jeder E-Mail sind Snapshots in `crates/kaeso-mail/src/snapshots/`.
 | `assets.rs`, `assets/` | Die Bilder der Titelbilder und Bänder und ihre SVG-Quellen |
 | `mailer.rs` | Eine Warteschlange für bis zu 1.024 E-Mails, drei Wiederholungen nach 1, 5 und 30 Sekunden, die Transporte SMTP, Log und Speicher sowie die MIME-Struktur |
 
-- **E-Mail-taugliches HTML.** Tabellen geben die Struktur vor, und alles, was ein Inline-Stil sein kann, ist einer. Ein `<style>`-Block enthält nur Farbschemata, Resets, die breiteren Layouts und den Dunkelmodus. Bedingte Kommentare geben Outlook für Windows eine feste Spalte von 560 px. Keine Webfonts, externen Bilder, Skripte oder Tracking-Pixel.
+- **E-Mail-taugliches HTML.** Tabellen geben die Struktur vor, und alles, was ein Inline-Stil sein kann, ist einer. Ein `<style>`-Block enthält nur Farbschemata, Resets, die breiteren Layouts und den Dunkelmodus. Bedingte Kommentare geben Outlook für Windows eine feste Spalte von 560 px und Segoe UI für jedes Element, da es eine fehlende Schrift in Times New Roman zeichnet. Keine Webfonts, externen Bilder, Skripte oder Tracking-Pixel.
 - **Die Buttons** sind Links mit Innenabstand und vollem Radius. Für Outlook für Windows, das einen Link weder auffüllen noch runden kann, ist jeder ein VML-`roundrect`, dessen Breite aus der Beschriftung kommt, sodass er nie umbricht.
+- **Zeilenumbrüche.** Überschriften und Sätze halten einen kurzen Namen mit Bindestrich wie `ci-deploy` oder `claude-opus-latest` auf einer Zeile, weil Mail-Apps ihn sonst nach dem Bindestrich umbrechen würden.
 - **Escaping.** maud escapet die Namen, die Menschen wählen, etwa Organisationen, Schlüssel und Projekte, in Text und Attributen. Das einzige nicht escapete Markup ist fest: der Doctype, die bedingten Kommentare für Outlook und der VML-Button, der escapet, was er einbettet. Tests schicken Markup und Anführungszeichen durch jeden Namen.
 - **MIME.** `multipart/alternative` mit dem Text zuerst und einem HTML-Teil, der das Bild, das er zeigt, per `Content-ID` eingebettet trägt, das Titelbild oder das Band, sodass Mail-Apps es nicht als Anhang aufführen.
 
@@ -83,7 +84,7 @@ Die Funktion jeder E-Mail hat ein `match` auf die Sprache, mit ganzen Sätzen un
 
 Ankündigungen beginnen mit einem Titelbild: Einladungen, Links zur Registrierung und Einrichtung, die Test-E-Mail, eine neue App, eine angenommene Einladung, die Wochenübersicht, die Zusammenfassung, der monatliche Kostenbericht und eine neue oder installierte Version. Jede andere E-Mail beginnt mit einem Band, einem Streifen derselben Grafik mit 560 × 96 Pixeln und der Wortmarke links, mit einem Licht pro Art: Anfragen wie Anmeldelinks, Sicherheit, Organisation, Warnungen und Benachrichtigungen.
 
-Jedes Titelbild ist die Release-Grafik von Kaeso in ihrem aktuellen Thema, dem Leuchten: ein schwarzer Grund, von einem farbigen Licht erhellt, gezeichnet von `drawReleaseArt` in `packages/ui` in ihrer breiten Form, mit der weißen Wortmarke in der Mitte. Die Adresse einer selbst betriebenen Installation kann intern sein, und viele Mail-Apps blockieren externe Bilder, also reist das Bild in der E-Mail: ein PNG in doppelter Anzeigegröße, 560 × 240 für ein Titelbild, unter 120 KiB, mit Alternativtext in jeder Sprache. Es enthält keinen Text außer der Wortmarke, braucht also keine Übersetzung und sieht hell und dunkel gleich aus. `scripts/mail-covers.mjs` schreibt die SVGs, ein Test daneben prüft sie gegen die Release-Grafik, und der Asset-Test rendert die PNGs daraus ohne die Körnung der Grafik, die ihre Größe vervielfachen würde. So zeichnen Sie sie neu, nachdem sich die Release-Grafik geändert hat:
+Jedes Titelbild ist die Release-Grafik von Kaeso in ihrem aktuellen Thema, dem Leuchten: ein schwarzer Grund, von einem farbigen Licht erhellt, gezeichnet von `drawReleaseArt` in `packages/ui` in ihrer breiten Form, mit der weißen Wortmarke in der Mitte. Die Adresse einer selbst betriebenen Installation kann intern sein, und viele Mail-Apps blockieren externe Bilder, also reist das Bild in der E-Mail. Es ist ein Baseline-JPEG in doppelter Anzeigegröße, 560 × 240 für ein Titelbild, unter 40 KiB, mit Alternativtext in jeder Sprache; JPEG speichert das weiche Licht in einem Fünftel der Bytes eines PNG. Es enthält keinen Text außer der Wortmarke, braucht also keine Übersetzung und sieht hell und dunkel gleich aus. `scripts/mail-covers.mjs` schreibt die SVGs, ein Test daneben prüft sie gegen die Release-Grafik, und der Asset-Test rendert die JPEGs daraus ohne die Körnung der Grafik, die ihre Größe um ein Drittel erhöhen würde. So zeichnen Sie sie neu, nachdem sich die Release-Grafik geändert hat:
 
 ```bash
 node scripts/mail-covers.mjs

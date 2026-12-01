@@ -11,7 +11,7 @@ Every email Kaeso sends comes from `crates/kaeso-mail`: one layout, one styleshe
 | Part | In the sign-in email | Style |
 | --- | --- | --- |
 | Cover or band | The Kaeso wordmark on Kaeso's release art | Every email opens with artwork: announcements with a [cover](#covers), all others with a slim band of the same art |
-| Where, when a notification is about an organization or project | Acme / Checkout | `small`, tertiary, above the heading |
+| Where, when a notification is about an organization or project | Acme / Checkout | A grey pill, `caption`, tertiary, above the heading |
 | A chip, on security, organization and alert emails | Security | A filled pill, `caption`, next to the place |
 | Heading | Sign in to Kaeso | `title-lg` |
 | One sentence | The link works once and expires in 15 minutes. | `body-lg`, secondary |
@@ -46,8 +46,9 @@ The text and HTML of every email are snapshots in `crates/kaeso-mail/src/snapsho
 | `assets.rs`, `assets/` | The cover and band images and their SVG sources |
 | `mailer.rs` | A queue of up to 1,024 emails, three retries after 1, 5 and 30 seconds, the SMTP, log and in-memory transports, and the MIME structure |
 
-- **Email-safe HTML.** Tables give the structure, and everything that can be an inline style is one. A `<style>` block holds only color schemes, resets, the wider layouts and dark mode. Conditional comments give Outlook for Windows a fixed 560px column. No web fonts, external images, scripts or tracking pixels.
+- **Email-safe HTML.** Tables give the structure, and everything that can be an inline style is one. A `<style>` block holds only color schemes, resets, the wider layouts and dark mode. Conditional comments give Outlook for Windows a fixed 560px column and Segoe UI for every element, since it draws a missing font in Times New Roman. No web fonts, external images, scripts or tracking pixels.
 - **The buttons** are padded links with a full radius. For Outlook for Windows, which can't pad or round a link, each is a VML `roundrect` whose width comes from the label, so it never wraps.
+- **Line breaks.** Headings and sentences keep a short hyphenated name, such as `ci-deploy` or `claude-opus-latest`, on one line, because mail apps would otherwise break it after the hyphen.
 - **Escaping.** maud escapes the names people choose, such as organizations, keys and projects, in text and attributes. The only unescaped markup is fixed: the doctype, Outlook's conditional comments and the VML button, which escapes what it embeds. Tests send markup and quotes through every name.
 - **MIME.** `multipart/alternative` with the plain text first, and an HTML part that carries the image it shows inline by `Content-ID`, the cover or the band, so mail apps don't list it as an attachment.
 
@@ -83,7 +84,7 @@ Each email's function has one `match` on the language, with whole sentences and 
 
 Announcements open with a cover: invitations, sign-up and setup links, the test email, a new app, an accepted invitation, the weekly summary, the digest, the monthly cost report, and a new or installed version. Every other email opens with a band, a 560×96 strip of the same art with the wordmark on the left, one light per kind: requests such as sign-in links, security, organization, alerts and notifications.
 
-Each cover is Kaeso's release art in its current theme, the glow: a black ground lit by one colored light, drawn by `drawReleaseArt` in `packages/ui` in its wide shape, with the white wordmark in the center. A self-hosted install's address may be internal, and many mail apps block remote images, so the image travels inside the email: a PNG at twice its display size, 560×240 for a cover, under 120 KiB, with alt text in each language. It holds no text but the wordmark, so it needs no translation and looks the same in light and dark. `scripts/mail-covers.mjs` writes the SVGs, a test next to it checks them against the release art, and the assets test renders the PNGs from them without the art's grain, which would multiply their size. To draw them again after the release art changes:
+Each cover is Kaeso's release art in its current theme, the glow: a black ground lit by one colored light, drawn by `drawReleaseArt` in `packages/ui` in its wide shape, with the white wordmark in the center. A self-hosted install's address may be internal, and many mail apps block remote images, so the image travels inside the email. It is a baseline JPEG at twice its display size, 560×240 for a cover, under 40 KiB, with alt text in each language; JPEG keeps the smooth light in a fifth of a PNG's bytes. It holds no text but the wordmark, so it needs no translation and looks the same in light and dark. `scripts/mail-covers.mjs` writes the SVGs, a test next to it checks them against the release art, and the assets test renders the JPEGs from them without the art's grain, which would add a third to their size. To draw them again after the release art changes:
 
 ```bash
 node scripts/mail-covers.mjs

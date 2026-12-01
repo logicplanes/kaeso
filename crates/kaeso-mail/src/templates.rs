@@ -3189,8 +3189,21 @@ mod tests {
     }
 
     fn skeleton(html: &str) -> Vec<String> {
+        let unbroken = format!("span style=\"{}\">", crate::style::UNBROKEN);
+        let mut inside = false;
         html.split('<')
             .skip(1)
+            .filter(|t| {
+                if t.starts_with(&unbroken) {
+                    inside = true;
+                    return false;
+                }
+                if inside && t.starts_with("/span>") {
+                    inside = false;
+                    return false;
+                }
+                true
+            })
             .map(|t| {
                 t.split(|c: char| c.is_whitespace() || c == '>')
                     .next()
