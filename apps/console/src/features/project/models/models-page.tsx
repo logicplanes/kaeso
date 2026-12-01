@@ -356,7 +356,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                   meta: (
                     <span className="hidden items-center gap-8 md:flex">
                       <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
-                      <span className="min-w-96 text-right">{t("models.heading.price", "Price per 1M")}</span>
+                      <span className="min-w-120 text-right">{t("models.heading.price", "Price per 1M")}</span>
                     </span>
                   ),
                   date: t("models.field.released", "Released"),
@@ -458,7 +458,7 @@ function ModelMeta({ m, prices, shutdown }: { m: CatalogueModelView; prices: Pri
           </Text>
         )}
         <Tooltip content={cache ? t("models.priceWithCache", "{unit}; {cache}", { unit, cache }) : unit}>
-          <Text variant="small" tone="secondary" tabular tabIndex={0} className="min-w-96 text-right">
+          <Text variant="small" tone="secondary" tabular tabIndex={0} className="min-w-120 text-right">
             {priceLabel(f, prices)}
           </Text>
         </Tooltip>

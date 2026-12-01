@@ -104,7 +104,7 @@
   "models.filters": "筛选",
   "models.filtersCount": "筛选 · {count}",
   "models.heading.model": "模型",
-  "models.heading.price": "每百万的价格",
+  "models.heading.price": "每百万 Token 价格",
   "models.inCatalogue": "已在目录",
   "models.router": "路由器",
   "models.includeDeprecated": "包含已弃用",
