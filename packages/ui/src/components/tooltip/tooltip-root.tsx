@@ -52,8 +52,10 @@ function HandOver({ store, props }: { store: TriggerPropsStore; props: TriggerPr
 }
 HandOver.displayName = "Tooltip.HandOver";
 
+// Base UI marks a tooltip's trigger data-popup-open while the tooltip shows; controls style that as their own menu being
+// open, so a hovered or focused button would turn to its pressed look half a second later.
 export function mergeTriggerProps(given: TriggerProps, own: object): object {
-  const { ref: _ref, ...props } = given;
+  const { ref: _ref, "data-popup-open": _open, ...props } = given as TriggerProps & { "data-popup-open"?: unknown | undefined };
   return mergeProps<"button">(props, own);
 }
 

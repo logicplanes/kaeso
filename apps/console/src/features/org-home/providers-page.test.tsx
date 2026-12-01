@@ -858,11 +858,11 @@ describe("organization providers", () => {
         await user.hover(within(await table()).getByText("Every unassigned project"));
         await user.hover(within(await table()).getByText("Support triage"));
         await waitFor(() => expect(screen.getAllByText("Support triage", { exact: true }).length).toBeGreaterThan(1));
-        expect(within(await table()).getByText("Support triage")).toHaveAttribute("data-popup-open");
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Support triage");
         await user.unhover(within(await table()).getByText("Support triage"));
         await user.hover(within(await table()).getByText("Every unassigned project"));
         expect(screen.getAllByText("Every unassigned project", { exact: true })).toHaveLength(1);
-        expect(within(await table()).getByText("Every unassigned project")).not.toHaveAttribute("data-popup-open");
+        expect(screen.queryAllByRole("tooltip").filter((tip) => tip.textContent?.includes("Every unassigned project"))).toHaveLength(0);
       } finally {
         act(() => showTooltipsAtOnce(false));
       }
