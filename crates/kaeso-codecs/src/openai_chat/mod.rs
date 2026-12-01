@@ -33,6 +33,8 @@ mod tests_reasoning_fields;
 #[cfg(test)]
 mod tests_regressions;
 #[cfg(test)]
+mod tests_replayed;
+#[cfg(test)]
 mod tests_stream;
 #[cfg(test)]
 mod tests_thinking;

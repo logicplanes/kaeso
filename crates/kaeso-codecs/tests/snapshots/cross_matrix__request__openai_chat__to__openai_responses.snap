@@ -145,6 +145,104 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "cursor-tool-call-replay": {
+    "body": {
+      "input": [
+        {
+          "content": "<user_info>The workspace is a small TypeScript project.</user_info>",
+          "role": "user"
+        },
+        {
+          "content": "Where is the greeting defined?",
+          "role": "user"
+        },
+        {
+          "content": "Let me look.",
+          "role": "assistant"
+        },
+        {
+          "content": "Check the source folder too.",
+          "role": "user"
+        },
+        {
+          "content": "I'll read the entry file and search for the greeting.",
+          "role": "assistant"
+        },
+        {
+          "arguments": "{\"path\": \"src/index.ts\"}",
+          "call_id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+          "name": "read_file",
+          "type": "function_call"
+        },
+        {
+          "arguments": "{\"pattern\": \"greeting\", \"path\": \"src\"}",
+          "call_id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+          "name": "grep",
+          "type": "function_call"
+        },
+        {
+          "call_id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+          "output": "import { greeting } from \"./greeting\";\nconsole.log(greeting);",
+          "type": "function_call_output"
+        },
+        {
+          "call_id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+          "output": "src/greeting.ts:1:export const greeting = \"Hello\";",
+          "type": "function_call_output"
+        },
+        {
+          "content": "Thanks. Now rename it to welcome.",
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a coding assistant working in the user's workspace.",
+      "model": "claude-sonnet-5-5",
+      "safety_identifier": "00000000-0000-4000-8000-000000000000",
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Read a file from the workspace.",
+          "name": "read_file",
+          "parameters": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        },
+        {
+          "description": "Search the workspace for a pattern.",
+          "name": "grep",
+          "parameters": {
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
   "explicit-nulls": {
     "body": {
       "input": [
@@ -763,6 +861,48 @@ expression: outcomes
           "type": "json_schema"
         }
       }
+    },
+    "path": "/v1/responses"
+  },
+  "openai-python-stream-replay": {
+    "body": {
+      "input": [
+        {
+          "content": "Show me the README.",
+          "role": "user"
+        },
+        {
+          "arguments": "{\"path\": \"README.md\"}",
+          "call_id": "call_0",
+          "name": "read_file",
+          "type": "function_call"
+        },
+        {
+          "call_id": "call_0",
+          "output": "# Example",
+          "type": "function_call_output"
+        }
+      ],
+      "model": "gpt-5.5-mini",
+      "store": false,
+      "tools": [
+        {
+          "name": "read_file",
+          "parameters": {
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
     },
     "path": "/v1/responses"
   },
