@@ -17,7 +17,7 @@ export function DeleteAliasDialog({
 }: {
   org: string;
   project: string;
-  alias: Pick<AliasView, "id" | "name"> & Partial<Pick<AliasView, "spelled_like">>;
+  alias: Pick<AliasView, "id" | "name"> & Partial<Pick<AliasView, "spelled_like" | "shadows_model">>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (() => void) | undefined;
@@ -44,7 +44,7 @@ export function DeleteAliasDialog({
       tone="danger"
       title={t("models.alias.deleteTitle", "Delete the alias {name}?", { name: alias.name })}
       description={
-        other !== undefined && !more
+        other !== undefined && !more && !alias.shadows_model
           ? t("models.alias.deleteReaches", "Requests for this name then reach `{other}`, which differs only in case, `_` or `-`.", { other })
           : t("models.alias.deleteHint", "Requests that send this name are refused, unless a model has the same name.")
       }

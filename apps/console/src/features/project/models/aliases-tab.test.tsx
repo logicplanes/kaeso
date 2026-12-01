@@ -234,11 +234,22 @@ describe("AliasesTab", () => {
         alias({ id: "al_opus", name: "opus-5.5", spelled_like: ["Opus_5.5"] }),
         alias({ id: "al_opus_2", name: "Opus_5.5", spelled_like: ["opus-5.5"] }),
         alias({ id: "al_three", name: "three", spelled_like: ["Three", "THREE"] }),
+        alias({ id: "al_gpt", name: "gpt-4o", spelled_like: ["GPT_4o"], shadows_model: true }),
       ],
     });
     const { user } = await renderApp(projectPath("models?tab=aliases"));
 
-    await user.click(await screen.findByRole("button", { name: "Actions for Opus_5.5" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for gpt-4o" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const shadowing = await screen.findByRole("alertdialog", { name: "Delete the alias gpt-4o?" });
+    expect(
+      within(shadowing).getByText("Requests that send this name are refused, unless a model has the same name."),
+      "a model with the name comes before the alias that spells it",
+    ).toBeInTheDocument();
+    await user.click(within(shadowing).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Actions for Opus_5.5" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias Opus_5.5?" });
     expect(within(confirm).getByText("Requests for this name then reach `opus-5.5`, which differs only in case, `_` or `-`.")).toBeInTheDocument();

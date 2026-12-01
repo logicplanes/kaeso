@@ -438,6 +438,21 @@ async fn a_spelling_two_saved_aliases_share_reaches_neither_and_names_the_ones_t
         "a pair saved before is never refused retroactively: {:?}",
         r.body
     );
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/aliases/{first}", base(&env)),
+            Some(json!({ "name": "opus-5.5", "route": route })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::OK,
+        "nor is an alias that sends its own name unchanged: {:?}",
+        r.body
+    );
     let r = rename(&env, &first, "opus-five").await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert_eq!(r.body["spelled_like"], json!([]));

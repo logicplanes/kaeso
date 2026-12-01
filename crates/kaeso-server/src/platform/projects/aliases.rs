@@ -146,7 +146,8 @@ fn check_name(name: &str) -> ApiResult<()> {
 }
 
 // A name may not spell out as another alias's does, or apps that send display names (`Opus 5.5`)
-// would reach neither; an exact duplicate is left to the unique constraint's own refusal.
+// would reach neither. A name already held is left alone: this alias keeping its own, or another
+// alias's exact name, which the unique constraint refuses with its own 409.
 async fn check_spelling(
     db: &mut sqlx::PgConnection,
     project: uuid::Uuid,
@@ -155,17 +156,13 @@ async fn check_spelling(
 ) -> ApiResult<()> {
     catalogue::lock_alias_names(&mut *db, project).await?;
     let spelled = spelling(name);
-    let others: Vec<(uuid::Uuid, String)> = catalogue::alias_names(&mut *db, project)
-        .await?
-        .into_iter()
-        .filter(|(id, _)| Some(*id) != own)
-        .collect();
-    if others.iter().any(|(_, other)| other == name) {
+    let names = catalogue::alias_names(&mut *db, project).await?;
+    if names.iter().any(|(_, existing)| existing == name) {
         return Ok(());
     }
-    match others
+    match names
         .into_iter()
-        .find(|(_, other)| spelling(other) == spelled)
+        .find(|(id, other)| Some(*id) != own && spelling(other) == spelled)
     {
         Some((_, other)) => Err(ApiError::invalid(
             "name",
