@@ -559,6 +559,11 @@ impl<'a> PartEncoder<'a> {
 
     pub(crate) fn block(&mut self, block: &Block, path: &str) -> Result<(), KppError> {
         match block {
+            // Gemini refuses a request part with empty text ("required oneof field 'data' must
+            // have one initialized field"), so text of another format that says nothing is left
+            // out; a pending thought signature goes on the next part instead.
+            Block::Text(t) if !self.reply && t.text.is_empty() && !t.extras.is_from(D) => Ok(()),
+            Block::Refusal(r) if !self.reply && r.text.is_empty() && !r.extras.is_from(D) => Ok(()),
             Block::Text(t) => self.push(
                 PartW {
                     text: Some(t.text.clone()),

@@ -1194,7 +1194,7 @@ fn explicit_nulls_are_form_not_fields() {
 fn malformed_requests_are_invalid() {
     for body in [
         &br#"{"messages":[]}"#[..],
-        br#"{"model":"m","messages":[{"role":"user","content":[]}]}"#,
+        br#"{"model":"m","messages":[{"role":"user","content":{}}]}"#,
         br#"{"model":"m","messages":[{"role":"wizard","content":"x"}]}"#,
         br#"{"model":"m","messages":[{"content":"x"}]}"#,
         br#"{"model":"m","messages":[{"role":"user","content":[{"type":"file","file":{}}]}]}"#,

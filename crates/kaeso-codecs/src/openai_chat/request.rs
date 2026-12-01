@@ -33,6 +33,10 @@ pub(crate) const FORM_MESSAGE: &str = "message";
 pub(crate) const FORM_MODALITIES_EMPTY: &str = "modalities_empty";
 pub(crate) const FORM_ROLE: &str = "role";
 pub(crate) const FORM_CONTENT: &str = "content";
+/// `content: []`: on an assistant message no content, as `null` is; on any other message an
+/// empty text block, as `""` is. OpenAI's schema wants at least one part, but clients replay
+/// call-only turns with none (Cursor, and LangChain JS until langchain-ai/langchainjs#11419).
+pub(crate) const EMPTY_ARRAY: &str = "array-empty";
 pub(crate) const FUNCTION_ROLE: &str = "function";
 pub(crate) const FORM_REPLAYED: &str = "replayed";
 pub(crate) const FORM_REASONING_OBJECT: &str = "reasoning_object";
@@ -755,16 +759,17 @@ fn with_param(err: KppError, param: String) -> KppError {
 }
 
 fn mark_array(extras: &mut Extras, spelling: &str) {
-    if spelling == "array" {
+    if spelling != "string" {
         extras
             .form
-            .insert(FORM_CONTENT.to_owned(), form_str("array"));
+            .insert(FORM_CONTENT.to_owned(), form_str(spelling));
     }
 }
 
 fn content_spelling<T>(content: &StringOr<T>) -> &'static str {
     match content {
         StringOr::String(_) => "string",
+        StringOr::List(parts) if parts.is_empty() => EMPTY_ARRAY,
         StringOr::List(_) => "array",
     }
 }
@@ -776,17 +781,12 @@ fn decode_content<C: AsRaw>(
 ) -> Result<Vec<Block>, KppError> {
     match content {
         StringOr::String(text) => Ok(vec![text_block(text, origin)]),
-        StringOr::List(parts) => {
-            if parts.is_empty() {
-                return Err(KppError::invalid_request(
-                    "Message `content` must be a string or a non-empty array of content parts.",
-                ));
-            }
-            parts
-                .iter()
-                .map(|p| decode_part(p.raw(), ctx, origin))
-                .collect()
-        }
+        // A message without parts says nothing, as an empty string does; the form keeps `[]`.
+        StringOr::List(parts) if parts.is_empty() => Ok(vec![text_block(String::new(), origin)]),
+        StringOr::List(parts) => parts
+            .iter()
+            .map(|p| decode_part(p.raw(), ctx, origin))
+            .collect(),
     }
 }
 
@@ -872,12 +872,13 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         Some(StringOr::String(text)) => {
             blocks.push(text_block(text, origin));
         }
+        // No content, as `null` is: Cursor replays a call-only turn as `content: []`.
+        Some(StringOr::List(parts)) if parts.is_empty() => {
+            extras
+                .form
+                .insert(FORM_CONTENT.to_owned(), form_str(EMPTY_ARRAY));
+        }
         Some(StringOr::List(parts)) => {
-            if parts.is_empty() {
-                return Err(KppError::invalid_request(
-                    "Assistant `content` must be a string, `null` or a non-empty array of content parts.",
-                ));
-            }
             for part in &parts {
                 blocks.push(decode_part(part.as_raw(), PartContext::Assistant, origin)?);
             }

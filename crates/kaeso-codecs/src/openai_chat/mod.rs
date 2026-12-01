@@ -21,6 +21,8 @@ mod tests_cross;
 #[cfg(test)]
 mod tests_deepseek;
 #[cfg(test)]
+mod tests_empty;
+#[cfg(test)]
 mod tests_error_detail;
 #[cfg(test)]
 mod tests_malformed;

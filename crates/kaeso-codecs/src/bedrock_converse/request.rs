@@ -388,6 +388,11 @@ impl Encoder<'_> {
 
     fn block(&mut self, b: &Block, param: &str, out: &mut Vec<Value>) -> Result<(), KppError> {
         let value = match b {
+            // Converse refuses empty text in a message or the system prompt ("The text field in
+            // the ContentBlock object at messages.1.content.0 is blank"), though not inside a tool
+            // result. Text that says nothing is left out; a message left empty is skipped below.
+            Block::Text(t) if t.text.is_empty() => return Ok(()),
+            Block::Refusal(r) if r.text.is_empty() => return Ok(()),
             Block::Text(t) => json!({ "text": t.text }),
             Block::Refusal(r) => json!({ "text": r.text }),
             Block::Image(i) => self.image(&i.source, param)?,

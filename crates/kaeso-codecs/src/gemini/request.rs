@@ -769,17 +769,22 @@ fn encode_generate(
         model: r.extras.form_str(D, FORM_MODEL).map(str::to_owned),
         ..RequestW::default()
     };
+    let mut system = Vec::new();
     if !r.system.is_empty() || present(SYSTEM) {
         let mut enc = PartEncoder::new(target);
         for (i, b) in r.system.iter().enumerate() {
             enc.block(b, &format!("system[{i}]"))?;
         }
-        let parts = enc
+        system = enc
             .finish()
             .into_iter()
             .map(|v| serde_json::value::to_raw_value(&v))
             .collect::<Result<Vec<_>, _>>()
             .map_err(ser)?;
+    }
+    // A system prompt of only empty text from another format is no system prompt.
+    if !system.is_empty() || present(SYSTEM) {
+        let parts = system;
         let content = ContentW {
             role: r
                 .extras
@@ -897,6 +902,12 @@ fn encode_contents(
             .map(|v| serde_json::value::to_raw_value(&v))
             .collect::<Result<Vec<_>, _>>()
             .map_err(ser)?;
+        // Gemini refuses a content without parts ("contents.parts must not be empty"), so a
+        // message of another format left with none (only empty text, or reasoning Gemini can't
+        // take) is skipped. Two turns of one role in a row are fine, as after function responses.
+        if parts.is_empty() && !own {
+            continue;
+        }
         let foreign_results = !own && only_results(m);
         if foreign_results
             && last_foreign_results
