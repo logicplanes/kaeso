@@ -1,25 +1,21 @@
 # Kaeso plugin for Claude
 
-Adds the Kaeso skill, which teaches your agent the tools of your self-hosted [Kaeso](https://kaeso.app) install's MCP server and connects that server when it isn't connected yet. Your agent signs in through your browser, where you choose what it may do on the instance, in each organization and project, and on your account.
+Adds the Kaeso skill, which teaches Claude to work with a self-hosted [Kaeso](https://kaeso.app) AI gateway through the tools of its MCP server: organizations, projects, API keys, models, aliases and their routes, provider keys, limits, usage, costs and request logs. It tells Claude which tool answers which question, to read before it changes anything, and to confirm before it deletes, archives or revokes.
 
-Every install has its own address, so the plugin has none built in and needs no settings. The plugin sends nothing anywhere itself; your agent talks to the address you give it.
+The plugin holds only this skill. It declares no MCP server, asks for no settings, runs nothing and sends nothing anywhere. The skill applies in conversations that already have your Kaeso install's tools; without them, Claude says it can't reach your install instead of guessing.
 
-## Claude Code
+Kaeso's tools act only with the rights you granted them in Kaeso. A call that needs more returns a link where you can approve that right.
+
+Ask, for example:
+
+- How much did each model cost us this week?
+- Which model was slowest yesterday, and which requests made it slow?
+- Give our `chat` alias a fallback model for when its first model fails.
+
+In Claude Code, you can also install the plugin from this repository's marketplace:
 
 ```text
 /plugin install kaeso --marketplace logicplanes/kaeso
 ```
 
-Ask Claude to connect Kaeso and give it your install's address, or connect the server yourself:
-
-```bash
-claude mcp add --transport http --scope user kaeso https://kaeso.example.com/mcp
-```
-
-Then run `/mcp`, choose `kaeso` and sign in.
-
-## Claude on the web, desktop and mobile, and Cowork
-
-Claude asks for no address when you add a plugin, so add your install as a custom connector: open **Customize** › **Connectors**, choose **Add custom connector** and enter `Kaeso` and your address followed by `/mcp`. Or ask Claude to connect Kaeso: the skill gives you a link that fills the form in.
-
-Installation, sign-in and every tool are described in the [MCP server documentation](https://docs.kaeso.app/api/mcp).
+The [MCP server documentation](https://docs.kaeso.app/api/mcp) describes Kaeso's tools, sign-in and rights.
