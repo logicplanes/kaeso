@@ -112,7 +112,7 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
     },
   });
 
-  if (account.isPending) return <Skeleton shape="fields" />;
+  if (account.isPending) return <Skeleton announce shape="fields" />;
   if (account.isError) {
     return isApiError(account.error) && account.error.type === "not_found" ? (
       <Empty

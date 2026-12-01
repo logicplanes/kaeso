@@ -475,7 +475,7 @@ function Deletions({ org }: { org: string }) {
         {jobs.isError ? (
           <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="md" />
         ) : jobs.isPending ? (
-          <Skeleton lines={4} />
+          <Skeleton announce lines={4} />
         ) : list.length === 0 ? (
           <Text variant="small" tone="secondary">
             {t("org.logging.noDeletions", "No deletions yet.")}

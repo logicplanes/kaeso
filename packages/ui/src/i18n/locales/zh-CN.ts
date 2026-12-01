@@ -488,6 +488,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "sidebar.resizeOrCollapse": "调整侧边栏宽度；按 Enter 收起",
   "sidebar.switchOrOpenSettings": "切换或打开设置",
   "sidebar.switchPlace": "切换项目",
+  "skeleton.loading": "加载中",
   "slider.rangeEnd": "范围终点：{value}",
   "slider.rangeStart": "范围起点：{value}",
   "statTile.better": "向好",

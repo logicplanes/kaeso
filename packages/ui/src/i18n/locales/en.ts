@@ -488,6 +488,7 @@ const en: Readonly<Record<string, string>> = {
   "sidebar.resizeOrCollapse": "Resize sidebar; press Enter to collapse",
   "sidebar.switchOrOpenSettings": "Switch or open settings",
   "sidebar.switchPlace": "Switch project",
+  "skeleton.loading": "Loading",
   "slider.rangeEnd": "End of range: {value}",
   "slider.rangeStart": "Start of range: {value}",
   "statTile.better": "better",

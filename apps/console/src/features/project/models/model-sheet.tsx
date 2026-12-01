@@ -83,7 +83,7 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
       if (error.status === 412) setEditing(null);
     },
   });
-  if (model.isPending) return <Skeleton shape="fields" />;
+  if (model.isPending) return <Skeleton announce shape="fields" />;
   if (model.isError) {
     return isApiError(model.error) && model.error.type === "not_found" ? (
       <Empty

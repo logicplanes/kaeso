@@ -220,7 +220,7 @@ function Body({
   const [tab, setTab] = useState("overview");
   const loaded = useConversation();
   const conversation = loaded?.default;
-  if (entry.isPending) return <Skeleton shape="fields" lines={6} />;
+  if (entry.isPending) return <Skeleton announce shape="fields" lines={6} />;
   if (entry.isError) {
     return isApiError(entry.error) && entry.error.type === "not_found" ? (
       <Empty

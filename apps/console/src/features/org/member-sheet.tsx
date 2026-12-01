@@ -77,7 +77,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
     },
   });
 
-  if (member.isPending || !cat || !roles || (rights.has("members.view") && access.isPending)) return <Skeleton shape="fields" />;
+  if (member.isPending || !cat || !roles || (rights.has("members.view") && access.isPending)) return <Skeleton announce shape="fields" />;
   if (member.isError) {
     const gone = isApiError(member.error) && member.error.type === "not_found";
     return (

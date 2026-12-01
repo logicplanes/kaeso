@@ -3,8 +3,10 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Skeleton: {
     description:
-      "A placeholder in the shape of the content that is loading. It is hidden from screen readers, so the region it stands in for sets `aria-busy` while it loads (List, DataTable and a tile Stat do). In forced colours it keeps an outline.",
+      "A placeholder in the shape of the content that is loading. It is hidden from screen readers, so the region it stands in for sets `aria-busy` while it loads (List, DataTable and a tile Stat do); one that stands alone, such as a sheet's or a section's, sets `announce`. In forced colours it keeps an outline.",
     props: {
+      announce:
+        'Makes it a busy status that screen readers find, for a skeleton with no busy region around it, such as a sheet or a section still loading. `true` names it "Loading"; a string names what loads.',
       lines:
         'Stands in for that many lines of text, the last one shorter, and takes the place of `shape`; with `shape="fields"`, how many label and value pairs.',
       shape:

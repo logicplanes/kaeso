@@ -341,7 +341,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
   const sources = useSourceNames(org, project);
   const c = call.data;
   if (call.isError) return <LoadFailed size="md" query={call} title={t("logs.tools.callFailed", "This tool call couldn't load")} />;
-  if (!c) return <Skeleton lines={4} />;
+  if (!c) return <Skeleton announce lines={4} />;
   const status = statusOf(c.status);
   return (
     <div className="flex flex-col gap-24">

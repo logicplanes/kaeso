@@ -381,7 +381,7 @@ function PlatformKeySheet({
       {...(k ? { actions: actions(k) } : {})}
     >
       {key.isPending ? (
-        <Skeleton shape="fields" />
+        <Skeleton announce shape="fields" />
       ) : key.isError ? (
         isApiError(key.error) && key.error.type === "not_found" ? (
           <Empty

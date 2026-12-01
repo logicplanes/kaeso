@@ -79,7 +79,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
   });
   const self = userId === session.user.id;
 
-  if (member.isPending || access.isPending || !cat || !roles) return <Skeleton shape="fields" />;
+  if (member.isPending || access.isPending || !cat || !roles) return <Skeleton announce shape="fields" />;
   if (member.isError) {
     return isApiError(member.error) && member.error.type === "not_found" ? (
       <Empty

@@ -125,7 +125,7 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
         action: { label: t("keys.undo", "Undo"), onClick: () => toggle.mutate(action === "disable" ? "enable" : "disable") },
       }),
   });
-  if (key.isPending) return <Skeleton shape="fields" />;
+  if (key.isPending) return <Skeleton announce shape="fields" />;
   if (key.isError) {
     return isApiError(key.error) && key.error.type === "not_found" ? (
       <Empty

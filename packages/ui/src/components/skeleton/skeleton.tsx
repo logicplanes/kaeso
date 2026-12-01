@@ -1,5 +1,6 @@
 import { forwardRef, type HTMLAttributes, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
+import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_SKELETON_VARIANTS = {
   shape: {
@@ -23,15 +24,21 @@ export const KAESO_SKELETON_DEFAULT_VARIANTS = { shape: "block" } as const;
 export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
   shape?: keyof typeof KAESO_SKELETON_VARIANTS.shape | undefined;
   lines?: number | undefined;
+  announce?: boolean | string | undefined;
 }
 
 const BASE = "bg-fill-2 animate-pulse-quiet forced-colors:outline forced-colors:-outline-offset-1";
 const FIELD_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-2/3"];
 
-export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton({ shape = "block", lines, className, ...props }, ref) {
+export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton({ shape = "block", lines, announce, className, ...props }, ref) {
+  const t = useUiText();
+  // Hidden from screen readers, unless it stands alone for a sheet or a section: then it is a busy status that says what loads.
+  const a11y = announce
+    ? ({ role: "status", "aria-busy": true, "aria-label": announce === true ? t("skeleton.loading", "Loading") : announce } as const)
+    : ({ "aria-hidden": true } as const);
   if (shape === "fields") {
     return (
-      <div ref={ref} aria-hidden className={cn(KAESO_SKELETON_VARIANTS.shape.fields.classes, className)} {...props}>
+      <div ref={ref} {...a11y} className={cn(KAESO_SKELETON_VARIANTS.shape.fields.classes, className)} {...props}>
         {Array.from({ length: lines ?? 5 }, (_, i) => (
           <div key={i} className="contents">
             <div className="flex h-36 items-center">
@@ -47,7 +54,7 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skele
   }
   if (lines !== undefined) {
     return (
-      <div ref={ref} aria-hidden className={cn("flex flex-col gap-8", className)} {...props}>
+      <div ref={ref} {...a11y} className={cn("flex flex-col gap-8", className)} {...props}>
         {Array.from({ length: lines }, (_, i) => (
           <div key={i} className={cn(BASE, KAESO_SKELETON_VARIANTS.shape.line.classes, i === lines - 1 && lines > 1 ? "w-3/5" : "w-full")} />
         ))}
@@ -56,7 +63,7 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skele
   }
   const classes = cn(BASE, KAESO_SKELETON_VARIANTS.shape[shape].classes, className);
   // A word stands inside text, often a <p> or a heading, where a <div> isn't allowed.
-  if (shape === "word") return <span ref={ref as Ref<HTMLSpanElement>} aria-hidden className={classes} {...props} />;
-  return <div ref={ref} aria-hidden className={classes} {...props} />;
+  if (shape === "word") return <span ref={ref as Ref<HTMLSpanElement>} {...a11y} className={classes} {...props} />;
+  return <div ref={ref} {...a11y} className={classes} {...props} />;
 });
 Skeleton.displayName = "Skeleton";

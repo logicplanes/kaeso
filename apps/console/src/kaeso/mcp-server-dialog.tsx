@@ -408,7 +408,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
       ? t("orgHome.mcp.projectsStepHint", "Their portals offer the tools you chose.")
       : t("orgHome.mcp.projectsStepLater", "Each project chooses its tools once the server lists them."),
     content: projects.isPending ? (
-      <Skeleton lines={3} />
+      <Skeleton announce lines={3} />
     ) : (
       <CheckboxGroup aria-label={t("common.projects", "Projects")} value={picked} onValueChange={setPicked}>
         {options.map((p) => (

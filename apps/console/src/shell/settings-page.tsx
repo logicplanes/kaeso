@@ -28,7 +28,11 @@ export function SettingsLoading({ rows = 3 }: { rows?: number }) {
     <Section spacing="settings">
       <SettingsGroup>
         {Array.from({ length: rows }, (_, i) => (
-          <SettingsRow key={i} title={<Skeleton shape="line" className="my-4 w-120" />} description={<Skeleton shape="line" className="w-240" />} />
+          <SettingsRow
+            key={i}
+            title={<Skeleton shape="line" announce={i === 0} className="my-4 w-120" />}
+            description={<Skeleton shape="line" className="w-240" />}
+          />
         ))}
       </SettingsGroup>
     </Section>

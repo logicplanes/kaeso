@@ -114,7 +114,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     onError: () => setConfirmingAuto(false),
   });
 
-  if (server.isPending) return <Skeleton lines={4} />;
+  if (server.isPending) return <Skeleton announce lines={4} />;
   if (server.isError)
     return isApiError(server.error) && server.error.type === "not_found" ? (
       <Empty
@@ -391,7 +391,7 @@ function ToolReviewSheet({
 
 function ReviewBody({ org, server, tool }: { org: string; server: McpServerView; tool: McpToolView }) {
   const change = useQuery(mcpToolChangeQuery(org, server.id, tool.id));
-  if (change.isPending) return <Skeleton lines={6} />;
+  if (change.isPending) return <Skeleton announce lines={6} />;
   if (change.isError) return <LoadFailed size="md" query={change} title={t("orgHome.mcp.changeFailed", "This change couldn't load")} />;
   const before = (change.data.approved ?? {}) as Definition;
   const after = change.data.current as Definition;

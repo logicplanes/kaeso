@@ -91,7 +91,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
     },
   });
 
-  if (source.isPending) return <Skeleton shape="fields" />;
+  if (source.isPending) return <Skeleton announce shape="fields" />;
   if (source.isError) {
     return isApiError(source.error) && source.error.type === "not_found" ? (
       <Empty

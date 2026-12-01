@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { Skeleton } from "./skeleton.js";
 
 describe("Skeleton", () => {
@@ -40,5 +40,17 @@ describe("Skeleton", () => {
     expect(root.querySelectorAll(".rounded-bar")).toHaveLength(10);
     rerender(<Skeleton shape="fields" lines={3} />);
     expect(container.firstElementChild!.querySelectorAll(".rounded-bar")).toHaveLength(6);
+  });
+
+  it("stands alone for a sheet or a section as a busy status that says what loads, when told to announce", () => {
+    const { rerender } = render(<Skeleton shape="fields" announce />);
+    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).not.toHaveAttribute("aria-hidden");
+    rerender(<Skeleton lines={2} announce="Loading the limits" />);
+    expect(screen.getByRole("status", { name: "Loading the limits" })).toHaveAttribute("aria-busy", "true");
+    rerender(<Skeleton shape="word" announce />);
+    expect(screen.getByRole("status", { name: "Loading" }).tagName).toBe("SPAN");
+    rerender(<Skeleton shape="line" />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

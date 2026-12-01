@@ -276,7 +276,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
       ),
   });
 
-  if (user.isPending) return <Skeleton lines={5} />;
+  if (user.isPending) return <Skeleton announce lines={5} />;
   if (user.isError) {
     const gone = isApiError(user.error) && user.error.type === "not_found";
     return (

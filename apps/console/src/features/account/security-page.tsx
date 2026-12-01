@@ -502,7 +502,7 @@ function TwoFactorDialog({
             </div>
           </div>
         ) : (
-          <Skeleton lines={6} />
+          <Skeleton announce lines={6} />
         )}
         <Field label={t("account.appCode", "Code from the app")}>
           <OTPInput aria-label={t("account.appCode", "Code from the app")} value={code} onValueChange={setCode} onComplete={turnOn} />

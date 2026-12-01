@@ -13,7 +13,7 @@ export function ToolSheet({ org, project, toolId, onClose }: { org: string; proj
   const tool = tools.data?.find((x) => x.id === toolId);
   return (
     <Sheet open={!!toolId} onOpenChange={(o) => !o && onClose()} modal={false} size="md" title={tool?.exposed_name ?? t("project.tools.tool", "Tool")}>
-      {toolId && (tools.isPending ? <Skeleton lines={4} /> : tool ? <ToolBody key={tool.id} org={org} project={project} tool={tool} /> : <Gone />)}
+      {toolId && (tools.isPending ? <Skeleton announce lines={4} /> : tool ? <ToolBody key={tool.id} org={org} project={project} tool={tool} /> : <Gone />)}
     </Sheet>
   );
 }

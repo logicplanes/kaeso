@@ -488,6 +488,7 @@ const de: Readonly<Record<string, string>> = {
   "sidebar.resizeOrCollapse": "Breite der Seitenleiste ändern; Eingabetaste klappt sie ein",
   "sidebar.switchOrOpenSettings": "Wechseln oder Einstellungen öffnen",
   "sidebar.switchPlace": "Projekt wechseln",
+  "skeleton.loading": "Wird geladen",
   "slider.rangeEnd": "Bereichsende: {value}",
   "slider.rangeStart": "Bereichsanfang: {value}",
   "statTile.better": "besser",

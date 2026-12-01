@@ -401,7 +401,7 @@ function AuditEventSheet({
       footer={e && actions ? actions(e) : undefined}
     >
       {(own ? rowsLoading : event.isPending) ? (
-        <Skeleton shape="fields" />
+        <Skeleton announce shape="fields" />
       ) : !e ? (
         <Empty
           size="md"

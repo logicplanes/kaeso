@@ -99,7 +99,7 @@ export function LimitsSection({
     >
       <div className="flex flex-col gap-16">
         {limits.isPending ? (
-          <Skeleton lines={2} />
+          <Skeleton announce lines={2} />
         ) : limits.isError ? (
           <LoadFailed size="sm" query={limits} title={t("kaeso.limits.loadFailed", "The limits couldn't load")} />
         ) : (

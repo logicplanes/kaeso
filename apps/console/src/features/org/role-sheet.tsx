@@ -91,7 +91,7 @@ export function RoleSheet({
     >
       {roleKey &&
         (!roles ? (
-          <Skeleton shape="fields" />
+          <Skeleton announce shape="fields" />
         ) : !role ? (
           <Empty
             size="md"
@@ -230,7 +230,7 @@ function RoleBody({
           )}
         </>
       ) : (
-        <Skeleton shape="fields" />
+        <Skeleton announce shape="fields" />
       )}
       {role.scope === "org" && rights.has("members.view") && (
         <Section title={t("org.role.whoHasIt", "Who has it")} spacing="none">
