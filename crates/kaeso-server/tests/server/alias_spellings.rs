@@ -88,6 +88,20 @@ async fn saved_before(env: &Env, name: &str, model: &str) {
     kaeso_server::services::catalogue::forget(&env.app.state, common::uuid(&env.project)).await;
 }
 
+async fn key_for(env: &Env, model: &str) -> String {
+    env.app
+        .post(
+            &format!("{}/keys", base(env)),
+            json!({ "name": "one model", "models": [model] }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .body["secret"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
 async fn chat_as(env: &Env, key: &str, model: &str) -> Answer {
     call(
         env,
@@ -348,27 +362,14 @@ async fn a_spelling_two_saved_aliases_share_reaches_neither_and_names_the_ones_t
         assert_eq!(sent_model(&env), sent, "an exact name still works");
     }
 
-    let only = |model: String| async {
-        env.app
-            .post(
-                &format!("{}/keys", base(&env)),
-                json!({ "name": "one model", "models": [model] }),
-                Some(&env.owner.cookie),
-            )
-            .await
-            .body["secret"]
-            .as_str()
-            .unwrap()
-            .to_owned()
-    };
-    let gpt_only = only(model_id(&env, "gpt-4o").await).await;
+    let gpt_only = key_for(&env, &model_id(&env, "gpt-4o").await).await;
     let r = chat_as(&env, &gpt_only, "Opus 5.5").await;
     assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
         "The model `Opus 5.5` does not exist or this key may not use it; it could mean `Opus_5.5`."
     );
-    let embed_only = only(model_id(&env, "text-embedding-3-small").await).await;
+    let embed_only = key_for(&env, &model_id(&env, "text-embedding-3-small").await).await;
     let r = chat_as(&env, &embed_only, "Opus 5.5").await;
     assert_eq!(
         r.json()["error"]["message"],
