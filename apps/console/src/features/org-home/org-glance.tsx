@@ -104,7 +104,7 @@ function ProjectsCell({ org }: { org: string }) {
   return (
     <DashboardCell
       className="lg:col-span-2"
-      title={canUsage ? t("orgHome.projectsRequests", "Projects, requests in 14 days") : t("common.projects", "Projects")}
+      title={canUsage ? t("orgHome.projectsRequests", "Projects, requests in the last 14 days") : t("common.projects", "Projects")}
       {...(canUsage ? { href: `${orgPath(org)}/analytics/projects` } : {})}
       actions={
         <Button size="sm" variant="ghost" href={`${orgPath(org)}/projects`}>

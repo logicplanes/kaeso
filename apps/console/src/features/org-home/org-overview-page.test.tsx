@@ -195,7 +195,7 @@ describe("the organization overview", () => {
     models(0);
     on("GET", "orgs/:org/projects", () => new Promise(() => {}));
     await renderApp(`/orgs/${ORG}`);
-    const cell = (await screen.findByRole("link", { name: /Projects, requests in 14 days/ })).closest("section") as HTMLElement;
+    const cell = (await screen.findByRole("link", { name: /Projects, requests in the last 14 days/ })).closest("section") as HTMLElement;
     expect(within(cell).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
@@ -242,7 +242,7 @@ describe("the organization overview", () => {
     }));
     models(0);
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("link", { name: /Projects, requests in 14 days/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Projects, requests in the last 14 days/ })).toBeInTheDocument();
     const list = await screen.findByRole("list", { name: "Projects" });
     await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
