@@ -46,9 +46,9 @@ order: 4
 | --- | --- | --- |
 | 所有者 | 全部，包括未来版本新增的权限 | 全部 |
 | 管理员 | 除 `org.delete`、`org.ownership.transfer` 和 `billing.manage` 之外的全部 | 全部 |
-| 财务 | `org.view`、`members.view`、`projects.view.all`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share`、`billing.view`、`billing.manage` | 无 |
-| 开发者 | `org.view`、`members.view`、`projects.create`、`provider_credentials.view`、`providers.custom.view`、`mcp_servers.view`、`guardrails.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share` | 无 |
-| 审计员 | `org.view`、`members.view`、`projects.view.all`、`provider_credentials.view`、`providers.custom.view`、`mcp_servers.view`、`guardrails.view`、`platform_keys.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`billing.view`、`audit_log.view`、`audit_log.export` | 查看者的权限去掉 `tools.use`，以及 `project.audit_log.view` |
+| 财务 | `org.view`、`members.view`、`projects.view.all`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share`、`billing.view`、`billing.manage`、`org.limits.view`、`org.limits.manage` | 无 |
+| 开发者 | `org.view`、`members.view`、`projects.create`、`provider_credentials.view`、`providers.custom.view`、`mcp_servers.view`、`guardrails.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share`、`org.limits.view` | 无 |
+| 审计员 | `org.view`、`members.view`、`projects.view.all`、`provider_credentials.view`、`providers.custom.view`、`mcp_servers.view`、`guardrails.view`、`platform_keys.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`billing.view`、`audit_log.view`、`audit_log.export`、`org.limits.view` | 查看者的权限去掉 `tools.use`，以及 `project.audit_log.view` |
 | 成员 | `org.view`、`members.view`、`usage.share` | 无 |
 
 | 项目角色 | 权限 |
@@ -181,6 +181,13 @@ order: 4
 | `audit_log.view` | 查看审计日志 | 查看组织的审计日志。 |  |
 | `audit_log.export` | 导出审计日志 | 导出组织的审计日志。 | 需要 `audit_log.view` |
 
+### 限额与预算
+
+| 权限 | 名称 | 允许的操作 | 备注 |
+| --- | --- | --- | --- |
+| `org.limits.view` | 查看组织限额 | 查看组织的限额和预算，它们跨组织的项目计算。 |  |
+| `org.limits.manage` | 管理组织限额 | 添加、更改和移除组织的限额和预算。 | 需要 `org.limits.view` |
+
 ## 项目权限
 
 ### 项目
@@ -309,7 +316,7 @@ order: 4
 
 | 预设 | 组织权限 | 项目权限 | 账户权限 | 实例预设 |
 | --- | --- | --- | --- | --- |
-| 观察者 | `org.view`、`members.view`、`projects.view.all`、`mcp_servers.view`、`guardrails.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`audit_log.view` | `project.view`、`models.view`、`tools.view`、`limits.view`、`logs.metadata.view`、`usage.view`、`costs.view`、`project.audit_log.view` | `account.view` | 只读 |
+| 观察者 | `org.view`、`members.view`、`projects.view.all`、`mcp_servers.view`、`guardrails.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`audit_log.view`、`org.limits.view` | `project.view`、`models.view`、`tools.view`、`limits.view`、`logs.metadata.view`、`usage.view`、`costs.view`、`project.audit_log.view` | `account.view` | 只读 |
 | 构建者 | 开发者角色的权限 | 开发者角色的权限去掉 `logs.content.view` 和 `tools.use`，再加上 `models.manage` | `account.view`、`account.keys.view` | 无 |
 | 运维者 | 管理员角色的权限，去掉不会授予智能体的权限 | 除 `tools.use` 外的全部 | 除 `account.keys.manage` 和 `account.memberships.leave` 外的全部 | 配置 |
 | 完全访问 | 除不会授予智能体的权限外的全部 | 除 `tools.use` 外的全部 | 全部 | 管理员 |

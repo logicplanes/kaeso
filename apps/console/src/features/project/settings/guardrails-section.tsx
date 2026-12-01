@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Checkbox, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { api, data } from "~/api/client";
 import type { GuardrailView, ProjectGuardrailView } from "~/api/generated/types";
 import { guardrailsKey, guardrailsQuery, projectGuardrailsKey, projectGuardrailsQuery } from "~/api/queries/guardrails";
@@ -32,7 +33,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
       }
     >
       {used.isError ? (
-        <Text tone="secondary">{t("project.guardrails.loadFailed", "The guardrails couldn't load; the notification says why.")}</Text>
+        <LoadFailed size="sm" query={used} title={t("project.guardrails.loadFailed", "The guardrails couldn't load")} />
       ) : used.isSuccess && list.length === 0 ? (
         <Text tone="secondary">{t("project.guardrails.none", "No guardrails; requests go to models unchecked.")}</Text>
       ) : (

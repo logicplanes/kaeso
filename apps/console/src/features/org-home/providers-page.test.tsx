@@ -79,7 +79,7 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("No provider keys yet")).toBeInTheDocument();
     expect(screen.getByText("A provider key lets this organization's projects call that provider's models.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Read about provider keys" })).toHaveAttribute("href", "https://docs.kaeso.app/console/provider-keys");
+    expect(screen.getByRole("link", { name: /^Read about provider keys/ })).toHaveAttribute("href", "https://docs.kaeso.app/console/provider-keys");
     await user.click(screen.getByRole("button", { name: "Add provider key" }));
     const dialog = await screen.findByRole("dialog", { name: /Add provider key/ });
     expect(within(dialog).getByRole("radiogroup", { name: "Provider" })).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe("organization providers", () => {
     await hoverReason(user, add, "You need Add provider keys; ask an owner or admin for it.");
     await user.click(add);
     expect(screen.queryByRole("dialog", { name: /Add provider key/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Read about provider keys" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Read about provider keys/ })).toBeInTheDocument();
   });
 
   it("hides the providers from people who can't view them", async () => {
@@ -111,7 +111,7 @@ describe("organization providers", () => {
     signedIn();
     on("GET", CREDENTIALS, apiError(400, "invalid_request", "The credentials store is locked."));
     const { user } = await renderApp(PATH);
-    expect(await within(await table()).findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await within(await table()).findByText("The provider keys couldn't load")).toBeInTheDocument();
     expect(await notifications().findAllByText("The credentials store is locked.")).not.toHaveLength(0);
     keys([production]);
     await user.click(within(await table()).getByRole("button", { name: "Try again" }));
@@ -858,11 +858,11 @@ describe("organization providers", () => {
         await user.hover(within(await table()).getByText("Every unassigned project"));
         await user.hover(within(await table()).getByText("Support triage"));
         await waitFor(() => expect(screen.getAllByText("Support triage", { exact: true }).length).toBeGreaterThan(1));
-        expect(within(await table()).getByText("Support triage")).toHaveAttribute("data-popup-open");
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Support triage");
         await user.unhover(within(await table()).getByText("Support triage"));
         await user.hover(within(await table()).getByText("Every unassigned project"));
         expect(screen.getAllByText("Every unassigned project", { exact: true })).toHaveLength(1);
-        expect(within(await table()).getByText("Every unassigned project")).not.toHaveAttribute("data-popup-open");
+        expect(screen.queryAllByRole("tooltip").filter((tip) => tip.textContent?.includes("Every unassigned project"))).toHaveLength(0);
       } finally {
         act(() => showTooltipsAtOnce(false));
       }

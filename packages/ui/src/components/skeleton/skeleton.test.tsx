@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import { Skeleton } from "./skeleton.js";
 
 describe("Skeleton", () => {
@@ -30,5 +30,60 @@ describe("Skeleton", () => {
     const word = container.querySelector("p > span");
     expect(word).toHaveClass("inline-block", "align-middle", "w-80");
     expect(word).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("stands in for a sheet's label and value pairs in KeyValue's columns, five unless told", () => {
+    const { container, rerender } = render(<Skeleton shape="fields" />);
+    const root = container.firstElementChild!;
+    expect(root).toHaveAttribute("aria-hidden");
+    expect(root).toHaveClass("grid-cols-kv");
+    expect(root.querySelectorAll(".rounded-bar")).toHaveLength(10);
+    rerender(<Skeleton shape="fields" lines={3} />);
+    expect(container.firstElementChild!.querySelectorAll(".rounded-bar")).toHaveLength(6);
+  });
+
+  it("speaks for a skeleton that stands alone, through a polite status that is in the page before its words and never busy", () => {
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(<Skeleton shape="fields" announce />);
+      const status = screen.getByRole("status");
+      expect(container.firstElementChild, "the shapes stay hidden").toHaveAttribute("aria-hidden", "true");
+      expect(status).not.toHaveAttribute("aria-busy");
+      expect(status).toHaveClass("sr-only");
+      expect(status, "a load faster than 300 ms says nothing").toHaveTextContent(/^$/);
+      act(() => vi.advanceTimersByTime(300));
+      expect(status).toHaveTextContent("Loading");
+      rerender(<Skeleton shape="fields" announce="Loading the limits" />);
+      expect(status).toHaveTextContent("Loading the limits");
+      rerender(<Skeleton shape="line" />);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing when the load ends before 300 ms", () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<Skeleton shape="fields" announce />);
+      act(() => vi.advanceTimersByTime(299));
+      expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+      rerender(<p>Loaded</p>);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("speaks next to a word inside a line of text without leaving the line", () => {
+    const { container } = render(
+      <p>
+        <Skeleton shape="word" announce />
+      </p>,
+    );
+    expect(container.querySelector("p > span[aria-hidden]")).toBeInTheDocument();
+    expect(container.querySelector("p > span[role=status]")).toBeInTheDocument();
   });
 });

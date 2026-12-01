@@ -46,9 +46,9 @@ Eine Organisationsrolle enthält auch Rechte in jedem Projekt, zusätzlich zur e
 | --- | --- | --- |
 | Inhaber | Alle, auch die künftiger Versionen | Alle |
 | Admin | Alle außer `org.delete`, `org.ownership.transfer` und `billing.manage` | Alle |
-| Abrechnung | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage` | Keine |
-| Entwickler | `org.view`, `members.view`, `projects.create`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share` | Keine |
-| Prüfer | `org.view`, `members.view`, `projects.view.all`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `platform_keys.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `billing.view`, `audit_log.view`, `audit_log.export` | Die des Betrachters ohne `tools.use` und `project.audit_log.view` |
+| Abrechnung | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage`, `org.limits.view`, `org.limits.manage` | Keine |
+| Entwickler | `org.view`, `members.view`, `projects.create`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `org.limits.view` | Keine |
+| Prüfer | `org.view`, `members.view`, `projects.view.all`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `platform_keys.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `billing.view`, `audit_log.view`, `audit_log.export`, `org.limits.view` | Die des Betrachters ohne `tools.use` und `project.audit_log.view` |
 | Mitglied | `org.view`, `members.view`, `usage.share` | Keine |
 
 | Projektrolle | Rechte |
@@ -181,6 +181,13 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `audit_log.view` | Audit-Log ansehen | Das Audit-Log der Organisation lesen. |  |
 | `audit_log.export` | Audit-Log exportieren | Das Audit-Log der Organisation exportieren. | erfordert `audit_log.view` |
 
+### Limits & Budgets
+
+| Recht | Name | Was es erlaubt | Hinweise |
+| --- | --- | --- | --- |
+| `org.limits.view` | Organisationslimits ansehen | Die Limits und Budgets der Organisation sehen, die über ihre Projekte zählen. |  |
+| `org.limits.manage` | Organisationslimits verwalten | Limits und Budgets der Organisation hinzufügen, ändern und entfernen. | erfordert `org.limits.view` |
+
 ## Projektrechte
 
 ### Projekt
@@ -309,7 +316,7 @@ Die Konsole bietet vier Vorlagen für einen Agenten. Jede ist ein Ausgangspunkt,
 
 | Vorlage | Organisationsrechte | Projektrechte | Kontorechte | Instanz-Vorlage |
 | --- | --- | --- | --- | --- |
-| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
+| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
 | Builder | Die der Rolle Entwickler | Die der Rolle Entwickler ohne `logs.content.view` und `tools.use`, und `models.manage` | `account.view`, `account.keys.view` | Keine |
 | Operator | Die der Rolle Admin, ohne die Rechte, die Agenten nie erhalten | Alle außer `tools.use` | Alle außer `account.keys.manage` und `account.memberships.leave` | Konfigurieren |
 | Vollzugriff | Alle außer den Rechten, die Agenten nie erhalten | Alle außer `tools.use` | Alle | Admin |

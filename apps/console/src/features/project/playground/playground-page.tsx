@@ -367,12 +367,12 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
       <AppFrame.Body padding="none">
         {noModels ? (
           <Empty
-            size="lg"
+            icon={icons.code}
             title={t("playground.empty", "No models to try yet")}
             description={t("playground.emptyHint", "Models in this project's catalogue that you may call appear here.")}
             actions={
               rights.has("models.manage") ? (
-                <Button variant="primary" href={`/orgs/${org}/projects/${project}/models?add=true`}>
+                <Button variant="primary" leadingIcon={icons.add} href={`/orgs/${org}/projects/${project}/models?add=true`}>
                   {t("playground.addModels", "Add models")}
                 </Button>
               ) : undefined

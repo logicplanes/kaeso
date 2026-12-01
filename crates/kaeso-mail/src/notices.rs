@@ -1086,7 +1086,7 @@ impl Fact<'_> {
             } => {
                 let who = scope.name(Locale::En, project);
                 let its = match scope {
-                    BudgetScope::Project | BudgetScope::Key(_) => "its",
+                    BudgetScope::Organization | BudgetScope::Project | BudgetScope::Key(_) => "its",
                     BudgetScope::Member(_) => "the",
                 };
                 w(
@@ -1996,7 +1996,7 @@ impl Fact<'_> {
                 zh(&[
                     &scope.short(Locale::ZhCn, project),
                     "已达到",
-                    budget.label_zh(),
+                    &budget.label_zh(),
                 ]),
                 zh(&[
                     &scope.name(Locale::ZhCn, project),

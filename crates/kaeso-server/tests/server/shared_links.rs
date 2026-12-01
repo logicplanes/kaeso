@@ -58,6 +58,7 @@ async fn spend(env: &Env, day: &str, model: &str, requests: i64, cost: &str) {
         &env.app.state.pg,
         &[kaeso_store::pg::limits::UsageRow {
             day: time::Date::parse(day, &format).unwrap(),
+            quarter: None,
             org_id: uuid(&env.owner.org_id),
             project_id: uuid(&env.project),
             user_id: Some(uuid(&env.owner.user_id)),
@@ -489,7 +490,7 @@ async fn a_budget_link_shows_the_projects_limits_and_spend_budgets_only_with_cos
     let env = env().await;
     for body in [
         json!({ "level": "project", "kind": "spend_budget", "period": "month", "amount": "50" }),
-        json!({ "level": "project", "kind": "token_budget", "period": "month", "amount": 100000 }),
+        json!({ "level": "project", "kind": "token_budget", "period": "day", "rolling": 7, "measure": "output", "amount": 100000 }),
         json!({ "level": "member", "user": env.owner.user_id, "kind": "request_rate", "period": "minute", "amount": 60 }),
     ] {
         let r = env
@@ -513,6 +514,21 @@ async fn a_budget_link_shows_the_projects_limits_and_spend_budgets_only_with_cos
         .collect();
     assert_eq!(kinds.len(), 2, "{kinds:?}");
     assert!(!kinds.contains(&"spend_budget"));
+    let tokens = r.body["limits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["kind"] == "token_budget")
+        .unwrap();
+    assert_eq!(
+        (
+            &tokens["period"],
+            &tokens["rolling"],
+            &tokens["measure"],
+            &tokens["resets_at"]
+        ),
+        (&json!("day"), &json!(7), &json!("output"), &Value::Null)
+    );
     let member = r.body["limits"]
         .as_array()
         .unwrap()

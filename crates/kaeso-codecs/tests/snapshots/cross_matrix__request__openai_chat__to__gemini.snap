@@ -152,6 +152,150 @@ expression: outcomes
     },
     "path": "/v1beta/models/claude-haiku-5-5:generateContent"
   },
+  "cursor-tool-call-replay": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "<user_info>The workspace is a small TypeScript project.</user_info>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Where is the greeting defined?"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Let me look."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Check the source folder too."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "I'll read the entry file and search for the greeting."
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "path": "src/index.ts"
+                },
+                "id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+                "name": "read_file"
+              }
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "path": "src",
+                  "pattern": "greeting"
+                },
+                "id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+                "name": "grep"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+                "name": "read_file",
+                "response": {
+                  "output": "import { greeting } from \"./greeting\";\nconsole.log(greeting);"
+                }
+              }
+            },
+            {
+              "functionResponse": {
+                "id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+                "name": "grep",
+                "response": {
+                  "output": "src/greeting.ts:1:export const greeting = \"Hello\";"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Thanks. Now rename it to welcome."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding assistant working in the user's workspace."
+          }
+        ]
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Read a file from the workspace.",
+              "name": "read_file",
+              "parametersJsonSchema": {
+                "properties": {
+                  "path": {
+                    "description": "The file to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Search the workspace for a pattern.",
+              "name": "grep",
+              "parametersJsonSchema": {
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
+  },
   "explicit-nulls": {
     "body": {
       "contents": [
@@ -922,6 +1066,70 @@ expression: outcomes
       }
     },
     "path": "/v1beta/models/claude-haiku-5-5:generateContent"
+  },
+  "openai-python-stream-replay": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Show me the README."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "path": "README.md"
+                },
+                "id": "call_0",
+                "name": "read_file"
+              },
+              "thoughtSignature": "skip_thought_signature_validator"
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_0",
+                "name": "read_file",
+                "response": {
+                  "output": "# Example"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "name": "read_file",
+              "parametersJsonSchema": {
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/gpt-5.5-mini:generateContent"
   },
   "openrouter-reasoning": {
     "body": {

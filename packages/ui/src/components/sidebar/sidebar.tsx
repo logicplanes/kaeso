@@ -1021,7 +1021,7 @@ const RailToggle = forwardRef<HTMLButtonElement, { className?: string | undefine
         aria-pressed={rail}
         onClick={() => setRail(!rail)}
         className={cn(
-          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-1 hover:text-fg active:bg-fill-2 aria-pressed:bg-fill-2 aria-pressed:text-fg focus-ring",
+          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-1 hover:text-fg active:bg-fill-2 aria-pressed:bg-fill-2 aria-pressed:text-fg aria-pressed:hover:bg-fill-3 focus-ring",
           className,
         )}
       >

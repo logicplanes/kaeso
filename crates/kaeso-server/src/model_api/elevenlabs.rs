@@ -126,7 +126,16 @@ async fn relay_voices(
         return Err(unserved(path));
     };
     let elevenlabs = ProviderRef::from(builtin);
-    pipeline::admit_follow_up(state, &pipeline::key_caller(&key), None).await?;
+    pipeline::admit_follow_up(
+        state,
+        &pipeline::key_caller(&key),
+        kaeso_core::limits::Target {
+            model: None,
+            model_id: "",
+            provider: builtin.id,
+        },
+    )
+    .await?;
     let credential = crate::services::credentials::for_provider(
         state,
         OrgId::from_uuid(key.org_id),

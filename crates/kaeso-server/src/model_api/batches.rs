@@ -244,6 +244,7 @@ fn provider_json(sent: &Sent) -> Result<Value, KppError> {
 struct Checked {
     endpoint: &'static str,
     entry: Uuid,
+    called: String,
     model: String,
     upstream_model: String,
     provider: ProviderRef,
@@ -516,6 +517,7 @@ async fn check(
         Checked {
             endpoint,
             entry,
+            called: eff.model_id.clone(),
             upstream_model: eff.sent_model().to_owned(),
             model,
             provider: eff.provider.clone(),
@@ -786,6 +788,10 @@ async fn recheck_stored_batch_file(
     let dummy = Checked {
         endpoint: "/v1/responses",
         entry: file.catalogue_model_id.unwrap_or_default(),
+        called: file
+            .called_model
+            .clone()
+            .unwrap_or_else(|| upstream_model.to_owned()),
         model: file.model.clone().unwrap_or_default(),
         upstream_model: upstream_model.to_owned(),
         provider,
@@ -888,7 +894,12 @@ async fn upload(
         (filename, checked, held)
     };
     drop(bytes);
-    pipeline::admit_follow_up(state, caller, Some(checked.entry)).await?;
+    pipeline::admit_follow_up(
+        state,
+        caller,
+        kaeso_core::limits::Target::new(checked.entry, &checked.called, checked.provider.id()),
+    )
+    .await?;
     let mut joined = checked.lines.join(&b'\n');
     joined.push(b'\n');
     let joined = check_stored_lines(state, caller, &checked, joined).await?;
@@ -943,6 +954,7 @@ async fn upload(
         catalogue_model_id: Some(checked.entry),
         model: Some(checked.model),
         upstream_model: Some(checked.upstream_model),
+        called_model: Some(checked.called),
         demand: Some(demand),
         created_at: now,
         expires_at: answer
@@ -1195,6 +1207,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
         (batch_id, now),
         (entry_ref, &eff, percent),
         &file,
+        &provider,
     )
     .await?;
     let req_id = RequestId::from_uuid(batch_id).to_string();
@@ -1255,6 +1268,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
         catalogue_model_id: entry,
         model,
         upstream_model,
+        called_model: file.called_model.clone(),
         prices: serde_json::to_value(&prices).ok(),
         metadata: asked.get("metadata").cloned(),
         status: answer
@@ -1333,6 +1347,7 @@ async fn output_file(
         catalogue_model_id: None,
         model: None,
         upstream_model: None,
+        called_model: None,
         demand: None,
         created_at: state.clock.now(),
         expires_at: None,
@@ -1514,7 +1529,12 @@ async fn account(
         o.provider = provider.built_in().map(|p| p.id);
         o.requested_model = Some(row.model.clone());
         o.catalogue_model_id = Some(row.catalogue_model_id);
-        o.model_id = Some(row.upstream_model.clone());
+        // Counted under the model its entry called, as every other request is.
+        o.model_id = Some(
+            row.called_model
+                .clone()
+                .unwrap_or_else(|| row.upstream_model.clone()),
+        );
         o.response_model = reply
             .get("model")
             .and_then(Value::as_str)

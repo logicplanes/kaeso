@@ -5,14 +5,14 @@ use std::time::Duration;
 use futures::future::BoxFuture;
 use kaeso_core::cost::Unpriced;
 use kaeso_core::currency::RateBook;
-use kaeso_core::limits::{self, Kind, Level, Limit, Period, Subject};
+use kaeso_core::limits::{self, Kind, Level, Limit, Measure, Period, Since, Subject, Target};
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits as store;
 use redis::Script;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::model_api::hooks::{Admission, Caller, Left, Limits, Refusal, Reservation};
+use crate::model_api::hooks::{Admission, Caller, Left, Limits, Refusal, Reservation, Serving};
 use crate::services::exchange_rates as rates;
 use crate::state::AppState;
 
@@ -61,16 +61,26 @@ fn in_flight_ttl(timeout: Duration) -> i64 {
     i64::try_from(timeout.saturating_add(IN_FLIGHT_MARGIN).as_secs()).unwrap_or(i64::MAX)
 }
 
-// A counter's open reservations live in `<key>:f` (expiry by request) and `<key>:r` (amount by
-// request); `<key>:j` names those that started videos or image generations still being made.
+// A limit's open reservations live in `<holds>:f` (expiry by request) and `<holds>:r` (amount by
+// request), under `Limit::holds`, which stays when the limit's scope and so its counter change;
+// `<holds>:j` names those that started videos or image generations still being made.
 // `#held` and `#n` in `:r` keep their total and count, and `#jobheld` and `#jobs` those of the
 // jobs, so an admission costs the same with 5 or 5,000 streams open; a count that disagrees with
 // `:f`, as while an older release still writes, or a total a minute old is summed again from the
-// reservations themselves.
+// reservations themselves. A rolling limit also keeps, in `:s`, what the reservations of each UTC
+// hour hold, and in `:q` each one's hour, so those of an hour the window has left stop counting.
 const RELEASE: &str = r"
+local function unhour(key, req, amount)
+  local hour = redis.call('HGET', key .. ':q', req)
+  if hour then
+    redis.call('HINCRBY', key .. ':s', 'h' .. hour, -amount)
+    redis.call('HDEL', key .. ':q', req)
+  end
+end
 local function release(key, req)
   local r = key .. ':r'
   local amount = tonumber(redis.call('HGET', r, req) or '0')
+  unhour(key, req, amount)
   if redis.call('ZREM', key .. ':f', req) == 1 and redis.call('HEXISTS', r, '#n') == 1 then
     redis.call('HINCRBY', r, '#held', -amount)
     if redis.call('HINCRBY', r, '#n', -1) <= 0 then
@@ -85,10 +95,12 @@ local function release(key, req)
 end
 ";
 
+// `KEYS` holds each limit's counter, then each limit's holds.
 const ADMIT: &str = r"
 local now = tonumber(ARGV[1])
 local req = ARGV[2]
 local ttl = tonumber(ARGV[#ARGV])
+local limits = #KEYS / 2
 local missing = {}
 local own = {}
 local used = {}
@@ -104,6 +116,7 @@ local function flying(key)
   local gone = redis.call('ZRANGEBYSCORE', f, '-inf', now)
   for _, id in ipairs(gone) do
     local amount = tonumber(redis.call('HGET', r, id) or '0')
+    unhour(key, id, amount)
     held = held - amount
     redis.call('HDEL', r, id)
     if redis.call('SREM', key .. ':j', id) == 1 then
@@ -143,14 +156,52 @@ local function flying(key)
   end
   return n, held, jobs, by_jobs
 end
-for i = 1, #KEYS do
-  local b = 3 + (i - 1) * 5
+-- What the reservations of hours before `from` still hold; hours nothing holds are dropped.
+local function aged(key, from)
+  local s = key .. ':s'
+  local sum = 0
+  local fields = redis.call('HGETALL', s)
+  for j = 1, #fields, 2 do
+    local v = tonumber(fields[j + 1])
+    if v <= 0 then
+      redis.call('HDEL', s, fields[j])
+    elseif tonumber(string.sub(fields[j], 2)) < from then
+      sum = sum + v
+    end
+  end
+  return sum
+end
+-- A rolling budget's fields: `b<hour>` what each UTC hour used, `c<hour>` its requests, `a` the
+-- average a request used when it was built. Hours before the window's first are dropped.
+local function rolling(key, from)
+  local v, count, oldest = 0, 0, nil
+  local fields = redis.call('HGETALL', key)
+  for j = 1, #fields, 2 do
+    local f = fields[j]
+    local tag = string.sub(f, 1, 1)
+    if tag == 'b' or tag == 'c' then
+      local hour = tonumber(string.sub(f, 2))
+      if hour < from then
+        redis.call('HDEL', key, f)
+      elseif tag == 'b' then
+        v = v + tonumber(fields[j + 1])
+        if tonumber(fields[j + 1]) > 0 and (oldest == nil or hour < oldest) then oldest = hour end
+      else
+        count = count + tonumber(fields[j + 1])
+      end
+    end
+  end
+  return v, count, oldest
+end
+for i = 1, limits do
+  local b = 3 + (i - 1) * 6
   local t = tonumber(ARGV[b])
   local units = tonumber(ARGV[b + 1])
   local enforced = ARGV[b + 2] == '1'
   local reserve = tonumber(ARGV[b + 3])
   local bounded = ARGV[b + 4] == '1'
   local key = KEYS[i]
+  local holds = KEYS[limits + i]
   if t == 1 or t == 2 then
     local fields = redis.call('HGETALL', key)
     local sum = 0
@@ -180,9 +231,42 @@ for i = 1, #KEYS do
         if reserve > units then return {4, i} end
         return {1, i, retry}
       end
-      local n, held = flying(key)
+      local n, held = flying(holds)
       if n > 0 and sum + held + reserve > units then return {3, i} end
       own[i] = reserve
+    end
+  elseif t == 4 then
+    local from = tonumber(ARGV[b + 5])
+    if redis.call('HEXISTS', key, 'a') == 0 then
+      table.insert(missing, i)
+    else
+      local v, count, oldest = rolling(key, from)
+      -- The oldest hour leaves the window once as many hours have passed as it holds.
+      local span = now - now % 3600 + 3600 - from
+      if oldest == nil then resets[i] = span else resets[i] = math.max(oldest + span - now, 1) end
+      used[i] = v
+      if enforced then
+        if v >= units then return {1, i, resets[i]} end
+        local avg = tonumber(redis.call('HGET', key, 'a') or '0')
+        if count > 0 then avg = math.ceil(v / count) end
+        local mine = math.max(avg, reserve)
+        -- What doesn't fit now may once older hours leave, unless it exceeds the whole budget.
+        if bounded and v + reserve > units then
+          if reserve > units then return {4, i} end
+          return {1, i, resets[i]}
+        end
+        local n, held, jobs, by_jobs = flying(holds)
+        held = math.max(held - aged(holds, from), 0)
+        by_jobs = math.min(by_jobs, held)
+        if n > 0 then
+          if not bounded and avg <= 0 and n > jobs then return {3, i} end
+          if v + held + mine > units then
+            if v + held - by_jobs + mine <= units then return {5, i} end
+            return {3, i}
+          end
+        end
+        own[i] = mine
+      end
     end
   else
     local v = redis.call('HGET', key, 'v')
@@ -197,7 +281,7 @@ for i = 1, #KEYS do
       if count > 0 then avg = math.ceil(v / count) end
       local mine = math.max(avg, reserve)
       if bounded and v + reserve > units then return {4, i} end
-      local n, held, jobs, by_jobs = flying(key)
+      local n, held, jobs, by_jobs = flying(holds)
       if n > 0 then
         if not bounded and avg <= 0 and n > jobs then return {3, i} end
         if v + held + mine > units then
@@ -214,25 +298,35 @@ if #missing > 0 then
   for _, i in ipairs(missing) do table.insert(out, i) end
   return out
 end
-for i = 1, #KEYS do
-  local t = tonumber(ARGV[3 + (i - 1) * 5])
+for i = 1, limits do
+  local t = tonumber(ARGV[3 + (i - 1) * 6])
   if t == 1 then
     redis.call('HINCRBY', KEYS[i], tostring(now), 1)
     redis.call('EXPIRE', KEYS[i], 120)
   elseif own[i] ~= nil then
-    local f = KEYS[i] .. ':f'
-    local r = KEYS[i] .. ':r'
+    local f = KEYS[limits + i] .. ':f'
+    local r = KEYS[limits + i] .. ':r'
     local before = tonumber(redis.call('HGET', r, req) or '0')
     if redis.call('ZADD', f, now + ttl, req) == 1 then redis.call('HINCRBY', r, '#n', 1) end
     redis.call('HSET', r, req, own[i])
     redis.call('HINCRBY', r, '#held', own[i] - before)
     if redis.call('TTL', f) < ttl then redis.call('EXPIRE', f, ttl) end
     if redis.call('TTL', r) < ttl then redis.call('EXPIRE', r, ttl) end
+    if t == 4 then
+      local holds = KEYS[limits + i]
+      unhour(holds, req, before)
+      local hour = now - now % 3600
+      redis.call('HSET', holds .. ':q', req, hour)
+      redis.call('HINCRBY', holds .. ':s', 'h' .. hour, own[i])
+      for _, k in ipairs({holds .. ':q', holds .. ':s'}) do
+        if redis.call('TTL', k) < ttl then redis.call('EXPIRE', k, ttl) end
+      end
+    end
   end
 end
 -- What each limit has used and when its rate window frees it; -1 where there is nothing to say.
 local out = {0}
-for i = 1, #KEYS do
+for i = 1, limits do
   table.insert(out, used[i] or -1)
   table.insert(out, resets[i] or -1)
 end
@@ -245,27 +339,32 @@ local ttl = tonumber(ARGV[3])
 for i = 1, #KEYS do
   local f = KEYS[i] .. ':f'
   if redis.call('ZADD', f, 'XX', 'CH', score, ARGV[1]) == 1 then
-    local r = KEYS[i] .. ':r'
-    if redis.call('TTL', f) < ttl then redis.call('EXPIRE', f, ttl) end
-    if redis.call('TTL', r) < ttl then redis.call('EXPIRE', r, ttl) end
+    for _, k in ipairs({f, KEYS[i] .. ':r', KEYS[i] .. ':q', KEYS[i] .. ':s'}) do
+      if redis.call('TTL', k) < ttl then redis.call('EXPIRE', k, ttl) end
+    end
   end
 end
 return 1
 ";
 
+// `KEYS` holds each limit's counter, then each limit's holds.
 const CHARGE: &str = r"
 local now = tonumber(ARGV[1])
 local req = ARGV[2]
 local succeeded = ARGV[3] == '1'
+local limits = #KEYS / 2
 local out = {}
-for i = 1, #KEYS do
-  local b = 4 + (i - 1) * 3
+for i = 1, limits do
+  local b = 4 + (i - 1) * 5
   local t = tonumber(ARGV[b])
   local add = tonumber(ARGV[b + 1])
   local ttl = tonumber(ARGV[b + 2])
+  local from = tonumber(ARGV[b + 3])
+  local hour = ARGV[b + 4]
   local key = KEYS[i]
+  local holds = KEYS[limits + i]
   if t == 2 then
-    release(key, req)
+    release(holds, req)
     if add > 0 then
       redis.call('HINCRBY', key, tostring(now), add)
       redis.call('EXPIRE', key, 120)
@@ -273,7 +372,7 @@ for i = 1, #KEYS do
     table.insert(out, -1)
     table.insert(out, -1)
   elseif t == 3 then
-    release(key, req)
+    release(holds, req)
     local v = redis.call('HGET', key, 'v')
     if v then
       local after = tonumber(v)
@@ -284,6 +383,24 @@ for i = 1, #KEYS do
       if ttl > 0 then redis.call('EXPIRE', key, ttl) end
       table.insert(out, tonumber(v))
       table.insert(out, after)
+    else
+      table.insert(out, -1)
+      table.insert(out, -1)
+    end
+  elseif t == 4 then
+    release(holds, req)
+    if redis.call('HEXISTS', key, 'a') == 1 then
+      local before = 0
+      for _, f in ipairs(redis.call('HKEYS', key)) do
+        if string.sub(f, 1, 1) == 'b' and tonumber(string.sub(f, 2)) >= from then
+          before = before + tonumber(redis.call('HGET', key, f))
+        end
+      end
+      if add > 0 then redis.call('HINCRBY', key, 'b' .. hour, add) end
+      if succeeded then redis.call('HINCRBY', key, 'c' .. hour, 1) end
+      redis.call('EXPIRE', key, ttl)
+      table.insert(out, before)
+      table.insert(out, before + add)
     else
       table.insert(out, -1)
       table.insert(out, -1)
@@ -310,10 +427,11 @@ for i = 1, #KEYS - 1 do
   local f = key .. ':f'
   local r = key .. ':r'
   local amount = tonumber(redis.call('HGET', r, req) or '0')
-  if ARGV[3 + i] == '3' and amount > 0 and redis.call('ZSCORE', f, req) then
+  if (ARGV[3 + i] == '3' or ARGV[3 + i] == '4') and amount > 0 and redis.call('ZSCORE', f, req) then
     redis.call('ZADD', f, 'XX', now + hold, req)
-    if redis.call('TTL', f) < hold then redis.call('EXPIRE', f, hold) end
-    if redis.call('TTL', r) < hold then redis.call('EXPIRE', r, hold) end
+    for _, k in ipairs({f, r, key .. ':q', key .. ':s'}) do
+      if redis.call('TTL', k) < hold then redis.call('EXPIRE', k, hold) end
+    end
     if redis.call('SADD', key .. ':j', req) == 1 and redis.call('HEXISTS', r, '#jobs') == 1 then
       redis.call('HINCRBY', r, '#jobs', 1)
       redis.call('HINCRBY', r, '#jobheld', amount)
@@ -338,11 +456,9 @@ for i = 1, #KEYS - 1 do
   local f = KEYS[i] .. ':f'
   if redis.call('ZSCORE', f, req) then
     redis.call('ZADD', f, 'XX', now + hold, req)
-    if redis.call('TTL', f) < hold then redis.call('EXPIRE', f, hold) end
-    local r = KEYS[i] .. ':r'
-    if redis.call('TTL', r) < hold then redis.call('EXPIRE', r, hold) end
-    local j = KEYS[i] .. ':j'
-    if redis.call('TTL', j) < hold then redis.call('EXPIRE', j, hold) end
+    for _, k in ipairs({f, KEYS[i] .. ':r', KEYS[i] .. ':j', KEYS[i] .. ':q', KEYS[i] .. ':s'}) do
+      if redis.call('TTL', k) < hold then redis.call('EXPIRE', k, hold) end
+    end
   end
 end
 if redis.call('TTL', held) < hold then redis.call('EXPIRE', held, hold) end
@@ -365,16 +481,39 @@ end
 return 1
 ";
 
+// A rolling budget's hours: `ARGV` holds its average, its key's lifetime, then each hour with what
+// it used and its requests.
+const REBUILD_ROLLING: &str = r"
+if redis.call('HEXISTS', KEYS[1], 'a') == 0 then
+  redis.call('HSET', KEYS[1], 'a', ARGV[1])
+  for i = 3, #ARGV, 3 do
+    redis.call('HSET', KEYS[1], 'b' .. ARGV[i], ARGV[i + 1], 'c' .. ARGV[i], ARGV[i + 2])
+  end
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
+end
+return 1
+";
+
+// `KEYS` holds each distrusted counter followed by its limit's holds.
 const INVALIDATE: &str = r"
 local at = 1
-for i = 1, #KEYS do
+for i = 1, #KEYS, 2 do
   local n = tonumber(ARGV[at])
   at = at + 1
   for _ = 1, n do
-    release(KEYS[i], ARGV[at])
+    release(KEYS[i + 1], ARGV[at])
     at = at + 1
   end
   redis.call('DEL', KEYS[i])
+end
+return 1
+";
+
+// A batch is charged as its results settle, not in the hour it started, so its reservations stay
+// whole until then, however long it runs.
+const UNHOUR_ALL: &str = r"
+for i = 1, #KEYS do
+  unhour(KEYS[i], ARGV[1], tonumber(redis.call('HGET', KEYS[i] .. ':r', ARGV[1]) or '0'))
 end
 return 1
 ";
@@ -386,7 +525,12 @@ end
 return 1
 ";
 
-static ADMIT_SCRIPT: std::sync::LazyLock<Script> = std::sync::LazyLock::new(|| Script::new(ADMIT));
+static ADMIT_SCRIPT: std::sync::LazyLock<Script> =
+    std::sync::LazyLock::new(|| Script::new(&[RELEASE, ADMIT].concat()));
+static REBUILD_ROLLING_SCRIPT: std::sync::LazyLock<Script> =
+    std::sync::LazyLock::new(|| Script::new(REBUILD_ROLLING));
+static UNHOUR_SCRIPT: std::sync::LazyLock<Script> =
+    std::sync::LazyLock::new(|| Script::new(&[RELEASE, UNHOUR_ALL].concat()));
 static RELEASE_SCRIPT: std::sync::LazyLock<Script> =
     std::sync::LazyLock::new(|| Script::new(&[RELEASE, RELEASE_ALL].concat()));
 static CHARGE_SCRIPT: std::sync::LazyLock<Script> =
@@ -425,6 +569,7 @@ pub struct Distrusted {
 struct Doubt {
     until: i64,
     requests: Vec<String>,
+    holds: String,
 }
 
 impl Distrusted {
@@ -447,6 +592,7 @@ impl Distrusted {
             let known = counters.entry(key).or_default();
             known.until = known.until.max(doubt.until);
             known.requests.extend(doubt.requests);
+            known.holds = doubt.holds;
         }
     }
 
@@ -458,19 +604,54 @@ impl Distrusted {
     }
 }
 
-fn script_type(kind: Kind) -> i64 {
-    match kind {
+fn script_type(l: &Limit) -> i64 {
+    match l.kind {
         Kind::RequestRate | Kind::ToolCallRate => 1,
         Kind::TokenRate => 2,
-        Kind::TokenBudget | Kind::SpendBudget => 3,
+        Kind::TokenBudget | Kind::SpendBudget | Kind::RequestBudget if l.rolling.is_some() => 4,
+        Kind::TokenBudget | Kind::SpendBudget | Kind::RequestBudget => 3,
     }
 }
 
-fn ttl(period: Period) -> i64 {
-    match period {
+// How long a counter outlives its window: a rolling one by an hour, a calendar one by days to spare.
+fn ttl(l: &Limit) -> i64 {
+    if let Some(hours) = l.rolling_hours() {
+        return (i64::from(hours) + 1) * 3600;
+    }
+    match l.period {
         Period::Minute => 120,
+        Period::Hour => 3 * 3600,
         Period::Day => 3 * 86_400,
+        Period::Week => 10 * 86_400,
         Period::Month | Period::Total => 40 * 86_400,
+    }
+}
+
+/// The first hour a rolling window counts, `0` for every other limit.
+fn first_hour(l: &Limit, at: OffsetDateTime) -> i64 {
+    if l.rolling.is_some() {
+        l.start(at).map_or(0, OffsetDateTime::unix_timestamp)
+    } else {
+        0
+    }
+}
+
+/// What usage amounts to in a limit's units: its spend, its requests, or the tokens it measures.
+pub fn units_used(l: &Limit, u: &store::Used) -> i64 {
+    match l.kind {
+        Kind::SpendBudget => kaeso_core::cost::nano_usd(u.cost),
+        Kind::RequestBudget | Kind::RequestRate => u.succeeded,
+        _ => l.measure.of(u.input, u.output, u.cache_read, u.cache_write),
+    }
+}
+
+/// What a request adds to a limit: its spend, one request, or the tokens the limit measures.
+pub fn units_of(l: &Limit, c: &Charge) -> i64 {
+    match l.kind {
+        Kind::SpendBudget => c.nano_usd,
+        Kind::RequestBudget => c.requests,
+        _ if l.measure == kaeso_core::limits::Measure::All => c.tokens,
+        _ => l.measure.of(c.input, c.output, c.cache_read, c.cache_write),
     }
 }
 
@@ -499,17 +680,58 @@ pub async fn project_limits(
     Ok(found.unwrap_or_default())
 }
 
+pub async fn org_limits(state: &AppState, org: Uuid) -> Result<Arc<Vec<Limit>>, StoreError> {
+    let pg = state.pg.clone();
+    let found = state
+        .caches
+        .org_limits
+        .get_or_refresh(&org.to_string(), move || async move {
+            let rows = store::list_of_org(&pg, org).await?;
+            rows.iter()
+                .map(store::LimitRow::limit)
+                .collect::<Result<Vec<_>, _>>()
+                .map(Some)
+        })
+        .await?;
+    Ok(found.unwrap_or_default())
+}
+
+/// The limits a project's requests may count against: the project's own and its
+/// organization's, which [`Limit::counts`] narrows to those that count the project.
+pub struct Applying {
+    project: Arc<Vec<Limit>>,
+    org: Arc<Vec<Limit>>,
+}
+
+impl Applying {
+    pub fn iter(&self) -> impl Iterator<Item = &Limit> {
+        self.project.iter().chain(self.org.iter())
+    }
+}
+
+pub async fn limits_for(
+    state: &AppState,
+    org: Uuid,
+    project: Uuid,
+) -> Result<Applying, StoreError> {
+    let (project, org) = tokio::join!(project_limits(state, project), org_limits(state, org));
+    Ok(Applying {
+        project: project?,
+        org: org?,
+    })
+}
+
 // A tool call counts when it is admitted, in the same per-second counter as a request rate, so
 // the limits page reads it the same way. Like model requests, it passes unchecked when the
 // counters can't be reached.
 pub async fn admit_tool_call(
     state: &AppState,
-    project: Uuid,
+    (org, project): (Uuid, Uuid),
     member: Option<Subject>,
     key: Option<Uuid>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match project_limits(state, project).await {
+    let all = match limits_for(state, org, project).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the tool call passes unchecked");
@@ -517,8 +739,8 @@ pub async fn admit_tool_call(
             return Ok(());
         }
     };
-    let applicable = kaeso_core::limits::applicable_to_tools(&all, project, member, key);
-    count_one(state, &applicable, at).await
+    let applicable = kaeso_core::limits::applicable_to_tools(all.iter(), project, member, key);
+    count_one(state, &applicable, at, None).await
 }
 
 // A request that reaches a provider outside the model pipeline, such as asking how a video job
@@ -528,10 +750,10 @@ pub async fn admit_tool_call(
 pub async fn admit_follow_up(
     state: &AppState,
     caller: &Caller,
-    model: Option<Uuid>,
+    target: Option<Target<'_>>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match project_limits(state, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the request passes unchecked");
@@ -540,13 +762,13 @@ pub async fn admit_follow_up(
         }
     };
     let applicable = kaeso_core::limits::applicable_to_follow_ups(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        model,
+        target,
     );
-    count_one(state, &applicable, at).await
+    count_one(state, &applicable, at, target.map(|t| t.provider)).await
 }
 
 // Asked before a request's guardrails run, so a caller over its request rate can't make Kaeso
@@ -556,7 +778,7 @@ pub async fn within_request_rates(
     caller: &Caller,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match project_limits(state, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the request passes unchecked");
@@ -565,7 +787,7 @@ pub async fn within_request_rates(
         }
     };
     let applicable: Vec<&Limit> = kaeso_core::limits::applicable_to_follow_ups(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -604,16 +826,18 @@ pub async fn within_request_rates(
         if used >= l.units(&book) {
             let oldest = live.iter().map(|(s, _)| *s).min().unwrap_or(now);
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-            return Err(refusal(l, at, Why::Over(oldest + 60 - now)));
+            return Err(refusal(l, at, Why::Over(oldest + 60 - now), None));
         }
     }
     Ok(())
 }
 
+// `provider` names the provider a refusal by a limit on it blames: the request's own.
 async fn count_one(
     state: &AppState,
     applicable: &[&Limit],
     at: OffsetDateTime,
+    provider: Option<&str>,
 ) -> Result<(), Refusal> {
     if applicable.is_empty() {
         return Ok(());
@@ -675,7 +899,11 @@ async fn count_one(
                 .min()
                 .unwrap_or(now);
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-            refused = Some(refusal(l, at, Why::Over(oldest + 60 - now)));
+            let by = provider.map(|id| Serving {
+                id: id.to_owned(),
+                name: provider_name(id),
+            });
+            refused = Some(refusal(l, at, Why::Over(oldest + 60 - now), by.as_ref()));
         }
     }
     if refused.is_some() {
@@ -696,19 +924,19 @@ async fn count_one(
 pub async fn session_within_budgets(
     state: &AppState,
     caller: &Caller,
-    model: Uuid,
+    (model, model_id, provider): (Uuid, &str, &Serving),
     at: OffsetDateTime,
     spent_nano_usd: i64,
 ) -> Result<(), Refusal> {
-    let Ok(all) = project_limits(state, caller.project_id).await else {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
         return Ok(());
     };
     let applicable = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        model,
+        Target::new(model, model_id, &provider.id),
     );
     for l in applicable
         .into_iter()
@@ -717,7 +945,7 @@ pub async fn session_within_budgets(
         let used = current(state, caller.project_id, l, at).await.unwrap_or(0);
         if used.saturating_add(spent_nano_usd) >= l.units(&rates::book(state)) {
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-            return Err(refusal(l, at, Why::Over(0)));
+            return Err(refusal(l, at, Why::Over(0), Some(provider)));
         }
     }
     Ok(())
@@ -731,8 +959,22 @@ pub async fn forget(state: &AppState, project: Uuid) {
         .await;
 }
 
+pub async fn forget_org(state: &AppState, org: Uuid) {
+    state.caches.org_limits.invalidate(&org.to_string()).await;
+}
+
+/// Forgets the cached limits of an organization and every project of it, which carry its time zone.
+pub async fn forget_all_of_org(state: &AppState, org: Uuid) -> Result<(), StoreError> {
+    forget_org(state, org).await;
+    for project in kaeso_store::pg::projects::ids_of_org(&state.pg, org).await? {
+        forget(state, project).await;
+    }
+    Ok(())
+}
+
 fn noun(subject: Subject) -> &'static str {
     match subject.level() {
+        Level::Org => "the organization's",
         Level::Project => "the project's",
         Level::Member => "the member's",
         Level::Key => "this key's",
@@ -749,12 +991,25 @@ enum Why {
     TooLarge { audio: bool },
 }
 
-fn refusal(l: &Limit, now: OffsetDateTime, why: Why) -> Refusal {
-    let scope = if l.model.is_some() {
-        " for this model"
-    } else {
-        ""
-    };
+// What part of a limit's scope the refused request fell under: its provider when the limit names
+// it, so a limit on a whole provider says which; else its model.
+fn scope_words(l: &Limit, by: Option<&Serving>) -> String {
+    if l.scope.is_every() {
+        return String::new();
+    }
+    match by {
+        Some(p) if l.scope.names_provider(&p.id) => format!(" for {}", p.name),
+        _ => " for this model".to_owned(),
+    }
+}
+
+// A follow-up knows only the provider's id; a custom provider is named by it.
+fn provider_name(id: &str) -> String {
+    kaeso_core::provider::provider(id).map_or_else(|| id.to_owned(), |p| p.name.to_owned())
+}
+
+fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Refusal {
+    let scope = scope_words(l, by);
     match why {
         Why::Busy => Refusal {
             status: 429,
@@ -820,18 +1075,25 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why) -> Refusal {
                 left: None,
             }
         }
-        Why::Over(_) => {
-            let reset_at = l.period.resets_at(now);
-            let resets = reset_at.map_or_else(
-                || "it does not reset, so raise the limit to continue.".to_owned(),
-                |t| {
-                    format!(
-                        "it resets at {}.",
-                        t.format(&time::format_description::well_known::Rfc3339)
-                            .unwrap_or_default()
-                    )
-                },
-            );
+        Why::Over(retry) => {
+            // A rolling window frees up as its oldest hour leaves it, which admission works out in
+            // whole seconds from the second `now` falls in, so that hour ends exactly.
+            let reset_at = match l.rolling {
+                Some(_) => (retry > 0)
+                    .then(|| OffsetDateTime::from_unix_timestamp(now.unix_timestamp() + retry).ok())
+                    .flatten(),
+                None => l.resets_at(now),
+            };
+            let at = |t: OffsetDateTime| {
+                t.format(&time::format_description::well_known::Rfc3339)
+                    .unwrap_or_default()
+            };
+            let resets = match (l.rolling, reset_at) {
+                (Some(_), Some(t)) => format!("its oldest use leaves the window at {}.", at(t)),
+                (Some(_), None) => "it frees up as its oldest use leaves the window.".to_owned(),
+                (None, Some(t)) => format!("it resets at {}.", at(t)),
+                (None, None) => "it does not reset, so raise the limit to continue.".to_owned(),
+            };
             Refusal {
                 status: 429,
                 message: format!(
@@ -861,6 +1123,9 @@ fn until(now: OffsetDateTime, reset: OffsetDateTime) -> Duration {
 fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
     let feature = &u.feature;
     let message = match subject.level() {
+        Level::Org => format!(
+            "The organization has a spend budget that can't price `{feature}`; ask an admin."
+        ),
         Level::Project => {
             format!("The project has a spend budget that can't price `{feature}`; ask an admin.")
         }
@@ -890,32 +1155,38 @@ fn capitalise(s: &str) -> String {
 
 const AVERAGE_DAYS: i64 = 30;
 
+/// What `l` has used since `since` in PostgreSQL: across its organization's projects for an
+/// organization's limit, else in `project`.
+pub async fn used_by(
+    state: &AppState,
+    project: Uuid,
+    l: &Limit,
+    since: Since,
+) -> Result<store::Used, StoreError> {
+    match l.subject {
+        Subject::Org(org) => store::used_of_org(&state.pg, org, l, since, false).await,
+        s => store::used(&state.pg, project, s, &l.scope, since).await,
+    }
+}
+
 async fn rebuild(
     state: &AppState,
     project: Uuid,
     l: &Limit,
     now: OffsetDateTime,
 ) -> Result<(), LimitsError> {
-    let units = |tokens: i64, cost: rust_decimal::Decimal| match l.kind {
-        Kind::SpendBudget => kaeso_core::cost::nano_usd(cost),
-        _ => tokens,
-    };
-    let since = l.period.start(now);
-    let used = store::used(&state.pg, project, l.subject, l.model, since).await?;
+    let units = |u: &store::Used| units_used(l, u);
+    if l.rolling.is_some() {
+        return rebuild_rolling(state, project, l, now, units).await;
+    }
+    let since = l.since(now);
+    let mut used = used_by(state, project, l, since).await?;
     let gate = state.charging.rebuilding().await;
-    let (p_tokens, p_cost, p_requests) = state.usage.pending(project, l.subject, l.model, since);
-    let value = units(used.tokens.saturating_add(p_tokens), used.cost + p_cost);
-    let count = used.succeeded.saturating_add(p_requests);
+    used.add(&state.usage.pending(project, l, since));
+    let value = units(&used);
+    let count = used.succeeded;
     let average = if count == 0 {
-        let window =
-            now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
-        let history = store::used(&state.pg, project, l.subject, l.model, Some(window)).await?;
-        if history.succeeded > 0 {
-            let total = units(history.tokens, history.cost);
-            total.saturating_add(history.succeeded - 1) / history.succeeded
-        } else {
-            0
-        }
+        average(state, project, l, now, units).await?
     } else {
         0
     };
@@ -924,10 +1195,63 @@ async fn rebuild(
         .key(state.valkey.key(&l.counter(now)))
         .arg(value)
         .arg(count)
-        .arg(ttl(l.period))
+        .arg(ttl(l))
         .arg(average)
         .invoke_async::<i64>(&mut conn)
         .await?;
+    drop(gate);
+    Ok(())
+}
+
+// What a request used on average over the last days, which admission reserves for one whose own
+// limit has seen none yet.
+async fn average(
+    state: &AppState,
+    project: Uuid,
+    l: &Limit,
+    now: OffsetDateTime,
+    units: impl Fn(&store::Used) -> i64,
+) -> Result<i64, LimitsError> {
+    let window = now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
+    let history = used_by(state, project, l, Since::Days(window)).await?;
+    Ok(if history.succeeded > 0 {
+        units(&history).saturating_add(history.succeeded - 1) / history.succeeded
+    } else {
+        0
+    })
+}
+
+// A rolling window's counter holds each hour, so hours leave it as the window moves on.
+async fn rebuild_rolling(
+    state: &AppState,
+    project: Uuid,
+    l: &Limit,
+    now: OffsetDateTime,
+    units: impl Fn(&store::Used) -> i64,
+) -> Result<(), LimitsError> {
+    let from = l.start(now).unwrap_or(now);
+    let mut hours: std::collections::BTreeMap<i64, store::Used> =
+        store::used_by_hour(&state.pg, Some(project), l, from)
+            .await?
+            .into_iter()
+            .map(|h| (h.hour.unix_timestamp(), h.used))
+            .collect();
+    let gate = state.charging.rebuilding().await;
+    for (hour, used) in state.usage.pending_by_hour(project, l, from) {
+        hours.entry(hour).or_default().add(&used);
+    }
+    let average = if hours.values().all(|u| u.succeeded == 0) {
+        average(state, project, l, now, &units).await?
+    } else {
+        0
+    };
+    let mut script = REBUILD_ROLLING_SCRIPT.key(state.valkey.key(&l.counter(now)));
+    script.arg(average).arg(ttl(l));
+    for (hour, used) in &hours {
+        script.arg(*hour).arg(units(used)).arg(used.succeeded);
+    }
+    let mut conn = state.valkey.conn();
+    script.invoke_async::<i64>(&mut conn).await?;
     drop(gate);
     Ok(())
 }
@@ -958,7 +1282,7 @@ impl Limits for ValkeyLimits {
         a: &'a Admission,
     ) -> BoxFuture<'a, Result<Reservation, Refusal>> {
         Box::pin(async move {
-            let all = match project_limits(state, a.caller.project_id).await {
+            let all = match limits_for(state, a.caller.org_id, a.caller.project_id).await {
                 Ok(l) => l,
                 Err(e) => {
                     tracing::error!(error = %e, "cannot load limits; refusing the request");
@@ -975,11 +1299,11 @@ impl Limits for ValkeyLimits {
                 }
             };
             let applicable: Vec<&Limit> = limits::applicable(
-                &all,
+                all.iter(),
                 a.caller.project_id,
                 member_of(&a.caller),
                 a.caller.key_id,
-                a.catalogue_model_id,
+                Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id),
             )
             .into_iter()
             .filter(|l| l.kind != Kind::TokenRate || a.timeout <= Duration::from_secs(24 * 60 * 60))
@@ -1004,7 +1328,7 @@ impl Limits for ValkeyLimits {
                 let refused = |i: usize, why: Why| {
                     let l = applicable.get(i).copied().ok_or_else(unavailable)?;
                     metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-                    let mut r = refusal(l, a.at, why);
+                    let mut r = refusal(l, a.at, why, Some(&a.provider));
                     // Nothing is left of a limit that is used up or held by requests in flight.
                     r.left = match why {
                         Why::Over(retry) => left(l, a.at, l.units(&book), retry, &book),
@@ -1093,26 +1417,30 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
     if !l.enforced() || used < 0 {
         return None;
     }
-    let kind = match l.kind {
-        Kind::RequestRate => "requests",
-        Kind::TokenRate | Kind::TokenBudget => "tokens",
-        Kind::SpendBudget => "spend",
-        Kind::ToolCallRate => "tool_calls",
+    let kind = match (l.kind, l.measure) {
+        (Kind::RequestRate | Kind::RequestBudget, _) => "requests",
+        (Kind::TokenRate | Kind::TokenBudget, Measure::All) => "tokens",
+        (Kind::TokenRate | Kind::TokenBudget, Measure::Input) => "input_tokens",
+        (Kind::TokenRate | Kind::TokenBudget, Measure::Output) => "output_tokens",
+        (Kind::TokenRate | Kind::TokenBudget, Measure::Cached) => "cached_tokens",
+        (Kind::SpendBudget, _) => "spend",
+        (Kind::ToolCallRate, _) => "tool_calls",
     };
-    let reset = if l.kind.is_rate() {
+    // A rolling window frees its oldest hour next, which admission works out.
+    let reset = if l.kind.is_rate() || l.rolling.is_some() {
         Some(reset.max(0))
     } else {
-        l.period
-            .resets_at(at)
-            .map(|t| (t - at).whole_seconds().max(0))
+        l.resets_at(at).map(|t| (t - at).whole_seconds().max(0))
+    };
+    let window = match (l.rolling, l.period) {
+        (Some(days), Period::Day) => format!("{days}d"),
+        (Some(hours), _) => format!("{hours}h"),
+        (None, p) => p.as_str().to_owned(),
     };
     Some(Left {
-        name: format!(
-            "{}.{kind}.{}",
-            l.subject.level().as_str(),
-            l.period.as_str()
-        ),
-        model: l.model.is_some(),
+        name: format!("{}.{kind}.{window}", l.subject.level().as_str()),
+        model: !l.scope.models.is_empty() || !l.scope.named.is_empty(),
+        provider: !l.scope.providers.is_empty(),
         spend: l.kind == Kind::SpendBudget,
         limit: l.units(book),
         remaining: l.units(book).saturating_sub(used).max(0),
@@ -1126,10 +1454,10 @@ fn reserves(l: &Limit) -> bool {
 
 fn reservation(state: &AppState, a: &Admission, applicable: &[&Limit]) -> Reservation {
     Reservation {
-        counters: applicable
+        holds: applicable
             .iter()
             .filter(|l| reserves(l))
-            .map(|l| state.valkey.key(&l.counter(a.at)))
+            .map(|l| state.valkey.key(&l.holds(a.at)))
             .collect(),
         ttl: in_flight_ttl(a.timeout),
         left: Vec::new(),
@@ -1145,7 +1473,7 @@ pub async fn release(
         return Ok(());
     }
     let mut script = RELEASE_SCRIPT.prepare_invoke();
-    for key in &held.counters {
+    for key in &held.holds {
         script.key(key);
     }
     script.arg(request_id);
@@ -1166,7 +1494,7 @@ pub async fn extend(
     }
     let until = state.clock.now().unix_timestamp().saturating_add(held.ttl);
     let mut script = EXTEND_SCRIPT.prepare_invoke();
-    for key in &held.counters {
+    for key in &held.holds {
         script.key(key);
     }
     script.arg(request_id).arg(until).arg(held.ttl);
@@ -1217,16 +1545,20 @@ async fn run_admit(
     for l in applicable {
         script
             .key(state.valkey.key(&l.counter(a.at)))
-            .arg(script_type(l.kind))
+            .arg(script_type(l))
             .arg(l.units(&book))
             .arg(if l.enforced() { "1" } else { "0" })
-            .arg(a.worst.units(l.kind))
+            .arg(a.worst.units(l.kind, l.measure))
             .arg(match l.kind {
                 Kind::SpendBudget if a.spend_bounded => "1",
                 Kind::SpendBudget => "0",
                 _ if a.worst.bounded => "1",
                 _ => "0",
-            });
+            })
+            .arg(first_hour(l, a.at));
+    }
+    for l in applicable {
+        script.key(state.valkey.key(&l.holds(a.at)));
     }
     script.arg(in_flight_ttl(a.timeout));
     let mut conn = state.valkey.conn();
@@ -1253,9 +1585,17 @@ async fn run_admit(
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Charge {
+    /// Every token, as `cost::total_tokens` counts them; the rest split them for measures.
     pub tokens: i64,
+    pub input: i64,
+    pub output: i64,
+    pub cache_read: i64,
+    pub cache_write: i64,
     pub nano_usd: i64,
     pub succeeded: bool,
+    /// What it adds to request budgets: one for a request that succeeded, none for the end of a
+    /// job, whose request counted when it was started.
+    pub requests: i64,
 }
 
 /// Builds the counters of the limits an observed request is charged to, as admission does for
@@ -1264,10 +1604,10 @@ pub struct Charge {
 pub async fn prepare_observed(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     at: OffsetDateTime,
 ) {
-    let all = match project_limits(state, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id).await {
         Ok(all) => all,
         Err(e) => {
             tracing::warn!(error = %e, "cannot read the project's limits for an observed request");
@@ -1275,11 +1615,11 @@ pub async fn prepare_observed(
         }
     };
     let applicable = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     );
     for l in applicable.into_iter().filter(|l| !l.kind.is_rate()) {
         if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
@@ -1291,23 +1631,59 @@ pub async fn prepare_observed(
 pub async fn charge(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     request_id: &str,
     at: OffsetDateTime,
     usage: Charge,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    let all = project_limits(state, caller.project_id).await?;
+    charge_where(state, caller, target, (request_id, at), usage, |l| {
+        l.kind != Kind::RequestRate
+    })
+    .await
+}
+
+/// Counts the request that started a video or an image generation in its request budgets, which
+/// releases what it held of them; its other reservations stay with the job until it ends.
+pub async fn charge_started_job(
+    state: &AppState,
+    caller: &Caller,
+    target: Target<'_>,
+    request_id: &str,
+    at: OffsetDateTime,
+) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
+    let usage = Charge {
+        tokens: 0,
+        input: 0,
+        output: 0,
+        cache_read: 0,
+        cache_write: 0,
+        nano_usd: 0,
+        succeeded: true,
+        requests: 1,
+    };
+    charge_where(state, caller, target, (request_id, at), usage, |l| {
+        l.kind == Kind::RequestBudget
+    })
+    .await
+}
+
+async fn charge_where(
+    state: &AppState,
+    caller: &Caller,
+    target: Target<'_>,
+    (request_id, at): (&str, OffsetDateTime),
+    usage: Charge,
+    counts: impl Fn(&Limit) -> bool,
+) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
+    let all = limits_for(state, caller.org_id, caller.project_id).await?;
     let applicable = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     );
-    let charged: Vec<&Limit> = applicable
-        .into_iter()
-        .filter(|l| l.kind != Kind::RequestRate)
-        .collect();
+    let charged: Vec<&Limit> = applicable.into_iter().filter(|l| counts(l)).collect();
     if charged.is_empty() {
         return Ok(Vec::new());
     }
@@ -1332,16 +1708,18 @@ async fn run_charge(
         .arg(state.clock.now().unix_timestamp())
         .arg(request_id)
         .arg(if usage.succeeded { "1" } else { "0" });
+    let hour = at.unix_timestamp().div_euclid(3600) * 3600;
     for l in charged {
-        let add = match l.kind {
-            Kind::SpendBudget => usage.nano_usd,
-            _ => usage.tokens,
-        };
         script
             .key(state.valkey.key(&l.counter(at)))
-            .arg(script_type(l.kind))
-            .arg(add)
-            .arg(ttl(l.period));
+            .arg(script_type(l))
+            .arg(units_of(l, &usage))
+            .arg(ttl(l))
+            .arg(first_hour(l, at))
+            .arg(hour);
+    }
+    for l in charged {
+        script.key(state.valkey.key(&l.holds(at)));
     }
     let mut conn = state.valkey.conn();
     let out: Vec<i64> = tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async(&mut conn))
@@ -1371,17 +1749,17 @@ fn job_hold() -> i64 {
 pub async fn hold_job(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     request_id: &str,
     at: OffsetDateTime,
 ) -> Result<(), LimitsError> {
-    let all = project_limits(state, caller.project_id).await?;
+    let all = limits_for(state, caller.org_id, caller.project_id).await?;
     let held: Vec<&Limit> = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        catalogue_model_id,
+        target,
     )
     .into_iter()
     .filter(|l| l.kind != Kind::RequestRate)
@@ -1396,8 +1774,8 @@ pub async fn hold_job(
         .arg(job_hold());
     for l in &held {
         script
-            .key(state.valkey.key(&l.counter(at)))
-            .arg(script_type(l.kind));
+            .key(state.valkey.key(&l.holds(at)))
+            .arg(script_type(l));
     }
     script.key(held_key(state, request_id));
     let mut conn = state.valkey.conn();
@@ -1469,8 +1847,9 @@ async fn distrust(state: &AppState, charged: &[&Limit], request_id: &str, at: Of
             (
                 state.valkey.key(&l.counter(at)),
                 Doubt {
-                    until: now.saturating_add(ttl(l.period)),
+                    until: now.saturating_add(ttl(l)),
                     requests: vec![request_id.to_owned()],
+                    holds: state.valkey.key(&l.holds(at)),
                 },
             )
         })
@@ -1513,7 +1892,7 @@ async fn settle(
 async fn invalidate(state: &AppState, doubts: &[(String, Doubt)]) -> Result<(), LimitsError> {
     let mut script = INVALIDATE_SCRIPT.prepare_invoke();
     for (key, doubt) in doubts {
-        script.key(key).arg(doubt.requests.len());
+        script.key(key).key(&doubt.holds).arg(doubt.requests.len());
         for request in &doubt.requests {
             script.arg(request);
         }
@@ -1549,25 +1928,40 @@ pub async fn current(
         );
     }
     let mut conn = state.valkey.conn();
-    let v: Option<i64> = redis::cmd("HGET")
-        .arg(state.valkey.key(&l.counter(now)))
-        .arg("v")
-        .query_async(&mut conn)
-        .await
-        .map_err(|e| unreadable(&LimitsError::Valkey(e)))
-        .ok()
-        .flatten();
+    let v: Option<i64> = if l.rolling.is_some() {
+        let fields: std::collections::HashMap<String, i64> = redis::cmd("HGETALL")
+            .arg(state.valkey.key(&l.counter(now)))
+            .query_async(&mut conn)
+            .await
+            .map_err(|e| unreadable(&LimitsError::Valkey(e)))
+            .ok()?;
+        let from = first_hour(l, now);
+        fields.contains_key("a").then(|| {
+            fields
+                .iter()
+                .filter_map(|(f, v)| f.strip_prefix('b').map(|h| (h, *v)))
+                .filter(|(h, _)| h.parse::<i64>().is_ok_and(|h| h >= from))
+                .map(|(_, v)| v)
+                .sum()
+        })
+    } else {
+        redis::cmd("HGET")
+            .arg(state.valkey.key(&l.counter(now)))
+            .arg("v")
+            .query_async(&mut conn)
+            .await
+            .map_err(|e| unreadable(&LimitsError::Valkey(e)))
+            .ok()
+            .flatten()
+    };
     if v.is_some() {
         return v;
     }
-    let used = store::used(&state.pg, project, l.subject, l.model, l.period.start(now))
+    let used = used_by(state, project, l, l.since(now))
         .await
         .map_err(|e| unreadable(&LimitsError::Store(e)))
         .ok()?;
-    Some(match l.kind {
-        Kind::SpendBudget => kaeso_core::cost::nano_usd(used.cost),
-        _ => used.tokens,
-    })
+    Some(units_used(l, &used))
 }
 
 fn unreadable(e: &LimitsError) {
@@ -1578,46 +1972,90 @@ fn unreadable(e: &LimitsError) {
     tracing::warn!(error = %e, "cannot read what a limit has used");
 }
 
+fn batch_held_key(state: &AppState, request_id: &str) -> String {
+    state.valkey.key(&format!("batchhold:{request_id}"))
+}
+
+/// Notes the counters a batch reserved on when it was admitted, so its release finds them even
+/// after its limits changed scope or stopped applying to it.
+pub async fn note_batch_hold(state: &AppState, request_id: &str, held: &Reservation) {
+    if !held.is_held() {
+        return;
+    }
+    let key = batch_held_key(state, request_id);
+    let mut pipe = redis::pipe();
+    pipe.cmd("SADD").arg(&key).arg(&held.holds).ignore();
+    pipe.cmd("EXPIRE").arg(&key).arg(held.ttl).ignore();
+    let mut conn = state.valkey.conn();
+    match tokio::time::timeout(VALKEY_DEADLINE, pipe.query_async::<()>(&mut conn)).await {
+        Ok(Ok(())) => {}
+        // Its release still finds what its limits hold now.
+        Ok(Err(_)) | Err(_) => tracing::warn!("cannot note what a batch holds"),
+    }
+    let mut whole = UNHOUR_SCRIPT.prepare_invoke();
+    whole.arg(request_id);
+    for k in &held.holds {
+        whole.key(k);
+    }
+    match tokio::time::timeout(VALKEY_DEADLINE, whole.invoke_async::<i64>(&mut conn)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(_)) | Err(_) => tracing::warn!("cannot keep a batch's rolling reservations whole"),
+    }
+}
+
 pub async fn release_batch_hold(
     state: &AppState,
     caller: &Caller,
-    catalogue_model_id: Uuid,
+    target: Target<'_>,
     request_id: kaeso_core::id::RequestId,
     created_at: OffsetDateTime,
     now: OffsetDateTime,
 ) {
-    let Ok(all) = project_limits(state, caller.project_id).await else {
-        return;
-    };
-    let applicable = limits::applicable(
-        &all,
-        caller.project_id,
-        member_of(caller),
-        caller.key_id,
-        catalogue_model_id,
-    );
-    let mut counters = Vec::new();
-    for l in applicable
-        .into_iter()
-        .filter(|l| !l.kind.is_rate() && l.enforced())
-    {
-        let start_key = state.valkey.key(&l.counter(created_at));
-        counters.push(start_key.clone());
-        let now_key = state.valkey.key(&l.counter(now));
-        if now_key != start_key {
-            counters.push(now_key);
+    let request_id = request_id.to_string();
+    let noted = batch_held_key(state, &request_id);
+    let mut conn = state.valkey.conn();
+    // A batch an earlier release admitted noted nothing; releasing a counter it never held
+    // changes nothing.
+    let mut holds: Vec<String> = tokio::time::timeout(
+        VALKEY_DEADLINE,
+        redis::cmd("SMEMBERS").arg(&noted).query_async(&mut conn),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or_default();
+    if let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await {
+        let applicable = limits::applicable(
+            all.iter(),
+            caller.project_id,
+            member_of(caller),
+            caller.key_id,
+            target,
+        );
+        for l in applicable
+            .into_iter()
+            .filter(|l| !l.kind.is_rate() && l.enforced())
+        {
+            for at in [created_at, now] {
+                let key = state.valkey.key(&l.holds(at));
+                if !holds.contains(&key) {
+                    holds.push(key);
+                }
+            }
         }
     }
-    if counters.is_empty() {
+    if holds.is_empty() {
         return;
     }
     let held = Reservation {
-        counters,
+        holds,
         ttl: 0,
         left: Vec::new(),
     };
-    state
-        .limits
-        .release(state, &held, &request_id.to_string())
-        .await;
+    state.limits.release(state, &held, &request_id).await;
+    let _ = tokio::time::timeout(
+        VALKEY_DEADLINE,
+        redis::cmd("DEL").arg(&noted).query_async::<()>(&mut conn),
+    )
+    .await;
 }

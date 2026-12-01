@@ -1,13 +1,19 @@
 import type { LimitView } from "~/api/generated/types";
-import type { LimitDraft } from "./limit-editor";
+import { sameWindow, scopeOf, type LimitDraft } from "./limit-editor";
+import { scopeCovers, type ScopeModel } from "./limit-scope";
 
-const isRate = (k: string) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
+/** A limit a new one must stay within: one of the project's, or the organization's. */
+export type ParentLimit = Pick<LimitView, "kind" | "period" | "amount" | "models" | "providers" | "description" | "currency"> &
+  Partial<Pick<LimitView, "rolling" | "measure">> & {
+    /** `org`, `project`, `member` or `key`. */
+    level: string;
+  };
 
-export function parentConflict(draft: LimitDraft, parents: LimitView[]): LimitView | null {
+export function parentConflict<P extends ParentLimit>(draft: LimitDraft, parents: readonly P[], models: readonly ScopeModel[] = []): P | null {
   const amount = Number(draft.amount);
   if (!Number.isFinite(amount) || amount <= 0) return null;
-  const period = isRate(draft.kind) ? "minute" : draft.period;
-  const over = parents.filter((p) => p.kind === draft.kind && p.period === period && (p.model == null || p.model === draft.model) && Number(p.amount) < amount);
+  const scope = scopeOf(draft);
+  const over = parents.filter((p) => sameWindow(p, draft) && scopeCovers(p, scope, models) && Number(p.amount) < amount);
   return over.sort((a, b) => Number(a.amount) - Number(b.amount))[0] ?? null;
 }
 

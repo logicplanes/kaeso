@@ -1,39 +1,44 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, LimitMeter, Section, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Icon, LimitMeter, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data, ifMatch } from "~/api/client";
-import type { LimitView } from "~/api/generated/types";
+import type { LimitView, OrgLimitView } from "~/api/generated/types";
 import { limitsQuery, type LimitFilter } from "~/api/queries/limits";
+import { orgLimitsQuery } from "~/api/queries/org-limits";
+import { useOrgRights } from "~/auth/session";
+import { LoadFailed } from "~/features/org/load-failed";
 import { catalogueQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
-import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
+import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
 import { limitAmount, limitUse } from "~/format/limit-use";
-import { modelName } from "~/format/models";
-import { t } from "~/i18n";
-import { parentConflict, parentFilters } from "./limit-checks";
+import { locale, t } from "~/i18n";
+import { parentConflict, parentFilters, type ParentLimit } from "./limit-checks";
 import { LimitFigure } from "./limit-figure";
 import { useOrgCurrency } from "./org-money";
-import { LimitEditor, alertThresholds, draftOf, limitBody, limitProblem, newLimit, type LimitDraft } from "./limit-editor";
+import { LimitEditor, alertThresholds, draftOf, limitBody, limitProblem, newLimit, scopeOf, type LimitDraft } from "./limit-editor";
+import { everyRequest, scopeEntries, scopeModels, useScopeNames, type ScopeModel } from "./limit-scope";
 
 export type LimitOwner = { kind: "user" | "service_account"; id: string };
 
-export function useParentLimits(org: string, project: string, target: { level: "project" | "member" | "key" }, owner?: LimitOwner): LimitView[] {
+/** The limits a new one in the project must stay within: those above it in the project, and the organization's that count the project. */
+export function useParentLimits(org: string, project: string, target: { level: "project" | "member" | "key" }, owner?: LimitOwner): ParentLimit[] {
   const results = useQueries({ queries: parentFilters(target, owner).map((f) => limitsQuery(org, project, f)) });
-  return results.flatMap((r) => r.data ?? []);
+  const above = useQuery({ ...orgLimitsQuery(org, { project }), enabled: useOrgRights(org).has("org.limits.view") });
+  return [...results.flatMap((r) => r.data ?? []), ...(above.data ?? []).map((l: OrgLimitView) => ({ ...l, level: "org" as const }))];
 }
 
-export function limitBlocker(draft: LimitDraft, parents: LimitView[], currency: string): string | null {
+export function limitBlocker(draft: LimitDraft, parents: readonly ParentLimit[], currency: string, models: readonly ScopeModel[] = []): string | null {
   if (!draft.amount) return t("kaeso.limits.enterAmount", "Enter an amount");
   const own = limitProblem(draft, currency);
   if (own) return own;
-  const over = parentConflict(draft, parents);
+  const over = parentConflict(draft, parents, models);
   return over
     ? t(
         "kaeso.limits.higherThanAbove",
-        "Higher than the {level, select, project {project's} other {member's}} {limit}; a lower level can't be higher than the one above it",
+        "Higher than the {level, select, org {organization's} project {project's} other {member's}} {limit}; a lower level can't be higher than the one above it",
         { level: over.level, limit: limitDescription(over) },
       )
     : null;
@@ -64,7 +69,8 @@ export function LimitsSection({
   const catalogue = useQuery(catalogueQuery(org, project));
   const [draft, setDraft] = useState<LimitDraft | null>(null);
   const currency = useOrgCurrency(org);
-  const blocker = draft && limitBlocker(draft, parents, currency);
+  const models = scopeModels(catalogue.data ?? []);
+  const blocker = draft && limitBlocker(draft, parents, currency, models);
   const add = useApiMutation({
     mutationFn: async (d: LimitDraft) =>
       data(
@@ -92,13 +98,19 @@ export function LimitsSection({
       }
     >
       <div className="flex flex-col gap-16">
-        {(limits.data ?? []).length === 0 && !draft && <Text tone="secondary">{empty}</Text>}
+        {limits.isPending ? (
+          <Skeleton announce lines={2} />
+        ) : limits.isError ? (
+          <LoadFailed size="sm" query={limits} title={t("kaeso.limits.loadFailed", "The limits couldn't load")} />
+        ) : (
+          limits.data.length === 0 && !draft && <Text tone="secondary">{empty}</Text>
+        )}
         {(limits.data ?? []).map((l) => (
           <LimitRow key={l.id} org={org} project={project} limit={l} canEdit={canEdit} />
         ))}
         {draft && (
           <div className="flex flex-col gap-12">
-            <LimitEditor org={org} value={draft} onChange={setDraft} models={catalogue.data ?? []} />
+            <LimitEditor org={org} value={draft} onChange={setDraft} models={models} />
             <div className="flex gap-8">
               <Button
                 size="sm"
@@ -122,28 +134,42 @@ export function LimitsSection({
 }
 
 export function useLimitText(org: string, project: string, limit: LimitView) {
-  const catalogue = useQuery(catalogueQuery(org, project));
+  const { providerName, models } = useScopeNames(org, project);
+  return limitText(limit, models, providerName);
+}
+
+type LimitOfAnyLevel = Pick<LimitView, "kind" | "period" | "rolling" | "amount" | "used" | "observed" | "currency" | "resets_at" | "models" | "providers">;
+
+/** How a limit reads: its use, what it counts and when it resets. */
+const KIND_ICON = { spend: icons.budget, requests: icons.requestLog, tokens: icons.stack } as const;
+
+/** The icon of what a limit counts (spend, requests or tokens), leading its row in a list. */
+export function LimitKindGlyph({ kind }: { kind: keyof typeof KIND_ICON }) {
+  return <Icon icon={KIND_ICON[kind]} size="sm" />;
+}
+
+export function limitText(limit: LimitOfAnyLevel, models: readonly ScopeModel[], providerName: (id: string) => string) {
   const money = limit.kind === "spend_budget";
-  const catalogueModel = limit.model ? catalogue.data?.find((m) => m.id === limit.model) : undefined;
+  const entries = scopeEntries(limit, models, providerName);
   return {
     kind: (money ? "spend" : limit.kind === "request_rate" || limit.kind === "tool_call_rate" ? "requests" : "tokens") as "spend" | "requests" | "tokens",
     value: limitUse(limit, (values) => t("kaeso.limits.usedOf", "{used} of {amount}", values)),
     // The part of the use that sources reported: counted and alerted on, never stopped.
     observed: limit.observed && Number(limit.observed) > 0 ? limitAmount(limit.kind, limit.observed, { currency: limit.currency }).short : undefined,
-    model:
+    scope:
       limit.kind === "tool_call_rate"
         ? t("kaeso.limits.allTools", "All tools")
-        : limit.model
-          ? catalogueModel
-            ? modelName(catalogueModel)
-            : limit.model
-          : t("kaeso.limits.allModels", "All models"),
+        : everyRequest(limit)
+          ? t("kaeso.limits.allModels", "All models")
+          : new Intl.ListFormat(locale(), { type: "conjunction" }).format(entries.map((e) => e.name)),
     resets:
       limit.period === "minute"
         ? t("kaeso.limits.overLastMinute", "Over the last minute")
-        : limit.resets_at
-          ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
-          : t("kaeso.limits.neverResets", "Never resets"),
+        : limit.rolling
+          ? t("kaeso.limits.rollingFrees", "Frees up hour by hour")
+          : limit.resets_at
+            ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
+            : t("kaeso.limits.neverResets", "Never resets"),
   };
 }
 
@@ -156,8 +182,8 @@ function LimitRow({ org, project, limit, canEdit }: { org: string; project: stri
       <div className="min-w-0 flex-1">
         <LimitMeter
           kind={text.kind}
-          scope={limitKindLabel(limit.kind)}
-          window={`${periodLabel(limit.period)} · ${text.model}`}
+          scope={limitKindLabel(limit.kind, limit.measure)}
+          window={`${windowLabel(limit)} · ${text.scope}`}
           used={Number(limit.used ?? 0)}
           limit={Number(limit.amount)}
           valueLabel={<LimitFigure figure={text.value} />}
@@ -209,6 +235,7 @@ export function EditLimitDialog({
   onRemove?: (() => void) | undefined;
 }) {
   const catalogue = useQuery(catalogueQuery(org, project));
+  const models = scopeModels(catalogue.data ?? []);
   const currency = useOrgCurrency(org);
   const [editing, setEditing] = useState<LimitDraft>(() => draftOf(limit));
   const update = useApiMutation({
@@ -216,7 +243,12 @@ export function EditLimitDialog({
       data(
         await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/limits/{limit}", {
           params: { path: { org, project, limit: limit.id }, header: ifMatch(limit) },
-          body: { amount: d.amount, alert_thresholds: alertThresholds(d), ...(d.kind === "token_budget" || d.kind === "spend_budget" ? { hard: d.hard } : {}) },
+          body: {
+            amount: d.amount,
+            alert_thresholds: alertThresholds(d),
+            ...scopeOf(d),
+            ...(d.kind === "token_budget" || d.kind === "spend_budget" ? { hard: d.hard } : {}),
+          },
         }),
       ),
     invalidates: [["orgs", org, "projects", project, "limits"]],
@@ -236,7 +268,7 @@ export function EditLimitDialog({
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("kaeso.limits.edit", "Edit limit")}
-      description={t("kaeso.limits.editHint", "The {limit}; to change its kind, period or model, remove it and add another.", {
+      description={t("kaeso.limits.editHint", "The {limit}; to change its kind or period, remove it and add another.", {
         limit: limitDescription(limit),
       })}
       onSubmit={() => !problem && update.mutate(editing)}
@@ -263,7 +295,7 @@ export function EditLimitDialog({
       }
     >
       <div className="flex flex-col gap-16">
-        <LimitEditor org={org} value={editing} onChange={setEditing} models={catalogue.data ?? []} fixedKind />
+        <LimitEditor org={org} value={editing} onChange={setEditing} models={models} fixedKind />
       </div>
     </Dialog>
   );

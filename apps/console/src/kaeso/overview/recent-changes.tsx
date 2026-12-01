@@ -40,6 +40,8 @@ export function RecentChanges({
       aria-label={t("kaeso.home.recentChanges", "Recent changes")}
       items={items}
       loading={log.isPending}
+      error={log.isError}
+      onRetry={log.refetch}
       rows={rows}
       empty={t("kaeso.home.noChanges", "No changes yet")}
       onOpen={(id) => void navigate({ href: `${href}?event=${encodeURIComponent(id)}` })}

@@ -214,7 +214,8 @@ describe("the project overview", () => {
     on("GET", "orgs/:org/projects/:project/logs", () => apiError(500, "api_error", "The log store is down."));
     await renderApp(projectPath());
     expect(await screen.findByText("No project limits. Keys and members can still have their own.")).toBeInTheDocument();
-    expect(await screen.findByText("The latest requests couldn't load; the notification says why.")).toBeInTheDocument();
+    const failed = await screen.findByRole("heading", { name: "The latest requests couldn't load" });
+    expect(within(failed.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("says why the limits couldn't load when no notification did", async () => {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, DialogScope, Empty, FilterRow, Button, Input, KeyDisplay, List, Menu, Select, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Empty, FilterRow, Input, KeyDisplay, List, Menu, Select, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
@@ -148,15 +148,17 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
         }}
         empty={
           keys.isError ? (
-            <LoadFailed title={t("account.keysFailed", "Your keys couldn't load")} size="md" />
+            <LoadFailed query={keys} title={t("account.keysFailed", "Your keys couldn't load")} size="md" />
           ) : query.trim() ? (
             <Empty
+              icon={icons.search}
               size="md"
               title={t("keys.noneMatch", "No keys match your search")}
               actions={<Button onClick={() => setQuery("")}>{t("keys.showEveryKey", "Show every key")}</Button>}
             />
           ) : (
             <Empty
+              icon={icons.key}
               size="md"
               title={
                 scope === "all"

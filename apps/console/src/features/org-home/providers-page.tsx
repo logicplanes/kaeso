@@ -15,10 +15,11 @@ import {
   Empty,
   FilterRow,
   Input,
+  Link,
   Menu,
-  Tabs,
   ProviderBadge,
   Select,
+  Tabs,
   Text,
   Tooltip,
   VisuallyHidden,
@@ -459,7 +460,11 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
           )}
           <AppFrame.Body padding="list">
             {!canView ? (
-              <Empty title={t("orgHome.providersHidden", "You can't see the providers here")} description={needs("provider_credentials.view")} />
+              <Empty
+                icon={icons.security}
+                title={t("orgHome.providersHidden", "You can't see the providers here")}
+                description={needs("provider_credentials.view")}
+              />
             ) : (
               <DataTable
                 aria-label={t("orgHome.providerKeys", "Provider keys")}
@@ -475,11 +480,13 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                   keys.length > 0 ? (
                     <Empty
                       size="md"
+                      icon={icons.search}
                       title={t("orgHome.noProviderKeysMatch", "No provider keys match")}
                       description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
                     />
                   ) : (
                     <Empty
+                      icon={icons.providerKey}
                       title={t("orgHome.noProviderKeys", "No provider keys yet")}
                       description={t("orgHome.noProviderKeysHint", "A provider key lets this organization's projects call that provider's models.")}
                       actions={
@@ -493,9 +500,9 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                           >
                             {addLabel}
                           </Button>
-                          <Button variant="ghost" href={docsPage("/console/provider-keys")}>
+                          <Link variant="action" href={docsPage("/console/provider-keys")} external>
                             {t("orgHome.aboutProviderKeys", "Read about provider keys")}
-                          </Button>
+                          </Link>
                         </>
                       }
                     />

@@ -42,6 +42,7 @@
   "shell.legal.imprint": "Impressum",
   "shell.legal.label": "Rechtliches",
   "shell.legal.privacy": "Datenschutz",
+  "shell.loading": "Wird geladen",
   "shell.loadingSession": "Sitzung wird geladen",
   "shell.noSettingsMatch": "Keine passenden Einstellungen",
   "shell.notFound": "Nicht gefunden",
@@ -157,5 +158,6 @@
   "shell.palette.inProject": "In {project}",
   "shell.settings.webhooks": "Webhooks",
   "shell.settings.guardrails": "Guardrails",
-  "shell.settings.sharedLinks": "Geteilte Links"
+  "shell.settings.sharedLinks": "Geteilte Links",
+  "shell.settings.limits": "Limits"
 }

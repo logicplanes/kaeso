@@ -46,7 +46,7 @@ export function SessionsPage() {
       }
     >
       {sessions.isError ? (
-        <LoadFailed title={t("account.sessionsFailed", "Your sessions couldn't load")} />
+        <LoadFailed query={sessions} title={t("account.sessionsFailed", "Your sessions couldn't load")} />
       ) : sessions.isPending ? (
         <SettingsLoading rows={3} />
       ) : (

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, List, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, List, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api } from "~/api/client";
 import type { SharedLinkView } from "~/api/generated/types";
@@ -96,9 +96,10 @@ export function SharedLinksPage({ org }: { org: string }) {
         loading={links.isPending}
         empty={
           links.isError ? (
-            <LoadFailed title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
+            <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
           ) : (
             <Empty
+              icon={icons.alias}
               size="md"
               title={t("org.shared.none", "No shared links")}
               description={t("org.shared.noneHint", "Share Analytics, a member's stats or a project's budgets from their pages.")}

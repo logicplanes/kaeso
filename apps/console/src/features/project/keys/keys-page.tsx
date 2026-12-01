@@ -1,7 +1,22 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Avatar, Button, Combobox, Empty, FilterRow, Input, KeyDisplay, List, Select, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
+import {
+  AppFrame,
+  Avatar,
+  Button,
+  Combobox,
+  Empty,
+  FilterRow,
+  Input,
+  KeyDisplay,
+  Link,
+  List,
+  Select,
+  Text,
+  icons,
+  type ListGroup,
+} from "@logicplanes/kaeso-ui";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { keyStateLabel } from "~/format/labels";
@@ -18,6 +33,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { LastUsed } from "~/kaeso/last-used";
+import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 
 export type KeysSearch = { key?: string; owner?: string; scope?: "archived" | "all"; sort?: KeySort; create?: boolean };
@@ -50,6 +66,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const [query, setQuery] = useState("");
   const list = useMemo(() => findKeys(keys.data ?? [], query, search.sort), [keys.data, query, search.sort]);
   const narrowed = !!owner || !!query.trim();
+  const bare = keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived";
   const groups: ListGroup[] = useMemo(
     () =>
       (scope === "all" ? STATES : ([scope] as const))
@@ -103,7 +120,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         path="keys"
         tabs={<ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
-          <>
+          bare ? undefined : (
             <Button
               size="sm"
               variant="primary"
@@ -114,50 +131,53 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             >
               {t("keys.create", "Create key")}
             </Button>
-          </>
+          )
         }
       />
       <AppFrame.Body padding="list">
-        <FilterRow>
-          {ownerOptions.length > 0 && (
-            <div className="w-200">
-              <Combobox
-                aria-label={t("keys.whose", "Whose keys")}
+        {!bare && (
+          <FilterRow>
+            {ownerOptions.length > 0 && (
+              <div className="w-200">
+                <Combobox
+                  aria-label={t("keys.whose", "Whose keys")}
+                  size="sm"
+                  placeholder={t("keys.everyones", "Everyone's keys")}
+                  options={ownerOptions}
+                  value={owner ?? null}
+                  onValueChange={(v: string | null) => setSearch({ owner: v ?? undefined })}
+                />
+              </div>
+            )}
+            <Select
+              aria-label={t("keys.sort", "Sort")}
+              size="sm"
+              icon={icons.sort}
+              value={search.sort ?? "name"}
+              onValueChange={(v) => setSearch({ sort: isKeySort(v) ? v : undefined })}
+              options={keySortOptions()}
+            />
+            <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
+              <Input
+                type="search"
                 size="sm"
-                placeholder={t("keys.everyones", "Everyone's keys")}
-                options={ownerOptions}
-                value={owner ?? null}
-                onValueChange={(v: string | null) => setSearch({ owner: v ?? undefined })}
+                aria-label={t("keys.search", "Search keys")}
+                placeholder={t("keys.nameOrKey", "Name or key")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onClear={() => setQuery("")}
               />
             </div>
-          )}
-          <Select
-            aria-label={t("keys.sort", "Sort")}
-            size="sm"
-            icon={icons.sort}
-            value={search.sort ?? "name"}
-            onValueChange={(v) => setSearch({ sort: isKeySort(v) ? v : undefined })}
-            options={keySortOptions()}
-          />
-          <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-            <Input
-              type="search"
-              size="sm"
-              aria-label={t("keys.search", "Search keys")}
-              placeholder={t("keys.nameOrKey", "Name or key")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClear={() => setQuery("")}
-            />
-          </div>
-        </FilterRow>
+          </FilterRow>
+        )}
         {keys.isPending ? (
           <List aria-label={t("keys.keys", "Keys")} items={[]} loading />
         ) : keys.isError ? (
-          <LoadFailed title={t("keys.listFailed", "The keys couldn't load")} size="md" />
+          <LoadFailed query={keys} title={t("keys.listFailed", "The keys couldn't load")} size="md" />
         ) : narrowed && groups.length === 0 ? (
           <Empty
-            size="lg"
+            size="md"
+            icon={icons.search}
             title={t("keys.noneForFilter", "No keys for this filter")}
             description={t("keys.clearFiltersHint", "Clear the search and the filter to see every key.")}
             actions={
@@ -172,25 +192,38 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             }
           />
         ) : scope === "archived" && groups.length === 0 ? (
-          <Empty size="lg" title={t("keys.noneArchived", "No archived keys")} />
+          <Empty
+            size="md"
+            title={t("keys.noneArchived", "No archived keys")}
+            description={t("keys.noneArchivedHint", "Archived keys stay here, unusable, for the audit trail.")}
+          />
         ) : list.length > 0 && groups.length === 0 ? (
           <Empty
-            size="lg"
+            size="md"
             title={t("keys.noneActive", "No active keys")}
             description={t("keys.noneActiveHint", "Disabled and expired keys are under All.")}
             actions={<Button onClick={() => setSearch({ scope: "all" })}>{t("keys.showAll", "Show all keys")}</Button>}
           />
         ) : groups.length === 0 ? (
           <Empty
-            size="lg"
+            icon={icons.key}
             title={t("keys.none", "No keys yet")}
-            description={t("keys.noneHint", "Create a key, then send it with every request to the gateway.")}
+            description={t("keys.noneHint", "Apps send a key with every request; each key gets its own limits and logs.")}
             actions={
-              canCreate ? (
-                <Button variant="primary" onClick={() => setCreating(true)}>
+              <>
+                <Button
+                  variant="primary"
+                  leadingIcon={icons.add}
+                  disabled={!canCreate}
+                  {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
+                  onClick={() => setCreating(true)}
+                >
                   {t("keys.create", "Create key")}
                 </Button>
-              ) : undefined
+                <Link variant="action" href={docsPage("/console/api-keys")} external>
+                  {t("keys.readAbout", "Read about keys")}
+                </Link>
+              </>
             }
           />
         ) : (

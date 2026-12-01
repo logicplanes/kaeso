@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, signedIn, withRights } from "~/test/fixtures";
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
@@ -535,14 +535,17 @@ describe("organization analytics", () => {
   });
 
   it("starts all time at the first day with usage and compares with nothing", async () => {
+    // Early in a month, the month's forecast reads the week before it.
+    vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
     signedIn();
     on("GET", "orgs/:org/usage/span", { first_day: "2026-10-10", last_day: "2026-10-15" });
     usage({});
     await renderApp(`/orgs/${ORG}/analytics?period=all`);
     await breakdown();
     await waitFor(() => expect(usageQueries()).toContainEqual(expect.objectContaining({ from: "2026-10-10", group_by: "project" })));
-    const month = `${new Date().toISOString().slice(0, 8)}01`;
-    expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === month)).toBe(true);
+    expect(usageQueries().map((q) => q.from)).toContain("2026-11-25");
+    expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === "2026-11-25")).toBe(true);
   });
 
   it("changes the period from the picker", async () => {

@@ -605,6 +605,29 @@ async fn check(
     Ok(ctx)
 }
 
+/// For organization-wide views that must honour each project's own access (roles, agent grants,
+/// keys), so they can never show more than opening the project would; none when it's hidden.
+pub(crate) async fn rights_in(
+    state: &AppState,
+    ctx: &Ctx,
+    project: ProjectId,
+) -> ApiResult<Option<ProjectRights>> {
+    let org = ctx.org()?.id();
+    let found = match &ctx.0.caller {
+        Caller::Session(_) => org_scope(state, &ctx.0, org, Some(project), false).await,
+        Caller::OrgKey(_) | Caller::ProjectKey(_) => {
+            key_scope(state, &ctx.0, org, Some(project)).await
+        }
+        Caller::Agent(a) => agent_scope(state, a, org, Some(project), false).await,
+        Caller::Anonymous => return Ok(None),
+    };
+    match found {
+        Ok((_, scope)) => Ok(scope.map(|s| s.rights)),
+        Err(ApiError::NotFound(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 async fn instance_admin(state: &AppState, session: &SessionRow) -> ApiResult<()> {
     if !session.is_instance_admin {
         return Err(ApiError::PermissionDenied(

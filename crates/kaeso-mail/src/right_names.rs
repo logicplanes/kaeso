@@ -283,6 +283,18 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "删除组织",
     ),
     (
+        "org.limits.manage",
+        "Manage organization limits",
+        "Organisationslimits verwalten",
+        "管理组织限额",
+    ),
+    (
+        "org.limits.view",
+        "View organization limits",
+        "Organisationslimits ansehen",
+        "查看组织限额",
+    ),
+    (
         "org.ownership.transfer",
         "Transfer ownership",
         "Inhaberschaft übertragen",

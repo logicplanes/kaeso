@@ -103,6 +103,8 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
         aria-label={title}
         items={r.items}
         loading={r.loading}
+        error={r.failed}
+        onRetry={r.retry}
         empty={t("kaeso.overview.nothing", "Nothing in this period")}
         {...(open ? { onOpen: open } : {})}
       />

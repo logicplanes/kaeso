@@ -1586,3 +1586,39 @@ async fn a_video_kaeso_gave_up_on_can_be_deleted() {
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
 }
+
+#[tokio::test]
+async fn a_started_video_counts_once_in_request_budgets_when_it_starts() {
+    let env = charged_env().await;
+    at_noon(&env);
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project),
+            json!({ "level": "project", "kind": "request_budget", "period": "day", "amount": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let budget = r.body["id"].as_str().unwrap().to_owned();
+    let first = create(&env, grok("8")).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    env.app.state.in_flight.settled().await;
+    assert_eq!(budget_used(&env, &budget).await, "1");
+    let next = create(&env, grok("4")).await;
+    assert_eq!(
+        next.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "{}",
+        next.text()
+    );
+    let id = first.json()["id"].as_str().unwrap().to_owned();
+    retrieve(&env, &id).await;
+    assert_eq!(retrieve(&env, &id).await.json()["status"], "completed");
+    env.app.state.in_flight.settled().await;
+    assert_eq!(
+        budget_used(&env, &budget).await,
+        "1",
+        "its end counts no second request"
+    );
+}

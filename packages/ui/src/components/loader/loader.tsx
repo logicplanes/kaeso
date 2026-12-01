@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type SVGAttributes } from "react";
+import { forwardRef, type SVGAttributes } from "react";
 import { cn } from "../../utils/cn.js";
 
 export const KAESO_SPINNER_VARIANTS = {
@@ -36,19 +36,4 @@ export const Spinner = forwardRef<SVGSVGElement, SpinnerProps>(function Spinner(
 });
 Spinner.displayName = "Spinner";
 
-export function useDelayedLoading(loading: boolean, delay = 300, minDuration = 400): boolean {
-  const [shown, setShown] = useState(loading && !delay);
-  const until = useRef(0);
-  useEffect(() => {
-    if (loading === shown) return;
-    const t = setTimeout(
-      () => {
-        until.current = Date.now() + minDuration;
-        setShown(loading);
-      },
-      loading ? delay : until.current - Date.now(),
-    );
-    return () => clearTimeout(t);
-  }, [loading, shown, delay, minDuration]);
-  return shown;
-}
+export { useDelayedLoading } from "../../hooks/use-delayed-loading.js";

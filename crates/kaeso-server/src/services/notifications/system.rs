@@ -345,7 +345,7 @@ pub async fn scope_of(
     subject: Subject,
 ) -> ApiResult<(Option<String>, Option<Uuid>)> {
     Ok(match subject {
-        Subject::Project(_) => (None, None),
+        Subject::Org(_) | Subject::Project(_) => (None, None),
         Subject::Key(key) => match keys::get(&state.pg, project, key).await? {
             Some(k) => (Some(k.name), k.user_id),
             None => (Some(ApiKeyId::from_uuid(key).to_string()), None),
@@ -366,12 +366,13 @@ pub fn scope<'a>(subject: Subject, name: Option<&'a str>) -> BudgetScope<'a> {
     match (subject, name) {
         (Subject::Key(_), Some(name)) => BudgetScope::Key(name),
         (Subject::User(_) | Subject::ServiceAccount(_), Some(name)) => BudgetScope::Member(name),
+        (Subject::Org(_), _) => BudgetScope::Organization,
         _ => BudgetScope::Project,
     }
 }
 
 pub fn resets(limit: &Limit, at: OffsetDateTime) -> Option<PrimitiveDateTime> {
-    limit.period.resets_at(at).map(|r| {
+    limit.resets_at(at).map(|r| {
         let r = r.to_offset(time::UtcOffset::UTC);
         PrimitiveDateTime::new(r.date(), r.time())
     })
@@ -387,20 +388,57 @@ pub async fn limit_reached(
 ) {
     let result = async {
         let organization = org_name(state, org).await?;
-        let place = project_name(state, org, project).await?;
-        let mut to = project_holders(state, org, project, &[ProjectRight::LimitsManage]).await?;
-        let (name, owner) = scope_of(state, project, limit.subject).await?;
+        // An organization's limit is the organization's: those who manage its limits hear of it,
+        // and it reads as the organization's, whichever project's request used it up.
+        let of_org = matches!(limit.subject, Subject::Org(_));
+        let place = if of_org {
+            organization.clone()
+        } else {
+            project_name(state, org, project).await?
+        };
+        let (mut to, name, owner) = if of_org {
+            (
+                org_holders(state, org, &[OrgRight::OrgLimitsManage]).await?,
+                None,
+                None,
+            )
+        } else {
+            let (name, owner) = scope_of(state, project, limit.subject).await?;
+            (
+                project_holders(state, org, project, &[ProjectRight::LimitsManage]).await?,
+                name,
+                owner,
+            )
+        };
         if let Some(owner) = owner {
             to.insert(owner, Because::Right(ProjectRight::KeysOwnCreate.as_str()));
         }
-        let period = limit.period.start(at).unwrap_or(time::Date::MIN);
+        // UTC days and months keep the key they had before other windows, so a rolling update
+        // never notifies twice.
+        let period = match limit.since(at) {
+            kaeso_core::limits::Since::Days(day) if limit.has_classic_window() => day.to_string(),
+            _ if limit.has_classic_window() => time::Date::MIN.to_string(),
+            // A rolling window never starts over, so it notifies at most once a UTC day.
+            _ if limit.rolling.is_some() => {
+                format!(
+                    "{}:{}",
+                    limit.window(at),
+                    at.to_offset(time::UtcOffset::UTC).date()
+                )
+            }
+            _ => limit.window(at),
+        };
         let send = Send {
             kind: Kind::LimitReached,
             org: Some(org),
-            project: Some(project),
+            project: (!of_org).then_some(project),
             place: Some(&place),
             subject: format!("limit:{}:{period}", LimitId::from_uuid(limit.id)),
-            open: format!("{}/limits", project_path(org, project)),
+            open: if of_org {
+                format!("{}/limits", settings_path(org))
+            } else {
+                format!("{}/limits", project_path(org, project))
+            },
             actor: None,
         };
         let fact = Fact::LimitReached {

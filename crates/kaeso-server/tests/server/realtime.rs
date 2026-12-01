@@ -446,3 +446,42 @@ async fn a_session_whose_app_stops_reading_ends_and_is_billed() {
     assert!(o.media.unwrap().characters > 0);
     drop(ws);
 }
+
+#[tokio::test]
+async fn an_open_session_holds_a_request_of_a_request_budget() {
+    let (env, base) = env().await;
+    let org = &env.owner.org_id;
+    let projects = format!("/orgs/{org}/projects/{}", env.project);
+    let key = env
+        .app
+        .post(
+            &format!("{projects}/keys"),
+            json!({ "name": "budgeted" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .body;
+    let r = env
+        .app
+        .post(
+            &format!("{projects}/limits"),
+            json!({ "level": "key", "key": key["id"], "kind": "request_budget", "period": "day", "amount": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let budgeted = key["secret"].as_str().unwrap();
+    let path = format!("/v1/text-to-speech/{VOICE}/stream-input?model_id=eleven_flash_v2_5");
+    let (mut ws, _) = open(&base, &path, Some(budgeted)).await.unwrap();
+    let r = common::v1::call(
+        &env,
+        "/v1/messages",
+        Some(budgeted),
+        true,
+        Some(crate::limits::capped("Hi", 16)),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    send(&mut ws, json!({"text": ""})).await;
+    until_closed(&mut ws).await;
+}
