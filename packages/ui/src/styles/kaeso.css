@@ -2098,21 +2098,22 @@
   transition: none !important;
 }
 
+/* The content panel's gutter: 16px on a phone, 24px from 640px (sm) on. */
 @utility px-gutter {
-  padding-inline: 16px;
+  padding-inline: var(--spacing-16);
   @media (width >= 40rem) {
-    padding-inline: 24px;
+    padding-inline: var(--spacing-24);
   }
 }
 @utility mx-gutter {
-  margin-inline: 16px;
+  margin-inline: var(--spacing-16);
   @media (width >= 40rem) {
-    margin-inline: 24px;
+    margin-inline: var(--spacing-24);
   }
 }
 @utility left-gutter {
-  left: 16px;
+  left: var(--spacing-16);
   @media (width >= 40rem) {
-    left: 24px;
+    left: var(--spacing-24);
   }
 }
