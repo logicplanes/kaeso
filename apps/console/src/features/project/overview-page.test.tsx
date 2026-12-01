@@ -228,16 +228,29 @@ describe("the project overview", () => {
       limits: [
         limit({ id: "lim_day", kind: "spend_budget", period: "day", amount: "9", used: "2" }),
         limit({ id: "lim_rolling", kind: "spend_budget", period: "day", rolling: 30, amount: "80", used: "20" }),
-        limit({ id: "lim_mid", kind: "spend_budget", period: "month", reset_day: 15, amount: "100", used: "30" }),
+        limit({ id: "lim_mid", kind: "spend_budget", period: "month", reset_day: 15, window_start: "2026-10-15T00:00:00Z", amount: "100", used: "30" }),
         limit({ id: "lim_scoped", kind: "spend_budget", period: "month", models: ["openai/gpt-6-sol"], amount: "40", used: "10" }),
+        limit({ id: "lim_nine", kind: "spend_budget", period: "month", reset_hour: 9, window_start: "2026-10-01T09:00:00Z", amount: "60", used: "15" }),
+        limit({ id: "lim_berlin", kind: "spend_budget", period: "month", window_start: "2026-09-30T22:00:00Z", amount: "70", used: "16" }),
       ],
     });
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage({});
     await renderApp(projectPath());
     const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
-    await waitFor(() => expect(within(limits).getAllByText("Spend budget")).toHaveLength(4));
-    expect(screen.getAllByText("Spend budget")).toHaveLength(4);
+    await waitFor(() => expect(within(limits).getAllByText("Spend budget")).toHaveLength(6));
+    expect(screen.getAllByText("Spend budget")).toHaveLength(6);
+  });
+
+  it("keeps the month's budget under the limits for someone who can't see costs, since no month's spend is drawn", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(within(limits).getByText("Spend budget")).toBeInTheDocument());
+    expect(screen.getAllByText("Spend budget")).toHaveLength(1);
   });
 
   it("says there are no other project limits when the spend budget above is the only one, rather than none at all", async () => {
