@@ -6,6 +6,7 @@ import { exchangeRates, myMembership, signedIn, whoAmI, without } from "~/test/f
 import { apiKey, catalogueModel, externalSource, listed, projectData, projectMember, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { forecastFrom } from "~/kaeso/overview/metrics";
 
 const USAGE = "orgs/:org/projects/:project/usage";
 const PERIOD = "from=2026-10-01&to=2026-10-14";
@@ -621,7 +622,8 @@ describe("AnalyticsPage", () => {
 
     await breakdown();
     await waitFor(() => expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-09-01"));
-    const month = `${new Date().toISOString().slice(0, 8)}01`;
+    // Besides the whole span, only the month's forecast reads its own days.
+    const month = forecastFrom(new Date().toISOString().slice(0, 10));
     expect(requests("GET", USAGE).every((r) => ["2026-09-01", month].includes(r.query.get("from") ?? ""))).toBe(true);
   });
 

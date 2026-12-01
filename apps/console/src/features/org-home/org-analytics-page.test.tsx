@@ -6,6 +6,7 @@ import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, sig
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { forecastFrom } from "~/kaeso/overview/metrics";
 
 const PERIOD = "from=2026-10-01&to=2026-10-07";
 const USAGE = "orgs/:org/usage";
@@ -541,7 +542,8 @@ describe("organization analytics", () => {
     await renderApp(`/orgs/${ORG}/analytics?period=all`);
     await breakdown();
     await waitFor(() => expect(usageQueries()).toContainEqual(expect.objectContaining({ from: "2026-10-10", group_by: "project" })));
-    const month = `${new Date().toISOString().slice(0, 8)}01`;
+    // Besides the whole span, only the month's forecast reads its own days.
+    const month = forecastFrom(new Date().toISOString().slice(0, 10));
     expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === month)).toBe(true);
   });
 
