@@ -125,21 +125,18 @@ pub(crate) const TILE: &str = concat!(
     ";border-radius:12px;"
 );
 
-pub(crate) const LIST_HEAD: &str =
-    "margin:0;font-size:inherit;line-height:inherit;font-weight:inherit;color:inherit;";
+pub(crate) const LIST_HEAD: &str = concat!("margin:0;", text!(12 / 16, 500, tertiary));
 
-pub(crate) const LIST_ITEM: &str =
-    concat!(text!(15 / 24, 400, secondary), "padding:12px 20px;", "");
+pub(crate) const LIST_ITEM: &str = concat!(text!(15 / 24, 400, secondary), "padding:12px 20px;");
 
 pub(crate) const LIST_GROUP: &str =
-    concat!(text!(13 / 20, 600, text), "padding:16px 20px 4px 20px;", "");
+    concat!(text!(13 / 20, 600, text), "padding:16px 20px 4px 20px;");
 
-pub(crate) const LIST_MORE: &str = concat!(text!(13 / 20, 400, tertiary), "padding:12px 20px;", "");
+pub(crate) const LIST_MORE: &str = concat!(text!(13 / 20, 400, tertiary), "padding:12px 20px;");
 
 pub(crate) const DETAIL_LABEL: &str = concat!(
     text!(13 / 20, 400, tertiary),
     "padding:12px 16px 12px 0;vertical-align:top;",
-    "",
 );
 
 pub(crate) const DETAIL_VALUE: &str = concat!(
@@ -172,15 +169,13 @@ pub(crate) const TABLE_HEAD: &str = concat!(
 pub(crate) const TABLE_CELL: &str = concat!(
     text!(14 / 20, 400, text),
     "padding:12px 0 12px 20px;vertical-align:top;",
-    "",
 );
 
-pub(crate) const TABLE_BAR: &str = concat!("padding:0 0 0 16px;vertical-align:middle;", "",);
+pub(crate) const TABLE_BAR: &str = "padding:0 0 0 16px;vertical-align:middle;";
 
 pub(crate) const TABLE_GROUP: &str = concat!(
     text!(12 / 16, 500, tertiary),
     "padding:16px 20px 0 20px;vertical-align:bottom;",
-    "",
 );
 
 pub(crate) const TABLE_NUMBER: &str = concat!(

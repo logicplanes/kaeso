@@ -697,7 +697,7 @@ fn body(content: &Content) -> Markup {
                     @if content.action.is_some() { (PreEscaped(BUTTON_GAP)) }
                     (PreEscaped(vml(&l.url, l.label, false)))
                     (PreEscaped("<!--[if !mso]><!-->"))
-                    a.(class::TEXT).(class::RULE).k-second.k-next[content.action.is_some()] href=(l.url) target="_blank" style={ (style::SECOND) (if content.action.is_some() { "margin:8px 0 0 0;" } else { "" }) } { (l.label) }
+                    a.(class::TEXT).(class::RULE).(class::PANEL).k-second.k-next[content.action.is_some()] href=(l.url) target="_blank" style={ (style::SECOND) (if content.action.is_some() { "margin:8px 0 0 0;" } else { "" }) } { (l.label) }
                     (PreEscaped("<!--<![endif]-->"))
                 }
             } }
@@ -927,7 +927,7 @@ fn items(list: &List) -> Markup {
             table.(class::RULE) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" {
                 @if let Some(label) = list.label {
                     tr { td.(class::PANEL).(class::TERTIARY) bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "padding-left:20px;padding-right:20px;border-radius:11px 11px 0 0;" } {
-                        h2 style=(style::LIST_HEAD) { (label) }
+                        h2.(class::TERTIARY) style=(style::LIST_HEAD) { (label) }
                     } }
                 }
                 @for item in &list.items {
