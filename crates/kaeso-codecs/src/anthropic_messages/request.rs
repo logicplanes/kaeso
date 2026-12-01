@@ -775,20 +775,20 @@ fn cache_hints(r: &GenerateRequest) -> usize {
 // Anthropic refuses `cache_control` on empty text, which is dropped; the text before it ends the
 // same prefix.
 fn move_hints_off_empty_text(blocks: &mut [Block]) {
-    for i in 0..blocks.len() {
-        let hint = match &mut blocks[i] {
-            Block::Text(t) if t.text.is_empty() => t.cache.take(),
+    let mut before: Option<&mut kaeso_kpp::TextBlock> = None;
+    for b in blocks.iter_mut() {
+        match b {
+            Block::Text(t) if t.text.is_empty() => {
+                if let (Some(hint), Some(text)) = (t.cache.take(), before.take()) {
+                    text.cache.get_or_insert(hint);
+                }
+            }
+            Block::Text(t) => before = Some(t),
             Block::ToolResult(t) => {
                 move_hints_off_empty_text(&mut t.content);
-                None
+                before = None;
             }
-            _ => None,
-        };
-        if let (Some(hint), Some(Block::Text(before))) =
-            (hint, i.checked_sub(1).map(|j| &mut blocks[j]))
-            && !before.text.is_empty()
-        {
-            before.cache.get_or_insert(hint);
+            _ => before = None,
         }
     }
 }
