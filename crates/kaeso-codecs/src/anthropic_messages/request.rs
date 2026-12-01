@@ -772,21 +772,32 @@ fn cache_hints(r: &GenerateRequest) -> usize {
     tools + count(&r.system) + r.messages.iter().map(|m| count(&m.blocks)).sum::<usize>()
 }
 
-fn clear_hints_on_empty_text(blocks: &mut [Block]) {
-    for b in blocks {
-        match b {
-            Block::Text(t) if t.text.is_empty() => t.cache = None,
-            Block::ToolResult(t) => clear_hints_on_empty_text(&mut t.content),
-            _ => {}
+// Anthropic refuses `cache_control` on empty text, which is dropped; the text before it ends the
+// same prefix.
+fn move_hints_off_empty_text(blocks: &mut [Block]) {
+    for i in 0..blocks.len() {
+        let hint = match &mut blocks[i] {
+            Block::Text(t) if t.text.is_empty() => t.cache.take(),
+            Block::ToolResult(t) => {
+                move_hints_off_empty_text(&mut t.content);
+                None
+            }
+            _ => None,
+        };
+        if let (Some(hint), Some(Block::Text(before))) =
+            (hint, i.checked_sub(1).map(|j| &mut blocks[j]))
+            && !before.text.is_empty()
+        {
+            before.cache.get_or_insert(hint);
         }
     }
 }
 
 fn app_hints_for_anthropic(r: &GenerateRequest) -> GenerateRequest {
     let mut r = r.clone();
-    clear_hints_on_empty_text(&mut r.system);
+    move_hints_off_empty_text(&mut r.system);
     for m in &mut r.messages {
-        clear_hints_on_empty_text(&mut m.blocks);
+        move_hints_off_empty_text(&mut m.blocks);
     }
     let mut surplus = cache_hints(&r).saturating_sub(MAX_BREAKPOINTS);
     let long = cross::openai_cache_outlives_five_minutes(&r.extras);

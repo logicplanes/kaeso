@@ -111,7 +111,7 @@ Was `encode_request` für eine KPP-Anfrage schreibt, die nicht aus Anthropic Mes
 | KPP | Wire | Anmerkungen |
 |---|---|---|
 | `system` | `system` als Array von Textblöcken | Andere Blöcke im System-Prompt → `Unsupported`. |
-| `messages[].blocks` | `content` als Array | Leere Textblöcke entfallen, weil Anthropic sie ablehnt. Nachrichten, die nach dem Weglassen von Reasoning oder leerem Text leer sind, entfallen. |
+| `messages[].blocks` | `content` als Array | Leere Textblöcke entfallen, weil Anthropic sie ablehnt; ein Cache-Hinweis darauf wandert auf den Textblock davor. Nachrichten, die nach dem Weglassen von Reasoning oder leerem Text leer sind, entfallen. |
 | `Block::Reasoning`, das nicht von Anthropic oder von einem anderen Anthropic-Anbieter stammt | weggelassen | [Reasoning](reasoning.md). Das gilt auch für Reasoning eines anderen Dialekts, das eine App in einem Reasoning-Blob zurückgesendet hat: Es geht nur an seinen eigenen Anbieter. |
 | `thinking` ohne nicht leere Signatur | eigene Blöcke (aus Anthropic Messages gelesen): so geschrieben, wie sie ankamen, eine fehlende `signature` bleibt weg und `""` (form `empty_signature`) bleibt `""`; andere weggelassen | Eine Assistentenrunde, die nur einen solchen eigenen Block enthält, bleibt erhalten. Unsigniertes Anthropic-Reasoning, das nicht aus Anthropic Messages gelesen wurde (per Code gebaut, ohne Anthropic-Extras), wird weggelassen, weil Anthropic unsignierte Thinking-Blöcke ablehnt. `redacted_thinking` wird zurückgespielt. |
 | `Source::Url` mit einer base64-`data:`-URL (aus einem anderen Dialekt) | `source: {type: base64, media_type, data}` | Eine `data:`-URL, die nicht base64 ist → `Unsupported`; Medientypen werden wie bei base64 geprüft. |

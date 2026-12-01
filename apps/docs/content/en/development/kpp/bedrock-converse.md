@@ -25,7 +25,7 @@ Look up how a generation request reaches Amazon Bedrock's Converse API here: whi
 | --- | --- |
 | `system` text blocks | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`, consecutive messages of one role joined, since Converse wants the roles to alternate |
-| text, refusal | `{text}`. Empty text is left out, and a message left without content with it, because Converse refuses it in a message or the system prompt ("The text field in the ContentBlock object at messages.1.content.0 is blank"); inside a tool result, where Converse takes it, it stays. |
+| text, refusal | `{text}`. Empty text is left out, its cache point kept after the content before it, and a message left without content with it, because Converse refuses it in a message or the system prompt ("The text field in the ContentBlock object at messages.1.content.0 is blank"); inside a tool result, where Converse takes it, it stays. |
 | image, by its bytes or a `data:` URL | `{image: {format, source: {bytes}}}`, format `png`, `jpeg`, `gif` or `webp` |
 | document | `{document: {format, name, source}}`: bytes, or `text` for a text document; `name` from the title, or `Document N` |
 | tool call | `{toolUse: {toolUseId, name, input}}` |

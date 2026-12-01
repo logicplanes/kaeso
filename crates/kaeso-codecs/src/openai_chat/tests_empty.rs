@@ -294,18 +294,23 @@ fn gemini_signs_a_call_whose_turn_no_empty_message_ends() {
 }
 
 #[test]
-fn bedrock_keeps_the_cache_point_of_empty_text() {
-    let body = json!({"model": "m", "messages": [
-        {"role": "system", "content": [
-            {"type": "text", "text": "Answer in one word."},
-            {"type": "text", "text": "", "prompt_cache_breakpoint": {"mode": "explicit"}},
-        ]},
-        {"role": "user", "content": "Hi."},
-    ]});
-    let req = decoded(body.to_string().as_bytes());
-    let (out, _) = sent(B, &req).unwrap();
+fn an_empty_texts_cache_breakpoint_ends_the_prefix_for_bedrock_and_claude() {
+    let (original, req) = fixture("prompt-cache-breakpoint-empty-text");
+    let policy = original["messages"][0]["content"][0]["text"].clone();
+    let (body, _) = sent(B, &req).unwrap();
     assert_eq!(
-        out["system"],
-        json!([{"text": "Answer in one word."}, {"cachePoint": {"type": "default"}}])
+        body["system"],
+        json!([{"text": policy}, {"cachePoint": {"type": "default"}}])
+    );
+    let (body, _) = sent(A, &req).unwrap();
+    assert_eq!(
+        body["system"],
+        json!([{"type": "text", "text": policy, "cache_control": {"type": "ephemeral"}}])
+    );
+    assert!(
+        body["messages"][0]["content"][0]
+            .get("cache_control")
+            .is_none(),
+        "the app's breakpoint is kept, so Kaeso places none of its own: {body}"
     );
 }
