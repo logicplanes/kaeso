@@ -5,10 +5,10 @@ use futures::future::BoxFuture;
 
 use kaeso_core::cost;
 use kaeso_core::id::OrgId;
-use kaeso_core::limits::{self, Limit, Subject};
+use kaeso_core::limits::{self, Limit, Since, Subject};
 use kaeso_core::notifications::Kind;
 use kaeso_kpp::Usage;
-use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitPeriod};
+use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitMeasure, LimitPeriod};
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits::{self as store, MediaSums, UsageRow};
 use kaeso_store::pg::notifications;
@@ -17,7 +17,7 @@ use rust_decimal::Decimal;
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::model_api::hooks::{Outcome, Sink};
+use crate::model_api::hooks::{Caller, Outcome, Sink};
 use crate::platform::audit::Action;
 use crate::services::limits::{self as engine, Charge};
 use crate::services::notifications::system;
@@ -25,6 +25,7 @@ use crate::state::AppState;
 
 type BatchKey = (
     Date,
+    Option<OffsetDateTime>,
     Uuid,
     Option<Uuid>,
     Option<Uuid>,
@@ -66,6 +67,7 @@ pub struct Taken {
 fn key_of(row: &UsageRow) -> BatchKey {
     (
         row.day,
+        row.quarter,
         row.project_id,
         row.api_key_id,
         row.user_id,
@@ -138,15 +140,48 @@ impl Batch {
 
     /// What `l` counts of the usage not yet written: `project`'s, or for an organization's
     /// limit that of the projects it counts.
-    pub fn pending(
+    pub fn pending(&self, project: Uuid, l: &limits::Limit, since: Since) -> store::Used {
+        let mut used = store::Used::default();
+        self.each_pending(project, l, |r| {
+            let counts = match since {
+                Since::Ever => true,
+                Since::Days(day) => r.day >= day,
+                Since::At(at) => quarter_of(r) >= whole(at, 900),
+            };
+            if counts {
+                used.add(&used_of(r));
+            }
+        });
+        used
+    }
+
+    /// [`Batch::pending`] by UTC hour from `from` on, for a rolling window.
+    pub fn pending_by_hour(
         &self,
         project: Uuid,
         l: &limits::Limit,
-        since: Option<Date>,
-    ) -> (i64, Decimal, i64) {
+        from: OffsetDateTime,
+    ) -> Vec<(i64, store::Used)> {
+        let from = whole(from, 3600);
+        let mut hours: std::collections::BTreeMap<i64, store::Used> =
+            std::collections::BTreeMap::new();
+        self.each_pending(project, l, |r| {
+            let hour = whole(quarter_of(r), 3600);
+            if hour >= from {
+                hours
+                    .entry(hour.unix_timestamp())
+                    .or_default()
+                    .add(&used_of(r));
+            }
+        });
+        hours.into_iter().collect()
+    }
+
+    fn each_pending(&self, project: Uuid, l: &limits::Limit, mut each: impl FnMut(&UsageRow)) {
         let state = lock(&self.rows);
         let open: Vec<std::sync::MutexGuard<'_, Open>> = self.open.iter().map(lock).collect();
-        open.iter()
+        for r in open
+            .iter()
             .flat_map(|o| o.values())
             .chain(state.flushing.values().flatten())
             .filter(|r| match l.subject {
@@ -167,23 +202,41 @@ impl Batch {
                     provider: &r.provider,
                 })
             })
-            .filter(|r| since.is_none_or(|d| r.day >= d))
-            .fold((0_i64, Decimal::ZERO, 0_i64), |(t, c, n), r| {
-                (
-                    t.saturating_add(r.input_tokens)
-                        .saturating_add(r.output_tokens)
-                        .saturating_add(r.cache_read_tokens)
-                        .saturating_add(r.cache_write_tokens),
-                    c.saturating_add(r.cost),
-                    n.saturating_add(r.requests.saturating_sub(r.errors)),
-                )
-            })
+        {
+            each(r);
+        }
+    }
+}
+
+fn whole(at: OffsetDateTime, secs: i64) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp(at.unix_timestamp().div_euclid(secs) * secs).unwrap_or(at)
+}
+
+fn quarter_of(r: &UsageRow) -> OffsetDateTime {
+    r.quarter
+        .unwrap_or_else(|| r.day.with_time(time::Time::MIDNIGHT).assume_utc())
+}
+
+fn used_of(r: &UsageRow) -> store::Used {
+    store::Used {
+        tokens: r
+            .input_tokens
+            .saturating_add(r.output_tokens)
+            .saturating_add(r.cache_read_tokens)
+            .saturating_add(r.cache_write_tokens),
+        input: r.input_tokens,
+        output: r.output_tokens,
+        cache_read: r.cache_read_tokens,
+        cache_write: r.cache_write_tokens,
+        cost: r.cost,
+        succeeded: r.requests.saturating_sub(r.errors),
     }
 }
 
 type UniqueKey<'a> = (
     Uuid,
     Date,
+    Option<OffsetDateTime>,
     Option<Uuid>,
     Option<Uuid>,
     Option<Uuid>,
@@ -199,6 +252,7 @@ fn unique_key(r: &UsageRow) -> UniqueKey<'_> {
     (
         r.project_id,
         r.day,
+        r.quarter,
         r.api_key_id,
         r.user_id,
         r.service_account_id,
@@ -518,6 +572,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
             .unwrap_or(outcome.started_at)
             .to_offset(time::UtcOffset::UTC)
             .date(),
+        quarter: Some(whole(outcome.budget_at.unwrap_or(outcome.started_at), 900)),
         org_id: caller.org_id,
         project_id: caller.project_id,
         user_id: caller.user_id,
@@ -563,6 +618,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
             outcome.model_id.as_deref().unwrap_or_default(),
             outcome.provider_id(),
         );
+        let counted = engine::charge_started_job(state, &caller, target, &request_id, at).await;
         let held = engine::hold_job(state, &caller, target, &request_id, at).await;
         drop(finishing);
         if let Err(e) = held {
@@ -570,12 +626,18 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
                 .increment(1);
             tracing::warn!(error = %e, "cannot keep a started job's reservation under its budgets; it expires with its request's timeout");
         }
+        after_charge(state, caller, at, counted);
         return;
     }
     let charge = Charge {
         tokens: i(cost::total_tokens(&usage)),
+        input: i(usage.input_tokens),
+        output: i(usage.output_tokens),
+        cache_read: i(usage.cache_read_tokens),
+        cache_write: i(usage.cache_write_tokens),
         nano_usd: cost::nano_usd(charged_cost(outcome, &usage, c)),
         succeeded: !outcome.is_error(),
+        requests: i64::from(!outcome.is_error() && !completes_job(outcome)),
     };
     let target = limits::Target::new(
         entry,
@@ -584,6 +646,16 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     );
     let charged = engine::charge(state, &caller, target, &request_id, at, charge).await;
     drop(finishing);
+    after_charge(state, caller, at, charged);
+}
+
+// Notices of what a charge moved: limits it used up and alert thresholds it crossed.
+fn after_charge(
+    state: &AppState,
+    caller: Caller,
+    at: OffsetDateTime,
+    charged: Result<Vec<(Limit, i64, i64)>, engine::LimitsError>,
+) {
     match charged {
         Ok(moved) => {
             let book = crate::services::exchange_rates::book(state);
@@ -687,14 +759,8 @@ async fn alert(
     at: OffsetDateTime,
     used: i64,
 ) {
-    // A `total` budget has no period; its alerts are kept under a start PostgreSQL's `date` can
-    // hold, which `Date::MIN` (year -9999) isn't.
-    let period_start = limit
-        .period
-        .start(at)
-        .unwrap_or(OffsetDateTime::UNIX_EPOCH.date());
     for t in thresholds {
-        match store::mark_alert(&state.pg, limit.id, period_start, *t).await {
+        match mark_alert(state, limit, at, *t).await {
             Ok(true) => {}
             Ok(false) => continue,
             Err(e) => {
@@ -836,6 +902,32 @@ async fn names(
     Ok((organization, project_name(state, org, project).await?, name))
 }
 
+// Classic windows keep their date key so a rolling update never alerts twice (a total under 1970,
+// as PostgreSQL can't hold `Date::MIN`); a rolling window alerts at most once a UTC day.
+async fn mark_alert(
+    state: &AppState,
+    limit: &Limit,
+    at: OffsetDateTime,
+    threshold: u8,
+) -> Result<bool, StoreError> {
+    if limit.has_classic_window() {
+        let date = match limit.since(at) {
+            Since::Days(day) => day,
+            _ => OffsetDateTime::UNIX_EPOCH.date(),
+        };
+        return store::mark_alert(&state.pg, limit.id, date, threshold).await;
+    }
+    let start = match limit.rolling {
+        Some(_) => at
+            .to_offset(time::UtcOffset::UTC)
+            .date()
+            .with_time(time::Time::MIDNIGHT)
+            .assume_utc(),
+        None => limit.start(at).unwrap_or(OffsetDateTime::UNIX_EPOCH),
+    };
+    store::mark_window_alert(&state.pg, limit.id, start, threshold).await
+}
+
 fn budget_of(limit: &Limit) -> Budget {
     Budget {
         kind: match limit.kind {
@@ -844,15 +936,25 @@ fn budget_of(limit: &Limit) -> Budget {
             limits::Kind::TokenBudget => LimitKind::TokenBudget,
             limits::Kind::SpendBudget => LimitKind::SpendBudget,
             limits::Kind::ToolCallRate => LimitKind::ToolCallRate,
+            limits::Kind::RequestBudget => LimitKind::RequestBudget,
         },
         period: match limit.period {
             limits::Period::Minute => LimitPeriod::Minute,
+            limits::Period::Hour => LimitPeriod::Hour,
             limits::Period::Day => LimitPeriod::Day,
+            limits::Period::Week => LimitPeriod::Week,
             limits::Period::Month => LimitPeriod::Month,
             limits::Period::Total => LimitPeriod::Total,
         },
         amount: limit.amount.normalize().to_string(),
         currency: limit.currency().to_owned(),
+        rolling: limit.rolling,
+        measure: match limit.measure {
+            limits::Measure::All => LimitMeasure::All,
+            limits::Measure::Input => LimitMeasure::Input,
+            limits::Measure::Output => LimitMeasure::Output,
+            limits::Measure::Cached => LimitMeasure::Cached,
+        },
     }
 }
 
@@ -889,6 +991,7 @@ mod tests {
     fn row(project: u128, day: u8, model: &str) -> UsageRow {
         UsageRow {
             day: Date::from_calendar_date(2026, time::Month::October, day).unwrap(),
+            quarter: None,
             org_id: Uuid::nil(),
             project_id: Uuid::from_u128(project),
             user_id: None,
@@ -972,6 +1075,11 @@ mod tests {
             kind: limits::Kind::TokenBudget,
             scope: limits::Scope::default(),
             period: limits::Period::Total,
+            rolling: None,
+            resets: limits::Resets::default(),
+            measure: limits::Measure::All,
+            zone: None,
+            zone_changed: None,
             amount: Decimal::ONE,
             currency: None,
             hard: true,
@@ -984,7 +1092,11 @@ mod tests {
     fn rows_being_written_still_count_until_they_are_written() {
         let batch = Batch::default();
         let project = Uuid::from_u128(1);
-        let pending = || batch.pending(project, &every_request(project), None).0;
+        let pending = || {
+            batch
+                .pending(project, &every_request(project), Since::Ever)
+                .tokens
+        };
         batch.add(row(1, 1, "a"));
         let first = batch.take();
         assert_eq!(pending(), 2, "taken for a write that has not finished");
@@ -1046,8 +1158,9 @@ mod tests {
             t.join().unwrap();
         }
         let project = Uuid::from_u128(1);
+        let pending = batch.pending(project, &every_request(project), Since::Ever);
         assert_eq!(
-            batch.pending(project, &every_request(project), None),
+            (pending.tokens, pending.cost, pending.succeeded),
             (1600, Decimal::ZERO, 800)
         );
         let taken: Vec<(u128, String, i64)> = batch
@@ -1121,27 +1234,39 @@ mod tests {
             limits::Kind::TokenRate,
             limits::Kind::TokenBudget,
             limits::Kind::SpendBudget,
+            limits::Kind::RequestBudget,
         ] {
-            for period in [
-                limits::Period::Minute,
-                limits::Period::Day,
-                limits::Period::Month,
-                limits::Period::Total,
-            ] {
-                for amount in ["50", "12.50", "1500000"] {
-                    let limit = Limit {
-                        id: Uuid::nil(),
-                        subject: Subject::Project(Uuid::nil()),
-                        kind,
-                        scope: limits::Scope::default(),
-                        period,
-                        amount: amount.parse().unwrap(),
-                        currency: (kind == limits::Kind::SpendBudget).then(|| "EUR".to_owned()),
-                        hard: false,
-                        thresholds: vec![80],
-                        projects: Vec::new(),
+            for period in limits::Period::ALL {
+                for (rolling, measure) in [
+                    (None, limits::Measure::All),
+                    (Some(7), limits::Measure::All),
+                    (None, limits::Measure::Output),
+                ] {
+                    let measure = if kind.counts_tokens() {
+                        measure
+                    } else {
+                        limits::Measure::All
                     };
-                    assert_eq!(budget_of(&limit).english(), limit.describe());
+                    for amount in ["50", "12.50", "1500000"] {
+                        let limit = Limit {
+                            id: Uuid::nil(),
+                            subject: Subject::Project(Uuid::nil()),
+                            kind,
+                            scope: limits::Scope::default(),
+                            period,
+                            rolling,
+                            resets: limits::Resets::default(),
+                            measure,
+                            zone: None,
+                            zone_changed: None,
+                            amount: amount.parse().unwrap(),
+                            currency: (kind == limits::Kind::SpendBudget).then(|| "EUR".to_owned()),
+                            hard: false,
+                            thresholds: vec![80],
+                            projects: Vec::new(),
+                        };
+                        assert_eq!(budget_of(&limit).english(), limit.describe());
+                    }
                 }
             }
         }

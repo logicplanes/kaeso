@@ -47,8 +47,7 @@ export function scopeEntries(scope: LimitScope, models: readonly ScopeModel[], p
 const SHOWN_IN_A_SENTENCE = 4;
 
 /** One sentence for what a scope counts, such as "Counts requests to Anthropic and deepseek-flash at DeepSeek." */
-export function scopeSentence(scope: LimitScope, models: readonly ScopeModel[], providerName: (id: string) => string): string {
-  if (everyRequest(scope)) return t("kaeso.limitScope.every", "Counts every request.");
+export function scopeList(scope: LimitScope, models: readonly ScopeModel[], providerName: (id: string) => string): string {
   const entries = scopeEntries(scope, models, providerName);
   const providersInvolved = new Set(entries.map((e) => e.provider).filter(Boolean));
   const named = entries.map((e) =>
@@ -63,8 +62,12 @@ export function scopeSentence(scope: LimitScope, models: readonly ScopeModel[], 
           t("kaeso.limitScope.more", "{count, plural, one {# more} other {# more}}", { count: named.length - SHOWN_IN_A_SENTENCE + 1 }),
         ]
       : named;
-  const list = new Intl.ListFormat(locale(), { type: "conjunction" }).format(shown);
-  return t("kaeso.limitScope.counts", "Counts requests to {list}.", { list });
+  return new Intl.ListFormat(locale(), { type: "conjunction" }).format(shown);
+}
+
+export function scopeSentence(scope: LimitScope, models: readonly ScopeModel[], providerName: (id: string) => string): string {
+  if (everyRequest(scope)) return t("kaeso.limitScope.every", "Counts every request.");
+  return t("kaeso.limitScope.counts", "Counts requests to {list}.", { list: scopeList(scope, models, providerName) });
 }
 
 /**

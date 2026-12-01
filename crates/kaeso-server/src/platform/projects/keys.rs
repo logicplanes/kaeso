@@ -721,6 +721,11 @@ async fn replacement(
                 }),
                 providers: (!l.providers.is_empty()).then_some(l.providers),
                 period: l.period,
+                rolling: l.rolling.and_then(|n| u16::try_from(n).ok()),
+                reset_hour: u8::try_from(l.reset_hour).ok(),
+                week_starts_on: Some(l.week_starts_on),
+                reset_day: u8::try_from(l.reset_day).ok(),
+                measure: Some(l.measure),
                 amount: Some(l.amount),
                 hard: Some(l.hard),
                 alert_thresholds: Some(

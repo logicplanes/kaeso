@@ -76,8 +76,8 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 
 | 类型 | `data` |
 | --- | --- |
-| `budget.alert` | `limit_id`、`kind`（`token_budget` 或 `spend_budget`）、`period`、`amount`、`used`、`percent`（越过的阈值）、`applies_to`（组织限额为 `{"type": "org"}`，或 `{"type": "project"}`，或带 `name` 的 `member` 或 `key`）、`resets_at`（总额限额为 `null`） |
-| `limit.reached` | `limit_id`、`kind`、`period`、`amount`、`applies_to`、`resets_at` |
+| `budget.alert` | `limit_id`、`kind`（`token_budget`、`spend_budget` 或 `request_budget`）、`period`、`rolling`（滚动窗口的小时数或天数，仅在有滚动窗口时出现）、`measure`（`input`、`output` 或 `cached`，仅在 Token 预算只统计这些时出现）、`amount`、`used`、`percent`（越过的阈值）、`applies_to`（组织限额为 `{"type": "org"}`，或 `{"type": "project"}`，或带 `name` 的 `member` 或 `key`）、`resets_at`（总额限额和滚动窗口为 `null`） |
+| `limit.reached` | `limit_id`、`kind`、`period`、同上的 `rolling` 和 `measure`、`amount`、`applies_to`、`resets_at` |
 | `key.expiring` | `key_id`、`key`（密钥名称）、`owner`（用户 ID，服务账户的密钥为 `null`）、`expires_at`、`days` |
 | `project.content_logging_changed` | `on`、`by`（更改者） |
 | `mcp_server.signed_out` | `server_id`、`server`（服务器名称） |

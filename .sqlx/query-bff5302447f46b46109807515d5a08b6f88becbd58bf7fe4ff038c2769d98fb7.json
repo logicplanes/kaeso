@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH kept AS (SELECT since FROM usage_quarter_hours_since), rows AS ( SELECT quarter, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost, requests - errors AS succeeded, org_id, project_id, source_id, user_id, service_account_id, api_key_id, catalogue_model_id, provider, model_id FROM usage_quarter_hours, kept WHERE quarter >= greatest($12, kept.since) UNION ALL SELECT day::timestamp AT TIME ZONE 'UTC', input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost, requests - errors, org_id, project_id, source_id, user_id, service_account_id, api_key_id, catalogue_model_id, provider, model_id FROM usage_daily, kept WHERE $12 < kept.since AND day::timestamp AT TIME ZONE 'UTC' >= $12 AND day < (kept.since AT TIME ZONE 'UTC')::date) SELECT quarter AS \"quarter!\", sum(input_tokens)::bigint AS \"input!\", sum(output_tokens)::bigint AS \"output!\", sum(cache_read_tokens)::bigint AS \"cache_read!\", sum(cache_write_tokens)::bigint AS \"cache_write!\", sum(cost) AS \"cost!\", sum(succeeded)::bigint AS \"succeeded!\" FROM rows WHERE ($1::uuid IS NULL OR org_id = $1) AND (cardinality($2::uuid[]) = 0 OR project_id = ANY($2)) AND (NOT $3 OR source_id IS NOT NULL) AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) AND ($7::uuid IS NULL OR api_key_id = $7) AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) OR provider || '/' || model_id = ANY($11::text[])) GROUP BY quarter ORDER BY quarter",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "quarter!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "input!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "output!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "cache_read!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "cache_write!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "cost!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "succeeded!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Bool",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bff5302447f46b46109807515d5a08b6f88becbd58bf7fe4ff038c2769d98fb7"
+}

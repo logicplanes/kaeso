@@ -2730,6 +2730,7 @@ dependencies = [
  "ed25519-dalek 3.0.0",
  "idna",
  "insta",
+ "jiff 1.0.3",
  "kaeso-codecs",
  "kaeso-kpp",
  "proptest",

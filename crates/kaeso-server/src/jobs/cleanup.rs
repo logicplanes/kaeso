@@ -30,6 +30,11 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     .await?;
     let deliveries =
         kaeso_store::pg::webhooks::prune(&state.pg, now - crate::services::webhooks::KEEP).await?;
+    let quarters = kaeso_store::pg::limits::prune_quarters(
+        &mut conn,
+        now - kaeso_store::pg::limits::QUARTERS_KEPT,
+    )
+    .await?;
     let any = sessions
         + tokens
         + invites
@@ -39,12 +44,13 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         + swept.clients
         + swept.activity
         + deliveries
+        + quarters
         > 0;
     Ok(Ran::of(
         format!(
             "deleted {sessions} sessions, {tokens} tokens, {invites} invites; revoked {agents} agents; \
              deleted {} agent requests, {} agent tokens, {} agent clients, {} agent tool calls, \
-             {deliveries} webhook deliveries",
+             {deliveries} webhook deliveries, {quarters} quarter hours of usage and window alerts",
             swept.requests, swept.tokens, swept.clients, swept.activity
         ),
         any,

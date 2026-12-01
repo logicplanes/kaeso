@@ -22,7 +22,8 @@ use crate::platform::pagination::List;
 use crate::platform::params::{Path, Query};
 use crate::platform::precondition::{IfMatch, etag};
 use crate::platform::projects::limits::{
-    amount_text, figure, known_providers, parse_id, short, taken, twin, who,
+    LimitPreview, amount_text, figure, instance_zone, kind_of, known_providers, parse_id,
+    period_of, preview_of, short, taken, twin, who, window_of,
 };
 use crate::services::exchange_rates::{self as rates, Money};
 use crate::services::limits as engine;
@@ -36,7 +37,8 @@ use crate::state::AppState;
 pub struct OrgLimitView {
     #[doc = "Id."]
     pub id: LimitId,
-    #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."]
+    #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
+        `request_budget`."]
     pub kind: &'static str,
     #[doc = "The providers' models whose requests it counts, as `provider/model`: the model a\n\
         catalogue entry calls, whatever each project names it."]
@@ -49,8 +51,26 @@ pub struct OrgLimitView {
     pub providers: Vec<String>,
     #[doc = "The projects it counts; `[]` counts every project, also those added later."]
     pub projects: Vec<ProjectId>,
-    #[doc = "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."]
+    #[doc = "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."]
     pub period: &'static str,
+    #[doc = "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\n\
+        calendar window; `null` for a calendar window."]
+    pub rolling: Option<u16>,
+    #[doc = "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\n\
+        time zone."]
+    pub reset_hour: u8,
+    #[doc = "The day a weekly window starts on, `monday` to `sunday`."]
+    #[schema(example = "monday")]
+    pub week_starts_on: &'static str,
+    #[doc = "The day of the month (1–28) a monthly window starts on."]
+    pub reset_day: u8,
+    #[doc = "Which tokens a token limit counts: `all`, `input`, `output` or `cached` (read from\n\
+        and written to the provider's cache); `all` for other kinds."]
+    pub measure: &'static str,
+    #[doc = "When the current window began, a rolling window's first hour included; `null` for\n\
+        rates and `total`."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub window_start: Option<OffsetDateTime>,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in `currency`\n\
         (a decimal string)."]
     #[schema(value_type = String, example = "200")]
@@ -71,7 +91,7 @@ pub struct OrgLimitView {
         usage Kaeso wrote; Kaeso counts these requests but can't refuse them. `null` for rates."]
     #[schema(value_type = Option<String>)]
     pub observed: Option<String>,
-    #[doc = "When the current period ends; `null` for `total`."]
+    #[doc = "When the current window ends; `null` for rates, `total` and rolling windows."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub resets_at: Option<OffsetDateTime>,
     #[doc = "A description, e.g. \"monthly spend budget of 200 EUR\"."]
@@ -102,12 +122,9 @@ pub(crate) async fn view(
     let observed = if l.kind.is_rate() {
         None
     } else {
-        match store::used_of_org(&state.pg, org, &l, l.period.start(now), true).await {
+        match store::used_of_org(&state.pg, org, &l, l.since(now), true).await {
             Ok(part) => {
-                let part = match l.kind {
-                    Kind::SpendBudget => kaeso_core::cost::nano_usd(part.cost),
-                    _ => part.tokens,
-                };
+                let part = engine::units_used(&l, &part);
                 Some(units.map_or(part, |u| part.min(u)))
             }
             Err(e) => {
@@ -128,6 +145,12 @@ pub(crate) async fn view(
             .map(ProjectId::from_uuid)
             .collect(),
         period: l.period.as_str(),
+        rolling: l.rolling,
+        reset_hour: l.resets.hour,
+        week_starts_on: l.resets.weekday.as_str(),
+        reset_day: l.resets.day,
+        measure: l.measure.as_str(),
+        window_start: l.start(now),
         amount: amount_text(&l),
         currency: l.currency.clone(),
         hard: l.hard,
@@ -137,7 +160,7 @@ pub(crate) async fn view(
         resets_at: if l.period == Period::Minute {
             None
         } else {
-            l.period.resets_at(now)
+            l.resets_at(now)
         },
         description: l.describe(),
         created_at: row.created_at,
@@ -151,7 +174,8 @@ pub(crate) async fn view(
 #[schema(description = "An organization's limit to set.")]
 pub struct OrgLimitCreate {
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
-        through the projects' MCP portals, for every tool), `token_budget` or `spend_budget`."]
+        through the projects' MCP portals, for every tool), `token_budget`, `spend_budget` or\n\
+        `request_budget` (requests over a window)."]
     #[schema(example = "spend_budget")]
     pub kind: String,
     #[doc = "Providers' models whose requests it counts, as `provider/model`, such as\n\
@@ -164,9 +188,22 @@ pub struct OrgLimitCreate {
     #[doc = "The projects it counts; leave out or `[]` for every project, also those added\n\
         later."]
     pub projects: Option<Vec<ProjectId>>,
-    #[doc = "`minute` for rates; `day`, `month` or `total` for budgets."]
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
     #[schema(example = "month")]
     pub period: String,
+    #[doc = "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n\
+        90) instead of the calendar window."]
+    pub rolling: Option<u16>,
+    #[doc = "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\n\
+        time zone; default 0."]
+    pub reset_hour: Option<u8>,
+    #[doc = "The day a weekly window starts on, `monday` (default) to `sunday`."]
+    #[schema(example = "monday")]
+    pub week_starts_on: Option<String>,
+    #[doc = "The day of the month (1–28) a monthly window starts on; default 1."]
+    pub reset_day: Option<u8>,
+    #[doc = "For token limits, which tokens count: `all` (default), `input`, `output` or `cached`."]
+    pub measure: Option<String>,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in the\n\
         organization's `currency`; at most 10^12, and a spend budget worth at most\n\
         1,000,000,000 USD."]
@@ -286,14 +323,15 @@ async fn limit_from(
     org: &kaeso_store::pg::orgs::Org,
     req: &OrgLimitCreate,
 ) -> ApiResult<Limit> {
-    let kind = Kind::parse(&req.kind).ok_or_else(|| {
-        ApiError::invalid(
-            "kind",
-            "Use `request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`.",
-        )
-    })?;
-    let period = Period::parse(&req.period)
-        .ok_or_else(|| ApiError::invalid("period", "Use `minute`, `day`, `month` or `total`."))?;
+    let kind = kind_of(&req.kind)?;
+    let period = period_of(&req.period)?;
+    let (rolling, resets, measure) = window_of(
+        req.rolling,
+        req.reset_hour,
+        req.week_starts_on.as_deref(),
+        req.reset_day,
+        req.measure.as_deref(),
+    )?;
     let amount = req
         .amount
         .ok_or_else(|| ApiError::invalid("amount", "An amount is required."))?;
@@ -310,6 +348,11 @@ async fn limit_from(
         kind,
         scope,
         period,
+        rolling,
+        resets,
+        measure,
+        zone: None,
+        zone_changed: None,
         amount,
         currency: (kind == Kind::SpendBudget).then(|| org.currency.clone()),
         hard: kind.is_rate() || req.hard.unwrap_or(true),
@@ -633,6 +676,31 @@ pub struct OrgLimitModel {
     pub name: Option<String>,
     #[doc = "Whether its provider retires it."]
     pub deprecated: bool,
+}
+
+#[utoipa::path(
+    post,
+    path = "/orgs/{org}/limits/preview",
+    summary = "What an organization's limit would have used so far in its window, without\n\
+    setting it.",
+    tag = "orgs",
+    params(("org" = OrgId, Path)),
+    request_body = OrgLimitCreate,
+    responses((status = 200, body = LimitPreview))
+)]
+pub async fn preview(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_org): Path<String>,
+    Body(req): Body<OrgLimitCreate>,
+) -> ApiResult<Json<LimitPreview>> {
+    let org = &ctx.org()?.org;
+    let mut l = limit_from(&state, org, &req).await?;
+    l.zone = org
+        .limits_time_zone
+        .clone()
+        .or(Some(instance_zone(&state).await?));
+    Ok(Json(preview_of(&state, None, &l, ctx.now).await?))
 }
 
 // The limit's model list mustn't show a model from a catalogue the caller couldn't open, so each

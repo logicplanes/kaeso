@@ -1963,7 +1963,7 @@ impl Fact<'_> {
                 zh(&[
                     &scope.short(Locale::ZhCn, project),
                     "已达到",
-                    budget.label_zh(),
+                    &budget.label_zh(),
                 ]),
                 zh(&[
                     &scope.name(Locale::ZhCn, project),

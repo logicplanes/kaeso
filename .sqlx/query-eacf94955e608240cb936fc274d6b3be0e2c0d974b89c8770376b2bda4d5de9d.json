@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, state, deletion_due_at, content_logging, keep_media, metadata_retention_days, content_retention_days, require_2fa, require_sso, max_key_lifetime_days, sso_default_preset, sso_default_role_id, created_at, avatar, currency FROM organizations WHERE id = $1",
+  "query": "SELECT id, name, state, deletion_due_at, content_logging, keep_media, metadata_retention_days, content_retention_days, require_2fa, require_sso, max_key_lifetime_days, sso_default_preset, sso_default_role_id, created_at, avatar, currency, limits_time_zone FROM organizations WHERE id = $1 FOR NO KEY UPDATE",
   "describe": {
     "columns": [
       {
@@ -178,6 +178,17 @@
             "name": "currency"
           }
         }
+      },
+      {
+        "ordinal": 16,
+        "name": "limits_time_zone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "limits_time_zone"
+          }
+        }
       }
     ],
     "parameters": {
@@ -201,8 +212,9 @@
       true,
       false,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "c51cb47bbcb0f6eded171dae04bc48e02293138ae6fd19f9d594695ffdb9741f"
+  "hash": "eacf94955e608240cb936fc274d6b3be0e2c0d974b89c8770376b2bda4d5de9d"
 }

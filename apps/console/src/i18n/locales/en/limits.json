@@ -1,6 +1,7 @@
 {
   "limits.add": "Add limit",
   "limits.added": "Added the {limit}",
+  "limits.addedMany": "Added {count} limits",
   "limits.allProviders": "All providers",
   "limits.appliesTo": "Applies to",
   "limits.chooseKey": "Choose a key",

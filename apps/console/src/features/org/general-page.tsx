@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Avatar,
@@ -28,6 +28,8 @@ import { toast } from "~/shell/toast";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
 import { CurrencySelect } from "./currency-select";
 import { currencyName } from "~/format/prices";
+import { offsetOf, timeZoneNames } from "~/format/time-zones";
+import { useInstanceZone } from "~/api/instance-zone";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -56,6 +58,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
               <PictureRow org={org} name={o.name} src={o.avatar_url} canUpdate={rights.has("org.update")} />
               <NameRow key={o.name} org={org} name={o.name} canUpdate={rights.has("org.update")} />
               <CurrencyRow org={org} currency={o.currency} canUpdate={rights.has("org.update")} />
+              <LimitsZoneRow org={org} zone={o.limits_time_zone ?? null} canUpdate={rights.has("org.update")} />
               <SettingsRow
                 title={t("org.general.id", "Organization id")}
                 description={t("org.general.idHint", "For the Platform API and support.")}
@@ -168,6 +171,58 @@ function CurrencyRow({ org, currency, canUpdate }: { org: string; currency: stri
           <CurrencySelect value={currency} disabled={save.isPending} onChange={(code) => code !== currency && save.mutate(code)} />
         ) : (
           <Text tone="secondary">{t("org.general.currencyValue", "{code} · {name}", { code: currency, name: currencyName(currency) })}</Text>
+        )
+      }
+    />
+  );
+}
+
+// The Combobox's value for "the instance's time zone"; no IANA name is a single word in lowercase.
+const INSTANCE_ZONE = "instance";
+
+function LimitsZoneRow({ org, zone, canUpdate }: { org: string; zone: string | null; canUpdate: boolean }) {
+  const instance = useInstanceZone();
+  const followInstance = instance
+    ? t("org.general.limitsZoneInstanceNamed", "{zone} (instance)", { zone: instance })
+    : t("org.general.limitsZoneInstance", "The instance's time zone");
+  const options = useMemo(() => {
+    const now = new Date();
+    return [
+      { value: INSTANCE_ZONE, label: followInstance },
+      ...timeZoneNames(zone ?? "UTC").map((name) => ({ value: name, label: name, meta: offsetOf(name, now) })),
+    ];
+  }, [zone, followInstance]);
+  const save = useApiMutation({
+    mutationFn: async (next: string | null) =>
+      data(await api.PATCH("/platform/v1/orgs/{org}", { params: { path: { org } }, body: { limits_time_zone: next } })),
+    // Every limit's window moves with it, so the organization's limits read again too.
+    invalidates: [["orgs", org]],
+    onSuccess: (o) =>
+      toast.success(
+        o.limits_time_zone
+          ? t("org.general.limitsZoneSaved", "Limits now start over in {zone}", { zone: o.limits_time_zone })
+          : t("org.general.limitsZoneFollows", "Limits now start over in the instance's time zone"),
+      ),
+  });
+  return (
+    <SettingsRow
+      title={t("org.general.limitsZone", "Time zone for limits")}
+      description={t("org.general.limitsZoneHint", "Daily, weekly and monthly limits start over in it.")}
+      control={
+        canUpdate ? (
+          <div className="w-240">
+            <Combobox
+              aria-label={t("org.general.limitsZone", "Time zone for limits")}
+              size="sm"
+              value={zone ?? INSTANCE_ZONE}
+              options={options}
+              disabled={save.isPending}
+              emptyText={t("instance.noTimeZone", "No time zone matches")}
+              onValueChange={(v: string | null) => v && v !== (zone ?? INSTANCE_ZONE) && save.mutate(v === INSTANCE_ZONE ? null : v)}
+            />
+          </div>
+        ) : (
+          <Text tone="secondary">{zone ?? followInstance}</Text>
         )
       }
     />

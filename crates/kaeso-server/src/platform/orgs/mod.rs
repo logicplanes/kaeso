@@ -188,6 +188,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Org(R::OrgLimitsView), routes!(limits::models)))
         .routes(s.route(Access::Org(R::OrgLimitsView), routes!(limits::get)))
         .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::create)))
+        .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::preview)))
         .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::update)))
         .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::delete)))
         .routes(s.route(Access::Org(R::GuardrailsView), routes!(guardrails::list)))

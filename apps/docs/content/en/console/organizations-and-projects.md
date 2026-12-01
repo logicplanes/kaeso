@@ -34,7 +34,7 @@ In an organization, open **Organization settings** in the menu at the top of the
 
 | Page | What it holds |
 | --- | --- |
-| General | Picture, name, currency and organization id, **Transfer ownership**, and deleting the organization. **Currency** is what the organization shows spend, prices and budgets in ([currencies](../concepts/currencies.md)) |
+| General | Picture, name, currency, time zone for limits and organization id, **Transfer ownership**, and deleting the organization. **Currency** is what the organization shows spend, prices and budgets in ([currencies](../concepts/currencies.md)). **Time zone for limits** is where daily, weekly and monthly limits start over, the instance's by default ([limits and budgets](limits-and-budgets.md#windows)) |
 | Members | Members, invitations and roles ([members and roles](members-and-roles.md)) |
 | Security | Single sign-on, provisioning, the sign-in requirements, the maximum key lifetime and members' agents |
 | Guardrails | Services and built-in rules that check requests and replies ([guardrails](guardrails.md)) |

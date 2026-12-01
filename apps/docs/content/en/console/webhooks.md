@@ -76,8 +76,8 @@ A JSON delivery is a `POST` with `content-type: application/json` and a body lik
 
 | Type | `data` |
 | --- | --- |
-| `budget.alert` | `limit_id`, `kind` (`token_budget` or `spend_budget`), `period`, `amount`, `used`, `percent` (the threshold crossed), `applies_to` (`{"type": "org"}` for an organization's limit, `{"type": "project"}`, or `member` or `key` with its `name`), `resets_at` (`null` for a total) |
-| `limit.reached` | `limit_id`, `kind`, `period`, `amount`, `applies_to`, `resets_at` |
+| `budget.alert` | `limit_id`, `kind` (`token_budget`, `spend_budget` or `request_budget`), `period`, `rolling` (a rolling window's hours or days, only when it has one), `measure` (`input`, `output` or `cached`, only for a token budget that counts only those), `amount`, `used`, `percent` (the threshold crossed), `applies_to` (`{"type": "org"}` for an organization's limit, `{"type": "project"}`, or `member` or `key` with its `name`), `resets_at` (`null` for a total and a rolling window) |
+| `limit.reached` | `limit_id`, `kind`, `period`, `rolling` and `measure` as above, `amount`, `applies_to`, `resets_at` |
 | `key.expiring` | `key_id`, `key` (its name), `owner` (a user id, `null` for a service account's key), `expires_at`, `days` |
 | `project.content_logging_changed` | `on`, `by` (who changed it) |
 | `mcp_server.signed_out` | `server_id`, `server` (its name) |

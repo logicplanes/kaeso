@@ -11,7 +11,7 @@ import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { catalogueQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
-import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
+import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
 import { limitAmount, limitUse } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
@@ -138,7 +138,7 @@ export function useLimitText(org: string, project: string, limit: LimitView) {
   return limitText(limit, models, providerName);
 }
 
-type LimitOfAnyLevel = Pick<LimitView, "kind" | "period" | "amount" | "used" | "observed" | "currency" | "resets_at" | "models" | "providers">;
+type LimitOfAnyLevel = Pick<LimitView, "kind" | "period" | "rolling" | "amount" | "used" | "observed" | "currency" | "resets_at" | "models" | "providers">;
 
 /** How a limit reads: its use, what it counts and when it resets. */
 const KIND_ICON = { spend: icons.budget, requests: icons.requestLog, tokens: icons.stack } as const;
@@ -165,9 +165,11 @@ export function limitText(limit: LimitOfAnyLevel, models: readonly ScopeModel[],
     resets:
       limit.period === "minute"
         ? t("kaeso.limits.overLastMinute", "Over the last minute")
-        : limit.resets_at
-          ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
-          : t("kaeso.limits.neverResets", "Never resets"),
+        : limit.rolling
+          ? t("kaeso.limits.rollingFrees", "Frees up hour by hour")
+          : limit.resets_at
+            ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
+            : t("kaeso.limits.neverResets", "Never resets"),
   };
 }
 
@@ -180,8 +182,8 @@ function LimitRow({ org, project, limit, canEdit }: { org: string; project: stri
       <div className="min-w-0 flex-1">
         <LimitMeter
           kind={text.kind}
-          scope={limitKindLabel(limit.kind)}
-          window={`${periodLabel(limit.period)} · ${text.scope}`}
+          scope={limitKindLabel(limit.kind, limit.measure)}
+          window={`${windowLabel(limit)} · ${text.scope}`}
           used={Number(limit.used ?? 0)}
           limit={Number(limit.amount)}
           valueLabel={<LimitFigure figure={text.value} />}

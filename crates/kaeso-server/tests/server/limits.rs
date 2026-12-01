@@ -1419,6 +1419,7 @@ async fn a_rebuilt_budget_reserves_at_least_the_period_average() {
         &env.app.state.pg,
         &[kaeso_store::pg::limits::UsageRow {
             day: env.app.clock.now().date(),
+            quarter: None,
             org_id: id(&env.owner.org_id),
             project_id: id(&env.project),
             user_id: Some(id(&env.owner.user_id)),
@@ -1466,6 +1467,7 @@ async fn a_new_period_reserves_at_least_the_recent_average() {
         &env.app.state.pg,
         &[kaeso_store::pg::limits::UsageRow {
             day: yesterday,
+            quarter: None,
             org_id: id(&env.owner.org_id),
             project_id: id(&env.project),
             user_id: Some(id(&env.owner.user_id)),
@@ -1738,9 +1740,11 @@ async fn a_request_without_an_output_bound_runs_alone_under_a_fresh_budget() {
             at: env.app.clock.now(),
             timeout: Duration::from_secs(600),
             worst: kaeso_core::limits::WorstCase {
+                output: 0,
                 tokens: 10,
                 nano_usd: 1_000,
                 bounded,
+                requests: 1,
             },
             spend_bounded: bounded,
             unpriced: None,
@@ -1774,7 +1778,7 @@ async fn a_request_without_an_output_bound_runs_alone_under_a_fresh_budget() {
     }
 }
 
-async fn admit_alone(
+pub(crate) async fn admit_alone(
     env: &Env,
     key: &str,
     at: time::OffsetDateTime,
@@ -1805,7 +1809,7 @@ async fn admit_alone(
         .map(|_| ())
 }
 
-fn caller(
+pub(crate) fn caller(
     org: uuid::Uuid,
     project: uuid::Uuid,
     key: uuid::Uuid,
@@ -1826,9 +1830,11 @@ async fn a_bounded_request_that_could_cross_a_hard_limit_is_refused_even_alone()
     let env = common::v1::env(None, None).await;
     let at = env.app.clock.now();
     let over = WorstCase {
+        output: 0,
         tokens: 150,
         nano_usd: 2_000_000_000,
         bounded: true,
+        requests: 1,
     };
     for (name, kind, period, amount, message) in [
         (
@@ -1863,6 +1869,7 @@ async fn a_bounded_request_that_could_cross_a_hard_limit_is_refused_even_alone()
                 &id,
                 at,
                 WorstCase {
+                    output: 0,
                     bounded: false,
                     ..over
                 },
@@ -1883,9 +1890,11 @@ async fn a_bounded_request_waits_until_the_token_rate_has_room_for_it() {
     let (_, id) = key_of(&env, "rated", json!({})).await;
     limit(&env, json!({ "level": "key", "key": id, "kind": "token_rate", "period": "minute", "amount": 100 })).await;
     let worst = WorstCase {
+        output: 0,
         tokens: 60,
         nano_usd: 0,
         bounded: true,
+        requests: 1,
     };
     let at = env.app.clock.now();
     let first = RequestId::new();
@@ -1901,8 +1910,13 @@ async fn a_bounded_request_waits_until_the_token_rate_has_room_for_it() {
         at,
         kaeso_server::services::limits::Charge {
             tokens: 60,
+            input: 20,
+            output: 40,
+            cache_read: 0,
+            cache_write: 0,
             nano_usd: 0,
             succeeded: true,
+            requests: 1,
         },
     )
     .await
@@ -1949,9 +1963,11 @@ async fn requests_count_as_in_flight_for_as_long_as_their_model_may_take() {
             at,
             timeout: Duration::from_secs(timeout),
             worst: kaeso_core::limits::WorstCase {
+                output: 0,
                 tokens: 0,
                 nano_usd: 600_000_000,
                 bounded: true,
+                requests: 1,
             },
             spend_bounded: true,
             unpriced: None,
@@ -2013,9 +2029,11 @@ async fn open_reservations_are_totalled_as_they_come_go_and_expire() {
             at,
             timeout: Duration::from_secs(600),
             worst: kaeso_core::limits::WorstCase {
+                output: 0,
                 tokens: 0,
                 nano_usd: 100_000_000,
                 bounded: true,
+                requests: 1,
             },
             spend_bounded: true,
             unpriced: None,
@@ -2796,7 +2814,18 @@ async fn replies_say_what_is_left_of_hard_budgets_and_a_refusal_says_nothing_is(
     let env = common::v1::env(None, None).await;
     use kaeso_core::clock::Clock;
     let now = env.app.clock.now();
-    let month = (kaeso_core::limits::Period::Month.resets_at(now).unwrap() - now).whole_seconds();
+    let next_month = {
+        let d = now.date();
+        let (y, m) = match d.month() {
+            time::Month::December => (d.year() + 1, time::Month::January),
+            m => (d.year(), m.next()),
+        };
+        time::Date::from_calendar_date(y, m, 1)
+            .unwrap()
+            .midnight()
+            .assume_utc()
+    };
+    let month = (next_month - now).whole_seconds();
     let tokens = limit(
         &env,
         json!({ "level": "project", "kind": "token_budget", "period": "total", "amount": 1000 }),

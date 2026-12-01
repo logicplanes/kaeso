@@ -769,5 +769,12 @@
   "org.limits.removeHint": "其项目中的请求将不再计入此限额。各项目自己的限额保持不变。",
   "org.limits.removeButton": "移除限额",
   "org.limits.addProject": "添加项目",
-  "org.limits.alertAtHint": "额度的百分比；每次达到时，组织的所有者和管理员都会收到邮件。"
+  "org.limits.alertAtHint": "额度的百分比；每次达到时，组织的所有者和管理员都会收到邮件。",
+  "org.limits.addedMany": "已添加 {count} 个限额",
+  "org.general.limitsZoneInstanceNamed": "{zone}（实例）",
+  "org.general.limitsZoneInstance": "实例时区",
+  "org.general.limitsZoneSaved": "限额现在按 {zone} 重新计算",
+  "org.general.limitsZoneFollows": "限额现在按实例时区重新计算",
+  "org.general.limitsZone": "限额时区",
+  "org.general.limitsZoneHint": "每日、每周和每月限额按此时区重新开始计算。"
 }

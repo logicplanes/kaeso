@@ -47,5 +47,6 @@
   "limits.hardHint": "Lehnt Anfragen ab, sobald es aufgebraucht ist.",
   "limits.softHint": "Nur Benachrichtigungen; Anfragen laufen darüber hinaus weiter.",
   "limits.orgGroup": "Organisation",
-  "limits.orgManage": "{limit} in den Einstellungen der Organisation ändern"
+  "limits.orgManage": "{limit} in den Einstellungen der Organisation ändern",
+  "limits.addedMany": "{count} Limits hinzugefügt"
 }

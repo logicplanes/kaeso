@@ -1,10 +1,14 @@
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serialize};
-use time::{Date, Month, OffsetDateTime, Time};
+use time::{OffsetDateTime, Time};
 use uuid::Uuid;
 
 use crate::catalogue::Fields;
 use crate::currency::RateBook;
+
+pub mod window;
+
+pub use window::{Resets, Since, Weekday};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -14,6 +18,7 @@ pub enum Kind {
     TokenBudget,
     SpendBudget,
     ToolCallRate,
+    RequestBudget,
 }
 
 impl Kind {
@@ -24,6 +29,7 @@ impl Kind {
             Kind::TokenBudget => "token_budget",
             Kind::SpendBudget => "spend_budget",
             Kind::ToolCallRate => "tool_call_rate",
+            Kind::RequestBudget => "request_budget",
         }
     }
 
@@ -34,6 +40,7 @@ impl Kind {
             Kind::TokenBudget,
             Kind::SpendBudget,
             Kind::ToolCallRate,
+            Kind::RequestBudget,
         ]
         .into_iter()
         .find(|k| k.as_str() == s)
@@ -61,6 +68,61 @@ impl Kind {
             Kind::TokenBudget => "token budget",
             Kind::SpendBudget => "spend budget",
             Kind::ToolCallRate => "tool call rate",
+            Kind::RequestBudget => "request budget",
+        }
+    }
+
+    /// Whether it counts tokens, so a measure can pick which.
+    pub fn counts_tokens(self) -> bool {
+        matches!(self, Kind::TokenRate | Kind::TokenBudget)
+    }
+}
+
+/// Which of a request's tokens a token limit counts: all of them, or only its input, its output
+/// or what it read from and wrote to the provider's cache.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Measure {
+    #[default]
+    All,
+    Input,
+    Output,
+    Cached,
+}
+
+impl Measure {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Measure::All => "all",
+            Measure::Input => "input",
+            Measure::Output => "output",
+            Measure::Cached => "cached",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Measure> {
+        [
+            Measure::All,
+            Measure::Input,
+            Measure::Output,
+            Measure::Cached,
+        ]
+        .into_iter()
+        .find(|m| m.as_str() == s)
+    }
+
+    /// The tokens it counts of a request's input, output, cache reads and cache writes.
+    pub fn of(self, input: i64, output: i64, cache_read: i64, cache_write: i64) -> i64 {
+        match self {
+            Measure::All => input
+                .saturating_add(output)
+                .saturating_add(cache_read)
+                .saturating_add(cache_write),
+            Measure::Input => input,
+            Measure::Output => output,
+            Measure::Cached => cache_read.saturating_add(cache_write),
         }
     }
 }
@@ -69,63 +131,36 @@ impl Kind {
 #[serde(rename_all = "snake_case")]
 pub enum Period {
     Minute,
+    Hour,
     Day,
+    Week,
     Month,
     Total,
 }
 
 impl Period {
+    pub const ALL: [Period; 6] = [
+        Period::Minute,
+        Period::Hour,
+        Period::Day,
+        Period::Week,
+        Period::Month,
+        Period::Total,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Period::Minute => "minute",
+            Period::Hour => "hour",
             Period::Day => "day",
+            Period::Week => "week",
             Period::Month => "month",
             Period::Total => "total",
         }
     }
 
     pub fn parse(s: &str) -> Option<Period> {
-        [Period::Minute, Period::Day, Period::Month, Period::Total]
-            .into_iter()
-            .find(|p| p.as_str() == s)
-    }
-
-    pub fn start(self, now: OffsetDateTime) -> Option<Date> {
-        let today = now.to_offset(time::UtcOffset::UTC).date();
-        match self {
-            Period::Day => Some(today),
-            Period::Month => Date::from_calendar_date(today.year(), today.month(), 1).ok(),
-            Period::Minute | Period::Total => None,
-        }
-    }
-
-    pub fn resets_at(self, now: OffsetDateTime) -> Option<OffsetDateTime> {
-        let now = now.to_offset(time::UtcOffset::UTC);
-        match self {
-            Period::Minute => Some(now + time::Duration::MINUTE),
-            Period::Day => now
-                .date()
-                .next_day()
-                .map(|d| d.with_time(Time::MIDNIGHT).assume_utc()),
-            Period::Month => {
-                let (y, m) = match now.month() {
-                    Month::December => (now.year() + 1, Month::January),
-                    m => (now.year(), m.next()),
-                };
-                Date::from_calendar_date(y, m, 1)
-                    .ok()
-                    .map(|d| d.with_time(Time::MIDNIGHT).assume_utc())
-            }
-            Period::Total => None,
-        }
-    }
-
-    pub fn instance(self, now: OffsetDateTime) -> String {
-        match (self, self.start(now)) {
-            (Period::Day, Some(d)) => format!("d{}", d),
-            (Period::Month, Some(d)) => format!("m{:04}-{:02}", d.year(), u8::from(d.month())),
-            _ => self.as_str().to_owned(),
-        }
+        Period::ALL.into_iter().find(|p| p.as_str() == s)
     }
 }
 
@@ -339,6 +374,19 @@ pub struct Limit {
     // reads as a limit for every request: it fails to parse and is loaded from PostgreSQL.
     pub scope: Scope,
     pub period: Period,
+    /// The last this many hours, or days for a daily period, instead of the calendar window.
+    #[serde(default)]
+    pub rolling: Option<u16>,
+    #[serde(default)]
+    pub resets: Resets,
+    #[serde(default)]
+    pub measure: Measure,
+    /// The IANA time zone its calendar windows follow: its organization's, else the instance's.
+    #[serde(default)]
+    pub zone: Option<String>,
+    /// When `zone` last changed, in Unix microseconds; part of a calendar counter's key.
+    #[serde(default)]
+    pub zone_changed: Option<i64>,
     pub amount: Decimal,
     #[serde(default)]
     pub currency: Option<String>,
@@ -375,19 +423,107 @@ impl Limit {
     // and old rebuilds can't write into it. Without projects the key is the scope's alone.
     pub fn counter(&self, now: OffsetDateTime) -> String {
         if self.scope.is_every() && self.projects.is_empty() {
-            return self.holds(now);
+            return format!("lim:{}:{}", self.id, self.instance(now));
         }
         let hash = self
             .projects
             .iter()
             .map(|p| fnv(b'j', p.as_bytes()))
             .fold(self.scope.entries_hash(), u64::wrapping_add);
-        format!("lim:{}:s{hash:016x}:{}", self.id, self.period.instance(now))
+        format!("lim:{}:s{hash:016x}:{}", self.id, self.instance(now))
     }
 
-    // Not scoped, so work admitted before a scope changed stays held and is released where held.
+    // Not scoped, so work admitted before a scope changed stays held and is released where held;
+    // keyed by the window alone, so a zone change that leaves the window in place keeps them.
     pub fn holds(&self, now: OffsetDateTime) -> String {
-        format!("lim:{}:{}", self.id, self.period.instance(now))
+        format!("lim:{}:{}", self.id, self.window(now))
+    }
+
+    /// How many UTC hours a rolling window counts.
+    pub fn rolling_hours(&self) -> Option<u16> {
+        self.rolling.map(|n| match self.period {
+            Period::Day => n.saturating_mul(24),
+            _ => n,
+        })
+    }
+
+    /// When its window began: the calendar window's start, or a rolling window's first hour.
+    pub fn start(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        match self.rolling_hours() {
+            Some(hours) => Some(window::rolling_start(hours, now)),
+            None => {
+                window::calendar(self.period, self.resets, &self.time_zone(), now).map(|(s, _)| s)
+            }
+        }
+    }
+
+    /// When its use starts afresh: a rate's next minute or its calendar window's end; a rolling
+    /// window frees what it counted hour by hour instead.
+    pub fn resets_at(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        if self.rolling.is_some() {
+            return None;
+        }
+        match self.period {
+            Period::Minute => Some(now + time::Duration::MINUTE),
+            _ => window::calendar(self.period, self.resets, &self.time_zone(), now).map(|(_, e)| e),
+        }
+    }
+
+    /// The window `now` falls in. Days and months in UTC from midnight and the 1st keep the keys
+    /// they had before zones and resets.
+    pub fn window(&self, now: OffsetDateTime) -> String {
+        if let Some(hours) = self.rolling_hours() {
+            return format!("r{hours}");
+        }
+        let utc = window::is_utc(self.zone.as_deref()) && self.resets.hour == 0;
+        match (self.period, self.start(now)) {
+            (Period::Day, Some(s)) if utc => format!("d{}", s.date()),
+            (Period::Month, Some(s)) if utc && self.resets.day == 1 => {
+                format!("m{:04}-{:02}", s.year(), u8::from(s.month()))
+            }
+            (Period::Hour, Some(s)) => format!("h{}", s.unix_timestamp()),
+            (Period::Day, Some(s)) => format!("d{}", s.unix_timestamp()),
+            (Period::Week, Some(s)) => format!("w{}", s.unix_timestamp()),
+            (Period::Month, Some(s)) => format!("m{}", s.unix_timestamp()),
+            _ => self.period.as_str().to_owned(),
+        }
+    }
+
+    /// The window's count, as part of its counter's key: once the zone has changed, a calendar
+    /// window carries when, so a zone that comes back counts afresh instead of resuming.
+    pub fn instance(&self, now: OffsetDateTime) -> String {
+        let window = self.window(now);
+        match self.zone_changed {
+            Some(t) if self.rolling.is_none() && self.start(now).is_some() => {
+                format!("{window}z{t}")
+            }
+            _ => window,
+        }
+    }
+
+    /// Where its past use is read from: whole UTC days when its window starts at UTC midnight,
+    /// hours otherwise.
+    pub fn since(&self, now: OffsetDateTime) -> Since {
+        match self.start(now) {
+            None => Since::Ever,
+            Some(s) if self.rolling.is_none() && s.time() == Time::MIDNIGHT => {
+                Since::Days(s.date())
+            }
+            Some(s) => Since::At(s),
+        }
+    }
+
+    /// Whether its windows are the UTC days and months, or the total, Kaeso had before time zones,
+    /// resets and rolling windows, whose alerts and notices keep the keys they had then.
+    pub fn has_classic_window(&self) -> bool {
+        self.rolling.is_none()
+            && window::is_utc(self.zone.as_deref())
+            && self.resets.is_default()
+            && matches!(self.period, Period::Day | Period::Month | Period::Total)
+    }
+
+    fn time_zone(&self) -> jiff::tz::TimeZone {
+        window::zone(self.zone.as_deref())
     }
 
     pub fn enforced(&self) -> bool {
@@ -419,20 +555,37 @@ impl Limit {
 
     pub fn describe(&self) -> String {
         let period = match self.period {
+            _ if self.kind.is_rate() || self.rolling.is_some() => "",
             Period::Minute => "per-minute ",
+            Period::Hour => "hourly ",
             Period::Day => "daily ",
+            Period::Week => "weekly ",
             Period::Month => "monthly ",
             Period::Total => "total ",
         };
+        let n = self.amount.normalize();
         let amount = match self.kind {
-            Kind::RequestRate => format!("{} requests per minute", self.amount.normalize()),
-            Kind::TokenRate => format!("{} tokens per minute", self.amount.normalize()),
-            Kind::TokenBudget => format!("{} tokens", self.amount.normalize()),
-            Kind::SpendBudget => format!("{} {}", self.amount.normalize(), self.currency()),
-            Kind::ToolCallRate => format!("{} tool calls per minute", self.amount.normalize()),
+            Kind::RequestRate => format!("{n} requests per minute"),
+            Kind::TokenRate => format!("{n} tokens per minute"),
+            Kind::TokenBudget => format!("{n} tokens"),
+            Kind::SpendBudget => format!("{n} {}", self.currency()),
+            Kind::ToolCallRate => format!("{n} tool calls per minute"),
+            Kind::RequestBudget => format!("{n} requests"),
         };
-        let what = if self.kind.is_rate() { "" } else { period };
-        format!("{what}{} of {amount}", self.kind.label())
+        let measure = match self.measure {
+            Measure::All => "",
+            Measure::Input => "input ",
+            Measure::Output => "output ",
+            Measure::Cached => "cached ",
+        };
+        let over = match (self.rolling, self.period) {
+            (Some(1), Period::Day) => " over 1 day".to_owned(),
+            (Some(d), Period::Day) => format!(" over {d} days"),
+            (Some(1), _) => " over 1 hour".to_owned(),
+            (Some(h), _) => format!(" over {h} hours"),
+            (None, _) => String::new(),
+        };
+        format!("{period}{measure}{} of {amount}{over}", self.kind.label())
     }
 }
 
@@ -455,14 +608,22 @@ pub const MAX_SPEND_USD: i64 = 1_000_000_000;
 
 pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
     match (l.kind.is_rate(), l.period) {
-        (true, Period::Minute) | (false, Period::Day | Period::Month | Period::Total) => {}
+        (true, Period::Minute)
+        | (false, Period::Hour | Period::Day | Period::Week | Period::Month | Period::Total) => {}
         (true, _) => return Err(invalid("period", "Rates are per `minute`.")),
         (false, _) => {
             return Err(invalid(
                 "period",
-                "Budgets are per `day`, `month` or `total`.",
+                "Budgets are per `hour`, `day`, `week`, `month` or `total`.",
             ));
         }
+    }
+    validate_window(l)?;
+    if l.measure != Measure::All && !l.kind.counts_tokens() {
+        return Err(invalid(
+            "measure",
+            "Only token budgets and rates count input, output or cached tokens.",
+        ));
     }
     let (max, message) = if l.kind == Kind::SpendBudget {
         (
@@ -480,7 +641,11 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
         Kind::SpendBudget if l.amount.scale() > 9 => {
             return Err(invalid("amount", "A spend budget has at most 9 decimals."));
         }
-        Kind::RequestRate | Kind::TokenRate | Kind::TokenBudget | Kind::ToolCallRate
+        Kind::RequestRate
+        | Kind::TokenRate
+        | Kind::TokenBudget
+        | Kind::ToolCallRate
+        | Kind::RequestBudget
             if !l.amount.fract().is_zero() =>
         {
             return Err(invalid("amount", "The amount must be a whole number."));
@@ -536,6 +701,56 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
         return Err(invalid(
             "alert_thresholds",
             "Alert thresholds are up to 10 ascending percentages from 1 to 100.",
+        ));
+    }
+    Ok(())
+}
+
+// A rolling window is hours or days long, and each reset setting belongs to the calendar windows
+// it moves, so a limit never carries one that does nothing.
+fn validate_window(l: &Limit) -> Result<(), LimitError> {
+    match (l.rolling, l.period) {
+        (None, _) => {}
+        (Some(n), Period::Hour) if (1..=window::MAX_ROLLING_HOURS).contains(&n) => {}
+        (Some(n), Period::Day) if (1..=window::MAX_ROLLING_DAYS).contains(&n) => {}
+        (Some(_), Period::Hour) => {
+            return Err(invalid("rolling", "A rolling window is 1 to 720 hours."));
+        }
+        (Some(_), Period::Day) => {
+            return Err(invalid("rolling", "A rolling window is 1 to 90 days."));
+        }
+        (Some(_), _) => {
+            return Err(invalid(
+                "rolling",
+                "Only hourly and daily budgets roll; give `hour` or `day`.",
+            ));
+        }
+    }
+    let calendar = l.rolling.is_none();
+    let r = l.resets;
+    if r.hour > 23 {
+        return Err(invalid("reset_hour", "The reset hour is 0 to 23."));
+    }
+    if !(1..=28).contains(&r.day) {
+        return Err(invalid("reset_day", "The month's reset day is 1 to 28."));
+    }
+    if r.hour != 0 && !(calendar && matches!(l.period, Period::Day | Period::Week | Period::Month))
+    {
+        return Err(invalid(
+            "reset_hour",
+            "Only daily, weekly and monthly windows reset at an hour.",
+        ));
+    }
+    if r.weekday != Weekday::Monday && l.period != Period::Week {
+        return Err(invalid(
+            "week_starts_on",
+            "Only weekly windows start on a chosen weekday.",
+        ));
+    }
+    if r.day != 1 && l.period != Period::Month {
+        return Err(invalid(
+            "reset_day",
+            "Only monthly windows reset on a chosen day of the month.",
         ));
     }
     Ok(())
@@ -605,9 +820,14 @@ pub fn applicable_to_follow_ups<'l>(
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WorstCase {
+    /// Every token it may use: its input estimate and its output at most.
     pub tokens: i64,
+    /// The output part of `tokens`, which an output token limit reserves.
+    pub output: i64,
     pub nano_usd: i64,
     pub bounded: bool,
+    /// The requests it may make, which a request budget reserves: one, or a batch's lines.
+    pub requests: i64,
 }
 
 fn asks_for_one_hour_cache(request: &kaeso_kpp::Request) -> bool {
@@ -713,9 +933,11 @@ impl WorstCase {
         .max();
         let total = crate::cost::total_tokens(&usage);
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(total).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(crate::cost::cost(&usage, &priced)),
             bounded: output.is_some(),
+            requests: 1,
         }
     }
 
@@ -762,9 +984,11 @@ impl WorstCase {
         priced.output_price = output_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some(),
+            requests: 1,
         }
     }
 
@@ -801,9 +1025,11 @@ impl WorstCase {
         priced.output_price = output_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some() && !unmeasured,
+            requests: 1,
         }
     }
 
@@ -867,9 +1093,11 @@ impl WorstCase {
         priced.input_price = input_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: input.is_some() && output.is_some() && !unmeasured,
+            requests: 1,
         }
     }
 
@@ -945,23 +1173,34 @@ impl WorstCase {
         };
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some() && (r.seconds.is_some() || !per_time),
+            requests: 1,
         }
     }
 
     pub const FREE: WorstCase = WorstCase {
+        output: 0,
         tokens: 0,
         nano_usd: 0,
         bounded: true,
+        requests: 1,
     };
 
-    pub fn units(&self, kind: Kind) -> i64 {
-        match kind {
-            Kind::RequestRate | Kind::ToolCallRate => 0,
-            Kind::TokenRate | Kind::TokenBudget => self.tokens,
-            Kind::SpendBudget => self.nano_usd,
+    /// What a request may add to a limit: the tokens it measures at most, its spend, or itself.
+    pub fn units(&self, kind: Kind, measure: Measure) -> i64 {
+        match (kind, measure) {
+            (Kind::RequestRate | Kind::ToolCallRate, _) => 0,
+            (Kind::RequestBudget, _) => self.requests,
+            (Kind::TokenRate | Kind::TokenBudget, Measure::All) => self.tokens,
+            (Kind::TokenRate | Kind::TokenBudget, Measure::Output) => self.output,
+            // Input and the cache are bounded by the input estimate.
+            (Kind::TokenRate | Kind::TokenBudget, Measure::Input | Measure::Cached) => {
+                self.tokens.saturating_sub(self.output)
+            }
+            (Kind::SpendBudget, _) => self.nano_usd,
         }
     }
 }
@@ -997,6 +1236,8 @@ fn priced_by_length(prices: Option<&[crate::catalogue::UnitPrice]>) -> bool {
 pub fn exceeds(child: &Limit, parent: &Limit, rates: &RateBook) -> bool {
     child.kind == parent.kind
         && child.period == parent.period
+        && child.rolling == parent.rolling
+        && child.measure == parent.measure
         && parent.scope.covers(&child.scope)
         && match (child.amount_usd(rates), parent.amount_usd(rates)) {
             (Some(c), Some(p)) => c > p,
@@ -1031,6 +1272,11 @@ mod tests {
             kind,
             scope: Scope::default(),
             period,
+            rolling: None,
+            resets: Resets::default(),
+            measure: Measure::All,
+            zone: None,
+            zone_changed: None,
             amount,
             currency: (kind == Kind::SpendBudget).then(|| "USD".to_owned()),
             hard: true,
@@ -1678,9 +1924,11 @@ mod tests {
                     openai()
                 ),
                 WorstCase {
+                    output: 0,
                     tokens: 0,
                     nano_usd: 6_000_000,
-                    bounded: true
+                    bounded: true,
+                    requests: 1
                 },
                 "a minute at $0.006 a minute"
             );
@@ -1835,9 +2083,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&unknown, 30_500, &whisper, openai()),
             WorstCase {
+                output: 0,
                 tokens: 0,
                 nano_usd: 6_000_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             },
             "30,000 bytes last at most a minute at 500 bytes a second"
         );
@@ -1949,9 +2199,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&upload, 400, &gpt_4o_transcribe, openai()),
             WorstCase {
+                output: 2_000,
                 tokens: 2_100,
                 nano_usd: 20_250_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             },
             "100 tokens at $2.50 and 2,000 at $10 a million"
         );
@@ -1988,9 +2240,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&upload, 400, &input_only, openai()),
             WorstCase {
+                output: 0,
                 tokens: 100,
                 nano_usd: 3_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             }
         );
     }
@@ -2004,9 +2258,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&Request::Speech(change.clone()), 960_500, &sts, openai()),
             WorstCase {
+                output: 0,
                 tokens: 0,
                 nano_usd: 60_000_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             },
             "half a minute at $0.12 a minute"
         );
@@ -2158,15 +2414,17 @@ mod tests {
         assert_eq!(
             w,
             WorstCase {
+                output: 1000,
                 tokens: 2000,
                 nano_usd: 1000 * 1000 + 1000 * 5000,
-                bounded: true
+                bounded: true,
+                requests: 1
             }
         );
-        assert_eq!(w.units(Kind::TokenBudget), 2000);
-        assert_eq!(w.units(Kind::TokenRate), 2000);
-        assert_eq!(w.units(Kind::SpendBudget), 6_000_000);
-        assert_eq!(w.units(Kind::RequestRate), 0);
+        assert_eq!(w.units(Kind::TokenBudget, Measure::All), 2000);
+        assert_eq!(w.units(Kind::TokenRate, Measure::All), 2000);
+        assert_eq!(w.units(Kind::SpendBudget, Measure::All), 6_000_000);
+        assert_eq!(w.units(Kind::RequestRate, Measure::All), 0);
 
         let model_cap = WorstCase::of(&generate(None), 4000, &prices, openai());
         assert_eq!(model_cap.tokens, 65_000);
@@ -2245,28 +2503,269 @@ mod tests {
 
     #[test]
     fn periods_roll_over_at_utc_boundaries() {
+        let at = |period| {
+            limit(
+                Subject::Project(Uuid::nil()),
+                Kind::TokenBudget,
+                period,
+                dec!(5),
+            )
+        };
         let late = datetime!(2026-01-31 23:59:59 UTC);
-        assert_eq!(Period::Day.instance(late), "d2026-01-31");
-        assert_eq!(Period::Month.instance(late), "m2026-01");
+        assert_eq!(at(Period::Day).instance(late), "d2026-01-31");
+        assert_eq!(at(Period::Month).instance(late), "m2026-01");
         assert_eq!(
-            Period::Day.resets_at(late),
+            at(Period::Day).resets_at(late),
             Some(datetime!(2026-02-01 0:00 UTC))
         );
         assert_eq!(
-            Period::Month.resets_at(late),
+            at(Period::Month).resets_at(late),
             Some(datetime!(2026-02-01 0:00 UTC))
         );
         let next = datetime!(2026-02-01 00:00:00 UTC);
-        assert_eq!(Period::Day.instance(next), "d2026-02-01");
-        assert_eq!(Period::Month.instance(next), "m2026-02");
+        assert_eq!(at(Period::Day).instance(next), "d2026-02-01");
+        assert_eq!(at(Period::Month).instance(next), "m2026-02");
         let berlin = datetime!(2026-02-01 00:30 +01:00);
-        assert_eq!(Period::Day.instance(berlin), "d2026-01-31");
+        assert_eq!(at(Period::Day).instance(berlin), "d2026-01-31");
         assert_eq!(
-            Period::Month.resets_at(datetime!(2026-12-15 8:00 UTC)),
+            at(Period::Month).resets_at(datetime!(2026-12-15 8:00 UTC)),
             Some(datetime!(2027-01-01 0:00 UTC))
         );
-        assert_eq!(Period::Total.instance(late), "total");
-        assert_eq!(Period::Total.resets_at(late), None);
+        assert_eq!(at(Period::Total).instance(late), "total");
+        assert_eq!(at(Period::Total).resets_at(late), None);
+        assert_eq!(at(Period::Total).since(late), Since::Ever);
+        assert_eq!(
+            at(Period::Month).since(late),
+            Since::Days(time::macros::date!(2026 - 01 - 01))
+        );
+    }
+
+    #[test]
+    fn calendar_windows_follow_the_zone_and_the_resets() {
+        let now = datetime!(2026-03-10 07:30 UTC); // a Tuesday, 08:30 in Berlin
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Hour,
+            dec!(5),
+        );
+        assert_eq!(l.start(now), Some(datetime!(2026-03-10 7:00 UTC)));
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-10 8:00 UTC)));
+        // Once the zone has changed, the counter carries when; what is held stays the window's.
+        let changed = Limit {
+            zone_changed: Some(42),
+            ..l.clone()
+        };
+        let hour = datetime!(2026-03-10 7:00 UTC).unix_timestamp();
+        assert_eq!(changed.instance(now), format!("h{hour}z42"));
+        assert_eq!(changed.holds(now), l.holds(now));
+        assert_ne!(changed.counter(now), l.counter(now));
+        assert_eq!(
+            l.instance(now),
+            format!("h{}", datetime!(2026-03-10 7:00 UTC).unix_timestamp())
+        );
+        assert_eq!(l.since(now), Since::At(datetime!(2026-03-10 7:00 UTC)));
+
+        l.zone = Some("Asia/Kolkata".into());
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-10 7:30 UTC)),
+            "13:00 in India"
+        );
+
+        l.zone = Some("Europe/Berlin".into());
+        l.period = Period::Day;
+        assert_eq!(l.start(now), Some(datetime!(2026-03-09 23:00 UTC)));
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-10 23:00 UTC)));
+        assert_eq!(
+            l.instance(now),
+            format!("d{}", datetime!(2026-03-09 23:00 UTC).unix_timestamp())
+        );
+        assert_eq!(l.since(now), Since::At(datetime!(2026-03-09 23:00 UTC)));
+        l.resets.hour = 9;
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-09 8:00 UTC)),
+            "before 9:00 it's yesterday's"
+        );
+
+        l.period = Period::Week;
+        l.resets = Resets {
+            hour: 0,
+            weekday: Weekday::Wednesday,
+            day: 1,
+        };
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-03 23:00 UTC)),
+            "last Wednesday"
+        );
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-10 23:00 UTC)));
+        l.resets.weekday = Weekday::Tuesday;
+        assert_eq!(l.start(now), Some(datetime!(2026-03-09 23:00 UTC)), "today");
+
+        l.period = Period::Month;
+        l.resets = Resets {
+            hour: 6,
+            weekday: Weekday::Monday,
+            day: 15,
+        };
+        assert_eq!(l.start(now), Some(datetime!(2026-02-15 5:00 UTC)));
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-15 5:00 UTC)));
+
+        // Daylight saving time moves the clock, not the reset: Berlin's day on 29 March is 23 hours.
+        l.period = Period::Day;
+        l.resets = Resets::default();
+        let spring = datetime!(2026-03-29 12:00 UTC);
+        assert_eq!(l.start(spring), Some(datetime!(2026-03-28 23:00 UTC)));
+        assert_eq!(l.resets_at(spring), Some(datetime!(2026-03-29 22:00 UTC)));
+
+        l.zone = Some("Not/AZone".into());
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-10 0:00 UTC)),
+            "an unknown zone is UTC"
+        );
+    }
+
+    #[test]
+    fn rolling_windows_count_the_last_hours_or_days() {
+        let now = datetime!(2026-03-10 07:30 UTC);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Hour,
+            dec!(5),
+        );
+        l.rolling = Some(5);
+        assert_eq!(l.rolling_hours(), Some(5));
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-10 3:00 UTC)),
+            "this hour and the 4 before"
+        );
+        assert_eq!(l.resets_at(now), None);
+        assert_eq!(l.instance(now), "r5");
+        assert_eq!(l.since(now), Since::At(datetime!(2026-03-10 3:00 UTC)));
+        l.period = Period::Day;
+        l.rolling = Some(7);
+        assert_eq!(l.rolling_hours(), Some(168));
+        assert_eq!(l.instance(now), "r168");
+        assert_eq!(l.start(now), Some(datetime!(2026-03-03 8:00 UTC)));
+        assert_eq!(
+            l.since(now),
+            Since::At(datetime!(2026-03-03 8:00 UTC)),
+            "never whole days"
+        );
+        assert!(validate_usd(&l).is_ok());
+        assert_eq!(l.describe(), "token budget of 5 tokens over 7 days");
+    }
+
+    #[test]
+    fn windows_resets_and_measures_are_validated_where_they_apply() {
+        let p = Subject::Project(Uuid::nil());
+        let field = |l: &Limit| validate_usd(l).err().map(|e| e.field);
+        let mut l = limit(p, Kind::SpendBudget, Period::Week, dec!(5));
+        assert_eq!(field(&l), None);
+        l.rolling = Some(2);
+        assert_eq!(field(&l), Some("rolling"));
+        l.period = Period::Hour;
+        l.rolling = Some(721);
+        assert_eq!(field(&l), Some("rolling"));
+        l.rolling = Some(720);
+        assert_eq!(field(&l), None);
+        l.resets.hour = 3;
+        assert_eq!(
+            field(&l),
+            Some("reset_hour"),
+            "a rolling window doesn't reset"
+        );
+        l.rolling = None;
+        assert_eq!(field(&l), Some("reset_hour"), "nor does an hour");
+        l.period = Period::Day;
+        assert_eq!(field(&l), None);
+        l.resets.hour = 24;
+        assert_eq!(field(&l), Some("reset_hour"));
+        l.resets = Resets {
+            hour: 0,
+            weekday: Weekday::Friday,
+            day: 1,
+        };
+        assert_eq!(field(&l), Some("week_starts_on"));
+        l.period = Period::Week;
+        assert_eq!(field(&l), None);
+        l.resets = Resets {
+            hour: 0,
+            weekday: Weekday::Monday,
+            day: 29,
+        };
+        l.period = Period::Month;
+        assert_eq!(field(&l), Some("reset_day"));
+        l.resets.day = 28;
+        assert_eq!(field(&l), None);
+        l.period = Period::Total;
+        assert_eq!(field(&l), Some("reset_day"));
+
+        let mut rate = limit(p, Kind::RequestRate, Period::Minute, dec!(5));
+        rate.measure = Measure::Output;
+        assert_eq!(field(&rate), Some("measure"));
+        rate.kind = Kind::TokenRate;
+        assert_eq!(field(&rate), None);
+        rate.period = Period::Hour;
+        assert_eq!(field(&rate), Some("period"));
+
+        let mut requests = limit(p, Kind::RequestBudget, Period::Day, dec!(1000));
+        assert_eq!(field(&requests), None);
+        assert_eq!(requests.describe(), "daily request budget of 1000 requests");
+        requests.amount = dec!(1.5);
+        assert_eq!(field(&requests), Some("amount"));
+    }
+
+    #[test]
+    fn measures_pick_tokens_and_name_the_limit() {
+        assert_eq!(Measure::All.of(10, 20, 3, 4), 37);
+        assert_eq!(Measure::Input.of(10, 20, 3, 4), 10);
+        assert_eq!(Measure::Output.of(10, 20, 3, 4), 20);
+        assert_eq!(Measure::Cached.of(10, 20, 3, 4), 7);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Week,
+            dec!(5),
+        );
+        l.measure = Measure::Output;
+        assert_eq!(l.describe(), "weekly output token budget of 5 tokens");
+        l.period = Period::Hour;
+        l.rolling = Some(1);
+        l.measure = Measure::Cached;
+        assert_eq!(l.describe(), "cached token budget of 5 tokens over 1 hour");
+        let w = WorstCase {
+            output: 1500,
+            tokens: 2000,
+            nano_usd: 6,
+            bounded: true,
+            requests: 1,
+        };
+        assert_eq!(w.units(Kind::TokenBudget, Measure::Output), 1500);
+        assert_eq!(w.units(Kind::TokenBudget, Measure::Input), 500);
+        assert_eq!(w.units(Kind::TokenBudget, Measure::All), 2000);
+        assert_eq!(w.units(Kind::RequestBudget, Measure::All), 1);
+
+        let parent = l.clone();
+        let mut child = l.clone();
+        child.amount = dec!(6);
+        assert!(exceeds(&child, &parent, &RateBook::default()));
+        child.measure = Measure::Input;
+        assert!(
+            !exceeds(&child, &parent, &RateBook::default()),
+            "other tokens"
+        );
+        child.measure = Measure::Cached;
+        child.rolling = Some(2);
+        assert!(
+            !exceeds(&child, &parent, &RateBook::default()),
+            "another window"
+        );
     }
 
     #[test]

@@ -330,6 +330,7 @@ async fn spend_on(env: &Env, d: &str, cost: rust_decimal::Decimal) {
         &env.app.state.pg,
         &[kaeso_store::pg::limits::UsageRow {
             day: time::Date::parse(d, &format).unwrap(),
+            quarter: None,
             org_id: uuid(&env.owner.org_id),
             project_id: uuid(&env.project),
             user_id: None,
