@@ -310,6 +310,8 @@ pub(super) async fn admit_batch(
     (batch_id, at): (Uuid, time::OffsetDateTime),
     (entry, eff, percent): (&Entry, &Effective, u8),
     file: &FileRow,
+    // The provider its file went to, which serves it whatever the entry calls today.
+    provider: &kaeso_core::providers::ProviderRef,
 ) -> Result<Reservation, KppError> {
     let endpoint = file.endpoint.as_deref().unwrap_or("/v1/chat/completions");
     let kind = ENDPOINTS
@@ -330,7 +332,12 @@ pub(super) async fn admit_batch(
         request_id: RequestId::from_uuid(batch_id),
         caller: caller.clone(),
         catalogue_model_id: entry.id,
-        provider: super::hooks::Serving::of(&eff.provider),
+        // Checked as the model the file's requests call, even if the entry has moved since.
+        model_id: file
+            .called_model
+            .clone()
+            .unwrap_or_else(|| eff.model_id.clone()),
+        provider: super::hooks::Serving::of(provider),
         kind,
         at,
         timeout: BATCH_HOLD,
@@ -359,7 +366,11 @@ pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {
     crate::services::limits::release_batch_hold(
         state,
         &caller,
-        kaeso_core::limits::Target::new(row.catalogue_model_id, &row.provider),
+        kaeso_core::limits::Target::new(
+            row.catalogue_model_id,
+            row.called_model.as_deref().unwrap_or(&row.upstream_model),
+            &row.provider,
+        ),
         RequestId::from_uuid(row.id),
         row.created_at,
         state.clock.now(),
@@ -391,6 +402,7 @@ mod tests {
             catalogue_model_id: None,
             model: Some("gpt-4o".into()),
             upstream_model: Some("gpt-4o".into()),
+            called_model: None,
             demand: None,
             created_at: OffsetDateTime::UNIX_EPOCH,
             expires_at: None,

@@ -1,10 +1,10 @@
 ---
 title: Limits and budgets
-description: Cap the requests, tokens and spending of a project, a member or a key.
+description: Cap the requests, tokens and spending of the organization, a project, a member or a key.
 order: 7
 ---
 
-Limits cap the requests, tokens and spending of a project, of a member or service account, or of a key. A request must pass every limit that applies to it: its key's, its owner's and its project's.
+Limits cap the requests, tokens and spending of the organization, a project, a member or service account, or a key. A request must pass every limit that applies to it: its key's, its owner's, its project's and its organization's.
 
 ## Add a limit
 
@@ -15,6 +15,18 @@ Limits cap the requests, tokens and spending of a project, of a member or servic
 The page lists every limit with what has been used. **All**, **Project**, **Members** and **Keys** show one level at a time, and **All providers** narrows the list to the limits that count one provider. A member's, service account's or key's limits are also in their sheet.
 
 Seeing limits needs the right **View limits**, and changing them **Manage limits**.
+
+## Organization limits
+
+An organization's limit counts the requests of every project together, or of the projects you choose, such as $200 a month on Anthropic across all teams.
+
+1. In the organization's settings, open **Limits** and choose **Add limit**.
+2. Choose what it limits, what it counts and its amount, as for a project's limit. Its models are a provider's models, such as Claude Opus at Anthropic, whatever each project calls them.
+3. Under **Counts requests in**, leave **All projects** to count every project, also those added later, or choose some.
+
+Every limit in a project it counts stays within it: the project's, its members' and its keys'. A higher one is refused, and lowering the organization's limit below one asks you to lower that one first. A project's **Limits** page lists the organization's limits that count it under **Organization**.
+
+Seeing the organization's limits needs **View organization limits**, and changing them **Manage organization limits**. Their alerts go to the organization's owners and admins.
 
 ## Kinds of limits
 
@@ -28,7 +40,7 @@ Seeing limits needs the right **View limits**, and changing them **Manage limits
 
 Days and months are calendar days and months in UTC, and a total never resets. A request the [response cache](response-cache.md) answers costs nothing, but counts its request and tokens.
 
-A limit can't be higher than the same limit one level up that counts all of its requests. A key's spend budget stays within its owner's, and a member's within the project's. A key's budget on Claude Opus stays within the project's budget on Anthropic, but not within one on OpenAI.
+A limit can't be higher than the same limit one level up that counts all of its requests. A key's spend budget stays within its owner's, a member's within the project's, and a project's within the organization's. A key's budget on Claude Opus stays within the project's budget on Anthropic, but not within one on OpenAI.
 
 ## What a limit counts
 
@@ -82,7 +94,7 @@ Kaeso answers a refused request with status 429, in the app's own API format, wi
 - With a budget used up, the message says when the budget resets.
 - Over a tool call rate, an MCP client gets status 429 with `Retry-After` and a JSON-RPC error that says when to retry.
 
-Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. A limit that names models carries `model`, and one that names providers `provider`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).
+Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. An organization's limit reads `org`, such as `"org.spend.month"`. A limit that names models carries `model`, and one that names providers `provider`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).
 
 While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the model's prices. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). A stream holds it for as long as it runs.
 

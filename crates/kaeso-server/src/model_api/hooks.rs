@@ -63,6 +63,8 @@ pub struct Admission {
     pub request_id: RequestId,
     pub caller: Caller,
     pub catalogue_model_id: Uuid,
+    // The provider's model the entry calls, which an organization's limit names.
+    pub model_id: String,
     pub provider: Serving,
     pub kind: RequestKind,
     pub at: OffsetDateTime,

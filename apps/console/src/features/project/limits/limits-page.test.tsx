@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { USER, membership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
+import { ORG, PROJECT, USER, membership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
@@ -252,6 +252,79 @@ describe("LimitsPage", () => {
       { level: "project", kind: "spend_budget", amount: "25", period: "month", hard: true, alert_thresholds: [50, 80, 100] },
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add limit/ })).not.toBeInTheDocument());
+  });
+
+  it("shows the organization's limits that count the project, read-only, and keeps a new one within them", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    on("GET", "orgs/:org/limits", ({ query }: { query: URLSearchParams }) =>
+      page(
+        query.get("project") === PROJECT
+          ? [
+              {
+                id: "lim_org",
+                kind: "spend_budget",
+                models: [],
+                providers: [],
+                projects: [],
+                period: "month",
+                amount: "200",
+                currency: "USD",
+                hard: true,
+                alert_thresholds: [80],
+                used: "20",
+                observed: null,
+                resets_at: "2026-11-01T00:00:00Z",
+                description: "monthly spend budget of 200 USD",
+                created_at: "2026-10-01T10:00:00Z",
+                updated_at: "2026-10-01T10:00:00Z",
+                revision: 1,
+              },
+              {
+                id: "lim_org_rate",
+                kind: "request_rate",
+                models: [],
+                providers: ["anthropic"],
+                projects: [],
+                period: "minute",
+                amount: "60",
+                currency: null,
+                hard: true,
+                alert_thresholds: [],
+                used: "0",
+                observed: null,
+                resets_at: null,
+                description: "request rate of 60 requests per minute",
+                created_at: "2026-10-01T10:00:00Z",
+                updated_at: "2026-10-01T10:00:00Z",
+                revision: 1,
+              },
+            ]
+          : [],
+      ),
+    );
+    const { user } = await renderApp(projectPath("limits"));
+    const grid = await screen.findByRole("grid", { name: "Limits" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell").length).toBeGreaterThan(1));
+    const row = within(grid).getAllByRole("gridcell")[1] as HTMLElement;
+    expect(row).toHaveTextContent(/^Spend budgetHardPer month · All models/);
+    expect(row).toHaveTextContent("$20.00 of $200.00");
+    expect(within(grid).getAllByRole("gridcell")[2]).toHaveTextContent(/^Request rateHardAnthropicPer minute/);
+    expect(within(row).getByRole("link", { name: "Change the monthly spend budget of 200 USD in the organization's settings" })).toHaveAttribute(
+      "href",
+      `/settings/orgs/${ORG}/limits`,
+    );
+    expect(screen.getAllByRole("gridcell")[0]).toHaveTextContent("Organization2");
+
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(await within(dialog).findByRole("spinbutton", { name: "Amount" }), "300");
+    await hoverReason(
+      user,
+      within(dialog).getByRole("button", { name: "Add limit" }),
+      "Higher than the organization's monthly spend budget of 200 USD; a lower level can't be higher than the one above it",
+    );
   });
 
   it("adds a member rate limit for one model and refuses a budget above the project's", async () => {

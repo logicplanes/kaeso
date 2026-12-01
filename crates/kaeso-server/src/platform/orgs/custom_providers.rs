@@ -472,6 +472,7 @@ async fn forget(state: &AppState, org: Uuid, more: Vec<Uuid>) -> ApiResult<()> {
     let mut projects = store::org_projects(&state.pg, org).await?;
     projects.extend(more);
     service::forget(state, projects).await;
+    crate::services::limits::forget_org(state, org).await;
     crate::services::credentials::forget_org(state, org).await;
     Ok(())
 }

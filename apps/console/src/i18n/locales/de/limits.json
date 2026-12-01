@@ -44,5 +44,7 @@
   "limits.noneForProviderHint": "Ein Limit zählt einen Anbieter, wenn es ihn oder eines seiner Modelle nennt.",
   "limits.showAllProviders": "Alle Anbieter zeigen",
   "limits.hardHint": "Lehnt Anfragen ab, sobald es aufgebraucht ist.",
-  "limits.softHint": "Nur Benachrichtigungen; Anfragen laufen darüber hinaus weiter."
+  "limits.softHint": "Nur Benachrichtigungen; Anfragen laufen darüber hinaus weiter.",
+  "limits.orgGroup": "Organisation",
+  "limits.orgManage": "{limit} in den Einstellungen der Organisation ändern"
 }

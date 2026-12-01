@@ -96,8 +96,12 @@ pub struct LimitView {
     pub revision: i64,
 }
 
-fn subject_view(s: Subject) -> SubjectView {
+pub(crate) fn subject_view(s: Subject) -> SubjectView {
     match s {
+        Subject::Org(id) => SubjectView {
+            kind: "org",
+            id: OrgId::from_uuid(id).to_string(),
+        },
         Subject::Project(id) => SubjectView {
             kind: "project",
             id: ProjectId::from_uuid(id).to_string(),
@@ -124,7 +128,20 @@ fn single_model(scope: &Scope) -> Option<CatalogueModelId> {
     }
 }
 
-fn amount_text(l: &Limit) -> String {
+/// What a limit's counter holds, in its own units: a spend budget's in its currency.
+pub(crate) fn figure(money: &Money, l: &Limit, units: i64) -> String {
+    match l.kind {
+        Kind::SpendBudget => {
+            let usd = kaeso_core::cost::from_nano(units);
+            money
+                .now(usd)
+                .map_or_else(|| usd.to_string(), |v| money.text(v))
+        }
+        _ => units.to_string(),
+    }
+}
+
+pub(crate) fn amount_text(l: &Limit) -> String {
     l.amount.normalize().to_string()
 }
 
@@ -165,17 +182,8 @@ pub(crate) async fn view(
             }
         }
     };
-    let text = |units: i64| match l.kind {
-        Kind::SpendBudget => {
-            let usd = kaeso_core::cost::from_nano(units);
-            money
-                .now(usd)
-                .map_or_else(|| usd.to_string(), |v| money.text(v))
-        }
-        _ => units.to_string(),
-    };
-    let used = units.map(text);
-    let observed = observed.map(text);
+    let used = units.map(|u| figure(&money, &l, u));
+    let observed = observed.map(|u| figure(&money, &l, u));
     Ok(LimitView {
         id: LimitId::from_uuid(l.id),
         level: l.subject.level().as_str(),
@@ -337,6 +345,7 @@ pub(crate) async fn limit_from(
             .alert_thresholds
             .clone()
             .unwrap_or_else(|| kind.default_thresholds()),
+        projects: Vec::new(),
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)
@@ -383,9 +392,22 @@ async fn scope_of(
         scoped.push(ScopedModel {
             id: row.id,
             provider: row.provider,
+            called: row.line_target.unwrap_or(row.model_id),
         });
     }
-    let mut named = Vec::with_capacity(providers.len());
+    Ok(Scope::new(
+        scoped,
+        known_providers(state, org, providers).await?,
+    ))
+}
+
+/// `providers`, each a built-in provider or one of the organization's custom providers.
+pub(crate) async fn known_providers(
+    state: &AppState,
+    org: Uuid,
+    providers: &[String],
+) -> ApiResult<Vec<String>> {
+    let mut known = Vec::with_capacity(providers.len());
     if !providers.is_empty() {
         let custom: Vec<String> = custom_providers::list(&state.pg, org)
             .await?
@@ -393,22 +415,22 @@ async fn scope_of(
             .map(|c| c.provider)
             .collect();
         for p in providers {
-            let known = kaeso_core::provider::ProviderId::parse(p).is_ok()
+            let found = kaeso_core::provider::ProviderId::parse(p).is_ok()
                 && (kaeso_core::provider::provider(p).is_some() || custom.contains(p));
-            if !known {
+            if !found {
                 return Err(ApiError::invalid(
                     "providers",
                     format!("No provider `{}` in this organization.", short(p)),
                 ));
             }
-            named.push(p.clone());
+            known.push(p.clone());
         }
     }
-    Ok(Scope::new(scoped, named))
+    Ok(known)
 }
 
 // An unknown id is echoed in the message, which must stay short.
-fn short(id: &str) -> String {
+pub(crate) fn short(id: &str) -> String {
     id.chars().take(40).collect()
 }
 
@@ -420,8 +442,9 @@ async fn key_member(state: &AppState, project: Uuid, key: Uuid) -> ApiResult<Opt
     }))
 }
 
-fn who(s: Subject) -> String {
+pub(crate) fn who(s: Subject) -> String {
     match s {
+        Subject::Org(_) => "the organization".into(),
         Subject::Project(_) => "the project".into(),
         Subject::User(u) => format!("member {}", UserId::from_uuid(u)),
         Subject::ServiceAccount(a) => format!("member {}", ServiceAccountId::from_uuid(a)),
@@ -431,6 +454,8 @@ fn who(s: Subject) -> String {
 
 fn holds(l: &Limit, key: &keys::KeyAuth) -> bool {
     match l.subject {
+        // Only the organization's own pages and keys change its limits.
+        Subject::Org(_) => false,
         Subject::Project(p) => p == key.project_id,
         Subject::User(u) => key.user_id == Some(u),
         Subject::ServiceAccount(a) => key.service_account_id == Some(a),
@@ -473,11 +498,13 @@ async fn may_loosen(
     Ok(())
 }
 
+/// `all` holds the project's limits and `above` the organization's that count the project, which
+/// every limit in it stays within.
 pub(crate) async fn check_hierarchy(
     state: &AppState,
     project: Uuid,
     l: &Limit,
-    all: &[Limit],
+    (all, above): (&[Limit], &[Limit]),
     member_hint: Option<Subject>,
 ) -> ApiResult<()> {
     let others: Vec<&Limit> = all.iter().filter(|o| o.id != l.id).collect();
@@ -487,8 +514,9 @@ pub(crate) async fn check_hierarchy(
         (Subject::Key(k), None) => key_member(state, project, k).await?,
         _ => None,
     };
-    for parent in &others {
+    for parent in others.iter().copied().chain(above) {
         let is_parent = match (l.subject, parent.subject) {
+            (_, Subject::Org(_)) => true,
             (Subject::User(_) | Subject::ServiceAccount(_), Subject::Project(_)) => true,
             (Subject::Key(_), Subject::Project(_)) => true,
             (Subject::Key(_), s) => Some(s) == member,
@@ -540,19 +568,51 @@ pub(crate) async fn all_limits(
         .collect()
 }
 
-// Each subject has one limit of a kind, period and scope; Kaeso checks it under the project's
-// limits lock.
-fn twin(l: &Limit, all: &[Limit]) -> bool {
+/// The organization's limits that count the project.
+pub(crate) async fn org_parents(
+    db: impl sqlx::PgExecutor<'_>,
+    org: Uuid,
+    project: Uuid,
+) -> ApiResult<Vec<Limit>> {
+    let mut out = Vec::new();
+    for r in store::list_of_org(db, org).await? {
+        let l = r.limit()?;
+        if l.counts(project, None, None) {
+            out.push(l);
+        }
+    }
+    Ok(out)
+}
+
+/// The project's limits and the organization's above them, read under both limits locks, which
+/// every limit change takes in this order.
+async fn locked(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    project: Uuid,
+) -> ApiResult<(Vec<Limit>, Vec<Limit>)> {
+    store::lock_org(&mut *tx, org).await?;
+    store::lock_project(&mut *tx, project).await?;
+    let all = all_limits(&mut *tx, project).await?;
+    let above = org_parents(&mut *tx, org, project).await?;
+    Ok((all, above))
+}
+
+// Each subject has one limit of a kind, period and scope, and an organization one per set of
+// projects too; Kaeso checks it under its limits lock.
+pub(crate) fn twin(l: &Limit, all: &[Limit]) -> bool {
     all.iter().any(|o| {
         o.id != l.id
             && o.subject == l.subject
             && o.kind == l.kind
             && o.period == l.period
             && o.scope.same(&l.scope)
+            && o.projects.len() == l.projects.len()
+            && o.projects.iter().all(|p| l.projects.contains(p))
     })
 }
 
-fn taken() -> ApiError {
+pub(crate) fn taken() -> ApiError {
     ApiError::Conflict("This subject already has a limit of this kind, scope and period.".into())
 }
 
@@ -570,10 +630,9 @@ pub(crate) async fn create_limit(
 ) -> ApiResult<store::LimitRow> {
     let project = ctx.project()?.project.clone();
     let mut tx = state.pg.begin().await?;
-    store::lock_project(&mut *tx, project.id).await?;
-    let all = all_limits(&mut *tx, project.id).await?;
-    check_hierarchy(state, project.id, l, &all, None).await?;
-    if twin(l, &all) || !store::insert(&mut tx, project.org_id, project.id, l).await? {
+    let (all, above) = locked(&mut tx, project.org_id, project.id).await?;
+    check_hierarchy(state, project.id, l, (&all, &above), None).await?;
+    if twin(l, &all) || !store::insert(&mut tx, project.org_id, Some(project.id), l).await? {
         return Err(taken());
     }
     let row = store::get(&mut *tx, project.id, l.id)
@@ -694,13 +753,13 @@ pub async fn get(
     let r = row(&state, &ctx, &id).await?;
     Ok((
         etag(r.revision),
-        Json(view(&state, r.project_id, &r, ctx.now).await?),
+        Json(view(&state, ctx.project()?.project.id, &r, ctx.now).await?),
     ))
 }
 
 type Tagged = [(axum::http::HeaderName, axum::http::HeaderValue); 1];
 
-fn parse_id(id: &str) -> ApiResult<Uuid> {
+pub(crate) fn parse_id(id: &str) -> ApiResult<Uuid> {
     Ok(id_param::<LimitId>(id, "limit")?.uuid())
 }
 
@@ -747,7 +806,7 @@ pub async fn update(
     let project = ctx.project()?.project.id;
     let id = parse_id(&id)?;
     let mut tx = state.pg.begin().await?;
-    store::lock_project(&mut *tx, project).await?;
+    let (all, above) = locked(&mut tx, ctx.org()?.org.id, project).await?;
     let r = store::get(&mut *tx, project, id)
         .await?
         .ok_or_else(|| ApiError::not_found("limit"))?;
@@ -782,7 +841,6 @@ pub async fn update(
     }
     limits::validate(&l, &rates::book(&state))
         .map_err(|e| ApiError::invalid(e.field, e.message))?;
-    let all = all_limits(&mut *tx, project).await?;
     let rescoped = !l.scope.same(&before.scope);
     if l.amount > before.amount {
         may_loosen(&state, &ctx, project, &before, &all, "amount").await?;
@@ -796,11 +854,11 @@ pub async fn update(
         };
         may_loosen(&state, &ctx, project, &before, &all, field).await?;
     }
-    check_hierarchy(&state, project, &l, &all, None).await?;
+    check_hierarchy(&state, project, &l, (&all, &above), None).await?;
     if rescoped && twin(&l, &all) {
         return Err(taken());
     }
-    if !store::update(&mut tx, project, &l).await? {
+    if !store::update(&mut tx, ctx.org()?.org.id, Some(project), &l).await? {
         return Err(ApiError::not_found("limit"));
     }
     ctx.audit(Some(ctx.org()?.id()), Action::LimitUpdate)
@@ -902,8 +960,7 @@ pub(crate) async fn key_limits(
     (specs, copied): (&[KeyLimit], bool),
     currency: &str,
 ) -> ApiResult<Vec<Limit>> {
-    store::lock_project(&mut **tx, project).await?;
-    let existing = all_limits(&mut **tx, project).await?;
+    let (existing, above) = locked(&mut *tx, org, project).await?;
     let mut out: Vec<Limit> = Vec::new();
     for spec in specs {
         let req = LimitCreate {
@@ -933,7 +990,7 @@ pub(crate) async fn key_limits(
                 "Each kind, scope and period may appear once.",
             ));
         }
-        check_hierarchy(state, project, &l, &existing, member).await?;
+        check_hierarchy(state, project, &l, (&existing, &above), member).await?;
         out.push(l);
     }
     Ok(out)

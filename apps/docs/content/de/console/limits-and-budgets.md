@@ -1,10 +1,10 @@
 ---
 title: Limits und Budgets
-description: Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.
+description: Begrenzen Sie Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder eines Schlüssels.
 order: 7
 ---
 
-Limits begrenzen die Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder Dienstkontos oder eines Schlüssels. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers und ihres Projekts.
+Limits begrenzen die Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder Dienstkontos oder eines Schlüssels. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers, ihres Projekts und ihrer Organisation.
 
 ## Limit hinzufügen
 
@@ -15,6 +15,18 @@ Limits begrenzen die Anfragen, Token und Ausgaben eines Projekts, eines Mitglied
 Die Seite listet jedes Limit mit seinem Verbrauch. **Alle**, **Projekt**, **Mitglieder** und **Schlüssel** zeigen je eine Ebene, und **Alle Anbieter** beschränkt die Liste auf die Limits, die einen Anbieter zählen. Die Limits eines Mitglieds, Dienstkontos oder Schlüssels stehen auch in dessen Sheet.
 
 Limits zu sehen erfordert das Recht **Limits ansehen**, sie zu ändern **Limits verwalten**.
+
+## Limits der Organisation
+
+Ein Limit der Organisation zählt die Anfragen aller Projekte zusammen oder die der gewählten Projekte, etwa 200 $ im Monat für Anthropic über alle Teams.
+
+1. Öffnen Sie in den Einstellungen der Organisation **Limits** und wählen Sie **Limit hinzufügen**.
+2. Wählen Sie wie bei einem Limit des Projekts, was es begrenzt, was es zählt und den Betrag. Seine Modelle sind Modelle eines Anbieters, etwa Claude Opus bei Anthropic, wie auch immer jedes Projekt sie nennt.
+3. Lassen Sie unter **Zählt Anfragen in** die Auswahl **Alle Projekte**, um jedes Projekt zu zählen, auch später hinzugefügte, oder wählen Sie einige.
+
+Jedes Limit in einem Projekt, das es zählt, bleibt darunter: das des Projekts, seiner Mitglieder und seiner Schlüssel. Ein höheres wird abgelehnt, und wer das Limit der Organisation unter eines senkt, wird gebeten, jenes zuerst zu senken. Die Seite **Limits** eines Projekts listet die Limits der Organisation, die es zählen, unter **Organisation**.
+
+Die Limits der Organisation zu sehen erfordert **Organisationslimits ansehen**, sie zu ändern **Organisationslimits verwalten**. Ihre Warnungen gehen an die Inhaber und Admins der Organisation.
 
 ## Arten von Limits
 
@@ -28,7 +40,7 @@ Limits zu sehen erfordert das Recht **Limits ansehen**, sie zu ändern **Limits 
 
 Tage und Monate sind Kalendertage und -monate in UTC, und „insgesamt“ beginnt nie neu. Eine Anfrage, die der [Antwort-Cache](response-cache.md) beantwortet, kostet nichts, zählt aber ihre Anfrage und ihre Token.
 
-Ein Limit kann nicht höher sein als dasselbe Limit eine Ebene darüber, das alle seine Anfragen zählt. Das Ausgabenbudget eines Schlüssels bleibt in dem seines Inhabers, das eines Mitglieds in dem des Projekts. Das Budget eines Schlüssels für Claude Opus bleibt im Budget des Projekts für Anthropic, aber nicht in einem für OpenAI.
+Ein Limit kann nicht höher sein als dasselbe Limit eine Ebene darüber, das alle seine Anfragen zählt. Das Ausgabenbudget eines Schlüssels bleibt in dem seines Inhabers, das eines Mitglieds in dem des Projekts und das eines Projekts in dem der Organisation. Das Budget eines Schlüssels für Claude Opus bleibt im Budget des Projekts für Anthropic, aber nicht in einem für OpenAI.
 
 ## Was ein Limit zählt
 
@@ -82,7 +94,7 @@ Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App,
 - Bei einem aufgebrauchten Budget sagt die Meldung, wann das Budget neu beginnt.
 - Über einer Tool-Aufrufrate erhält ein MCP-Client Status 429 mit `Retry-After` und einen JSON-RPC-Fehler, der sagt, wann ein neuer Versuch möglich ist.
 
-Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Ein Limit, das Modelle nennt, trägt `model`, und eines, das Anbieter nennt, `provider`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
+Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Ein Limit der Organisation lautet `org`, etwa `"org.spend.month"`. Ein Limit, das Modelle nennt, trägt `model`, und eines, das Anbieter nennt, `provider`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
 
 Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen des Modells. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Ein Stream hält es, solange er läuft.
 

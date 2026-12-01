@@ -1201,7 +1201,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             let read = crate::http::body::read(body, limit).await;
             (read, reading.elapsed())
         },
-        preload(state, caller.project_id),
+        preload(state, caller.org_id, caller.project_id),
     );
     rec.outcome().upload = Some(upload);
     let body = read.map_err(|e| {
@@ -1573,12 +1573,12 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
 // wait for each load in turn. Each one is looked up beside the others while the body arrives, so
 // a load runs for every entry that ran out, and one still cached costs a look in memory; the
 // steps below then find them, and report a load that failed as they always did.
-async fn preload(state: &AppState, project: Uuid) {
+async fn preload(state: &AppState, org: Uuid, project: Uuid) {
     Box::pin(async {
         let _ = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
-            crate::services::limits::project_limits(state, project),
+            crate::services::limits::limits_for(state, org, project),
             response_cache::active(state, project),
         );
     })
@@ -2588,6 +2588,7 @@ async fn attempt(
         request_id: rec.outcome().request_id,
         caller: caller.clone(),
         catalogue_model_id: entry.id,
+        model_id: eff.model_id.clone(),
         provider: super::hooks::Serving::of(&eff.provider),
         kind,
         at: rec.outcome().started_at,

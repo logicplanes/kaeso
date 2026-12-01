@@ -615,12 +615,19 @@ fn pending_usage_saturates_instead_of_overflowing() {
     let day = time::OffsetDateTime::UNIX_EPOCH.date();
     batch.add(usage_row(day, org, project, i64::MAX - 1));
     batch.add(usage_row(day, org, project, 5));
-    let (tokens, _, requests) = batch.pending(
-        project,
-        kaeso_core::limits::Subject::Project(project),
-        &kaeso_core::limits::Scope::default(),
-        None,
-    );
+    let every = kaeso_core::limits::Limit {
+        id: Uuid::nil(),
+        subject: kaeso_core::limits::Subject::Project(project),
+        kind: kaeso_core::limits::Kind::TokenBudget,
+        scope: kaeso_core::limits::Scope::default(),
+        period: kaeso_core::limits::Period::Total,
+        amount: rust_decimal::Decimal::ONE,
+        currency: None,
+        hard: true,
+        thresholds: Vec::new(),
+        projects: Vec::new(),
+    };
+    let (tokens, _, requests) = batch.pending(project, &every, None);
     assert_eq!((tokens, requests), (i64::MAX, 2));
     let rows = batch.take().rows;
     assert_eq!(rows.len(), 1);

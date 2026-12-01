@@ -428,9 +428,30 @@ async fn spend_budgets_are_set_in_the_org_currency_and_checked_in_dollars() {
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     assert_eq!(r.body["currency"], "USD");
     let dollars = r.body["id"].as_str().unwrap().to_owned();
+    let org_limits = format!("/orgs/{}/limits", env.owner.org_id);
+    let r = env
+        .app
+        .post(
+            &org_limits,
+            json!({ "kind": "spend_budget", "period": "month", "amount": "22.028" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let org_dollars = r.body["id"].as_str().unwrap().to_owned();
 
     // At 1.1014 dollars to the euro, $11.014 is €10.
     assert_eq!(set_currency(&env, "EUR").await.status, StatusCode::OK);
+    let r = env
+        .app
+        .get(&format!("{org_limits}/{org_dollars}"), &env.owner.cookie)
+        .await;
+    assert_eq!(
+        (&r.body["amount"], &r.body["currency"]),
+        (&json!("20"), &json!("EUR")),
+        "the organization's budgets too: {:?}",
+        r.body
+    );
     let r = env
         .app
         .get(&format!("{limits}/{dollars}"), &env.owner.cookie)

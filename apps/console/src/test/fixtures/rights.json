@@ -533,6 +533,34 @@
             "needs": ["org.view", "audit_log.view"]
           }
         ]
+      },
+      {
+        "id": "limits",
+        "name": "Limits & budgets",
+        "rights": [
+          {
+            "id": "org.limits.view",
+            "scope": "org",
+            "name": "View organization limits",
+            "description": "See the organization's limits and budgets, which count across its projects.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": []
+          },
+          {
+            "id": "org.limits.manage",
+            "scope": "org",
+            "name": "Manage organization limits",
+            "description": "Add, change and remove the organization's limits and budgets.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["org.limits.view"]
+          }
+        ]
       }
     ]
   },

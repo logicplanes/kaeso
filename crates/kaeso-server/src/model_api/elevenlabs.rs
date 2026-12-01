@@ -131,6 +131,7 @@ async fn relay_voices(
         &pipeline::key_caller(&key),
         kaeso_core::limits::Target {
             model: None,
+            model_id: "",
             provider: builtin.id,
         },
     )

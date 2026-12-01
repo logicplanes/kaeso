@@ -812,6 +812,7 @@ async fn reach(asking: &Asking<'_>, row: &VideoRow) -> Result<Reached, KppError>
             &asking.viewer.caller,
             kaeso_core::limits::Target {
                 model: row.catalogue_model_id,
+                model_id: &row.upstream_model,
                 provider: &row.provider,
             },
         )

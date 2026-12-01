@@ -930,5 +930,20 @@
   "errors.share.days": "`days` 必须为 1 到 400。",
   "errors.share.snapshot": "快照需要 `from` 和 `to`，相隔不超过 400 天且不晚于今天。",
   "errors.share.onlyWhatYouSee": "您只能分享自己能看到的内容；请向管理员申请查看权限。",
-  "errors.share.costs": "显示费用需要查看费用的权限。"
+  "errors.share.costs": "显示费用需要查看费用的权限。",
+  "errors.budgetNoReset.org": "组织的预算已用完（{limit}），且不会重置，请提高限额后继续。",
+  "errors.budgetResets.org": "组织的预算已用完（{limit}），将于 {time} 重置。",
+  "errors.heldByVideos.org": "组织的限额（{limit}）已被仍在生成的视频占用，请在它们结束后重试。",
+  "errors.mayExceed.org": "此请求可能超出组织的限额（{limit}），请减少输出 Token 数。",
+  "errors.mayExceedAudio.org": "此请求可能超出组织的限额（{limit}），请发送更短的音频。",
+  "errors.nearlyUsedUp.org": "组织的限额（{limit}）即将被进行中的请求用尽，请稍后重试。",
+  "errors.rateLimit.org": "已达到组织的速率限制（{limit}），请 {wait}后重试。",
+  "errors.unpricedFeature.org": "组织有支出预算，无法为 `{feature}` 计价，请联系管理员。",
+  "errors.limit.who.org": "组织",
+  "errors.limit.who.inProject": "{project} 中的{who}",
+  "errors.limits.notNamedModel": "`{model}` 不是 `provider/model` 形式的模型，例如 `openai/gpt-5.4`。",
+  "errors.limits.noActiveProject": "此组织中没有活跃项目 `{id}`。",
+  "errors.limits.orgModelsNamed": "组织的限额以 `provider/model` 的形式指定模型，例如 `openai/gpt-5.4`。",
+  "errors.limits.projectModelsById": "项目的限额以目录 ID 指定模型，例如 `model_…`。",
+  "errors.limits.onlyOrgProjects": "只有组织的限额才能指定项目。"
 }

@@ -11141,6 +11141,525 @@
         "x-kaeso-access": "right:members.invite"
       }
     },
+    "/platform/v1/orgs/{org}/limits": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "The organization's limits with their current use.",
+        "description": "**Right:** `org.limits.view` on the organization in the path.",
+        "operationId": "getOrgsOrgLimits",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only limits that name this provider or one of its models.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only limits that name this model, as `provider/model`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "description": "Only limits that count this project.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_OrgLimitView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.view"
+      },
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Sets a limit on the organization, across all of its projects or chosen ones.",
+        "description": "**Right:** `org.limits.manage` on the organization in the path.",
+        "operationId": "postOrgsOrgLimits",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgLimitCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The limit's revision as an entity tag."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgLimitView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/limits/models": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "The models in the projects whose catalogue the caller may read, as the\norganization's limits name them.",
+        "description": "**Right:** `org.limits.view` on the organization in the path.",
+        "operationId": "getOrgsOrgLimitsModels",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_OrgLimitModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/limits/{limit}": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "One of the organization's limits with its current use.",
+        "description": "**Right:** `org.limits.view` on the organization in the path.",
+        "operationId": "getOrgsOrgLimitsLimit",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LimitId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The limit's revision as an entity tag."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgLimitView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.view"
+      },
+      "delete": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Removes an organization's limit.",
+        "description": "With `If-Match`, only while the limit is still at that revision; a\nnewer one answers 412.\n\n**Right:** `org.limits.manage` on the organization in the path.",
+        "operationId": "deleteOrgsOrgLimitsLimit",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LimitId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` the change is meant for, such as `\"3\"`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/Stale"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.manage"
+      },
+      "patch": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Changes an organization's limit: its amount, hardness, alert thresholds, scope or\nprojects.",
+        "description": "With `If-Match`, only while the limit is still at that revision; a\nnewer one answers 412.\n\n**Right:** `org.limits.manage` on the organization in the path.",
+        "operationId": "patchOrgsOrgLimitsLimit",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LimitId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` the change is meant for, such as `\"3\"`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgLimitUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The limit's new revision as an entity tag."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgLimitView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/Stale"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/logs/deletions": {
       "get": {
         "tags": [
@@ -38375,6 +38894,220 @@
           }
         }
       },
+      "List_OrgLimitModel": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A provider's model one of the organization's projects lists.",
+              "required": [
+                "model",
+                "provider",
+                "model_id",
+                "deprecated"
+              ],
+              "properties": {
+                "deprecated": {
+                  "type": "boolean",
+                  "description": "Whether its provider retires it."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "The model as an organization's limit names it: `provider/model`.",
+                  "example": "anthropic/claude-opus-5-5"
+                },
+                "model_id": {
+                  "type": "string",
+                  "description": "The provider's id for it."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Its name, when it has one beside its id."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "The provider that serves it."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_OrgLimitView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An organization's limit, which counts across its projects, with its use\nin the current period.",
+              "required": [
+                "id",
+                "kind",
+                "models",
+                "providers",
+                "projects",
+                "period",
+                "amount",
+                "hard",
+                "alert_thresholds",
+                "description",
+                "created_at",
+                "updated_at",
+                "revision"
+              ],
+              "properties": {
+                "alert_thresholds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  },
+                  "description": "Alert thresholds in percent."
+                },
+                "amount": {
+                  "type": "string",
+                  "description": "Requests, tool calls, tokens, or for a spend budget an amount in `currency`\n(a decimal string).",
+                  "example": "200"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Created."
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The currency of a spend budget's `amount` and `used`, the organization's;\n`null` for counts. Kaeso checks it in USD at the latest ECB rate.",
+                  "example": "EUR"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "A description, e.g. \"monthly spend budget of 200 EUR\"."
+                },
+                "hard": {
+                  "type": "boolean",
+                  "description": "Hard budgets refuse requests once used up; soft budgets only alert."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/LimitId",
+                  "description": "Id."
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The providers' models whose requests it counts, as `provider/model`: the model a\ncatalogue entry calls, whatever each project names it.",
+                  "example": [
+                    "anthropic/claude-opus-5-5"
+                  ]
+                },
+                "observed": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The part of `used` that sources reported (same unit), as of the last daily\nusage Kaeso wrote; Kaeso counts these requests but can't refuse them. `null` for rates."
+                },
+                "period": {
+                  "type": "string",
+                  "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+                },
+                "projects": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectId"
+                  },
+                  "description": "The projects it counts; `[]` counts every project, also those added later."
+                },
+                "providers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The providers whose requests it counts, by id: built-in providers and the\norganization's custom providers. A request counts when its model is in `models` or the\nprovider that serves it is in `providers`; with both empty, every request counts.",
+                  "example": [
+                    "anthropic"
+                  ]
+                },
+                "resets_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the current period ends; `null` for `total`."
+                },
+                "revision": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Goes up with every change. Send it as `If-Match: \"<revision>\"` to change\nor remove the limit only if nobody changed it since.",
+                  "example": 1
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Last changed."
+                },
+                "used": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
       "List_PersonConnectionView": {
         "type": "object",
         "description": "A page of results.",
@@ -43607,6 +44340,315 @@
           "state": {
             "type": "string",
             "description": "`active`, `disabled`, `expired` or `archived`."
+          }
+        }
+      },
+      "OrgLimitCreate": {
+        "type": "object",
+        "description": "An organization's limit to set.",
+        "required": [
+          "kind",
+          "period",
+          "amount"
+        ],
+        "properties": {
+          "alert_thresholds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Budget alert thresholds in percent; default 50, 80 and 100. Rate limits\nhave no alerts; leave `alert_thresholds` out."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/LimitAmount",
+            "description": "Requests, tool calls, tokens, or for a spend budget an amount in the\norganization's `currency`; at most 10^12, and a spend budget worth at most\n1,000,000,000 USD."
+          },
+          "hard": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Hard (default) or soft; rates are always hard."
+          },
+          "kind": {
+            "type": "string",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the projects' MCP portals, for every tool), `token_budget` or `spend_budget`.",
+            "example": "spend_budget"
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Providers' models whose requests it counts, as `provider/model`, such as\n`anthropic/claude-opus-5-5`."
+          },
+          "period": {
+            "type": "string",
+            "description": "`minute` for rates; `day`, `month` or `total` for budgets.",
+            "example": "month"
+          },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProjectId"
+            },
+            "description": "The projects it counts; leave out or `[]` for every project, also those added\nlater."
+          },
+          "providers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Providers whose requests it counts, by id. Without `models` and `providers` it\ncounts every request; at most 100 models and providers together.",
+            "example": [
+              "anthropic"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgLimitModel": {
+        "type": "object",
+        "description": "A provider's model one of the organization's projects lists.",
+        "required": [
+          "model",
+          "provider",
+          "model_id",
+          "deprecated"
+        ],
+        "properties": {
+          "deprecated": {
+            "type": "boolean",
+            "description": "Whether its provider retires it."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model as an organization's limit names it: `provider/model`.",
+            "example": "anthropic/claude-opus-5-5"
+          },
+          "model_id": {
+            "type": "string",
+            "description": "The provider's id for it."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its name, when it has one beside its id."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The provider that serves it."
+          }
+        }
+      },
+      "OrgLimitUpdate": {
+        "type": "object",
+        "description": "Changes to an organization's limit.",
+        "properties": {
+          "alert_thresholds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "New budget alert thresholds; rates have none."
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LimitAmount",
+                "description": "A new amount, within the range the kind allows."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hard": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Hard or soft (budgets)."
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "New models of the scope, as `provider/model`; `[]` names none."
+          },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProjectId"
+            },
+            "description": "New projects it counts; `[]` counts every project."
+          },
+          "providers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "New providers of the scope; `[]` names none. A budget whose scope changes counts\nagain what its new scope used in the current period."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrgLimitView": {
+        "type": "object",
+        "description": "An organization's limit, which counts across its projects, with its use\nin the current period.",
+        "required": [
+          "id",
+          "kind",
+          "models",
+          "providers",
+          "projects",
+          "period",
+          "amount",
+          "hard",
+          "alert_thresholds",
+          "description",
+          "created_at",
+          "updated_at",
+          "revision"
+        ],
+        "properties": {
+          "alert_thresholds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Alert thresholds in percent."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Requests, tool calls, tokens, or for a spend budget an amount in `currency`\n(a decimal string).",
+            "example": "200"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The currency of a spend budget's `amount` and `used`, the organization's;\n`null` for counts. Kaeso checks it in USD at the latest ECB rate.",
+            "example": "EUR"
+          },
+          "description": {
+            "type": "string",
+            "description": "A description, e.g. \"monthly spend budget of 200 EUR\"."
+          },
+          "hard": {
+            "type": "boolean",
+            "description": "Hard budgets refuse requests once used up; soft budgets only alert."
+          },
+          "id": {
+            "$ref": "#/components/schemas/LimitId",
+            "description": "Id."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The providers' models whose requests it counts, as `provider/model`: the model a\ncatalogue entry calls, whatever each project names it.",
+            "example": [
+              "anthropic/claude-opus-5-5"
+            ]
+          },
+          "observed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The part of `used` that sources reported (same unit), as of the last daily\nusage Kaeso wrote; Kaeso counts these requests but can't refuse them. `null` for rates."
+          },
+          "period": {
+            "type": "string",
+            "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectId"
+            },
+            "description": "The projects it counts; `[]` counts every project, also those added later."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The providers whose requests it counts, by id: built-in providers and the\norganization's custom providers. A request counts when its model is in `models` or the\nprovider that serves it is in `providers`; with both empty, every request counts.",
+            "example": [
+              "anthropic"
+            ]
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the current period ends; `null` for `total`."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Goes up with every change. Send it as `If-Match: \"<revision>\"` to change\nor remove the limit only if nobody changed it since.",
+            "example": 1
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last changed."
+          },
+          "used": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
           }
         }
       },
