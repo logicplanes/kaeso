@@ -337,4 +337,4 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 - **Audits** 每周一运行：对工作区和 KPP 运行 `cargo deny check`，并对所有依赖（包括开发依赖）运行 `pnpm audit --audit-level high`。这样即使没有任何改动，新的安全公告也会被发现。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
 
-**Claude Security** 在每个非草稿的拉取请求上运行，Dependabot 的拉取请求除外。[Claude Security 插件](https://code.claude.com/docs/en/claude-security)扫描改动中的漏洞并发布一条评审。有修复建议时，随后再发布一条带有这些建议的评审。严重或高危的发现会使该作业失败，来自 fork 的拉取请求也会使它失败，因为该作业不扫描它们。
+**Claude Security** 在仓库变量 `CLAUDE_SECURITY` 为 `on` 时，在每个非草稿的拉取请求上运行，Dependabot 的拉取请求除外。[Claude Security 插件](https://code.claude.com/docs/en/claude-security)扫描改动中的漏洞并发布一条评审，有修复建议时一并附上。严重或高危的发现会使该作业失败，来自 fork 的拉取请求也会使它失败，因为该作业不扫描它们。每次扫描都按机密 `ANTHROPIC_API_KEY` 中的 Claude API 密钥计费。

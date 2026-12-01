@@ -5,10 +5,7 @@ on:
     # ready_for_review: a draft passes without a scan, so it is scanned when it is marked ready.
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
-permissions:
-  actions: read
-  contents: read
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: claude-security-${{ github.event.pull_request.number || github.ref }}
@@ -17,15 +14,19 @@ concurrency:
 jobs:
   claude-security:
     name: Claude Security
-    # Dependabot's runs get no secrets, so its pull requests pass without a scan.
+    # Each scan bills the key's Claude Console workspace, so scans run only while the repository
+    # variable CLAUDE_SECURITY is "on". Dependabot's runs get no secrets, so its pull requests pass.
     if: >-
-      github.actor != 'dependabot[bot]'
-      || github.event.pull_request.head.repo.full_name != github.repository
+      vars.CLAUDE_SECURITY == 'on'
+      && (github.actor != 'dependabot[bot]'
+      || github.event.pull_request.head.repo.full_name != github.repository)
     # The action supports only GitHub-hosted Linux runners.
     runs-on: ubuntu-24.04
     timeout-minutes: 240
-    outputs:
-      report: ${{ steps.claude-security.outputs.report }}
+    permissions:
+      actions: read # the receipts of the action's earlier runs
+      contents: read
+      pull-requests: write # the review
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,42 +34,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # claude-security 0.13.0
+      # claude-security 0.13.0, the commit the plugin's page names; 0.13.1 left the action unchanged.
+      # Fixes come in the one review: a second job would get the report as a public artifact.
       - id: claude-security
         uses: anthropics/claude-plugins-official/plugins/claude-security@d0d514288960e7a78e1a76e4a3ec694416458726
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Devin pushes most branches here; the action refuses an app it is not told to trust.
           allowed_bots: devin-ai-integration[bot]
-          suggest_patches: later
-
-      # Without this step, "Re-run all jobs" posts the review's comments again.
-      - name: Receipt ${{ steps.claude-security.outputs.receipt }}
-        if: always()
-        run: "true"
-
-  claude-security-fixes:
-    name: Claude Security fixes
-    needs: claude-security
-    if: ${{ !cancelled() && needs.claude-security.outputs.report != '' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      # claude-security 0.13.0
-      - id: claude-security
-        uses: anthropics/claude-plugins-official/plugins/claude-security@d0d514288960e7a78e1a76e4a3ec694416458726
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Devin pushes most branches here; the action refuses an app it is not told to trust.
-          allowed_bots: devin-ai-integration[bot]
-          suggest_patches: later
-          report: ${{ needs.claude-security.outputs.report }}
 
       # Without this step, "Re-run all jobs" posts the review's comments again.
       - name: Receipt ${{ steps.claude-security.outputs.receipt }}
