@@ -74,6 +74,19 @@ describe("List", () => {
     expect(screen.getByRole("gridcell").lastElementChild).toHaveTextContent("Expires in 30 days");
   });
 
+  it("names its columns in a heading row above the rows, and draws none over an empty list", () => {
+    const headings = { title: "Model", meta: "Price per 1M", date: "Released" };
+    const { rerender } = render(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10", date: "Sep 2026" }]} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
+    expect(screen.getAllByRole("columnheader")[2]!.style.minWidth).toBe("max(112px, var(--k-list-date, 0px))");
+    expect(screen.getByRole("grid", { name: "Models" })).toHaveAttribute("aria-rowcount", "2");
+    expect(screen.getAllByRole("row").map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2"]);
+    rerender(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10" }]} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M"]);
+    rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" />);
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+    expect(screen.getByText("No models yet")).toBeInTheDocument();
+  });
   it("puts a leading avatar before the title", () => {
     render(<List aria-label="Members" items={[{ id: "ada", title: "Ada", leading: <span data-testid="avatar" /> }]} />);
     const cell = screen.getByRole("gridcell");
@@ -317,10 +330,10 @@ describe("List on the gutter", () => {
   it("puts every row's fill and every group header on the 24px gutter, and their content 12px inside", () => {
     render(<List aria-label="Keys" groups={[{ id: "active", title: "Active", items }]} />);
     const header = screen.getByRole("button", { name: /Active/ });
-    expect(header.closest("[role=row]")).toHaveClass("px-24");
+    expect(header.closest("[role=row]")).toHaveClass("px-gutter");
     expect(header).toHaveClass("px-12");
     const row = screen.getByRole("gridcell", { name: /checkout-web/ });
-    expect(row.parentElement).toHaveClass("px-24");
+    expect(row.parentElement).toHaveClass("px-gutter");
     expect(row).toHaveClass("px-12", "row-rule");
     expect(row).not.toHaveClass("rounded-item");
     expect(row.className).not.toMatch(/(^| )-m[lrx]-/);

@@ -132,6 +132,8 @@
   "models.filter": "Filter models",
   "models.filters": "Filters",
   "models.filtersCount": "Filters · {count}",
+  "models.heading.model": "Model",
+  "models.heading.price": "Price per 1M",
   "models.inCatalogue": "In catalogue",
   "models.inCurrency": "≈ {price} at the ECB rate of {day}",
   "models.inKpmr": "Models in KPMR",

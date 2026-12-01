@@ -11,6 +11,8 @@ export const docs = {
       empty:
         'Shown when there are no rows and the list isn\'t loading: usually an `Empty` (`size="md"` in a settings column, where it sits inside the list\'s card; `size="compact"` on an edge-to-edge page).',
       groups: "…rows under group headers.",
+      headings:
+        "A quiet row of column headings above the rows, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row's `meta`, one for the date. Left out on a phone, where the metadata moves under the title.",
       idWidth: "A fixed width for the id column when ids differ in length, so titles align. By default the id takes its own width.",
       items: "Rows without groups, or…",
       loading: "Loading rows shaped like items, under a group header's shape when the list has groups, while the rows aren't known yet.",

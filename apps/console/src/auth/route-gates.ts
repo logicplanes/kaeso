@@ -34,7 +34,8 @@ export async function projectGate({
   const holds = (right: string) => rights.has(right) && (!readOnly || keptWhileReadOnly(right));
   const base = `/orgs/${org}/projects/${project}`;
   const page = PROJECT_PAGES.find((p) => p.path === (location.pathname.slice(base.length).split("/")[1] ?? ""));
-  const first = PROJECT_PAGES.find((p) => holds(p.right));
+  // Request logs can be switched off for the install, so a person lands there only when no other page is theirs.
+  const first = PROJECT_PAGES.find((p) => p.id !== "logs" && holds(p.right)) ?? PROJECT_PAGES.find((p) => holds(p.right));
   if (page && first && !holds(page.right)) {
     if (!preload && page.path) {
       const right = page.right;

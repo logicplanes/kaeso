@@ -21,7 +21,7 @@ describe("PageHeader", () => {
     const slot = screen.getByRole("tablist").parentElement!.parentElement!;
     expect(slot).toHaveClass("basis-full", "sm:ml-8");
     expect(slot.className).not.toMatch(/(^| )-ml-/);
-    expect(screen.getByRole("banner")).toHaveClass("px-24");
+    expect(screen.getByRole("banner")).toHaveClass("px-gutter");
   });
 
   it("cuts a long title short before its tabs start to scroll, beside them on one line", () => {

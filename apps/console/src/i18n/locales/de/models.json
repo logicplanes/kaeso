@@ -103,6 +103,8 @@
   "models.filter": "Modelle filtern",
   "models.filters": "Filter",
   "models.filtersCount": "Filter · {count}",
+  "models.heading.model": "Modell",
+  "models.heading.price": "Preis pro 1 Mio.",
   "models.inCatalogue": "Im Katalog",
   "models.router": "Router",
   "models.includeDeprecated": "Veraltete anzeigen",

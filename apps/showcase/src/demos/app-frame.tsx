@@ -12,7 +12,7 @@ export const meta = {
   a11y: [
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
-    "Below 1024px a bar above the panel shows the wordmark alone at the top left, on the page's 24px gutter and 28px down, and the navigation toggle at the right; the toggle is named Open navigation, says whether the sheet is open (aria-expanded), and takes the focus back when the sheet closes.",
+    "Below 1024px a bar above the panel shows the wordmark alone at the top left, on the page's gutter and 28px down, and the navigation toggle at the right; the toggle is named Open navigation, says whether the sheet is open (aria-expanded), and takes the focus back when the sheet closes.",
     "A collapsed sidebar peeks when its expand button is held under the pointer for 750ms; the peek closes when the pointer leaves for the page, never dims it, and stays inside an embedded frame.",
     "Expanding the sidebar with the button or [ gives the focus back to the item that collapsed it, or to its collapse button.",
   ],

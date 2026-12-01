@@ -50,7 +50,7 @@ export const Empty = forwardRef<HTMLDivElement, EmptyProps>(function Empty(
     <div
       ref={ref}
       {...(error ? { role: "alert" } : {})}
-      className={cn("flex flex-col", KAESO_EMPTY_VARIANTS.size[size].classes, inset ? "px-20" : !padded && "px-24", className)}
+      className={cn("flex flex-col", KAESO_EMPTY_VARIANTS.size[size].classes, inset ? "px-20" : !padded && "px-gutter", className)}
     >
       {marked && (
         <span

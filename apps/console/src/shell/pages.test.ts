@@ -1,3 +1,4 @@
+import { icons } from "@logicplanes/kaeso-ui";
 import { describe, expect, it } from "vitest";
 import { ORG_AREA_PAGES, PROJECT_PAGES } from "./pages";
 import { ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
@@ -13,6 +14,13 @@ describe("pages", () => {
       const shared = pages.filter((p) => pages.some((q) => q !== p && q.icon === p.icon)).map((p) => p.id);
       expect(shared, nav).toEqual([]);
     }
+  });
+
+  it("draws a settings page with the icon of what it holds, never an action's arrow", () => {
+    const icon = (pages: typeof ACCOUNT_PAGES, id: string) => pages.find((page) => page.id === id)?.icon;
+    expect(icon(ORG_SETTINGS_PAGES, "webhooks")).toBe(icons.api);
+    expect(icon(ACCOUNT_PAGES, "connections")).toBe(icons.provider);
+    expect(icon(INSTANCE_PAGES, "system")).toBe(icons.instance);
   });
 
   it("gives every project page its own go-to letter, apart from the settings' `s`", () => {

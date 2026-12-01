@@ -179,13 +179,88 @@ describe("the project overview", () => {
     expect(within(keys).getAllByRole("button")[0]).toHaveTextContent("checkout-web");
     expect(await screen.findByRole("list", { name: "Members" })).toHaveTextContent("Developer");
     const limits = screen.getByRole("heading", { name: "Limits" }).closest("section") as HTMLElement;
-    expect(within(limits).getByText("Hard limit")).toBeInTheDocument();
+    expect(screen.getAllByText("Hard limit")).toHaveLength(1);
+    expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own.");
     expect(screen.getAllByRole("link", { name: "Manage" }).map((l) => l.getAttribute("href"))).toEqual([
       projectPath("limits"),
       projectPath("models"),
       projectPath("keys"),
       projectPath("members"),
     ]);
+  });
+
+  it("draws the spend budget once, beside the month's spend, and leaves it out of the limits", async () => {
+    signedIn();
+    projectData({
+      limits: [
+        limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" }),
+        limit({ id: "lim_rate", kind: "request_rate", period: "minute", amount: "600", used: "12" }),
+      ],
+    });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(limits).toHaveTextContent("12 of 600"));
+    expect(limits).not.toHaveTextContent("Spend budget");
+    expect(screen.getAllByText("Spend budget")).toHaveLength(1);
+  });
+
+  it("keeps a daily spend budget under the limits, since the month's spend draws only the month's budget", async () => {
+    signedIn();
+    projectData({
+      limits: [
+        limit({ id: "lim_month", kind: "spend_budget", period: "month", amount: "110", used: "71.45" }),
+        limit({ id: "lim_day", kind: "spend_budget", period: "day", amount: "9", used: "2" }),
+      ],
+    });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(limits).toHaveTextContent("Spend budget"));
+    expect(screen.getAllByText("Spend budget")).toHaveLength(2);
+  });
+
+  it("draws a budget beside the month's spend only when it counts the same money over the same month", async () => {
+    signedIn();
+    projectData({
+      limits: [
+        limit({ id: "lim_day", kind: "spend_budget", period: "day", amount: "9", used: "2" }),
+        limit({ id: "lim_rolling", kind: "spend_budget", period: "day", rolling: 30, amount: "80", used: "20" }),
+        limit({ id: "lim_mid", kind: "spend_budget", period: "month", reset_day: 15, window_start: "2026-10-15T00:00:00Z", amount: "100", used: "30" }),
+        limit({ id: "lim_scoped", kind: "spend_budget", period: "month", models: ["openai/gpt-6-sol"], amount: "40", used: "10" }),
+        limit({ id: "lim_nine", kind: "spend_budget", period: "month", reset_hour: 9, window_start: "2026-10-01T09:00:00Z", amount: "60", used: "15" }),
+        limit({ id: "lim_berlin", kind: "spend_budget", period: "month", window_start: "2026-09-30T22:00:00Z", amount: "70", used: "16" }),
+      ],
+    });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(within(limits).getAllByText("Spend budget")).toHaveLength(6));
+    expect(screen.getAllByText("Spend budget")).toHaveLength(6);
+  });
+
+  it("keeps the month's budget under the limits for someone who can't see costs, since no month's spend is drawn", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(within(limits).getByText("Spend budget")).toBeInTheDocument());
+    expect(screen.getAllByText("Spend budget")).toHaveLength(1);
+  });
+
+  it("says there are no other project limits when the spend budget above is the only one, rather than none at all", async () => {
+    signedIn();
+    projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own."));
   });
 
   it("words every kind of limit by its window", async () => {

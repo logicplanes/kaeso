@@ -20,8 +20,8 @@ export const KAESO_BANNER_VARIANTS = {
       description: "Inside content: a cut plate, radius 6, its icon 12px in, at least 56px tall with or without actions (default)",
     },
     full: {
-      classes: "rounded-none px-24 py-10 hairline-b-strong",
-      description: "Across the top of the panel for global notices: its icon on the 24px gutter, a hairline at its foot",
+      classes: "rounded-none px-gutter py-10 hairline-b-strong",
+      description: "Across the top of the panel for global notices: its icon on the gutter, a hairline at its foot",
     },
   },
 } as const;

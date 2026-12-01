@@ -76,6 +76,7 @@
   "project.overview.neverResets": "永不重置",
   "project.overview.noErrors": "没有失败的请求。",
   "project.overview.noLimits": "没有项目限额。密钥和成员仍可有自己的限额。",
+  "project.overview.noOtherLimits": "没有其他项目限额。密钥和成员仍可有自己的限额。",
   "project.overview.noModel": "无模型",
   "project.overview.noRequests": "该时段没有请求",
   "project.overview.playground": "试验场",
