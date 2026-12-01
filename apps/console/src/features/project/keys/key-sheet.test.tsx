@@ -156,6 +156,27 @@ describe("KeySheet", () => {
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/limits").some((r) => r.query.get("key") === "key_web")).toBe(true));
   });
 
+  it("says the key's limits couldn't load instead of claiming it has none, and loads them again", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    keyApi(apiKey());
+    let failing = true;
+    on("GET", "orgs/:org/projects/:project/limits", () =>
+      failing ? apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly.") : page([]),
+    );
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+
+    const dialog = await sheet();
+    const failed = await within(dialog).findByRole("heading", { name: "The limits couldn't load" });
+    const alert = failed.closest("[role=alert]") as HTMLElement;
+    expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
+    expect(dialog).not.toHaveTextContent("No limits on this key");
+    failing = false;
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await within(dialog).findByText("No limits on this key; its owner's and the project's limits apply.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
+  });
+
   it("names a party of a kind it doesn't know by its id", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });

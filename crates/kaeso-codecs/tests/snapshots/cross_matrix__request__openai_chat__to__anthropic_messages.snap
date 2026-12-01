@@ -164,6 +164,166 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "cursor-tool-call-replay": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small TypeScript project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Where is the greeting defined?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Let me look.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "Check the source folder too.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "I'll read the entry file and search for the greeting.",
+              "type": "text"
+            },
+            {
+              "id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+              "input": {
+                "path": "src/index.ts"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            },
+            {
+              "id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+              "input": {
+                "path": "src",
+                "pattern": "greeting"
+              },
+              "name": "grep",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "import { greeting } from \"./greeting\";\nconsole.log(greeting);",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+              "type": "tool_result"
+            },
+            {
+              "content": [
+                {
+                  "text": "src/greeting.ts:1:export const greeting = \"Hello\";",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "toolu_01WxYzAbCdEfGhIjKlMnOpQr",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Thanks. Now rename it to welcome.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Search the workspace for a pattern.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          },
+          "name": "grep"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "explicit-nulls": {
     "body": {
       "max_tokens": 4096,
@@ -963,6 +1123,74 @@ expression: outcomes
     "message": "`properties.totals`, an object without keys, is not supported by Anthropic Messages. Claude returns only the keys a schema lists; list them in `properties`, or send key and value pairs as a list of objects.",
     "param": "response_format",
     "unsupported": "`properties.totals`, an object without keys,"
+  },
+  "openai-python-stream-replay": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Show me the README.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_0",
+              "input": {
+                "path": "README.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "content": [
+                {
+                  "text": "# Example",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_0",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.5-mini",
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "input_schema": {
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
   },
   "openrouter-reasoning": {
     "body": {

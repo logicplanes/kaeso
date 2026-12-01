@@ -1,7 +1,8 @@
 import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Empty, Tabs } from "@logicplanes/kaeso-ui";
+import { AppFrame, Empty, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { useNeedsRight } from "~/auth/needs-right";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { usageSpanQuery } from "~/api/queries/usage";
 import type { PeriodSearch } from "~/format/period";
@@ -26,6 +27,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
   const navigate = useNavigate();
   const by = search.by ?? "project";
   const o = useOverview({ org }, search);
+  const needs = useNeedsRight(org);
   const span = useQuery({ ...usageSpanQuery(org), enabled: o.canUsage });
   const projects = useQuery(orgProjectsQuery(org, true));
   const ready = o.canUsage && (o.period !== "all" || !span.isPending);
@@ -71,11 +73,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
       <AppFrame.Body padding="page">
         <div className="flex flex-col">
           {!o.canUsage ? (
-            <Empty
-              size="md"
-              title={t("orgHome.noUsage", "You can't see this organization's usage")}
-              description={t("orgHome.noUsageHint", "An owner can give you the right to view it.")}
-            />
+            <Empty icon={icons.security} title={t("orgHome.noUsage", "You can't see this organization's usage")} description={needs("usage.org.view")} />
           ) : view === "reliability" ? (
             <Reliability o={o} />
           ) : view === "efficiency" ? (

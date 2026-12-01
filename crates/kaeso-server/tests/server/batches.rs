@@ -1250,3 +1250,265 @@ async fn follow_up_routes_and_jobs_leave_key_fragments_out_of_provider_errors() 
         gen_polled.text()
     );
 }
+
+/// An OpenAI stand-in that takes one batch, `batch-up-1`, and reports it completed.
+async fn one_batch_upstream() -> String {
+    let upstream = axum::Router::new()
+        .route(
+            "/v1/files",
+            axum::routing::post(|| async {
+                axum::Json(json!({ "id": "file-up-1", "object": "file", "purpose": "batch" }))
+            }),
+        )
+        .route(
+            "/v1/batches",
+            axum::routing::post(|| async {
+                axum::Json(json!({ "id": "batch-up-1", "object": "batch", "endpoint": "/v1/chat/completions", "status": "validating", "completion_window": "24h" }))
+            }),
+        )
+        .route(
+            "/v1/batches/batch-up-1",
+            axum::routing::get(|| async {
+                axum::Json(json!({ "id": "batch-up-1", "object": "batch", "endpoint": "/v1/chat/completions", "status": "completed", "output_file_id": "file-out-1" }))
+            }),
+        )
+        .route(
+            "/v1/files/file-out-1/content",
+            axum::routing::get(|| async {
+                format!(
+                    "{}\n",
+                    json!({ "id": "batch_req_1", "custom_id": "fit-1", "response": { "status_code": 200, "request_id": "req_1", "body": { "id": "chatcmpl-1", "object": "chat.completion", "created": 1_700_000_000, "model": "gpt-4o", "choices": [{ "index": 0, "message": { "role": "assistant", "content": "blue" }, "finish_reason": "stop" }], "usage": { "prompt_tokens": 10, "completion_tokens": 18, "total_tokens": 28 } } }, "error": null })
+                )
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let up_url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, upstream).await;
+    });
+    up_url
+}
+
+/// A file of one line that reserves about 150 tokens of a token budget.
+async fn fit_file(env: &Env) -> String {
+    let fit_line = json!({
+        "custom_id": "fit-1",
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": { "model": "gpt-4o", "messages": [{ "role": "user", "content": "Say blue." }], "max_tokens": 140 }
+    })
+    .to_string();
+    upload(env, &env.key, &[fit_line]).await.json()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The holds a batch noted when it was admitted.
+async fn noted_holds(env: &Env) -> Vec<String> {
+    let mut conn = env.app.state.valkey.conn();
+    let noted: Vec<String> = redis::cmd("KEYS")
+        .arg(env.app.state.valkey.key("batchhold:*"))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    let mut holds = Vec::new();
+    for key in noted {
+        let mut members: Vec<String> = redis::cmd("SMEMBERS")
+            .arg(&key)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        holds.append(&mut members);
+    }
+    holds
+}
+
+async fn holding(env: &Env, holds: &str) -> i64 {
+    let mut conn = env.app.state.valkey.conn();
+    redis::cmd("ZCARD")
+        .arg(format!("{holds}:f"))
+        .query_async::<i64>(&mut conn)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
+    let up_url = one_batch_upstream().await;
+    let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
+    let limits_path = format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project);
+    let budget = env
+        .app
+        .post(
+            &limits_path,
+            json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 250, "hard": true, "providers": ["openai"] }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let budget_id = budget.body["id"].as_str().unwrap().to_owned();
+    let fit_file = fit_file(&env).await;
+    let created = create(&env, &env.key, &fit_file).await;
+    assert_eq!(created.status, StatusCode::OK, "{}", created.text());
+    let batch_id = created.json()["id"].as_str().unwrap().to_owned();
+    let holds = noted_holds(&env).await;
+    assert_eq!(holds.len(), 1, "the OpenAI budget's holds: {holds:?}");
+    assert_eq!(holding(&env, &holds[0]).await, 1);
+
+    env.app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{limits_path}/{budget_id}"),
+            Some(json!({ "providers": ["anthropic"] })),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let settled = send(
+        &env,
+        &env.key,
+        "GET",
+        &format!("/v1/batches/{batch_id}"),
+        None,
+        vec![],
+    )
+    .await;
+    assert_eq!(settled.status, StatusCode::OK, "{}", settled.text());
+    assert_eq!(settled.json()["status"], "completed");
+    assert_eq!(
+        holding(&env, &holds[0]).await,
+        0,
+        "the hold it made is gone, though the budget no longer counts OpenAI"
+    );
+    assert!(noted_holds(&env).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_budget_widened_while_a_batch_runs_keeps_counting_what_it_holds() {
+    let up_url = one_batch_upstream().await;
+    let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
+    let limits_path = format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project);
+    let budget = env
+        .app
+        .post(
+            &limits_path,
+            json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 250, "hard": true, "providers": ["openai"] }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let budget_id = budget.body["id"].as_str().unwrap().to_owned();
+    let fit_file = fit_file(&env).await;
+    let first = create(&env, &env.key, &fit_file).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    let first_id = first.json()["id"].as_str().unwrap().to_owned();
+    let holds = noted_holds(&env).await;
+    assert_eq!(holds.len(), 1, "{holds:?}");
+
+    env.app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{limits_path}/{budget_id}"),
+            Some(json!({ "providers": ["openai", "anthropic"] })),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let second = create(&env, &env.key, &fit_file).await;
+    assert_eq!(
+        second.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "the first batch's reservation still counts under the wider scope: {}",
+        second.text()
+    );
+
+    let settled = send(
+        &env,
+        &env.key,
+        "GET",
+        &format!("/v1/batches/{first_id}"),
+        None,
+        vec![],
+    )
+    .await;
+    assert_eq!(settled.status, StatusCode::OK, "{}", settled.text());
+    assert_eq!(settled.json()["status"], "completed");
+    assert_eq!(
+        holding(&env, &holds[0]).await,
+        0,
+        "settling let go of its hold"
+    );
+}
+
+#[tokio::test]
+async fn a_batch_counts_under_its_model_when_the_provider_knows_that_model_by_another_id() {
+    let up_url = one_batch_upstream().await;
+    let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
+    let models = format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project);
+    let listed = env.app.get(&models, &env.owner.cookie).await;
+    let gpt = listed.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == "gpt-4o")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    env.app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{models}/{gpt}"),
+            Some(json!({ "overrides": { "upstream_model": "gpt-4o-2024-08-06" } })),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let org_limits = format!("/orgs/{}/limits", env.owner.org_id);
+    let budget = env
+        .app
+        .post(
+            &org_limits,
+            json!({ "kind": "token_budget", "period": "day", "amount": 1000, "models": ["openai/gpt-4o"] }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let budget_id = budget.body["id"].as_str().unwrap().to_owned();
+
+    let file = fit_file(&env).await;
+    let created = create(&env, &env.key, &file).await;
+    assert_eq!(created.status, StatusCode::OK, "{}", created.text());
+    assert_eq!(
+        noted_holds(&env).await.len(),
+        1,
+        "held under the organization's budget"
+    );
+    let batch_id = created.json()["id"].as_str().unwrap().to_owned();
+    let settled = send(
+        &env,
+        &env.key,
+        "GET",
+        &format!("/v1/batches/{batch_id}"),
+        None,
+        vec![],
+    )
+    .await;
+    assert_eq!(settled.json()["status"], "completed", "{}", settled.text());
+    env.app.state.in_flight.settled().await;
+    kaeso_server::services::usage::flush(&env.app.state)
+        .await
+        .unwrap();
+
+    let r = env
+        .app
+        .get(&format!("{org_limits}/{budget_id}"), &env.owner.cookie)
+        .await;
+    assert_eq!(
+        r.body["used"], "28",
+        "its line's 10 + 18 tokens: {:?}",
+        r.body
+    );
+    assert!(noted_holds(&env).await.is_empty());
+}

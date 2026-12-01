@@ -32,6 +32,7 @@ import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expir
 import { useOrgCurrency } from "./org-money";
 import { useOrgPrices } from "./org-prices";
 import { LimitEditor, limitBody, limitProblem, newLimit, type LimitDraft } from "./limit-editor";
+import { scopeModels } from "./limit-scope";
 import { useProjectRights } from "~/auth/rights";
 import { useNeedsRight } from "~/auth/needs-right";
 
@@ -99,7 +100,8 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount }: Cre
   );
   const allowed = new Set(allowedModels.map((m) => m.id));
   const keptModels = models.filter((id) => allowed.has(id));
-  const keptLimits = limits.map((l) => (l.model && !allowed.has(l.model) ? { ...l, model: null } : l));
+  // A model the key can't call leaves its limits' scopes; the providers they name stay.
+  const keptLimits = limits.map((l) => (l.models.every((m) => allowed.has(m)) ? l : { ...l, models: l.models.filter((m) => allowed.has(m)) }));
   const maxDays = projectView.data?.max_key_lifetime_days ?? orgView.data?.max_key_lifetime_days ?? null;
   const expiry: Expiry = picked ?? defaultExpiry(maxDays);
 
@@ -270,7 +272,12 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount }: Cre
                       </Button>
                     }
                   >
-                    <LimitEditor org={org} value={l} onChange={(d) => setLimits(keptLimits.map((x, j) => (j === i ? d : x)))} models={allowedModels} />
+                    <LimitEditor
+                      org={org}
+                      value={l}
+                      onChange={(d) => setLimits(keptLimits.map((x, j) => (j === i ? d : x)))}
+                      models={scopeModels(allowedModels)}
+                    />
                   </Section>
                 ))}
                 <Button

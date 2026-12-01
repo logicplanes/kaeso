@@ -1,6 +1,8 @@
-use kaeso_core::limits::{Kind, Limit, Period, Subject};
+use kaeso_core::limits::{
+    Kind, Limit, Measure, NamedModel, Period, Resets, Scope, ScopedModel, Since, Subject, Weekday,
+};
 use rust_decimal::Decimal;
-use sqlx::PgExecutor;
+use sqlx::{PgConnection, PgExecutor};
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
@@ -10,14 +12,34 @@ use crate::StoreError;
 pub struct LimitRow {
     pub id: Uuid,
     pub org_id: Uuid,
-    pub project_id: Uuid,
+    /// `None` for an organization's limit.
+    pub project_id: Option<Uuid>,
     pub level: String,
     pub user_id: Option<Uuid>,
     pub service_account_id: Option<Uuid>,
     pub api_key_id: Option<Uuid>,
     pub kind: String,
-    pub catalogue_model_id: Option<Uuid>,
+    pub scoped: bool,
+    /// The catalogue models its scope names, and beside each the provider that serves it and
+    /// the provider's model it calls.
+    pub models: Vec<Uuid>,
+    pub model_providers: Vec<String>,
+    pub models_called: Vec<String>,
+    /// The providers' models an organization's limit names.
+    pub named_providers: Vec<String>,
+    pub named_models: Vec<String>,
+    pub providers: Vec<String>,
+    pub projects: Vec<Uuid>,
     pub period: String,
+    pub rolling: Option<i16>,
+    pub reset_hour: i16,
+    pub week_starts_on: String,
+    pub reset_day: i16,
+    pub measure: String,
+    /// The organization's time zone for limits, else the instance's.
+    pub zone: Option<String>,
+    /// When that zone last changed, in Unix microseconds.
+    pub zone_changed: Option<i64>,
     pub amount: Decimal,
     pub currency: Option<String>,
     pub hard: bool,
@@ -32,22 +54,69 @@ impl LimitRow {
         let corrupt = |what: &str| StoreError::Corrupt(format!("limit {}: {what}", self.id));
         let subject = match (
             self.level.as_str(),
+            self.project_id,
             self.user_id,
             self.service_account_id,
             self.api_key_id,
         ) {
-            ("project", None, None, None) => Subject::Project(self.project_id),
-            ("member", Some(u), None, None) => Subject::User(u),
-            ("member", None, Some(s), None) => Subject::ServiceAccount(s),
-            ("key", None, None, Some(k)) => Subject::Key(k),
+            ("org", None, None, None, None) => Subject::Org(self.org_id),
+            ("project", Some(p), None, None, None) => Subject::Project(p),
+            ("member", Some(_), Some(u), None, None) => Subject::User(u),
+            ("member", Some(_), None, Some(s), None) => Subject::ServiceAccount(s),
+            ("key", Some(_), None, None, Some(k)) => Subject::Key(k),
             _ => return Err(corrupt("subject")),
         };
+        if self.models.len() != self.model_providers.len()
+            || self.models.len() != self.models_called.len()
+            || self.named_providers.len() != self.named_models.len()
+        {
+            return Err(corrupt("scope"));
+        }
+        let scope = Scope::new(
+            self.models
+                .iter()
+                .zip(&self.model_providers)
+                .zip(&self.models_called)
+                .map(|((id, provider), called)| ScopedModel {
+                    id: *id,
+                    provider: provider.clone(),
+                    called: called.clone(),
+                })
+                .collect(),
+            self.providers.clone(),
+        )
+        .with_named(
+            self.named_providers
+                .iter()
+                .zip(&self.named_models)
+                .map(|(provider, model)| NamedModel {
+                    provider: provider.clone(),
+                    model: model.clone(),
+                })
+                .collect(),
+        );
+        if scope.is_every() == self.scoped {
+            return Err(corrupt("scope"));
+        }
         Ok(Limit {
             id: self.id,
             subject,
             kind: Kind::parse(&self.kind).ok_or_else(|| corrupt("kind"))?,
-            model: self.catalogue_model_id,
+            scope,
             period: Period::parse(&self.period).ok_or_else(|| corrupt("period"))?,
+            rolling: match self.rolling {
+                Some(n) => Some(u16::try_from(n).map_err(|_| corrupt("rolling"))?),
+                None => None,
+            },
+            resets: Resets {
+                hour: u8::try_from(self.reset_hour).map_err(|_| corrupt("reset hour"))?,
+                weekday: Weekday::parse(&self.week_starts_on)
+                    .ok_or_else(|| corrupt("week start"))?,
+                day: u8::try_from(self.reset_day).map_err(|_| corrupt("reset day"))?,
+            },
+            measure: Measure::parse(&self.measure).ok_or_else(|| corrupt("measure"))?,
+            zone: self.zone.clone(),
+            zone_changed: self.zone_changed,
             amount: self.amount,
             currency: self.currency.clone(),
             hard: self.hard,
@@ -56,12 +125,14 @@ impl LimitRow {
                 .iter()
                 .filter_map(|t| u8::try_from(*t).ok())
                 .collect(),
+            projects: self.projects.clone(),
         })
     }
 }
 
 fn subject_columns(s: Subject) -> (&'static str, Option<Uuid>, Option<Uuid>, Option<Uuid>) {
     match s {
+        Subject::Org(_) => ("org", None, None, None),
         Subject::Project(_) => ("project", None, None, None),
         Subject::User(u) => ("member", Some(u), None, None),
         Subject::ServiceAccount(a) => ("member", None, Some(a), None),
@@ -69,18 +140,25 @@ fn subject_columns(s: Subject) -> (&'static str, Option<Uuid>, Option<Uuid>, Opt
     }
 }
 
+fn named(l: &Limit) -> Vec<String> {
+    l.scope.named.iter().map(ToString::to_string).collect()
+}
+
+/// `project_id` is `None` for an organization's limit.
 pub async fn insert(
-    db: impl PgExecutor<'_>,
+    db: &mut PgConnection,
     org_id: Uuid,
-    project_id: Uuid,
+    project_id: Option<Uuid>,
     l: &Limit,
 ) -> Result<bool, StoreError> {
     let (level, user, account, key) = subject_columns(l.subject);
     let thresholds: Vec<i16> = l.thresholds.iter().map(|t| i16::from(*t)).collect();
     let r = sqlx::query!(
         "INSERT INTO limits (id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, \
-         catalogue_model_id, period, amount, currency, hard, alert_thresholds) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT DO NOTHING",
+         scoped, period, amount, currency, hard, alert_thresholds, projects_named, rolling, reset_hour, \
+         week_starts_on, reset_day, measure) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) \
+         ON CONFLICT DO NOTHING",
         l.id,
         org_id,
         project_id,
@@ -89,38 +167,154 @@ pub async fn insert(
         account,
         key,
         l.kind.as_str(),
-        l.model,
+        !l.scope.is_every(),
         l.period.as_str(),
         l.amount,
         l.currency.as_deref(),
         l.hard,
-        &thresholds
+        &thresholds,
+        !l.projects.is_empty(),
+        l.rolling.map(|n| i16::try_from(n).unwrap_or(i16::MAX)),
+        i16::from(l.resets.hour),
+        l.resets.weekday.as_str(),
+        i16::from(l.resets.day),
+        l.measure.as_str()
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?;
-    Ok(r.rows_affected() == 1)
+    if r.rows_affected() != 1 {
+        return Ok(false);
+    }
+    add_scope(db, l).await?;
+    add_projects(db, org_id, l).await?;
+    Ok(true)
 }
 
+async fn add_scope(db: &mut PgConnection, l: &Limit) -> Result<(), StoreError> {
+    let (named_providers, named_models): (Vec<String>, Vec<String>) = l
+        .scope
+        .named
+        .iter()
+        .map(|n| (n.provider.clone(), n.model.clone()))
+        .unzip();
+    sqlx::query!(
+        "INSERT INTO limit_scopes (limit_id, catalogue_model_id, provider, model_id) \
+         SELECT $1::uuid, m, NULL::text, NULL::text FROM unnest($2::uuid[]) AS m \
+         UNION ALL SELECT $1::uuid, NULL::uuid, p, NULL::text FROM unnest($3::text[]) AS p \
+         UNION ALL SELECT $1::uuid, NULL::uuid, np, nm FROM unnest($4::text[], $5::text[]) AS n(np, nm) \
+         ON CONFLICT DO NOTHING",
+        l.id,
+        &l.scope.model_ids(),
+        &l.scope.providers,
+        &named_providers,
+        &named_models
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(())
+}
+
+async fn add_projects(db: &mut PgConnection, org_id: Uuid, l: &Limit) -> Result<(), StoreError> {
+    if l.projects.is_empty() {
+        return Ok(());
+    }
+    sqlx::query!(
+        "INSERT INTO limit_projects (limit_id, org_id, project_id) \
+         SELECT $1, $2, p FROM unnest($3::uuid[]) AS p ON CONFLICT DO NOTHING",
+        l.id,
+        org_id,
+        &l.projects
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(())
+}
+
+/// `project_id` is `None` for an organization's limit.
 pub async fn update(
-    db: impl PgExecutor<'_>,
-    project_id: Uuid,
+    db: &mut PgConnection,
+    org_id: Uuid,
+    project_id: Option<Uuid>,
     l: &Limit,
 ) -> Result<bool, StoreError> {
     let thresholds: Vec<i16> = l.thresholds.iter().map(|t| i16::from(*t)).collect();
-    Ok(sqlx::query!(
-        "UPDATE limits SET amount = $3, currency = $6, hard = $4, alert_thresholds = $5, revision = revision + 1, \
-         updated_at = now() WHERE project_id = $1 AND id = $2",
+    let changed = sqlx::query!(
+        "UPDATE limits SET amount = $4, currency = $7, hard = $5, alert_thresholds = $6, scoped = $8, \
+         projects_named = $9, revision = revision + 1, updated_at = now() \
+         WHERE org_id = $1 AND project_id IS NOT DISTINCT FROM $2 AND id = $3",
+        org_id,
         project_id,
         l.id,
         l.amount,
         l.hard,
         &thresholds,
-        l.currency.as_deref()
+        l.currency.as_deref(),
+        !l.scope.is_every(),
+        !l.projects.is_empty()
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?
     .rows_affected()
-        == 1)
+        == 1;
+    if !changed {
+        return Ok(false);
+    }
+    // New entries first and `scoped` already set: the trigger that drops a limit whose scope
+    // empties must never see this one empty on the way.
+    add_scope(db, l).await?;
+    sqlx::query!(
+        "DELETE FROM limit_scopes WHERE limit_id = $1 \
+         AND (catalogue_model_id IS NULL OR catalogue_model_id <> ALL($2::uuid[])) \
+         AND (provider IS NULL OR model_id IS NOT NULL OR provider <> ALL($3::text[])) \
+         AND (model_id IS NULL OR provider || '/' || model_id <> ALL($4::text[]))",
+        l.id,
+        &l.scope.model_ids(),
+        &l.scope.providers,
+        &named(l)
+    )
+    .execute(&mut *db)
+    .await?;
+    add_projects(db, org_id, l).await?;
+    sqlx::query!(
+        "DELETE FROM limit_projects WHERE limit_id = $1 AND project_id <> ALL($2::uuid[])",
+        l.id,
+        &l.projects
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(true)
+}
+
+/// What [`forget_provider`] changed: the projects whose limits named the provider, and whether
+/// one of the organization's own limits did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Forgotten {
+    pub projects: Vec<Uuid>,
+    pub org: bool,
+}
+
+/// Takes a provider and its models out of the scope of every limit of an organization, as when
+/// its custom provider is deleted; a limit that named nothing else goes with it.
+pub async fn forget_provider(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    provider: &str,
+) -> Result<Forgotten, StoreError> {
+    let touched = sqlx::query_scalar!(
+        "DELETE FROM limit_scopes s USING limits l WHERE s.limit_id = l.id AND l.org_id = $1 \
+         AND s.provider = $2 RETURNING l.project_id",
+        org_id,
+        provider
+    )
+    .fetch_all(db)
+    .await?;
+    let mut forgotten = Forgotten {
+        org: touched.iter().any(Option::is_none),
+        projects: touched.into_iter().flatten().collect(),
+    };
+    forgotten.projects.sort_unstable();
+    forgotten.projects.dedup();
+    Ok(forgotten)
 }
 
 pub async fn delete(
@@ -139,6 +333,22 @@ pub async fn delete(
         == 1)
 }
 
+pub async fn delete_of_org(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    id: Uuid,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "DELETE FROM limits WHERE org_id = $1 AND level = 'org' AND id = $2",
+        org_id,
+        id
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
 pub async fn delete_of_user(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -147,7 +357,7 @@ pub async fn delete_of_user(
 ) -> Result<Vec<Uuid>, StoreError> {
     let mut projects = sqlx::query_scalar!(
         "DELETE FROM limits WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND user_id = $3 \
-         RETURNING project_id",
+         RETURNING project_id AS \"project_id!\"",
         org_id,
         project_id,
         user_id
@@ -159,20 +369,88 @@ pub async fn delete_of_user(
     Ok(projects)
 }
 
+/// Which limits [`select`] reads.
+#[derive(Clone, Copy, Debug, Default)]
+struct Which {
+    org: Option<Uuid>,
+    project: Option<Uuid>,
+    id: Option<Uuid>,
+    org_level: bool,
+}
+
+// A limit whose scope or project set lost every entry it named is skipped, never read as one
+// for every request or every project.
+async fn select(db: impl PgExecutor<'_>, w: Which) -> Result<Vec<LimitRow>, StoreError> {
+    Ok(sqlx::query_as!(
+        LimitRow,
+        "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, l.kind, l.scoped, \
+         coalesce(s.models, '{}') AS \"models!\", coalesce(s.model_providers, '{}') AS \"model_providers!\", \
+         coalesce(s.models_called, '{}') AS \"models_called!\", \
+         coalesce(s.named_providers, '{}') AS \"named_providers!\", coalesce(s.named_models, '{}') AS \"named_models!\", \
+         coalesce(s.providers, '{}') AS \"providers!\", coalesce(lp.projects, '{}') AS \"projects!\", \
+         l.period, l.rolling, l.reset_hour, l.week_starts_on, l.reset_day, l.measure, \
+         coalesce(o.limits_time_zone, (SELECT i.timezone FROM instance_settings i LIMIT 1)) AS zone, \
+         (extract(epoch FROM greatest(o.limits_time_zone_changed_at, \
+           (SELECT i.timezone_changed_at FROM instance_settings i LIMIT 1))) * 1000000)::bigint AS zone_changed, \
+         l.amount, l.currency, l.hard, l.alert_thresholds, \
+         l.created_at, l.updated_at, l.revision FROM limits l JOIN organizations o ON o.id = l.org_id \
+         LEFT JOIN LATERAL ( \
+           SELECT array_agg(x.catalogue_model_id ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS models, \
+             array_agg(c.provider ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS model_providers, \
+             array_agg(coalesce(c.line_target, c.model_id) ORDER BY x.catalogue_model_id) FILTER (WHERE x.catalogue_model_id IS NOT NULL) AS models_called, \
+             array_agg(x.provider ORDER BY x.provider, x.model_id) FILTER (WHERE x.model_id IS NOT NULL) AS named_providers, \
+             array_agg(x.model_id ORDER BY x.provider, x.model_id) FILTER (WHERE x.model_id IS NOT NULL) AS named_models, \
+             array_agg(x.provider ORDER BY x.provider) FILTER (WHERE x.provider IS NOT NULL AND x.model_id IS NULL) AS providers \
+           FROM limit_scopes x LEFT JOIN catalogue_models c ON c.id = x.catalogue_model_id WHERE x.limit_id = l.id) s ON true \
+         LEFT JOIN LATERAL (SELECT array_agg(p.project_id ORDER BY p.project_id) AS projects \
+           FROM limit_projects p WHERE p.limit_id = l.id) lp ON true \
+         WHERE ($1::uuid IS NULL OR l.org_id = $1) AND ($2::uuid IS NULL OR l.project_id = $2) \
+         AND ($3::uuid IS NULL OR l.id = $3) AND (NOT $4 OR l.level = 'org') \
+         AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL AND s.named_models IS NULL) \
+         AND NOT (l.projects_named AND lp.projects IS NULL) ORDER BY l.level, l.id",
+        w.org,
+        w.project,
+        w.id,
+        w.org_level
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn get(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     id: Uuid,
 ) -> Result<Option<LimitRow>, StoreError> {
-    Ok(sqlx::query_as!(
-        LimitRow,
-        "SELECT id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, catalogue_model_id, \
-         period, amount, currency, hard, alert_thresholds, created_at, updated_at, revision FROM limits WHERE project_id = $1 AND id = $2",
-        project_id,
-        id
+    let rows = select(
+        db,
+        Which {
+            project: Some(project_id),
+            id: Some(id),
+            ..Which::default()
+        },
     )
-    .fetch_optional(db)
-    .await?)
+    .await?;
+    Ok(rows.into_iter().next())
+}
+
+/// One of the organization's own limits.
+pub async fn get_of_org(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    id: Uuid,
+) -> Result<Option<LimitRow>, StoreError> {
+    let rows = select(
+        db,
+        Which {
+            org: Some(org_id),
+            id: Some(id),
+            org_level: true,
+            ..Which::default()
+        },
+    )
+    .await?;
+    Ok(rows.into_iter().next())
 }
 
 pub async fn lock_project(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<(), StoreError> {
@@ -185,28 +463,55 @@ pub async fn lock_project(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<(
     Ok(())
 }
 
-pub async fn list(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<Vec<LimitRow>, StoreError> {
-    Ok(sqlx::query_as!(
-        LimitRow,
-        "SELECT id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, catalogue_model_id, \
-         period, amount, currency, hard, alert_thresholds, created_at, updated_at, revision FROM limits WHERE project_id = $1 \
-         ORDER BY level, id",
-        project_id
-    )
-    .fetch_all(db)
-    .await?)
-}
-
-pub async fn list_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<LimitRow>, StoreError> {
-    Ok(sqlx::query_as!(
-        LimitRow,
-        "SELECT id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, catalogue_model_id, \
-         period, amount, currency, hard, alert_thresholds, created_at, updated_at, revision FROM limits WHERE org_id = $1 \
-         ORDER BY id",
+/// The organization's limits lock: every limit change in the organization takes it before a
+/// project's, so a project's limits and the organization's are checked against each other.
+pub async fn lock_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('limits-org:' || $1::uuid::text, 0))",
         org_id
     )
-    .fetch_all(db)
-    .await?)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn list(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<Vec<LimitRow>, StoreError> {
+    select(
+        db,
+        Which {
+            project: Some(project_id),
+            ..Which::default()
+        },
+    )
+    .await
+}
+
+/// Every limit in the organization, its own and its projects'.
+pub async fn list_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<LimitRow>, StoreError> {
+    select(
+        db,
+        Which {
+            org: Some(org_id),
+            ..Which::default()
+        },
+    )
+    .await
+}
+
+/// The organization's own limits.
+pub async fn list_of_org(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+) -> Result<Vec<LimitRow>, StoreError> {
+    select(
+        db,
+        Which {
+            org: Some(org_id),
+            org_level: true,
+            ..Which::default()
+        },
+    )
+    .await
 }
 
 /// What a group's media requests made or heard, and how many of its requests had no known price.
@@ -234,6 +539,8 @@ impl MediaSums {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UsageRow {
     pub day: Date,
+    /// The UTC quarter hour it fell in; a row without one counts at its day's start.
+    pub quarter: Option<OffsetDateTime>,
     pub org_id: Uuid,
     pub project_id: Uuid,
     pub user_id: Option<Uuid>,
@@ -259,10 +566,145 @@ pub struct UsageRow {
     pub media: MediaSums,
 }
 
-pub async fn add_usage(db: impl PgExecutor<'_>, rows: &[UsageRow]) -> Result<(), StoreError> {
+/// Adds usage to its days and its quarter hours together, so a limit never reads one without the other.
+pub async fn add_usage(pool: &sqlx::PgPool, rows: &[UsageRow]) -> Result<(), StoreError> {
     if rows.is_empty() {
         return Ok(());
     }
+    let mut tx = pool.begin().await?;
+    add_daily(&mut tx, &merged(rows, |r| (r.day, None))).await?;
+    add_quarters(&mut tx, &merged(rows, |r| (r.day, Some(quarter_of(r))))).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+fn quarter_of(r: &UsageRow) -> OffsetDateTime {
+    r.quarter
+        .unwrap_or_else(|| r.day.with_time(time::Time::MIDNIGHT).assume_utc())
+}
+
+// A single upsert can't touch a row twice, so rows that share a table's key (quarters of one day,
+// or dialects and provider keys of one quarter) are summed first.
+fn merged(
+    rows: &[UsageRow],
+    when: impl Fn(&UsageRow) -> (Date, Option<OffsetDateTime>),
+) -> Vec<UsageRow> {
+    let mut out: Vec<UsageRow> = Vec::new();
+    let mut at: std::collections::HashMap<_, usize> = std::collections::HashMap::new();
+    for r in rows {
+        let (day, quarter) = when(r);
+        let by_quarter = quarter.is_some();
+        let key = (
+            day,
+            quarter,
+            r.project_id,
+            r.api_key_id,
+            r.user_id,
+            r.service_account_id,
+            r.provider.clone(),
+            r.model_id.clone(),
+            (!by_quarter).then(|| {
+                (
+                    r.ingress_dialect.clone(),
+                    r.egress_dialect.clone(),
+                    r.credential_id,
+                )
+            }),
+            r.source_id,
+        );
+        match at.get(&key).and_then(|i| out.get_mut(*i)) {
+            Some(o) => {
+                o.requests = o.requests.saturating_add(r.requests);
+                o.errors = o.errors.saturating_add(r.errors);
+                o.input_tokens = o.input_tokens.saturating_add(r.input_tokens);
+                o.output_tokens = o.output_tokens.saturating_add(r.output_tokens);
+                o.cache_read_tokens = o.cache_read_tokens.saturating_add(r.cache_read_tokens);
+                o.cache_write_tokens = o.cache_write_tokens.saturating_add(r.cache_write_tokens);
+                o.reasoning_tokens = o.reasoning_tokens.saturating_add(r.reasoning_tokens);
+                o.cost += r.cost;
+                o.media.add(&r.media);
+                o.catalogue_model_id = o.catalogue_model_id.or(r.catalogue_model_id);
+            }
+            None => {
+                at.insert(key, out.len());
+                out.push(UsageRow {
+                    day,
+                    quarter,
+                    ..r.clone()
+                });
+            }
+        }
+    }
+    out
+}
+
+async fn add_quarters(db: &mut PgConnection, rows: &[UsageRow]) -> Result<(), StoreError> {
+    macro_rules! col {
+        ($f:ident) => {
+            rows.iter().map(|r| r.$f.clone()).collect::<Vec<_>>()
+        };
+    }
+    let quarters: Vec<OffsetDateTime> = rows.iter().map(quarter_of).collect();
+    sqlx::query!(
+        "INSERT INTO usage_quarter_hours AS u (quarter, org_id, project_id, user_id, service_account_id, api_key_id, \
+           catalogue_model_id, model_id, provider, source_id, requests, errors, input_tokens, output_tokens, \
+           cache_read_tokens, cache_write_tokens, cost) \
+         SELECT * FROM unnest($1::timestamptz[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], \
+           $7::uuid[], $8::text[], $9::text[], $10::uuid[], $11::bigint[], $12::bigint[], $13::bigint[], \
+           $14::bigint[], $15::bigint[], $16::bigint[], $17::numeric[]) \
+         ON CONFLICT (project_id, quarter, api_key_id, user_id, service_account_id, provider, model_id, source_id) \
+         DO UPDATE SET requests = u.requests + excluded.requests, errors = u.errors + excluded.errors, \
+           input_tokens = u.input_tokens + excluded.input_tokens, \
+           output_tokens = u.output_tokens + excluded.output_tokens, \
+           cache_read_tokens = u.cache_read_tokens + excluded.cache_read_tokens, \
+           cache_write_tokens = u.cache_write_tokens + excluded.cache_write_tokens, cost = u.cost + excluded.cost, \
+           catalogue_model_id = coalesce(excluded.catalogue_model_id, u.catalogue_model_id)",
+        &quarters,
+        &col!(org_id),
+        &col!(project_id),
+        &col!(user_id) as &[Option<Uuid>],
+        &col!(service_account_id) as &[Option<Uuid>],
+        &col!(api_key_id) as &[Option<Uuid>],
+        &col!(catalogue_model_id) as &[Option<Uuid>],
+        &col!(model_id),
+        &col!(provider),
+        &col!(source_id) as &[Option<Uuid>],
+        &col!(requests),
+        &col!(errors),
+        &col!(input_tokens),
+        &col!(output_tokens),
+        &col!(cache_read_tokens),
+        &col!(cache_write_tokens),
+        &col!(cost)
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(())
+}
+
+/// How long quarter-hour usage and window alerts are kept: the longest rolling window and a little more.
+pub const QUARTERS_KEPT: time::Duration = time::Duration::days(95);
+
+/// Drops quarter-hour usage and window alerts from before `before`; daily usage keeps the rest.
+pub async fn prune_quarters(
+    db: &mut PgConnection,
+    before: OffsetDateTime,
+) -> Result<u64, StoreError> {
+    let quarters = sqlx::query!("DELETE FROM usage_quarter_hours WHERE quarter < $1", before)
+        .execute(&mut *db)
+        .await?
+        .rows_affected();
+    let alerts = sqlx::query!(
+        "DELETE FROM limit_alerts_sent WHERE window_start < $1",
+        before
+    )
+    .execute(&mut *db)
+    .await?
+    .rows_affected();
+    Ok(quarters + alerts)
+}
+
+async fn add_daily(db: &mut PgConnection, rows: &[UsageRow]) -> Result<(), StoreError> {
     macro_rules! col {
         ($f:ident) => {
             rows.iter().map(|r| r.$f.clone()).collect::<Vec<_>>()
@@ -322,47 +764,243 @@ pub async fn add_usage(db: impl PgExecutor<'_>, rows: &[UsageRow]) -> Result<(),
         &col!(credential_id) as &[Option<Uuid>],
         &col!(source_id) as &[Option<Uuid>]
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?;
     Ok(())
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Used {
+    /// Every token: input, output and both kinds of cache.
     pub tokens: i64,
+    pub input: i64,
+    pub output: i64,
+    pub cache_read: i64,
+    pub cache_write: i64,
     pub cost: Decimal,
     pub succeeded: i64,
 }
 
-pub async fn used(
-    db: impl PgExecutor<'_>,
-    project_id: Uuid,
+impl Used {
+    pub fn add(&mut self, o: &Used) {
+        self.tokens = self.tokens.saturating_add(o.tokens);
+        self.input = self.input.saturating_add(o.input);
+        self.output = self.output.saturating_add(o.output);
+        self.cache_read = self.cache_read.saturating_add(o.cache_read);
+        self.cache_write = self.cache_write.saturating_add(o.cache_write);
+        self.cost += o.cost;
+        self.succeeded = self.succeeded.saturating_add(o.succeeded);
+    }
+
+    fn of(
+        input: i64,
+        output: i64,
+        cache_read: i64,
+        cache_write: i64,
+        cost: Decimal,
+        succeeded: i64,
+    ) -> Used {
+        Used {
+            tokens: input
+                .saturating_add(output)
+                .saturating_add(cache_read)
+                .saturating_add(cache_write),
+            input,
+            output,
+            cache_read,
+            cache_write,
+            cost,
+            succeeded,
+        }
+    }
+}
+
+/// What one UTC hour of a window used; a day from before quarter-hour usage was kept counts at its
+/// first hour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HourUsed {
+    pub hour: OffsetDateTime,
+    pub used: Used,
+}
+
+/// Whose usage a limit counts: a project's, or an organization's projects (all when none are named),
+/// narrowed to a member or key and to its scope; with `observed`, only what sources reported.
+struct Counted<'a> {
+    org: Option<Uuid>,
+    projects: Vec<Uuid>,
     subject: Subject,
-    model: Option<Uuid>,
+    scope: &'a Scope,
+    named: Vec<String>,
+    observed: bool,
+}
+
+impl<'a> Counted<'a> {
+    fn of_project(
+        project: Uuid,
+        subject: Subject,
+        scope: &'a Scope,
+        observed: bool,
+    ) -> Counted<'a> {
+        Counted {
+            org: None,
+            projects: vec![project],
+            subject,
+            scope,
+            named: Vec::new(),
+            observed,
+        }
+    }
+
+    fn of_org(org: Uuid, l: &'a Limit, observed: bool) -> Counted<'a> {
+        Counted {
+            org: Some(org),
+            projects: l.projects.clone(),
+            subject: l.subject,
+            scope: &l.scope,
+            named: named(l),
+            observed,
+        }
+    }
+}
+
+async fn used_daily(
+    db: impl PgExecutor<'_>,
+    c: &Counted<'_>,
     since: Option<Date>,
 ) -> Result<Used, StoreError> {
-    let (level, user, account, key) = subject_columns(subject);
+    let (level, user, account, key) = subject_columns(c.subject);
     let r = sqlx::query!(
-        "SELECT coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0)::bigint AS \"tokens!\", \
-           coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily WHERE project_id = $1 \
-           AND ($2 <> 'member' OR user_id IS NOT DISTINCT FROM $3 AND service_account_id IS NOT DISTINCT FROM $4) \
-           AND ($5::uuid IS NULL OR api_key_id = $5) AND ($6::uuid IS NULL OR catalogue_model_id = $6) \
-           AND ($7::date IS NULL OR day >= $7)",
-        project_id,
+        "SELECT coalesce(sum(input_tokens), 0)::bigint AS \"input!\", coalesce(sum(output_tokens), 0)::bigint AS \"output!\", \
+           coalesce(sum(cache_read_tokens), 0)::bigint AS \"cache_read!\", coalesce(sum(cache_write_tokens), 0)::bigint AS \"cache_write!\", \
+           coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily \
+         WHERE ($1::uuid IS NULL OR org_id = $1) AND (cardinality($2::uuid[]) = 0 OR project_id = ANY($2)) \
+           AND (NOT $3 OR source_id IS NOT NULL) \
+           AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) \
+           AND ($7::uuid IS NULL OR api_key_id = $7) \
+           AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) \
+             OR provider || '/' || model_id = ANY($11::text[])) \
+           AND ($12::date IS NULL OR day >= $12)",
+        c.org,
+        &c.projects,
+        c.observed,
         level,
         user,
         account,
         key,
-        model,
+        c.scope.is_every(),
+        &c.scope.model_ids(),
+        &c.scope.providers,
+        &c.named,
         since
     )
     .fetch_one(db)
     .await?;
-    Ok(Used {
-        tokens: r.tokens,
-        cost: r.cost,
-        succeeded: r.succeeded,
-    })
+    Ok(Used::of(
+        r.input,
+        r.output,
+        r.cache_read,
+        r.cache_write,
+        r.cost,
+        r.succeeded,
+    ))
+}
+
+// `from` is a whole quarter hour; rows come by quarter, or by day before quarters were kept, when
+// the whole days that start at or after `from` stand in for them.
+async fn used_by_quarter(
+    db: impl PgExecutor<'_>,
+    c: &Counted<'_>,
+    from: OffsetDateTime,
+) -> Result<Vec<(OffsetDateTime, Used)>, StoreError> {
+    let (level, user, account, key) = subject_columns(c.subject);
+    let rows = sqlx::query!(
+        "WITH kept AS (SELECT since FROM usage_quarter_hours_since), \
+         rows AS ( \
+           SELECT quarter, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost, requests - errors AS succeeded, \
+             org_id, project_id, source_id, user_id, service_account_id, api_key_id, catalogue_model_id, provider, model_id \
+           FROM usage_quarter_hours, kept WHERE quarter >= greatest($12, kept.since) \
+           UNION ALL \
+           SELECT day::timestamp AT TIME ZONE 'UTC', input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost, \
+             requests - errors, org_id, project_id, source_id, user_id, service_account_id, api_key_id, catalogue_model_id, provider, model_id \
+           FROM usage_daily, kept WHERE $12 < kept.since AND day::timestamp AT TIME ZONE 'UTC' >= $12 \
+             AND day < (kept.since AT TIME ZONE 'UTC')::date) \
+         SELECT quarter AS \"quarter!\", sum(input_tokens)::bigint AS \"input!\", sum(output_tokens)::bigint AS \"output!\", \
+           sum(cache_read_tokens)::bigint AS \"cache_read!\", sum(cache_write_tokens)::bigint AS \"cache_write!\", \
+           sum(cost) AS \"cost!\", sum(succeeded)::bigint AS \"succeeded!\" FROM rows \
+         WHERE ($1::uuid IS NULL OR org_id = $1) AND (cardinality($2::uuid[]) = 0 OR project_id = ANY($2)) \
+           AND (NOT $3 OR source_id IS NOT NULL) \
+           AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) \
+           AND ($7::uuid IS NULL OR api_key_id = $7) \
+           AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) \
+             OR provider || '/' || model_id = ANY($11::text[])) \
+         GROUP BY quarter ORDER BY quarter",
+        c.org,
+        &c.projects,
+        c.observed,
+        level,
+        user,
+        account,
+        key,
+        c.scope.is_every(),
+        &c.scope.model_ids(),
+        &c.scope.providers,
+        &c.named,
+        from
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let used = Used::of(
+                r.input,
+                r.output,
+                r.cache_read,
+                r.cache_write,
+                r.cost,
+                r.succeeded,
+            );
+            (r.quarter, used)
+        })
+        .collect())
+}
+
+fn whole(at: OffsetDateTime, secs: i64) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp(at.unix_timestamp().div_euclid(secs) * secs).unwrap_or(at)
+}
+
+async fn used_since(
+    db: impl PgExecutor<'_>,
+    c: &Counted<'_>,
+    since: Since,
+) -> Result<Used, StoreError> {
+    match since {
+        Since::Ever => used_daily(db, c, None).await,
+        Since::Days(day) => used_daily(db, c, Some(day)).await,
+        Since::At(at) => Ok(used_by_quarter(db, c, whole(at, 900)).await?.iter().fold(
+            Used::default(),
+            |mut u, (_, used)| {
+                u.add(used);
+                u
+            },
+        )),
+    }
+}
+
+/// What a project's limit has used since its window began.
+pub async fn used(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    subject: Subject,
+    scope: &Scope,
+    since: Since,
+) -> Result<Used, StoreError> {
+    used_since(
+        db,
+        &Counted::of_project(project_id, subject, scope, false),
+        since,
+    )
+    .await
 }
 
 /// The part of [`used`] that sources reported, which Kaeso counts but can't refuse.
@@ -370,32 +1008,70 @@ pub async fn used_observed(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     subject: Subject,
-    model: Option<Uuid>,
-    since: Option<Date>,
+    scope: &Scope,
+    since: Since,
 ) -> Result<Used, StoreError> {
-    let (level, user, account, key) = subject_columns(subject);
-    let r = sqlx::query!(
-        "SELECT coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0)::bigint AS \"tokens!\", \
-           coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily WHERE project_id = $1 \
-           AND source_id IS NOT NULL \
-           AND ($2 <> 'member' OR user_id IS NOT DISTINCT FROM $3 AND service_account_id IS NOT DISTINCT FROM $4) \
-           AND ($5::uuid IS NULL OR api_key_id = $5) AND ($6::uuid IS NULL OR catalogue_model_id = $6) \
-           AND ($7::date IS NULL OR day >= $7)",
-        project_id,
-        level,
-        user,
-        account,
-        key,
-        model,
-        since
+    used_since(
+        db,
+        &Counted::of_project(project_id, subject, scope, true),
+        since,
     )
-    .fetch_one(db)
+    .await
+}
+
+/// What an organization's limit has used: every project's usage, or that of the projects it
+/// names, that its scope counts; with `observed`, only what sources reported.
+pub async fn used_of_org(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    l: &Limit,
+    since: Since,
+    observed: bool,
+) -> Result<Used, StoreError> {
+    used_since(db, &Counted::of_org(org_id, l, observed), since).await
+}
+
+/// What a limit used in each hour from `from` on, for a rolling window's hourly counts. `project`
+/// is the project of a project's limit; an organization's limit names its own.
+pub async fn used_by_hour(
+    db: impl PgExecutor<'_>,
+    project: Option<Uuid>,
+    l: &Limit,
+    from: OffsetDateTime,
+) -> Result<Vec<HourUsed>, StoreError> {
+    let counted = match (l.subject, project) {
+        (Subject::Org(org), _) => Counted::of_org(org, l, false),
+        (subject, Some(p)) => Counted::of_project(p, subject, &l.scope, false),
+        (_, None) => return Ok(Vec::new()),
+    };
+    let mut hours: Vec<HourUsed> = Vec::new();
+    for (quarter, used) in used_by_quarter(db, &counted, whole(from, 3600)).await? {
+        let hour = whole(quarter, 3600);
+        match hours.last_mut() {
+            Some(h) if h.hour == hour => h.used.add(&used),
+            _ => hours.push(HourUsed { hour, used }),
+        }
+    }
+    Ok(hours)
+}
+
+/// Owners and admins of the organization who get its budget alerts.
+pub async fn org_alert_recipients(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+) -> Result<Vec<(Uuid, String)>, StoreError> {
+    let rows = sqlx::query!(
+        "SELECT DISTINCT u.id, u.email AS \"email!\" FROM users u \
+         JOIN org_memberships m ON m.user_id = u.id AND m.org_id = $1 AND m.preset IN ('owner', 'admin') \
+         WHERE u.state = 'active' AND u.email IS NOT NULL \
+         AND NOT EXISTS (SELECT 1 FROM notification_settings s \
+                         WHERE s.user_id = u.id AND s.kind = 'budget_alerts' AND s.delivery = 'off') \
+         AND NOT EXISTS (SELECT 1 FROM notification_mutes n WHERE n.user_id = u.id AND n.org_id = $1)",
+        org_id
+    )
+    .fetch_all(db)
     .await?;
-    Ok(Used {
-        tokens: r.tokens,
-        cost: r.cost,
-        succeeded: r.succeeded,
-    })
+    Ok(rows.into_iter().map(|r| (r.id, r.email)).collect())
 }
 
 pub async fn mark_alert(
@@ -408,6 +1084,25 @@ pub async fn mark_alert(
         "INSERT INTO budget_alerts_sent (limit_id, period_start, threshold) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
         limit_id,
         period_start,
+        i16::from(threshold)
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// Marks an alert sent for a window by its start, once; `false` when it was already.
+pub async fn mark_window_alert(
+    db: impl PgExecutor<'_>,
+    limit_id: Uuid,
+    window_start: OffsetDateTime,
+    threshold: u8,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "INSERT INTO limit_alerts_sent (limit_id, window_start, threshold) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+        limit_id,
+        window_start,
         i16::from(threshold)
     )
     .execute(db)

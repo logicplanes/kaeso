@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { Empty } from "./empty.js";
+import { icons } from "../../icons/vocabulary.js";
 
 describe("Empty", () => {
   it("titles an empty state with a heading at every size", () => {
@@ -18,8 +19,34 @@ describe("Empty", () => {
     expect(container.firstElementChild).toHaveClass("items-start", "text-start");
     rerender(<Empty size="md" title="No members" />);
     expect(container.firstElementChild).toHaveClass("items-start", "text-start");
+    rerender(<Empty size="sm" title="No requests yet" />);
+    expect(container.firstElementChild).toHaveClass("items-start", "text-start");
     rerender(<Empty size="compact" title="No rows" />);
     expect(container.firstElementChild).toHaveClass("items-center", "text-center");
+  });
+
+  it("shows the place's icon in a quiet tile on pages and sections, hidden from assistive technology, and never in a card or a row", () => {
+    const { container, rerender } = render(<Empty icon={icons.key} title="No keys yet" />);
+    const tile = () => container.querySelector("span[aria-hidden] svg");
+    expect(tile()).not.toBeNull();
+    rerender(<Empty size="md" icon={icons.key} title="No keys yet" />);
+    expect(tile()).not.toBeNull();
+    rerender(<Empty size="sm" icon={icons.key} title="No keys yet" />);
+    expect(tile()).toBeNull();
+    rerender(<Empty size="compact" icon={icons.key} title="No keys yet" />);
+    expect(tile()).toBeNull();
+  });
+
+  it("announces an error as an alert and colours only its icon", () => {
+    const { container, rerender } = render(
+      <Empty tone="error" icon={icons.warning} title="Couldn't load the keys" description="The gateway didn't answer in time." />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the keys");
+    expect(container.querySelector("span[aria-hidden]")).toHaveClass("text-danger-text");
+    expect(screen.getByRole("heading", { name: "Couldn't load the keys" })).toHaveClass("text-fg");
+    rerender(<Empty icon={icons.key} title="No keys yet" />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.querySelector("span[aria-hidden]")).toHaveClass("text-fg-secondary");
   });
 
   it("sets a page's title in the empty-state size, not a page title's", () => {
@@ -27,7 +54,9 @@ describe("Empty", () => {
     expect(screen.getByRole("heading", { name: "No tools yet" })).toHaveClass("text-title");
     expect(screen.getByRole("heading", { name: "No tools yet" })).not.toHaveClass("text-title-lg");
     rerender(<Empty size="md" title="No members" />);
-    expect(screen.getByRole("heading", { name: "No members" })).toHaveClass("text-title");
+    expect(screen.getByRole("heading", { name: "No members" })).toHaveClass("text-title-sm");
+    rerender(<Empty size="sm" title="No requests yet" />);
+    expect(screen.getByRole("heading", { name: "No requests yet" })).toHaveClass("text-body");
   });
 
   it("starts on the gutter: its own 24px under a toolbar, the surface's padding on a padded page, 20px in a card", () => {

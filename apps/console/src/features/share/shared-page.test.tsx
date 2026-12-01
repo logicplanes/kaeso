@@ -316,5 +316,13 @@ describe("shared rows", () => {
     expect(forecast({ ...budget, period: "day", used: "1", resets_at: "2026-10-16T12:00:00Z" }, Date.parse("2026-10-16T00:00:00Z"))).toBeCloseTo(2);
     expect(forecast({ ...budget, period: "total", used: "1", resets_at: null }, now)).toBeUndefined();
     expect(forecast({ ...budget, period: "month", used: null, resets_at: "2026-11-01T00:00:00Z" }, now)).toBeUndefined();
+    // A window that starts in a zone's daylight-saving week is as long as it really is.
+    expect(
+      forecast(
+        { ...budget, period: "week", used: "10", window_start: "2026-10-23T22:00:00Z", resets_at: "2026-10-30T23:00:00Z" },
+        Date.parse("2026-10-27T10:30:00Z"),
+      ),
+    ).toBeCloseTo(20);
+    expect(forecast({ ...budget, period: "week", used: "10", resets_at: "2026-10-30T23:00:00Z" }, now)).toBeUndefined();
   });
 });

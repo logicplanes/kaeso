@@ -15,7 +15,7 @@ export const docs = {
         "Shows the empty state (`emptyText`) in place of the data, over the baseline and the category axis. By default it shows when there is no value at all; zeros are data.",
       emptyText: 'What the empty state says. Defaults to "No data for this period" in the provider\'s language.',
       error:
-        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. Errors are toasts, so the value isn't shown; pass `true` and toast the message where the request fails.",
+        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. A string names what failed and becomes the title; the gateway's message stays in the toast where the request fails.",
       formatValue:
         "Formats values in the tooltip, the table and beside horizontal bars. Without it, values are written in full and the axis in short form (1.2M); the axis takes the room its widest label needs, and long category names in a ranking end in an ellipsis with the full name on hover.",
       height: "The plot's height in px (240 by default).",
@@ -41,7 +41,7 @@ export const docs = {
         "Shows the empty state (`emptyText`) in place of the ring and legend. By default it shows when every value is 0, since a ring of nothing has no shares.",
       emptyText: 'What the empty state says. Defaults to "No data for this period" in the provider\'s language.',
       error:
-        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. Errors are toasts, so the value isn't shown; pass `true` and toast the message where the request fails.",
+        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. A string names what failed and becomes the title; the gateway's message stays in the toast where the request fails.",
       formatValue: "Formats the total in the center and the values in the legend. Defaults to `formatNumber`.",
       loading:
         "The data is loading: the chart keeps its height and is marked busy; data already on screen dims and breathes, and with none yet the plot is a skeleton.",
@@ -74,7 +74,7 @@ export const docs = {
       empty: "Shows the empty state (`emptyText`) in place of the data. By default it shows when no link carries a value.",
       emptyText: 'What the empty state says. Defaults to "No data for this period" in the provider\'s language.',
       error:
-        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. Errors are toasts, so the value isn't shown; pass `true` and toast the message where the request fails.",
+        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. A string names what failed and becomes the title; the gateway's message stays in the toast where the request fails.",
       formatValue: "Formats the values beside the nodes and in the data table. Defaults to `formatNumber`.",
       height: "The diagram's height in px (320 by default).",
       links: "The flows, each with a `source` and a `target` node `id` and a `value`.",
@@ -115,7 +115,7 @@ export const docs = {
         "Shows the empty state (`emptyText`) in place of the data, over the baseline and the time axis. By default it shows when there are no points; zeros are data and draw a flat line on the baseline.",
       emptyText: 'What the empty state says. Defaults to "No data for this period" in the provider\'s language.',
       error:
-        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. Errors are toasts, so the value isn't shown; pass `true` and toast the message where the request fails.",
+        "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. A string names what failed and becomes the title; the gateway's message stays in the toast where the request fails.",
       formatTick: 'Names the times under the axis ("3 Aug", "2026"). Defaults to calendar ticks in `timeZone`; pass it with `tickAt="points"` for buckets.',
       formatTime:
         'Names a point\'s time in the tooltip, the table and for screen readers, where a point stands for more than its instant: "Week of 3 Aug", "Aug 2026".',

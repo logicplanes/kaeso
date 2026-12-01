@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DataTable, DialogScope, Empty, Status, Text, Tooltip, col, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DataTable, DialogScope, Empty, Link, Status, Text, Tooltip, col, icons } from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { McpServerView, ProjectView } from "~/api/generated/types";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
@@ -175,7 +176,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
       />
       <AppFrame.Body padding="list">
         {!canView ? (
-          <Empty title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
+          <Empty icon={icons.security} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
         ) : (
           <DataTable
             aria-label={t("orgHome.mcp.title", "MCP servers")}
@@ -190,18 +191,24 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
             activeRowId={search.server}
             empty={
               <Empty
+                icon={icons.instance}
                 title={t("orgHome.mcp.empty", "No MCP servers yet")}
                 description={t("orgHome.mcp.emptyHint", "Add a server so your projects' portals can offer its tools.")}
                 actions={
-                  <Button
-                    variant="primary"
-                    leadingIcon={icons.add}
-                    disabled={!canManage}
-                    {...(addReason ? { disabledReason: addReason } : {})}
-                    onClick={() => setAdding(true)}
-                  >
-                    {t("orgHome.mcp.addFirst", "Add a server")}
-                  </Button>
+                  <>
+                    <Button
+                      variant="primary"
+                      leadingIcon={icons.add}
+                      disabled={!canManage}
+                      {...(addReason ? { disabledReason: addReason } : {})}
+                      onClick={() => setAdding(true)}
+                    >
+                      {t("orgHome.mcp.addFirst", "Add a server")}
+                    </Button>
+                    <Link variant="action" href={docsPage("/console/mcp-servers")} external>
+                      {t("orgHome.mcp.readAbout", "Read about MCP servers")}
+                    </Link>
+                  </>
                 }
               />
             }

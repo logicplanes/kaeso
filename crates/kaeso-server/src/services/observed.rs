@@ -1379,7 +1379,11 @@ async fn record_request(
     crate::services::limits::prepare_observed(
         state,
         &who,
-        o.catalogue_model_id.unwrap_or_default(),
+        kaeso_core::limits::Target::new(
+            o.catalogue_model_id.unwrap_or_default(),
+            o.model_id.as_deref().unwrap_or_default(),
+            o.provider_id(),
+        ),
         o.started_at,
     )
     .await;

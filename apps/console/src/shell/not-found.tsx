@@ -1,4 +1,4 @@
-import { AppFrame, Button, Empty, PageHeader } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Empty, PageHeader, icons } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import { readLast } from "./last";
 import { placePath } from "./pages";
@@ -13,6 +13,7 @@ export function NotFound() {
       <AppFrame.Body>
         <Empty
           size="lg"
+          icon={icons.search}
           title={t("shell.notFound.title", "This page doesn't exist")}
           description={t("shell.notFound.description", "The link may be old, or the page moved.")}
           actions={

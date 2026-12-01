@@ -277,10 +277,10 @@ describe("ModelsPage", () => {
     const { user } = await renderApp(projectPath("models"));
 
     expect(await screen.findByText("No models yet")).toBeInTheDocument();
-    expect(screen.getByText("Requests may only name catalogue models; add them from KPMR with their prices.")).toBeInTheDocument();
+    expect(screen.getByText("Apps may call only the models listed here, each with its provider and price.")).toBeInTheDocument();
     const add = screen.getAllByRole("button", { name: "Add models" });
-    expect(add).toHaveLength(2);
-    await user.click(add[1] as HTMLElement);
+    expect(add).toHaveLength(1);
+    await user.click(add[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Add models/ })).toBeInTheDocument();
   });
 
@@ -447,9 +447,10 @@ describe("ModelsPage", () => {
     const { user } = await renderApp(projectPath("models"));
 
     expect(await screen.findByText("No models yet")).toBeInTheDocument();
-    const check = screen.getByRole("button", { name: "Check availability" });
-    expect(check).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, check, "Add a model first; there is nothing to check yet.");
+    expect(screen.queryByRole("button", { name: "Check availability" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "Filter models" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Read about models/ })).toHaveAttribute("href", "https://docs.kaeso.app/console/models-and-aliases");
+    void user;
   });
 
   it("explains why models can't be added without Manage models", async () => {

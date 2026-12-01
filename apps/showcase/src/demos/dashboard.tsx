@@ -90,7 +90,7 @@ export function States() {
           </Dashboard>
         </div>
       </StateSection>
-      <StateSection title="Rows: loading, plain, empty">
+      <StateSection title="Rows: loading, plain, empty, failed">
         <div className="w-560">
           <Dashboard aria-label="Rows">
             <DashboardCell className="lg:col-span-4" title="Loading">
@@ -101,6 +101,9 @@ export function States() {
             </DashboardCell>
             <DashboardCell className="lg:col-span-4" title="Keys by requests">
               <RankList aria-label="Keys by requests" items={[]} empty="Nothing in this period" />
+            </DashboardCell>
+            <DashboardCell className="lg:col-span-4" title="Models by requests">
+              <RankList aria-label="Models by requests" items={[]} empty="Nothing in this period" error="Couldn't load the models" onRetry={() => {}} />
             </DashboardCell>
           </Dashboard>
         </div>

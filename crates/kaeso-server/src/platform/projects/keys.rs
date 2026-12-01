@@ -165,10 +165,10 @@ async fn create_key(
             super::limits::key_limits(
                 state,
                 &mut tx,
-                project.project.id,
+                (project.project.org_id, project.project.id),
                 id.uuid(),
                 member,
-                specs,
+                (specs, rotation.is_some()),
                 &ctx.org()?.org.currency,
             )
             .await?
@@ -207,8 +207,13 @@ async fn create_key(
         .await?;
     }
     for l in &key_limits {
-        kaeso_store::pg::limits::insert(&mut *tx, project.project.org_id, project.project.id, l)
-            .await?;
+        kaeso_store::pg::limits::insert(
+            &mut tx,
+            project.project.org_id,
+            Some(project.project.id),
+            l,
+        )
+        .await?;
     }
     let row = keys::get(&mut *tx, project.project.id, id.uuid())
         .await?
@@ -707,8 +712,20 @@ async fn replacement(
             .filter(|l| l.api_key_id == Some(old.id))
             .map(|l| super::limits::KeyLimit {
                 kind: l.kind,
-                model: l.catalogue_model_id.map(CatalogueModelId::from_uuid),
+                model: None,
+                models: (!l.models.is_empty()).then(|| {
+                    l.models
+                        .into_iter()
+                        .map(CatalogueModelId::from_uuid)
+                        .collect()
+                }),
+                providers: (!l.providers.is_empty()).then_some(l.providers),
                 period: l.period,
+                rolling: l.rolling.and_then(|n| u16::try_from(n).ok()),
+                reset_hour: u8::try_from(l.reset_hour).ok(),
+                week_starts_on: Some(l.week_starts_on),
+                reset_day: u8::try_from(l.reset_day).ok(),
+                measure: Some(l.measure),
                 amount: Some(l.amount),
                 hard: Some(l.hard),
                 alert_thresholds: Some(

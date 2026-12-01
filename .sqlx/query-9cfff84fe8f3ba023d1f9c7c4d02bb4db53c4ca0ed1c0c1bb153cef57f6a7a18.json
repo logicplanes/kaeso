@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM limit_alerts_sent WHERE window_start < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9cfff84fe8f3ba023d1f9c7c4d02bb4db53c4ca0ed1c0c1bb153cef57f6a7a18"
+}

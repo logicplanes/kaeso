@@ -9,7 +9,7 @@ import { newestLogsQuery } from "~/api/queries/logs";
 import { projectMembersQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { projectUsageQuery } from "~/api/queries/usage";
-import { untoldReason } from "~/api/load-error";
+import { LoadFailed } from "~/features/org/load-failed";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs, useSession } from "~/auth/session";
 import { shiftDay, utcDay } from "~/format/period";
@@ -73,6 +73,8 @@ function ModelsCell({ org, project }: { org: string; project: string }) {
       <RankList
         aria-label={t("common.models", "Models")}
         loading={models.isPending}
+        error={models.isError}
+        onRetry={models.refetch}
         items={sorted.slice(0, 5).map((m) => ({
           id: `${m.provider}/${m.model_id}`,
           label: (
@@ -114,6 +116,8 @@ function KeysCell({ org, project }: { org: string; project: string }) {
       <RankList
         aria-label={t("shell.page.apiKeys", "API keys")}
         loading={keys.isPending}
+        error={keys.isError}
+        onRetry={keys.refetch}
         items={list.slice(0, 5).map((k) => ({
           id: k.id,
           label: <span className="min-w-0 truncate">{keyLabel(k)}</span>,
@@ -148,6 +152,8 @@ function MembersCell({ org, project }: { org: string; project: string }) {
       <RankList
         aria-label={t("common.members", "Members")}
         loading={members.isPending}
+        error={members.isError}
+        onRetry={members.refetch}
         items={list.slice(0, 5).map((m) => ({
           id: m.user.id,
           label: (
@@ -186,11 +192,9 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
       <CellInset>
         <div className="flex flex-col gap-20">
           {limits.isError ? (
-            <Text variant="small" tone="tertiary">
-              {untoldReason(limits.error) ?? t("project.overview.limitsFailed", "The limits couldn't load; the notification says why.")}
-            </Text>
+            <LoadFailed size="sm" query={limits} title={t("project.overview.limitsFailed", "The limits couldn't load")} />
           ) : !limits.isPending && list.length === 0 ? (
-            <Text variant="small" tone="tertiary">
+            <Text variant="small" tone="secondary">
               {t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
             </Text>
           ) : (
@@ -256,9 +260,7 @@ function LiveCell({ org, project, className }: { org: string; project: string; c
     >
       {logs.isError ? (
         <CellInset>
-          <Text variant="small" tone="tertiary">
-            {untoldReason(logs.error) ?? t("project.home.latestFailed", "The latest requests couldn't load; the notification says why.")}
-          </Text>
+          <LoadFailed size="sm" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
         </CellInset>
       ) : (
         <RankList

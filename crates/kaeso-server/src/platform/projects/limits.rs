@@ -5,9 +5,11 @@ use kaeso_core::decimal_input::LimitAmount;
 use kaeso_core::id::{
     ApiKeyId, CatalogueModelId, LimitId, OrgId, ProjectId, ServiceAccountId, UserId,
 };
-use kaeso_core::limits::{self, Kind, Limit, Period, Subject};
+use kaeso_core::limits::{
+    self, Kind, Limit, Measure, Period, Resets, Scope, ScopedModel, Subject, Weekday,
+};
 use kaeso_store::pg::limits as store;
-use kaeso_store::pg::{catalogue, keys, members, service_accounts};
+use kaeso_store::pg::{catalogue, custom_providers, keys, members, service_accounts};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -44,12 +46,39 @@ pub struct LimitView {
     pub level: &'static str,
     #[doc = "Whom it applies to."]
     pub subject: SubjectView,
-    #[doc = "`request_rate`, `token_rate`, `token_budget` or `spend_budget`."]
+    #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
+        `request_budget`."]
     pub kind: &'static str,
-    #[doc = "One catalogue model, or `null` for every model."]
+    #[doc = "The one catalogue model of a limit whose scope names exactly one model and no\n\
+        provider; else `null`. `models` and `providers` hold the whole scope."]
     pub model: Option<CatalogueModelId>,
-    #[doc = "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."]
+    #[doc = "The catalogue models whose requests it counts."]
+    pub models: Vec<CatalogueModelId>,
+    #[doc = "The providers whose requests it counts, by id: built-in providers and the\n\
+        organization's custom providers. A request counts when its model is in `models` or the\n\
+        provider that serves it is in `providers`; with both empty, every request counts."]
+    #[schema(example = json!(["anthropic"]))]
+    pub providers: Vec<String>,
+    #[doc = "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."]
     pub period: &'static str,
+    #[doc = "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\n\
+        calendar window; `null` for a calendar window."]
+    pub rolling: Option<u16>,
+    #[doc = "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\n\
+        time zone."]
+    pub reset_hour: u8,
+    #[doc = "The day a weekly window starts on, `monday` to `sunday`."]
+    #[schema(example = "monday")]
+    pub week_starts_on: &'static str,
+    #[doc = "The day of the month (1–28) a monthly window starts on."]
+    pub reset_day: u8,
+    #[doc = "Which tokens a token limit counts: `all`, `input`, `output` or `cached` (read from\n\
+        and written to the provider's cache); `all` for other kinds."]
+    pub measure: &'static str,
+    #[doc = "When the current window began, a rolling window's first hour included; `null` for\n\
+        rates and `total`."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub window_start: Option<OffsetDateTime>,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in `currency`\n\
         (a decimal string)."]
     #[schema(value_type = String, example = "50")]
@@ -71,7 +100,7 @@ pub struct LimitView {
         for rates."]
     #[schema(value_type = Option<String>)]
     pub observed: Option<String>,
-    #[doc = "When the current period ends; `null` for `total`."]
+    #[doc = "When the current window ends; `null` for rates, `total` and rolling windows."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub resets_at: Option<OffsetDateTime>,
     #[doc = "A description, e.g. \"monthly spend budget of 50 EUR\"."]
@@ -88,8 +117,61 @@ pub struct LimitView {
     pub revision: i64,
 }
 
-fn subject_view(s: Subject) -> SubjectView {
+/// A new limit's window fields, checked against its period by validation.
+pub(crate) fn window_of(
+    rolling: Option<u16>,
+    reset_hour: Option<u8>,
+    week_starts_on: Option<&str>,
+    reset_day: Option<u8>,
+    measure: Option<&str>,
+) -> ApiResult<(Option<u16>, Resets, Measure)> {
+    let weekday = match week_starts_on {
+        None => Weekday::Monday,
+        Some(day) => Weekday::parse(day).ok_or_else(|| {
+            ApiError::invalid("week_starts_on", "Use a weekday from `monday` to `sunday`.")
+        })?,
+    };
+    let measure = match measure {
+        None => Measure::All,
+        Some(m) => Measure::parse(m).ok_or_else(|| {
+            ApiError::invalid("measure", "Use `all`, `input`, `output` or `cached`.")
+        })?,
+    };
+    Ok((
+        rolling,
+        Resets {
+            hour: reset_hour.unwrap_or(0),
+            weekday,
+            day: reset_day.unwrap_or(1),
+        },
+        measure,
+    ))
+}
+
+pub(crate) fn kind_of(kind: &str) -> ApiResult<Kind> {
+    Kind::parse(kind).ok_or_else(|| {
+        ApiError::invalid(
+            "kind",
+            "Use a kind from the API reference, such as `spend_budget` or `request_rate`.",
+        )
+    })
+}
+
+pub(crate) fn period_of(period: &str) -> ApiResult<Period> {
+    Period::parse(period).ok_or_else(|| {
+        ApiError::invalid(
+            "period",
+            "Use `minute`, `hour`, `day`, `week`, `month` or `total`.",
+        )
+    })
+}
+
+pub(crate) fn subject_view(s: Subject) -> SubjectView {
     match s {
+        Subject::Org(id) => SubjectView {
+            kind: "org",
+            id: OrgId::from_uuid(id).to_string(),
+        },
         Subject::Project(id) => SubjectView {
             kind: "project",
             id: ProjectId::from_uuid(id).to_string(),
@@ -109,7 +191,27 @@ fn subject_view(s: Subject) -> SubjectView {
     }
 }
 
-fn amount_text(l: &Limit) -> String {
+fn single_model(scope: &Scope) -> Option<CatalogueModelId> {
+    match (scope.models.as_slice(), scope.providers.is_empty()) {
+        ([only], true) => Some(CatalogueModelId::from_uuid(only.id)),
+        _ => None,
+    }
+}
+
+/// What a limit's counter holds, in its own units: a spend budget's in its currency.
+pub(crate) fn figure(money: &Money, l: &Limit, units: i64) -> String {
+    match l.kind {
+        Kind::SpendBudget => {
+            let usd = kaeso_core::cost::from_nano(units);
+            money
+                .now(usd)
+                .map_or_else(|| usd.to_string(), |v| money.text(v))
+        }
+        _ => units.to_string(),
+    }
+}
+
+pub(crate) fn amount_text(l: &Limit) -> String {
     l.amount.normalize().to_string()
 }
 
@@ -132,16 +234,13 @@ pub(crate) async fn view(
             &state.pg,
             project,
             l.subject,
-            l.model,
-            l.period.start(now),
+            &l.scope,
+            l.since(now),
         )
         .await
         {
             Ok(part) => {
-                let part = match l.kind {
-                    Kind::SpendBudget => kaeso_core::cost::nano_usd(part.cost),
-                    _ => part.tokens,
-                };
+                let part = engine::units_used(&l, &part);
                 Some(units.map_or(part, |u| part.min(u)))
             }
             Err(e) => {
@@ -150,24 +249,28 @@ pub(crate) async fn view(
             }
         }
     };
-    let text = |units: i64| match l.kind {
-        Kind::SpendBudget => {
-            let usd = kaeso_core::cost::from_nano(units);
-            money
-                .now(usd)
-                .map_or_else(|| usd.to_string(), |v| money.text(v))
-        }
-        _ => units.to_string(),
-    };
-    let used = units.map(text);
-    let observed = observed.map(text);
+    let used = units.map(|u| figure(&money, &l, u));
+    let observed = observed.map(|u| figure(&money, &l, u));
     Ok(LimitView {
         id: LimitId::from_uuid(l.id),
         level: l.subject.level().as_str(),
         subject: subject_view(l.subject),
         kind: l.kind.as_str(),
-        model: l.model.map(CatalogueModelId::from_uuid),
+        model: single_model(&l.scope),
+        models: l
+            .scope
+            .models
+            .iter()
+            .map(|m| CatalogueModelId::from_uuid(m.id))
+            .collect(),
+        providers: l.scope.providers.clone(),
         period: l.period.as_str(),
+        rolling: l.rolling,
+        reset_hour: l.resets.hour,
+        week_starts_on: l.resets.weekday.as_str(),
+        reset_day: l.resets.day,
+        measure: l.measure.as_str(),
+        window_start: l.start(now),
         amount: amount_text(&l),
         currency: l.currency.clone(),
         hard: l.hard,
@@ -177,7 +280,7 @@ pub(crate) async fn view(
         resets_at: if l.period == Period::Minute {
             None
         } else {
-            l.period.resets_at(now)
+            l.resets_at(now)
         },
         description: l.describe(),
         created_at: row.created_at,
@@ -203,14 +306,34 @@ pub struct LimitCreate {
     #[doc = "The key, for `key`."]
     pub key: Option<ApiKeyId>,
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
-        through the project's MCP portal, for every tool), `token_budget` or `spend_budget`."]
+        through the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n\
+        `request_budget` (requests over a window)."]
     #[schema(example = "spend_budget")]
     pub kind: String,
-    #[doc = "One catalogue model; every model when absent."]
+    #[doc = "One catalogue model, as `models` with one; send `model` or `models`, not both."]
     pub model: Option<CatalogueModelId>,
-    #[doc = "`minute` for rates; `day`, `month` or `total` for budgets."]
+    #[doc = "Catalogue models whose requests it counts."]
+    pub models: Option<Vec<CatalogueModelId>>,
+    #[doc = "Providers whose requests it counts, by id. Without `model`, `models` and\n\
+        `providers` it counts every request; at most 100 models and providers together."]
+    #[schema(example = json!(["anthropic"]))]
+    pub providers: Option<Vec<String>>,
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
     #[schema(example = "month")]
     pub period: String,
+    #[doc = "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n\
+        90) instead of the calendar window."]
+    pub rolling: Option<u16>,
+    #[doc = "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\n\
+        time zone; default 0."]
+    pub reset_hour: Option<u8>,
+    #[doc = "The day a weekly window starts on, `monday` (default) to `sunday`."]
+    #[schema(example = "monday")]
+    pub week_starts_on: Option<String>,
+    #[doc = "The day of the month (1–28) a monthly window starts on; default 1."]
+    pub reset_day: Option<u8>,
+    #[doc = "For token limits, which tokens count: `all` (default), `input`, `output` or `cached`."]
+    pub measure: Option<String>,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in the\n\
         organization's `currency`; at most 10^12, and a spend budget worth at most\n\
         1,000,000,000 USD."]
@@ -272,35 +395,42 @@ async fn subject_of(state: &AppState, project: Uuid, req: &LimitCreate) -> ApiRe
 
 pub(crate) async fn limit_from(
     state: &AppState,
-    project: Uuid,
+    (org, project): (Uuid, Uuid),
     subject: Subject,
     req: &LimitCreate,
     currency: &str,
 ) -> ApiResult<Limit> {
-    let kind = Kind::parse(&req.kind).ok_or_else(|| {
-        ApiError::invalid(
-            "kind",
-            "Use `request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`.",
-        )
-    })?;
-    let period = Period::parse(&req.period)
-        .ok_or_else(|| ApiError::invalid("period", "Use `minute`, `day`, `month` or `total`."))?;
+    let kind = kind_of(&req.kind)?;
+    let period = period_of(&req.period)?;
+    let (rolling, resets, measure) = window_of(
+        req.rolling,
+        req.reset_hour,
+        req.week_starts_on.as_deref(),
+        req.reset_day,
+        req.measure.as_deref(),
+    )?;
     let amount = req
         .amount
         .ok_or_else(|| ApiError::invalid("amount", "An amount is required."))?;
-    if let Some(m) = req.model {
-        catalogue::get(&state.pg, project, m.uuid())
-            .await?
-            .ok_or_else(|| {
-                ApiError::invalid("model", "No such model in this project's catalogue.")
-            })?;
-    }
+    let models = one_or_many(req.model, req.models.as_deref())?.unwrap_or_default();
+    let scope = scope_of(
+        state,
+        (org, project),
+        &models,
+        req.providers.as_deref().unwrap_or_default(),
+    )
+    .await?;
     let l = Limit {
         id: Uuid::now_v7(),
         subject,
         kind,
-        model: req.model.map(|m| m.uuid()),
+        scope,
         period,
+        rolling,
+        resets,
+        measure,
+        zone: None,
+        zone_changed: None,
         amount,
         currency: (kind == Kind::SpendBudget).then(|| currency.to_owned()),
         hard: kind.is_rate() || req.hard.unwrap_or(true),
@@ -308,9 +438,93 @@ pub(crate) async fn limit_from(
             .alert_thresholds
             .clone()
             .unwrap_or_else(|| kind.default_thresholds()),
+        projects: Vec::new(),
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)
+}
+
+fn one_or_many(
+    model: Option<CatalogueModelId>,
+    models: Option<&[CatalogueModelId]>,
+) -> ApiResult<Option<Vec<CatalogueModelId>>> {
+    match (model, models) {
+        (Some(_), Some(_)) => Err(ApiError::invalid(
+            "models",
+            "Send `model` or `models`, not both.",
+        )),
+        (Some(m), None) => Ok(Some(vec![m])),
+        (None, Some(list)) => Ok(Some(list.to_vec())),
+        (None, None) => Ok(None),
+    }
+}
+
+async fn scope_of(
+    state: &AppState,
+    (org, project): (Uuid, Uuid),
+    models: &[CatalogueModelId],
+    providers: &[String],
+) -> ApiResult<Scope> {
+    if models.len() + providers.len() > limits::MAX_SCOPE {
+        return Err(ApiError::invalid(
+            if models.is_empty() {
+                "providers"
+            } else {
+                "models"
+            },
+            "A limit names at most 100 models and providers.",
+        ));
+    }
+    let mut scoped = Vec::with_capacity(models.len());
+    for m in models {
+        let row = catalogue::get(&state.pg, project, m.uuid())
+            .await?
+            .ok_or_else(|| {
+                ApiError::invalid("models", "No such model in this project's catalogue.")
+            })?;
+        scoped.push(ScopedModel {
+            id: row.id,
+            provider: row.provider,
+            called: row.line_target.unwrap_or(row.model_id),
+        });
+    }
+    Ok(Scope::new(
+        scoped,
+        known_providers(state, org, providers).await?,
+    ))
+}
+
+/// `providers`, each a built-in provider or one of the organization's custom providers.
+pub(crate) async fn known_providers(
+    state: &AppState,
+    org: Uuid,
+    providers: &[String],
+) -> ApiResult<Vec<String>> {
+    let mut known = Vec::with_capacity(providers.len());
+    if !providers.is_empty() {
+        let custom: Vec<String> = custom_providers::list(&state.pg, org)
+            .await?
+            .into_iter()
+            .map(|c| c.provider)
+            .collect();
+        for p in providers {
+            let found = kaeso_core::provider::ProviderId::parse(p).is_ok()
+                && (kaeso_core::provider::provider(p).is_some() || custom.contains(p));
+            if !found {
+                return Err(ApiError::invalid(
+                    "providers",
+                    format!("No provider `{}` in this organization.", short(p)),
+                ));
+            }
+            known.push(p.clone());
+        }
+    }
+    Ok(known)
+}
+
+// An unknown id is echoed in the message, which must stay short.
+pub(crate) fn short(id: &str) -> String {
+    id.chars().take(40).collect()
 }
 
 async fn key_member(state: &AppState, project: Uuid, key: Uuid) -> ApiResult<Option<Subject>> {
@@ -321,8 +535,9 @@ async fn key_member(state: &AppState, project: Uuid, key: Uuid) -> ApiResult<Opt
     }))
 }
 
-fn who(s: Subject) -> String {
+pub(crate) fn who(s: Subject) -> String {
     match s {
+        Subject::Org(_) => "the organization".into(),
         Subject::Project(_) => "the project".into(),
         Subject::User(u) => format!("member {}", UserId::from_uuid(u)),
         Subject::ServiceAccount(a) => format!("member {}", ServiceAccountId::from_uuid(a)),
@@ -332,6 +547,8 @@ fn who(s: Subject) -> String {
 
 fn holds(l: &Limit, key: &keys::KeyAuth) -> bool {
     match l.subject {
+        // Only the organization's own pages and keys change its limits.
+        Subject::Org(_) => false,
         Subject::Project(p) => p == key.project_id,
         Subject::User(u) => key.user_id == Some(u),
         Subject::ServiceAccount(a) => key.service_account_id == Some(a),
@@ -374,11 +591,13 @@ async fn may_loosen(
     Ok(())
 }
 
+/// `all` holds the project's limits and `above` the organization's that count the project, which
+/// every limit in it stays within.
 pub(crate) async fn check_hierarchy(
     state: &AppState,
     project: Uuid,
     l: &Limit,
-    all: &[Limit],
+    (all, above): (&[Limit], &[Limit]),
     member_hint: Option<Subject>,
 ) -> ApiResult<()> {
     let others: Vec<&Limit> = all.iter().filter(|o| o.id != l.id).collect();
@@ -388,8 +607,9 @@ pub(crate) async fn check_hierarchy(
         (Subject::Key(k), None) => key_member(state, project, k).await?,
         _ => None,
     };
-    for parent in &others {
+    for parent in others.iter().copied().chain(above) {
         let is_parent = match (l.subject, parent.subject) {
+            (_, Subject::Org(_)) => true,
             (Subject::User(_) | Subject::ServiceAccount(_), Subject::Project(_)) => true,
             (Subject::Key(_), Subject::Project(_)) => true,
             (Subject::Key(_), s) => Some(s) == member,
@@ -441,6 +661,63 @@ pub(crate) async fn all_limits(
         .collect()
 }
 
+/// The organization's limits that count the project.
+pub(crate) async fn org_parents(
+    db: impl sqlx::PgExecutor<'_>,
+    org: Uuid,
+    project: Uuid,
+) -> ApiResult<Vec<Limit>> {
+    let mut out = Vec::new();
+    for r in store::list_of_org(db, org).await? {
+        let l = r.limit()?;
+        if l.counts(project, None, None) {
+            out.push(l);
+        }
+    }
+    Ok(out)
+}
+
+/// The project's limits and the organization's above them, read under both limits locks, which
+/// every limit change takes in this order.
+async fn locked(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    project: Uuid,
+) -> ApiResult<(Vec<Limit>, Vec<Limit>)> {
+    store::lock_org(&mut *tx, org).await?;
+    store::lock_project(&mut *tx, project).await?;
+    let all = all_limits(&mut *tx, project).await?;
+    let above = org_parents(&mut *tx, org, project).await?;
+    Ok((all, above))
+}
+
+// Each subject has one limit of a kind, period and scope, and an organization one per set of
+// projects too; Kaeso checks it under its limits lock.
+pub(crate) fn twin(l: &Limit, all: &[Limit]) -> bool {
+    all.iter().any(|o| {
+        o.id != l.id
+            && o.subject == l.subject
+            && o.kind == l.kind
+            && o.period == l.period
+            && o.rolling == l.rolling
+            && o.measure == l.measure
+            && o.scope.same(&l.scope)
+            && o.projects.len() == l.projects.len()
+            && o.projects.iter().all(|p| l.projects.contains(p))
+    })
+}
+
+pub(crate) fn taken() -> ApiError {
+    ApiError::Conflict("This subject already has a limit of this kind, scope and period.".into())
+}
+
+fn scope_json(scope: &Scope) -> serde_json::Value {
+    serde_json::json!({
+        "models": scope.models.iter().map(|m| CatalogueModelId::from_uuid(m.id).to_string()).collect::<Vec<_>>(),
+        "providers": scope.providers,
+    })
+}
+
 pub(crate) async fn create_limit(
     state: &AppState,
     ctx: &Ctx,
@@ -448,20 +725,17 @@ pub(crate) async fn create_limit(
 ) -> ApiResult<store::LimitRow> {
     let project = ctx.project()?.project.clone();
     let mut tx = state.pg.begin().await?;
-    store::lock_project(&mut *tx, project.id).await?;
-    let all = all_limits(&mut *tx, project.id).await?;
-    check_hierarchy(state, project.id, l, &all, None).await?;
-    if !store::insert(&mut *tx, project.org_id, project.id, l).await? {
-        return Err(ApiError::Conflict(
-            "This subject already has a limit of this kind, model and period.".into(),
-        ));
+    let (all, above) = locked(&mut tx, project.org_id, project.id).await?;
+    check_hierarchy(state, project.id, l, (&all, &above), None).await?;
+    if twin(l, &all) || !store::insert(&mut tx, project.org_id, Some(project.id), l).await? {
+        return Err(taken());
     }
     let row = store::get(&mut *tx, project.id, l.id)
         .await?
         .ok_or_else(|| ApiError::internal("new limit vanished"))?;
     ctx.audit(Some(ctx.org()?.id()), Action::LimitCreate)
         .target("limit", LimitId::from_uuid(l.id))
-        .after(serde_json::json!({ "subject": subject_view(l.subject).id, "description": l.describe(), "hard": l.hard }))
+        .after(serde_json::json!({ "subject": subject_view(l.subject).id, "description": l.describe(), "hard": l.hard, "scope": scope_json(&l.scope) }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
@@ -491,13 +765,105 @@ pub async fn create(
     super::ensure_active(&ctx, super::MODELS_ARCHIVED)?;
     let project = ctx.project()?.project.id;
     let subject = subject_of(&state, project, &req).await?;
-    let l = limit_from(&state, project, subject, &req, &ctx.org()?.org.currency).await?;
+    let org = &ctx.org()?.org;
+    let l = limit_from(&state, (org.id, project), subject, &req, &org.currency).await?;
     let row = create_limit(&state, &ctx, &l).await?;
     Ok((
         StatusCode::CREATED,
         etag(row.revision),
         Json(view(&state, project, &row, ctx.now).await?),
     ))
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "What a limit would show if it were set now.")]
+pub struct LimitPreview {
+    #[doc = "What its subject and scope used in the current window (same unit as `amount`);\n\
+        `null` for rates, which count only the last minute."]
+    #[schema(value_type = Option<String>, example = "45.2")]
+    pub used: Option<String>,
+    #[doc = "The amount it was sent with."]
+    #[schema(value_type = String, example = "200")]
+    pub amount: String,
+    #[doc = "The currency of a spend budget's `amount` and `used`; `null` for counts."]
+    pub currency: Option<String>,
+    #[doc = "When the current window began; `null` for rates and `total`."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub window_start: Option<OffsetDateTime>,
+    #[doc = "When the current window ends; `null` for rates, `total` and rolling windows."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub resets_at: Option<OffsetDateTime>,
+    #[doc = "A description, e.g. \"monthly spend budget of 200 USD\"."]
+    pub description: String,
+}
+
+/// What a limit not yet set would show: its use so far in the window, from the usage Kaeso wrote
+/// and holds, as a rebuild would count it.
+pub(crate) async fn preview_of(
+    state: &AppState,
+    project: Option<Uuid>,
+    l: &Limit,
+    now: OffsetDateTime,
+) -> ApiResult<LimitPreview> {
+    let used = if l.kind.is_rate() {
+        None
+    } else {
+        let since = l.since(now);
+        let mut used = match (l.subject, project) {
+            (Subject::Org(org), _) => store::used_of_org(&state.pg, org, l, since, false).await?,
+            (_, Some(p)) => engine::used_by(state, p, l, since).await?,
+            (_, None) => store::Used::default(),
+        };
+        used.add(&state.usage.pending(project.unwrap_or_default(), l, since));
+        Some(figure(
+            &Money::of(state, l.currency()),
+            l,
+            engine::units_used(l, &used),
+        ))
+    };
+    Ok(LimitPreview {
+        used,
+        amount: amount_text(l),
+        currency: l.currency.clone(),
+        window_start: l.start(now),
+        resets_at: if l.period == Period::Minute {
+            None
+        } else {
+            l.resets_at(now)
+        },
+        description: l.describe(),
+    })
+}
+
+#[utoipa::path(
+    post,
+    path = "/orgs/{org}/projects/{project}/limits/preview",
+    summary = "What a limit would have used so far in its window, without setting it.",
+    tag = "projects",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
+    request_body = LimitCreate,
+    responses((status = 200, body = LimitPreview))
+)]
+pub async fn preview(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_p): Path<(String, String)>,
+    Body(req): Body<LimitCreate>,
+) -> ApiResult<Json<LimitPreview>> {
+    let project = ctx.project()?.project.id;
+    let subject = subject_of(&state, project, &req).await?;
+    let org = &ctx.org()?.org;
+    let mut l = limit_from(&state, (org.id, project), subject, &req, &org.currency).await?;
+    l.zone = org
+        .limits_time_zone
+        .clone()
+        .or(Some(instance_zone(&state).await?));
+    Ok(Json(preview_of(&state, Some(project), &l, ctx.now).await?))
+}
+
+/// The instance's time zone, which an organization without its own lends its limits.
+pub(crate) async fn instance_zone(state: &AppState) -> ApiResult<String> {
+    Ok(kaeso_store::pg::instance::time_zone(&state.pg).await?)
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -511,6 +877,10 @@ pub struct LimitFilter {
     pub service_account: Option<ServiceAccountId>,
     #[doc = "Only this key's limits."]
     pub key: Option<ApiKeyId>,
+    #[doc = "Only limits that name this provider or one of its models."]
+    pub provider: Option<String>,
+    #[doc = "Only limits that name this catalogue model."]
+    pub model: Option<CatalogueModelId>,
 }
 
 #[utoipa::path(
@@ -534,7 +904,11 @@ pub async fn list(
             && f.user.is_none_or(|u| row.user_id == Some(u.uuid()))
             && f.service_account
                 .is_none_or(|s| row.service_account_id == Some(s.uuid()))
-            && f.key.is_none_or(|k| row.api_key_id == Some(k.uuid()));
+            && f.key.is_none_or(|k| row.api_key_id == Some(k.uuid()))
+            && f.provider.as_deref().is_none_or(|p| {
+                row.providers.iter().any(|x| x == p) || row.model_providers.iter().any(|x| x == p)
+            })
+            && f.model.is_none_or(|m| row.models.contains(&m.uuid()));
         if keep {
             out.push(view(&state, project, &row, ctx.now).await?);
         }
@@ -565,13 +939,13 @@ pub async fn get(
     let r = row(&state, &ctx, &id).await?;
     Ok((
         etag(r.revision),
-        Json(view(&state, r.project_id, &r, ctx.now).await?),
+        Json(view(&state, ctx.project()?.project.id, &r, ctx.now).await?),
     ))
 }
 
 type Tagged = [(axum::http::HeaderName, axum::http::HeaderValue); 1];
 
-fn parse_id(id: &str) -> ApiResult<Uuid> {
+pub(crate) fn parse_id(id: &str) -> ApiResult<Uuid> {
     Ok(id_param::<LimitId>(id, "limit")?.uuid())
 }
 
@@ -587,12 +961,19 @@ pub struct LimitUpdate {
     pub hard: Option<bool>,
     #[doc = "New budget alert thresholds; rates have none."]
     pub alert_thresholds: Option<Vec<u8>>,
+    #[doc = "One catalogue model in place of the scope's models, as `models` with one."]
+    pub model: Option<CatalogueModelId>,
+    #[doc = "New catalogue models of the scope; `[]` names none."]
+    pub models: Option<Vec<CatalogueModelId>>,
+    #[doc = "New providers of the scope; `[]` names none. A budget whose scope changes counts\n\
+        again what its new scope used in the current period."]
+    pub providers: Option<Vec<String>>,
 }
 
 #[utoipa::path(
     patch,
     path = "/orgs/{org}/projects/{project}/limits/{limit}",
-    summary = "Changes a limit's amount, hardness or alert thresholds.",
+    summary = "Changes a limit's amount, hardness, alert thresholds or scope.",
     description = "With `If-Match`, only while the limit is still at that revision; a\n\
     newer one answers 412.",
     tag = "projects",
@@ -611,7 +992,7 @@ pub async fn update(
     let project = ctx.project()?.project.id;
     let id = parse_id(&id)?;
     let mut tx = state.pg.begin().await?;
-    store::lock_project(&mut *tx, project).await?;
+    let (all, above) = locked(&mut tx, ctx.org()?.org.id, project).await?;
     let r = store::get(&mut *tx, project, id)
         .await?
         .ok_or_else(|| ApiError::not_found("limit"))?;
@@ -627,22 +1008,49 @@ pub async fn update(
     if let Some(t) = req.alert_thresholds {
         l.thresholds = t;
     }
+    let models = one_or_many(req.model, req.models.as_deref())?;
+    if models.is_some() || req.providers.is_some() {
+        let models = match models {
+            Some(m) => m,
+            None => before
+                .scope
+                .models
+                .iter()
+                .map(|m| CatalogueModelId::from_uuid(m.id))
+                .collect(),
+        };
+        let providers = req
+            .providers
+            .clone()
+            .unwrap_or_else(|| before.scope.providers.clone());
+        l.scope = scope_of(&state, (ctx.org()?.org.id, project), &models, &providers).await?;
+    }
     limits::validate(&l, &rates::book(&state))
         .map_err(|e| ApiError::invalid(e.field, e.message))?;
-    let all = all_limits(&mut *tx, project).await?;
+    let rescoped = !l.scope.same(&before.scope);
     if l.amount > before.amount {
         may_loosen(&state, &ctx, project, &before, &all, "amount").await?;
     } else if before.hard && !l.hard {
         may_loosen(&state, &ctx, project, &before, &all, "hard").await?;
+    } else if !l.scope.covers(&before.scope) {
+        let field = if l.scope.models == before.scope.models {
+            "providers"
+        } else {
+            "models"
+        };
+        may_loosen(&state, &ctx, project, &before, &all, field).await?;
     }
-    check_hierarchy(&state, project, &l, &all, None).await?;
-    if !store::update(&mut *tx, project, &l).await? {
+    check_hierarchy(&state, project, &l, (&all, &above), None).await?;
+    if rescoped && twin(&l, &all) {
+        return Err(taken());
+    }
+    if !store::update(&mut tx, ctx.org()?.org.id, Some(project), &l).await? {
         return Err(ApiError::not_found("limit"));
     }
     ctx.audit(Some(ctx.org()?.id()), Action::LimitUpdate)
         .target("limit", LimitId::from_uuid(l.id))
-        .before(serde_json::json!({ "description": before.describe(), "hard": before.hard, "alert_thresholds": before.thresholds }))
-        .after(serde_json::json!({ "description": l.describe(), "hard": l.hard, "alert_thresholds": l.thresholds }))
+        .before(serde_json::json!({ "description": before.describe(), "hard": before.hard, "alert_thresholds": before.thresholds, "scope": scope_json(&before.scope) }))
+        .after(serde_json::json!({ "description": l.describe(), "hard": l.hard, "alert_thresholds": l.thresholds, "scope": scope_json(&l.scope) }))
         .write(&mut tx)
         .await?;
     let r = store::get(&mut *tx, project, id)
@@ -689,7 +1097,7 @@ pub async fn delete(
     }
     ctx.audit(Some(ctx.org()?.id()), Action::LimitDelete)
         .target("limit", LimitId::from_uuid(l.id))
-        .before(serde_json::json!({ "description": l.describe() }))
+        .before(serde_json::json!({ "description": l.describe(), "scope": scope_json(&l.scope) }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
@@ -703,14 +1111,33 @@ pub async fn delete(
     the member's and the project's.")]
 pub struct KeyLimit {
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
-        through the project's MCP portal, for every tool), `token_budget` or `spend_budget`."]
+        through the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n\
+        `request_budget` (requests over a window)."]
     #[schema(example = "spend_budget")]
     pub kind: String,
-    #[doc = "One catalogue model; every model when absent."]
+    #[doc = "One catalogue model, as `models` with one; send `model` or `models`, not both."]
     pub model: Option<CatalogueModelId>,
-    #[doc = "`minute` for rates; `day`, `month` or `total` for budgets."]
+    #[doc = "Catalogue models whose requests it counts."]
+    pub models: Option<Vec<CatalogueModelId>>,
+    #[doc = "Providers whose requests it counts, by id; without `model`, `models` and\n\
+        `providers` it counts every request."]
+    pub providers: Option<Vec<String>>,
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
     #[schema(example = "day")]
     pub period: String,
+    #[doc = "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n\
+        90) instead of the calendar window."]
+    pub rolling: Option<u16>,
+    #[doc = "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\n\
+        time zone; default 0."]
+    pub reset_hour: Option<u8>,
+    #[doc = "The day a weekly window starts on, `monday` (default) to `sunday`."]
+    #[schema(example = "monday")]
+    pub week_starts_on: Option<String>,
+    #[doc = "The day of the month (1–28) a monthly window starts on; default 1."]
+    pub reset_day: Option<u8>,
+    #[doc = "For token limits, which tokens count: `all` (default), `input`, `output` or `cached`."]
+    pub measure: Option<String>,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in the\n\
         organization's `currency`; at most 10^12, and a spend budget worth at most\n\
         1,000,000,000 USD."]
@@ -727,14 +1154,13 @@ pub struct KeyLimit {
 pub(crate) async fn key_limits(
     state: &AppState,
     tx: &mut kaeso_store::pg::Tx<'_>,
-    project: Uuid,
+    (org, project): (Uuid, Uuid),
     key: Uuid,
     member: Option<Subject>,
-    specs: &[KeyLimit],
+    (specs, copied): (&[KeyLimit], bool),
     currency: &str,
 ) -> ApiResult<Vec<Limit>> {
-    store::lock_project(&mut **tx, project).await?;
-    let existing = all_limits(&mut **tx, project).await?;
+    let (existing, above) = locked(&mut *tx, org, project).await?;
     let mut out: Vec<Limit> = Vec::new();
     for spec in specs {
         let req = LimitCreate {
@@ -744,22 +1170,36 @@ pub(crate) async fn key_limits(
             key: None,
             kind: spec.kind.clone(),
             model: spec.model,
+            models: spec.models.clone(),
+            providers: spec.providers.clone(),
             period: spec.period.clone(),
+            rolling: spec.rolling,
+            reset_hour: spec.reset_hour,
+            week_starts_on: spec.week_starts_on.clone(),
+            reset_day: spec.reset_day,
+            measure: spec.measure.clone(),
             amount: spec.amount,
             hard: spec.hard,
             alert_thresholds: spec.alert_thresholds.clone(),
         };
-        let l = limit_from(state, project, Subject::Key(key), &req, currency).await?;
-        if out
-            .iter()
-            .any(|o| o.kind == l.kind && o.model == l.model && o.period == l.period)
+        let l = limit_from(state, (org, project), Subject::Key(key), &req, currency).await?;
+        // A rotated key keeps every limit of the key it replaces, also two whose scopes became
+        // the same as models left them: each is still enforced, and dropping one could loosen it.
+        if !copied
+            && out.iter().any(|o| {
+                o.kind == l.kind
+                    && o.scope.same(&l.scope)
+                    && o.period == l.period
+                    && o.rolling == l.rolling
+                    && o.measure == l.measure
+            })
         {
             return Err(ApiError::invalid(
                 "limits",
-                "Each kind, model and period may appear once.",
+                "Each kind, scope and period may appear once.",
             ));
         }
-        check_hierarchy(state, project, &l, &existing, member).await?;
+        check_hierarchy(state, project, &l, (&existing, &above), member).await?;
         out.push(l);
     }
     Ok(out)

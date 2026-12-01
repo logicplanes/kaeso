@@ -27,6 +27,7 @@ Kaeso 作为一个整体发布。网关、控制台、KPP 的 crate 和 UI 库�
 | `dev` | 默认分支，所有工作都合并到这里 | 只能通过拉取请求（[合并](contributing.md#合并)） |
 | `prod` | 最新版本打了标签的提交，或即将成为新版本的提交 | 维护者，始终以快进方式 |
 | `hotfix/X.Y.Z` | 针对最新版本的修复，从其标签创建 | 维护者，并由其推送到 `prod` |
+| `claude-plugin` | 最新版本的提交，Claude 的插件目录从这里读取 Claude Code 插件 | Release 工作流的 Tag 作业，始终以快进方式 |
 
 `dev` 和 `prod` 不能删除或强制推送，只有维护者能推送到 `prod`，`v*` 标签不能移动或删除。
 
@@ -121,7 +122,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
    git push origin dev
    ```
 
-   claude.ai 上的插件目录从 `prod` 读取 Claude Code 插件，因此 `prod` 有了版本提交后，目录中的条目才会显示发布的版本。
+   claude.ai 上的插件目录从 `claude-plugin` 读取 Claude Code 插件。只有 Tag 作业会移动这个分支，每次都移到版本提交，因此目录对每个版本只检查一次。在目录的开发者门户中，插件的 **Tracked branch or tag** 始终设为 `claude-plugin`。
 
 6. 从该版本的标签部署网站（[部署网站](#部署网站)）。
 
@@ -147,7 +148,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md` 和 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查除 `CHANGELOG.md` 外的这些修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
 
-Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由你在第 5 步完成。每个镜像、软件包和资产都从该标签构建。
+Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由你在第 5 步完成。它还会把 `claude-plugin` 快进到版本提交，失败时在摘要中给出相应命令。每个镜像、软件包和资产都从该标签构建。
 
 `gh attestation verify` 和更新器会检查镜像和 `release.json` 的证明。这些证明指明运行开始时的提交，因为 GitHub 是为这次运行签名的；`release.json` 也指明同一个提交。每个镜像内由 BuildKit 写入的构建来源，则把标签的提交指明为来源。因此，标签的提交要么就是被证明的提交，要么是紧挨其上的版本提交，且只修改版本号和更新日志。
 

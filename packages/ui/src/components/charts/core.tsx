@@ -5,6 +5,8 @@ import { tabularText } from "../../utils/figures.js";
 import { motion, tokenKindSeries, tokenKindTint } from "@logicplanes/kaeso-tokens";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Button } from "../button/button.js";
+import { Empty } from "../empty/empty.js";
+import { icons } from "../../icons/vocabulary.js";
 import { SwapText } from "../swap-text/swap-text.js";
 import { Table } from "../table/table.js";
 
@@ -198,17 +200,20 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
       {...(state.loading ? { "aria-busy": true } : {})}
     >
       {failed ? (
-        <div className="flex flex-col items-center justify-center gap-12 px-24 text-center" style={{ height }}>
-          <p role="alert" className="text-body text-pretty text-fg-secondary">
-            {state.onRetry
-              ? t("chartFrame.loadFailed", "Couldn't load this chart")
-              : t("chartFrame.loadFailedReload", "Couldn't load this chart. Reload the page to try again.")}
-          </p>
-          {state.onRetry && (
-            <Button size="sm" variant="secondary" onClick={state.onRetry}>
-              {t("chartFrame.tryAgain", "Try again")}
-            </Button>
-          )}
+        <div className="flex flex-col justify-center" style={{ height }}>
+          <Empty
+            size="compact"
+            tone="error"
+            title={typeof state.error === "string" ? state.error : t("chartFrame.loadFailed", "Couldn't load this chart")}
+            {...(state.onRetry ? {} : { description: t("chartFrame.reload", "Reload the page to try again.") })}
+            actions={
+              state.onRetry && (
+                <Button size="sm" leadingIcon={icons.retry} onClick={state.onRetry}>
+                  {t("chartFrame.tryAgain", "Try again")}
+                </Button>
+              )
+            }
+          />
         </div>
       ) : showTable ? (
         <div style={{ height }}>

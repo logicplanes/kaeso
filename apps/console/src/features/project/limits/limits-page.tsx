@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AppFrame,
@@ -7,10 +7,11 @@ import {
   Button,
   Combobox,
   Empty,
-  Icon,
+  Link,
   List,
   Menu,
   Meter,
+  ProviderPicker,
   Tabs,
   Segmented,
   Select,
@@ -20,40 +21,59 @@ import {
   icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
-import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
+import { docsPage } from "~/format/docs";
+import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { LimitView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery } from "~/api/queries/limits";
+import { orgLimitModelsQuery, orgLimitsQuery } from "~/api/queries/org-limits";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgCurrency } from "~/kaeso/org-money";
-import { LimitEditor, draftOf, limitBody, newLimit, type LimitDraft } from "~/kaeso/limit-editor";
-import { EditLimitDialog, RemoveLimitDialog, limitBlocker, useLimitText, useParentLimits, type LimitOwner, type LimitTarget } from "~/kaeso/limits-section";
+import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, sameWindow, type LimitDraft } from "~/kaeso/limit-editor";
+import { LimitPreviewLine, useLimitPreview } from "~/kaeso/limit-preview";
+import { MoreLimits, addEach, extraDraft, extrasProblem, type ExtraLimit } from "~/kaeso/more-limits";
+import {
+  EditLimitDialog,
+  LimitKindGlyph,
+  RemoveLimitDialog,
+  limitBlocker,
+  useLimitText,
+  useParentLimits,
+  type LimitOwner,
+  type LimitTarget,
+} from "~/kaeso/limits-section";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { serviceAccountName, usePartyName } from "../keys/party";
 import { useProjectRights } from "~/auth/rights";
+import { useOrgRights } from "~/auth/session";
+import { orgLimitCells } from "~/features/org/limits-page";
 import { useNeedsRight } from "~/auth/needs-right";
 import { locale, t, type Locale } from "~/i18n";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { Share, lastDays } from "~/kaeso/share";
 import { LimitFigure } from "~/kaeso/limit-figure";
+import { ProjectScopeChips, namedModels, sameScope, scopeModels, useScopeNames } from "~/kaeso/limit-scope";
+import { providerOptions, useOrgProviderKeys, useProviders } from "~/kaeso/providers";
 
 type Level = "project" | "member" | "key";
-export type LimitsSearch = { level?: Level; sort?: "used"; add?: boolean };
+export type LimitsSearch = { level?: Level; sort?: "used"; add?: boolean; provider?: string };
+
+type Use = Pick<LimitView, "amount" | "used">;
 
 // How full a limit is, or null when its use isn't known.
-const share = (l: LimitView): number | null => {
+const share = (l: Use): number | null => {
   const amount = Number(l.amount);
   return l.used == null || !(amount > 0) ? null : Number(l.used) / amount;
 };
 
-const byUse = (a: LimitView, b: LimitView): number => {
+const byUse = (a: Use, b: Use): number => {
   const x = share(a);
   const y = share(b);
   return x === y ? 0 : x === null ? 1 : y === null ? -1 : y - x;
@@ -94,6 +114,15 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const limits = useQuery(limitsQuery(org, project));
+  // The gateway knows each named model's provider, which the catalogue may not show to everyone.
+  const forProvider = useQuery({ ...limitsQuery(org, project, { provider: search.provider ?? "" }), enabled: !!search.provider });
+  const orgLimits = useQuery({
+    ...orgLimitsQuery(org, { project, ...(search.provider ? { provider: search.provider } : {}) }),
+    enabled: useOrgRights(org).has("org.limits.view") && !search.level,
+  });
+  // The organization's limits name models as `provider/model`; its list of them carries their names.
+  const orgModels = useQuery({ ...orgLimitModelsQuery(org), enabled: !!orgLimits.data?.some((x) => x.models.length > 0) });
+  const named = useMemo(() => namedModels(orgModels.data ?? []), [orgModels.data]);
   const subjectName = useSubjectName(org, project);
   const archivedKey = useArchivedKey(org, project);
   const [adding, setAdding] = useState(!!search.add);
@@ -105,23 +134,42 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const reason = canManage ? undefined : needs("limits.manage");
   usePageCreateAction({ label: t("limits.add", "Add limit"), run: () => setAdding(true), disabledReason: reason });
 
-  const go = (next: { level?: Level | undefined; sort?: "used" | undefined }) =>
+  const go = (next: { level?: Level | undefined; sort?: "used" | undefined; provider?: string | undefined }) =>
     void navigate({
       to: "/orgs/$org/projects/$project/limits",
       params: { org, project },
-      search: { ...(next.level ? { level: next.level } : {}), ...(next.sort ? { sort: next.sort } : {}) },
+      search: {
+        ...(next.level ? { level: next.level } : {}),
+        ...(next.sort ? { sort: next.sort } : {}),
+        ...(next.provider ? { provider: next.provider } : {}),
+      },
       replace: true,
     });
-  const setLevel = (level: Level | undefined) => go({ level, sort: search.sort });
+  const setLevel = (level: Level | undefined) => go({ level, sort: search.sort, provider: search.provider });
+  const { models: catalogue } = useScopeNames(org, project);
+  const providers = useProviders(org);
+  const { keys } = useOrgProviderKeys(org);
 
   const all = useMemo(() => limits.data ?? [], [limits.data]);
+  const scoped = useMemo(() => {
+    // Beside the catalogue's, the providers the organization has keys for or added, so a limit on
+    // a model the person can't see still filters.
+    const ids = new Set(catalogue.map((m) => m.provider));
+    for (const k of keys) ids.add(k.provider);
+    for (const p of providers.list) if (p.custom) ids.add(p.id);
+    for (const l of all) for (const p of l.providers) ids.add(p);
+    if (search.provider) ids.add(search.provider);
+    return providerOptions(providers, keys, [...ids]);
+  }, [catalogue, all, providers, keys, search.provider]);
+  const counted = new Set((forProvider.data ?? []).map((x) => x.id));
+  const byProvider = (x: LimitView) => !search.provider || counted.has(x.id);
   const levelList = levels();
   const level = levelList.find((l) => l.value === search.level);
   const groups: ListGroup[] = levelList
     .filter((l) => !level || l === level)
     .map((l) => {
       const list = all
-        .filter((x) => x.level === l.value)
+        .filter((x) => x.level === l.value && byProvider(x))
         .sort((a, b) => (search.sort === "used" ? byUse(a, b) : 0) || Number(archivedKey(a)) - Number(archivedKey(b)));
       return {
         id: l.value,
@@ -129,9 +177,9 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         count: list.length,
         items: list.map((x) => ({
           id: x.id,
-          textValue: subjectName(x) ?? limitKindLabel(x.kind),
+          textValue: subjectName(x) ?? limitKindLabel(x.kind, x.measure),
           glyph: <LimitGlyph org={org} project={project} limit={x} />,
-          title: <LimitTitle limit={x} subject={subjectName(x)} archivedKey={archivedKey(x)} />,
+          title: <LimitTitle org={org} project={project} limit={x} subject={subjectName(x)} archivedKey={archivedKey(x)} />,
           subtitle: <LimitSubtitle org={org} project={project} limit={x} subject={subjectName(x)} />,
           meta: <LimitUse org={org} project={project} limit={x} />,
           date: <LimitResets org={org} project={project} limit={x} />,
@@ -164,6 +212,30 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       };
     })
     .filter((g) => g.items.length > 0);
+  // The organization's limits that count the project come first: every limit here stays within them.
+  const above = orgLimits.data ?? [];
+  if (!level && above.length > 0) {
+    groups.unshift({
+      id: "org",
+      title: t("limits.orgGroup", "Organization"),
+      count: above.length,
+      items: (search.sort === "used" ? [...above].sort(byUse) : above).map((x) => ({
+        id: x.id,
+        textValue: limitDescription(x),
+        ...orgLimitCells(x, { org, models: named, providerName: (id) => providers.name(id) }),
+        actions: (
+          <Button
+            variant="ghost"
+            size="xs"
+            icon={icons.settings}
+            href={`/settings/orgs/${org}/limits`}
+            aria-label={t("limits.orgManage", "Change the {limit} in the organization's settings", { limit: limitDescription(x) })}
+          />
+        ),
+      })),
+    });
+  }
+  const bare = limits.isSuccess && groups.length === 0 && !level && !search.provider;
   const remove = (x: LimitView) => {
     setRemoving(x);
     setRemoveOpen(true);
@@ -190,47 +262,81 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         }
         actions={
           <span className="flex flex-wrap items-center justify-end gap-8">
-            <Select
-              aria-label={t("limits.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={search.sort ?? "level"}
-              onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined })}
-              options={[
-                { value: "level", label: t("limits.sortLevel", "Level") },
-                { value: "used", label: t("limits.sortUsed", "Most used") },
-              ]}
-            />
+            {!bare && scoped.length > 1 && (
+              <ProviderPicker
+                appearance="select"
+                size="sm"
+                aria-label={t("limits.provider", "Provider")}
+                allLabel={t("limits.allProviders", "All providers")}
+                providers={scoped}
+                value={search.provider ?? null}
+                onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
+              />
+            )}
+            {!bare && (
+              <Select
+                aria-label={t("limits.sort", "Sort")}
+                size="sm"
+                icon={icons.sort}
+                value={search.sort ?? "level"}
+                onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
+                options={[
+                  { value: "level", label: t("limits.sortLevel", "Level") },
+                  { value: "used", label: t("limits.sortUsed", "Most used") },
+                ]}
+              />
+            )}
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canManage}
-              {...(reason ? { disabledReason: reason } : {})}
-              onClick={() => setAdding(true)}
-            >
-              {t("limits.add", "Add limit")}
-            </Button>
+            {!bare && (
+              <Button
+                size="sm"
+                variant="primary"
+                leadingIcon={icons.add}
+                disabled={!canManage}
+                {...(reason ? { disabledReason: reason } : {})}
+                onClick={() => setAdding(true)}
+              >
+                {t("limits.add", "Add limit")}
+              </Button>
+            )}
           </span>
         }
       />
       <AppFrame.Body padding="list">
-        {limits.isPending ? (
+        {limits.isPending || (search.provider && forProvider.isPending) ? (
           <List aria-label={t("limits.title", "Limits")} items={[]} loading />
-        ) : limits.isError ? (
-          <LoadFailed title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
+        ) : limits.isError || forProvider.isError ? (
+          <LoadFailed query={limits.isError ? limits : forProvider} title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
+        ) : groups.length === 0 && search.provider ? (
+          <Empty
+            size="md"
+            icon={icons.search}
+            title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
+            description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
+            actions={<Button onClick={() => go({ level: search.level, sort: search.sort })}>{t("limits.showAllProviders", "Show all providers")}</Button>}
+          />
         ) : groups.length === 0 ? (
           <Empty
-            size="lg"
+            {...(level ? { size: "md" as const } : { icon: icons.limit })}
             title={level ? level.none : t("limits.none", "No limits yet")}
             description={level ? level.empty : t("limits.emptyAll", "Spend budgets and rate limits; a request must pass every one that applies.")}
             actions={
-              canManage ? (
-                <Button variant="primary" onClick={() => setAdding(true)}>
-                  {t("limits.add", "Add limit")}
-                </Button>
-              ) : undefined
+              level ? undefined : (
+                <>
+                  <Button
+                    variant="primary"
+                    leadingIcon={icons.add}
+                    disabled={!canManage}
+                    {...(reason ? { disabledReason: reason } : {})}
+                    onClick={() => setAdding(true)}
+                  >
+                    {t("limits.add", "Add limit")}
+                  </Button>
+                  <Link variant="action" href={docsPage("/console/limits-and-budgets")} external>
+                    {t("limits.readAbout", "Read about limits")}
+                  </Link>
+                </>
+              )
             }
           />
         ) : (
@@ -262,12 +368,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           initialLevel={copying.level as Level}
           copy={{
             draft: draftOf(copying),
-            // The gateway allows one limit of a kind, model and period per subject.
-            taken: new Set(
-              all
-                .filter((x) => x.level === copying.level && x.kind === copying.kind && x.model === copying.model && x.period === copying.period)
-                .map(subjectValue),
-            ),
+            // The gateway allows one limit of a kind, scope and period per subject.
+            taken: new Set(all.filter((x) => x.level === copying.level && sameWindow(x, draftOf(copying)) && sameScope(x, copying)).map(subjectValue)),
           }}
           onClose={() => setCopying(undefined)}
         />
@@ -279,21 +381,38 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
 // Floors, not widths: the meters line up across rows, and a longer text pushes its meter over instead of running into it.
 const RESETS_WIDTH: Record<Locale, string> = { en: "md:min-w-120", de: "md:min-w-180", "zh-CN": "md:min-w-120" };
 
-const KIND_ICON = { spend: icons.budget, requests: icons.requestLog, tokens: icons.stack } as const;
-
 function LimitGlyph({ org, project, limit }: { org: string; project: string; limit: LimitView }) {
-  return <Icon icon={KIND_ICON[useLimitText(org, project, limit).kind]} size="sm" />;
+  return <LimitKindGlyph kind={useLimitText(org, project, limit).kind} />;
 }
 
-function LimitTitle({ limit, subject, archivedKey }: { limit: LimitView; subject: string | undefined; archivedKey: boolean }) {
+function LimitTitle({
+  org,
+  project,
+  limit,
+  subject,
+  archivedKey,
+}: {
+  org: string;
+  project: string;
+  limit: LimitView;
+  subject: string | undefined;
+  archivedKey: boolean;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-8">
       <Text truncate tone="inherit">
-        {subject ?? limitKindLabel(limit.kind)}
+        {subject ?? limitKindLabel(limit.kind, limit.measure)}
       </Text>
-      <Badge tone={limit.hard ? "neutral" : "outline"} className="hidden sm:inline-flex">
-        {limit.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
-      </Badge>
+      <Tooltip
+        content={limit.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}
+      >
+        <Badge tone={limit.hard ? "neutral" : "outline"} tabIndex={0} className="shrink-0">
+          {limit.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
+        </Badge>
+      </Tooltip>
+      <span className="hidden min-w-0 shrink-1000 sm:flex">
+        <ProjectScopeChips org={org} project={project} scope={limit} />
+      </span>
       {archivedKey && (
         <Tooltip content={t("limits.keyArchivedHint", "The key is archived, so this limit no longer applies to any request.")}>
           <Badge tone="outline">{t("limits.keyArchived", "Key archived")}</Badge>
@@ -306,13 +425,18 @@ function LimitTitle({ limit, subject, archivedKey }: { limit: LimitView; subject
 function LimitSubtitle({ org, project, limit, subject }: { org: string; project: string; limit: LimitView; subject: string | undefined }) {
   const text = useLimitText(org, project, limit);
   return (
-    <span className="hidden sm:inline">
-      {[
-        ...(subject ? [limitKindLabel(limit.kind)] : []),
-        periodLabel(limit.period),
-        text.model,
-        ...(text.observed ? [t("limits.observedShort", "{amount} reported by sources", { amount: text.observed })] : []),
-      ].join(" · ")}
+    <span className="inline-flex min-w-0 items-center gap-8">
+      <span className="min-w-0 truncate">
+        {[
+          ...(subject ? [limitKindLabel(limit.kind, limit.measure)] : []),
+          windowLabel(limit),
+          ...(limit.models.length + limit.providers.length === 0 ? [text.scope] : []),
+          ...(text.observed ? [t("limits.observedShort", "{amount} reported by sources", { amount: text.observed })] : []),
+        ].join(" · ")}
+      </span>
+      <span className="flex min-w-0 sm:hidden">
+        <ProjectScopeChips org={org} project={project} scope={limit} compact />
+      </span>
     </span>
   );
 }
@@ -326,10 +450,10 @@ function LimitUse({ org, project, limit }: { org: string; project: string; limit
         <LimitFigure figure={text.value} />
       </Text>
       <Meter
-        className="hidden w-120 md:flex"
+        className="w-64 sm:w-120"
         value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
         thresholds={alertMarks(limit)}
-        aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind) })}
+        aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
       />
     </span>
   );
@@ -384,6 +508,7 @@ function AddLimitDialog({
   const [level, setLevel] = useState<Level>(initialLevel);
   const [subject, setSubject] = useState<string | null>(null);
   const [draft, setDraft] = useState<LimitDraft>(copy?.draft ?? newLimit());
+  const [more, setMore] = useState<ExtraLimit[]>([]);
   const free = (o: { value: string }) => !copy?.taken.has(o.value);
 
   const memberOptions = [
@@ -411,18 +536,35 @@ function AddLimitDialog({
     : undefined;
   const parents = useParentLimits(org, project, { level }, owner);
   const currency = useOrgCurrency(org);
+  const models = scopeModels(catalogue.data ?? []);
+  const extras = draft.kind === "tool_call_rate" ? [] : more;
+  const blocker =
+    limitBlocker(draft, parents, currency, models) ??
+    extrasProblem(draft, extras, currency) ??
+    extras.map((e) => limitBlocker(extraDraft(draft, e), parents, currency, models)).find(Boolean) ??
+    null;
+  const preview = useLimitPreview(org, project, target && !limitProblem(draft, currency) ? { ...target, ...limitBody(draft) } : null);
 
+  const queryClient = useQueryClient();
+  const listed = ["orgs", org, "projects", project, "limits"];
   const add = useApiMutation({
     mutationFn: async (to: LimitTarget) =>
-      data(
-        await api.POST("/platform/v1/orgs/{org}/projects/{project}/limits", {
-          params: { path: { org, project } },
-          body: { ...to, ...limitBody(draft) },
-        }),
+      addEach(
+        draft,
+        extras,
+        async (d) =>
+          data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/limits", { params: { path: { org, project } }, body: { ...to, ...limitBody(d) } })),
+        (left, rest) => {
+          setDraft(left);
+          setMore(rest);
+          void queryClient.invalidateQueries({ queryKey: listed });
+        },
       ),
-    invalidates: [["orgs", org, "projects", project, "limits"]],
-    onSuccess: (l) => {
-      toast.success(t("limits.added", "Added the {limit}", { limit: limitDescription(l) }));
+    invalidates: [listed],
+    onSuccess: ({ first, count }) => {
+      toast.success(
+        count === 1 ? t("limits.added", "Added the {limit}", { limit: limitDescription(first) }) : t("limits.addedMany", "Added {count} limits", { count }),
+      );
       onClose();
     },
   });
@@ -433,7 +575,7 @@ function AddLimitDialog({
       title={copy ? t("limits.copyTitle", "Copy limit") : t("limits.add", "Add limit")}
       submitLabel={t("limits.add", "Add limit")}
       submitting={add.isPending}
-      onSubmit={() => target && !limitBlocker(draft, parents, currency) && add.mutate(target)}
+      onSubmit={() => target && !blocker && add.mutate(target)}
       size="md"
       steps={[
         {
@@ -480,8 +622,21 @@ function AddLimitDialog({
           id: "limit",
           title: t("limits.whatTitle", "What's the limit?"),
           description: t("limits.whatHint", "Rates refuse requests above them; budgets refuse or alert once used up."),
-          blockedReason: limitBlocker(draft, parents, currency) ?? undefined,
-          content: <LimitEditor org={org} value={draft} onChange={setDraft} models={catalogue.data ?? []} />,
+          blockedReason: blocker ?? undefined,
+          content: (
+            <div className="flex flex-col gap-16">
+              <LimitEditor
+                org={org}
+                value={draft}
+                onChange={setDraft}
+                models={models}
+                preview={<LimitPreviewLine preview={preview.data} kind={draft.kind} measure={draft.measure} />}
+              />
+              {!copy && draft.kind !== "tool_call_rate" && (
+                <MoreLimits org={org} first={draft} models={models} currency={currency} value={more} onChange={setMore} />
+              )}
+            </div>
+          ),
         },
       ]}
     />

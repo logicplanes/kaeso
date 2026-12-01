@@ -18,6 +18,7 @@ import {
   Skeleton,
   Text,
   Textarea,
+  icons,
 } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -90,9 +91,11 @@ export function RoleSheet({
     >
       {roleKey &&
         (!roles ? (
-          <Skeleton className="w-full" />
+          <Skeleton announce shape="fields" />
         ) : !role ? (
           <Empty
+            size="md"
+            icon={icons.search}
             title={t("org.role.gone", "This role doesn't exist or was deleted.")}
             actions={<Button onClick={onClose}>{t("org.role.back", "Back to roles")}</Button>}
           />
@@ -227,7 +230,7 @@ function RoleBody({
           )}
         </>
       ) : (
-        <Skeleton className="w-full" />
+        <Skeleton announce shape="fields" />
       )}
       {role.scope === "org" && rights.has("members.view") && (
         <Section title={t("org.role.whoHasIt", "Who has it")} spacing="none">

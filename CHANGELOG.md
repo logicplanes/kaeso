@@ -4,6 +4,23 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.5-rc.8] - 2026-12-01
+
+Limits can now be scoped to a set of catalogue models and providers instead of one model or every request. Cursor and other Chat apps that replay a tool call's stream `index` work with Claude, Gemini, Amazon Bedrock and OpenAI Responses models instead of being refused. The Claude plugin's skill no longer includes the steps for connecting Kaeso; those steps stay in the console and the MCP server documentation.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.5-rc.7...v0.7.5-rc.8](https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.7...v0.7.5-rc.8)
+
+### Added
+
+- A limit's scope is now a set of any number of catalogue models and providers. A request counts, and a hard limit refuses it, when its model is in the set or the provider that serves it is, so "Anthropic: $200 a month" or "Claude Opus + Claude Sonnet: $100" is one limit. The migration moves each existing single-model scope into the new set. A refusal by a limit that names the serving provider ends "for Anthropic", while one that matched by model keeps "for this model". ([#1615](https://github.com/logicplanes/kaeso/pull/1615))
+
+### Fixed
+
+- Cursor and other Chat apps that send each earlier assistant tool call back with its stream `index` work with Claude, Gemini, Amazon Bedrock and OpenAI Responses models, the models served in another format, instead of being refused. A non-negative integer `index` in a request's tool call is kept as form, so Chat providers still get it back as sent. An `index` that is not a non-negative integer (a string, a negative number, a fraction) is still refused. ([#1614](https://github.com/logicplanes/kaeso/pull/1614))
+- The Claude plugin's skill no longer walks you through connecting Kaeso, which Claude's plugin directory refuses. The plugin declares no server and asks for no settings. The connection steps stay in the console's Add to Claude dialog under Account and Agents, and on the MCP server documentation page, which now also holds details that only the skill's guide had. ([#1622](https://github.com/logicplanes/kaeso/pull/1622))
+
 ## [0.7.5-rc.7] - 2026-11-29
 
 This release smooths the console and UI library: the sidebar no longer stutters, menus, dialogs, tooltips and sheets open faster, and the phone navigation closes with a swipe. Agents and service accounts get neutral icons, and the organization overview no longer leaves an empty gap above Activity when no banner shows. Kaeso's own Ed25519 signature checks move to curve25519-dalek 5.1.0, which fixes RUSTSEC-2026-0620.
@@ -1993,7 +2010,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.7...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5-rc.8...HEAD
+[0.7.5-rc.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.8
 [0.7.5-rc.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.7
 [0.7.5-rc.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.6
 [0.7.5-rc.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5-rc.5

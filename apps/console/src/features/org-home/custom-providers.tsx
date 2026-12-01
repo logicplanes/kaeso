@@ -10,6 +10,7 @@ import {
   DialogScope,
   Empty,
   Input,
+  Link,
   Menu,
   ProviderBadge,
   ProviderPicker,
@@ -327,6 +328,7 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
         onRetry={() => void list.refetch()}
         empty={
           <Empty
+            icon={icons.provider}
             title={t("orgHome.custom.empty", "No custom providers yet")}
             description={t("orgHome.custom.emptyHint", "Add a self-hosted server or an internal proxy that speaks an API format Kaeso knows.")}
             actions={
@@ -340,9 +342,9 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
                 >
                   {t("orgHome.custom.add", "Add custom provider")}
                 </Button>
-                <Button variant="ghost" href={docsPage("/console/custom-providers")}>
+                <Link variant="action" href={docsPage("/console/custom-providers")} external>
                   {t("orgHome.custom.about", "Read about custom providers")}
-                </Button>
+                </Link>
               </>
             }
           />

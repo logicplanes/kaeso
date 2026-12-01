@@ -97,7 +97,12 @@ async fn find(state: &AppState, caller: &Caller, id: &str) -> Result<Found, KppE
     {
         return Err(not_found(id));
     }
-    pipeline::admit_follow_up(state, caller, Some(row.catalogue_model_id)).await?;
+    pipeline::admit_follow_up(
+        state,
+        caller,
+        kaeso_core::limits::Target::new(row.catalogue_model_id, &row.model, &row.provider),
+    )
+    .await?;
     let provider = kaeso_core::provider::provider(&row.provider)
         .map(ProviderRef::from)
         .ok_or_else(|| not_found(id))?;

@@ -205,7 +205,7 @@ describe("instance organizations list", () => {
     signedIn();
     on("GET", "instance/orgs", apiError(403, "permission_denied", "Only instance admins can list organizations."));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await screen.findByText("Organizations couldn't load")).toBeInTheDocument();
     expect((await notifications().findAllByText("Only instance admins can list organizations.")).length).toBeGreaterThan(0);
     orgs();
     await user.click(within(table()).getByRole("button", { name: "Try again" }));

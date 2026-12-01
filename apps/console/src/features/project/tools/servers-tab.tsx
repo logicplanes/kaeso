@@ -7,6 +7,7 @@ import {
   Combobox,
   DialogScope,
   Empty,
+  Link,
   List,
   Menu,
   Meter,
@@ -17,6 +18,7 @@ import {
   Toolbar,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
 import { api, data } from "~/api/client";
 import type { ProjectMcpServerView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
@@ -26,7 +28,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
-import { LoadFailed } from "~/features/org/load-failed";
+import { LoadFailed, type Retryable } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
@@ -105,7 +107,7 @@ export function ServersTab({
         <Servers
           list={sorted(list, sort)}
           pending={servers.isPending}
-          failed={servers.isError}
+          failed={servers.isError ? servers : undefined}
           canManage={canManage}
           onTools={onTools}
           onStop={(s) => {
@@ -133,19 +135,24 @@ function Servers({
 }: {
   list: ProjectMcpServerView[];
   pending: boolean;
-  failed: boolean;
+  failed: Retryable | undefined;
   canManage: boolean;
   onTools: () => void;
   onStop: (s: ProjectMcpServerView) => void;
 }) {
   if (pending) return <List aria-label={t("project.tools.tabServers", "Servers")} items={[]} loading />;
-  if (failed) return <LoadFailed title={t("project.tools.serversFailed", "The servers couldn't load")} />;
+  if (failed) return <LoadFailed query={failed} title={t("project.tools.serversFailed", "The servers couldn't load")} />;
   if (list.length === 0)
     return (
       <Empty
-        size="lg"
+        icon={icons.instance}
         title={t("project.tools.noServers", "No servers yet")}
         description={t("project.tools.noServersHint", "Use one of your organization's MCP servers to offer its tools.")}
+        actions={
+          <Link variant="action" href={docsPage("/console/mcp-servers")} external>
+            {t("project.tools.readAboutServers", "Read about MCP servers")}
+          </Link>
+        }
       />
     );
   return (

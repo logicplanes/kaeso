@@ -59,7 +59,7 @@ Scheitert ein Modellschritt, wechselt Kaeso zu seinem Fallback, wenn `fall_back_
 | Grund | Fehler |
 | --- | --- |
 | `unavailable` | Der Anbieter ist nicht erreichbar, antwortet nicht rechtzeitig, ist überlastet oder antwortet mit 5xx; er lehnt den Anbieter-Schlüssel des Projekts ab oder bedient das Modell nicht; das Projekt hat keinen Anbieter-Schlüssel dafür |
-| `limited` | Das Ratenlimit oder Kontingent des Anbieters (429), oder ein Kaeso-[Limit oder -Budget](../console/limits-and-budgets.md) für das Modell des Schritts: 429, oder 403 für ein Ausgabenbudget, das die Anfrage nicht bepreisen kann. Kann Kaeso die Limits gar nicht prüfen (503), weicht kein Schritt aus |
+| `limited` | Das Ratenlimit oder Kontingent des Anbieters (429), oder ein Kaeso-[Limit oder -Budget](../console/limits-and-budgets.md), das das Modell oder den Anbieter des Schritts zählt: 429, oder 403 für ein Ausgabenbudget, das die Anfrage nicht bepreisen kann. Kann Kaeso die Limits gar nicht prüfen (503), weicht kein Schritt aus |
 | `unsupported` | Das Modell kann etwas nicht annehmen, das die Anfrage nutzt, etwa Bilder, PDFs, Werkzeuge oder ein JSON-Schema. Kaeso weiß das aus dem Katalog, bevor es etwas sendet |
 | `rejected` | Der Anbieter lehnt die Anfrage selbst ab: 400 oder 413, etwa ein zu langer Kontext oder Inhalt, den er filtert, oder 404 für etwas, das die Anfrage nennt, etwa eine Datei, während er das Modell anbietet |
 

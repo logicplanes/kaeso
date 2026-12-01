@@ -36,7 +36,8 @@ describe("a page that fails to load", () => {
     on("GET", "orgs/:org/projects/:project", apiError(400, "invalid_request", "The project id is malformed."));
     const { user } = await renderApp(LIMITS);
     expect(await screen.findByRole("heading", { name: "Couldn't load this page", level: 1 })).toBeInTheDocument();
-    expect(insidePageGutter(screen.getByText("Try again in a moment."))).toBe(true);
+    expect(screen.getByRole("heading", { name: "This page couldn't load" }).closest("[role=alert]")).toHaveTextContent("The project id is malformed.");
+    expect(insidePageGutter(screen.getByRole("heading", { name: "This page couldn't load" }))).toBe(true);
     expect(await notifications().findAllByText("The project id is malformed.")).not.toHaveLength(0);
     on("GET", "orgs/:org/projects/:project", project());
     on("GET", "orgs/:org/projects/:project/limits", page([]));

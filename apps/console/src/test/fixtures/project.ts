@@ -88,11 +88,19 @@ export function limit(overrides: Partial<LimitView> = {}): LimitView {
     level: "project",
     kind: "spend_budget",
     period: "month",
+    rolling: null,
+    reset_hour: 0,
+    week_starts_on: "monday",
+    reset_day: 1,
+    measure: "all",
+    window_start: "2026-10-01T00:00:00Z",
     amount: "50",
     used: "12.5",
     hard: true,
     alert_thresholds: [80],
     model: null,
+    models: [],
+    providers: [],
     resets_at: "2026-11-01T00:00:00Z",
     subject: { type: "project", id: PROJECT },
     description: "monthly spend budget of 50 USD",
@@ -320,7 +328,11 @@ export function projectData(d: ProjectData = {}): void {
           (!query.get("level") || l.level === query.get("level")) &&
           (!query.get("key") || l.subject.id === query.get("key")) &&
           (!query.get("user") || l.subject.id === query.get("user")) &&
-          (!query.get("service_account") || l.subject.id === query.get("service_account")),
+          (!query.get("service_account") || l.subject.id === query.get("service_account")) &&
+          // As the gateway does: the limit names the provider or one of its models.
+          (!query.get("provider") ||
+            (l.providers ?? []).includes(query.get("provider") ?? "") ||
+            (l.models ?? []).some((m) => (d.models ?? []).some((c) => c.id === m && c.provider === query.get("provider")))),
       ),
     ),
   );

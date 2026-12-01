@@ -217,7 +217,7 @@ describe("LogsPage", () => {
     let failing = true;
     on("GET", LOGS, () => (failing ? apiError(403, "permission_denied", "These requests are hidden from you.") : listPage([logRow()])));
     const { user } = await renderApp(projectPath("logs"));
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await screen.findByText("Requests couldn't load")).toBeInTheDocument();
     expect((await notifications().findAllByText("These requests are hidden from you.")).length).toBeGreaterThan(0);
     failing = false;
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Try again" }));

@@ -1523,6 +1523,47 @@ async fn multi_agent_participant_names_reach_claude_left_out_and_named() {
 }
 
 #[tokio::test]
+async fn cursors_replayed_tool_calls_reach_claude_without_their_stream_index() {
+    let env = env().await;
+    let mut body: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../kaeso-codecs/fixtures/openai_chat/requests/cursor-tool-call-replay.json"
+    ))
+    .unwrap();
+    body["model"] = json!("claude-haiku-4-5");
+    body["stream"] = json!(false);
+    body.as_object_mut().unwrap().remove("stream_options");
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(body),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        r.header("kaeso-left-out"),
+        Some("messages[6].name, messages[7].name")
+    );
+    let sent = env.mock.last().unwrap().json();
+    assert!(!sent.to_string().contains("\"index\""), "{sent}");
+    let calls: Vec<&str> = sent["messages"][4]["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|b| b["type"] == "tool_use")
+        .filter_map(|b| b["id"].as_str())
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            "toolu_01AbCdEfGhIjKlMnOpQrStUv",
+            "toolu_01WxYzAbCdEfGhIjKlMnOpQr"
+        ]
+    );
+}
+
+#[tokio::test]
 async fn instructors_json_mode_reaches_claude_as_a_sentence_in_the_system_prompt() {
     let env = env().await;
     let mut body: serde_json::Value = serde_json::from_str(include_str!(
