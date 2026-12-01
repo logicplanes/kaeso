@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import { Skeleton } from "./skeleton.js";
 
 describe("Skeleton", () => {
@@ -42,15 +42,33 @@ describe("Skeleton", () => {
     expect(container.firstElementChild!.querySelectorAll(".rounded-bar")).toHaveLength(6);
   });
 
-  it("stands alone for a sheet or a section as a busy status that says what loads, when told to announce", () => {
-    const { rerender } = render(<Skeleton shape="fields" announce />);
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("status")).not.toHaveAttribute("aria-hidden");
-    rerender(<Skeleton lines={2} announce="Loading the limits" />);
-    expect(screen.getByRole("status", { name: "Loading the limits" })).toHaveAttribute("aria-busy", "true");
-    rerender(<Skeleton shape="word" announce />);
-    expect(screen.getByRole("status", { name: "Loading" }).tagName).toBe("SPAN");
-    rerender(<Skeleton shape="line" />);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  it("speaks for a skeleton that stands alone, through a polite status that is in the page before its words and never busy", () => {
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(<Skeleton shape="fields" announce />);
+      const status = screen.getByRole("status");
+      expect(container.firstElementChild, "the shapes stay hidden").toHaveAttribute("aria-hidden", "true");
+      expect(status).not.toHaveAttribute("aria-busy");
+      expect(status).toHaveClass("sr-only");
+      expect(status, "a load faster than 300 ms says nothing").toHaveTextContent(/^$/);
+      act(() => vi.advanceTimersByTime(300));
+      expect(status).toHaveTextContent("Loading");
+      rerender(<Skeleton shape="fields" announce="Loading the limits" />);
+      expect(status).toHaveTextContent("Loading the limits");
+      rerender(<Skeleton shape="line" />);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("speaks next to a word inside a line of text without leaving the line", () => {
+    const { container } = render(
+      <p>
+        <Skeleton shape="word" announce />
+      </p>,
+    );
+    expect(container.querySelector("p > span[aria-hidden]")).toBeInTheDocument();
+    expect(container.querySelector("p > span[role=status]")).toBeInTheDocument();
   });
 });

@@ -9,7 +9,7 @@ export const meta = {
   import: "Skeleton",
   a11y: [
     "Skeletons are hidden from assistive technology; mark the region aria-busy while it loads.",
-    "A skeleton that stands alone for a sheet or a section sets announce, so it is a busy status a screen reader finds.",
+    "A skeleton that stands alone for a sheet or a section sets announce, so a polite status says it is loading.",
   ],
 };
 export const examples = [

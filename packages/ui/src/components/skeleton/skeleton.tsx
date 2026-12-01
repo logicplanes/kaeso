@@ -1,6 +1,7 @@
 import { forwardRef, type HTMLAttributes, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
+import { useDelayedLoading } from "../../hooks/use-delayed-loading.js";
 
 export const KAESO_SKELETON_VARIANTS = {
   shape: {
@@ -32,13 +33,28 @@ const FIELD_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-2/3"];
 
 export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton({ shape = "block", lines, announce, className, ...props }, ref) {
   const t = useUiText();
-  // Hidden from screen readers, unless it stands alone for a sheet or a section: then it is a busy status that says what loads.
-  const a11y = announce
-    ? ({ role: "status", "aria-busy": true, "aria-label": announce === true ? t("skeleton.loading", "Loading") : announce } as const)
-    : ({ "aria-hidden": true } as const);
+  const shapes = skeletonShapes(shape, lines, className, props, ref);
+  if (!announce) return shapes;
+  return (
+    <>
+      {shapes}
+      <Said text={announce === true ? t("skeleton.loading", "Loading") : announce} />
+    </>
+  );
+});
+Skeleton.displayName = "Skeleton";
+
+// The shapes are always hidden from screen readers: a region around them sets aria-busy, or `announce` speaks for them.
+function skeletonShapes(
+  shape: NonNullable<SkeletonProps["shape"]>,
+  lines: number | undefined,
+  className: string | undefined,
+  props: HTMLAttributes<HTMLDivElement>,
+  ref: Ref<HTMLDivElement>,
+) {
   if (shape === "fields") {
     return (
-      <div ref={ref} {...a11y} className={cn(KAESO_SKELETON_VARIANTS.shape.fields.classes, className)} {...props}>
+      <div ref={ref} aria-hidden className={cn(KAESO_SKELETON_VARIANTS.shape.fields.classes, className)} {...props}>
         {Array.from({ length: lines ?? 5 }, (_, i) => (
           <div key={i} className="contents">
             <div className="flex h-36 items-center">
@@ -54,7 +70,7 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skele
   }
   if (lines !== undefined) {
     return (
-      <div ref={ref} {...a11y} className={cn("flex flex-col gap-8", className)} {...props}>
+      <div ref={ref} aria-hidden className={cn("flex flex-col gap-8", className)} {...props}>
         {Array.from({ length: lines }, (_, i) => (
           <div key={i} className={cn(BASE, KAESO_SKELETON_VARIANTS.shape.line.classes, i === lines - 1 && lines > 1 ? "w-3/5" : "w-full")} />
         ))}
@@ -63,7 +79,17 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skele
   }
   const classes = cn(BASE, KAESO_SKELETON_VARIANTS.shape[shape].classes, className);
   // A word stands inside text, often a <p> or a heading, where a <div> isn't allowed.
-  if (shape === "word") return <span ref={ref as Ref<HTMLSpanElement>} {...a11y} className={classes} {...props} />;
-  return <div ref={ref} {...a11y} className={classes} {...props} />;
-});
-Skeleton.displayName = "Skeleton";
+  if (shape === "word") return <span ref={ref as Ref<HTMLSpanElement>} aria-hidden className={classes} {...props} />;
+  return <div ref={ref} aria-hidden className={classes} {...props} />;
+}
+
+// A polite status that is in the page before its words, so screen readers speak them when they arrive. It isn't busy, which
+// would hold them back. Like Loader, it waits 300 ms first, so a load faster than that says nothing.
+function Said({ text }: { text: string }) {
+  const shown = useDelayedLoading(true);
+  return (
+    <span role="status" className="sr-only">
+      {shown ? text : ""}
+    </span>
+  );
+}
