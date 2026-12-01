@@ -13,5 +13,6 @@ pub use layout::Instance;
 pub use locale::{Amount, Locale};
 pub use mailer::{MailError, Mailer, MemorySink, SmtpSecurity, SmtpSettings, Transport};
 pub use templates::{
-    Actor, Budget, BudgetAlert, BudgetScope, Email, EmailKind, LimitKind, LimitPeriod, Rendered,
+    Actor, Budget, BudgetAlert, BudgetScope, Email, EmailKind, LimitKind, LimitMeasure,
+    LimitPeriod, Rendered,
 };

@@ -1,7 +1,7 @@
 {
   "name": "kaeso",
   "displayName": "Kaeso",
-  "version": "0.7.5-rc.7",
+  "version": "0.7.5-rc.8",
   "description": "Teaches Claude to work with your self-hosted Kaeso AI gateway through its tools, in conversations that have them: organizations, projects, keys, models, routes, limits, usage and logs.",
   "author": {
     "name": "Logicplanes",

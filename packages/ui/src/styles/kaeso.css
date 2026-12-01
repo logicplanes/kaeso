@@ -1,10 +1,12 @@
+/* Hover adds no specificity (:where), so a state on the same element (open, pressed, selected, checked, invalid)
+   always wins over it; a state that changes under the pointer says so itself (selected:hover:). */
 @custom-variant hover {
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       @slot;
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     @slot;
   }
 }
@@ -153,11 +155,11 @@
   color: var(--k-on-ink);
   box-shadow: var(--k-primary-shadow);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       background-color: var(--k-ink-hover);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     background-color: var(--k-ink-hover);
   }
   &[data-popup-open],
@@ -190,11 +192,11 @@
   color: var(--k-on-danger);
   box-shadow: var(--k-danger-shadow);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       filter: brightness(1.08);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     filter: brightness(1.08);
   }
   &[data-popup-open],
@@ -243,12 +245,12 @@
   color: var(--k-text);
   box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       background-color: var(--k-fill-control-hover, var(--k-raised-hover));
       box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
     }
   }
-  &[data-force~="hover"],
+  &:where([data-force~="hover"]),
   &[data-popup-open],
   &[data-force~="open"] {
     background-color: var(--k-fill-control-hover, var(--k-raised-hover));
@@ -278,11 +280,11 @@
   background-color: transparent;
   color: var(--k-text);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       background-color: var(--k-fill-1);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     background-color: var(--k-fill-1);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -309,11 +311,11 @@
   background-color: var(--k-fill-1);
   color: var(--k-text);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       background-color: var(--k-fill-2);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     background-color: var(--k-fill-2);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -341,12 +343,12 @@
   color: var(--k-danger-text);
   box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       background-color: var(--k-danger-tint);
       box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
     }
   }
-  &[data-force~="hover"],
+  &:where([data-force~="hover"]),
   &[data-popup-open],
   &[data-force~="open"] {
     background-color: var(--k-danger-tint);
@@ -377,11 +379,11 @@
   color: var(--k-text);
   box-shadow: var(--k-shadow-field);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"], :focus-within) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"], :focus-within)) {
       box-shadow: var(--k-shadow-field-hover);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     box-shadow: var(--k-shadow-field-hover);
   }
   /* Rings step by weight, never by blur: 1px at rest, 2px of ink while the field takes typing, as a selected control. */
@@ -427,11 +429,11 @@
   color: var(--k-text);
   box-shadow: var(--k-shadow-selector);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
       box-shadow: var(--k-shadow-selector-hover);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     box-shadow: var(--k-shadow-selector-hover);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -469,11 +471,11 @@
   color: var(--k-text);
   box-shadow: var(--k-shadow-composer);
   @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:has(textarea:disabled), :has(textarea:focus-visible)) {
+    &:where(:hover:not(:has(textarea:disabled), :has(textarea:focus-visible))) {
       box-shadow: var(--k-shadow-composer-hover);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     box-shadow: var(--k-shadow-composer-hover);
   }
   &:has(textarea:focus-visible),
@@ -491,11 +493,11 @@
   /* Ghost controls in the button row sit on the raised surface, where fill-1 disappears in dark. */
   & .material-ghost {
     @media (hover: hover) and (pointer: fine) {
-      &:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+      &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
         background-color: var(--k-raised-hover);
       }
     }
-    &[data-force~="hover"] {
+    &:where([data-force~="hover"]) {
       background-color: var(--k-raised-hover);
     }
     &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -856,7 +858,11 @@
 @utility scrollbar-quiet {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  &:hover,
+  @media (hover: hover) and (pointer: fine) {
+    &:where(:hover) {
+      scrollbar-color: var(--k-line-strong) transparent;
+    }
+  }
   &:focus-within {
     scrollbar-color: var(--k-line-strong) transparent;
   }
@@ -1535,22 +1541,23 @@
       --thumb-on: Canvas;
     }
   }
+  /* Hover and press add no specificity, so an on track keeps its fill without the off track's ring. */
   @media (hover: hover) and (pointer: fine) {
-    &:not([data-disabled], [data-readonly]):hover,
-    :where([data-choice-row]:hover) &:not([data-disabled], [data-readonly]) {
+    &:where(:not([data-disabled], [data-readonly]):hover),
+    :where([data-choice-row]:hover) &:where(:not([data-disabled], [data-readonly])) {
       box-shadow: var(--track-ring-hover);
       --track-on: var(--track-on-hover);
       --thumb-off: var(--thumb-off-hover);
     }
   }
-  &[data-force~="hover"] {
+  &:where([data-force~="hover"]) {
     box-shadow: var(--track-ring-hover);
     --track-on: var(--track-on-hover);
     --thumb-off: var(--thumb-off-hover);
   }
-  &:not([data-disabled], [data-readonly]):active,
-  :where([data-choice-row]:active) &:not([data-disabled], [data-readonly]),
-  &[data-force~="pressed"] {
+  &:where(:not([data-disabled], [data-readonly]):active),
+  :where([data-choice-row]:active) &:where(:not([data-disabled], [data-readonly])),
+  &:where([data-force~="pressed"]) {
     box-shadow: var(--track-ring-hover);
     --track-on: var(--track-on-pressed);
     --thumb-off: var(--thumb-off-hover);
@@ -1620,13 +1627,13 @@
     outline-color: var(--k-focus);
   }
   @media (hover: hover) and (pointer: fine) {
-    &:not([data-disabled]):hover {
+    &:where(:not([data-disabled]):hover) {
       box-shadow:
         0 0 0 2px var(--k-bg-panel),
         0 0 0 6px var(--k-fill-2);
     }
   }
-  &[data-force~="hover"],
+  &:where([data-force~="hover"]),
   &[data-dragging],
   &[data-force~="dragging"] {
     box-shadow:
@@ -1638,8 +1645,14 @@
     outline-style: none;
     background-color: CanvasText;
     box-shadow: 0 0 0 2px Canvas;
-    &:hover,
-    &[data-force~="hover"],
+    @media (hover: hover) and (pointer: fine) {
+      &:where(:hover) {
+        box-shadow:
+          0 0 0 2px Canvas,
+          0 0 0 4px CanvasText;
+      }
+    }
+    &:where([data-force~="hover"]),
     &[data-dragging],
     &[data-force~="dragging"] {
       box-shadow:
@@ -1699,8 +1712,10 @@
     outline: 2px solid transparent;
     outline-offset: 2px;
   }
-  .k-cal td.k-day > button:hover {
-    background: var(--k-item-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .k-cal td.k-day > button:where(:hover) {
+      background: var(--k-item-hover);
+    }
   }
   :root:not([data-k-pointer]) .k-cal td.k-day > button:focus-visible {
     outline-color: var(--k-focus);
@@ -1733,8 +1748,10 @@
     color: var(--k-text);
     border-radius: 9999px;
   }
-  .k-cal td.k-range-middle > button:hover {
-    background: var(--k-fill-3);
+  @media (hover: hover) and (pointer: fine) {
+    .k-cal td.k-range-middle > button:where(:hover) {
+      background: var(--k-fill-3);
+    }
   }
   .k-cal td.k-range-start:not(.k-range-end) {
     background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);

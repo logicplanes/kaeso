@@ -285,11 +285,16 @@ impl Opening {
             request_id: self.request_id,
             caller: caller.clone(),
             catalogue_model_id: entry.id,
+            model_id: eff.model_id.clone(),
             provider: super::hooks::Serving::of(&eff.provider),
             kind,
             at: self.started_at,
             timeout: MAX_SESSION,
-            worst: WorstCase::default(),
+            // A session is one request to request budgets; its tokens and spend have no bound.
+            worst: WorstCase {
+                requests: 1,
+                ..WorstCase::default()
+            },
             spend_bounded: false,
             unpriced: kaeso_core::cost::unpriced_model(
                 &eff.fields,
@@ -703,7 +708,11 @@ impl Session {
                     if let Err(refusal) = crate::services::limits::session_within_budgets(
                         &state,
                         &self.caller,
-                        (self.catalogue_model_id, &super::hooks::Serving::of(&self.eff.provider)),
+                        (
+                            self.catalogue_model_id,
+                            &self.eff.model_id,
+                            &super::hooks::Serving::of(&self.eff.provider),
+                        ),
                         state.clock.now(),
                         spent,
                     )

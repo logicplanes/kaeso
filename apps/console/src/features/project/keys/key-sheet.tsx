@@ -16,6 +16,7 @@ import {
   StepDialog,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -124,17 +125,17 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
         action: { label: t("keys.undo", "Undo"), onClick: () => toggle.mutate(action === "disable" ? "enable" : "disable") },
       }),
   });
-  if (key.isPending) return <Skeleton className="w-full" />;
+  if (key.isPending) return <Skeleton announce shape="fields" />;
   if (key.isError) {
-    return (
+    return isApiError(key.error) && key.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(key.error) && key.error.type === "not_found"
-            ? t("keys.notFound", "This key doesn't exist or was removed.")
-            : t("keys.loadFailed", "Couldn't load this key.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("keys.notFound", "This key doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("keys.backToKeys", "Back to keys")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={key} title={t("keys.loadFailed", "Couldn't load this key.")} />
     );
   }
   const k = key.data;

@@ -404,6 +404,15 @@ const messages = (): Rule[] => [
   rule("errors.limits.modelOrModels", () => t("errors.limits.modelOrModels", "Send `model` or `models`, not both.")),
   rule("errors.limits.noSuchProvider", (v) => t("errors.limits.noSuchProvider", "No provider `{id}` in this organization.", v)),
   rule("errors.limits.scopeSize", () => t("errors.limits.scopeSize", "A limit names at most 100 models and providers.")),
+  rule("errors.limits.notNamedModel", (v) => t("errors.limits.notNamedModel", "`{model}` is not a model as `provider/model`, such as `openai/gpt-5.4`.", v)),
+  rule("errors.limits.noActiveProject", (v) => t("errors.limits.noActiveProject", "No active project `{id}` in this organization.", v)),
+  rule("errors.limits.orgModelsNamed", () =>
+    t("errors.limits.orgModelsNamed", "An organization's limit names models as `provider/model`, such as `openai/gpt-5.4`."),
+  ),
+  rule("errors.limits.projectModelsById", () =>
+    t("errors.limits.projectModelsById", "A project's limit names models by their catalogue id, such as `model_…`."),
+  ),
+  rule("errors.limits.onlyOrgProjects", () => t("errors.limits.onlyOrgProjects", "Only an organization's limit names projects.")),
   rule("errors.notFound.toolCall", () => t("errors.notFound.toolCall", "No such tool call, or you cannot see it.")),
   rule("errors.notFound.mcpServer", () => t("errors.notFound.mcpServer", "No such MCP server, or you cannot see it.")),
   rule("errors.notFound.tool", () => t("errors.notFound.tool", "No such tool, or you cannot see it.")),
@@ -748,11 +757,22 @@ const messages = (): Rule[] => [
   rule("errors.memberLimitSubject", () => t("errors.memberLimitSubject", "A member limit names either `user` or `service_account`.")),
   rule("errors.keyLimitSubject", () => t("errors.keyLimitSubject", "A key limit names only `key`.")),
   rule("errors.limitLevelValues", () => t("errors.limitLevelValues", "Use `project`, `member` or `key`.")),
-  rule("errors.limitKindValues", () => t("errors.limitKindValues", "Use `request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`.")),
-  rule("errors.limitPeriodValues", () => t("errors.limitPeriodValues", "Use `minute`, `day`, `month` or `total`.")),
+  rule("errors.limitKindValues", () => t("errors.limitKindValues", "Use a kind from the API reference, such as `spend_budget` or `request_rate`.")),
+  rule("errors.limitPeriodValues", () => t("errors.limitPeriodValues", "Use `minute`, `hour`, `day`, `week`, `month` or `total`.")),
+  rule("errors.weekdayValues", () => t("errors.weekdayValues", "Use a weekday from `monday` to `sunday`.")),
+  rule("errors.limitMeasureValues", () => t("errors.limitMeasureValues", "Use `all`, `input`, `output` or `cached`.")),
   rule("errors.amountRequired", () => t("errors.amountRequired", "An amount is required.")),
   rule("errors.ratesPerMinute", () => t("errors.ratesPerMinute", "Rates are per `minute`.")),
-  rule("errors.budgetPeriods", () => t("errors.budgetPeriods", "Budgets are per `day`, `month` or `total`.")),
+  rule("errors.budgetPeriods", () => t("errors.budgetPeriods", "Budgets are per `hour`, `day`, `week`, `month` or `total`.")),
+  rule("errors.measureTokensOnly", () => t("errors.measureTokensOnly", "Only token budgets and rates count input, output or cached tokens.")),
+  rule("errors.rollingHours", () => t("errors.rollingHours", "A rolling window is 1 to 720 hours.")),
+  rule("errors.rollingDays", () => t("errors.rollingDays", "A rolling window is 1 to 90 days.")),
+  rule("errors.rollingPeriods", () => t("errors.rollingPeriods", "Only hourly and daily budgets roll; give `hour` or `day`.")),
+  rule("errors.resetHourRange", () => t("errors.resetHourRange", "The reset hour is 0 to 23.")),
+  rule("errors.resetDayRange", () => t("errors.resetDayRange", "The month's reset day is 1 to 28.")),
+  rule("errors.resetHourPeriods", () => t("errors.resetHourPeriods", "Only daily, weekly and monthly windows reset at an hour.")),
+  rule("errors.weekStartPeriod", () => t("errors.weekStartPeriod", "Only weekly windows start on a chosen weekday.")),
+  rule("errors.resetDayPeriod", () => t("errors.resetDayPeriod", "Only monthly windows reset on a chosen day of the month.")),
   rule("errors.amountRange", () => t("errors.amountRange", "The amount must be positive and at most 10^12.")),
   rule("errors.spendAmountRange", () => t("errors.spendAmountRange", "The amount must be positive and worth at most 1,000,000,000 USD.")),
   rule("errors.spendDecimals", () => t("errors.spendDecimals", "A spend budget has at most 9 decimals.")),
@@ -804,6 +824,21 @@ const messages = (): Rule[] => [
     (v) => t("errors.nearlyUsedUp.project", "The project's {limit} is nearly used up by requests in progress; retry in a moment.", v),
     { limit: "limit" },
   ),
+  rule("errors.rateLimit.org", (v) => t("errors.rateLimit.org", "Rate limit reached: the organization's {limit}; retry in {wait}.", v), {
+    limit: "limit",
+    wait: "wait",
+  }),
+  rule(
+    "errors.nearlyUsedUp.org",
+    (v) => t("errors.nearlyUsedUp.org", "The organization's {limit} is nearly used up by requests in progress; retry in a moment.", v),
+    { limit: "limit" },
+  ),
+  rule("errors.mayExceedAudio.org", (v) => t("errors.mayExceedAudio.org", "This request could exceed the organization's {limit}; send shorter audio.", v), {
+    limit: "limit",
+  }),
+  rule("errors.mayExceed.org", (v) => t("errors.mayExceed.org", "This request could exceed the organization's {limit}; ask for fewer output tokens.", v), {
+    limit: "limit",
+  }),
   rule(
     "errors.nearlyUsedUp.member",
     (v) => t("errors.nearlyUsedUp.member", "The member's {limit} is nearly used up by requests in progress; retry in a moment.", v),
@@ -815,6 +850,11 @@ const messages = (): Rule[] => [
   rule(
     "errors.heldByVideos.project",
     (v) => t("errors.heldByVideos.project", "The project's {limit} is held by videos still being made; retry once they have ended.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.heldByVideos.org",
+    (v) => t("errors.heldByVideos.org", "The organization's {limit} is held by videos still being made; retry once they have ended.", v),
     { limit: "limit" },
   ),
   rule(
@@ -844,6 +884,15 @@ const messages = (): Rule[] => [
     (v) => t("errors.budgetNoReset.project", "Budget used up: the project's {limit}; it does not reset, so raise the limit to continue.", v),
     { limit: "limit" },
   ),
+  rule("errors.budgetResets.org", (v) => t("errors.budgetResets.org", "Budget used up: the organization's {limit}; it resets at {time}.", v), {
+    limit: "limit",
+    time: "date",
+  }),
+  rule(
+    "errors.budgetNoReset.org",
+    (v) => t("errors.budgetNoReset.org", "Budget used up: the organization's {limit}; it does not reset, so raise the limit to continue.", v),
+    { limit: "limit" },
+  ),
   rule(
     "errors.budgetNoReset.member",
     (v) => t("errors.budgetNoReset.member", "Budget used up: the member's {limit}; it does not reset, so raise the limit to continue.", v),
@@ -856,6 +905,9 @@ const messages = (): Rule[] => [
   ),
   rule("errors.unpricedFeature.project", (v) =>
     t("errors.unpricedFeature.project", "The project has a spend budget that can't price `{feature}`; ask an admin.", v),
+  ),
+  rule("errors.unpricedFeature.org", (v) =>
+    t("errors.unpricedFeature.org", "The organization has a spend budget that can't price `{feature}`; ask an admin.", v),
   ),
   rule("errors.unpricedFeature.member", (v) =>
     t("errors.unpricedFeature.member", "The member has a spend budget that can't price `{feature}`; ask an admin.", v),
@@ -1393,6 +1445,8 @@ const limits = (): Rule[] => [
 ];
 
 const owners = (): Rule[] => [
+  rule("errors.limit.who.inProject", (v) => t("errors.limit.who.inProject", "{who} in {project}", v), { who: "who" }),
+  rule("errors.limit.who.org", () => t("errors.limit.who.org", "the organization")),
   rule("errors.limit.who.project", () => t("errors.limit.who.project", "the project")),
   rule("errors.limit.who.member", (v) => t("errors.limit.who.member", "member {id}", v)),
   rule("errors.limit.who.key", (v) => t("errors.limit.who.key", "key {id}", v)),

@@ -60,6 +60,10 @@ pub struct OrgView {
         ECB's daily rates."]
     #[schema(example = "EUR")]
     pub currency: String,
+    #[doc = "The IANA time zone the calendar windows of its limits follow; `null` follows the\n\
+        instance's time zone."]
+    #[schema(example = "Europe/Berlin")]
+    pub limits_time_zone: Option<String>,
 
     #[doc = "Created."]
     #[serde(with = "time::serde::rfc3339")]
@@ -82,6 +86,7 @@ impl OrgView {
             sso_default_preset: o.sso_default_preset.clone(),
             avatar_url: crate::platform::views::avatar_url(o.avatar.as_deref()),
             currency: o.currency.clone(),
+            limits_time_zone: o.limits_time_zone.clone(),
             created_at: o.created_at,
         }
     }
@@ -110,6 +115,17 @@ pub struct OrgUpdate {
         budgets of the org's projects change to it at the latest ECB rates."]
     #[schema(example = "EUR")]
     pub currency: Option<String>,
+    #[doc = "The IANA time zone the calendar windows of its limits follow, such as\n\
+        `Europe/Berlin`; `null` follows the instance's time zone."]
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<String>, nullable, example = "Europe/Berlin")]
+    pub limits_time_zone: Option<Option<String>>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
 }
 
 pub(crate) async fn lock_changeable(tx: &mut PgConnection, ctx: &Ctx) -> ApiResult<orgs::Org> {
@@ -141,7 +157,7 @@ async fn save(
 #[utoipa::path(
     patch,
     path = "/orgs/{org}",
-    summary = "Renames the org or changes its currency.",
+    summary = "Renames the org or changes its currency or its limits' time zone.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = OrgUpdate,
@@ -162,6 +178,13 @@ pub async fn update(
     {
         return Err(crate::platform::exchange_rates::unknown("currency", code));
     }
+    let zone = req
+        .limits_time_zone
+        .map(|z| {
+            z.map(|z| crate::platform::validate::validate_time_zone("limits_time_zone", &z))
+                .transpose()
+        })
+        .transpose()?;
     let mut tx = state.pg.begin().await?;
     let before = lock_changeable(&mut tx, &ctx).await?;
     let mut org = before.clone();
@@ -171,6 +194,9 @@ pub async fn update(
     if let Some(code) = req.currency {
         org.currency = code;
     }
+    if let Some(zone) = zone {
+        org.limits_time_zone = zone;
+    }
     save(&mut tx, &ctx, &before, &org).await?;
     let changed = if org.currency == before.currency {
         Vec::new()
@@ -178,8 +204,15 @@ pub async fn update(
         convert_budgets(&state, &ctx, &mut tx, org.id, &org.currency).await?
     };
     tx.commit().await?;
+    // Limits load with their organization's time zone, so a new one moves every window.
+    if org.limits_time_zone != before.limits_time_zone {
+        crate::services::limits::forget_all_of_org(&state, org.id).await?;
+    }
     for project in changed {
-        crate::services::limits::forget(&state, project).await;
+        match project {
+            Some(project) => crate::services::limits::forget(&state, project).await,
+            None => crate::services::limits::forget_org(&state, org.id).await,
+        }
     }
     Ok(Json(OrgView::from_row(&org)))
 }
@@ -192,9 +225,12 @@ async fn convert_budgets(
     tx: &mut PgConnection,
     org: uuid::Uuid,
     code: &str,
-) -> ApiResult<Vec<uuid::Uuid>> {
+) -> ApiResult<Vec<Option<uuid::Uuid>>> {
     let book = rates::book(state);
     let mut projects = Vec::new();
+    // Every limit change holds this lock while it checks a revision and writes, so an edit either
+    // lands before the conversion and is converted, or reads the converted row.
+    limits_store::lock_org(&mut *tx, org).await?;
     for row in limits_store::list_org(&mut *tx, org).await? {
         let before = row.limit()?;
         if before.kind != Kind::SpendBudget || before.currency() == code {
@@ -212,14 +248,16 @@ async fn convert_budgets(
             .max(Decimal::new(1, 2))
             .normalize();
         after.currency = Some(code.to_owned());
-        limits_store::update(&mut *tx, row.project_id, &after).await?;
-        ctx.audit(Some(OrgId::from_uuid(org)), Action::LimitUpdate)
-            .project(ProjectId::from_uuid(row.project_id))
+        limits_store::update(&mut *tx, org, row.project_id, &after).await?;
+        let mut audit = ctx
+            .audit(Some(OrgId::from_uuid(org)), Action::LimitUpdate)
             .target("limit", LimitId::from_uuid(after.id))
             .before(serde_json::json!({ "description": before.describe() }))
-            .after(serde_json::json!({ "description": after.describe() }))
-            .write(&mut *tx)
-            .await?;
+            .after(serde_json::json!({ "description": after.describe() }));
+        if let Some(project) = row.project_id {
+            audit = audit.project(ProjectId::from_uuid(project));
+        }
+        audit.write(&mut *tx).await?;
         if !projects.contains(&row.project_id) {
             projects.push(row.project_id);
         }

@@ -13,10 +13,10 @@ import {
   SettingsGroup,
   SettingsRow,
   Section,
-  Skeleton,
   Switch,
   Text,
 } from "@logicplanes/kaeso-ui";
+import { SettingsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -49,7 +49,7 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
       <AppFrame.Body padding="page">
         <div className="flex w-full flex-col lg:mx-auto lg:max-w-720">
           {!p ? (
-            <Skeleton className="h-full w-full" />
+            <SettingsLoading rows={4} />
           ) : (
             <>
               <General

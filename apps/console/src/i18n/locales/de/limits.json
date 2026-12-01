@@ -24,6 +24,7 @@
   "limits.noneMember": "Noch keine Mitgliedslimits",
   "limits.noneProject": "Noch keine Projektlimits",
   "limits.observedShort": "{amount} von Quellen gemeldet",
+  "limits.readAbout": "Mehr über Limits lesen",
   "limits.rowActions": "Aktionen für {limit}",
   "limits.serviceAccount": "Dienstkonto",
   "limits.soft": "Weich",
@@ -44,5 +45,8 @@
   "limits.noneForProviderHint": "Ein Limit zählt einen Anbieter, wenn es ihn oder eines seiner Modelle nennt.",
   "limits.showAllProviders": "Alle Anbieter zeigen",
   "limits.hardHint": "Lehnt Anfragen ab, sobald es aufgebraucht ist.",
-  "limits.softHint": "Nur Benachrichtigungen; Anfragen laufen darüber hinaus weiter."
+  "limits.softHint": "Nur Benachrichtigungen; Anfragen laufen darüber hinaus weiter.",
+  "limits.orgGroup": "Organisation",
+  "limits.orgManage": "{limit} in den Einstellungen der Organisation ändern",
+  "limits.addedMany": "{count} Limits hinzugefügt"
 }

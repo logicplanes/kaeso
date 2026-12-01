@@ -15,13 +15,13 @@ import {
   KeyValue,
   List,
   Section,
-  Tabs,
   SettingsGroup,
   SettingsRow,
   Sheet,
   Skeleton,
   Status,
   Switch,
+  Tabs,
   Text,
   col,
   icons,
@@ -163,6 +163,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
             onRetry={() => void users.refetch()}
             empty={
               <Empty
+                icon={search.q ? icons.search : icons.members}
                 size="md"
                 title={search.q ? t("instance.noUsersMatch", "No users match") : search.state ? noUsersIn(search.state) : t("instance.noUsers", "No users")}
                 {...(search.q ? { description: t("instance.searchAnotherNameOrEmail", "Search by another name or email address.") } : {})}
@@ -275,11 +276,13 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
       ),
   });
 
-  if (user.isPending) return <Skeleton lines={5} />;
+  if (user.isPending) return <Skeleton announce lines={5} />;
   if (user.isError) {
     const gone = isApiError(user.error) && user.error.type === "not_found";
     return (
       <Empty
+        size="md"
+        {...(gone ? { icon: icons.search } : { icon: icons.warning, tone: "error" as const })}
         title={gone ? t("instance.userGone", "This user doesn't exist.") : t("instance.userUnavailable", "This user can't be shown right now.")}
         actions={<Button onClick={onClose}>{t("instance.backToUsers", "Back to users")}</Button>}
       />
@@ -504,7 +507,7 @@ function UserOrgs({ userId }: { userId: string }) {
         onOpen={(item) => void navigate({ to: "/settings/instance/orgs/$instanceOrg", params: { instanceOrg: item.id } })}
         empty={
           orgs.isError ? (
-            <Empty size="compact" title={t("instance.userOrgsFailed", "Their organizations couldn't load")} />
+            <Empty size="compact" tone="error" title={t("instance.userOrgsFailed", "Their organizations couldn't load")} />
           ) : (
             <Empty size="compact" title={t("instance.noUserOrgs", "In no organization")} />
           )

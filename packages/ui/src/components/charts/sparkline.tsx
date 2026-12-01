@@ -65,7 +65,7 @@ export const Sparkline = forwardRef<
       {...(labels ? { "aria-hidden": true } : { role: "img", "aria-label": ariaLabel })}
       className={cn("block shrink-0 overflow-visible", className)}
     >
-      {points.length === 0 ? (
+      {points.length === 0 || (hi === 0 && lo === 0) ? (
         <line x1={2} x2={W - 4} y1={H / 2} y2={H / 2} stroke="var(--k-line-strong)" strokeWidth={1.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       ) : (
         <>

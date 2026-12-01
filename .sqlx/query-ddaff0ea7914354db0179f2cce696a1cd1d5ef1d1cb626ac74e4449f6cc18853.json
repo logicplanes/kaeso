@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO limits (id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, scoped, period, amount, currency, hard, alert_thresholds, projects_named, rolling, reset_hour, week_starts_on, reset_day, measure) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool",
+        "Text",
+        "Numeric",
+        "Text",
+        "Bool",
+        "Int2Array",
+        "Bool",
+        "Int2",
+        "Int2",
+        "Text",
+        "Int2",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ddaff0ea7914354db0179f2cce696a1cd1d5ef1d1cb626ac74e4449f6cc18853"
+}

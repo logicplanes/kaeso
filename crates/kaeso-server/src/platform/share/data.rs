@@ -73,8 +73,8 @@ pub struct SharedLimit {
     pub name: Option<String>,
     #[doc = "The place of a hidden member or key, as in a breakdown."]
     pub number: Option<u32>,
-    #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or\n\
-        `spend_budget`."]
+    #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
+        `request_budget`."]
     pub kind: String,
     #[doc = "The one model of a limit that names exactly one model and no provider, as\n\
         `provider/model`; else `null`."]
@@ -86,8 +86,16 @@ pub struct SharedLimit {
         every request."]
     #[serde(default)]
     pub providers: Vec<String>,
-    #[doc = "`minute`, `day`, `month` or `total`."]
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
     pub period: String,
+    #[doc = "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\n\
+        calendar window; `null` for a calendar window."]
+    #[serde(default)]
+    pub rolling: Option<u16>,
+    #[doc = "Which tokens a token limit counts: `all`, `input`, `output` or `cached`; `all` for\n\
+        other kinds."]
+    #[serde(default = "all_tokens")]
+    pub measure: String,
     #[doc = "Requests, tool calls, tokens, or for a spend budget an amount in `currency`."]
     pub amount: String,
     #[doc = "The currency of a spend budget's `amount` and `used`; `null` for counts."]
@@ -100,6 +108,10 @@ pub struct SharedLimit {
     #[doc = "When the current period ends; `null` for `total` and rates."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub resets_at: Option<time::OffsetDateTime>,
+    #[doc = "When the current window began; `null` for rates, `total`, and a snapshot kept before\n\
+        windows had starts."]
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub window_start: Option<time::OffsetDateTime>,
 }
 
 /// What a link shows: kept as it was made for a snapshot, worked out anew for a live link.
@@ -113,6 +125,10 @@ pub struct SharedData {
     // Kept with a snapshot, so it reads as it was made even after the org changes currency.
     #[serde(default = "usd")]
     pub currency: String,
+}
+
+fn all_tokens() -> String {
+    "all".to_owned()
 }
 
 fn usd() -> String {
@@ -514,7 +530,7 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
             Subject::User(u) => users.push(u),
             Subject::ServiceAccount(s) => accounts.push(s),
             Subject::Key(k) => keys.push(k),
-            Subject::Project(_) => {}
+            Subject::Org(_) | Subject::Project(_) => {}
         }
         models.extend(l.scope.model_ids());
         found.push((l, view));
@@ -536,7 +552,7 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
     let mut out = Vec::new();
     for (l, view) in found {
         let (name, number) = match l.subject {
-            Subject::Project(_) => (None, None),
+            Subject::Org(_) | Subject::Project(_) => (None, None),
             Subject::User(id) | Subject::ServiceAccount(id) => {
                 let next =
                     u32::try_from(places.iter().filter(|((k, _), _)| *k == "member").count() + 1)
@@ -574,11 +590,14 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
                 .collect(),
             providers: l.scope.providers.clone(),
             period: view.period.to_owned(),
+            rolling: view.rolling,
+            measure: view.measure.to_owned(),
             amount: view.amount,
             currency: view.currency,
             used: view.used,
             hard: view.hard,
             resets_at: view.resets_at,
+            window_start: view.window_start,
         });
     }
     Ok(out)

@@ -280,11 +280,22 @@ describe("the organization overview", () => {
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
   });
 
+  it("says the projects couldn't load instead of claiming there are none", async () => {
+    signedIn();
+    usage();
+    on("GET", "orgs/:org/projects", apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly."));
+    await renderApp(`/orgs/${ORG}`);
+    expect((await screen.findAllByRole("heading", { name: "Couldn't load these rows" })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "No projects yet" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No projects you can see" })).not.toBeInTheDocument();
+  });
+
   it("offers to create the first project in an organization without projects", async () => {
     signedIn({ projects: [] });
     usage();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByText("No projects you can see")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeInTheDocument();
+    expect(screen.getByText("A project holds the keys, models and limits of one app or team.")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Create project" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`));
     expect(await screen.findByRole("dialog", { name: "Create project" })).toBeInTheDocument();

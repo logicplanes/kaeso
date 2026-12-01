@@ -74,8 +74,8 @@ describe("instance updates page", () => {
     expect(screen.queryByText(/Checked|twice a day|Not checked/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
     const empty = (await screen.findByRole("heading", { name: "No updates yet" })).parentElement?.parentElement;
-    expect(empty).toHaveClass("py-48");
-    expect(empty).not.toHaveClass("py-80");
+    expect(empty).toHaveClass("py-32");
+    expect(empty).not.toHaveClass("pt-40");
     expect(screen.queryByRole("button", { name: /Update to/ })).not.toBeInTheDocument();
   });
 

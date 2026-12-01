@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Code, CopyButton, Empty, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { Badge, Code, CopyButton, Empty, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { modelLabel } from "~/format/model";
 import type { AgentView } from "~/api/generated/types";
@@ -43,11 +43,12 @@ export function AgentsPage() {
         </SettingsGroup>
       </Section>
       {agents.isError ? (
-        <LoadFailed title={t("account.agentsFailed", "Your agents couldn't load")} />
+        <LoadFailed query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
       ) : agents.isPending ? (
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Empty
+          icon={icons.agent}
           title={t("account.noAgents", "No agents yet")}
           description={t("account.noAgentsHint", "Add the MCP server to Claude Code, Codex or another agent and sign in from there.")}
         />

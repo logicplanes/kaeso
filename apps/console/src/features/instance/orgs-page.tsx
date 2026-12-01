@@ -192,6 +192,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
         onRetry={() => void orgs.refetch()}
         empty={
           <Empty
+            icon={search.q ? icons.search : icons.organization}
             size="md"
             title={search.q ? t("instance.noOrgsMatch", "No organizations match") : t("instance.noOrgs", "No organizations")}
             {...(search.q ? { description: t("instance.searchAnotherName", "Search by another name.") } : {})}

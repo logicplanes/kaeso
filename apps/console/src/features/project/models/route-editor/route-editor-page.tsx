@@ -110,6 +110,7 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
     return (
       <Frame org={org} project={project} title={title}>
         <LoadFailed
+          query={catalogue.isError ? catalogue : one}
           title={alias ? t("models.route.loadFailed", "This alias couldn't load") : t("models.route.catalogueFailed", "The catalogue couldn't load")}
         />
       </Frame>

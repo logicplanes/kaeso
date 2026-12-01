@@ -1,10 +1,14 @@
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serialize};
-use time::{Date, Month, OffsetDateTime, Time};
+use time::{OffsetDateTime, Time};
 use uuid::Uuid;
 
 use crate::catalogue::Fields;
 use crate::currency::RateBook;
+
+pub mod window;
+
+pub use window::{Resets, Since, Weekday};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -14,6 +18,7 @@ pub enum Kind {
     TokenBudget,
     SpendBudget,
     ToolCallRate,
+    RequestBudget,
 }
 
 impl Kind {
@@ -24,6 +29,7 @@ impl Kind {
             Kind::TokenBudget => "token_budget",
             Kind::SpendBudget => "spend_budget",
             Kind::ToolCallRate => "tool_call_rate",
+            Kind::RequestBudget => "request_budget",
         }
     }
 
@@ -34,6 +40,7 @@ impl Kind {
             Kind::TokenBudget,
             Kind::SpendBudget,
             Kind::ToolCallRate,
+            Kind::RequestBudget,
         ]
         .into_iter()
         .find(|k| k.as_str() == s)
@@ -61,6 +68,61 @@ impl Kind {
             Kind::TokenBudget => "token budget",
             Kind::SpendBudget => "spend budget",
             Kind::ToolCallRate => "tool call rate",
+            Kind::RequestBudget => "request budget",
+        }
+    }
+
+    /// Whether it counts tokens, so a measure can pick which.
+    pub fn counts_tokens(self) -> bool {
+        matches!(self, Kind::TokenRate | Kind::TokenBudget)
+    }
+}
+
+/// Which of a request's tokens a token limit counts: all of them, or only its input, its output
+/// or what it read from and wrote to the provider's cache.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Measure {
+    #[default]
+    All,
+    Input,
+    Output,
+    Cached,
+}
+
+impl Measure {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Measure::All => "all",
+            Measure::Input => "input",
+            Measure::Output => "output",
+            Measure::Cached => "cached",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Measure> {
+        [
+            Measure::All,
+            Measure::Input,
+            Measure::Output,
+            Measure::Cached,
+        ]
+        .into_iter()
+        .find(|m| m.as_str() == s)
+    }
+
+    /// The tokens it counts of a request's input, output, cache reads and cache writes.
+    pub fn of(self, input: i64, output: i64, cache_read: i64, cache_write: i64) -> i64 {
+        match self {
+            Measure::All => input
+                .saturating_add(output)
+                .saturating_add(cache_read)
+                .saturating_add(cache_write),
+            Measure::Input => input,
+            Measure::Output => output,
+            Measure::Cached => cache_read.saturating_add(cache_write),
         }
     }
 }
@@ -69,69 +131,43 @@ impl Kind {
 #[serde(rename_all = "snake_case")]
 pub enum Period {
     Minute,
+    Hour,
     Day,
+    Week,
     Month,
     Total,
 }
 
 impl Period {
+    pub const ALL: [Period; 6] = [
+        Period::Minute,
+        Period::Hour,
+        Period::Day,
+        Period::Week,
+        Period::Month,
+        Period::Total,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Period::Minute => "minute",
+            Period::Hour => "hour",
             Period::Day => "day",
+            Period::Week => "week",
             Period::Month => "month",
             Period::Total => "total",
         }
     }
 
     pub fn parse(s: &str) -> Option<Period> {
-        [Period::Minute, Period::Day, Period::Month, Period::Total]
-            .into_iter()
-            .find(|p| p.as_str() == s)
-    }
-
-    pub fn start(self, now: OffsetDateTime) -> Option<Date> {
-        let today = now.to_offset(time::UtcOffset::UTC).date();
-        match self {
-            Period::Day => Some(today),
-            Period::Month => Date::from_calendar_date(today.year(), today.month(), 1).ok(),
-            Period::Minute | Period::Total => None,
-        }
-    }
-
-    pub fn resets_at(self, now: OffsetDateTime) -> Option<OffsetDateTime> {
-        let now = now.to_offset(time::UtcOffset::UTC);
-        match self {
-            Period::Minute => Some(now + time::Duration::MINUTE),
-            Period::Day => now
-                .date()
-                .next_day()
-                .map(|d| d.with_time(Time::MIDNIGHT).assume_utc()),
-            Period::Month => {
-                let (y, m) = match now.month() {
-                    Month::December => (now.year() + 1, Month::January),
-                    m => (now.year(), m.next()),
-                };
-                Date::from_calendar_date(y, m, 1)
-                    .ok()
-                    .map(|d| d.with_time(Time::MIDNIGHT).assume_utc())
-            }
-            Period::Total => None,
-        }
-    }
-
-    pub fn instance(self, now: OffsetDateTime) -> String {
-        match (self, self.start(now)) {
-            (Period::Day, Some(d)) => format!("d{}", d),
-            (Period::Month, Some(d)) => format!("m{:04}-{:02}", d.year(), u8::from(d.month())),
-            _ => self.as_str().to_owned(),
-        }
+        Period::ALL.into_iter().find(|p| p.as_str() == s)
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
+    Org,
     Project,
     Member,
     Key,
@@ -140,6 +176,7 @@ pub enum Level {
 impl Level {
     pub fn as_str(self) -> &'static str {
         match self {
+            Level::Org => "org",
             Level::Project => "project",
             Level::Member => "member",
             Level::Key => "key",
@@ -150,6 +187,7 @@ impl Level {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "id")]
 pub enum Subject {
+    Org(Uuid),
     Project(Uuid),
     User(Uuid),
     ServiceAccount(Uuid),
@@ -159,6 +197,7 @@ pub enum Subject {
 impl Subject {
     pub fn level(self) -> Level {
         match self {
+            Subject::Org(_) => Level::Org,
             Subject::Project(_) => Level::Project,
             Subject::User(_) | Subject::ServiceAccount(_) => Level::Member,
             Subject::Key(_) => Level::Key,
@@ -171,6 +210,36 @@ impl Subject {
 pub struct ScopedModel {
     pub id: Uuid,
     pub provider: String,
+    // The provider's model the entry calls, so an organization's limit on it covers this one.
+    #[serde(default)]
+    pub called: String,
+}
+
+/// A provider's model an organization's limit names, as every project's catalogue calls it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct NamedModel {
+    pub provider: String,
+    pub model: String,
+}
+
+impl NamedModel {
+    /// `provider/model`, as the Model API names a model.
+    pub fn parse(s: &str) -> Option<NamedModel> {
+        let (provider, model) = s.split_once('/')?;
+        let valid = crate::provider::ProviderId::is_valid(provider)
+            && provider.len() <= 40
+            && (1..=200).contains(&model.len());
+        valid.then(|| NamedModel {
+            provider: provider.to_owned(),
+            model: model.to_owned(),
+        })
+    }
+}
+
+impl std::fmt::Display for NamedModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.provider, self.model)
+    }
 }
 
 /// What a limit counts: every request when empty, else only the requests served by one of its
@@ -178,21 +247,26 @@ pub struct ScopedModel {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Scope {
     pub models: Vec<ScopedModel>,
+    #[serde(default)]
+    pub named: Vec<NamedModel>,
     pub providers: Vec<String>,
 }
 
-/// The catalogue model and the provider that serve a request, as limits see it. Observed
-/// requests may have no catalogue model; a request that reached no provider has no target.
+/// The catalogue model, the provider's model it calls and the provider that serve a request, as
+/// limits see it. Observed requests may have no catalogue model; a request that reached no
+/// provider has no target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target<'a> {
     pub model: Option<Uuid>,
+    pub model_id: &'a str,
     pub provider: &'a str,
 }
 
 impl<'a> Target<'a> {
-    pub fn new(model: Uuid, provider: &'a str) -> Target<'a> {
+    pub fn new(model: Uuid, model_id: &'a str, provider: &'a str) -> Target<'a> {
         Target {
             model: Some(model),
+            model_id,
             provider,
         }
     }
@@ -206,15 +280,32 @@ impl Scope {
         models.dedup_by(|a, b| a.id == b.id);
         providers.sort();
         providers.dedup();
-        Scope { models, providers }
+        Scope {
+            models,
+            named: Vec::new(),
+            providers,
+        }
+    }
+
+    pub fn with_named(mut self, mut named: Vec<NamedModel>) -> Scope {
+        named.sort();
+        named.dedup();
+        self.named = named;
+        self
     }
 
     pub fn is_every(&self) -> bool {
-        self.models.is_empty() && self.providers.is_empty()
+        self.models.is_empty() && self.named.is_empty() && self.providers.is_empty()
     }
 
     pub fn entries(&self) -> usize {
-        self.models.len() + self.providers.len()
+        self.models.len() + self.named.len() + self.providers.len()
+    }
+
+    fn names_model(&self, provider: &str, model: &str) -> bool {
+        self.named
+            .iter()
+            .any(|n| n.provider == provider && n.model == model)
     }
 
     pub fn model_ids(&self) -> Vec<Uuid> {
@@ -231,46 +322,46 @@ impl Scope {
                 .model
                 .is_some_and(|m| self.models.iter().any(|s| s.id == m))
             || self.names_provider(target.provider)
+            || self.names_model(target.provider, target.model_id)
     }
 
-    /// Whether every request `other` counts is counted here too: a model is covered by itself
-    /// or by its provider.
+    /// Whether every request `other` counts is counted here too: a model is covered by itself,
+    /// by the provider's model it calls or by its provider.
     pub fn covers(&self, other: &Scope) -> bool {
         self.is_every()
             || (!other.is_every()
                 && other.providers.iter().all(|p| self.names_provider(p))
                 && other.models.iter().all(|m| {
-                    self.models.iter().any(|s| s.id == m.id) || self.names_provider(&m.provider)
+                    self.models.iter().any(|s| s.id == m.id)
+                        || self.names_provider(&m.provider)
+                        || self.names_model(&m.provider, &m.called)
+                })
+                && other.named.iter().all(|n| {
+                    self.names_provider(&n.provider) || self.names_model(&n.provider, &n.model)
                 }))
     }
 
     pub fn fingerprint(&self) -> Option<String> {
-        if self.is_every() {
-            return None;
-        }
-        // FNV-1a per entry, summed: order-free without sorting, and stable across processes and
-        // releases, unlike the standard library's hasher.
-        fn fnv(tag: u8, bytes: &[u8]) -> u64 {
-            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-            for b in std::iter::once(&tag).chain(bytes) {
-                hash ^= u64::from(*b);
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            hash
-        }
-        let hash = self
-            .models
+        (!self.is_every()).then(|| format!("s{:016x}", self.entries_hash()))
+    }
+
+    fn entries_hash(&self) -> u64 {
+        self.models
             .iter()
             .map(|m| fnv(b'm', m.id.as_bytes()))
+            .chain(
+                self.named
+                    .iter()
+                    .map(|n| fnv(b'n', n.to_string().as_bytes())),
+            )
             .chain(self.providers.iter().map(|p| fnv(b'p', p.as_bytes())))
-            .fold(0u64, u64::wrapping_add);
-        Some(format!("s{hash:016x}"))
+            .fold(0u64, u64::wrapping_add)
     }
 
     /// Two scopes that count the same requests, whatever their order.
     pub fn same(&self, other: &Scope) -> bool {
         let ids = |s: &Scope| s.models.iter().map(|m| m.id).collect::<Vec<_>>();
-        ids(self) == ids(other) && self.providers == other.providers
+        ids(self) == ids(other) && self.named == other.named && self.providers == other.providers
     }
 }
 
@@ -283,25 +374,156 @@ pub struct Limit {
     // reads as a limit for every request: it fails to parse and is loaded from PostgreSQL.
     pub scope: Scope,
     pub period: Period,
+    /// The last this many hours, or days for a daily period, instead of the calendar window.
+    #[serde(default)]
+    pub rolling: Option<u16>,
+    #[serde(default)]
+    pub resets: Resets,
+    #[serde(default)]
+    pub measure: Measure,
+    /// The IANA time zone its calendar windows follow: its organization's, else the instance's.
+    #[serde(default)]
+    pub zone: Option<String>,
+    /// When `zone` last changed, in Unix microseconds; part of a calendar counter's key.
+    #[serde(default)]
+    pub zone_changed: Option<i64>,
     pub amount: Decimal,
     #[serde(default)]
     pub currency: Option<String>,
     pub hard: bool,
     pub thresholds: Vec<u8>,
+    // An organization's limit counts these projects, every one when empty.
+    #[serde(default)]
+    pub projects: Vec<Uuid>,
+}
+
+// FNV-1a per entry, summed by the callers: order-free without sorting, and stable across processes
+// and releases, unlike the standard library's hasher.
+fn fnv(tag: u8, bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in std::iter::once(&tag).chain(bytes) {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 impl Limit {
-    // Carries the scope, so a changed scope counts afresh and old rebuilds can't write into it.
-    pub fn counter(&self, now: OffsetDateTime) -> String {
-        match self.scope.fingerprint() {
-            Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
-            None => self.holds(now),
+    /// Whether the limit counts what this project, member and key do.
+    pub fn counts(&self, project: Uuid, member: Option<Subject>, key: Option<Uuid>) -> bool {
+        match self.subject {
+            Subject::Org(_) => self.projects.is_empty() || self.projects.contains(&project),
+            Subject::Project(p) => p == project,
+            Subject::Key(k) => key == Some(k),
+            s => member == Some(s),
         }
     }
 
-    // Not scoped, so work admitted before a scope changed stays held and is released where held.
+    // Carries the scope and an organization's projects, so a change to what it counts counts afresh
+    // and old rebuilds can't write into it. Without projects the key is the scope's alone.
+    pub fn counter(&self, now: OffsetDateTime) -> String {
+        if self.scope.is_every() && self.projects.is_empty() {
+            return format!("lim:{}:{}", self.id, self.instance(now));
+        }
+        let hash = self
+            .projects
+            .iter()
+            .map(|p| fnv(b'j', p.as_bytes()))
+            .fold(self.scope.entries_hash(), u64::wrapping_add);
+        format!("lim:{}:s{hash:016x}:{}", self.id, self.instance(now))
+    }
+
+    // Not scoped, so work admitted before a scope changed stays held and is released where held;
+    // keyed by the window alone, so a zone change that leaves the window in place keeps them.
     pub fn holds(&self, now: OffsetDateTime) -> String {
-        format!("lim:{}:{}", self.id, self.period.instance(now))
+        format!("lim:{}:{}", self.id, self.window(now))
+    }
+
+    /// How many UTC hours a rolling window counts.
+    pub fn rolling_hours(&self) -> Option<u16> {
+        self.rolling.map(|n| match self.period {
+            Period::Day => n.saturating_mul(24),
+            _ => n,
+        })
+    }
+
+    /// When its window began: the calendar window's start, or a rolling window's first hour.
+    pub fn start(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        match self.rolling_hours() {
+            Some(hours) => Some(window::rolling_start(hours, now)),
+            None => {
+                window::calendar(self.period, self.resets, &self.time_zone(), now).map(|(s, _)| s)
+            }
+        }
+    }
+
+    /// When its use starts afresh: a rate's next minute or its calendar window's end; a rolling
+    /// window frees what it counted hour by hour instead.
+    pub fn resets_at(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        if self.rolling.is_some() {
+            return None;
+        }
+        match self.period {
+            Period::Minute => Some(now + time::Duration::MINUTE),
+            _ => window::calendar(self.period, self.resets, &self.time_zone(), now).map(|(_, e)| e),
+        }
+    }
+
+    /// The window `now` falls in. Days and months in UTC from midnight and the 1st keep the keys
+    /// they had before zones and resets.
+    pub fn window(&self, now: OffsetDateTime) -> String {
+        if let Some(hours) = self.rolling_hours() {
+            return format!("r{hours}");
+        }
+        let utc = window::is_utc(self.zone.as_deref()) && self.resets.hour == 0;
+        match (self.period, self.start(now)) {
+            (Period::Day, Some(s)) if utc => format!("d{}", s.date()),
+            (Period::Month, Some(s)) if utc && self.resets.day == 1 => {
+                format!("m{:04}-{:02}", s.year(), u8::from(s.month()))
+            }
+            (Period::Hour, Some(s)) => format!("h{}", s.unix_timestamp()),
+            (Period::Day, Some(s)) => format!("d{}", s.unix_timestamp()),
+            (Period::Week, Some(s)) => format!("w{}", s.unix_timestamp()),
+            (Period::Month, Some(s)) => format!("m{}", s.unix_timestamp()),
+            _ => self.period.as_str().to_owned(),
+        }
+    }
+
+    /// The window's count, as part of its counter's key: once the zone has changed, a calendar
+    /// window carries when, so a zone that comes back counts afresh instead of resuming.
+    pub fn instance(&self, now: OffsetDateTime) -> String {
+        let window = self.window(now);
+        match self.zone_changed {
+            Some(t) if self.rolling.is_none() && self.start(now).is_some() => {
+                format!("{window}z{t}")
+            }
+            _ => window,
+        }
+    }
+
+    /// Where its past use is read from: whole UTC days when its window starts at UTC midnight,
+    /// hours otherwise.
+    pub fn since(&self, now: OffsetDateTime) -> Since {
+        match self.start(now) {
+            None => Since::Ever,
+            Some(s) if self.rolling.is_none() && s.time() == Time::MIDNIGHT => {
+                Since::Days(s.date())
+            }
+            Some(s) => Since::At(s),
+        }
+    }
+
+    /// Whether its windows are the UTC days and months, or the total, Kaeso had before time zones,
+    /// resets and rolling windows, whose alerts and notices keep the keys they had then.
+    pub fn has_classic_window(&self) -> bool {
+        self.rolling.is_none()
+            && window::is_utc(self.zone.as_deref())
+            && self.resets.is_default()
+            && matches!(self.period, Period::Day | Period::Month | Period::Total)
+    }
+
+    fn time_zone(&self) -> jiff::tz::TimeZone {
+        window::zone(self.zone.as_deref())
     }
 
     pub fn enforced(&self) -> bool {
@@ -333,20 +555,37 @@ impl Limit {
 
     pub fn describe(&self) -> String {
         let period = match self.period {
+            _ if self.kind.is_rate() || self.rolling.is_some() => "",
             Period::Minute => "per-minute ",
+            Period::Hour => "hourly ",
             Period::Day => "daily ",
+            Period::Week => "weekly ",
             Period::Month => "monthly ",
             Period::Total => "total ",
         };
+        let n = self.amount.normalize();
         let amount = match self.kind {
-            Kind::RequestRate => format!("{} requests per minute", self.amount.normalize()),
-            Kind::TokenRate => format!("{} tokens per minute", self.amount.normalize()),
-            Kind::TokenBudget => format!("{} tokens", self.amount.normalize()),
-            Kind::SpendBudget => format!("{} {}", self.amount.normalize(), self.currency()),
-            Kind::ToolCallRate => format!("{} tool calls per minute", self.amount.normalize()),
+            Kind::RequestRate => format!("{n} requests per minute"),
+            Kind::TokenRate => format!("{n} tokens per minute"),
+            Kind::TokenBudget => format!("{n} tokens"),
+            Kind::SpendBudget => format!("{n} {}", self.currency()),
+            Kind::ToolCallRate => format!("{n} tool calls per minute"),
+            Kind::RequestBudget => format!("{n} requests"),
         };
-        let what = if self.kind.is_rate() { "" } else { period };
-        format!("{what}{} of {amount}", self.kind.label())
+        let measure = match self.measure {
+            Measure::All => "",
+            Measure::Input => "input ",
+            Measure::Output => "output ",
+            Measure::Cached => "cached ",
+        };
+        let over = match (self.rolling, self.period) {
+            (Some(1), Period::Day) => " over 1 day".to_owned(),
+            (Some(d), Period::Day) => format!(" over {d} days"),
+            (Some(1), _) => " over 1 hour".to_owned(),
+            (Some(h), _) => format!(" over {h} hours"),
+            (None, _) => String::new(),
+        };
+        format!("{period}{measure}{} of {amount}{over}", self.kind.label())
     }
 }
 
@@ -369,14 +608,22 @@ pub const MAX_SPEND_USD: i64 = 1_000_000_000;
 
 pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
     match (l.kind.is_rate(), l.period) {
-        (true, Period::Minute) | (false, Period::Day | Period::Month | Period::Total) => {}
+        (true, Period::Minute)
+        | (false, Period::Hour | Period::Day | Period::Week | Period::Month | Period::Total) => {}
         (true, _) => return Err(invalid("period", "Rates are per `minute`.")),
         (false, _) => {
             return Err(invalid(
                 "period",
-                "Budgets are per `day`, `month` or `total`.",
+                "Budgets are per `hour`, `day`, `week`, `month` or `total`.",
             ));
         }
+    }
+    validate_window(l)?;
+    if l.measure != Measure::All && !l.kind.counts_tokens() {
+        return Err(invalid(
+            "measure",
+            "Only token budgets and rates count input, output or cached tokens.",
+        ));
     }
     let (max, message) = if l.kind == Kind::SpendBudget {
         (
@@ -394,7 +641,11 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
         Kind::SpendBudget if l.amount.scale() > 9 => {
             return Err(invalid("amount", "A spend budget has at most 9 decimals."));
         }
-        Kind::RequestRate | Kind::TokenRate | Kind::TokenBudget | Kind::ToolCallRate
+        Kind::RequestRate
+        | Kind::TokenRate
+        | Kind::TokenBudget
+        | Kind::ToolCallRate
+        | Kind::RequestBudget
             if !l.amount.fract().is_zero() =>
         {
             return Err(invalid("amount", "The amount must be a whole number."));
@@ -406,6 +657,30 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
             scope_field(&l.scope),
             "A tool call rate counts every tool; name no models or providers.",
         ));
+    }
+    // A catalogue model belongs to one project, so an organization's limit names a provider's
+    // model instead, which a project's limit never needs.
+    match l.subject {
+        Subject::Org(_) if !l.scope.models.is_empty() => {
+            return Err(invalid(
+                "models",
+                "An organization's limit names models as `provider/model`, such as `openai/gpt-5.4`.",
+            ));
+        }
+        Subject::Org(_) => {}
+        _ if !l.scope.named.is_empty() => {
+            return Err(invalid(
+                "models",
+                "A project's limit names models by their catalogue id, such as `model_…`.",
+            ));
+        }
+        _ if !l.projects.is_empty() => {
+            return Err(invalid(
+                "projects",
+                "Only an organization's limit names projects.",
+            ));
+        }
+        _ => {}
     }
     if l.scope.entries() > MAX_SCOPE {
         return Err(invalid(
@@ -431,8 +706,58 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
     Ok(())
 }
 
+// A rolling window is hours or days long, and each reset setting belongs to the calendar windows
+// it moves, so a limit never carries one that does nothing.
+fn validate_window(l: &Limit) -> Result<(), LimitError> {
+    match (l.rolling, l.period) {
+        (None, _) => {}
+        (Some(n), Period::Hour) if (1..=window::MAX_ROLLING_HOURS).contains(&n) => {}
+        (Some(n), Period::Day) if (1..=window::MAX_ROLLING_DAYS).contains(&n) => {}
+        (Some(_), Period::Hour) => {
+            return Err(invalid("rolling", "A rolling window is 1 to 720 hours."));
+        }
+        (Some(_), Period::Day) => {
+            return Err(invalid("rolling", "A rolling window is 1 to 90 days."));
+        }
+        (Some(_), _) => {
+            return Err(invalid(
+                "rolling",
+                "Only hourly and daily budgets roll; give `hour` or `day`.",
+            ));
+        }
+    }
+    let calendar = l.rolling.is_none();
+    let r = l.resets;
+    if r.hour > 23 {
+        return Err(invalid("reset_hour", "The reset hour is 0 to 23."));
+    }
+    if !(1..=28).contains(&r.day) {
+        return Err(invalid("reset_day", "The month's reset day is 1 to 28."));
+    }
+    if r.hour != 0 && !(calendar && matches!(l.period, Period::Day | Period::Week | Period::Month))
+    {
+        return Err(invalid(
+            "reset_hour",
+            "Only daily, weekly and monthly windows reset at an hour.",
+        ));
+    }
+    if r.weekday != Weekday::Monday && l.period != Period::Week {
+        return Err(invalid(
+            "week_starts_on",
+            "Only weekly windows start on a chosen weekday.",
+        ));
+    }
+    if r.day != 1 && l.period != Period::Month {
+        return Err(invalid(
+            "reset_day",
+            "Only monthly windows reset on a chosen day of the month.",
+        ));
+    }
+    Ok(())
+}
+
 fn scope_field(s: &Scope) -> &'static str {
-    if s.models.is_empty() {
+    if s.models.is_empty() && s.named.is_empty() {
         "providers"
     } else {
         "models"
@@ -444,38 +769,32 @@ pub fn amount<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Decimal>, D::Err
 }
 
 pub fn applicable<'l>(
-    limits: &'l [Limit],
+    limits: impl IntoIterator<Item = &'l Limit>,
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
     target: Target<'_>,
 ) -> Vec<&'l Limit> {
     limits
-        .iter()
+        .into_iter()
         .filter(|l| {
-            let subject = l.subject == Subject::Project(project)
-                || Some(l.subject) == member
-                || key.is_some_and(|k| l.subject == Subject::Key(k));
-            subject && l.kind != Kind::ToolCallRate && l.scope.matches(target)
+            l.counts(project, member, key)
+                && l.kind != Kind::ToolCallRate
+                && l.scope.matches(target)
         })
         .collect()
 }
 
-// A tool call counts against the tool call rates of its project, its member and its key.
-pub fn applicable_to_tools(
-    limits: &[Limit],
+// A tool call counts against the tool call rates of its organization, project, member and key.
+pub fn applicable_to_tools<'l>(
+    limits: impl IntoIterator<Item = &'l Limit>,
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
-) -> Vec<&Limit> {
+) -> Vec<&'l Limit> {
     limits
-        .iter()
-        .filter(|l| {
-            l.kind == Kind::ToolCallRate
-                && (l.subject == Subject::Project(project)
-                    || Some(l.subject) == member
-                    || key.is_some_and(|k| l.subject == Subject::Key(k)))
-        })
+        .into_iter()
+        .filter(|l| l.kind == Kind::ToolCallRate && l.counts(project, member, key))
         .collect()
 }
 
@@ -483,19 +802,17 @@ pub fn applicable_to_tools(
 // of its project, its member and its key: those for every request, and those whose scope names
 // its model or provider when it has them.
 pub fn applicable_to_follow_ups<'l>(
-    limits: &'l [Limit],
+    limits: impl IntoIterator<Item = &'l Limit>,
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
     target: Option<Target<'_>>,
 ) -> Vec<&'l Limit> {
     limits
-        .iter()
+        .into_iter()
         .filter(|l| {
             l.kind == Kind::RequestRate
-                && (l.subject == Subject::Project(project)
-                    || Some(l.subject) == member
-                    || key.is_some_and(|k| l.subject == Subject::Key(k)))
+                && l.counts(project, member, key)
                 && target.map_or(l.scope.is_every(), |t| l.scope.matches(t))
         })
         .collect()
@@ -503,9 +820,14 @@ pub fn applicable_to_follow_ups<'l>(
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WorstCase {
+    /// Every token it may use: its input estimate and its output at most.
     pub tokens: i64,
+    /// The output part of `tokens`, which an output token limit reserves.
+    pub output: i64,
     pub nano_usd: i64,
     pub bounded: bool,
+    /// The requests it may make, which a request budget reserves: one, or a batch's lines.
+    pub requests: i64,
 }
 
 fn asks_for_one_hour_cache(request: &kaeso_kpp::Request) -> bool {
@@ -611,9 +933,11 @@ impl WorstCase {
         .max();
         let total = crate::cost::total_tokens(&usage);
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(total).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(crate::cost::cost(&usage, &priced)),
             bounded: output.is_some(),
+            requests: 1,
         }
     }
 
@@ -660,9 +984,11 @@ impl WorstCase {
         priced.output_price = output_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some(),
+            requests: 1,
         }
     }
 
@@ -699,9 +1025,11 @@ impl WorstCase {
         priced.output_price = output_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some() && !unmeasured,
+            requests: 1,
         }
     }
 
@@ -765,9 +1093,11 @@ impl WorstCase {
         priced.input_price = input_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: input.is_some() && output.is_some() && !unmeasured,
+            requests: 1,
         }
     }
 
@@ -843,23 +1173,34 @@ impl WorstCase {
         };
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
         WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some() && (r.seconds.is_some() || !per_time),
+            requests: 1,
         }
     }
 
     pub const FREE: WorstCase = WorstCase {
+        output: 0,
         tokens: 0,
         nano_usd: 0,
         bounded: true,
+        requests: 1,
     };
 
-    pub fn units(&self, kind: Kind) -> i64 {
-        match kind {
-            Kind::RequestRate | Kind::ToolCallRate => 0,
-            Kind::TokenRate | Kind::TokenBudget => self.tokens,
-            Kind::SpendBudget => self.nano_usd,
+    /// What a request may add to a limit: the tokens it measures at most, its spend, or itself.
+    pub fn units(&self, kind: Kind, measure: Measure) -> i64 {
+        match (kind, measure) {
+            (Kind::RequestRate | Kind::ToolCallRate, _) => 0,
+            (Kind::RequestBudget, _) => self.requests,
+            (Kind::TokenRate | Kind::TokenBudget, Measure::All) => self.tokens,
+            (Kind::TokenRate | Kind::TokenBudget, Measure::Output) => self.output,
+            // Input and the cache are bounded by the input estimate.
+            (Kind::TokenRate | Kind::TokenBudget, Measure::Input | Measure::Cached) => {
+                self.tokens.saturating_sub(self.output)
+            }
+            (Kind::SpendBudget, _) => self.nano_usd,
         }
     }
 }
@@ -895,6 +1236,8 @@ fn priced_by_length(prices: Option<&[crate::catalogue::UnitPrice]>) -> bool {
 pub fn exceeds(child: &Limit, parent: &Limit, rates: &RateBook) -> bool {
     child.kind == parent.kind
         && child.period == parent.period
+        && child.rolling == parent.rolling
+        && child.measure == parent.measure
         && parent.scope.covers(&child.scope)
         && match (child.amount_usd(rates), parent.amount_usd(rates)) {
             (Some(c), Some(p)) => c > p,
@@ -929,10 +1272,16 @@ mod tests {
             kind,
             scope: Scope::default(),
             period,
+            rolling: None,
+            resets: Resets::default(),
+            measure: Measure::All,
+            zone: None,
+            zone_changed: None,
             amount,
             currency: (kind == Kind::SpendBudget).then(|| "USD".to_owned()),
             hard: true,
             thresholds: kind.default_thresholds(),
+            projects: Vec::new(),
         }
     }
 
@@ -946,6 +1295,7 @@ mod tests {
                 .map(|(id, provider)| ScopedModel {
                     id: *id,
                     provider: (*provider).to_owned(),
+                    called: String::new(),
                 })
                 .collect(),
             Vec::new(),
@@ -965,32 +1315,35 @@ mod tests {
     fn a_scope_counts_a_request_its_model_or_its_provider_matches() {
         let (opus, sonnet, flash) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let every = Scope::default();
-        assert!(every.matches(Target::new(opus, "anthropic")));
+        assert!(every.matches(Target::new(opus, "", "anthropic")));
         assert!(every.matches(Target {
             model: None,
+            model_id: "",
             provider: ""
         }));
 
         let two_models = models(&[(opus, "anthropic"), (sonnet, "anthropic")]);
-        assert!(two_models.matches(Target::new(sonnet, "anthropic")));
+        assert!(two_models.matches(Target::new(sonnet, "", "anthropic")));
         assert!(
-            !two_models.matches(Target::new(Uuid::from_u128(9), "anthropic")),
+            !two_models.matches(Target::new(Uuid::from_u128(9), "", "anthropic")),
             "another model of the same provider"
         );
 
         let anthropic_and_flash = mixed(&[(flash, "deepseek")], &["anthropic"]);
-        assert!(anthropic_and_flash.matches(Target::new(Uuid::from_u128(9), "anthropic")));
-        assert!(anthropic_and_flash.matches(Target::new(flash, "deepseek")));
-        assert!(!anthropic_and_flash.matches(Target::new(Uuid::from_u128(8), "deepseek")));
+        assert!(anthropic_and_flash.matches(Target::new(Uuid::from_u128(9), "", "anthropic")));
+        assert!(anthropic_and_flash.matches(Target::new(flash, "", "deepseek")));
+        assert!(!anthropic_and_flash.matches(Target::new(Uuid::from_u128(8), "", "deepseek")));
         assert!(
             anthropic_and_flash.matches(Target {
                 model: None,
+                model_id: "",
                 provider: "anthropic"
             }),
             "an observed request without a catalogue model counts by its provider"
         );
         assert!(!providers(&["anthropic"]).matches(Target {
             model: None,
+            model_id: "",
             provider: ""
         }));
         assert_eq!(anthropic_and_flash.entries(), 2);
@@ -1075,6 +1428,169 @@ mod tests {
             providers(&["a", "b"]).fingerprint()
         );
         assert_eq!(Scope::default().fingerprint(), None);
+        assert_eq!(
+            l.counter(now),
+            format!("lim:{}:{}:m2026-11", l.id, l.scope.fingerprint().unwrap()),
+            "a project's limit keeps the scope's key"
+        );
+
+        let (a, b) = (Uuid::from_u128(10), Uuid::from_u128(11));
+        let mut org = limit(
+            Subject::Org(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(5),
+        );
+        org.projects = vec![a, b];
+        let both = org.counter(now);
+        assert!(both.starts_with(&format!("lim:{}:s", org.id)) && both.ends_with(":m2026-11"));
+        org.projects = vec![b, a];
+        assert_eq!(org.counter(now), both, "order doesn't matter");
+        org.projects = vec![a];
+        assert_ne!(
+            org.counter(now),
+            both,
+            "a project leaving starts fresh counters"
+        );
+        org.scope = providers(&["anthropic"]);
+        let scoped = org.counter(now);
+        org.projects.clear();
+        assert_ne!(org.counter(now), scoped);
+        assert_eq!(
+            org.counter(now),
+            format!(
+                "lim:{}:{}:m2026-11",
+                org.id,
+                org.scope.fingerprint().unwrap()
+            )
+        );
+        org.scope = Scope::default();
+        assert_eq!(
+            org.counter(now),
+            org.holds(now),
+            "every project, every request"
+        );
+    }
+
+    fn named(list: &[&str]) -> Scope {
+        Scope::default().with_named(list.iter().map(|n| NamedModel::parse(n).unwrap()).collect())
+    }
+
+    #[test]
+    fn an_organizations_limit_counts_its_projects_and_names_models_by_provider_and_id() {
+        let (org, first, second) = (
+            Uuid::from_u128(10),
+            Uuid::from_u128(11),
+            Uuid::from_u128(12),
+        );
+        let mut l = limit(
+            Subject::Org(org),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(200),
+        );
+        assert!(l.counts(first, None, None) && l.counts(second, None, None));
+        l.projects = vec![first];
+        assert!(l.counts(first, None, None) && !l.counts(second, None, None));
+        l.scope = named(&["anthropic/claude-opus-5-5"]);
+        let opus = Target::new(Uuid::from_u128(1), "claude-opus-5-5", "anthropic");
+        assert!(l.scope.matches(opus));
+        assert!(!l.scope.matches(Target::new(
+            Uuid::from_u128(1),
+            "claude-sonnet-5-5",
+            "anthropic"
+        )));
+        assert!(
+            !l.scope.matches(Target::new(
+                Uuid::from_u128(1),
+                "claude-opus-5-5",
+                "bedrock"
+            )),
+            "the same model at another provider is another model"
+        );
+        let all = [l];
+        assert_eq!(applicable(&all, first, None, None, opus).len(), 1);
+        assert!(applicable(&all, second, None, None, opus).is_empty());
+        assert_eq!(Level::Org.as_str(), "org");
+        assert!(Level::Org < Level::Project, "the least specific level");
+    }
+
+    #[test]
+    fn a_named_model_covers_the_catalogue_entries_that_call_it() {
+        let parent = named(&["anthropic/claude-opus-5-5"]);
+        let entry = |id: u128, called: &str| {
+            Scope::new(
+                vec![ScopedModel {
+                    id: Uuid::from_u128(id),
+                    provider: "anthropic".to_owned(),
+                    called: called.to_owned(),
+                }],
+                Vec::new(),
+            )
+        };
+        assert!(parent.covers(&entry(1, "claude-opus-5-5")));
+        assert!(!parent.covers(&entry(2, "claude-sonnet-5-5")));
+        assert!(providers(&["anthropic"]).covers(&parent));
+        assert!(!parent.covers(&providers(&["anthropic"])));
+        assert!(parent.same(&named(&["anthropic/claude-opus-5-5"])));
+        assert!(!parent.same(&named(&["anthropic/claude-sonnet-5-5"])));
+        assert_eq!(parent.entries(), 1);
+        assert_ne!(
+            parent.fingerprint(),
+            providers(&["anthropic"]).fingerprint()
+        );
+        assert_eq!(
+            NamedModel::parse("openai/gpt-5.4").unwrap().to_string(),
+            "openai/gpt-5.4"
+        );
+        for bad in ["gpt-5.4", "OpenAI/gpt-5.4", "openai/", "/gpt-5.4"] {
+            assert!(NamedModel::parse(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_an_organizations_limit_names_models_by_id_and_projects() {
+        let org = limit(
+            Subject::Org(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Month,
+            dec!(1000),
+        );
+        let with_entry = Limit {
+            scope: models(&[(Uuid::from_u128(1), "anthropic")]),
+            ..org.clone()
+        };
+        let refused = validate_usd(&with_entry).unwrap_err();
+        assert_eq!(refused.field, "models");
+        assert!(
+            refused.message.contains("`provider/model`"),
+            "{}",
+            refused.message
+        );
+        assert!(
+            validate_usd(&Limit {
+                scope: named(&["anthropic/claude-opus-5-5"]),
+                projects: vec![Uuid::from_u128(5)],
+                ..org.clone()
+            })
+            .is_ok()
+        );
+        let project = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Month,
+            dec!(1000),
+        );
+        let named_entry = Limit {
+            scope: named(&["anthropic/claude-opus-5-5"]),
+            ..project.clone()
+        };
+        assert_eq!(validate_usd(&named_entry).unwrap_err().field, "models");
+        let with_projects = Limit {
+            projects: vec![Uuid::from_u128(5)],
+            ..project
+        };
+        assert_eq!(validate_usd(&with_projects).unwrap_err().field, "projects");
     }
 
     #[test]
@@ -1134,11 +1650,17 @@ mod tests {
         requests.scope = providers(&["openai"]);
         let all = [anthropic.clone(), every.clone(), requests.clone()];
         assert_eq!(
-            applicable(&all, project, None, None, Target::new(opus, "anthropic")),
+            applicable(
+                &all,
+                project,
+                None,
+                None,
+                Target::new(opus, "", "anthropic")
+            ),
             [&anthropic, &every]
         );
         assert_eq!(
-            applicable(&all, project, None, None, Target::new(gpt, "openai")),
+            applicable(&all, project, None, None, Target::new(gpt, "", "openai")),
             [&every, &requests]
         );
         assert_eq!(
@@ -1149,6 +1671,7 @@ mod tests {
                 None,
                 Some(Target {
                     model: None,
+                    model_id: "",
                     provider: "openai"
                 })
             ),
@@ -1401,9 +1924,11 @@ mod tests {
                     openai()
                 ),
                 WorstCase {
+                    output: 0,
                     tokens: 0,
                     nano_usd: 6_000_000,
-                    bounded: true
+                    bounded: true,
+                    requests: 1
                 },
                 "a minute at $0.006 a minute"
             );
@@ -1558,9 +2083,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&unknown, 30_500, &whisper, openai()),
             WorstCase {
+                output: 0,
                 tokens: 0,
                 nano_usd: 6_000_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             },
             "30,000 bytes last at most a minute at 500 bytes a second"
         );
@@ -1672,9 +2199,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&upload, 400, &gpt_4o_transcribe, openai()),
             WorstCase {
+                output: 2_000,
                 tokens: 2_100,
                 nano_usd: 20_250_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             },
             "100 tokens at $2.50 and 2,000 at $10 a million"
         );
@@ -1711,9 +2240,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&upload, 400, &input_only, openai()),
             WorstCase {
+                output: 0,
                 tokens: 100,
                 nano_usd: 3_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             }
         );
     }
@@ -1727,9 +2258,11 @@ mod tests {
         assert_eq!(
             WorstCase::of(&Request::Speech(change.clone()), 960_500, &sts, openai()),
             WorstCase {
+                output: 0,
                 tokens: 0,
                 nano_usd: 60_000_000,
-                bounded: true
+                bounded: true,
+                requests: 1
             },
             "half a minute at $0.12 a minute"
         );
@@ -1881,15 +2414,17 @@ mod tests {
         assert_eq!(
             w,
             WorstCase {
+                output: 1000,
                 tokens: 2000,
                 nano_usd: 1000 * 1000 + 1000 * 5000,
-                bounded: true
+                bounded: true,
+                requests: 1
             }
         );
-        assert_eq!(w.units(Kind::TokenBudget), 2000);
-        assert_eq!(w.units(Kind::TokenRate), 2000);
-        assert_eq!(w.units(Kind::SpendBudget), 6_000_000);
-        assert_eq!(w.units(Kind::RequestRate), 0);
+        assert_eq!(w.units(Kind::TokenBudget, Measure::All), 2000);
+        assert_eq!(w.units(Kind::TokenRate, Measure::All), 2000);
+        assert_eq!(w.units(Kind::SpendBudget, Measure::All), 6_000_000);
+        assert_eq!(w.units(Kind::RequestRate, Measure::All), 0);
 
         let model_cap = WorstCase::of(&generate(None), 4000, &prices, openai());
         assert_eq!(model_cap.tokens, 65_000);
@@ -1968,28 +2503,269 @@ mod tests {
 
     #[test]
     fn periods_roll_over_at_utc_boundaries() {
+        let at = |period| {
+            limit(
+                Subject::Project(Uuid::nil()),
+                Kind::TokenBudget,
+                period,
+                dec!(5),
+            )
+        };
         let late = datetime!(2026-01-31 23:59:59 UTC);
-        assert_eq!(Period::Day.instance(late), "d2026-01-31");
-        assert_eq!(Period::Month.instance(late), "m2026-01");
+        assert_eq!(at(Period::Day).instance(late), "d2026-01-31");
+        assert_eq!(at(Period::Month).instance(late), "m2026-01");
         assert_eq!(
-            Period::Day.resets_at(late),
+            at(Period::Day).resets_at(late),
             Some(datetime!(2026-02-01 0:00 UTC))
         );
         assert_eq!(
-            Period::Month.resets_at(late),
+            at(Period::Month).resets_at(late),
             Some(datetime!(2026-02-01 0:00 UTC))
         );
         let next = datetime!(2026-02-01 00:00:00 UTC);
-        assert_eq!(Period::Day.instance(next), "d2026-02-01");
-        assert_eq!(Period::Month.instance(next), "m2026-02");
+        assert_eq!(at(Period::Day).instance(next), "d2026-02-01");
+        assert_eq!(at(Period::Month).instance(next), "m2026-02");
         let berlin = datetime!(2026-02-01 00:30 +01:00);
-        assert_eq!(Period::Day.instance(berlin), "d2026-01-31");
+        assert_eq!(at(Period::Day).instance(berlin), "d2026-01-31");
         assert_eq!(
-            Period::Month.resets_at(datetime!(2026-12-15 8:00 UTC)),
+            at(Period::Month).resets_at(datetime!(2026-12-15 8:00 UTC)),
             Some(datetime!(2027-01-01 0:00 UTC))
         );
-        assert_eq!(Period::Total.instance(late), "total");
-        assert_eq!(Period::Total.resets_at(late), None);
+        assert_eq!(at(Period::Total).instance(late), "total");
+        assert_eq!(at(Period::Total).resets_at(late), None);
+        assert_eq!(at(Period::Total).since(late), Since::Ever);
+        assert_eq!(
+            at(Period::Month).since(late),
+            Since::Days(time::macros::date!(2026 - 01 - 01))
+        );
+    }
+
+    #[test]
+    fn calendar_windows_follow_the_zone_and_the_resets() {
+        let now = datetime!(2026-03-10 07:30 UTC); // a Tuesday, 08:30 in Berlin
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Hour,
+            dec!(5),
+        );
+        assert_eq!(l.start(now), Some(datetime!(2026-03-10 7:00 UTC)));
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-10 8:00 UTC)));
+        // Once the zone has changed, the counter carries when; what is held stays the window's.
+        let changed = Limit {
+            zone_changed: Some(42),
+            ..l.clone()
+        };
+        let hour = datetime!(2026-03-10 7:00 UTC).unix_timestamp();
+        assert_eq!(changed.instance(now), format!("h{hour}z42"));
+        assert_eq!(changed.holds(now), l.holds(now));
+        assert_ne!(changed.counter(now), l.counter(now));
+        assert_eq!(
+            l.instance(now),
+            format!("h{}", datetime!(2026-03-10 7:00 UTC).unix_timestamp())
+        );
+        assert_eq!(l.since(now), Since::At(datetime!(2026-03-10 7:00 UTC)));
+
+        l.zone = Some("Asia/Kolkata".into());
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-10 7:30 UTC)),
+            "13:00 in India"
+        );
+
+        l.zone = Some("Europe/Berlin".into());
+        l.period = Period::Day;
+        assert_eq!(l.start(now), Some(datetime!(2026-03-09 23:00 UTC)));
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-10 23:00 UTC)));
+        assert_eq!(
+            l.instance(now),
+            format!("d{}", datetime!(2026-03-09 23:00 UTC).unix_timestamp())
+        );
+        assert_eq!(l.since(now), Since::At(datetime!(2026-03-09 23:00 UTC)));
+        l.resets.hour = 9;
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-09 8:00 UTC)),
+            "before 9:00 it's yesterday's"
+        );
+
+        l.period = Period::Week;
+        l.resets = Resets {
+            hour: 0,
+            weekday: Weekday::Wednesday,
+            day: 1,
+        };
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-03 23:00 UTC)),
+            "last Wednesday"
+        );
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-10 23:00 UTC)));
+        l.resets.weekday = Weekday::Tuesday;
+        assert_eq!(l.start(now), Some(datetime!(2026-03-09 23:00 UTC)), "today");
+
+        l.period = Period::Month;
+        l.resets = Resets {
+            hour: 6,
+            weekday: Weekday::Monday,
+            day: 15,
+        };
+        assert_eq!(l.start(now), Some(datetime!(2026-02-15 5:00 UTC)));
+        assert_eq!(l.resets_at(now), Some(datetime!(2026-03-15 5:00 UTC)));
+
+        // Daylight saving time moves the clock, not the reset: Berlin's day on 29 March is 23 hours.
+        l.period = Period::Day;
+        l.resets = Resets::default();
+        let spring = datetime!(2026-03-29 12:00 UTC);
+        assert_eq!(l.start(spring), Some(datetime!(2026-03-28 23:00 UTC)));
+        assert_eq!(l.resets_at(spring), Some(datetime!(2026-03-29 22:00 UTC)));
+
+        l.zone = Some("Not/AZone".into());
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-10 0:00 UTC)),
+            "an unknown zone is UTC"
+        );
+    }
+
+    #[test]
+    fn rolling_windows_count_the_last_hours_or_days() {
+        let now = datetime!(2026-03-10 07:30 UTC);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Hour,
+            dec!(5),
+        );
+        l.rolling = Some(5);
+        assert_eq!(l.rolling_hours(), Some(5));
+        assert_eq!(
+            l.start(now),
+            Some(datetime!(2026-03-10 3:00 UTC)),
+            "this hour and the 4 before"
+        );
+        assert_eq!(l.resets_at(now), None);
+        assert_eq!(l.instance(now), "r5");
+        assert_eq!(l.since(now), Since::At(datetime!(2026-03-10 3:00 UTC)));
+        l.period = Period::Day;
+        l.rolling = Some(7);
+        assert_eq!(l.rolling_hours(), Some(168));
+        assert_eq!(l.instance(now), "r168");
+        assert_eq!(l.start(now), Some(datetime!(2026-03-03 8:00 UTC)));
+        assert_eq!(
+            l.since(now),
+            Since::At(datetime!(2026-03-03 8:00 UTC)),
+            "never whole days"
+        );
+        assert!(validate_usd(&l).is_ok());
+        assert_eq!(l.describe(), "token budget of 5 tokens over 7 days");
+    }
+
+    #[test]
+    fn windows_resets_and_measures_are_validated_where_they_apply() {
+        let p = Subject::Project(Uuid::nil());
+        let field = |l: &Limit| validate_usd(l).err().map(|e| e.field);
+        let mut l = limit(p, Kind::SpendBudget, Period::Week, dec!(5));
+        assert_eq!(field(&l), None);
+        l.rolling = Some(2);
+        assert_eq!(field(&l), Some("rolling"));
+        l.period = Period::Hour;
+        l.rolling = Some(721);
+        assert_eq!(field(&l), Some("rolling"));
+        l.rolling = Some(720);
+        assert_eq!(field(&l), None);
+        l.resets.hour = 3;
+        assert_eq!(
+            field(&l),
+            Some("reset_hour"),
+            "a rolling window doesn't reset"
+        );
+        l.rolling = None;
+        assert_eq!(field(&l), Some("reset_hour"), "nor does an hour");
+        l.period = Period::Day;
+        assert_eq!(field(&l), None);
+        l.resets.hour = 24;
+        assert_eq!(field(&l), Some("reset_hour"));
+        l.resets = Resets {
+            hour: 0,
+            weekday: Weekday::Friday,
+            day: 1,
+        };
+        assert_eq!(field(&l), Some("week_starts_on"));
+        l.period = Period::Week;
+        assert_eq!(field(&l), None);
+        l.resets = Resets {
+            hour: 0,
+            weekday: Weekday::Monday,
+            day: 29,
+        };
+        l.period = Period::Month;
+        assert_eq!(field(&l), Some("reset_day"));
+        l.resets.day = 28;
+        assert_eq!(field(&l), None);
+        l.period = Period::Total;
+        assert_eq!(field(&l), Some("reset_day"));
+
+        let mut rate = limit(p, Kind::RequestRate, Period::Minute, dec!(5));
+        rate.measure = Measure::Output;
+        assert_eq!(field(&rate), Some("measure"));
+        rate.kind = Kind::TokenRate;
+        assert_eq!(field(&rate), None);
+        rate.period = Period::Hour;
+        assert_eq!(field(&rate), Some("period"));
+
+        let mut requests = limit(p, Kind::RequestBudget, Period::Day, dec!(1000));
+        assert_eq!(field(&requests), None);
+        assert_eq!(requests.describe(), "daily request budget of 1000 requests");
+        requests.amount = dec!(1.5);
+        assert_eq!(field(&requests), Some("amount"));
+    }
+
+    #[test]
+    fn measures_pick_tokens_and_name_the_limit() {
+        assert_eq!(Measure::All.of(10, 20, 3, 4), 37);
+        assert_eq!(Measure::Input.of(10, 20, 3, 4), 10);
+        assert_eq!(Measure::Output.of(10, 20, 3, 4), 20);
+        assert_eq!(Measure::Cached.of(10, 20, 3, 4), 7);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Week,
+            dec!(5),
+        );
+        l.measure = Measure::Output;
+        assert_eq!(l.describe(), "weekly output token budget of 5 tokens");
+        l.period = Period::Hour;
+        l.rolling = Some(1);
+        l.measure = Measure::Cached;
+        assert_eq!(l.describe(), "cached token budget of 5 tokens over 1 hour");
+        let w = WorstCase {
+            output: 1500,
+            tokens: 2000,
+            nano_usd: 6,
+            bounded: true,
+            requests: 1,
+        };
+        assert_eq!(w.units(Kind::TokenBudget, Measure::Output), 1500);
+        assert_eq!(w.units(Kind::TokenBudget, Measure::Input), 500);
+        assert_eq!(w.units(Kind::TokenBudget, Measure::All), 2000);
+        assert_eq!(w.units(Kind::RequestBudget, Measure::All), 1);
+
+        let parent = l.clone();
+        let mut child = l.clone();
+        child.amount = dec!(6);
+        assert!(exceeds(&child, &parent, &RateBook::default()));
+        child.measure = Measure::Input;
+        assert!(
+            !exceeds(&child, &parent, &RateBook::default()),
+            "other tokens"
+        );
+        child.measure = Measure::Cached;
+        child.rolling = Some(2);
+        assert!(
+            !exceeds(&child, &parent, &RateBook::default()),
+            "another window"
+        );
     }
 
     #[test]
@@ -2078,7 +2854,7 @@ mod tests {
                 dec!(1),
             ),
         ];
-        let at = Target::new(model, "openai");
+        let at = Target::new(model, "", "openai");
         let got = applicable(&all, project, Some(Subject::User(user)), Some(key), at);
         assert_eq!(got.len(), 3);
         assert!(got.contains(&&scoped));
@@ -2236,7 +3012,13 @@ mod tests {
         let all = [tools.clone(), requests.clone()];
         let model = Uuid::from_u128(3);
         assert_eq!(
-            applicable(&all, project, None, Some(key), Target::new(model, "openai")),
+            applicable(
+                &all,
+                project,
+                None,
+                Some(key),
+                Target::new(model, "", "openai")
+            ),
             [&requests]
         );
         assert_eq!(
@@ -2287,7 +3069,7 @@ mod tests {
                 project,
                 None,
                 Some(key),
-                Some(Target::new(model, "openai"))
+                Some(Target::new(model, "", "openai"))
             ),
             [&every, &own]
         );
@@ -2301,7 +3083,7 @@ mod tests {
                 project,
                 None,
                 None,
-                Some(Target::new(model, "openai"))
+                Some(Target::new(model, "", "openai"))
             )
             .is_empty()
         );

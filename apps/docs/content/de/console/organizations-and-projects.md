@@ -34,7 +34,7 @@ Eine Route ist das Format der App, das Format, in dem Kaeso den Anbieter aufrief
 
 | Seite | Inhalt |
 | --- | --- |
-| Allgemein | Bild, Name, Währung und Organisations-ID, **Inhaberschaft übertragen** und das Löschen der Organisation. **Währung** ist die, in der die Organisation Ausgaben, Preise und Budgets zeigt ([Währungen](../concepts/currencies.md)) |
+| Allgemein | Bild, Name, Währung, Zeitzone für Limits und Organisations-ID, **Inhaberschaft übertragen** und das Löschen der Organisation. **Währung** ist die, in der die Organisation Ausgaben, Preise und Budgets zeigt ([Währungen](../concepts/currencies.md)). **Zeitzone für Limits** ist die, in der Tages-, Wochen- und Monatslimits neu beginnen, standardmäßig die der Instanz ([Limits und Budgets](limits-and-budgets.md#fenster)) |
 | Mitglieder | Mitglieder, Einladungen und Rollen ([Mitglieder und Rollen](members-and-roles.md)) |
 | Sicherheit | Single Sign-on, Provisionierung, die Anforderungen an die Anmeldung, die maximale Schlüssellaufzeit und die Agenten der Mitglieder |
 | Guardrails | Dienste und eingebaute Regeln, die Anfragen und Antworten prüfen ([Guardrails](guardrails.md)) |

@@ -32,6 +32,7 @@ import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expir
 import { useOrgCurrency } from "./org-money";
 import { useOrgPrices } from "./org-prices";
 import { LimitEditor, limitBody, limitProblem, newLimit, type LimitDraft } from "./limit-editor";
+import { scopeModels } from "./limit-scope";
 import { useProjectRights } from "~/auth/rights";
 import { useNeedsRight } from "~/auth/needs-right";
 
@@ -271,7 +272,12 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount }: Cre
                       </Button>
                     }
                   >
-                    <LimitEditor org={org} value={l} onChange={(d) => setLimits(keptLimits.map((x, j) => (j === i ? d : x)))} models={allowedModels} />
+                    <LimitEditor
+                      org={org}
+                      value={l}
+                      onChange={(d) => setLimits(keptLimits.map((x, j) => (j === i ? d : x)))}
+                      models={scopeModels(allowedModels)}
+                    />
                   </Section>
                 ))}
                 <Button

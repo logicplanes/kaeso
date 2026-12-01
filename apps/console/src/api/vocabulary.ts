@@ -156,6 +156,14 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.auditLogExport.name", "Export audit log"),
     t("rights.auditLogExport.description", "Export the organization's audit log."),
   ],
+  "org.limits.view": () => [
+    t("rights.orgLimitsView.name", "View organization limits"),
+    t("rights.orgLimitsView.description", "See the organization's limits and budgets, which count across its projects."),
+  ],
+  "org.limits.manage": () => [
+    t("rights.orgLimitsManage.name", "Manage organization limits"),
+    t("rights.orgLimitsManage.description", "Add, change and remove the organization's limits and budgets."),
+  ],
   "project.view": () => [t("rights.projectView.name", "View project"), t("rights.projectView.description", "See the project and its settings.")],
   "project.update": () => [
     t("rights.projectUpdate.name", "Edit project"),

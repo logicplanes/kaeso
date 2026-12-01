@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { USER, membership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
+import { ORG, PROJECT, USER, membership, org, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import type { LimitView } from "~/api/generated/types";
 
 const LIMITS = "orgs/:org/projects/:project/limits";
 const ONE_LIMIT = "orgs/:org/projects/:project/limits/:limit";
@@ -228,8 +229,9 @@ describe("LimitsPage", () => {
 
     await screen.findByText("No limits yet");
     const buttons = screen.getAllByRole("button", { name: "Add limit" });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[1] as HTMLElement);
+    expect(buttons).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    await user.click(buttons[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Add limit/ })).toBeInTheDocument();
   });
 
@@ -252,6 +254,79 @@ describe("LimitsPage", () => {
       { level: "project", kind: "spend_budget", amount: "25", period: "month", hard: true, alert_thresholds: [50, 80, 100] },
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add limit/ })).not.toBeInTheDocument());
+  });
+
+  it("shows the organization's limits that count the project, read-only, and keeps a new one within them", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    on("GET", "orgs/:org/limits", ({ query }: { query: URLSearchParams }) =>
+      page(
+        query.get("project") === PROJECT
+          ? [
+              {
+                id: "lim_org",
+                kind: "spend_budget",
+                models: [],
+                providers: [],
+                projects: [],
+                period: "month",
+                amount: "200",
+                currency: "USD",
+                hard: true,
+                alert_thresholds: [80],
+                used: "20",
+                observed: null,
+                resets_at: "2026-11-01T00:00:00Z",
+                description: "monthly spend budget of 200 USD",
+                created_at: "2026-10-01T10:00:00Z",
+                updated_at: "2026-10-01T10:00:00Z",
+                revision: 1,
+              },
+              {
+                id: "lim_org_rate",
+                kind: "request_rate",
+                models: [],
+                providers: ["anthropic"],
+                projects: [],
+                period: "minute",
+                amount: "60",
+                currency: null,
+                hard: true,
+                alert_thresholds: [],
+                used: "0",
+                observed: null,
+                resets_at: null,
+                description: "request rate of 60 requests per minute",
+                created_at: "2026-10-01T10:00:00Z",
+                updated_at: "2026-10-01T10:00:00Z",
+                revision: 1,
+              },
+            ]
+          : [],
+      ),
+    );
+    const { user } = await renderApp(projectPath("limits"));
+    const grid = await screen.findByRole("grid", { name: "Limits" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell").length).toBeGreaterThan(1));
+    const row = within(grid).getAllByRole("gridcell")[1] as HTMLElement;
+    expect(row).toHaveTextContent(/^Spend budgetHardPer month · All models/);
+    expect(row).toHaveTextContent("$20.00 of $200.00");
+    expect(within(grid).getAllByRole("gridcell")[2]).toHaveTextContent(/^Request rateHardAnthropicPer minute/);
+    expect(within(row).getByRole("link", { name: "Change the monthly spend budget of 200 USD in the organization's settings" })).toHaveAttribute(
+      "href",
+      `/settings/orgs/${ORG}/limits`,
+    );
+    expect(screen.getAllByRole("gridcell")[0]).toHaveTextContent("Organization2");
+
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(await within(dialog).findByRole("spinbutton", { name: "Amount" }), "300");
+    await hoverReason(
+      user,
+      within(dialog).getByRole("button", { name: "Add limit" }),
+      "Higher than the organization's monthly spend budget of 200 USD; a lower level can't be higher than the one above it",
+    );
   });
 
   it("adds a member rate limit for one model and refuses a budget above the project's", async () => {
@@ -281,7 +356,7 @@ describe("LimitsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
     await user.keyboard("{Escape}");
-    expect(within(dialog).getByText("Counts requests to Claude Sonnet 4.5.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Up to 80 requests a minute to Claude Sonnet 4.5.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox", { name: "Alert at" })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
@@ -821,6 +896,24 @@ describe("LimitsPage", () => {
     expect(requests("GET", "orgs/:org/projects/:project/models")).toHaveLength(0);
   });
 
+  it("says the limits couldn't load when the ones counting a provider fail, and loads them again", async () => {
+    signedIn();
+    stubProject({ limits: scoped(), models: models() });
+    on("GET", "orgs/:org/projects/:project/limits", ({ query }: { query: URLSearchParams }) =>
+      query.get("provider") ? apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly.") : page(scoped()),
+    );
+    const { user } = await renderApp(projectPath("limits?provider=anthropic"));
+
+    const failed = await screen.findByRole("heading", { name: "The limits couldn't load" });
+    const alert = failed.closest("[role=alert]") as HTMLElement;
+    expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
+    stubProject({ limits: scoped(), models: models() });
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(3));
+    expect(screen.getAllByRole("gridcell")[2], "only the limits that count Anthropic").toHaveTextContent(/^Token budget/);
+    expect(screen.queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
+  });
+
   it("says when no limit counts the provider in the address, and offers every provider again", async () => {
     signedIn();
     stubProject({ limits: scoped() });
@@ -843,13 +936,13 @@ describe("LimitsPage", () => {
     await screen.findAllByText("Anthropic");
     await user.click(cell(/^Spend budgetHardAnthropic/));
     const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
-    expect(within(dialog).getByText("Counts requests to Anthropic.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Up to $200.00 a month for requests to Anthropic.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
     await user.keyboard("{Escape}");
-    expect(within(dialog).getByText("Counts requests to Anthropic and OpenAI.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Up to $200.00 a month for requests to Anthropic and OpenAI.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Remove Anthropic" }));
-    expect(within(dialog).getByText("Counts requests to OpenAI.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Up to $200.00 a month for requests to OpenAI.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Save limit" }));
     await waitFor(() =>
       expect(requests("PATCH", ONE_LIMIT).map((r) => [r.params.limit, r.body])).toEqual([
@@ -870,5 +963,286 @@ describe("LimitsPage", () => {
     await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
     await user.keyboard("{Escape}");
     expect(within(dialog).getByText("Counts requests to OpenAI and Claude Sonnet 4.5 at Anthropic.")).toBeInTheDocument();
+  });
+});
+
+describe("windows and what a limit counts", () => {
+  const twoProviders = () => [
+    catalogueModel(),
+    catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-5", effective: { ...catalogueModel().effective, display_name: "GPT-5" } }),
+  ];
+
+  async function limitStep(user: ReturnType<typeof import("@testing-library/user-event").default.setup>) {
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await within(dialog).findByText("What's the limit?");
+    return dialog;
+  }
+
+  it("adds a rolling output token budget and shows what it would have used", async () => {
+    signedIn();
+    stubProject({ limits: [], models: twoProviders() });
+    on("POST", `${LIMITS}/preview`, ({ body }: { body: Record<string, unknown> }) => ({
+      used: "1200",
+      amount: String(body.amount),
+      currency: null,
+      window_start: "2026-10-14T06:00:00Z",
+      resets_at: null,
+      description: "output token budget of 5000 tokens over 6 hours",
+    }));
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) =>
+      limit({ ...(body as Partial<LimitView>), id: "lim_new", description: "output token budget of 5000 tokens over 6 hours" }),
+    );
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await limitStep(user);
+    await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
+    await user.click(await screen.findByRole("option", { name: /Token budget/ }));
+    await user.click(within(dialog).getByRole("radio", { name: "Hour" }));
+    await user.click(within(dialog).getByRole("button", { name: "More options" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Rolling" }));
+    const hours = within(dialog).getByRole("spinbutton", { name: "Last hours" });
+    expect(within(dialog).getByText("The last 24 hours, freeing up hour by hour.")).toBeInTheDocument();
+    await user.clear(hours);
+    await user.type(hours, "6");
+    expect(within(dialog).getByText("The last 6 hours, freeing up hour by hour.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Counts" }));
+    await user.click(await screen.findByRole("option", { name: "Output tokens" }));
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5000");
+    expect(within(dialog).getByText("Up to 5,000 output tokens in any 6 hours for every request.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Used so far in this window: 1,200 output tokens, 24% of this amount.")).toBeInTheDocument();
+    expect(requests("POST", `${LIMITS}/preview`).at(-1)?.body).toMatchObject({ level: "project", period: "hour", rolling: 6, measure: "output" });
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    await waitFor(() =>
+      expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
+        {
+          level: "project",
+          kind: "token_budget",
+          amount: "5000",
+          period: "hour",
+          hard: true,
+          alert_thresholds: [50, 80, 100],
+          rolling: 6,
+          measure: "output",
+        },
+      ]),
+    );
+  });
+
+  it("adds a weekly budget from Friday 09:00 for one provider and another for the next", async () => {
+    signedIn();
+    stubProject({ limits: [], models: twoProviders() });
+    on("POST", `${LIMITS}/preview`, () => ({ used: "0", amount: "200", currency: "USD", window_start: null, resets_at: null, description: "" }));
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) =>
+      limit({ ...(body as Partial<LimitView>), id: `lim_${String((body.providers as string[])[0])}` }),
+    );
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await limitStep(user);
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await user.keyboard("{Escape}");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "200");
+    await user.click(within(dialog).getByRole("radio", { name: "Week" }));
+    await user.click(within(dialog).getByRole("button", { name: "More options" }));
+    expect(within(dialog).queryByRole("radio", { name: "Rolling" }), "weeks don't roll").not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Starts at" }));
+    await user.click(await screen.findByRole("option", { name: "09:00" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Week starts on" }));
+    await user.click(await screen.findByRole("option", { name: "Friday" }));
+    expect(await within(dialog).findByText("Nothing used so far in this window.")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    expect(within(dialog).getByRole("combobox", { name: "Provider" })).toHaveTextContent("OpenAI");
+    expect(within(dialog).queryByRole("button", { name: "Add another provider" }), "no provider is left").not.toBeInTheDocument();
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add limit" }), "Enter an amount above zero.");
+    const amounts = within(dialog).getAllByRole("spinbutton", { name: "Amount" });
+    await user.type(amounts[1] as HTMLElement, "100");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(await notifications().findByText("Added 2 limits")).toBeInTheDocument();
+    const window = { period: "week", reset_hour: 9, week_starts_on: "friday" };
+    expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
+      expect.objectContaining({ amount: "200", providers: ["anthropic"], ...window }),
+      expect.objectContaining({ amount: "100", providers: ["openai"], ...window }),
+    ]);
+  });
+
+  it("rolls a daily budget over days and starts a monthly one on a chosen day, in the organization's zone", async () => {
+    signedIn();
+    stubProject({ limits: [], models: twoProviders() });
+    on("GET", "orgs/:org", () => org({ limits_time_zone: "Asia/Tokyo" }));
+    on("POST", `${LIMITS}/preview`, () => ({ used: "0", amount: "30", currency: "USD", window_start: null, resets_at: null, description: "" }));
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...(body as Partial<LimitView>), id: "lim_new" }));
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await limitStep(user);
+    expect(await within(dialog).findByText("Calendar periods in Asia/Tokyo; Total never resets.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Day" }));
+    await user.click(within(dialog).getByRole("button", { name: "More options" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Rolling" }));
+    expect(within(dialog).getByRole("spinbutton", { name: "Last days" })).toBeInTheDocument();
+    expect(within(dialog).getByText("The last 7 days, freeing up hour by hour.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Calendar" }));
+    expect(within(dialog).queryByRole("spinbutton", { name: "Last days" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Month" }));
+    const day = within(dialog).getByRole("spinbutton", { name: "Starts on day" });
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "30");
+    await user.clear(day);
+    await user.type(day, "31");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add limit" }), "The month's reset day is 1 to 28.");
+    await user.clear(day);
+    await user.type(day, "15");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    await waitFor(() => expect(requests("POST", LIMITS).at(-1)?.body).toMatchObject({ period: "month", reset_day: 15 }));
+  });
+
+  it("moves an extra limit to another provider, and leaves the extras out of a tool call rate", async () => {
+    signedIn();
+    stubProject({
+      limits: [],
+      models: [
+        ...twoProviders(),
+        catalogueModel({
+          id: "cm_ds",
+          provider: "deepseek",
+          model_id: "deepseek-flash",
+          effective: { ...catalogueModel().effective, display_name: "DeepSeek Flash" },
+        }),
+      ],
+    });
+    on("POST", `${LIMITS}/preview`, () => ({ used: "0", amount: "1000", currency: null, window_start: null, resets_at: null, description: "" }));
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...(body as Partial<LimitView>), id: "lim_new" }));
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await limitStep(user);
+    await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
+    await user.click(await screen.findByRole("option", { name: /Token budget/ }));
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await user.keyboard("{Escape}");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "1000");
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    const provider = within(dialog).getByRole("combobox", { name: "Provider" });
+    expect(provider).toHaveTextContent("OpenAI");
+    await user.click(provider);
+    await user.click(await screen.findByRole("option", { name: "DeepSeek" }));
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    expect(within(dialog).getAllByRole("combobox", { name: "Provider" })[1]).toHaveTextContent("OpenAI");
+    await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[1] as HTMLElement, "500");
+    await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[2] as HTMLElement, "700");
+    expect(within(dialog).getAllByText("tokens").length).toBeGreaterThan(1);
+    await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
+    await user.click(await screen.findByRole("option", { name: /Tool call rate/ }));
+    expect(within(dialog).queryByRole("button", { name: "Add another provider" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    await waitFor(() => expect(requests("POST", LIMITS)).toHaveLength(1));
+    expect(requests("POST", LIMITS)[0]?.body).toMatchObject({ kind: "tool_call_rate", amount: "1000" });
+  });
+
+  it("keeps only the limits not added yet when one is refused, so trying again adds none twice", async () => {
+    signedIn();
+    stubProject({
+      limits: [],
+      models: [
+        ...twoProviders(),
+        catalogueModel({
+          id: "cm_ds",
+          provider: "deepseek",
+          model_id: "deepseek-flash",
+          effective: { ...catalogueModel().effective, display_name: "DeepSeek Flash" },
+        }),
+      ],
+    });
+    on("POST", `${LIMITS}/preview`, () => ({ used: "0", amount: "200", currency: "USD", window_start: null, resets_at: null, description: "" }));
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => {
+      const provider = (body.providers as string[] | undefined)?.[0];
+      if (provider === "openai") return apiError(409, "conflict", "This subject already has a limit of this kind, scope and period.");
+      return limit({ ...(body as Partial<LimitView>), id: `lim_${String(provider)}`, description: `monthly spend budget for ${String(provider)}` });
+    });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await limitStep(user);
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await user.keyboard("{Escape}");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "200");
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[1] as HTMLElement, "100");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(await notifications().findByText("Added 1 limit; the others are still here")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Up to $100.00 a month for requests to OpenAI.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("combobox", { name: "Provider" })).not.toBeInTheDocument();
+    // OpenAI keeps refusing, so the one left moves to DeepSeek before it is added.
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
+    await user.click(await screen.findByRole("option", { name: /^DeepSeek(?! Flash)/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(await notifications().findByText("Added the monthly spend budget of 100 USD")).toBeInTheDocument();
+    expect(requests("POST", LIMITS).map((r) => (r.body as { providers: string[] }).providers)).toEqual([["anthropic"], ["openai"], ["deepseek"]]);
+  });
+
+  it("offers a copy to a key whose budget counts other tokens", async () => {
+    signedIn();
+    stubProject({
+      keys: [apiKey(), apiKey({ id: "key_taken", name: "taken-key" })],
+      limits: [
+        limit({
+          id: "lim_out",
+          level: "key",
+          kind: "token_budget",
+          measure: "output",
+          amount: "1000",
+          currency: null,
+          subject: { type: "key", id: "key_web" },
+          description: "monthly output token budget of 1000 tokens",
+        }),
+        limit({
+          id: "lim_in",
+          level: "key",
+          kind: "token_budget",
+          measure: "input",
+          amount: "1000",
+          currency: null,
+          subject: { type: "key", id: "key_taken" },
+          description: "monthly input token budget of 1000 tokens",
+        }),
+      ],
+    });
+    const { user } = await renderApp(projectPath("limits"));
+    await user.click(await screen.findByRole("button", { name: "Actions for the monthly output token budget of 1000 tokens" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Copy to…" }));
+    const dialog = await screen.findByRole("dialog", { name: /Copy limit/ });
+    await user.click(within(dialog).getByRole("combobox", { name: "Key" }));
+    expect(await screen.findByRole("option", { name: /taken-key/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /checkout-web/ })).not.toBeInTheDocument();
+  });
+
+  it("names rolling windows and request budgets in the list", async () => {
+    signedIn();
+    stubProject({
+      limits: [
+        limit({
+          id: "lim_roll",
+          kind: "token_budget",
+          period: "day",
+          rolling: 7,
+          measure: "output",
+          amount: "1000",
+          currency: null,
+          description: "output token budget of 1000 tokens over 7 days",
+        }),
+        limit({
+          id: "lim_req",
+          kind: "request_budget",
+          period: "week",
+          amount: "500",
+          currency: null,
+          used: "20",
+          description: "weekly request budget of 500 requests",
+        }),
+      ],
+    });
+    await renderApp(projectPath("limits"));
+    await waitFor(() => expect(cells().join("|")).toContain("Last 7 days"));
+    expect(cells().join("|")).toContain("Frees up hour by hour");
+    expect(cells().join("|")).toContain("Per week");
+    expect(cells().join("|")).toContain("Output token budget");
+    expect(cells().join("|")).toContain("Request budget");
   });
 });

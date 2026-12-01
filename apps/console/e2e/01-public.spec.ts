@@ -21,7 +21,7 @@ test("setup creates the first user and organization", async ({ page }) => {
   await expect(page.getByRole("button", { name: OWNER.org, description: "Switch or open settings", exact: true })).toBeVisible();
 
   const main = page.getByRole("main");
-  await expect(main.getByText("No projects you can see")).toBeVisible();
+  await expect(main.getByText("No projects yet")).toBeVisible();
   await main.getByRole("link", { name: "Create project" }).click();
   const create = page.getByRole("dialog", { name: "Create project" });
   await create.getByLabel("Name").fill(FIRST_PROJECT);

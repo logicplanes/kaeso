@@ -1007,6 +1007,7 @@ pub struct Caches {
     pub credentials: MemoryCache<crate::services::credentials::Resolved>,
     pub project_models: TieredCache<kaeso_store::pg::catalogue::ProjectModels>,
     pub project_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
+    pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
     pub portal: TieredCache<crate::portal::snapshot::PortalSnapshot>,
@@ -1045,10 +1046,18 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
-            // Renamed with limit scopes: during a rolling update, an older release would read a
-            // scoped entry as a limit on every request.
+            // Renamed with each change an older release would misread during a rolling update:
+            // limit scopes (read as every request), then windows and measures (a rolling or
+            // output-only limit read as a calendar one on all tokens, and an older entry read in
+            // UTC whatever the organization's time zone).
             project_limits: TieredCache::new(
-                "plim2",
+                "plim3",
+                valkey.clone(),
+                subscription.clone(),
+                mac.clone(),
+            ),
+            org_limits: TieredCache::new(
+                "olim2",
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),
@@ -1123,12 +1132,13 @@ impl Caches {
 
     // One look over every cache that loads its entries ahead of time; see `KEEP_WARM`.
     pub async fn keep_warm(&self) -> usize {
-        let (a, b, c, d, e, f, g, h, i, j, k, l) = tokio::join!(
+        let (a, b, c, d, e, f, g, h, i, j, k, l, m) = tokio::join!(
             self.api_keys.keep_warm(),
             self.org_keys.keep_warm(),
             self.credentials.keep_warm(),
             self.project_models.keep_warm(),
             self.project_limits.keep_warm(),
+            self.org_limits.keep_warm(),
             self.log_settings.keep_warm(),
             self.response_cache.keep_warm(),
             self.sessions.keep_warm(),
@@ -1137,7 +1147,7 @@ impl Caches {
             self.mcp_credentials.keep_warm(),
             self.guardrails.keep_warm(),
         );
-        a + b + c + d + e + f + g + h + i + j + k + l
+        a + b + c + d + e + f + g + h + i + j + k + l + m
     }
 
     pub fn spawn_keep_warm(&self, shutdown: tokio_util::sync::CancellationToken) {
@@ -1175,7 +1185,8 @@ impl Caches {
                 Some(("opk", key)) => self.org_keys.drop_local(key).await,
                 Some(("cred", group)) => self.credentials.drop_group(group),
                 Some(("pmod", key)) => self.project_models.drop_local(key).await,
-                Some(("plim2", key)) => self.project_limits.drop_local(key).await,
+                Some(("plim3", key)) => self.project_limits.drop_local(key).await,
+                Some(("olim2", key)) => self.org_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg", key)) => self.response_cache.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
@@ -1195,6 +1206,7 @@ impl Caches {
         self.credentials.clear_subscribed();
         self.project_models.clear_subscribed();
         self.project_limits.clear_subscribed();
+        self.org_limits.clear_subscribed();
         self.log_settings.clear_subscribed();
         self.response_cache.clear_subscribed();
         self.portal.clear_subscribed();
@@ -1211,6 +1223,7 @@ impl Caches {
         self.credentials.clear_local();
         self.project_models.clear_local();
         self.project_limits.clear_local();
+        self.org_limits.clear_local();
         self.log_settings.clear_local();
         self.response_cache.clear_local();
         self.portal.clear_local();
@@ -1347,7 +1360,7 @@ mod tests {
         assert!(caches.is_subscribed());
         caches.project_limits.get_or_load("p", load).await.ok();
         assert_eq!(loads.load(Ordering::SeqCst), 1);
-        caches.apply(Invalidation::Message("plim2:p".into())).await;
+        caches.apply(Invalidation::Message("plim3:p".into())).await;
         caches.project_limits.get_or_load("p", load).await.ok();
         assert_eq!(loads.load(Ordering::SeqCst), 2);
         caches.apply(Invalidation::Disconnected).await;

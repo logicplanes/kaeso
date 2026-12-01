@@ -1,6 +1,10 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { Skeleton } from "../skeleton/skeleton.js";
+import { Empty } from "../empty/empty.js";
+import { Button } from "../button/button.js";
+import { icons } from "../../icons/vocabulary.js";
+import { useUiText } from "../../i18n/context.js";
 import { Delta } from "../stat/delta.js";
 import type { Change } from "./dashboard.js";
 import { SwapValue, textOf } from "./swap-value.js";
@@ -25,11 +29,14 @@ export const RankList = forwardRef<
     loading?: boolean | undefined;
     rows?: number | undefined;
     empty?: ReactNode | undefined;
+    error?: ReactNode | undefined;
+    onRetry?: (() => void) | undefined;
     onOpen?: ((id: string) => void) | undefined;
     "aria-label": string;
     className?: string | undefined;
   }
->(function RankList({ items, loading, rows = 5, empty, onOpen, "aria-label": ariaLabel, className }, ref) {
+>(function RankList({ items, loading, rows = 5, empty, error, onRetry, onOpen, "aria-label": ariaLabel, className }, ref) {
+  const t = useUiText();
   const list = useRef<HTMLOListElement | null>(null);
   const tops = useRef(new Map<string, number>());
   const seen = useRef<Set<string> | null>(null);
@@ -70,7 +77,24 @@ export const RankList = forwardRef<
         ))}
       </ol>
     );
-  if (items.length === 0) return <p className="flex min-h-120 flex-1 items-center justify-center px-12 text-small text-fg-tertiary">{empty}</p>;
+  if (error && !loading && items.length === 0)
+    return (
+      <div className="px-12">
+        <Empty
+          size="sm"
+          tone="error"
+          title={typeof error === "string" ? error : t("rankList.loadFailed", "Couldn't load these rows")}
+          actions={
+            onRetry && (
+              <Button size="sm" leadingIcon={icons.retry} onClick={() => onRetry()}>
+                {t("rankList.tryAgain", "Try again")}
+              </Button>
+            )
+          }
+        />
+      </div>
+    );
+  if (items.length === 0) return <p className="px-12 py-8 text-small text-pretty text-fg-secondary">{empty}</p>;
   const max = Math.max(...items.map((i) => i.share ?? 0), 0);
   const changes = items.some((i) => i.change !== undefined);
   return (

@@ -7,9 +7,9 @@ import {
   Checkbox,
   CheckboxGroup,
   Code,
-  DiffView,
   Dialog,
   DialogScope,
+  DiffView,
   Empty,
   Input,
   KeyValue,
@@ -24,6 +24,7 @@ import {
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data, ifMatch } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -113,17 +114,17 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     onError: () => setConfirmingAuto(false),
   });
 
-  if (server.isPending) return <Skeleton lines={4} />;
+  if (server.isPending) return <Skeleton announce lines={4} />;
   if (server.isError)
-    return (
+    return isApiError(server.error) && server.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(server.error) && server.error.type === "not_found"
-            ? t("orgHome.mcp.notFound", "This server doesn't exist or was deleted.")
-            : t("orgHome.mcp.oneLoadFailed", "Couldn't load this server.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("orgHome.mcp.notFound", "This server doesn't exist or was deleted.")}
         actions={<Button onClick={onClose}>{t("orgHome.mcp.backToServers", "Back to servers")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={server} title={t("orgHome.mcp.oneLoadFailed", "Couldn't load this server.")} />
     );
   const s = server.data;
   const status = statusWord(s.status);
@@ -390,8 +391,8 @@ function ToolReviewSheet({
 
 function ReviewBody({ org, server, tool }: { org: string; server: McpServerView; tool: McpToolView }) {
   const change = useQuery(mcpToolChangeQuery(org, server.id, tool.id));
-  if (change.isPending) return <Skeleton lines={6} />;
-  if (change.isError) return <Empty title={t("orgHome.mcp.changeFailed", "This change couldn't load")} description={change.error.message} />;
+  if (change.isPending) return <Skeleton announce lines={6} />;
+  if (change.isError) return <LoadFailed size="md" query={change} title={t("orgHome.mcp.changeFailed", "This change couldn't load")} />;
   const before = (change.data.approved ?? {}) as Definition;
   const after = change.data.current as Definition;
   const parts: { id: string; title: string; before: string; after: string; json: boolean }[] = [

@@ -30,7 +30,7 @@ export function GrantEditor({
   const role = roles?.find((r) => r.id === value.role);
   const changes = value.rights_added.length + value.rights_removed.length;
   const [openAtFirst] = useState(defaultOpen || changes > 0);
-  if (!cat || !roles) return <Skeleton className="w-full" />;
+  if (!cat || !roles) return <Skeleton announce lines={4} />;
   const base = new Set(role?.rights ?? []);
   const granted = effectiveRights(base, value);
   const owner = scope === "org" && value.role === "owner";

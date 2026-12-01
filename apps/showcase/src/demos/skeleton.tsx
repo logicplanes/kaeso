@@ -7,12 +7,24 @@ export const meta = {
   group: "Components",
   entry: "skeleton",
   import: "Skeleton",
-  a11y: ["Skeletons are hidden from assistive technology; mark the region aria-busy while it loads."],
+  a11y: [
+    "Skeletons are hidden from assistive technology; mark the region aria-busy while it loads.",
+    "A skeleton that stands alone for a sheet or a section sets announce, so a polite status says it is loading.",
+  ],
 };
 export const examples = [
   { id: "row", title: "Rows", fn: "Rows" },
   { id: "metric", title: "Metric row", fn: "Metric" },
+  {
+    id: "fields",
+    title: "Details",
+    fn: "Fields",
+    description: "A sheet or a details panel still loading: label and value pairs in KeyValue's columns. It stands alone, so it announces itself.",
+  },
 ];
+export function Fields() {
+  return <Skeleton shape="fields" lines={4} announce className="w-280" />;
+}
 export function Rows() {
   return (
     <div className="flex w-480 flex-col gap-4">
@@ -50,6 +62,9 @@ export function States() {
       </StateSection>
       <StateSection title="Rows">
         <Rows />
+      </StateSection>
+      <StateSection title="Details">
+        <Skeleton shape="fields" announce className="w-400" />
       </StateSection>
     </>
   );

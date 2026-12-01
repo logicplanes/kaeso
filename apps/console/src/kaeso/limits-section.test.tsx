@@ -160,7 +160,7 @@ describe("LimitsSection", () => {
     await user.click(within(section).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Sonnet 4.5/ }));
     await user.keyboard("{Escape}");
-    expect(within(section).getByText("Counts requests to Sonnet 4.5.")).toBeInTheDocument();
+    expect(within(section).getByText("Up to 1,000 tokens in total for requests to Sonnet 4.5.")).toBeInTheDocument();
     const hard = within(section).getByRole("switch", { name: /Refuse requests when used up/ });
     expect(within(section).getByText("A hard budget: requests are refused once it is used up.")).toBeInTheDocument();
     await user.click(hard);
@@ -232,8 +232,9 @@ describe("LimitsSection", () => {
     );
 
     const amount = await startDraft(user, section);
-    await user.type(amount, "10");
     expect(within(section).getByText("Counts every request.")).toBeInTheDocument();
+    await user.type(amount, "10");
+    expect(within(section).getByText("Up to $10.00 a month for every request.")).toBeInTheDocument();
     await user.click(addButton(section));
     await waitFor(() => expect(requests("POST", LIMITS).map((r) => (r.body as { amount: string }).amount)).toEqual(["10"]));
   });

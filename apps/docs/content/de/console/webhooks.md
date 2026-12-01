@@ -76,8 +76,8 @@ Eine JSON-Zustellung ist ein `POST` mit `content-type: application/json` und ein
 
 | Typ | `data` |
 | --- | --- |
-| `budget.alert` | `limit_id`, `kind` (`token_budget` oder `spend_budget`), `period`, `amount`, `used`, `percent` (die überschrittene Schwelle), `applies_to` (`{"type": "project"}` oder `member` bzw. `key` mit seinem `name`), `resets_at` (`null` bei einer Gesamtsumme) |
-| `limit.reached` | `limit_id`, `kind`, `period`, `amount`, `applies_to`, `resets_at` |
+| `budget.alert` | `limit_id`, `kind` (`token_budget`, `spend_budget` oder `request_budget`), `period`, `rolling` (die Stunden oder Tage eines rollierenden Fensters, nur wenn es eines hat), `measure` (`input`, `output` oder `cached`, nur bei einem Token-Budget, das nur diese zählt), `amount`, `used`, `percent` (die überschrittene Schwelle), `applies_to` (`{"type": "org"}` für ein Limit der Organisation, `{"type": "project"}` oder `member` bzw. `key` mit seinem `name`), `resets_at` (`null` bei einer Gesamtsumme und einem rollierenden Fenster) |
+| `limit.reached` | `limit_id`, `kind`, `period`, `rolling` und `measure` wie oben, `amount`, `applies_to`, `resets_at` |
 | `key.expiring` | `key_id`, `key` (sein Name), `owner` (eine Benutzer-ID, `null` für den Schlüssel eines Dienstkontos), `expires_at`, `days` |
 | `project.content_logging_changed` | `on`, `by` (wer es änderte) |
 | `mcp_server.signed_out` | `server_id`, `server` (sein Name) |

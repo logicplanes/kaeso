@@ -83,6 +83,8 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
         aria-label={title}
         items={items}
         loading={failures.isPending}
+        error={failures.isError}
+        onRetry={failures.refetch}
         rows={ROWS}
         empty={t("project.overview.noErrors", "No failed requests.")}
         {...(logs
@@ -104,6 +106,8 @@ function FailedByCell({ o }: { o: Overview }) {
         aria-label={title}
         items={r.items}
         loading={r.loading}
+        error={r.failed}
+        onRetry={r.retry}
         rows={ROWS}
         empty={t("project.overview.noErrors", "No failed requests.")}
         {...(open ? { onOpen: open } : {})}
@@ -136,6 +140,8 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
         aria-label={title}
         items={items}
         loading={hours.isPending}
+        error={hours.isError}
+        onRetry={hours.refetch}
         rows={ROWS}
         empty={t("kaeso.overview.nothing", "Nothing in this period")}
         {...(logs

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { AppFrame, Button, Empty, PageHeader } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Empty, PageHeader, icons } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
@@ -30,7 +30,13 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       <>
         <PageHeader start={<AppFrame.MenuButton />} title={t("shell.notFound", "Not found")} />
         <AppFrame.Body>
-          <Empty size="lg" title={t("shell.routeError.gone", "This doesn't exist or was removed")} description={error.message} actions={home} />
+          <Empty
+            size="lg"
+            icon={icons.search}
+            title={t("shell.routeError.gone", "This doesn't exist or was removed")}
+            description={error.message}
+            actions={home}
+          />
         </AppFrame.Body>
       </>
     );
@@ -40,7 +46,13 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       <>
         <PageHeader start={<AppFrame.MenuButton />} title={t("shell.routeError.noAccess", "No access")} />
         <AppFrame.Body>
-          <Empty size="lg" title={t("shell.routeError.noAccessTitle", "You don't have access to this page")} description={error.message} actions={home} />
+          <Empty
+            size="lg"
+            icon={icons.security}
+            title={t("shell.routeError.noAccessTitle", "You don't have access to this page")}
+            description={error.message}
+            actions={home}
+          />
         </AppFrame.Body>
       </>
     );
@@ -51,10 +63,12 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       <AppFrame.Body>
         <Empty
           size="lg"
+          tone="error"
+          icon={icons.warning}
           title={t("shell.routeError.title", "This page couldn't load")}
-          description={t("shell.routeError.description", "Try again in a moment.")}
+          description={isApiError(error) ? error.message : t("shell.routeError.description", "Try again in a moment.")}
           actions={
-            <Button variant="primary" onClick={() => void retry()}>
+            <Button leadingIcon={icons.retry} onClick={() => void retry()}>
               {t("common.tryAgain", "Try again")}
             </Button>
           }

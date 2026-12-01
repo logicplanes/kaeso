@@ -1,6 +1,20 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Button, Dashboard, DashboardCell, Empty, ProviderBadge, RankList, Sparkline, Status, Text, icons, type RankItem } from "@logicplanes/kaeso-ui";
+import {
+  Avatar,
+  Button,
+  CellInset,
+  Dashboard,
+  DashboardCell,
+  Empty,
+  ProviderBadge,
+  RankList,
+  Sparkline,
+  Status,
+  Text,
+  icons,
+  type RankItem,
+} from "@logicplanes/kaeso-ui";
 import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
@@ -98,24 +112,32 @@ function ProjectsCell({ org }: { org: string }) {
         </Button>
       }
     >
-      {!projects.isPending && total === 0 ? (
-        <Empty
-          size="compact"
-          title={t("orgHome.noProjects", "No projects you can see")}
-          description={t("orgHome.noProjectsHint", "Projects you belong to are listed here.")}
-          actions={
-            rights.has("projects.create") && (
-              <Button variant="primary" leadingIcon={icons.add} href={`${orgPath(org)}/projects?create=true`}>
-                {t("orgHome.createProject", "Create project")}
-              </Button>
-            )
-          }
-        />
+      {!projects.isPending && !projects.isError && total === 0 ? (
+        <CellInset>
+          <Empty
+            size="sm"
+            title={rights.has("projects.view.all") ? t("orgHome.noProjectsYet", "No projects yet") : t("orgHome.noProjects", "No projects you can see")}
+            description={
+              rights.has("projects.view.all")
+                ? t("orgHome.noProjectsYetHint", "A project holds the keys, models and limits of one app or team.")
+                : t("orgHome.noProjectsHint", "Projects you belong to are listed here.")
+            }
+            actions={
+              rights.has("projects.create") && (
+                <Button size="sm" leadingIcon={icons.add} href={`${orgPath(org)}/projects?create=true`}>
+                  {t("orgHome.createProject", "Create project")}
+                </Button>
+              )
+            }
+          />
+        </CellInset>
       ) : (
         <RankList
           aria-label={t("common.projects", "Projects")}
           items={items}
           loading={projects.isPending || (canUsage && byProject.isPending)}
+          error={projects.isError}
+          onRetry={projects.refetch}
           rows={PROJECT_ROWS}
           onOpen={(id) => void navigate({ href: projectPath(org, id) })}
         />
@@ -144,6 +166,8 @@ function ProvidersCell({ org }: { org: string }) {
       <RankList
         aria-label={t("shell.page.providers", "Providers")}
         loading={keys.isPending}
+        error={keys.isError}
+        onRetry={keys.refetch}
         items={list.slice(0, 5).map((k) => ({
           id: k.id,
           label: (
@@ -192,6 +216,8 @@ function McpCell({ org }: { org: string }) {
       <RankList
         aria-label={t("shell.page.mcpServers", "MCP servers")}
         loading={servers.isPending}
+        error={servers.isError}
+        onRetry={servers.refetch}
         items={list.slice(0, 5).map((s) => {
           const word = statusWord(s.status);
           return {
@@ -235,6 +261,8 @@ function MembersCell({ org }: { org: string }) {
       <RankList
         aria-label={t("common.members", "Members")}
         loading={members.isPending}
+        error={members.isError}
+        onRetry={members.refetch}
         items={list.slice(0, 5).map((m) => ({
           id: m.user.id,
           label: (
