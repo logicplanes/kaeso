@@ -48,6 +48,7 @@ function onPhone(width = 327) {
 
 describe("AnalyticsPage", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -614,6 +615,7 @@ describe("AnalyticsPage", () => {
   });
 
   it("reads usage from the first day when the whole span is chosen", async () => {
+    vi.setSystemTime(new Date("2026-11-03T12:00:00Z"));
     signedIn();
     projectData();
     usage();
@@ -621,8 +623,7 @@ describe("AnalyticsPage", () => {
 
     await breakdown();
     await waitFor(() => expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-09-01"));
-    const month = `${new Date().toISOString().slice(0, 8)}01`;
-    expect(requests("GET", USAGE).every((r) => ["2026-09-01", month].includes(r.query.get("from") ?? ""))).toBe(true);
+    expect(requests("GET", USAGE).every((r) => ["2026-09-01", "2026-10-27"].includes(r.query.get("from") ?? ""))).toBe(true);
   });
 
   it("loads the daily usage again from a chart that couldn't load", async () => {
