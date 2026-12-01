@@ -1110,9 +1110,26 @@ fn no_such_model(model: &str) -> KppError {
     .with_param("model")
 }
 
-// Only aliases the key could reach are named, as `/v1/models` lists only those.
-fn spelled_like(model: &str, aliases: &[&str]) -> KppError {
-    let spans: Vec<String> = aliases.iter().map(|a| format!("`{a}`")).collect();
+// Only aliases with a model the key may use are named, as `/v1/models` lists only those.
+fn spelled_like(
+    model: &str,
+    aliases: &[String],
+    models: &ProjectModels,
+    caller: &Caller,
+) -> KppError {
+    let access = models.access(caller.key_id, caller.user_id, caller.service_account_id);
+    let mut usable: Vec<&str> = aliases
+        .iter()
+        .filter(|name| {
+            models
+                .catalogue
+                .alias(name)
+                .is_some_and(|a| a.route.models().iter().any(|m| access.allows(m.uuid())))
+        })
+        .map(String::as_str)
+        .collect();
+    usable.sort_unstable();
+    let spans: Vec<String> = usable.iter().map(|a| format!("`{a}`")).collect();
     let named = match spans.split_last() {
         None => return no_such_model(model),
         Some((last, [])) => last.clone(),
@@ -1503,24 +1520,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                     error(ErrorKind::InvalidRequest, 400, e.to_string()).with_param("model"),
                     Stage::AmbiguousModel(name.clone()),
                 ),
-                ResolveError::SpelledLikeSeveral { name, aliases } => {
-                    let access =
-                        models.access(caller.key_id, caller.user_id, caller.service_account_id);
-                    let usable: Vec<&str> = aliases
-                        .iter()
-                        .filter(|a| {
-                            models
-                                .catalogue
-                                .alias(a)
-                                .is_some_and(|a| a.route.models().iter().any(|m| access.allows(m.uuid())))
-                        })
-                        .map(String::as_str)
-                        .collect();
-                    Failure::new(
-                        spelled_like(name, &usable),
-                        Stage::UnknownModel(name.clone()),
-                    )
-                }
+                ResolveError::SpelledLikeSeveral { name, aliases } => Failure::new(
+                    spelled_like(name, aliases, &models, &caller),
+                    Stage::UnknownModel(name.clone()),
+                ),
             })?,
     };
     if let Resolved::Model(entry, _) = &target

@@ -230,12 +230,15 @@ async fn get_inner(
         )
     };
     let access = models.access(Some(key.id), key.user_id, key.service_account_id);
-    let entry = match models.catalogue.resolve(id).map_err(|_| not_found())? {
-        Resolved::Model(entry, _) => entry,
-        Resolved::Alias(alias) => alias_models(alias)
-            .filter_map(|m| models.catalogue.model(m))
-            .find(|e| access.allows(e.id) && !e.is_unavailable())
-            .ok_or_else(not_found)?,
+    let (name, entry) = match models.catalogue.resolve(id).map_err(|_| not_found())? {
+        Resolved::Model(entry, _) => (id, entry),
+        Resolved::Alias(alias) => (
+            alias.name.as_str(),
+            alias_models(alias)
+                .filter_map(|m| models.catalogue.model(m))
+                .find(|e| access.allows(e.id) && !e.is_unavailable())
+                .ok_or_else(not_found)?,
+        ),
     };
     if !access.allows(entry.id) {
         return Err(not_found());
@@ -245,5 +248,5 @@ async fn get_inner(
     if entry.is_unavailable() {
         return Err(super::pipeline::unserved(&eff));
     }
-    Ok(info(state, id, entry, &eff))
+    Ok(info(state, name, entry, &eff))
 }

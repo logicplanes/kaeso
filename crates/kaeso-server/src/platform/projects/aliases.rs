@@ -42,8 +42,8 @@ pub struct AliasView {
     pub shadows_model: bool,
     #[doc = "The project's other aliases whose names differ from this one only in\n\
         case, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\n\
-        for `opus-5.5`, reaches none of them; only their exact names do. Creating\n\
-        or renaming refuses such names, so this lists pairs saved before it did."]
+        for `opus-5.5`, reaches neither this alias nor them; exact names still do.\n\
+        Creating or renaming refuses such names, so this lists pairs saved before."]
     pub spelled_like: Vec<String>,
     #[doc = "Created."]
     #[serde(with = "time::serde::rfc3339")]

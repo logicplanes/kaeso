@@ -708,7 +708,11 @@ fn display_names_spell_out_as_alias_names() {
         ("   ", ""),
     ] {
         assert_eq!(spelling(name), spelled, "{name:?}");
-        assert_eq!(spelling(spelled), spelled, "{spelled:?} spells out as itself");
+        assert_eq!(
+            spelling(spelled),
+            spelled,
+            "{spelled:?} spells out as itself"
+        );
     }
 }
 
@@ -731,7 +735,13 @@ fn a_name_nothing_knows_reaches_the_alias_it_spells() {
     ] {
         assert_eq!(r(name), Ok((opus.id, None)), "{name:?}");
     }
-    for name in ["Fast_Chat", "fast chat", "Fast Chat", "fast-chat", "FAST-CHAT"] {
+    for name in [
+        "Fast_Chat",
+        "fast chat",
+        "Fast Chat",
+        "fast-chat",
+        "FAST-CHAT",
+    ] {
         assert_eq!(r(name), Ok((gpt.id, None)), "{name:?}");
     }
     for name in ["Opus 5", "opus.5.5", "GPT-4o", "OpenAI/GPT-4o", "opus-5.5x"] {
@@ -750,7 +760,13 @@ fn exact_names_come_before_spelled_out_ones() {
     let claude = entry("anthropic", "claude-sonnet-4-5");
     let twins = [entry("openai", "same"), entry("anthropic", "same")];
     let catalogue = Catalogue::new(
-        vec![gpt.clone(), mini.clone(), claude.clone(), twins[0].clone(), twins[1].clone()],
+        vec![
+            gpt.clone(),
+            mini.clone(),
+            claude.clone(),
+            twins[0].clone(),
+            twins[1].clone(),
+        ],
         vec![
             alias("GPT_4o", claude.id),
             alias("Gpt-4o-Mini", claude.id),
@@ -2601,7 +2617,16 @@ mod indexed {
     const PROVIDERS: &[&str] = &["openai", "anthropic", "deepseek", "a-b"];
     const MODELS: &[&str] = &["m1", "m2", "gpt-4o", "x/y", "m1/z", ""];
     const NAMES: &[&str] = &[
-        "fast", "m1", "gpt-4o", "openai/m1", "x/y", "Fast", "gpt_4o", "GPT 4o", " fast", "M1",
+        "fast",
+        "m1",
+        "gpt-4o",
+        "openai/m1",
+        "x/y",
+        "Fast",
+        "gpt_4o",
+        "GPT 4o",
+        " fast",
+        "M1",
     ];
 
     fn id(n: u8) -> Uuid {

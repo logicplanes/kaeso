@@ -136,7 +136,10 @@ impl Catalogue {
     }
 
     fn spelled(&self, name: &str) -> Result<Resolved<'_>, ResolveError> {
-        let alike = self.by_spelling.get(&spelling(name)).map_or(&[][..], Vec::as_slice);
+        let alike = self
+            .by_spelling
+            .get(&spelling(name))
+            .map_or(&[][..], Vec::as_slice);
         match alike {
             [] => Err(ResolveError::NotInCatalogue(name.to_owned())),
             [one] => self
