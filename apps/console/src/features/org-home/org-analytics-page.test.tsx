@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
-import { forecastFrom } from "~/kaeso/overview/metrics";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, signedIn, withRights } from "~/test/fixtures";
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
@@ -49,6 +48,7 @@ function onPhone(width = 327) {
 
 describe("organization analytics", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -536,14 +536,14 @@ describe("organization analytics", () => {
   });
 
   it("starts all time at the first day with usage and compares with nothing", async () => {
+    vi.setSystemTime(new Date("2026-11-03T12:00:00Z"));
     signedIn();
     on("GET", "orgs/:org/usage/span", { first_day: "2026-10-10", last_day: "2026-10-15" });
     usage({});
     await renderApp(`/orgs/${ORG}/analytics?period=all`);
     await breakdown();
     await waitFor(() => expect(usageQueries()).toContainEqual(expect.objectContaining({ from: "2026-10-10", group_by: "project" })));
-    const forecastStart = forecastFrom(new Date().toISOString().slice(0, 10));
-    expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === forecastStart)).toBe(true);
+    expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === "2026-10-27")).toBe(true);
   });
 
   it("changes the period from the picker", async () => {
