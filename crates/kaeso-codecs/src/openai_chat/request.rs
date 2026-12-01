@@ -33,9 +33,8 @@ pub(crate) const FORM_MESSAGE: &str = "message";
 pub(crate) const FORM_MODALITIES_EMPTY: &str = "modalities_empty";
 pub(crate) const FORM_ROLE: &str = "role";
 pub(crate) const FORM_CONTENT: &str = "content";
-/// `content: []`: on an assistant message no content, as `null` is; on any other message an
-/// empty text block, as `""` is. OpenAI's schema wants at least one part, but clients replay
-/// call-only turns with none (Cursor, and LangChain JS until langchain-ai/langchainjs#11419).
+// OpenAI wants at least one part, but apps replay a call-only turn as `content: []`:
+// https://github.com/langchain-ai/langchainjs/issues/11416
 pub(crate) const EMPTY_ARRAY: &str = "array-empty";
 pub(crate) const FUNCTION_ROLE: &str = "function";
 pub(crate) const FORM_REPLAYED: &str = "replayed";

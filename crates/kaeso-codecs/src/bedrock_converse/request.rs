@@ -388,10 +388,14 @@ impl Encoder<'_> {
 
     fn block(&mut self, b: &Block, param: &str, out: &mut Vec<Value>) -> Result<(), KppError> {
         let value = match b {
-            // Converse refuses empty text in a message or the system prompt ("The text field in
-            // the ContentBlock object at messages.1.content.0 is blank"), though not inside a tool
-            // result. Text that says nothing is left out; a message left empty is skipped below.
-            Block::Text(t) if t.text.is_empty() => return Ok(()),
+            // Converse refuses blank text outside tool results ("The text field in the ContentBlock
+            // object … is blank"): https://github.com/langchain-ai/langchain-aws/issues/403
+            Block::Text(t) if t.text.is_empty() => {
+                if out.last().is_some_and(|v| v.get("cachePoint").is_none()) {
+                    out.extend(cache_point(t.cache.as_ref()));
+                }
+                return Ok(());
+            }
             Block::Refusal(r) if r.text.is_empty() => return Ok(()),
             Block::Text(t) => json!({ "text": t.text }),
             Block::Refusal(r) => json!({ "text": r.text }),

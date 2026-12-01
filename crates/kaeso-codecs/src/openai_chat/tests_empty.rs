@@ -44,10 +44,6 @@ fn empty_text(v: &Value) -> bool {
     v.get("text").and_then(Value::as_str) == Some("")
 }
 
-/// Where the body holds what the target refuses: an empty text block or message (Anthropic: "text
-/// content blocks must be non-empty"), empty text in a Converse message or system prompt ("is
-/// blank"; a tool result may hold it), an empty Gemini text part ("required oneof field 'data'")
-/// or a content without parts ("contents.parts must not be empty").
 fn refused_empties(target: DialectId, body: &Value) -> Vec<String> {
     let mut found = Vec::new();
     match target {
@@ -265,4 +261,51 @@ fn gemini_keeps_the_empty_text_of_its_own_requests() {
     .unwrap();
     let (out, _) = sent(G, &req).unwrap();
     assert_eq!(out["contents"], body["contents"], "same format, as sent");
+}
+
+#[test]
+fn gemini_signs_a_call_whose_turn_no_empty_message_ends() {
+    let call = json!([{"id": "call_1", "type": "function",
+        "function": {"name": "read", "arguments": "{}"}}]);
+    let history = |after: Value| {
+        let mut messages = vec![
+            json!({"role": "user", "content": "Read the notes."}),
+            json!({"role": "assistant", "content": null, "tool_calls": call}),
+            json!({"role": "tool", "tool_call_id": "call_1", "content": "hi"}),
+        ];
+        messages.push(after);
+        json!({"model": "m", "messages": messages,
+            "tools": [{"type": "function", "function": {"name": "read", "parameters": {"type": "object"}}}]})
+    };
+    for after in [
+        json!({"role": "user", "content": []}),
+        json!({"role": "user", "content": ""}),
+        json!({"role": "developer", "content": []}),
+    ] {
+        let req = decoded(history(after.clone()).to_string().as_bytes());
+        let (body, _) = sent(G, &req).unwrap();
+        assert_eq!(
+            body["contents"][1]["parts"][0]["thoughtSignature"],
+            json!("skip_thought_signature_validator"),
+            "{after}: the call is still in the turn Gemini answers: {body}"
+        );
+        assert_eq!(refused_empties(G, &body), Vec::<String>::new(), "{body}");
+    }
+}
+
+#[test]
+fn bedrock_keeps_the_cache_point_of_empty_text() {
+    let body = json!({"model": "m", "messages": [
+        {"role": "system", "content": [
+            {"type": "text", "text": "Answer in one word."},
+            {"type": "text", "text": "", "prompt_cache_breakpoint": {"mode": "explicit"}},
+        ]},
+        {"role": "user", "content": "Hi."},
+    ]});
+    let req = decoded(body.to_string().as_bytes());
+    let (out, _) = sent(B, &req).unwrap();
+    assert_eq!(
+        out["system"],
+        json!([{"text": "Answer in one word."}, {"cachePoint": {"type": "default"}}])
+    );
 }

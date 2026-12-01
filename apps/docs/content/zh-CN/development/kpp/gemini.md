@@ -163,7 +163,7 @@ Gemini 对其思考签名，并把签名放在一个 part 上：函数调用、�
 - **解码。** `thoughtSignature` 变为 `Opaque { kind: GeminiThoughtSignature }`。在带 `thought: true` 的 part 上，它留在该 part 的推理块中；在其他任何已知 part 上，它成为一个独立的推理块，来源为 `gemini`，没有文本、只有签名，紧挨在该 part 的块之前。
 - **编码。** 这样只有签名的块会把签名放到 Kaeso 写出的下一个 part 上；后面没有 part 时，放到一个空文本 part 上。签名只发往 Gemini；其他方言的推理会被丢弃（[推理](reasoning.md)）。
 - **跨应用。** Anthropic 和 Responses 应用在[推理数据块](reasoning.md#推理数据块)中收到该块。Chat Completions 应用收不到任何内容，网关通过 `continuity::reasoning_for_tool_calls` 和 `ReasoningCollector` 按工具调用保存签名，与保存 Anthropic 签名的方式相同（[由网关保存的推理](reasoning.md#由网关保存的推理)）。
-- **占位签名。** 外来的函数调用如果是当前轮次（即最后一个不只含函数响应的用户 content 之后）中某个模型 content 的第一个调用，且前面没有签名，就会得到文档中的 `"skip_thought_signature_validator"`。`EgressCtx::adapted` 以 `thought signature of tool call <id>` 记录它。Gemini 自己的调用按收到的原样发送。
+- **占位签名。** 外来的函数调用如果是当前轮次（即最后一个不只含函数响应和空文本的用户 content 之后）中某个模型 content 的第一个调用，且前面没有签名，就会得到文档中的 `"skip_thought_signature_validator"`。`EgressCtx::adapted` 以 `thought signature of tool call <id>` 记录它。Gemini 自己的调用按收到的原样发送。
 
 ## 回复
 

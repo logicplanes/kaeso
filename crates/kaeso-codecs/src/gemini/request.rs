@@ -7,7 +7,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use super::D;
-use super::parts::{Calls, DUMMY_SIGNATURE, PartDecoder, PartEncoder};
+use super::parts::{Calls, DUMMY_SIGNATURE, PartDecoder, PartEncoder, says_nothing};
 use super::path::GeminiAction;
 use super::wire::{
     ContentW, CountTokensW, FunctionCallingConfigW, FunctionDeclarationW, GenerationConfigW, PartW,
@@ -782,7 +782,6 @@ fn encode_generate(
             .collect::<Result<Vec<_>, _>>()
             .map_err(ser)?;
     }
-    // A system prompt of only empty text from another format is no system prompt.
     if !system.is_empty() || present(SYSTEM) {
         let parts = system;
         let content = ContentW {
@@ -819,8 +818,10 @@ fn ser(e: serde_json::Error) -> KppError {
 
 fn only_results(m: &Message) -> bool {
     m.role == Role::User
-        && !m.blocks.is_empty()
-        && m.blocks.iter().all(|b| matches!(b, Block::ToolResult(_)))
+        && m.blocks.iter().any(|b| matches!(b, Block::ToolResult(_)))
+        && m.blocks
+            .iter()
+            .all(|b| matches!(b, Block::ToolResult(_)) || says_nothing(b))
 }
 
 // The current turn starts after the last user content that holds more than function
@@ -829,7 +830,9 @@ fn only_results(m: &Message) -> bool {
 fn current_turn_start(r: &GenerateRequest) -> usize {
     r.messages
         .iter()
-        .rposition(|m| m.role == Role::User && !only_results(m))
+        .rposition(|m| {
+            m.role == Role::User && !only_results(m) && !m.blocks.iter().all(says_nothing)
+        })
         .map_or(0, |i| i + 1)
 }
 
@@ -902,9 +905,8 @@ fn encode_contents(
             .map(|v| serde_json::value::to_raw_value(&v))
             .collect::<Result<Vec<_>, _>>()
             .map_err(ser)?;
-        // Gemini refuses a content without parts ("contents.parts must not be empty"), so a
-        // message of another format left with none (only empty text, or reasoning Gemini can't
-        // take) is skipped. Two turns of one role in a row are fine, as after function responses.
+        // Gemini refuses a content without parts ("contents.parts must not be empty"):
+        // https://github.com/google-gemini/deprecated-generative-ai-js/issues/124
         if parts.is_empty() && !own {
             continue;
         }
