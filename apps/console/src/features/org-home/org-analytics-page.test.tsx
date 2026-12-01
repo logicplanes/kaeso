@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
+import { forecastFrom } from "~/kaeso/overview/metrics";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, signedIn, withRights } from "~/test/fixtures";
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
@@ -541,8 +542,8 @@ describe("organization analytics", () => {
     await renderApp(`/orgs/${ORG}/analytics?period=all`);
     await breakdown();
     await waitFor(() => expect(usageQueries()).toContainEqual(expect.objectContaining({ from: "2026-10-10", group_by: "project" })));
-    const month = `${new Date().toISOString().slice(0, 8)}01`;
-    expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === month)).toBe(true);
+    const forecastStart = forecastFrom(new Date().toISOString().slice(0, 10));
+    expect(usageQueries().every((q) => q.from === "2026-10-10" || q.from === forecastStart)).toBe(true);
   });
 
   it("changes the period from the picker", async () => {
