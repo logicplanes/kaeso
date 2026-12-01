@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
 import { exchangeRates, myMembership, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, catalogueModel, externalSource, listed, projectData, projectMember, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
@@ -614,6 +614,9 @@ describe("AnalyticsPage", () => {
   });
 
   it("reads usage from the first day when the whole span is chosen", async () => {
+    // Early in a month, the month's forecast reads the week before it.
+    vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
     signedIn();
     projectData();
     usage();
@@ -621,8 +624,8 @@ describe("AnalyticsPage", () => {
 
     await breakdown();
     await waitFor(() => expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-09-01"));
-    const month = `${new Date().toISOString().slice(0, 8)}01`;
-    expect(requests("GET", USAGE).every((r) => ["2026-09-01", month].includes(r.query.get("from") ?? ""))).toBe(true);
+    expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-11-25");
+    expect(requests("GET", USAGE).every((r) => ["2026-09-01", "2026-11-25"].includes(r.query.get("from") ?? ""))).toBe(true);
   });
 
   it("loads the daily usage again from a chart that couldn't load", async () => {
