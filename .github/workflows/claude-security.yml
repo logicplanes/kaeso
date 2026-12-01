@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # claude-security 0.13.0, the commit the plugin's page names; 0.13.1 left the action unchanged.
+      # claude-security 0.13.0
       # Fixes come in the one review: a second job would get the report as a public artifact.
       - id: claude-security
         uses: anthropics/claude-plugins-official/plugins/claude-security@d0d514288960e7a78e1a76e4a3ec694416458726
