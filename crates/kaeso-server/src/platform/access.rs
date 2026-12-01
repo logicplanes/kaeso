@@ -605,8 +605,8 @@ async fn check(
     Ok(ctx)
 }
 
-/// The caller's rights in one of the organization's projects, resolved as a request to that
-/// project would be; none when the caller can't see it.
+/// For organization-wide views that must honour each project's own access (roles, agent grants,
+/// keys), so they can never show more than opening the project would; none when it's hidden.
 pub(crate) async fn rights_in(
     state: &AppState,
     ctx: &Ctx,

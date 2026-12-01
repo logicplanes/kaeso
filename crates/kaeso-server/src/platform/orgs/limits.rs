@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use kaeso_core::decimal_input::LimitAmount;
 use kaeso_core::id::{LimitId, OrgId, ProjectId};
 use kaeso_core::limits::{self, Kind, Limit, NamedModel, Period, Scope, Subject};
-use kaeso_core::rights::ProjectRight;
+use kaeso_core::rights::{ProjectRight, effective_project_rights};
 use kaeso_store::pg::limits as store;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -635,15 +635,32 @@ pub struct OrgLimitModel {
     pub deprecated: bool,
 }
 
-// The projects whose catalogue the caller may read: every one with `models.view` in every project,
-// otherwise each as a request to that project would resolve the caller's rights there.
+// The limit's model list mustn't show a model from a catalogue the caller couldn't open, so each
+// project's own access decides, as it would for a request to that project.
 async fn catalogues_readable(
     state: &AppState,
     ctx: &Ctx,
     projects: Vec<Uuid>,
 ) -> ApiResult<Vec<Uuid>> {
-    if ctx.org()?.every_project.contains(ProjectRight::ModelsView) {
+    let scope = ctx.org()?;
+    if scope.every_project.contains(ProjectRight::ModelsView) {
         return Ok(projects);
+    }
+    // A member reads only where a membership adds the right; one query instead of one per project.
+    if ctx.agent().is_none()
+        && let (Some(me), Some(grant)) = (ctx.acting_user(), scope.grant.as_ref())
+    {
+        let mut readable = Vec::new();
+        for p in
+            kaeso_store::pg::members::projects_in_org(&state.pg, me.uuid(), scope.org.id).await?
+        {
+            let held = crate::platform::grants::project_from_store(&p.grant())?;
+            if effective_project_rights(Some(grant), Some(&held)).contains(ProjectRight::ModelsView)
+            {
+                readable.push(p.project_id);
+            }
+        }
+        return Ok(readable);
     }
     let mut readable = Vec::new();
     for project in projects {
