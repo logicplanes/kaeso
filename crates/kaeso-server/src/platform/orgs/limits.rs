@@ -637,14 +637,10 @@ pub struct OrgLimitModel {
 
 // The limit's model list mustn't show a model from a catalogue the caller couldn't open, so each
 // project's own access decides, as it would for a request to that project.
-async fn catalogues_readable(
-    state: &AppState,
-    ctx: &Ctx,
-    projects: Vec<Uuid>,
-) -> ApiResult<Vec<Uuid>> {
+async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<Vec<Uuid>> {
     let scope = ctx.org()?;
     if scope.every_project.contains(ProjectRight::ModelsView) {
-        return Ok(projects);
+        return Ok(kaeso_store::pg::projects::ids_of_org(&state.pg, scope.org.id).await?);
     }
     // A member reads only where a membership adds the right; one query instead of one per project.
     if ctx.agent().is_none()
@@ -663,7 +659,7 @@ async fn catalogues_readable(
         return Ok(readable);
     }
     let mut readable = Vec::new();
-    for project in projects {
+    for project in kaeso_store::pg::projects::ids_of_org(&state.pg, scope.org.id).await? {
         let rights =
             crate::platform::access::rights_in(state, ctx, ProjectId::from_uuid(project)).await?;
         if rights.is_some_and(|r| r.contains(ProjectRight::ModelsView)) {
@@ -687,11 +683,9 @@ pub async fn models(
     ctx: Ctx,
     Path(_org): Path<String>,
 ) -> ApiResult<Json<List<OrgLimitModel>>> {
-    let org = ctx.org()?.org.id;
     let snapshot = state.kpmr.current();
     let mut found: BTreeMap<(String, String), OrgLimitModel> = BTreeMap::new();
-    let projects = kaeso_store::pg::projects::ids_of_org(&state.pg, org).await?;
-    for project in catalogues_readable(&state, &ctx, projects).await? {
+    for project in catalogues_readable(&state, &ctx).await? {
         let listed = crate::services::catalogue::project_models(&state, project).await?;
         for entry in listed.catalogue.entries() {
             let Some(eff) = crate::services::catalogue::effective(&state, entry, &listed.providers)
