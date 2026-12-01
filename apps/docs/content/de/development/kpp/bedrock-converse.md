@@ -25,7 +25,7 @@ Schlagen Sie hier nach, wie eine Generierungsanfrage die Converse-API von Amazon
 | --- | --- |
 | Textblöcke in `system` | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`; aufeinanderfolgende Nachrichten einer Rolle werden zusammengefasst, da Converse abwechselnde Rollen verlangt |
-| Text, Ablehnung | `{text}` |
+| Text, Ablehnung | `{text}`. Leerer Text entfällt, und mit ihm eine Nachricht, die dadurch ohne Inhalt bleibt, weil Converse ihn in einer Nachricht oder im System-Prompt ablehnt ("The text field in the ContentBlock object at messages.1.content.0 is blank"); in einem Tool-Ergebnis, wo Converse ihn annimmt, bleibt er. |
 | Bild, als Bytes oder `data:`-URL | `{image: {format, source: {bytes}}}`, Format `png`, `jpeg`, `gif` oder `webp` |
 | Dokument | `{document: {format, name, source}}`: Bytes oder `text` für ein Textdokument; `name` aus dem Titel oder `Document N` |
 | Tool-Aufruf | `{toolUse: {toolUseId, name, input}}` |
