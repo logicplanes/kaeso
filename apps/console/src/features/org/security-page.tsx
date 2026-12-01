@@ -15,10 +15,10 @@ import {
   SettingsGroup,
   SettingsRow,
   Section,
-  Skeleton,
   StepDialog,
   Switch,
 } from "@logicplanes/kaeso-ui";
+import { SettingsLoading } from "~/shell/settings-page";
 import { api, data } from "~/api/client";
 import type { SecurityView, SsoView } from "~/api/generated/types";
 import { membersWithout2faQuery, orgViewKey, securityQuery } from "~/api/queries/orgs";
@@ -55,9 +55,9 @@ export function OrgSecurityPage({ org }: { org: string }) {
       description={t("org.security.description", "How members and their agents get in, how long keys live and who links reach.")}
     >
       {security.isError ? (
-        <LoadFailed title={t("org.security.loadFailed", "The security settings couldn't load")} />
+        <LoadFailed query={security} title={t("org.security.loadFailed", "The security settings couldn't load")} />
       ) : !s ? (
-        <Skeleton className="h-full w-full" />
+        <SettingsLoading rows={4} />
       ) : (
         <>
           <SingleSignOn org={org} security={s} />

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Empty, NumberInput, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { Button, Empty, NumberInput, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { instanceSettingsQuery } from "~/api/queries/instance";
@@ -23,12 +23,12 @@ export function InstanceLoggingPage() {
     >
       {!requestLogs ? (
         <Empty
-          size="lg"
+          icon={icons.hide}
           title={t("instance.logsOff", "Request logs are off on this install")}
           description={t("instance.logsOffHint", "Set KAESO_CLICKHOUSE_URL and restart the gateway to keep request logs.")}
         />
       ) : settings.isError ? (
-        <LoadFailed title={t("instance.settingsFailed", "The instance settings couldn't load")} />
+        <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
       ) : !s ? (
         <SettingsLoading rows={4} />
       ) : (

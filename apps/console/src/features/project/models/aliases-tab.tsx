@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoadFailed } from "~/features/org/load-failed";
-import { Badge, Button, Code, DialogScope, Empty, List, Menu, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import { useNeedsRight } from "~/auth/needs-right";
+import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { AliasView } from "~/api/generated/types";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
@@ -17,6 +19,7 @@ const MODEL_FIELD = "model";
 const shadowText = (name: string) => t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name });
 
 export function AliasesTab({ org, project, canManage }: { org: string; project: string; canManage: boolean }) {
+  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const aliases = useQuery(aliasesQuery(org, project));
   const catalogue = useQuery(catalogueQuery(org, project));
@@ -31,21 +34,30 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
       {aliases.isPending ? (
         <List aria-label={t("models.aliases", "Aliases")} items={[]} loading />
       ) : aliases.isError ? (
-        <LoadFailed title={t("models.alias.loadFailed", "The aliases couldn't load")} />
+        <LoadFailed query={aliases} title={t("models.alias.loadFailed", "The aliases couldn't load")} />
       ) : list.length === 0 ? (
         <Empty
-          size="lg"
+          icon={icons.alias}
           title={t("models.alias.empty", "No aliases yet")}
           description={tRich("models.alias.emptyHint", "A name like {name} that apps send as {field}; it falls back when a model fails.", {
             name: <Code>{t("models.alias.nameExample", "fast")}</Code>,
             field: <Code>{MODEL_FIELD}</Code>,
           })}
           actions={
-            canManage ? (
-              <Button variant="primary" onClick={create}>
+            <>
+              <Button
+                variant="primary"
+                leadingIcon={icons.add}
+                disabled={!canManage}
+                {...(canManage ? {} : { disabledReason: needs("models.manage") })}
+                onClick={create}
+              >
                 {t("models.createAlias", "Create alias")}
               </Button>
-            ) : undefined
+              <Link variant="action" href={docsPage("/concepts/alias-routes")} external>
+                {t("models.alias.readAbout", "Read about aliases")}
+              </Link>
+            </>
           }
         />
       ) : (

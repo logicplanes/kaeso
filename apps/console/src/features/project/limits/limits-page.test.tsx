@@ -228,8 +228,9 @@ describe("LimitsPage", () => {
 
     await screen.findByText("No limits yet");
     const buttons = screen.getAllByRole("button", { name: "Add limit" });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[1] as HTMLElement);
+    expect(buttons).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    await user.click(buttons[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Add limit/ })).toBeInTheDocument();
   });
 
@@ -892,6 +893,24 @@ describe("LimitsPage", () => {
     await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(2));
     expect(screen.getAllByRole("gridcell")[1], "Claude Sonnet 4.5 is Anthropic's").toHaveTextContent(/^Token budget/);
     expect(requests("GET", "orgs/:org/projects/:project/models")).toHaveLength(0);
+  });
+
+  it("says the limits couldn't load when the ones counting a provider fail, and loads them again", async () => {
+    signedIn();
+    stubProject({ limits: scoped(), models: models() });
+    on("GET", "orgs/:org/projects/:project/limits", ({ query }: { query: URLSearchParams }) =>
+      query.get("provider") ? apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly.") : page(scoped()),
+    );
+    const { user } = await renderApp(projectPath("limits?provider=anthropic"));
+
+    const failed = await screen.findByRole("heading", { name: "The limits couldn't load" });
+    const alert = failed.closest("[role=alert]") as HTMLElement;
+    expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
+    stubProject({ limits: scoped(), models: models() });
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(3));
+    expect(screen.getAllByRole("gridcell")[2], "only the limits that count Anthropic").toHaveTextContent(/^Token budget/);
+    expect(screen.queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
   });
 
   it("says when no limit counts the provider in the address, and offers every provider again", async () => {

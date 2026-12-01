@@ -117,7 +117,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
         {members.isPending ? (
           <List aria-label={common.members()} items={[]} loading />
         ) : members.isError ? (
-          <LoadFailed title={t("project.members.listFailed", "The members couldn't load")} size="md" />
+          <LoadFailed query={members} title={t("project.members.listFailed", "The members couldn't load")} size="md" />
         ) : list.length === 0 ? (
           <Empty
             size="lg"

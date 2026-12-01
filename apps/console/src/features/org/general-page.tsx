@@ -12,10 +12,10 @@ import {
   SettingsGroup,
   SettingsRow,
   Section,
-  Skeleton,
   StepDialog,
   Text,
 } from "@logicplanes/kaeso-ui";
+import { SettingsLoading } from "~/shell/settings-page";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { MemberView } from "~/api/generated/types";
@@ -46,9 +46,9 @@ export function OrgGeneralPage({ org }: { org: string }) {
       right="org.view"
     >
       {view.isError ? (
-        <LoadFailed title={t("org.general.loadFailed", "The organization couldn't load")} />
+        <LoadFailed query={view} title={t("org.general.loadFailed", "The organization couldn't load")} />
       ) : !o ? (
-        <Skeleton className="h-full w-full" />
+        <SettingsLoading rows={4} />
       ) : (
         <>
           <Section spacing="settings" title={common.organization()}>

@@ -75,7 +75,7 @@ export function InstanceOrgPage({ org }: { org: string }) {
       <Usage org={org} />
       {!o ? (
         <Section spacing="settings" title={t("common.organization", "Organization")}>
-          <Skeleton lines={4} />
+          <Skeleton announce lines={4} />
         </Section>
       ) : (
         <>

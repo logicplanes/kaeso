@@ -42,11 +42,12 @@ describe("DataTable", () => {
     render(<DataTable aria-label="Costs" data={[]} columns={columns} />);
     expect(screen.getByRole("table", { name: "Costs" }).parentElement?.textContent ?? document.body.textContent).toMatch(/No|nothing/i);
   });
-  it("says it couldn't load the rows and offers Try again, without drawing the error", async () => {
+  it("says it couldn't load the rows, titled with what failed, and offers Try again", async () => {
     let retried = 0;
-    render(<DataTable aria-label="Costs" data={[]} columns={columns} error="The gateway answered 503." onRetry={() => retried++} />);
+    const { rerender } = render(<DataTable aria-label="Costs" data={[]} columns={columns} error onRetry={() => retried++} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load these rows");
-    expect(screen.queryByText("The gateway answered 503.")).toBeNull();
+    rerender(<DataTable aria-label="Costs" data={[]} columns={columns} error="The costs couldn't load" onRetry={() => retried++} />);
+    expect(screen.getByRole("heading", { name: "The costs couldn't load" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retried).toBe(1);
   });
@@ -240,7 +241,7 @@ describe("DataTable on the gutter", () => {
     expect(container.firstElementChild).toHaveClass("px-24");
     expect(screen.getByRole("heading", { name: "No requests in this range" }).parentElement?.parentElement).not.toHaveClass("px-24");
     rerender(<DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} error="Requests couldn't load" />);
-    expect(screen.getByRole("heading", { name: "Couldn't load these rows" }).parentElement?.parentElement).not.toHaveClass("px-24");
+    expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-24");
   });
   it("fits columns to the width inside the gutter without reserving it twice", () => {
     const c = (id: string, size: number, priority: number) => ({ id, size, priority, grow: false, minWidth: undefined });

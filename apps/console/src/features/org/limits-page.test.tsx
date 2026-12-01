@@ -262,12 +262,18 @@ describe("the organization's limits", () => {
     expect(requests("DELETE", ONE)).toHaveLength(2);
   });
 
-  it("says so when the limits can't load", async () => {
+  it("says why the limits can't load and loads them again", async () => {
     signedIn();
     on("GET", LIST, apiError(500, "internal", "Something went wrong."));
     on("GET", MODELS, paged(offered));
-    await renderApp(PATH);
-    expect(await screen.findByText("The organization's limits couldn't load")).toBeInTheDocument();
+    const { user } = await renderApp(PATH);
+    const failed = await screen.findByRole("heading", { name: "The organization's limits couldn't load" });
+    const alert = failed.closest("[role=alert]") as HTMLElement;
+    expect(alert).toHaveTextContent("Something went wrong.");
+    stub([orgLimit()]);
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("grid", { name: "Limits" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "The organization's limits couldn't load" })).not.toBeInTheDocument();
   });
 
   it("shows the API's message when a change is refused", async () => {

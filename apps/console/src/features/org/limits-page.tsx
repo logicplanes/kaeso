@@ -175,9 +175,10 @@ export function OrgLimitsPage({ org }: { org: string }) {
         loading={limits.isPending}
         empty={
           limits.isError ? (
-            <LoadFailed title={t("org.limits.loadFailed", "The organization's limits couldn't load")} size="md" />
+            <LoadFailed query={limits} title={t("org.limits.loadFailed", "The organization's limits couldn't load")} size="md" />
           ) : (
             <Empty
+              icon={icons.limit}
               size="md"
               title={t("org.limits.none", "No organization limits yet")}
               description={t("org.limits.noneHint", "Add one to cap what every project spends together, such as $200 a month on Anthropic.")}

@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
-  BarChart,
   Banner,
+  BarChart,
   Button,
   CodeBlock,
   DialogScope,
@@ -23,7 +23,9 @@ import {
   StepDialog,
   Switch,
   Text,
+  icons,
 } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -89,17 +91,17 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
     },
   });
 
-  if (source.isPending) return <Skeleton className="w-full" />;
+  if (source.isPending) return <Skeleton announce shape="fields" />;
   if (source.isError) {
-    return (
+    return isApiError(source.error) && source.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(source.error) && source.error.type === "not_found"
-            ? t("project.sources.notFound", "This source doesn't exist or was removed.")
-            : t("project.sources.loadFailed", "Couldn't load this source.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("project.sources.notFound", "This source doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.sources.back", "Back to sources")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={source} title={t("project.sources.loadFailed", "Couldn't load this source.")} />
     );
   }
   const s = source.data;

@@ -127,7 +127,12 @@ function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow
 }
 
 /** The rows of one grouping, largest first by the metric, each with its share and its change against the period before. */
-export function rank(o: Overview, dim: Ranked, metric: MetricId, limit: number): { items: RankItem[]; loading: boolean; count: number } {
+export function rank(
+  o: Overview,
+  dim: Ranked,
+  metric: MetricId,
+  limit: number,
+): { items: RankItem[]; loading: boolean; count: number; failed: boolean; retry: (() => unknown) | undefined } {
   const q = o.grouped[dim];
   const before = o.groupedBefore[dim];
   const m = METRICS[metric];
@@ -141,6 +146,8 @@ export function rank(o: Overview, dim: Ranked, metric: MetricId, limit: number):
   };
   return {
     loading: !q || q.isPending || o.namesLoading,
+    failed: !!q?.isError,
+    retry: q?.refetch,
     count: rows.length,
     items: rows.slice(0, limit).map((r) => ({
       id: r.key,

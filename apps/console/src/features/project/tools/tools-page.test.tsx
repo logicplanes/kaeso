@@ -154,6 +154,19 @@ describe("Project › Tools", () => {
     expect(await screen.findByText("No tools match")).toBeInTheDocument();
   });
 
+  it("says the tools couldn't load when the project's servers didn't, and loads both again", async () => {
+    signedIn();
+    tools({ list: [] });
+    on("GET", PROJECT_SERVERS, apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly."));
+    const { user } = await renderApp(projectPath("tools"));
+    const failed = await screen.findByRole("heading", { name: "The tools couldn't load" });
+    const alert = failed.closest("[role=alert]") as HTMLElement;
+    expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
+    on("GET", PROJECT_SERVERS, page([projectServer()]));
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "No tools yet" })).toBeInTheDocument();
+  });
+
   it("explains a project without tools, with no filters to narrow nothing down", async () => {
     signedIn();
     tools({ list: [], servers: [] });

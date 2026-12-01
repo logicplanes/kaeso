@@ -129,8 +129,8 @@ describe("ServiceAccountsPage", () => {
     expect(await screen.findByText("No service accounts yet")).toBeInTheDocument();
     expect(screen.getByText("Give a deployment or a pipeline keys that outlast the people who made them.")).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "Create service account" });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[1] as HTMLElement);
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Create service account/ })).toBeInTheDocument();
   });
 

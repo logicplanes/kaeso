@@ -105,10 +105,11 @@ export function InstanceInvitesPanel() {
         loading={invites.isPending}
         empty={
           invites.isError ? (
-            <LoadFailed title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />
+            <LoadFailed query={invites} title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />
           ) : all ? (
             <Empty
               size="md"
+              icon={icons.mail}
               title={t("org.invites.noneYet", "No invitations yet")}
               description={t("instance.invites.noneYetHint", "Invite people to the install with Invite user; each link works for 21 days.")}
             />

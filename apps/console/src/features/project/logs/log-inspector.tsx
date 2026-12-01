@@ -4,31 +4,32 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   AlertDialog,
   Badge,
+  Banner,
   Button,
   CodeBlock,
-  Banner,
-  Link,
   Collapsible,
-  Empty,
   CopyButton,
+  Empty,
   JsonView,
   KeyValue,
-  Tag,
+  Link,
   ProviderBadge,
   RequestTimeline,
   Section,
   Sheet,
   Skeleton,
-  StatGroup,
   Stat,
+  StatGroup,
   StatusCode,
   Switch,
   Tabs,
+  Tag,
   Text,
   Tooltip,
   UsageBreakdown,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
 import type { LogEntryView } from "~/api/generated/types";
@@ -219,17 +220,17 @@ function Body({
   const [tab, setTab] = useState("overview");
   const loaded = useConversation();
   const conversation = loaded?.default;
-  if (entry.isPending) return <Skeleton className="h-full w-full" />;
+  if (entry.isPending) return <Skeleton announce shape="fields" lines={6} />;
   if (entry.isError) {
-    return (
+    return isApiError(entry.error) && entry.error.type === "not_found" ? (
       <Empty
-        title={
-          isApiError(entry.error) && entry.error.type === "not_found"
-            ? t("logs.inspector.notFound", "This request doesn't exist or was removed.")
-            : t("logs.inspector.loadFailed", "Couldn't load this request.")
-        }
+        size="md"
+        icon={icons.search}
+        title={t("logs.inspector.notFound", "This request doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("logs.inspector.back", "Back to requests")}</Button>}
       />
+    ) : (
+      <LoadFailed size="md" query={entry} title={t("logs.inspector.loadFailed", "Couldn't load this request.")} />
     );
   }
   const e = entry.data;
@@ -260,7 +261,7 @@ function Body({
 
 function NoRight({ org, project }: { org: string; project: string }) {
   const needs = useNeedsRight(org, project);
-  return <Empty title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />;
+  return <Empty size="sm" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />;
 }
 
 function useModelName(org: string, project: string) {
@@ -957,6 +958,7 @@ function ReplyTab({ e, Conversation, Answers }: { e: LogEntryView; Conversation:
     return (
       <div className="mt-24">
         <Empty
+          size="sm"
           title={t("logs.inspector.noVectors", "Vectors aren't kept")}
           description={t("logs.inspector.noVectorsHint", "Embedding replies are numbers only; the log keeps their usage, not the vectors.")}
         />
@@ -967,6 +969,7 @@ function ReplyTab({ e, Conversation, Answers }: { e: LogEntryView; Conversation:
     return (
       <div className="mt-24">
         <Empty
+          size="sm"
           title={t("logs.inspector.noReply", "No reply")}
           description={
             e.error_kind

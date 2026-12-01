@@ -62,6 +62,7 @@
   "kaeso.createKey.whatCalls": "可以调用什么？",
   "kaeso.createKey.whatFor": "用途是什么？",
   "kaeso.createKey.whenExpires": "何时过期？",
+  "kaeso.limits.loadFailed": "无法加载限额",
   "kaeso.rotateKey.whenOldStops": "旧密钥何时停止工作？",
   "kaeso.rotateKey.whenOldStopsHint": "在此之前两个密钥都可使用，方便您把应用切换到新密钥。",
   "kaeso.rotateKey.gracePeriod": "宽限期",

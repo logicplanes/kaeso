@@ -239,7 +239,7 @@ describe("instance users list", () => {
     signedIn();
     on("GET", "instance/users", apiError(403, "permission_denied", "Only instance admins can list users."));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await screen.findByText("Users couldn't load")).toBeInTheDocument();
     expect((await notifications().findAllByText("Only instance admins can list users.")).length).toBeGreaterThan(0);
     users();
     await user.click(within(table()).getByRole("button", { name: "Try again" }));

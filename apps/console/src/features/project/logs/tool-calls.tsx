@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  Banner,
   AppFrame,
+  Banner,
   Button,
   DataTable,
   DisplayOptions,
@@ -19,6 +19,7 @@ import {
   col,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDuration, formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
 import type { ToolCallEntryView, ToolCallView } from "~/api/generated/types";
@@ -285,6 +286,8 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
             onRetry={() => void calls.refetch()}
             empty={
               <Empty
+                size="md"
+                icon={filtered && !unavailable ? icons.search : icons.tools}
                 title={
                   unavailable
                     ? t("logs.unavailable", "Request logs are unavailable for now")
@@ -337,8 +340,8 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
   const partyName = usePartyName(org, project);
   const sources = useSourceNames(org, project);
   const c = call.data;
-  if (call.isError) return <Empty title={t("logs.tools.callFailed", "This tool call couldn't load")} description={call.error.message} />;
-  if (!c) return <Skeleton lines={4} />;
+  if (call.isError) return <LoadFailed size="md" query={call} title={t("logs.tools.callFailed", "This tool call couldn't load")} />;
+  if (!c) return <Skeleton announce lines={4} />;
   const status = statusOf(c.status);
   return (
     <div className="flex flex-col gap-24">
@@ -378,7 +381,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
         />
       </Section>
       {!rights.has("logs.content.view") ? (
-        <Empty title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />
+        <Empty size="sm" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />
       ) : c.content ? (
         <>
           <Section title={t("logs.tools.arguments", "Arguments")} spacing="none">

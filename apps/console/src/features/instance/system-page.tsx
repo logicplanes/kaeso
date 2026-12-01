@@ -110,7 +110,7 @@ export function InstanceSystemPage() {
     >
       {/* A refetch without data puts the query back to pending; keep saying it failed until it succeeds. */}
       {!s && (system.isError || system.errorUpdatedAt > 0) ? (
-        <LoadFailed title={t("instance.systemFailed", "The system status couldn't load")} />
+        <LoadFailed query={system} title={t("instance.systemFailed", "The system status couldn't load")} />
       ) : !s ? (
         <SettingsLoading rows={4} />
       ) : (

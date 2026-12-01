@@ -42,6 +42,7 @@
   "shell.legal.imprint": "法律声明",
   "shell.legal.label": "法律信息",
   "shell.legal.privacy": "隐私政策",
+  "shell.loading": "正在加载",
   "shell.loadingSession": "正在加载会话",
   "shell.noSettingsMatch": "没有匹配的设置",
   "shell.notFound": "未找到",

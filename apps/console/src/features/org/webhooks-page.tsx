@@ -170,9 +170,10 @@ export function WebhooksPage({ org }: { org: string }) {
         onOpen={(item) => setOpen(item.id)}
         empty={
           hooks.isError ? (
-            <LoadFailed title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
+            <LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
           ) : (
             <Empty
+              icon={icons.send}
               size="md"
               title={t("org.webhooks.none", "No webhooks yet")}
               description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
@@ -260,7 +261,7 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         }))}
         empty={
           list.isError ? (
-            <LoadFailed title={t("org.webhooks.deliveriesFailed", "The deliveries couldn't load")} size="md" />
+            <LoadFailed query={list} title={t("org.webhooks.deliveriesFailed", "The deliveries couldn't load")} size="md" />
           ) : (
             <Empty size="compact" title={t("org.webhooks.noDeliveries", "No deliveries in the last 7 days")} />
           )

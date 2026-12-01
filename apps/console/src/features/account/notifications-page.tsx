@@ -32,7 +32,7 @@ export function NotificationsPage() {
       description={t("account.notificationsPageHint", "The emails Kaeso sends you, and when they go out.")}
     >
       {current.isError ? (
-        <LoadFailed title={t("account.notificationsFailed", "Your notification settings couldn't load")} />
+        <LoadFailed query={current} title={t("account.notificationsFailed", "Your notification settings couldn't load")} />
       ) : !settings ? (
         <SettingsLoading rows={4} />
       ) : (
