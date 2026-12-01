@@ -25,6 +25,7 @@
   "models.alias.created": "已创建别名 {name}",
   "models.alias.delete": "删除别名",
   "models.alias.deleteHint": "发送此名称的请求将被拒绝，除非有同名模型。",
+  "models.alias.deleteReaches": "此后使用该名称的请求会到达 `{other}`，两者仅在大小写、`_` 或 `-` 上不同。",
   "models.alias.deleteTitle": "删除别名 {name}？",
   "models.alias.deleted": "已删除别名 {name}",
   "models.alias.empty": "暂无别名",

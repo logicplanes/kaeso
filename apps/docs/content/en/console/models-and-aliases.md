@@ -126,7 +126,7 @@ Some apps send a model's display name instead of its id. In Cursor, for example,
 
 Only aliases are found this way; a model id needs its exact name. The [request log](request-logs.md) shows the name the app sent as the requested model and `opus-5.5` as the alias, and `/v1/models` lists the alias as `opus-5.5`.
 
-Two aliases whose names differ only in case, `_` or `-` would share a spelling, so Kaeso refuses a new or renamed alias whose spelling another alias has. Pairs saved before that keep working by their exact names, and the list marks them **Name clash**. A request that spells their shared name gets 404 with both names; rename one of them.
+Two aliases whose names differ only in case, `_` or `-` would share a spelling, so Kaeso refuses a new or renamed alias whose spelling another alias has. Pairs saved before that keep working by their exact names, and the list marks them **Name clash**. A request that spells their shared name gets 404 with both names; rename one of them, and its old name then reaches the other.
 
 ## Next steps
 

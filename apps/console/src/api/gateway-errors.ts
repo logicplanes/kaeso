@@ -1495,11 +1495,16 @@ const compiled = () =>
 
 const codeSpans = /^`[^`]+`( `[^`]+`)*$/;
 
+// The list is joined around placeholders, so the space between Chinese words and a code span
+// never lands inside a span that starts or ends with a Chinese character.
 function codeSpanList(value: string, type: "conjunction" | "disjunction"): string | undefined {
   const parts = value.split(", ");
   if (!parts.every((p) => codeSpans.test(p))) return undefined;
-  const joined = new Intl.ListFormat(locale(), { type }).format(parts);
-  return joined.replace(/([\u4e00-\u9fff])`/g, "$1 `").replace(/`([\u4e00-\u9fff])/g, "` $1");
+  const joined = new Intl.ListFormat(locale(), { type }).format(parts.map((_, i) => `\u{E000}${i}\u{E001}`));
+  return joined
+    .replace(/([\u4e00-\u9fff])\u{E000}/gu, "$1 \u{E000}")
+    .replace(/\u{E001}([\u4e00-\u9fff])/gu, "\u{E001} $1")
+    .replace(/\u{E000}(\d+)\u{E001}/gu, (_, i: string) => parts[Number(i)] ?? "");
 }
 
 const converters: Record<Convert, (value: string) => string | undefined> = {

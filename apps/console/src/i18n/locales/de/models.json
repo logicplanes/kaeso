@@ -25,6 +25,7 @@
   "models.alias.created": "Alias {name} erstellt",
   "models.alias.delete": "Alias löschen",
   "models.alias.deleteHint": "Anfragen mit diesem Namen werden abgelehnt, es sei denn, ein Modell heißt genauso.",
+  "models.alias.deleteReaches": "Danach erreicht dieser Name `{other}`, der nur in Groß-/Kleinschreibung, `_` oder `-` abweicht.",
   "models.alias.deleteTitle": "Alias {name} löschen?",
   "models.alias.deleted": "Alias {name} gelöscht",
   "models.alias.empty": "Noch keine Aliasse",

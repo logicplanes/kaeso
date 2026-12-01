@@ -136,7 +136,7 @@ async fn gemini(env: &Env, path: &str, body: Value) -> Answer {
     }
 }
 
-async fn upload_batch(env: &Env, model: &str) -> Answer {
+async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     let line = json!({ "custom_id": "a", "method": "POST", "url": "/v1/chat/completions", "body": chat(model, "Hi") })
         .to_string()
         + "\n";
@@ -152,7 +152,7 @@ async fn upload_batch(env: &Env, model: &str) -> Answer {
     let req = Request::builder()
         .uri("/v1/files")
         .method("POST")
-        .header(header::AUTHORIZATION, format!("Bearer {}", env.key))
+        .header(header::AUTHORIZATION, format!("Bearer {key}"))
         .header(header::CONTENT_TYPE, form.content_type())
         .body(Body::from(form.into_body()))
         .unwrap();
@@ -260,7 +260,7 @@ async fn a_display_name_reaches_its_alias_on_every_endpoint() {
     assert!(r.text().contains("response.completed"), "{}", r.text());
     assert_eq!(sent_model(&env), "claude-haiku-4-5");
 
-    let r = upload_batch(&env, "Opus 5.5").await;
+    let r = upload_batch(&env, &env.key, "Opus 5.5").await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
@@ -355,6 +355,19 @@ async fn a_spelling_two_saved_aliases_share_reaches_neither_and_names_the_ones_t
     assert_eq!(
         r.json()["error"]["message"],
         "The model `Opus 5.5` does not exist or this key may not use it; it could mean `Opus_5.5` or `opus-5.5`."
+    );
+    let one = call(&env, "/v1/models/Opus%205.5", Some(&env.key), false, None).await;
+    assert_eq!(one.status, StatusCode::NOT_FOUND, "{}", one.text());
+    assert_eq!(
+        one.json()["error"]["message"],
+        "The model `Opus 5.5` does not exist or this key may not use it; it could mean `Opus_5.5` or `opus-5.5`."
+    );
+    let r = create(&env, "opus-5.5", "gpt-4o").await;
+    assert_eq!(
+        r.status,
+        StatusCode::CONFLICT,
+        "an exact duplicate stays a conflict beside a pair saved before: {:?}",
+        r.body
     );
     for (name, sent) in [("opus-5.5", "claude-haiku-4-5"), ("Opus_5.5", "gpt-4o")] {
         let r = chat_as(&env, &env.key, name).await;
@@ -504,4 +517,82 @@ async fn a_name_another_alias_spells_the_same_is_refused_on_create_and_rename() 
         a.body,
         b.body
     );
+}
+
+#[tokio::test]
+async fn a_key_that_may_use_none_of_an_aliass_models_never_learns_its_name() {
+    let env = env().await;
+    alias(&env, "opus-5.5", "claude-haiku-4-5").await;
+    let gpt_only = key_for(&env, &model_id(&env, "gpt-4o").await).await;
+
+    let r = chat_as(&env, &gpt_only, "Opus 5.5").await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "The model `Opus 5.5` does not exist or this key may not use it.",
+    );
+    let r = call(&env, "/v1/models/Opus%205.5", Some(&gpt_only), false, None).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert!(!r.text().contains("opus-5.5"), "{}", r.text());
+    for name in ["Opus 5.5", "opus-5.5"] {
+        let r = upload_batch(&env, &gpt_only, name).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+        assert_eq!(
+            r.json()["error"]["message"],
+            format!("Line 1 of the file: no model `{name}` is available to this key."),
+            "an alias the key may not use reads as no model at all"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_change_writes_only_the_fields_it_names() {
+    let env = env().await;
+    let id = alias(&env, "fast-chat", "claude-haiku-4-5").await;
+    let project = common::uuid(&env.project);
+    let alias_id = common::uuid(&id);
+    let gpt =
+        kaeso_core::id::CatalogueModelId::from_uuid(common::uuid(&model_id(&env, "gpt-4o").await));
+    let read = || async {
+        kaeso_store::pg::catalogue::get_alias(&env.app.state.pg, project, alias_id)
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let before = read().await;
+    sqlx::query("UPDATE aliases SET name = 'slow-chat' WHERE id = $1")
+        .bind(alias_id)
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    let step = kaeso_core::catalogue::route::Step::model(gpt);
+    let written = kaeso_store::pg::catalogue::update_alias(
+        &env.app.state.pg,
+        project,
+        alias_id,
+        None,
+        Some(&step),
+    )
+    .await
+    .unwrap();
+    assert_eq!(written, Some(true));
+    let after = read().await;
+    assert_eq!(
+        after.name, "slow-chat",
+        "a route change never puts back a name read before it"
+    );
+    assert_eq!(after.route, step);
+    assert_ne!(after.route, before.route);
+    kaeso_store::pg::catalogue::update_alias(
+        &env.app.state.pg,
+        project,
+        alias_id,
+        Some("fast-chat"),
+        None,
+    )
+    .await
+    .unwrap();
+    let renamed = read().await;
+    assert_eq!(renamed.name, "fast-chat");
+    assert_eq!(renamed.route, step, "a rename keeps the route as it is now");
 }

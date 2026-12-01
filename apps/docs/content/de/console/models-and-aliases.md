@@ -126,7 +126,7 @@ Manche Apps senden den Anzeigenamen eines Modells statt seiner ID. In Cursor etw
 
 Nur Aliasse werden so gefunden; eine Modell-ID braucht ihren genauen Namen. Das [Anfrageprotokoll](request-logs.md) zeigt den Namen, den die App gesendet hat, als angefragtes Modell und `opus-5.5` als Alias, und `/v1/models` listet den Alias als `opus-5.5`.
 
-Zwei Aliasse, deren Namen sich nur in Groß- und Kleinschreibung, `_` oder `-` unterscheiden, hätten dieselbe Schreibweise. Kaeso lehnt daher einen neuen oder umbenannten Alias ab, dessen Schreibweise ein anderer Alias schon hat. Paare, die vorher gespeichert wurden, funktionieren mit ihren genauen Namen weiter, und die Liste kennzeichnet sie mit **Namenskonflikt**. Eine Anfrage mit ihrer gemeinsamen Schreibweise erhält 404 mit beiden Namen; benennen Sie einen davon um.
+Zwei Aliasse, deren Namen sich nur in Groß- und Kleinschreibung, `_` oder `-` unterscheiden, hätten dieselbe Schreibweise. Kaeso lehnt daher einen neuen oder umbenannten Alias ab, dessen Schreibweise ein anderer Alias schon hat. Paare, die vorher gespeichert wurden, funktionieren mit ihren genauen Namen weiter, und die Liste kennzeichnet sie mit **Namenskonflikt**. Eine Anfrage mit ihrer gemeinsamen Schreibweise erhält 404 mit beiden Namen; benennen Sie einen davon um, dann erreicht sein alter Name den anderen.
 
 ## Nächste Schritte
 

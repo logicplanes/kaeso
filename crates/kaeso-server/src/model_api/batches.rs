@@ -543,8 +543,12 @@ async fn resolve(
     dialect: DialectId,
 ) -> Result<Target, KppError> {
     let unknown = || at_line(n, format!("no model `{model}` is available to this key."));
+    let access = models.access(caller.key_id, caller.user_id, caller.service_account_id);
     let entry = match models.catalogue.resolve(model) {
         Ok(Resolved::Model(entry, _)) => entry,
+        Ok(Resolved::Alias(alias)) if !super::pipeline::usable(alias, &access) => {
+            return Err(unknown());
+        }
         Ok(Resolved::Alias(_)) => {
             return Err(at_line(
                 n,
@@ -553,10 +557,7 @@ async fn resolve(
         }
         Err(_) => return Err(unknown()),
     };
-    if !models
-        .access(caller.key_id, caller.user_id, caller.service_account_id)
-        .allows(entry.id)
-    {
+    if !access.allows(entry.id) {
         return Err(unknown());
     }
     let eff = crate::services::catalogue::effective(state, entry, &models.providers)

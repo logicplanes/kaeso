@@ -560,19 +560,21 @@ pub async fn get_alias(
     .transpose()
 }
 
+// Writes only what changes: a name or route read earlier could undo another change made since.
 pub async fn update_alias(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     id: Uuid,
-    name: &str,
-    route: &Step,
+    name: Option<&str>,
+    route: Option<&Step>,
 ) -> Result<Option<bool>, StoreError> {
     let r = sqlx::query!(
-        "UPDATE aliases SET name = $3, route = $4, updated_at = now() WHERE project_id = $1 AND id = $2",
+        "UPDATE aliases SET name = COALESCE($3, name), route = COALESCE($4, route), updated_at = now() \
+         WHERE project_id = $1 AND id = $2",
         project_id,
         id,
         name,
-        route_json(route)?
+        route.map(route_json).transpose()?
     )
     .execute(db)
     .await;

@@ -155,10 +155,17 @@ async fn check_spelling(
 ) -> ApiResult<()> {
     catalogue::lock_alias_names(&mut *db, project).await?;
     let spelled = spelling(name);
-    match catalogue::alias_names(&mut *db, project)
+    let others: Vec<(uuid::Uuid, String)> = catalogue::alias_names(&mut *db, project)
         .await?
         .into_iter()
-        .find(|(id, other)| Some(*id) != own && other != name && spelling(other) == spelled)
+        .filter(|(id, _)| Some(*id) != own)
+        .collect();
+    if others.iter().any(|(_, other)| other == name) {
+        return Ok(());
+    }
+    match others
+        .into_iter()
+        .find(|(_, other)| spelling(other) == spelled)
     {
         Some((_, other)) => Err(ApiError::invalid(
             "name",
@@ -313,20 +320,27 @@ pub async fn update(
 ) -> ApiResult<Json<AliasView>> {
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let row = alias_row(&state, &ctx, &id).await?;
-    let name = req.name.clone().unwrap_or_else(|| row.name.clone());
-    check_name(&name)?;
-    let route = match req.route {
-        Some(route) => {
-            check_route(&state, row.project_id, &route).await?;
-            route
-        }
-        None => row.route.clone(),
-    };
-    let mut tx = state.pg.begin().await?;
-    if name != row.name {
-        check_spelling(&mut tx, row.project_id, &name, Some(row.id)).await?;
+    if let Some(name) = &req.name {
+        check_name(name)?;
     }
-    match catalogue::update_alias(&mut *tx, row.project_id, row.id, &name, &route).await? {
+    if let Some(route) = &req.route {
+        check_route(&state, row.project_id, route).await?;
+    }
+    let mut tx = state.pg.begin().await?;
+    if let Some(name) = &req.name {
+        check_spelling(&mut tx, row.project_id, name, Some(row.id)).await?;
+    }
+    let name = req.name.clone().unwrap_or_else(|| row.name.clone());
+    let route = req.route.clone().unwrap_or_else(|| row.route.clone());
+    match catalogue::update_alias(
+        &mut *tx,
+        row.project_id,
+        row.id,
+        req.name.as_deref(),
+        req.route.as_ref(),
+    )
+    .await?
+    {
         None => {
             return Err(ApiError::Conflict(format!(
                 "The alias `{name}` exists in this project."

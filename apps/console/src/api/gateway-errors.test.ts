@@ -46,6 +46,12 @@ describe("a model name several aliases spell", () => {
     expect((await errorFromResponse(refusal(three))).message).toBe("模型 `Opus 5.5` 不存在，或此密钥无权使用；可能是指 `opus-5.5`、`Opus_5.5` 或 `OPUS-5.5`。");
   });
 
+  it("keeps an alias's own Chinese characters unspaced inside its code span", async () => {
+    await speak("zh-CN");
+    const message = "The model `快速 模型` does not exist or this key may not use it; it could mean `快速-模型` or `快速_模型`.";
+    expect((await errorFromResponse(refusal(message))).message).toBe("模型 `快速 模型` 不存在，或此密钥无权使用；可能是指 `快速-模型` 或 `快速_模型`。");
+  });
+
   it("refuses a name that only differs in case, `_` or `-` in German and Chinese", async () => {
     const message = "The alias `opus-5.5` differs from this name only in case, `_` or `-`; choose another name.";
     await speak("de");

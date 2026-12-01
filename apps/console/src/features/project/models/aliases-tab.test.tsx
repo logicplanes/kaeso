@@ -228,6 +228,32 @@ describe("AliasesTab", () => {
     expect(playgroundReloads(OTHER_PLAYGROUND_MODELS)).toBe(false);
   });
 
+  it("says where requests go once one of two aliases that spell alike is deleted", async () => {
+    setUp({
+      list: [
+        alias({ id: "al_opus", name: "opus-5.5", spelled_like: ["Opus_5.5"] }),
+        alias({ id: "al_opus_2", name: "Opus_5.5", spelled_like: ["opus-5.5"] }),
+        alias({ id: "al_three", name: "three", spelled_like: ["Three", "THREE"] }),
+      ],
+    });
+    const { user } = await renderApp(projectPath("models?tab=aliases"));
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Opus_5.5" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias Opus_5.5?" });
+    expect(within(confirm).getByText("Requests for this name then reach `opus-5.5`, which differs only in case, `_` or `-`.")).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Actions for three" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const two = await screen.findByRole("alertdialog", { name: "Delete the alias three?" });
+    expect(
+      within(two).getByText("Requests that send this name are refused, unless a model has the same name."),
+      "two others left with the spelling share it, so neither gets the requests",
+    ).toBeInTheDocument();
+  });
+
   it("shows aliases read-only without Manage models", async () => {
     setUp({ rights: without("models.manage") });
     const { user } = await renderApp(projectPath("models?tab=aliases"));

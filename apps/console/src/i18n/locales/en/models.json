@@ -28,6 +28,7 @@
   "models.alias.created": "Alias {name} created",
   "models.alias.delete": "Delete alias",
   "models.alias.deleteHint": "Requests that send this name are refused, unless a model has the same name.",
+  "models.alias.deleteReaches": "Requests for this name then reach `{other}`, which differs only in case, `_` or `-`.",
   "models.alias.deleteTitle": "Delete the alias {name}?",
   "models.alias.deleted": "Alias {name} deleted",
   "models.alias.duplicate": "Duplicate",
