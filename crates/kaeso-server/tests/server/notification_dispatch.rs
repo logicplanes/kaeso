@@ -681,6 +681,7 @@ async fn a_finished_audit_log_export_is_confirmed_to_whoever_ran_it() {
 fn usage(day: time::Date, org: Uuid, project: Uuid, requests: i64, cost: &str) -> UsageRow {
     UsageRow {
         day,
+        quarter: None,
         org_id: org,
         project_id: project,
         user_id: None,

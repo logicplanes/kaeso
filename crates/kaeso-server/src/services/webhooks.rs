@@ -16,7 +16,7 @@ use kaeso_core::notifications::Kind;
 use kaeso_core::rights::OrgRight;
 use kaeso_mail::Locale;
 use kaeso_mail::notices::{self, Fact, Membership, ModelChange, Price, ProviderKey, Security};
-use kaeso_mail::{Actor, Budget, BudgetScope, LimitKind, LimitPeriod};
+use kaeso_mail::{Actor, Budget, BudgetScope, LimitKind, LimitMeasure, LimitPeriod};
 use kaeso_store::pg::webhooks as store;
 use kaeso_upstream::guard::{self, GuardedResolver, Lookup, Reach};
 use secrecy::{ExposeSecret, SecretString};
@@ -271,7 +271,7 @@ pub fn with(mut data: Value, more: Value) -> Value {
     data
 }
 
-// As the Platform API names limits.
+// As the Platform API names limits; a rolling window and a measure only when a limit has them.
 pub fn budget_data(budget: &Budget) -> Value {
     let kind = match budget.kind {
         LimitKind::RequestRate => "request_rate",
@@ -279,18 +279,34 @@ pub fn budget_data(budget: &Budget) -> Value {
         LimitKind::TokenBudget => "token_budget",
         LimitKind::SpendBudget => "spend_budget",
         LimitKind::ToolCallRate => "tool_call_rate",
+        LimitKind::RequestBudget => "request_budget",
     };
     let period = match budget.period {
         LimitPeriod::Minute => "minute",
+        LimitPeriod::Hour => "hour",
         LimitPeriod::Day => "day",
+        LimitPeriod::Week => "week",
         LimitPeriod::Month => "month",
         LimitPeriod::Total => "total",
     };
-    if budget.kind == LimitKind::SpendBudget {
+    let mut data = if budget.kind == LimitKind::SpendBudget {
         json!({ "kind": kind, "period": period, "amount": budget.amount, "currency": budget.currency })
     } else {
         json!({ "kind": kind, "period": period, "amount": budget.amount })
+    };
+    if let Some(n) = budget.rolling {
+        data = with(data, json!({ "rolling": n }));
     }
+    let measure = match budget.measure {
+        LimitMeasure::All => None,
+        LimitMeasure::Input => Some("input"),
+        LimitMeasure::Output => Some("output"),
+        LimitMeasure::Cached => Some("cached"),
+    };
+    if let Some(m) = measure {
+        data = with(data, json!({ "measure": m }));
+    }
+    data
 }
 
 fn price(p: Price) -> &'static str {

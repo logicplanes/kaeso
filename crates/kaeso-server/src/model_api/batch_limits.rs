@@ -283,18 +283,23 @@ pub(super) fn evaluate(
     .into_iter()
     .flatten()
     .max();
+    let requests = i64::try_from(total_lines).unwrap_or(i64::MAX);
     let worst = if !bounded || parsed.unbounded_input {
         WorstCase {
+            output: i64::MAX,
             tokens: i64::MAX,
             nano_usd: i64::MAX,
             bounded: true,
+            requests,
         }
     } else {
         let total_tokens = cost::total_tokens(&usage);
         WorstCase {
+            output: i64::try_from(output).unwrap_or(i64::MAX),
             tokens: i64::try_from(total_tokens).unwrap_or(i64::MAX),
             nano_usd: cost::nano_usd(cost::cost(&usage, &priced)),
             bounded: true,
+            requests,
         }
     };
     let unpriced = parsed.unpriced.map(|u| Unpriced {
@@ -449,6 +454,9 @@ mod tests {
         );
         assert!(worst.bounded);
         assert_eq!(worst.tokens, 1_350);
+        // Output limits hold the 50 one line asks for and 1,000 for the other; request budgets
+        // both lines.
+        assert_eq!((worst.output, worst.requests), (1_050, 2));
         // 300 * $1/1M + 1_050 * $2/1M = $0.0024 = 2_400_000 nano-USD (not re-tiered to $10/$20).
         assert_eq!(worst.nano_usd, 2_400_000);
         assert_eq!(

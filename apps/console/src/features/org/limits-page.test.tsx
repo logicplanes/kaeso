@@ -19,6 +19,12 @@ function orgLimit(over: Partial<OrgLimitView> = {}): OrgLimitView {
     providers: ["anthropic"],
     projects: [],
     period: "month",
+    rolling: null,
+    reset_hour: 0,
+    week_starts_on: "monday",
+    reset_day: 1,
+    measure: "all",
+    window_start: "2026-10-01T00:00:00Z",
     amount: "200",
     currency: "USD",
     hard: true,
@@ -260,6 +266,86 @@ describe("the organization's limits", () => {
     await user.click(screen.getByRole("button", { name: "Remove limit" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("DELETE", ONE)).toHaveLength(2);
+  });
+
+  it("adds a limit for each of two providers at once, previewing the first", async () => {
+    signedIn();
+    stub([]);
+    on("POST", `${LIST}/preview`, ({ body }: { body: Record<string, unknown> }) => ({
+      used: "50",
+      amount: String(body.amount),
+      currency: "USD",
+      window_start: null,
+      resets_at: null,
+      description: "",
+    }));
+    on("POST", LIST, ({ body }: { body: Record<string, unknown> }) => orgLimit({ ...(body as Partial<OrgLimitView>), id: `lim_${String(body.amount)}` }));
+    const { user } = await renderApp(PATH);
+    await screen.findByText("No organization limits yet");
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await user.keyboard("{Escape}");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "200");
+    expect(await within(dialog).findByText("Used so far in this window: $50.00, 25% of this amount.")).toBeInTheDocument();
+    expect(requests("POST", `${LIST}/preview`).at(-1)?.body).toMatchObject({ providers: ["anthropic"], amount: "200", projects: [] });
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[1] as HTMLElement, "100");
+    await user.click(within(dialog).getByRole("button", { name: "Remove the limit for OpenAI" }));
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[1] as HTMLElement, "100");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(await notifications().findByText("Added 2 limits")).toBeInTheDocument();
+    expect(requests("POST", LIST).map((r) => [(r.body as { providers?: string[] }).providers, (r.body as { amount: string }).amount])).toEqual([
+      [["anthropic"], "200"],
+      [["openai"], "100"],
+    ]);
+  });
+
+  it("keeps the providers not added yet when the organization refuses one", async () => {
+    signedIn();
+    stub([]);
+    on(
+      "GET",
+      MODELS,
+      paged([...offered, { model: "deepseek/deepseek-flash", provider: "deepseek", model_id: "deepseek-flash", name: "DeepSeek Flash", deprecated: false }]),
+    );
+    on("POST", `${LIST}/preview`, () => ({ used: "0", amount: "200", currency: "USD", window_start: null, resets_at: null, description: "" }));
+    on("POST", LIST, ({ body }: { body: Record<string, unknown> }) => {
+      const provider = (body.providers as string[] | undefined)?.[0];
+      if (provider === "openai") return apiError(409, "conflict", "The organization already has this limit for these providers, models and projects.");
+      return orgLimit({ ...(body as Partial<OrgLimitView>), id: `lim_${String(provider)}` });
+    });
+    const { user } = await renderApp(PATH);
+    await screen.findByText("No organization limits yet");
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await user.keyboard("{Escape}");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "200");
+    await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
+    await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[1] as HTMLElement, "100");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(await notifications().findByText("Added 1 limit; the others are still here")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Up to $100.00 a month for requests to OpenAI.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
+    await user.click(await screen.findByRole("option", { name: /^DeepSeek(?! Flash)/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    await waitFor(() => expect(requests("POST", LIST)).toHaveLength(3));
+    expect(requests("POST", LIST).map((r) => (r.body as { providers: string[] }).providers)).toEqual([["anthropic"], ["openai"], ["deepseek"]]);
+  });
+
+  it("names a rolling limit's window and how it frees up", async () => {
+    signedIn();
+    stub([orgLimit({ period: "day", rolling: 7, description: "spend budget of 200 USD over 7 days", resets_at: null })]);
+    await renderApp(PATH);
+    const row = await cell(/^Spend budget/);
+    expect(row).toHaveTextContent("Last 7 days · All projects");
+    expect(row).toHaveTextContent("Frees up hour by hour");
   });
 
   it("says why the limits can't load and loads them again", async () => {

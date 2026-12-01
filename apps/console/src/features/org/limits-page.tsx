@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertDialog, Badge, Button, Combobox, Dialog, DialogScope, Empty, List, Menu, Meter, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
 import { api, data, ifMatch } from "~/api/client";
 import type { OrgLimitView, ProjectView } from "~/api/generated/types";
@@ -9,10 +9,12 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { alertMarks } from "~/format/alert-marks";
-import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
+import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
-import { LimitEditor, draftOf, isRate, limitBody, limitProblem, newLimit, type LimitDraft } from "~/kaeso/limit-editor";
+import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, sameWindow, type LimitDraft } from "~/kaeso/limit-editor";
+import { LimitPreviewLine, useLimitPreview } from "~/kaeso/limit-preview";
+import { MoreLimits, addEach, extrasProblem, type ExtraLimit } from "~/kaeso/more-limits";
 import { LimitFigure } from "~/kaeso/limit-figure";
 import { ScopeChips, namedModels, sameScope, type ScopeModel } from "~/kaeso/limit-scope";
 import { LimitKindGlyph, limitText } from "~/kaeso/limits-section";
@@ -44,7 +46,7 @@ export function orgLimitCells(
     title: (
       <span className="flex min-w-0 items-center gap-8">
         <Text truncate tone="inherit">
-          {limitKindLabel(l.kind)}
+          {limitKindLabel(l.kind, l.measure)}
         </Text>
         <Tooltip
           content={l.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}
@@ -62,7 +64,7 @@ export function orgLimitCells(
       <span className="inline-flex min-w-0 items-center gap-8">
         <span className="min-w-0 truncate">
           {[
-            periodLabel(l.period),
+            windowLabel(l),
             ...(where ? [where] : []),
             ...(l.models.length + l.providers.length === 0 ? [text.scope] : []),
             ...(text.observed ? [t("limits.observedShort", "{amount} reported by sources", { amount: text.observed })] : []),
@@ -82,7 +84,7 @@ export function orgLimitCells(
           className="w-64 sm:w-120"
           value={amount > 0 ? Number(l.used ?? 0) / amount : 0}
           thresholds={alertMarks(l)}
-          aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(l.kind) })}
+          aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(l.kind, l.measure) })}
         />
       </span>
     ),
@@ -227,32 +229,52 @@ function OrgLimitDialog({
   const currency = useOrgCurrency(org);
   const [draft, setDraft] = useState<LimitDraft>(() => (limit ? draftOf(limit) : newLimit()));
   const [chosen, setChosen] = useState<string[]>(() => (limit ? [...limit.projects] : []));
-  const period = isRate(draft.kind) ? "minute" : draft.period;
+  const [more, setMore] = useState<ExtraLimit[]>([]);
+  const queryClient = useQueryClient();
+  const extras = limit || draft.kind === "tool_call_rate" ? [] : more;
   const twin = taken.some(
-    (l) =>
-      l.kind === draft.kind && l.period === period && sameScope(l, draft) && l.projects.length === chosen.length && l.projects.every((p) => chosen.includes(p)),
+    (l) => sameWindow(l, draft) && sameScope(l, draft) && l.projects.length === chosen.length && l.projects.every((p) => chosen.includes(p)),
   );
   const blocker =
     (!draft.amount ? t("kaeso.limits.enterAmount", "Enter an amount") : limitProblem(draft, currency)) ??
-    (twin ? t("org.limits.twin", "The organization already has this limit for these providers, models and projects") : null);
+    (twin ? t("org.limits.twin", "The organization already has this limit for these providers, models and projects") : null) ??
+    extrasProblem(draft, extras, currency);
+  const preview = useLimitPreview(org, null, !limit && !limitProblem(draft, currency) ? { ...limitBody(draft), projects: chosen } : null);
   const save = useApiMutation({
     mutationFn: async () => {
-      const body = { ...limitBody(draft), projects: chosen };
-      if (!limit) return data(await api.POST("/platform/v1/orgs/{org}/limits", { params: { path: { org } }, body }));
-      const { kind: _kind, period: _period, ...change } = body;
-      return data(
-        await api.PATCH("/platform/v1/orgs/{org}/limits/{limit}", {
-          params: { path: { org, limit: limit.id }, header: ifMatch(limit) },
-          body: { ...change, models: draft.models, providers: draft.providers },
-        }),
-      );
+      const post = async (d: LimitDraft) =>
+        data(await api.POST("/platform/v1/orgs/{org}/limits", { params: { path: { org } }, body: { ...limitBody(d), projects: chosen } }));
+      if (!limit)
+        return addEach(draft, extras, post, (left, rest) => {
+          setDraft(left);
+          setMore(rest);
+          void queryClient.invalidateQueries({ queryKey: LIMITS_KEY(org) });
+        });
+      return {
+        count: 1,
+        first: data(
+          await api.PATCH("/platform/v1/orgs/{org}/limits/{limit}", {
+            params: { path: { org, limit: limit.id }, header: ifMatch(limit) },
+            body: {
+              amount: draft.amount,
+              hard: limitBody(draft).hard,
+              alert_thresholds: limitBody(draft).alert_thresholds,
+              projects: chosen,
+              models: draft.models,
+              providers: draft.providers,
+            },
+          }),
+        ),
+      };
     },
     invalidates: [LIMITS_KEY(org)],
-    onSuccess: (l) => {
+    onSuccess: ({ first, count }) => {
       toast.success(
         limit
-          ? t("org.limits.saved", "Saved the {limit}", { limit: limitDescription(l) })
-          : t("org.limits.added", "Added the {limit}", { limit: limitDescription(l) }),
+          ? t("org.limits.saved", "Saved the {limit}", { limit: limitDescription(first) })
+          : count === 1
+            ? t("org.limits.added", "Added the {limit}", { limit: limitDescription(first) })
+            : t("org.limits.addedMany", "Added {count} limits", { count }),
       );
       onOpenChange(false);
     },
@@ -300,6 +322,7 @@ function OrgLimitDialog({
           onChange={setDraft}
           models={models}
           fixedKind={!!limit}
+          preview={<LimitPreviewLine preview={preview.data} kind={draft.kind} measure={draft.measure} />}
           alertHint={t("org.limits.alertAtHint", "Percent of the amount; the organization's owners and admins get an email at each.")}
           where={
             <Combobox
@@ -317,6 +340,9 @@ function OrgLimitDialog({
             />
           }
         />
+        {!limit && draft.kind !== "tool_call_rate" && (
+          <MoreLimits org={org} first={draft} models={models} currency={currency} value={more} onChange={setMore} />
+        )}
       </div>
     </Dialog>
   );

@@ -15,6 +15,11 @@ fn limit(amount: i64) -> Vec<Limit> {
         kind: Kind::TokenBudget,
         scope: kaeso_core::limits::Scope::default(),
         period: Period::Day,
+        rolling: None,
+        resets: kaeso_core::limits::Resets::default(),
+        measure: kaeso_core::limits::Measure::All,
+        zone: None,
+        zone_changed: None,
         amount: amount.into(),
         currency: None,
         hard: true,
@@ -87,7 +92,7 @@ async fn shared_entries_need_this_installs_signature() {
     assert_eq!(read(&app, "signed", 5).await, 5);
     assert_eq!(read(&other, "signed", 6).await, 5, "a signed entry is read");
 
-    let forged = app.state.valkey.key("cache:plim2:forged");
+    let forged = app.state.valkey.key("cache:plim3:forged");
     let json = serde_json::to_vec(&limit(1_000_000)).unwrap();
     let mut bytes = vec![0_u8; 32];
     bytes.extend_from_slice(&json);

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ALL_ORG_RIGHTS, ORG, exchangeRates, membership, org, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { OTHER_USER, THIRD_USER, hoverReason, member, notifications, roleGrant } from "~/test/fixtures/org";
-import { apiError, on, page, requests } from "~/test/network";
+import { apiError, json, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
 
@@ -92,6 +92,42 @@ describe("organization general settings", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Currency" })).toHaveTextContent("EUR"));
     expect(requests("PATCH", "orgs/:org").map((r) => r.body)).toEqual([{ currency: "EUR" }]);
     await waitFor(() => expect(requests("GET", "me/memberships").length).toBeGreaterThan(1));
+  });
+
+  it("sets the time zone the organization's limits start over in, and back to the instance's", async () => {
+    signedIn();
+    let view = org();
+    on("GET", "orgs/:org", () => view);
+    on("PATCH", "orgs/:org", ({ body }: { body: { limits_time_zone: string | null } }) => (view = org({ limits_time_zone: body.limits_time_zone })));
+    const { user } = await renderApp(PATH);
+    const zone = await screen.findByRole("combobox", { name: "Time zone for limits" });
+    await waitFor(() => expect(zone).toHaveValue("The instance's time zone"));
+    await user.click(zone);
+    await user.keyboard("{Control>}a{/Control}Tokyo");
+    await waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(1));
+    await user.keyboard("{Enter}");
+    expect(await notifications().findByText("Limits now start over in Asia/Tokyo")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Time zone for limits" })).toHaveValue("Asia/Tokyo"));
+    await user.click(screen.getByRole("combobox", { name: "Time zone for limits" }));
+    await user.keyboard("{Control>}a{/Control}instance");
+    await waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(1));
+    await user.keyboard("{Enter}");
+    expect(await notifications().findByText("Limits now start over in the instance's time zone")).toBeInTheDocument();
+    expect(requests("PATCH", "orgs/:org").map((r) => r.body)).toEqual([{ limits_time_zone: "Asia/Tokyo" }, { limits_time_zone: null }]);
+  });
+
+  it("shows the limits' time zone to those who can't change it", async () => {
+    withRights(["org.view"], { role: "admin" });
+    on("GET", "orgs/:org", () => org({ limits_time_zone: "Europe/Berlin" }));
+    await renderApp(PATH);
+    expect(await screen.findByText("Europe/Berlin")).toBeInTheDocument();
+  });
+
+  it("names the instance's time zone once the gateway has told it", async () => {
+    withRights(["org.view"], { role: "admin" });
+    on("GET", "orgs/:org", () => json(org(), { headers: { "kaeso-time-zone": "Asia/Kolkata" } }));
+    await renderApp(PATH);
+    expect(await screen.findByText("Asia/Kolkata (instance)")).toBeInTheDocument();
   });
 
   it("keeps the currency when changing it is refused", async () => {

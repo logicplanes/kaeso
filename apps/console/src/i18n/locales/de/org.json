@@ -769,5 +769,12 @@
   "org.limits.removeHint": "Anfragen in seinen Projekten zählen nicht mehr dafür. Die eigenen Limits jedes Projekts bleiben.",
   "org.limits.removeButton": "Limit entfernen",
   "org.limits.addProject": "Hinzufügen",
-  "org.limits.alertAtHint": "Prozent des Werts; Inhaber und Admins der Organisation erhalten jeweils eine E-Mail."
+  "org.limits.alertAtHint": "Prozent des Werts; Inhaber und Admins der Organisation erhalten jeweils eine E-Mail.",
+  "org.limits.addedMany": "{count} Limits hinzugefügt",
+  "org.general.limitsZoneInstanceNamed": "{zone} (Instanz)",
+  "org.general.limitsZoneInstance": "Die Zeitzone der Instanz",
+  "org.general.limitsZoneSaved": "Limits beginnen jetzt in {zone} neu",
+  "org.general.limitsZoneFollows": "Limits beginnen jetzt in der Zeitzone der Instanz neu",
+  "org.general.limitsZone": "Zeitzone für Limits",
+  "org.general.limitsZoneHint": "Tages-, Wochen- und Monatslimits beginnen in ihr neu."
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AppFrame,
@@ -22,7 +22,7 @@ import {
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
-import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
+import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
@@ -34,7 +34,9 @@ import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members
 import { catalogueQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgCurrency } from "~/kaeso/org-money";
-import { LimitEditor, draftOf, limitBody, newLimit, type LimitDraft } from "~/kaeso/limit-editor";
+import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, sameWindow, type LimitDraft } from "~/kaeso/limit-editor";
+import { LimitPreviewLine, useLimitPreview } from "~/kaeso/limit-preview";
+import { MoreLimits, addEach, extraDraft, extrasProblem, type ExtraLimit } from "~/kaeso/more-limits";
 import {
   EditLimitDialog,
   LimitKindGlyph,
@@ -175,7 +177,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         count: list.length,
         items: list.map((x) => ({
           id: x.id,
-          textValue: subjectName(x) ?? limitKindLabel(x.kind),
+          textValue: subjectName(x) ?? limitKindLabel(x.kind, x.measure),
           glyph: <LimitGlyph org={org} project={project} limit={x} />,
           title: <LimitTitle org={org} project={project} limit={x} subject={subjectName(x)} archivedKey={archivedKey(x)} />,
           subtitle: <LimitSubtitle org={org} project={project} limit={x} subject={subjectName(x)} />,
@@ -367,9 +369,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           copy={{
             draft: draftOf(copying),
             // The gateway allows one limit of a kind, scope and period per subject.
-            taken: new Set(
-              all.filter((x) => x.level === copying.level && x.kind === copying.kind && x.period === copying.period && sameScope(x, copying)).map(subjectValue),
-            ),
+            taken: new Set(all.filter((x) => x.level === copying.level && sameWindow(x, draftOf(copying)) && sameScope(x, copying)).map(subjectValue)),
           }}
           onClose={() => setCopying(undefined)}
         />
@@ -401,7 +401,7 @@ function LimitTitle({
   return (
     <span className="flex min-w-0 items-center gap-8">
       <Text truncate tone="inherit">
-        {subject ?? limitKindLabel(limit.kind)}
+        {subject ?? limitKindLabel(limit.kind, limit.measure)}
       </Text>
       <Tooltip
         content={limit.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}
@@ -428,8 +428,8 @@ function LimitSubtitle({ org, project, limit, subject }: { org: string; project:
     <span className="inline-flex min-w-0 items-center gap-8">
       <span className="min-w-0 truncate">
         {[
-          ...(subject ? [limitKindLabel(limit.kind)] : []),
-          periodLabel(limit.period),
+          ...(subject ? [limitKindLabel(limit.kind, limit.measure)] : []),
+          windowLabel(limit),
           ...(limit.models.length + limit.providers.length === 0 ? [text.scope] : []),
           ...(text.observed ? [t("limits.observedShort", "{amount} reported by sources", { amount: text.observed })] : []),
         ].join(" · ")}
@@ -453,7 +453,7 @@ function LimitUse({ org, project, limit }: { org: string; project: string; limit
         className="w-64 sm:w-120"
         value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
         thresholds={alertMarks(limit)}
-        aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind) })}
+        aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
       />
     </span>
   );
@@ -508,6 +508,7 @@ function AddLimitDialog({
   const [level, setLevel] = useState<Level>(initialLevel);
   const [subject, setSubject] = useState<string | null>(null);
   const [draft, setDraft] = useState<LimitDraft>(copy?.draft ?? newLimit());
+  const [more, setMore] = useState<ExtraLimit[]>([]);
   const free = (o: { value: string }) => !copy?.taken.has(o.value);
 
   const memberOptions = [
@@ -536,18 +537,34 @@ function AddLimitDialog({
   const parents = useParentLimits(org, project, { level }, owner);
   const currency = useOrgCurrency(org);
   const models = scopeModels(catalogue.data ?? []);
+  const extras = draft.kind === "tool_call_rate" ? [] : more;
+  const blocker =
+    limitBlocker(draft, parents, currency, models) ??
+    extrasProblem(draft, extras, currency) ??
+    extras.map((e) => limitBlocker(extraDraft(draft, e), parents, currency, models)).find(Boolean) ??
+    null;
+  const preview = useLimitPreview(org, project, target && !limitProblem(draft, currency) ? { ...target, ...limitBody(draft) } : null);
 
+  const queryClient = useQueryClient();
+  const listed = ["orgs", org, "projects", project, "limits"];
   const add = useApiMutation({
     mutationFn: async (to: LimitTarget) =>
-      data(
-        await api.POST("/platform/v1/orgs/{org}/projects/{project}/limits", {
-          params: { path: { org, project } },
-          body: { ...to, ...limitBody(draft) },
-        }),
+      addEach(
+        draft,
+        extras,
+        async (d) =>
+          data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/limits", { params: { path: { org, project } }, body: { ...to, ...limitBody(d) } })),
+        (left, rest) => {
+          setDraft(left);
+          setMore(rest);
+          void queryClient.invalidateQueries({ queryKey: listed });
+        },
       ),
-    invalidates: [["orgs", org, "projects", project, "limits"]],
-    onSuccess: (l) => {
-      toast.success(t("limits.added", "Added the {limit}", { limit: limitDescription(l) }));
+    invalidates: [listed],
+    onSuccess: ({ first, count }) => {
+      toast.success(
+        count === 1 ? t("limits.added", "Added the {limit}", { limit: limitDescription(first) }) : t("limits.addedMany", "Added {count} limits", { count }),
+      );
       onClose();
     },
   });
@@ -558,7 +575,7 @@ function AddLimitDialog({
       title={copy ? t("limits.copyTitle", "Copy limit") : t("limits.add", "Add limit")}
       submitLabel={t("limits.add", "Add limit")}
       submitting={add.isPending}
-      onSubmit={() => target && !limitBlocker(draft, parents, currency, models) && add.mutate(target)}
+      onSubmit={() => target && !blocker && add.mutate(target)}
       size="md"
       steps={[
         {
@@ -605,8 +622,21 @@ function AddLimitDialog({
           id: "limit",
           title: t("limits.whatTitle", "What's the limit?"),
           description: t("limits.whatHint", "Rates refuse requests above them; budgets refuse or alert once used up."),
-          blockedReason: limitBlocker(draft, parents, currency, models) ?? undefined,
-          content: <LimitEditor org={org} value={draft} onChange={setDraft} models={models} />,
+          blockedReason: blocker ?? undefined,
+          content: (
+            <div className="flex flex-col gap-16">
+              <LimitEditor
+                org={org}
+                value={draft}
+                onChange={setDraft}
+                models={models}
+                preview={<LimitPreviewLine preview={preview.data} kind={draft.kind} measure={draft.measure} />}
+              />
+              {!copy && draft.kind !== "tool_call_rate" && (
+                <MoreLimits org={org} first={draft} models={models} currency={currency} value={more} onChange={setMore} />
+              )}
+            </div>
+          ),
         },
       ]}
     />

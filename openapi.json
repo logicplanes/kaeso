@@ -7587,7 +7587,7 @@
         "tags": [
           "orgs"
         ],
-        "summary": "Renames the org or changes its currency.",
+        "summary": "Renames the org or changes its currency or its limits' time zone.",
         "description": "**Right:** `org.update` on the organization in the path.",
         "operationId": "patchOrgsOrg",
         "parameters": [
@@ -11386,6 +11386,86 @@
           }
         ],
         "x-kaeso-access": "right:org.limits.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/limits/preview": {
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "What an organization's limit would have used so far in its window, without\nsetting it.",
+        "description": "**Right:** `org.limits.manage` on the organization in the path.",
+        "operationId": "postOrgsOrgLimitsPreview",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgLimitCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.limits.manage"
       }
     },
     "/platform/v1/orgs/{org}/limits/{limit}": {
@@ -16893,6 +16973,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LimitView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:limits.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/limits/preview": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "What a limit would have used so far in its window, without setting it.",
+        "description": "**Right:** `limits.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectLimitsPreview",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitPreview"
                 }
               }
             }
@@ -35198,8 +35366,15 @@
           },
           "kind": {
             "type": "string",
-            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget` or `spend_budget`.",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n`request_budget` (requests over a window).",
             "example": "spend_budget"
+          },
+          "measure": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For token limits, which tokens count: `all` (default), `input`, `output` or `cached`."
           },
           "model": {
             "oneOf": [
@@ -35224,7 +35399,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `day`, `month` or `total` for budgets.",
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets.",
             "example": "day"
           },
           "providers": {
@@ -35236,6 +35411,41 @@
               "type": "string"
             },
             "description": "Providers whose requests it counts, by id; without `model`, `models` and\n`providers` it counts every request."
+          },
+          "reset_day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The day of the month (1–28) a monthly window starts on; default 1.",
+            "minimum": 0
+          },
+          "reset_hour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone; default 0.",
+            "minimum": 0
+          },
+          "rolling": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n90) instead of the calendar window.",
+            "minimum": 0
+          },
+          "week_starts_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day a weekly window starts on, `monday` (default) to `sunday`.",
+            "example": "monday"
           }
         },
         "additionalProperties": false
@@ -35591,13 +35801,20 @@
           },
           "kind": {
             "type": "string",
-            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget` or `spend_budget`.",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n`request_budget` (requests over a window).",
             "example": "spend_budget"
           },
           "level": {
             "type": "string",
             "description": "`project`, `member` or `key`.",
             "example": "key"
+          },
+          "measure": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For token limits, which tokens count: `all` (default), `input`, `output` or `cached`."
           },
           "model": {
             "oneOf": [
@@ -35622,7 +35839,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `day`, `month` or `total` for budgets.",
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets.",
             "example": "month"
           },
           "providers": {
@@ -35637,6 +35854,33 @@
             "example": [
               "anthropic"
             ]
+          },
+          "reset_day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The day of the month (1–28) a monthly window starts on; default 1.",
+            "minimum": 0
+          },
+          "reset_hour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone; default 0.",
+            "minimum": 0
+          },
+          "rolling": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n90) instead of the calendar window.",
+            "minimum": 0
           },
           "service_account": {
             "oneOf": [
@@ -35659,6 +35903,14 @@
                 "type": "null"
               }
             ]
+          },
+          "week_starts_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day a weekly window starts on, `monday` (default) to `sunday`.",
+            "example": "monday"
           }
         },
         "additionalProperties": false
@@ -35669,6 +35921,56 @@
           "lim_01k7a3f8m2xq4v9c5r6t8w0yz1"
         ],
         "pattern": "^lim_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "LimitPreview": {
+        "type": "object",
+        "description": "What a limit would show if it were set now.",
+        "required": [
+          "amount",
+          "description"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The amount it was sent with.",
+            "example": "200"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The currency of a spend budget's `amount` and `used`; `null` for counts."
+          },
+          "description": {
+            "type": "string",
+            "description": "A description, e.g. \"monthly spend budget of 200 USD\"."
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the current window ends; `null` for rates, `total` and rolling windows."
+          },
+          "used": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What its subject and scope used in the current window (same unit as `amount`);\n`null` for rates, which count only the last minute.",
+            "example": "45.2"
+          },
+          "window_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the current window began; `null` for rates and `total`."
+          }
+        }
       },
       "LimitUpdate": {
         "type": "object",
@@ -35749,6 +36051,10 @@
           "models",
           "providers",
           "period",
+          "reset_hour",
+          "week_starts_on",
+          "reset_day",
+          "measure",
           "amount",
           "hard",
           "alert_thresholds",
@@ -35799,11 +36105,15 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
           },
           "level": {
             "type": "string",
             "description": "`project`, `member` or `key`."
+          },
+          "measure": {
+            "type": "string",
+            "description": "Which tokens a token limit counts: `all`, `input`, `output` or `cached` (read from\nand written to the provider's cache); `all` for other kinds."
           },
           "model": {
             "oneOf": [
@@ -35832,7 +36142,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+            "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
           },
           "providers": {
             "type": "array",
@@ -35844,19 +36154,40 @@
               "anthropic"
             ]
           },
+          "reset_day": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The day of the month (1–28) a monthly window starts on.",
+            "minimum": 0
+          },
+          "reset_hour": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone.",
+            "minimum": 0
+          },
           "resets_at": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time",
-            "description": "When the current period ends; `null` for `total`."
+            "description": "When the current window ends; `null` for rates, `total` and rolling windows."
           },
           "revision": {
             "type": "integer",
             "format": "int64",
             "description": "Goes up with every change. Send it as `If-Match: \"<revision>\"` to change\nor remove the limit only if nobody changed it since.",
             "example": 1
+          },
+          "rolling": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\ncalendar window; `null` for a calendar window.",
+            "minimum": 0
           },
           "subject": {
             "$ref": "#/components/schemas/SubjectView",
@@ -35873,6 +36204,19 @@
               "null"
             ],
             "description": "Used in the current period (same unit as `amount`), when known."
+          },
+          "week_starts_on": {
+            "type": "string",
+            "description": "The day a weekly window starts on, `monday` to `sunday`.",
+            "example": "monday"
+          },
+          "window_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the current window began, a rolling window's first hour included; `null` for\nrates and `total`."
           }
         }
       },
@@ -37638,6 +37982,10 @@
                 "models",
                 "providers",
                 "period",
+                "reset_hour",
+                "week_starts_on",
+                "reset_day",
+                "measure",
                 "amount",
                 "hard",
                 "alert_thresholds",
@@ -37688,11 +38036,15 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
+                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
                 },
                 "level": {
                   "type": "string",
                   "description": "`project`, `member` or `key`."
+                },
+                "measure": {
+                  "type": "string",
+                  "description": "Which tokens a token limit counts: `all`, `input`, `output` or `cached` (read from\nand written to the provider's cache); `all` for other kinds."
                 },
                 "model": {
                   "oneOf": [
@@ -37721,7 +38073,7 @@
                 },
                 "period": {
                   "type": "string",
-                  "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+                  "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
                 },
                 "providers": {
                   "type": "array",
@@ -37733,19 +38085,40 @@
                     "anthropic"
                   ]
                 },
+                "reset_day": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "The day of the month (1–28) a monthly window starts on.",
+                  "minimum": 0
+                },
+                "reset_hour": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone.",
+                  "minimum": 0
+                },
                 "resets_at": {
                   "type": [
                     "string",
                     "null"
                   ],
                   "format": "date-time",
-                  "description": "When the current period ends; `null` for `total`."
+                  "description": "When the current window ends; `null` for rates, `total` and rolling windows."
                 },
                 "revision": {
                   "type": "integer",
                   "format": "int64",
                   "description": "Goes up with every change. Send it as `If-Match: \"<revision>\"` to change\nor remove the limit only if nobody changed it since.",
                   "example": 1
+                },
+                "rolling": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\ncalendar window; `null` for a calendar window.",
+                  "minimum": 0
                 },
                 "subject": {
                   "$ref": "#/components/schemas/SubjectView",
@@ -37762,6 +38135,19 @@
                     "null"
                   ],
                   "description": "Used in the current period (same unit as `amount`), when known."
+                },
+                "week_starts_on": {
+                  "type": "string",
+                  "description": "The day a weekly window starts on, `monday` to `sunday`.",
+                  "example": "monday"
+                },
+                "window_start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the current window began, a rolling window's first hour included; `null` for\nrates and `total`."
                 }
               }
             },
@@ -38975,6 +39361,10 @@
                 "providers",
                 "projects",
                 "period",
+                "reset_hour",
+                "week_starts_on",
+                "reset_day",
+                "measure",
                 "amount",
                 "hard",
                 "alert_thresholds",
@@ -39025,7 +39415,11 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
+                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+                },
+                "measure": {
+                  "type": "string",
+                  "description": "Which tokens a token limit counts: `all`, `input`, `output` or `cached` (read from\nand written to the provider's cache); `all` for other kinds."
                 },
                 "models": {
                   "type": "array",
@@ -39046,7 +39440,7 @@
                 },
                 "period": {
                   "type": "string",
-                  "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+                  "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
                 },
                 "projects": {
                   "type": "array",
@@ -39065,19 +39459,40 @@
                     "anthropic"
                   ]
                 },
+                "reset_day": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "The day of the month (1–28) a monthly window starts on.",
+                  "minimum": 0
+                },
+                "reset_hour": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone.",
+                  "minimum": 0
+                },
                 "resets_at": {
                   "type": [
                     "string",
                     "null"
                   ],
                   "format": "date-time",
-                  "description": "When the current period ends; `null` for `total`."
+                  "description": "When the current window ends; `null` for rates, `total` and rolling windows."
                 },
                 "revision": {
                   "type": "integer",
                   "format": "int64",
                   "description": "Goes up with every change. Send it as `If-Match: \"<revision>\"` to change\nor remove the limit only if nobody changed it since.",
                   "example": 1
+                },
+                "rolling": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\ncalendar window; `null` for a calendar window.",
+                  "minimum": 0
                 },
                 "updated_at": {
                   "type": "string",
@@ -39090,6 +39505,19 @@
                     "null"
                   ],
                   "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+                },
+                "week_starts_on": {
+                  "type": "string",
+                  "description": "The day a weekly window starts on, `monday` to `sunday`.",
+                  "example": "monday"
+                },
+                "window_start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the current window began, a rolling window's first hour included; `null` for\nrates and `total`."
                 }
               }
             },
@@ -44377,8 +44805,15 @@
           },
           "kind": {
             "type": "string",
-            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the projects' MCP portals, for every tool), `token_budget` or `spend_budget`.",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the projects' MCP portals, for every tool), `token_budget`, `spend_budget` or\n`request_budget` (requests over a window).",
             "example": "spend_budget"
+          },
+          "measure": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For token limits, which tokens count: `all` (default), `input`, `output` or `cached`."
           },
           "models": {
             "type": [
@@ -44392,7 +44827,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `day`, `month` or `total` for budgets.",
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets.",
             "example": "month"
           },
           "projects": {
@@ -44417,6 +44852,41 @@
             "example": [
               "anthropic"
             ]
+          },
+          "reset_day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The day of the month (1–28) a monthly window starts on; default 1.",
+            "minimum": 0
+          },
+          "reset_hour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone; default 0.",
+            "minimum": 0
+          },
+          "rolling": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n90) instead of the calendar window.",
+            "minimum": 0
+          },
+          "week_starts_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day a weekly window starts on, `monday` (default) to `sunday`.",
+            "example": "monday"
           }
         },
         "additionalProperties": false
@@ -44534,6 +45004,10 @@
           "providers",
           "projects",
           "period",
+          "reset_hour",
+          "week_starts_on",
+          "reset_day",
+          "measure",
           "amount",
           "hard",
           "alert_thresholds",
@@ -44584,7 +45058,11 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or `spend_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+          },
+          "measure": {
+            "type": "string",
+            "description": "Which tokens a token limit counts: `all`, `input`, `output` or `cached` (read from\nand written to the provider's cache); `all` for other kinds."
           },
           "models": {
             "type": "array",
@@ -44605,7 +45083,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` (rates), `day`, `month` or `total` (budgets; UTC calendar periods)."
+            "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
           },
           "projects": {
             "type": "array",
@@ -44624,19 +45102,40 @@
               "anthropic"
             ]
           },
+          "reset_day": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The day of the month (1–28) a monthly window starts on.",
+            "minimum": 0
+          },
+          "reset_hour": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The hour (0–23) a daily, weekly or monthly window starts at, in the organization's\ntime zone.",
+            "minimum": 0
+          },
           "resets_at": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time",
-            "description": "When the current period ends; `null` for `total`."
+            "description": "When the current window ends; `null` for rates, `total` and rolling windows."
           },
           "revision": {
             "type": "integer",
             "format": "int64",
             "description": "Goes up with every change. Send it as `If-Match: \"<revision>\"` to change\nor remove the limit only if nobody changed it since.",
             "example": 1
+          },
+          "rolling": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\ncalendar window; `null` for a calendar window.",
+            "minimum": 0
           },
           "updated_at": {
             "type": "string",
@@ -44649,6 +45148,19 @@
               "null"
             ],
             "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+          },
+          "week_starts_on": {
+            "type": "string",
+            "description": "The day a weekly window starts on, `monday` to `sunday`.",
+            "example": "monday"
+          },
+          "window_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the current window began, a rolling window's first hour included; `null` for\nrates and `total`."
           }
         }
       },
@@ -44880,6 +45392,14 @@
             "description": "A new currency: `USD` or a code from `me/exchange-rates`. The spend\nbudgets of the org's projects change to it at the latest ECB rates.",
             "example": "EUR"
           },
+          "limits_time_zone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The IANA time zone the calendar windows of its limits follow, such as\n`Europe/Berlin`; `null` follows the instance's time zone.",
+            "example": "Europe/Berlin"
+          },
           "name": {
             "type": [
               "string",
@@ -44945,6 +45465,14 @@
           "id": {
             "$ref": "#/components/schemas/OrgId",
             "description": "Id."
+          },
+          "limits_time_zone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The IANA time zone the calendar windows of its limits follow; `null` follows the\ninstance's time zone.",
+            "example": "Europe/Berlin"
           },
           "max_key_lifetime_days": {
             "type": [
@@ -49392,11 +49920,15 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget` or\n`spend_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
           },
           "level": {
             "type": "string",
             "description": "`project`, `member` or `key`."
+          },
+          "measure": {
+            "type": "string",
+            "description": "Which tokens a token limit counts: `all`, `input`, `output` or `cached`; `all` for\nother kinds."
           },
           "model": {
             "type": [
@@ -49430,7 +49962,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute`, `day`, `month` or `total`."
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."
           },
           "providers": {
             "type": "array",
@@ -49447,12 +49979,29 @@
             "format": "date-time",
             "description": "When the current period ends; `null` for `total` and rates."
           },
+          "rolling": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\ncalendar window; `null` for a calendar window.",
+            "minimum": 0
+          },
           "used": {
             "type": [
               "string",
               "null"
             ],
             "description": "Used in the current period, in the unit of `amount`, when known."
+          },
+          "window_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the current window began; `null` for rates, `total`, and a snapshot kept before\nwindows had starts."
           }
         }
       },

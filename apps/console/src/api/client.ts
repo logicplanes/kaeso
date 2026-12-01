@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import { locale, t } from "~/i18n";
 import type { paths } from "./generated/schema";
 import { ApiError, errorFromResponse, networkError } from "./errors";
+import { rememberInstanceZone } from "./instance-zone";
 
 const throwOnError: Middleware = {
   async onResponse({ response }) {
@@ -34,7 +35,7 @@ const translateGatewayWords: Middleware = {
 };
 
 export const api = createClient<paths>({ baseUrl: "", credentials: "include" });
-api.use(throwOnError, translateGatewayWords);
+api.use(throwOnError, translateGatewayWords, rememberInstanceZone);
 
 export function data<T>(result: { data?: T }): T {
   if (result.data === undefined)

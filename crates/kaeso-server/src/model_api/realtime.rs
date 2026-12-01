@@ -290,7 +290,11 @@ impl Opening {
             kind,
             at: self.started_at,
             timeout: MAX_SESSION,
-            worst: WorstCase::default(),
+            // A session is one request to request budgets; its tokens and spend have no bound.
+            worst: WorstCase {
+                requests: 1,
+                ..WorstCase::default()
+            },
             spend_bounded: false,
             unpriced: kaeso_core::cost::unpriced_model(
                 &eff.fields,

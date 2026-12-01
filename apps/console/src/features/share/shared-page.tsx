@@ -24,7 +24,7 @@ import type { SharedBreakdown, SharedLimit, SharedRow, SharedView, UsageRow } fr
 import { sharedViewQuery } from "~/api/queries/shared-links";
 import { clientLabel } from "~/format/clients";
 import { fullDayLabel, utcDay } from "~/format/period";
-import { dialectLabel, limitKindLabel, periodLabel } from "~/format/labels";
+import { dialectLabel, limitKindLabel, windowLabel } from "~/format/labels";
 import { limitAmount, limitUse } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
 import { LimitFigure } from "~/kaeso/limit-figure";
@@ -281,14 +281,23 @@ function Breakdown({ b, metric, money, wide }: { b: SharedBreakdown; metric: Met
 
 const CENTS = { decimals: 2 };
 
-/** Where a budget is heading at its pace so far: its use scaled to the whole period. */
-export function forecast(l: SharedLimit, now: number): number | undefined {
-  if (!l.used || !l.resets_at || (l.period !== "day" && l.period !== "month")) return undefined;
-  const end = Date.parse(l.resets_at);
+// A snapshot kept before windows had starts knows only UTC days and months.
+function startOf(l: SharedLimit, end: number): number | undefined {
+  if (l.window_start) return Date.parse(l.window_start);
+  if (l.period !== "day" && l.period !== "month") return undefined;
   const start = new Date(end);
   if (l.period === "day") start.setUTCDate(start.getUTCDate() - 1);
   else start.setUTCMonth(start.getUTCMonth() - 1);
-  const elapsed = (now - start.getTime()) / (end - start.getTime());
+  return start.getTime();
+}
+
+/** Where a budget is heading at its pace so far: its use scaled to the whole window. */
+export function forecast(l: SharedLimit, now: number): number | undefined {
+  if (!l.used || !l.resets_at) return undefined;
+  const end = Date.parse(l.resets_at);
+  const start = startOf(l, end);
+  if (start === undefined) return undefined;
+  const elapsed = (now - start) / (end - start);
   return elapsed > 0 && elapsed <= 1 ? Number(l.used) / elapsed : undefined;
 }
 
@@ -315,12 +324,12 @@ function Budgets({ v }: { v: SharedView }) {
           <DashboardCell
             key={i}
             className={rowAlone(i, v.limits.length) ? "lg:col-span-2" : "lg:col-span-1"}
-            title={`${limitName(l)} · ${limitKindLabel(l.kind)}`}
+            title={`${limitName(l)} · ${limitKindLabel(l.kind, l.measure)}`}
           >
             <CellInset>
               <Meter
                 value={Number(l.used) / amount}
-                label={[periodLabel(l.period), sharedScope(l)].filter(Boolean).join(" · ")}
+                label={[windowLabel(l), sharedScope(l)].filter(Boolean).join(" · ")}
                 valueLabel={<LimitFigure figure={use} />}
                 valueText={use.exact}
                 caption={

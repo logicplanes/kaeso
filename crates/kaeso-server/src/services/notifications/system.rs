@@ -372,7 +372,7 @@ pub fn scope<'a>(subject: Subject, name: Option<&'a str>) -> BudgetScope<'a> {
 }
 
 pub fn resets(limit: &Limit, at: OffsetDateTime) -> Option<PrimitiveDateTime> {
-    limit.period.resets_at(at).map(|r| {
+    limit.resets_at(at).map(|r| {
         let r = r.to_offset(time::UtcOffset::UTC);
         PrimitiveDateTime::new(r.date(), r.time())
     })
@@ -413,7 +413,21 @@ pub async fn limit_reached(
         if let Some(owner) = owner {
             to.insert(owner, Because::Right(ProjectRight::KeysOwnCreate.as_str()));
         }
-        let period = limit.period.start(at).unwrap_or(time::Date::MIN);
+        // UTC days and months keep the key they had before other windows, so a rolling update
+        // never notifies twice.
+        let period = match limit.since(at) {
+            kaeso_core::limits::Since::Days(day) if limit.has_classic_window() => day.to_string(),
+            _ if limit.has_classic_window() => time::Date::MIN.to_string(),
+            // A rolling window never starts over, so it notifies at most once a UTC day.
+            _ if limit.rolling.is_some() => {
+                format!(
+                    "{}:{}",
+                    limit.window(at),
+                    at.to_offset(time::UtcOffset::UTC).date()
+                )
+            }
+            _ => limit.window(at),
+        };
         let send = Send {
             kind: Kind::LimitReached,
             org: Some(org),
