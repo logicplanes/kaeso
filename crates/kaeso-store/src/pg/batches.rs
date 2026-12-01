@@ -24,6 +24,9 @@ pub struct FileRow {
     pub catalogue_model_id: Option<Uuid>,
     pub model: Option<String>,
     pub upstream_model: Option<String>,
+    /// The model id its catalogue entry called, which limits match; the provider may know it as
+    /// `upstream_model`.
+    pub called_model: Option<String>,
     pub demand: Option<Value>,
     pub created_at: OffsetDateTime,
     pub expires_at: Option<OffsetDateTime>,
@@ -47,6 +50,8 @@ pub struct BatchRow {
     pub catalogue_model_id: Uuid,
     pub model: String,
     pub upstream_model: String,
+    /// See [`FileRow::called_model`].
+    pub called_model: Option<String>,
     pub prices: Option<Value>,
     pub metadata: Option<Value>,
     pub status: String,
@@ -59,8 +64,9 @@ pub async fn insert_file(db: impl PgExecutor<'_>, f: &FileRow) -> Result<(), Sto
     sqlx::query!(
         "INSERT INTO batch_files (id, org_id, project_id, api_key_id, user_id, service_account_id, \
          credential_id, provider, upstream_id, purpose, filename, bytes, lines, endpoint, \
-         catalogue_model_id, model, upstream_model, demand, created_at, expires_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) \
+         catalogue_model_id, model, upstream_model, demand, created_at, expires_at, called_model) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, \
+         $21) \
          ON CONFLICT (provider, upstream_id) DO NOTHING",
         f.id,
         f.org_id,
@@ -81,7 +87,8 @@ pub async fn insert_file(db: impl PgExecutor<'_>, f: &FileRow) -> Result<(), Sto
         f.upstream_model,
         f.demand,
         f.created_at,
-        f.expires_at
+        f.expires_at,
+        f.called_model
     )
     .execute(db)
     .await?;
@@ -98,7 +105,7 @@ pub async fn file(
         FileRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, purpose, filename, bytes, lines, endpoint, catalogue_model_id, \
-         model, upstream_model, demand, created_at, expires_at FROM batch_files \
+         model, upstream_model, called_model, demand, created_at, expires_at FROM batch_files \
          WHERE org_id = $1 AND project_id = $2 AND id = $3",
         org_id,
         project_id,
@@ -145,9 +152,9 @@ pub async fn insert(db: impl PgExecutor<'_>, b: &BatchRow) -> Result<(), StoreEr
         "INSERT INTO batches (id, org_id, project_id, api_key_id, user_id, service_account_id, \
          credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, \
          endpoint, catalogue_model_id, model, upstream_model, prices, metadata, status, view, \
-         created_at) \
+         created_at, called_model) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, \
-         $19, $20, $21)",
+         $19, $20, $21, $22)",
         b.id,
         b.org_id,
         b.project_id,
@@ -168,7 +175,8 @@ pub async fn insert(db: impl PgExecutor<'_>, b: &BatchRow) -> Result<(), StoreEr
         b.metadata,
         b.status,
         b.view,
-        b.created_at
+        b.created_at,
+        b.called_model
     )
     .execute(db)
     .await?;
@@ -185,8 +193,8 @@ pub async fn get(
         BatchRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, \
-         catalogue_model_id, model, upstream_model, prices, metadata, status, view, created_at, \
-         accounted_at FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
+         catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, \
+         created_at, accounted_at FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
         org_id,
         project_id,
         id
@@ -207,8 +215,8 @@ pub async fn list(
         BatchRow,
         "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
          b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
-         b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.prices, \
-         b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
+         b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
+         b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
          WHERE b.org_id = $1 AND b.project_id = $2 AND ($3::uuid IS NULL OR (b.created_at, b.id) < ( \
              SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3)) \
          ORDER BY b.created_at DESC, b.id DESC LIMIT $4",
@@ -227,8 +235,8 @@ pub async fn open(db: impl PgExecutor<'_>, limit: i64) -> Result<Vec<BatchRow>, 
         BatchRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, \
-         catalogue_model_id, model, upstream_model, prices, metadata, status, view, created_at, \
-         accounted_at FROM batches WHERE accounted_at IS NULL ORDER BY created_at LIMIT $1",
+         catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, \
+         created_at, accounted_at FROM batches WHERE accounted_at IS NULL ORDER BY created_at LIMIT $1",
         limit
     )
     .fetch_all(db)

@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Field, NumberInput, ScopePicker, Segmented, Select, Switch, TagInput, Text } from "@logicplanes/kaeso-ui";
-import type { CatalogueModelView, LimitView } from "~/api/generated/types";
-import { scopeModels, scopeSentence } from "./limit-scope";
+import type { LimitView, OrgLimitView } from "~/api/generated/types";
+import { scopeSentence, type ScopeModel } from "./limit-scope";
 import { useModelPickerProviders, useOrgProviderKeys, useProviders } from "./providers";
 import { USD } from "~/format/currency";
 import { currencySymbol } from "~/format/prices";
@@ -16,7 +16,7 @@ export interface LimitDraft {
   kind: LimitKind;
   amount: string;
   period: "minute" | BudgetPeriod;
-  /** The scope: catalogue models and provider ids; both empty, every request. */
+  /** The scope: catalogue models (an organization's limit: `provider/model`) and provider ids; both empty, every request. */
   models: string[];
   providers: string[];
   hard: boolean;
@@ -24,7 +24,7 @@ export interface LimitDraft {
 }
 
 /** A limit as the editor edits it, to change it or to make the same limit for someone else. */
-export const draftOf = (limit: LimitView): LimitDraft => ({
+export const draftOf = (limit: LimitView | OrgLimitView): LimitDraft => ({
   kind: limit.kind as LimitDraft["kind"],
   amount: limit.amount,
   period: limit.period as LimitDraft["period"],
@@ -44,7 +44,7 @@ export const newLimit = (): LimitDraft => ({
   alert_thresholds: [50, 80, 100],
 });
 
-const isRate = (k: LimitKind) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
+export const isRate = (k: LimitKind) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
 
 export const alertThresholds = (d: LimitDraft): number[] => (isRate(d.kind) ? [] : d.alert_thresholds);
 
@@ -109,18 +109,23 @@ export function LimitEditor({
   onChange,
   models,
   fixedKind = false,
+  where,
+  alertHint,
 }: {
   org: string;
   value: LimitDraft;
   onChange: (d: LimitDraft) => void;
-  models: CatalogueModelView[];
+  models: readonly ScopeModel[];
   fixedKind?: boolean;
+  /** Where it counts, right after what it counts: the projects of an organization's limit. */
+  where?: ReactNode;
+  /** Who gets the alerts, when not the project's owners, admins and key owners. */
+  alertHint?: string | undefined;
 }) {
   const set = (patch: Partial<LimitDraft>) => onChange({ ...value, ...patch });
   const currency = useOrgCurrency(org);
   const rate = isRate(value.kind);
   const names = useProviders(org);
-  const options = useMemo(() => scopeModels(models), [models]);
   const { keys } = useOrgProviderKeys(org);
   // Other providers stay reachable by search: voice listings reach ElevenLabs without a model, and
   // not everyone may read the organization's keys.
@@ -157,7 +162,7 @@ export function LimitEditor({
             label={t("kaeso.limitEditor.scope", "Counts requests to")}
             everyLabel={t("kaeso.limitEditor.everyRequest", "Every provider and model")}
             providers={providers}
-            models={options}
+            models={[...models]}
             value={{ models: value.models, providers: value.providers }}
             onValueChange={(scope) => set({ models: scope.models, providers: scope.providers })}
           />
@@ -166,6 +171,7 @@ export function LimitEditor({
           </Text>
         </div>
       )}
+      {where}
       <NumberInput
         label={t("kaeso.limitEditor.amount", "Amount")}
         value={value.amount}
@@ -214,7 +220,7 @@ export function LimitEditor({
       {!rate && (
         <TagInput
           label={t("kaeso.limitEditor.alertAt", "Alert at")}
-          description={t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each.")}
+          description={alertHint ?? t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each.")}
           value={value.alert_thresholds.map(String)}
           onValueChange={(tags) =>
             set({

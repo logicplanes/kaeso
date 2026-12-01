@@ -1007,6 +1007,7 @@ pub struct Caches {
     pub credentials: MemoryCache<crate::services::credentials::Resolved>,
     pub project_models: TieredCache<kaeso_store::pg::catalogue::ProjectModels>,
     pub project_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
+    pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
     pub portal: TieredCache<crate::portal::snapshot::PortalSnapshot>,
@@ -1053,6 +1054,7 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
+            org_limits: TieredCache::new("olim", valkey.clone(), subscription.clone(), mac.clone()),
             log_settings: TieredCache::new(
                 "lcfg",
                 valkey.clone(),
@@ -1123,12 +1125,13 @@ impl Caches {
 
     // One look over every cache that loads its entries ahead of time; see `KEEP_WARM`.
     pub async fn keep_warm(&self) -> usize {
-        let (a, b, c, d, e, f, g, h, i, j, k, l) = tokio::join!(
+        let (a, b, c, d, e, f, g, h, i, j, k, l, m) = tokio::join!(
             self.api_keys.keep_warm(),
             self.org_keys.keep_warm(),
             self.credentials.keep_warm(),
             self.project_models.keep_warm(),
             self.project_limits.keep_warm(),
+            self.org_limits.keep_warm(),
             self.log_settings.keep_warm(),
             self.response_cache.keep_warm(),
             self.sessions.keep_warm(),
@@ -1137,7 +1140,7 @@ impl Caches {
             self.mcp_credentials.keep_warm(),
             self.guardrails.keep_warm(),
         );
-        a + b + c + d + e + f + g + h + i + j + k + l
+        a + b + c + d + e + f + g + h + i + j + k + l + m
     }
 
     pub fn spawn_keep_warm(&self, shutdown: tokio_util::sync::CancellationToken) {
@@ -1176,6 +1179,7 @@ impl Caches {
                 Some(("cred", group)) => self.credentials.drop_group(group),
                 Some(("pmod", key)) => self.project_models.drop_local(key).await,
                 Some(("plim2", key)) => self.project_limits.drop_local(key).await,
+                Some(("olim", key)) => self.org_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg", key)) => self.response_cache.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
@@ -1195,6 +1199,7 @@ impl Caches {
         self.credentials.clear_subscribed();
         self.project_models.clear_subscribed();
         self.project_limits.clear_subscribed();
+        self.org_limits.clear_subscribed();
         self.log_settings.clear_subscribed();
         self.response_cache.clear_subscribed();
         self.portal.clear_subscribed();
@@ -1211,6 +1216,7 @@ impl Caches {
         self.credentials.clear_local();
         self.project_models.clear_local();
         self.project_limits.clear_local();
+        self.org_limits.clear_local();
         self.log_settings.clear_local();
         self.response_cache.clear_local();
         self.portal.clear_local();

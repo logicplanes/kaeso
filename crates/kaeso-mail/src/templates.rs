@@ -393,6 +393,8 @@ impl Budget {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BudgetScope<'a> {
+    /// An organization's limit; the message's `project` is then the organization's name.
+    Organization,
     Project,
     Member(&'a str),
     Key(&'a str),
@@ -401,7 +403,7 @@ pub enum BudgetScope<'a> {
 impl BudgetScope<'_> {
     pub(crate) fn name(self, lang: Locale, project: &str) -> String {
         match (lang, self) {
-            (_, BudgetScope::Project) => project.to_owned(),
+            (_, BudgetScope::Organization | BudgetScope::Project) => project.to_owned(),
             (_, BudgetScope::Member(name)) => name.to_owned(),
             (Locale::En, BudgetScope::Key(key)) => format!("The API key {key}"),
             (Locale::De, BudgetScope::Key(key)) => format!("Der API-Schlüssel {key}"),
@@ -423,6 +425,9 @@ impl BudgetScope<'_> {
             (Locale::En, BudgetScope::Project) => "The whole project".to_owned(),
             (Locale::De, BudgetScope::Project) => "Das ganze Projekt".to_owned(),
             (Locale::ZhCn, BudgetScope::Project) => "整个项目".to_owned(),
+            (Locale::En, BudgetScope::Organization) => "The organization's projects".to_owned(),
+            (Locale::De, BudgetScope::Organization) => "Die Projekte der Organisation".to_owned(),
+            (Locale::ZhCn, BudgetScope::Organization) => "组织的项目".to_owned(),
             (_, BudgetScope::Member(name)) => name.to_owned(),
             (_, BudgetScope::Key(_)) => self.name(lang, ""),
         }
@@ -430,7 +435,7 @@ impl BudgetScope<'_> {
 
     fn its_en(self) -> &'static str {
         match self {
-            BudgetScope::Project | BudgetScope::Key(_) => "its",
+            BudgetScope::Organization | BudgetScope::Project | BudgetScope::Key(_) => "its",
             BudgetScope::Member(_) => "the",
         }
     }

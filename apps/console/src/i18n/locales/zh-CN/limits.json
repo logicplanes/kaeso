@@ -45,5 +45,7 @@
   "limits.noneForProviderHint": "限额指定某服务商或其任一模型时，即统计该服务商。",
   "limits.showAllProviders": "显示所有服务商",
   "limits.hardHint": "用完后拒绝请求。",
-  "limits.softHint": "仅发送提醒；请求在超出后继续。"
+  "limits.softHint": "仅发送提醒；请求在超出后继续。",
+  "limits.orgGroup": "组织",
+  "limits.orgManage": "在组织设置中更改{limit}"
 }

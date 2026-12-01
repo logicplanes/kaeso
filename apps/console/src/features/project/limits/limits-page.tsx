@@ -7,7 +7,6 @@ import {
   Button,
   Combobox,
   Empty,
-  Icon,
   Link,
   List,
   Menu,
@@ -30,35 +29,49 @@ import { api, data } from "~/api/client";
 import type { LimitView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery } from "~/api/queries/limits";
+import { orgLimitModelsQuery, orgLimitsQuery } from "~/api/queries/org-limits";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgCurrency } from "~/kaeso/org-money";
 import { LimitEditor, draftOf, limitBody, newLimit, type LimitDraft } from "~/kaeso/limit-editor";
-import { EditLimitDialog, RemoveLimitDialog, limitBlocker, useLimitText, useParentLimits, type LimitOwner, type LimitTarget } from "~/kaeso/limits-section";
+import {
+  EditLimitDialog,
+  LimitKindGlyph,
+  RemoveLimitDialog,
+  limitBlocker,
+  useLimitText,
+  useParentLimits,
+  type LimitOwner,
+  type LimitTarget,
+} from "~/kaeso/limits-section";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { serviceAccountName, usePartyName } from "../keys/party";
 import { useProjectRights } from "~/auth/rights";
+import { useOrgRights } from "~/auth/session";
+import { orgLimitCells } from "~/features/org/limits-page";
 import { useNeedsRight } from "~/auth/needs-right";
 import { locale, t, type Locale } from "~/i18n";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { Share, lastDays } from "~/kaeso/share";
 import { LimitFigure } from "~/kaeso/limit-figure";
-import { ScopeChips, sameScope, useScopeNames } from "~/kaeso/limit-scope";
+import { ProjectScopeChips, namedModels, sameScope, scopeModels, useScopeNames } from "~/kaeso/limit-scope";
 import { providerOptions, useOrgProviderKeys, useProviders } from "~/kaeso/providers";
 
 type Level = "project" | "member" | "key";
 export type LimitsSearch = { level?: Level; sort?: "used"; add?: boolean; provider?: string };
 
+type Use = Pick<LimitView, "amount" | "used">;
+
 // How full a limit is, or null when its use isn't known.
-const share = (l: LimitView): number | null => {
+const share = (l: Use): number | null => {
   const amount = Number(l.amount);
   return l.used == null || !(amount > 0) ? null : Number(l.used) / amount;
 };
 
-const byUse = (a: LimitView, b: LimitView): number => {
+const byUse = (a: Use, b: Use): number => {
   const x = share(a);
   const y = share(b);
   return x === y ? 0 : x === null ? 1 : y === null ? -1 : y - x;
@@ -101,6 +114,13 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const limits = useQuery(limitsQuery(org, project));
   // The gateway knows each named model's provider, which the catalogue may not show to everyone.
   const forProvider = useQuery({ ...limitsQuery(org, project, { provider: search.provider ?? "" }), enabled: !!search.provider });
+  const orgLimits = useQuery({
+    ...orgLimitsQuery(org, { project, ...(search.provider ? { provider: search.provider } : {}) }),
+    enabled: useOrgRights(org).has("org.limits.view") && !search.level,
+  });
+  // The organization's limits name models as `provider/model`; its list of them carries their names.
+  const orgModels = useQuery({ ...orgLimitModelsQuery(org), enabled: !!orgLimits.data?.some((x) => x.models.length > 0) });
+  const named = useMemo(() => namedModels(orgModels.data ?? []), [orgModels.data]);
   const subjectName = useSubjectName(org, project);
   const archivedKey = useArchivedKey(org, project);
   const [adding, setAdding] = useState(!!search.add);
@@ -124,7 +144,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       replace: true,
     });
   const setLevel = (level: Level | undefined) => go({ level, sort: search.sort, provider: search.provider });
-  const { catalogue } = useScopeNames(org, project);
+  const { models: catalogue } = useScopeNames(org, project);
   const providers = useProviders(org);
   const { keys } = useOrgProviderKeys(org);
 
@@ -190,6 +210,29 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       };
     })
     .filter((g) => g.items.length > 0);
+  // The organization's limits that count the project come first: every limit here stays within them.
+  const above = orgLimits.data ?? [];
+  if (!level && above.length > 0) {
+    groups.unshift({
+      id: "org",
+      title: t("limits.orgGroup", "Organization"),
+      count: above.length,
+      items: (search.sort === "used" ? [...above].sort(byUse) : above).map((x) => ({
+        id: x.id,
+        textValue: limitDescription(x),
+        ...orgLimitCells(x, { org, models: named, providerName: (id) => providers.name(id) }),
+        actions: (
+          <Button
+            variant="ghost"
+            size="xs"
+            icon={icons.settings}
+            href={`/settings/orgs/${org}/limits`}
+            aria-label={t("limits.orgManage", "Change the {limit} in the organization's settings", { limit: limitDescription(x) })}
+          />
+        ),
+      })),
+    });
+  }
   const bare = limits.isSuccess && groups.length === 0 && !level && !search.provider;
   const remove = (x: LimitView) => {
     setRemoving(x);
@@ -338,10 +381,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
 // Floors, not widths: the meters line up across rows, and a longer text pushes its meter over instead of running into it.
 const RESETS_WIDTH: Record<Locale, string> = { en: "md:min-w-120", de: "md:min-w-180", "zh-CN": "md:min-w-120" };
 
-const KIND_ICON = { spend: icons.budget, requests: icons.requestLog, tokens: icons.stack } as const;
-
 function LimitGlyph({ org, project, limit }: { org: string; project: string; limit: LimitView }) {
-  return <Icon icon={KIND_ICON[useLimitText(org, project, limit).kind]} size="sm" />;
+  return <LimitKindGlyph kind={useLimitText(org, project, limit).kind} />;
 }
 
 function LimitTitle({
@@ -370,7 +411,7 @@ function LimitTitle({
         </Badge>
       </Tooltip>
       <span className="hidden min-w-0 shrink-1000 sm:flex">
-        <ScopeChips org={org} project={project} scope={limit} />
+        <ProjectScopeChips org={org} project={project} scope={limit} />
       </span>
       {archivedKey && (
         <Tooltip content={t("limits.keyArchivedHint", "The key is archived, so this limit no longer applies to any request.")}>
@@ -394,7 +435,7 @@ function LimitSubtitle({ org, project, limit, subject }: { org: string; project:
         ].join(" · ")}
       </span>
       <span className="flex min-w-0 sm:hidden">
-        <ScopeChips org={org} project={project} scope={limit} compact />
+        <ProjectScopeChips org={org} project={project} scope={limit} compact />
       </span>
     </span>
   );
@@ -494,7 +535,7 @@ function AddLimitDialog({
     : undefined;
   const parents = useParentLimits(org, project, { level }, owner);
   const currency = useOrgCurrency(org);
-  const models = catalogue.data ?? [];
+  const models = scopeModels(catalogue.data ?? []);
 
   const add = useApiMutation({
     mutationFn: async (to: LimitTarget) =>

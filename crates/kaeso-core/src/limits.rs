@@ -132,6 +132,7 @@ impl Period {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
+    Org,
     Project,
     Member,
     Key,
@@ -140,6 +141,7 @@ pub enum Level {
 impl Level {
     pub fn as_str(self) -> &'static str {
         match self {
+            Level::Org => "org",
             Level::Project => "project",
             Level::Member => "member",
             Level::Key => "key",
@@ -150,6 +152,7 @@ impl Level {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "id")]
 pub enum Subject {
+    Org(Uuid),
     Project(Uuid),
     User(Uuid),
     ServiceAccount(Uuid),
@@ -159,6 +162,7 @@ pub enum Subject {
 impl Subject {
     pub fn level(self) -> Level {
         match self {
+            Subject::Org(_) => Level::Org,
             Subject::Project(_) => Level::Project,
             Subject::User(_) | Subject::ServiceAccount(_) => Level::Member,
             Subject::Key(_) => Level::Key,
@@ -171,6 +175,36 @@ impl Subject {
 pub struct ScopedModel {
     pub id: Uuid,
     pub provider: String,
+    // The provider's model the entry calls, so an organization's limit on it covers this one.
+    #[serde(default)]
+    pub called: String,
+}
+
+/// A provider's model an organization's limit names, as every project's catalogue calls it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct NamedModel {
+    pub provider: String,
+    pub model: String,
+}
+
+impl NamedModel {
+    /// `provider/model`, as the Model API names a model.
+    pub fn parse(s: &str) -> Option<NamedModel> {
+        let (provider, model) = s.split_once('/')?;
+        let valid = crate::provider::ProviderId::is_valid(provider)
+            && provider.len() <= 40
+            && (1..=200).contains(&model.len());
+        valid.then(|| NamedModel {
+            provider: provider.to_owned(),
+            model: model.to_owned(),
+        })
+    }
+}
+
+impl std::fmt::Display for NamedModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.provider, self.model)
+    }
 }
 
 /// What a limit counts: every request when empty, else only the requests served by one of its
@@ -178,21 +212,26 @@ pub struct ScopedModel {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Scope {
     pub models: Vec<ScopedModel>,
+    #[serde(default)]
+    pub named: Vec<NamedModel>,
     pub providers: Vec<String>,
 }
 
-/// The catalogue model and the provider that serve a request, as limits see it. Observed
-/// requests may have no catalogue model; a request that reached no provider has no target.
+/// The catalogue model, the provider's model it calls and the provider that serve a request, as
+/// limits see it. Observed requests may have no catalogue model; a request that reached no
+/// provider has no target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target<'a> {
     pub model: Option<Uuid>,
+    pub model_id: &'a str,
     pub provider: &'a str,
 }
 
 impl<'a> Target<'a> {
-    pub fn new(model: Uuid, provider: &'a str) -> Target<'a> {
+    pub fn new(model: Uuid, model_id: &'a str, provider: &'a str) -> Target<'a> {
         Target {
             model: Some(model),
+            model_id,
             provider,
         }
     }
@@ -206,15 +245,32 @@ impl Scope {
         models.dedup_by(|a, b| a.id == b.id);
         providers.sort();
         providers.dedup();
-        Scope { models, providers }
+        Scope {
+            models,
+            named: Vec::new(),
+            providers,
+        }
+    }
+
+    pub fn with_named(mut self, mut named: Vec<NamedModel>) -> Scope {
+        named.sort();
+        named.dedup();
+        self.named = named;
+        self
     }
 
     pub fn is_every(&self) -> bool {
-        self.models.is_empty() && self.providers.is_empty()
+        self.models.is_empty() && self.named.is_empty() && self.providers.is_empty()
     }
 
     pub fn entries(&self) -> usize {
-        self.models.len() + self.providers.len()
+        self.models.len() + self.named.len() + self.providers.len()
+    }
+
+    fn names_model(&self, provider: &str, model: &str) -> bool {
+        self.named
+            .iter()
+            .any(|n| n.provider == provider && n.model == model)
     }
 
     pub fn model_ids(&self) -> Vec<Uuid> {
@@ -231,46 +287,46 @@ impl Scope {
                 .model
                 .is_some_and(|m| self.models.iter().any(|s| s.id == m))
             || self.names_provider(target.provider)
+            || self.names_model(target.provider, target.model_id)
     }
 
-    /// Whether every request `other` counts is counted here too: a model is covered by itself
-    /// or by its provider.
+    /// Whether every request `other` counts is counted here too: a model is covered by itself,
+    /// by the provider's model it calls or by its provider.
     pub fn covers(&self, other: &Scope) -> bool {
         self.is_every()
             || (!other.is_every()
                 && other.providers.iter().all(|p| self.names_provider(p))
                 && other.models.iter().all(|m| {
-                    self.models.iter().any(|s| s.id == m.id) || self.names_provider(&m.provider)
+                    self.models.iter().any(|s| s.id == m.id)
+                        || self.names_provider(&m.provider)
+                        || self.names_model(&m.provider, &m.called)
+                })
+                && other.named.iter().all(|n| {
+                    self.names_provider(&n.provider) || self.names_model(&n.provider, &n.model)
                 }))
     }
 
     pub fn fingerprint(&self) -> Option<String> {
-        if self.is_every() {
-            return None;
-        }
-        // FNV-1a per entry, summed: order-free without sorting, and stable across processes and
-        // releases, unlike the standard library's hasher.
-        fn fnv(tag: u8, bytes: &[u8]) -> u64 {
-            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-            for b in std::iter::once(&tag).chain(bytes) {
-                hash ^= u64::from(*b);
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            hash
-        }
-        let hash = self
-            .models
+        (!self.is_every()).then(|| format!("s{:016x}", self.entries_hash()))
+    }
+
+    fn entries_hash(&self) -> u64 {
+        self.models
             .iter()
             .map(|m| fnv(b'm', m.id.as_bytes()))
+            .chain(
+                self.named
+                    .iter()
+                    .map(|n| fnv(b'n', n.to_string().as_bytes())),
+            )
             .chain(self.providers.iter().map(|p| fnv(b'p', p.as_bytes())))
-            .fold(0u64, u64::wrapping_add);
-        Some(format!("s{hash:016x}"))
+            .fold(0u64, u64::wrapping_add)
     }
 
     /// Two scopes that count the same requests, whatever their order.
     pub fn same(&self, other: &Scope) -> bool {
         let ids = |s: &Scope| s.models.iter().map(|m| m.id).collect::<Vec<_>>();
-        ids(self) == ids(other) && self.providers == other.providers
+        ids(self) == ids(other) && self.named == other.named && self.providers == other.providers
     }
 }
 
@@ -288,15 +344,45 @@ pub struct Limit {
     pub currency: Option<String>,
     pub hard: bool,
     pub thresholds: Vec<u8>,
+    // An organization's limit counts these projects, every one when empty.
+    #[serde(default)]
+    pub projects: Vec<Uuid>,
+}
+
+// FNV-1a per entry, summed by the callers: order-free without sorting, and stable across processes
+// and releases, unlike the standard library's hasher.
+fn fnv(tag: u8, bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in std::iter::once(&tag).chain(bytes) {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 impl Limit {
-    // Carries the scope, so a changed scope counts afresh and old rebuilds can't write into it.
-    pub fn counter(&self, now: OffsetDateTime) -> String {
-        match self.scope.fingerprint() {
-            Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
-            None => self.holds(now),
+    /// Whether the limit counts what this project, member and key do.
+    pub fn counts(&self, project: Uuid, member: Option<Subject>, key: Option<Uuid>) -> bool {
+        match self.subject {
+            Subject::Org(_) => self.projects.is_empty() || self.projects.contains(&project),
+            Subject::Project(p) => p == project,
+            Subject::Key(k) => key == Some(k),
+            s => member == Some(s),
         }
+    }
+
+    // Carries the scope and an organization's projects, so a change to what it counts counts afresh
+    // and old rebuilds can't write into it. Without projects the key is the scope's alone.
+    pub fn counter(&self, now: OffsetDateTime) -> String {
+        if self.scope.is_every() && self.projects.is_empty() {
+            return self.holds(now);
+        }
+        let hash = self
+            .projects
+            .iter()
+            .map(|p| fnv(b'j', p.as_bytes()))
+            .fold(self.scope.entries_hash(), u64::wrapping_add);
+        format!("lim:{}:s{hash:016x}:{}", self.id, self.period.instance(now))
     }
 
     // Not scoped, so work admitted before a scope changed stays held and is released where held.
@@ -407,6 +493,30 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
             "A tool call rate counts every tool; name no models or providers.",
         ));
     }
+    // A catalogue model belongs to one project, so an organization's limit names a provider's
+    // model instead, which a project's limit never needs.
+    match l.subject {
+        Subject::Org(_) if !l.scope.models.is_empty() => {
+            return Err(invalid(
+                "models",
+                "An organization's limit names models as `provider/model`, such as `openai/gpt-5.4`.",
+            ));
+        }
+        Subject::Org(_) => {}
+        _ if !l.scope.named.is_empty() => {
+            return Err(invalid(
+                "models",
+                "A project's limit names models by their catalogue id, such as `model_…`.",
+            ));
+        }
+        _ if !l.projects.is_empty() => {
+            return Err(invalid(
+                "projects",
+                "Only an organization's limit names projects.",
+            ));
+        }
+        _ => {}
+    }
     if l.scope.entries() > MAX_SCOPE {
         return Err(invalid(
             scope_field(&l.scope),
@@ -432,7 +542,7 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
 }
 
 fn scope_field(s: &Scope) -> &'static str {
-    if s.models.is_empty() {
+    if s.models.is_empty() && s.named.is_empty() {
         "providers"
     } else {
         "models"
@@ -444,38 +554,32 @@ pub fn amount<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Decimal>, D::Err
 }
 
 pub fn applicable<'l>(
-    limits: &'l [Limit],
+    limits: impl IntoIterator<Item = &'l Limit>,
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
     target: Target<'_>,
 ) -> Vec<&'l Limit> {
     limits
-        .iter()
+        .into_iter()
         .filter(|l| {
-            let subject = l.subject == Subject::Project(project)
-                || Some(l.subject) == member
-                || key.is_some_and(|k| l.subject == Subject::Key(k));
-            subject && l.kind != Kind::ToolCallRate && l.scope.matches(target)
+            l.counts(project, member, key)
+                && l.kind != Kind::ToolCallRate
+                && l.scope.matches(target)
         })
         .collect()
 }
 
-// A tool call counts against the tool call rates of its project, its member and its key.
-pub fn applicable_to_tools(
-    limits: &[Limit],
+// A tool call counts against the tool call rates of its organization, project, member and key.
+pub fn applicable_to_tools<'l>(
+    limits: impl IntoIterator<Item = &'l Limit>,
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
-) -> Vec<&Limit> {
+) -> Vec<&'l Limit> {
     limits
-        .iter()
-        .filter(|l| {
-            l.kind == Kind::ToolCallRate
-                && (l.subject == Subject::Project(project)
-                    || Some(l.subject) == member
-                    || key.is_some_and(|k| l.subject == Subject::Key(k)))
-        })
+        .into_iter()
+        .filter(|l| l.kind == Kind::ToolCallRate && l.counts(project, member, key))
         .collect()
 }
 
@@ -483,19 +587,17 @@ pub fn applicable_to_tools(
 // of its project, its member and its key: those for every request, and those whose scope names
 // its model or provider when it has them.
 pub fn applicable_to_follow_ups<'l>(
-    limits: &'l [Limit],
+    limits: impl IntoIterator<Item = &'l Limit>,
     project: Uuid,
     member: Option<Subject>,
     key: Option<Uuid>,
     target: Option<Target<'_>>,
 ) -> Vec<&'l Limit> {
     limits
-        .iter()
+        .into_iter()
         .filter(|l| {
             l.kind == Kind::RequestRate
-                && (l.subject == Subject::Project(project)
-                    || Some(l.subject) == member
-                    || key.is_some_and(|k| l.subject == Subject::Key(k)))
+                && l.counts(project, member, key)
                 && target.map_or(l.scope.is_every(), |t| l.scope.matches(t))
         })
         .collect()
@@ -933,6 +1035,7 @@ mod tests {
             currency: (kind == Kind::SpendBudget).then(|| "USD".to_owned()),
             hard: true,
             thresholds: kind.default_thresholds(),
+            projects: Vec::new(),
         }
     }
 
@@ -946,6 +1049,7 @@ mod tests {
                 .map(|(id, provider)| ScopedModel {
                     id: *id,
                     provider: (*provider).to_owned(),
+                    called: String::new(),
                 })
                 .collect(),
             Vec::new(),
@@ -965,32 +1069,35 @@ mod tests {
     fn a_scope_counts_a_request_its_model_or_its_provider_matches() {
         let (opus, sonnet, flash) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let every = Scope::default();
-        assert!(every.matches(Target::new(opus, "anthropic")));
+        assert!(every.matches(Target::new(opus, "", "anthropic")));
         assert!(every.matches(Target {
             model: None,
+            model_id: "",
             provider: ""
         }));
 
         let two_models = models(&[(opus, "anthropic"), (sonnet, "anthropic")]);
-        assert!(two_models.matches(Target::new(sonnet, "anthropic")));
+        assert!(two_models.matches(Target::new(sonnet, "", "anthropic")));
         assert!(
-            !two_models.matches(Target::new(Uuid::from_u128(9), "anthropic")),
+            !two_models.matches(Target::new(Uuid::from_u128(9), "", "anthropic")),
             "another model of the same provider"
         );
 
         let anthropic_and_flash = mixed(&[(flash, "deepseek")], &["anthropic"]);
-        assert!(anthropic_and_flash.matches(Target::new(Uuid::from_u128(9), "anthropic")));
-        assert!(anthropic_and_flash.matches(Target::new(flash, "deepseek")));
-        assert!(!anthropic_and_flash.matches(Target::new(Uuid::from_u128(8), "deepseek")));
+        assert!(anthropic_and_flash.matches(Target::new(Uuid::from_u128(9), "", "anthropic")));
+        assert!(anthropic_and_flash.matches(Target::new(flash, "", "deepseek")));
+        assert!(!anthropic_and_flash.matches(Target::new(Uuid::from_u128(8), "", "deepseek")));
         assert!(
             anthropic_and_flash.matches(Target {
                 model: None,
+                model_id: "",
                 provider: "anthropic"
             }),
             "an observed request without a catalogue model counts by its provider"
         );
         assert!(!providers(&["anthropic"]).matches(Target {
             model: None,
+            model_id: "",
             provider: ""
         }));
         assert_eq!(anthropic_and_flash.entries(), 2);
@@ -1075,6 +1182,169 @@ mod tests {
             providers(&["a", "b"]).fingerprint()
         );
         assert_eq!(Scope::default().fingerprint(), None);
+        assert_eq!(
+            l.counter(now),
+            format!("lim:{}:{}:m2026-11", l.id, l.scope.fingerprint().unwrap()),
+            "a project's limit keeps the scope's key"
+        );
+
+        let (a, b) = (Uuid::from_u128(10), Uuid::from_u128(11));
+        let mut org = limit(
+            Subject::Org(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(5),
+        );
+        org.projects = vec![a, b];
+        let both = org.counter(now);
+        assert!(both.starts_with(&format!("lim:{}:s", org.id)) && both.ends_with(":m2026-11"));
+        org.projects = vec![b, a];
+        assert_eq!(org.counter(now), both, "order doesn't matter");
+        org.projects = vec![a];
+        assert_ne!(
+            org.counter(now),
+            both,
+            "a project leaving starts fresh counters"
+        );
+        org.scope = providers(&["anthropic"]);
+        let scoped = org.counter(now);
+        org.projects.clear();
+        assert_ne!(org.counter(now), scoped);
+        assert_eq!(
+            org.counter(now),
+            format!(
+                "lim:{}:{}:m2026-11",
+                org.id,
+                org.scope.fingerprint().unwrap()
+            )
+        );
+        org.scope = Scope::default();
+        assert_eq!(
+            org.counter(now),
+            org.holds(now),
+            "every project, every request"
+        );
+    }
+
+    fn named(list: &[&str]) -> Scope {
+        Scope::default().with_named(list.iter().map(|n| NamedModel::parse(n).unwrap()).collect())
+    }
+
+    #[test]
+    fn an_organizations_limit_counts_its_projects_and_names_models_by_provider_and_id() {
+        let (org, first, second) = (
+            Uuid::from_u128(10),
+            Uuid::from_u128(11),
+            Uuid::from_u128(12),
+        );
+        let mut l = limit(
+            Subject::Org(org),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(200),
+        );
+        assert!(l.counts(first, None, None) && l.counts(second, None, None));
+        l.projects = vec![first];
+        assert!(l.counts(first, None, None) && !l.counts(second, None, None));
+        l.scope = named(&["anthropic/claude-opus-5-5"]);
+        let opus = Target::new(Uuid::from_u128(1), "claude-opus-5-5", "anthropic");
+        assert!(l.scope.matches(opus));
+        assert!(!l.scope.matches(Target::new(
+            Uuid::from_u128(1),
+            "claude-sonnet-5-5",
+            "anthropic"
+        )));
+        assert!(
+            !l.scope.matches(Target::new(
+                Uuid::from_u128(1),
+                "claude-opus-5-5",
+                "bedrock"
+            )),
+            "the same model at another provider is another model"
+        );
+        let all = [l];
+        assert_eq!(applicable(&all, first, None, None, opus).len(), 1);
+        assert!(applicable(&all, second, None, None, opus).is_empty());
+        assert_eq!(Level::Org.as_str(), "org");
+        assert!(Level::Org < Level::Project, "the least specific level");
+    }
+
+    #[test]
+    fn a_named_model_covers_the_catalogue_entries_that_call_it() {
+        let parent = named(&["anthropic/claude-opus-5-5"]);
+        let entry = |id: u128, called: &str| {
+            Scope::new(
+                vec![ScopedModel {
+                    id: Uuid::from_u128(id),
+                    provider: "anthropic".to_owned(),
+                    called: called.to_owned(),
+                }],
+                Vec::new(),
+            )
+        };
+        assert!(parent.covers(&entry(1, "claude-opus-5-5")));
+        assert!(!parent.covers(&entry(2, "claude-sonnet-5-5")));
+        assert!(providers(&["anthropic"]).covers(&parent));
+        assert!(!parent.covers(&providers(&["anthropic"])));
+        assert!(parent.same(&named(&["anthropic/claude-opus-5-5"])));
+        assert!(!parent.same(&named(&["anthropic/claude-sonnet-5-5"])));
+        assert_eq!(parent.entries(), 1);
+        assert_ne!(
+            parent.fingerprint(),
+            providers(&["anthropic"]).fingerprint()
+        );
+        assert_eq!(
+            NamedModel::parse("openai/gpt-5.4").unwrap().to_string(),
+            "openai/gpt-5.4"
+        );
+        for bad in ["gpt-5.4", "OpenAI/gpt-5.4", "openai/", "/gpt-5.4"] {
+            assert!(NamedModel::parse(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_an_organizations_limit_names_models_by_id_and_projects() {
+        let org = limit(
+            Subject::Org(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Month,
+            dec!(1000),
+        );
+        let with_entry = Limit {
+            scope: models(&[(Uuid::from_u128(1), "anthropic")]),
+            ..org.clone()
+        };
+        let refused = validate_usd(&with_entry).unwrap_err();
+        assert_eq!(refused.field, "models");
+        assert!(
+            refused.message.contains("`provider/model`"),
+            "{}",
+            refused.message
+        );
+        assert!(
+            validate_usd(&Limit {
+                scope: named(&["anthropic/claude-opus-5-5"]),
+                projects: vec![Uuid::from_u128(5)],
+                ..org.clone()
+            })
+            .is_ok()
+        );
+        let project = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Month,
+            dec!(1000),
+        );
+        let named_entry = Limit {
+            scope: named(&["anthropic/claude-opus-5-5"]),
+            ..project.clone()
+        };
+        assert_eq!(validate_usd(&named_entry).unwrap_err().field, "models");
+        let with_projects = Limit {
+            projects: vec![Uuid::from_u128(5)],
+            ..project
+        };
+        assert_eq!(validate_usd(&with_projects).unwrap_err().field, "projects");
     }
 
     #[test]
@@ -1134,11 +1404,17 @@ mod tests {
         requests.scope = providers(&["openai"]);
         let all = [anthropic.clone(), every.clone(), requests.clone()];
         assert_eq!(
-            applicable(&all, project, None, None, Target::new(opus, "anthropic")),
+            applicable(
+                &all,
+                project,
+                None,
+                None,
+                Target::new(opus, "", "anthropic")
+            ),
             [&anthropic, &every]
         );
         assert_eq!(
-            applicable(&all, project, None, None, Target::new(gpt, "openai")),
+            applicable(&all, project, None, None, Target::new(gpt, "", "openai")),
             [&every, &requests]
         );
         assert_eq!(
@@ -1149,6 +1425,7 @@ mod tests {
                 None,
                 Some(Target {
                     model: None,
+                    model_id: "",
                     provider: "openai"
                 })
             ),
@@ -2078,7 +2355,7 @@ mod tests {
                 dec!(1),
             ),
         ];
-        let at = Target::new(model, "openai");
+        let at = Target::new(model, "", "openai");
         let got = applicable(&all, project, Some(Subject::User(user)), Some(key), at);
         assert_eq!(got.len(), 3);
         assert!(got.contains(&&scoped));
@@ -2236,7 +2513,13 @@ mod tests {
         let all = [tools.clone(), requests.clone()];
         let model = Uuid::from_u128(3);
         assert_eq!(
-            applicable(&all, project, None, Some(key), Target::new(model, "openai")),
+            applicable(
+                &all,
+                project,
+                None,
+                Some(key),
+                Target::new(model, "", "openai")
+            ),
             [&requests]
         );
         assert_eq!(
@@ -2287,7 +2570,7 @@ mod tests {
                 project,
                 None,
                 Some(key),
-                Some(Target::new(model, "openai"))
+                Some(Target::new(model, "", "openai"))
             ),
             [&every, &own]
         );
@@ -2301,7 +2584,7 @@ mod tests {
                 project,
                 None,
                 None,
-                Some(Target::new(model, "openai"))
+                Some(Target::new(model, "", "openai"))
             )
             .is_empty()
         );

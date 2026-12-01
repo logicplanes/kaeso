@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, prices, metadata, status, view, created_at, accounted_at FROM batches WHERE accounted_at IS NULL ORDER BY created_at LIMIT $1",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, created_at, accounted_at FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
   "describe": {
     "columns": [
       {
@@ -181,6 +181,17 @@
       },
       {
         "ordinal": 16,
+        "name": "called_model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "batches",
+            "name": "called_model"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
         "name": "prices",
         "type_info": "Jsonb",
         "origin": {
@@ -191,7 +202,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "metadata",
         "type_info": "Jsonb",
         "origin": {
@@ -202,7 +213,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "status",
         "type_info": "Text",
         "origin": {
@@ -213,7 +224,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "view",
         "type_info": "Jsonb",
         "origin": {
@@ -224,7 +235,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -235,7 +246,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "accounted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -248,7 +259,9 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Uuid",
+        "Uuid",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -270,11 +283,12 @@
       false,
       true,
       true,
+      true,
       false,
       false,
       false,
       true
     ]
   },
-  "hash": "4402ca20a37996da057ce9750f77739256c80728901fa5776b53e4bb727a5dc3"
+  "hash": "5d3c59ad3ac058f56bd11936c18df81e56710cf07878a71261d830643536615d"
 }

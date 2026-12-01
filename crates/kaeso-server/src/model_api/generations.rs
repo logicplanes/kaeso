@@ -389,6 +389,7 @@ async fn reach(
             caller,
             kaeso_core::limits::Target {
                 model: row.catalogue_model_id,
+                model_id: &row.upstream_model,
                 provider: &row.provider,
             },
         )

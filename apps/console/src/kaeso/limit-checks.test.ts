@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LimitView } from "~/api/generated/types";
 import { parentConflict } from "./limit-checks";
+import { scopeModels } from "./limit-scope";
 import { limitBody, limitProblem, newLimit } from "./limit-editor";
 import { catalogueModel } from "~/test/fixtures/project";
 
@@ -30,7 +31,7 @@ describe("parentConflict", () => {
   });
   it("compares only the same kind and period, under a parent that counts every request the draft does", () => {
     const draft = { ...newLimit(), amount: "80" };
-    const catalogue = [catalogueModel({ id: "cm_a", provider: "anthropic" }), catalogueModel({ id: "cm_b", provider: "openai" })];
+    const catalogue = scopeModels([catalogueModel({ id: "cm_a", provider: "anthropic" }), catalogueModel({ id: "cm_b", provider: "openai" })]);
     expect(parentConflict({ ...draft, period: "day" }, [limit({})])).toBeNull();
     expect(parentConflict({ ...draft, kind: "token_budget" }, [limit({})])).toBeNull();
     expect(parentConflict({ ...draft, models: ["cm_a"] }, [limit({ models: ["cm_b"] })], catalogue)).toBeNull();

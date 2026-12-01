@@ -158,5 +158,6 @@
   "shell.palette.inProject": "In {project}",
   "shell.settings.webhooks": "Webhooks",
   "shell.settings.guardrails": "Guardrails",
-  "shell.settings.sharedLinks": "Geteilte Links"
+  "shell.settings.sharedLinks": "Geteilte Links",
+  "shell.settings.limits": "Limits"
 }

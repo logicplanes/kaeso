@@ -102,6 +102,7 @@
   "shell.settings.connections": "Connections",
   "shell.settings.general": "General",
   "shell.settings.guardrails": "Guardrails",
+  "shell.settings.limits": "Limits",
   "shell.settings.logging": "Logging",
   "shell.settings.memberships": "Memberships",
   "shell.settings.notifications": "Notifications",

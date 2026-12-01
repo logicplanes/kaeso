@@ -76,7 +76,7 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 
 | 类型 | `data` |
 | --- | --- |
-| `budget.alert` | `limit_id`、`kind`（`token_budget` 或 `spend_budget`）、`period`、`amount`、`used`、`percent`（越过的阈值）、`applies_to`（`{"type": "project"}`，或带 `name` 的 `member` 或 `key`）、`resets_at`（总额限额为 `null`） |
+| `budget.alert` | `limit_id`、`kind`（`token_budget` 或 `spend_budget`）、`period`、`amount`、`used`、`percent`（越过的阈值）、`applies_to`（组织限额为 `{"type": "org"}`，或 `{"type": "project"}`，或带 `name` 的 `member` 或 `key`）、`resets_at`（总额限额为 `null`） |
 | `limit.reached` | `limit_id`、`kind`、`period`、`amount`、`applies_to`、`resets_at` |
 | `key.expiring` | `key_id`、`key`（密钥名称）、`owner`（用户 ID，服务账户的密钥为 `null`）、`expires_at`、`days` |
 | `project.content_logging_changed` | `on`、`by`（更改者） |

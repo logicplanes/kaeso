@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM limits WHERE org_id = $1 AND level = 'org' AND id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8ca61e865132e5a13f911dac229a211eeff56f581b5018128c2a39857c9ac740"
+}

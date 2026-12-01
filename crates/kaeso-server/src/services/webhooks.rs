@@ -305,6 +305,7 @@ fn price(p: Price) -> &'static str {
 
 pub fn applies_to(scope: BudgetScope<'_>) -> Value {
     match scope {
+        BudgetScope::Organization => json!({ "type": "org" }),
         BudgetScope::Project => json!({ "type": "project" }),
         BudgetScope::Member(name) => json!({ "type": "member", "name": name }),
         BudgetScope::Key(name) => json!({ "type": "key", "name": name }),

@@ -653,6 +653,25 @@ pub struct UserProject {
 
 impl_grant!(UserProject);
 
+/// A member's projects in one organization, archived ones too, whose catalogues stay readable.
+pub async fn projects_in_org(
+    db: impl PgExecutor<'_>,
+    user_id: Uuid,
+    org_id: Uuid,
+) -> Result<Vec<UserProject>, StoreError> {
+    Ok(sqlx::query_as!(
+        UserProject,
+        "SELECT p.org_id, p.id AS project_id, p.name AS project_name, p.avatar AS project_avatar, \
+         m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m JOIN projects p ON p.id = m.project_id \
+         LEFT JOIN org_roles r ON r.id = m.role_id \
+         WHERE m.user_id = $1 AND p.org_id = $2 ORDER BY p.id",
+        user_id,
+        org_id
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn projects_of_user(
     db: impl PgExecutor<'_>,
     user_id: Uuid,

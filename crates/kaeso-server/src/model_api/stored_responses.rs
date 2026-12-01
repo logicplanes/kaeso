@@ -100,7 +100,7 @@ async fn find(state: &AppState, caller: &Caller, id: &str) -> Result<Found, KppE
     pipeline::admit_follow_up(
         state,
         caller,
-        kaeso_core::limits::Target::new(row.catalogue_model_id, &row.provider),
+        kaeso_core::limits::Target::new(row.catalogue_model_id, &row.model, &row.provider),
     )
     .await?;
     let provider = kaeso_core::provider::provider(&row.provider)
