@@ -244,6 +244,8 @@ pub struct Removed {
     pub credentials: u64,
     pub models: u64,
     pub projects: Vec<Uuid>,
+    /// Whether one of the organization's own limits named the provider.
+    pub org_limits: bool,
 }
 
 pub async fn delete(
@@ -251,10 +253,13 @@ pub async fn delete(
     org_id: Uuid,
     provider: &str,
 ) -> Result<Option<Removed>, StoreError> {
-    // The provider and its models leave limit scopes: each project's limits lock comes first,
-    // in the order a limit change takes it, and in one order across projects.
+    // The provider and its models leave limit scopes: the organization's limits lock and each
+    // project's come first, in the order a limit change takes them, and in one order across
+    // projects.
+    crate::pg::limits::lock_org(&mut *db, org_id).await?;
     let limited = sqlx::query_scalar!(
-        "SELECT DISTINCT project_id FROM limits WHERE org_id = $1 ORDER BY project_id",
+        "SELECT DISTINCT project_id AS \"project_id!\" FROM limits WHERE org_id = $1 AND project_id IS NOT NULL \
+         ORDER BY project_id",
         org_id
     )
     .fetch_all(&mut *db)
@@ -289,13 +294,15 @@ pub async fn delete(
     .fetch_all(&mut *db)
     .await?;
     let models = u64::try_from(projects.len()).unwrap_or(u64::MAX);
-    projects.extend(crate::pg::limits::forget_provider(&mut *db, org_id, provider).await?);
+    let forgotten = crate::pg::limits::forget_provider(&mut *db, org_id, provider).await?;
+    projects.extend(forgotten.projects);
     projects.sort_unstable();
     projects.dedup();
     Ok(Some(Removed {
         credentials,
         models,
         projects,
+        org_limits: forgotten.org,
     }))
 }
 

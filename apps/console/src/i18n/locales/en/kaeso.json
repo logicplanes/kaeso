@@ -233,7 +233,7 @@
   "kaeso.limits.editHint": "The {limit}; to change its kind or period, remove it and add another.",
   "kaeso.limits.editThe": "Edit the {limit}",
   "kaeso.limits.enterAmount": "Enter an amount",
-  "kaeso.limits.higherThanAbove": "Higher than the {level, select, project {project's} other {member's}} {limit}; a lower level can't be higher than the one above it",
+  "kaeso.limits.higherThanAbove": "Higher than the {level, select, org {organization's} project {project's} other {member's}} {limit}; a lower level can't be higher than the one above it",
   "kaeso.limits.neverResets": "Never resets",
   "kaeso.limits.observedNote": "{amount} of it reported by sources; Kaeso counts it but can't stop those requests.",
   "kaeso.limits.overLastMinute": "Over the last minute",

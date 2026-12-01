@@ -136,11 +136,12 @@ impl Batch {
         }
     }
 
+    /// What `l` counts of the usage not yet written: `project`'s, or for an organization's
+    /// limit that of the projects it counts.
     pub fn pending(
         &self,
         project: Uuid,
-        subject: Subject,
-        scope: &limits::Scope,
+        l: &limits::Limit,
         since: Option<Date>,
     ) -> (i64, Decimal, i64) {
         let state = lock(&self.rows);
@@ -148,16 +149,21 @@ impl Batch {
         open.iter()
             .flat_map(|o| o.values())
             .chain(state.flushing.values().flatten())
-            .filter(|r| r.project_id == project)
-            .filter(|r| match subject {
-                Subject::Project(_) => true,
-                Subject::User(u) => r.user_id == Some(u),
-                Subject::ServiceAccount(s) => r.service_account_id == Some(s),
-                Subject::Key(k) => r.api_key_id == Some(k),
+            .filter(|r| match l.subject {
+                Subject::Org(org) => {
+                    r.org_id == org && (l.projects.is_empty() || l.projects.contains(&r.project_id))
+                }
+                Subject::Project(_) => r.project_id == project,
+                Subject::User(u) => r.project_id == project && r.user_id == Some(u),
+                Subject::ServiceAccount(s) => {
+                    r.project_id == project && r.service_account_id == Some(s)
+                }
+                Subject::Key(k) => r.project_id == project && r.api_key_id == Some(k),
             })
             .filter(|r| {
-                scope.matches(limits::Target {
+                l.scope.matches(limits::Target {
                     model: r.catalogue_model_id,
+                    model_id: &r.model_id,
                     provider: &r.provider,
                 })
             })
@@ -552,7 +558,11 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     let request_id = outcome.request_id.to_string();
     let at = outcome.budget_at.unwrap_or(outcome.started_at);
     if served(outcome) && billed_when_done(outcome) && !outcome.job_billed {
-        let target = limits::Target::new(entry, outcome.provider_id());
+        let target = limits::Target::new(
+            entry,
+            outcome.model_id.as_deref().unwrap_or_default(),
+            outcome.provider_id(),
+        );
         let held = engine::hold_job(state, &caller, target, &request_id, at).await;
         drop(finishing);
         if let Err(e) = held {
@@ -567,7 +577,11 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         nano_usd: cost::nano_usd(charged_cost(outcome, &usage, c)),
         succeeded: !outcome.is_error(),
     };
-    let target = limits::Target::new(entry, outcome.provider_id());
+    let target = limits::Target::new(
+        entry,
+        outcome.model_id.as_deref().unwrap_or_default(),
+        outcome.provider_id(),
+    );
     let charged = engine::charge(state, &caller, target, &request_id, at, charge).await;
     drop(finishing);
     match charged {
@@ -688,7 +702,14 @@ async fn alert(
                 continue;
             }
         }
-        let mut to = match store::alert_recipients(&state.pg, project).await {
+        // An organization's limit alerts its owners and admins, and reads as the organization's.
+        let of_org = matches!(limit.subject, Subject::Org(_));
+        let found = if of_org {
+            store::org_alert_recipients(&state.pg, org).await
+        } else {
+            store::alert_recipients(&state.pg, project).await
+        };
+        let mut to = match found {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(error = %e, "cannot find budget alert recipients");
@@ -735,12 +756,16 @@ async fn alert(
             used: &used_amount,
             resets: system::resets(limit, at),
         };
-        let url = format!(
-            "{}orgs/{}/projects/{}/limits",
-            state.config.public_url,
-            OrgId::from_uuid(org),
-            kaeso_core::id::ProjectId::from_uuid(project)
-        );
+        let open = if of_org {
+            format!("settings/orgs/{}/limits", OrgId::from_uuid(org))
+        } else {
+            format!(
+                "orgs/{}/projects/{}/limits",
+                OrgId::from_uuid(org),
+                kaeso_core::id::ProjectId::from_uuid(project)
+            )
+        };
+        let url = format!("{}{open}", state.config.public_url);
         let resets_at = alert.resets.map_or(serde_json::Value::Null, |r| {
             r.assume_utc()
                 .format(&time::format_description::well_known::Rfc3339)
@@ -759,18 +784,14 @@ async fn alert(
         let event = crate::services::webhooks::Event {
             kind: Kind::BudgetAlerts,
             org,
-            project: Some(project),
+            project: (!of_org).then_some(project),
             event_type: "budget.alert",
             data,
             summary: crate::services::webhooks::without_place(
                 &kaeso_mail::templates::budget_alert(kaeso_mail::Locale::En, "", &alert, &url)
                     .subject,
             ),
-            open: format!(
-                "orgs/{}/projects/{}/limits",
-                OrgId::from_uuid(org),
-                kaeso_core::id::ProjectId::from_uuid(project)
-            ),
+            open,
         };
         crate::services::webhooks::queue_or_warn(state, &event).await;
         for (user, email) in &to {
@@ -807,12 +828,12 @@ async fn names(
     limit: &Limit,
 ) -> crate::platform::error::ApiResult<(String, String, Option<String>)> {
     use crate::services::notifications::triggers::{org_name, project_name};
+    let organization = org_name(state, org).await?;
+    if matches!(limit.subject, Subject::Org(_)) {
+        return Ok((organization.clone(), organization, None));
+    }
     let (name, _) = system::scope_of(state, project, limit.subject).await?;
-    Ok((
-        org_name(state, org).await?,
-        project_name(state, org, project).await?,
-        name,
-    ))
+    Ok((organization, project_name(state, org, project).await?, name))
 }
 
 fn budget_of(limit: &Limit) -> Budget {
@@ -944,20 +965,26 @@ mod tests {
         );
     }
 
+    fn every_request(project: Uuid) -> Limit {
+        Limit {
+            id: Uuid::nil(),
+            subject: Subject::Project(project),
+            kind: limits::Kind::TokenBudget,
+            scope: limits::Scope::default(),
+            period: limits::Period::Total,
+            amount: Decimal::ONE,
+            currency: None,
+            hard: true,
+            thresholds: Vec::new(),
+            projects: Vec::new(),
+        }
+    }
+
     #[test]
     fn rows_being_written_still_count_until_they_are_written() {
         let batch = Batch::default();
         let project = Uuid::from_u128(1);
-        let pending = || {
-            batch
-                .pending(
-                    project,
-                    Subject::Project(project),
-                    &limits::Scope::default(),
-                    None,
-                )
-                .0
-        };
+        let pending = || batch.pending(project, &every_request(project), None).0;
         batch.add(row(1, 1, "a"));
         let first = batch.take();
         assert_eq!(pending(), 2, "taken for a write that has not finished");
@@ -1020,12 +1047,7 @@ mod tests {
         }
         let project = Uuid::from_u128(1);
         assert_eq!(
-            batch.pending(
-                project,
-                Subject::Project(project),
-                &limits::Scope::default(),
-                None
-            ),
+            batch.pending(project, &every_request(project), None),
             (1600, Decimal::ZERO, 800)
         );
         let taken: Vec<(u128, String, i64)> = batch
@@ -1117,6 +1139,7 @@ mod tests {
                         currency: (kind == limits::Kind::SpendBudget).then(|| "EUR".to_owned()),
                         hard: false,
                         thresholds: vec![80],
+                        projects: Vec::new(),
                     };
                     assert_eq!(budget_of(&limit).english(), limit.describe());
                 }

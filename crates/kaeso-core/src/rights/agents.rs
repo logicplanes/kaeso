@@ -100,6 +100,7 @@ impl AgentPreset {
                 R::UsageOrgView,
                 R::CostsOrgView,
                 R::AuditLogView,
+                R::OrgLimitsView,
             ]
             .into_iter()
             .collect(),

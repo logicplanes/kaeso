@@ -207,8 +207,13 @@ async fn create_key(
         .await?;
     }
     for l in &key_limits {
-        kaeso_store::pg::limits::insert(&mut tx, project.project.org_id, project.project.id, l)
-            .await?;
+        kaeso_store::pg::limits::insert(
+            &mut tx,
+            project.project.org_id,
+            Some(project.project.id),
+            l,
+        )
+        .await?;
     }
     let row = keys::get(&mut *tx, project.project.id, id.uuid())
         .await?

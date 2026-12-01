@@ -46,9 +46,9 @@ An organization role also holds rights in every project, on top of the member's 
 | --- | --- | --- |
 | Owner | All, including those of future releases | All |
 | Admin | All except `org.delete`, `org.ownership.transfer` and `billing.manage` | All |
-| Billing | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage` | None |
-| Developer | `org.view`, `members.view`, `projects.create`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share` | None |
-| Auditor | `org.view`, `members.view`, `projects.view.all`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `platform_keys.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `billing.view`, `audit_log.view`, `audit_log.export` | The Viewer's without `tools.use`, and `project.audit_log.view` |
+| Billing | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage`, `org.limits.view`, `org.limits.manage` | None |
+| Developer | `org.view`, `members.view`, `projects.create`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `org.limits.view` | None |
+| Auditor | `org.view`, `members.view`, `projects.view.all`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `platform_keys.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `billing.view`, `audit_log.view`, `audit_log.export`, `org.limits.view` | The Viewer's without `tools.use`, and `project.audit_log.view` |
 | Member | `org.view`, `members.view`, `usage.share` | None |
 
 | Project role | Rights |
@@ -181,6 +181,13 @@ Every change of roles and rights follows these rules:
 | `audit_log.view` | View audit log | Read the organization's audit log. |  |
 | `audit_log.export` | Export audit log | Export the organization's audit log. | needs `audit_log.view` |
 
+### Limits & budgets
+
+| Right | Name | What it allows | Notes |
+| --- | --- | --- | --- |
+| `org.limits.view` | View organization limits | See the organization's limits and budgets, which count across its projects. |  |
+| `org.limits.manage` | Manage organization limits | Add, change and remove the organization's limits and budgets. | needs `org.limits.view` |
+
 ## Project rights
 
 ### Project
@@ -309,7 +316,7 @@ The console offers four presets for an agent. Each is a starting point, and you 
 
 | Preset | Organization rights | Project rights | Account rights | Instance preset |
 | --- | --- | --- | --- | --- |
-| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
+| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
 | Builder | The Developer role's | The Developer role's without `logs.content.view` and `tools.use`, and `models.manage` | `account.view`, `account.keys.view` | None |
 | Operator | The Admin role's, without the rights never given to agents | All but `tools.use` | All but `account.keys.manage` and `account.memberships.leave` | Configure |
 | Full access | All but the rights never given to agents | All but `tools.use` | All | Admin |

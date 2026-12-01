@@ -30,6 +30,8 @@
   "limits.noneMember": "No member limits yet",
   "limits.noneProject": "No project limits yet",
   "limits.observedShort": "{amount} reported by sources",
+  "limits.orgGroup": "Organization",
+  "limits.orgManage": "Change the {limit} in the organization's settings",
   "limits.provider": "Provider",
   "limits.rowActions": "Actions for the {limit}",
   "limits.serviceAccount": "Service account",

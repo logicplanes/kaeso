@@ -244,6 +244,7 @@ fn provider_json(sent: &Sent) -> Result<Value, KppError> {
 struct Checked {
     endpoint: &'static str,
     entry: Uuid,
+    called: String,
     model: String,
     upstream_model: String,
     provider: ProviderRef,
@@ -516,6 +517,7 @@ async fn check(
         Checked {
             endpoint,
             entry,
+            called: eff.model_id.clone(),
             upstream_model: eff.sent_model().to_owned(),
             model,
             provider: eff.provider.clone(),
@@ -786,6 +788,7 @@ async fn recheck_stored_batch_file(
     let dummy = Checked {
         endpoint: "/v1/responses",
         entry: file.catalogue_model_id.unwrap_or_default(),
+        called: upstream_model.to_owned(),
         model: file.model.clone().unwrap_or_default(),
         upstream_model: upstream_model.to_owned(),
         provider,
@@ -891,7 +894,7 @@ async fn upload(
     pipeline::admit_follow_up(
         state,
         caller,
-        kaeso_core::limits::Target::new(checked.entry, checked.provider.id()),
+        kaeso_core::limits::Target::new(checked.entry, &checked.called, checked.provider.id()),
     )
     .await?;
     let mut joined = checked.lines.join(&b'\n');

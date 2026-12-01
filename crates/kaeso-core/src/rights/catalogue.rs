@@ -217,6 +217,8 @@ rights!(
         BillingManage = "billing.manage", UsageBilling, "Manage billing", false, false, true, [BillingView], "Change the plan and payment method (Kaeso Cloud).";
         AuditLogView = "audit_log.view", Audit, "View audit log", false, false, false, [], "Read the organization's audit log.";
         AuditLogExport = "audit_log.export", Audit, "Export audit log", false, false, false, [AuditLogView], "Export the organization's audit log.";
+        OrgLimitsView = "org.limits.view", Limits, "View organization limits", false, false, false, [], "See the organization's limits and budgets, which count across its projects.";
+        OrgLimitsManage = "org.limits.manage", Limits, "Manage organization limits", false, false, false, [OrgLimitsView], "Add, change and remove the organization's limits and budgets.";
     }
 );
 

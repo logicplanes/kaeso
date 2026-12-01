@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO limit_scopes (limit_id, catalogue_model_id, provider, model_id) SELECT $1::uuid, m, NULL::text, NULL::text FROM unnest($2::uuid[]) AS m UNION ALL SELECT $1::uuid, NULL::uuid, p, NULL::text FROM unnest($3::text[]) AS p UNION ALL SELECT $1::uuid, NULL::uuid, np, nm FROM unnest($4::text[], $5::text[]) AS n(np, nm) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "54ced263c1cd986c32281e515899d2742c1d0a23f8d2b2f5e9ee5b4b49cf4cf6"
+}

@@ -509,17 +509,58 @@ pub async fn project_limits(
     Ok(found.unwrap_or_default())
 }
 
+pub async fn org_limits(state: &AppState, org: Uuid) -> Result<Arc<Vec<Limit>>, StoreError> {
+    let pg = state.pg.clone();
+    let found = state
+        .caches
+        .org_limits
+        .get_or_refresh(&org.to_string(), move || async move {
+            let rows = store::list_of_org(&pg, org).await?;
+            rows.iter()
+                .map(store::LimitRow::limit)
+                .collect::<Result<Vec<_>, _>>()
+                .map(Some)
+        })
+        .await?;
+    Ok(found.unwrap_or_default())
+}
+
+/// The limits a project's requests may count against: the project's own and its
+/// organization's, which [`Limit::counts`] narrows to those that count the project.
+pub struct Applying {
+    project: Arc<Vec<Limit>>,
+    org: Arc<Vec<Limit>>,
+}
+
+impl Applying {
+    pub fn iter(&self) -> impl Iterator<Item = &Limit> {
+        self.project.iter().chain(self.org.iter())
+    }
+}
+
+pub async fn limits_for(
+    state: &AppState,
+    org: Uuid,
+    project: Uuid,
+) -> Result<Applying, StoreError> {
+    let (project, org) = tokio::join!(project_limits(state, project), org_limits(state, org));
+    Ok(Applying {
+        project: project?,
+        org: org?,
+    })
+}
+
 // A tool call counts when it is admitted, in the same per-second counter as a request rate, so
 // the limits page reads it the same way. Like model requests, it passes unchecked when the
 // counters can't be reached.
 pub async fn admit_tool_call(
     state: &AppState,
-    project: Uuid,
+    (org, project): (Uuid, Uuid),
     member: Option<Subject>,
     key: Option<Uuid>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match project_limits(state, project).await {
+    let all = match limits_for(state, org, project).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the tool call passes unchecked");
@@ -527,7 +568,7 @@ pub async fn admit_tool_call(
             return Ok(());
         }
     };
-    let applicable = kaeso_core::limits::applicable_to_tools(&all, project, member, key);
+    let applicable = kaeso_core::limits::applicable_to_tools(all.iter(), project, member, key);
     count_one(state, &applicable, at, None).await
 }
 
@@ -541,7 +582,7 @@ pub async fn admit_follow_up(
     target: Option<Target<'_>>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match project_limits(state, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the request passes unchecked");
@@ -550,7 +591,7 @@ pub async fn admit_follow_up(
         }
     };
     let applicable = kaeso_core::limits::applicable_to_follow_ups(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -566,7 +607,7 @@ pub async fn within_request_rates(
     caller: &Caller,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match project_limits(state, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the request passes unchecked");
@@ -575,7 +616,7 @@ pub async fn within_request_rates(
         }
     };
     let applicable: Vec<&Limit> = kaeso_core::limits::applicable_to_follow_ups(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -712,19 +753,19 @@ async fn count_one(
 pub async fn session_within_budgets(
     state: &AppState,
     caller: &Caller,
-    (model, provider): (Uuid, &Serving),
+    (model, model_id, provider): (Uuid, &str, &Serving),
     at: OffsetDateTime,
     spent_nano_usd: i64,
 ) -> Result<(), Refusal> {
-    let Ok(all) = project_limits(state, caller.project_id).await else {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
         return Ok(());
     };
     let applicable = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
-        Target::new(model, &provider.id),
+        Target::new(model, model_id, &provider.id),
     );
     for l in applicable
         .into_iter()
@@ -747,8 +788,13 @@ pub async fn forget(state: &AppState, project: Uuid) {
         .await;
 }
 
+pub async fn forget_org(state: &AppState, org: Uuid) {
+    state.caches.org_limits.invalidate(&org.to_string()).await;
+}
+
 fn noun(subject: Subject) -> &'static str {
     match subject.level() {
+        Level::Org => "the organization's",
         Level::Project => "the project's",
         Level::Member => "the member's",
         Level::Key => "this key's",
@@ -890,6 +936,9 @@ fn until(now: OffsetDateTime, reset: OffsetDateTime) -> Duration {
 fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
     let feature = &u.feature;
     let message = match subject.level() {
+        Level::Org => format!(
+            "The organization has a spend budget that can't price `{feature}`; ask an admin."
+        ),
         Level::Project => {
             format!("The project has a spend budget that can't price `{feature}`; ask an admin.")
         }
@@ -919,6 +968,20 @@ fn capitalise(s: &str) -> String {
 
 const AVERAGE_DAYS: i64 = 30;
 
+/// What `l` has used since `since` in PostgreSQL: across its organization's projects for an
+/// organization's limit, else in `project`.
+pub async fn used_by(
+    state: &AppState,
+    project: Uuid,
+    l: &Limit,
+    since: Option<time::Date>,
+) -> Result<store::Used, StoreError> {
+    match l.subject {
+        Subject::Org(org) => store::used_of_org(&state.pg, org, l, since, false).await,
+        s => store::used(&state.pg, project, s, &l.scope, since).await,
+    }
+}
+
 async fn rebuild(
     state: &AppState,
     project: Uuid,
@@ -930,15 +993,15 @@ async fn rebuild(
         _ => tokens,
     };
     let since = l.period.start(now);
-    let used = store::used(&state.pg, project, l.subject, &l.scope, since).await?;
+    let used = used_by(state, project, l, since).await?;
     let gate = state.charging.rebuilding().await;
-    let (p_tokens, p_cost, p_requests) = state.usage.pending(project, l.subject, &l.scope, since);
+    let (p_tokens, p_cost, p_requests) = state.usage.pending(project, l, since);
     let value = units(used.tokens.saturating_add(p_tokens), used.cost + p_cost);
     let count = used.succeeded.saturating_add(p_requests);
     let average = if count == 0 {
         let window =
             now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
-        let history = store::used(&state.pg, project, l.subject, &l.scope, Some(window)).await?;
+        let history = used_by(state, project, l, Some(window)).await?;
         if history.succeeded > 0 {
             let total = units(history.tokens, history.cost);
             total.saturating_add(history.succeeded - 1) / history.succeeded
@@ -987,7 +1050,7 @@ impl Limits for ValkeyLimits {
         a: &'a Admission,
     ) -> BoxFuture<'a, Result<Reservation, Refusal>> {
         Box::pin(async move {
-            let all = match project_limits(state, a.caller.project_id).await {
+            let all = match limits_for(state, a.caller.org_id, a.caller.project_id).await {
                 Ok(l) => l,
                 Err(e) => {
                     tracing::error!(error = %e, "cannot load limits; refusing the request");
@@ -1004,11 +1067,11 @@ impl Limits for ValkeyLimits {
                 }
             };
             let applicable: Vec<&Limit> = limits::applicable(
-                &all,
+                all.iter(),
                 a.caller.project_id,
                 member_of(&a.caller),
                 a.caller.key_id,
-                Target::new(a.catalogue_model_id, &a.provider.id),
+                Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id),
             )
             .into_iter()
             .filter(|l| l.kind != Kind::TokenRate || a.timeout <= Duration::from_secs(24 * 60 * 60))
@@ -1141,7 +1204,7 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
             l.subject.level().as_str(),
             l.period.as_str()
         ),
-        model: !l.scope.models.is_empty(),
+        model: !l.scope.models.is_empty() || !l.scope.named.is_empty(),
         provider: !l.scope.providers.is_empty(),
         spend: l.kind == Kind::SpendBudget,
         limit: l.units(book),
@@ -1300,7 +1363,7 @@ pub async fn prepare_observed(
     target: Target<'_>,
     at: OffsetDateTime,
 ) {
-    let all = match project_limits(state, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id).await {
         Ok(all) => all,
         Err(e) => {
             tracing::warn!(error = %e, "cannot read the project's limits for an observed request");
@@ -1308,7 +1371,7 @@ pub async fn prepare_observed(
         }
     };
     let applicable = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -1329,9 +1392,9 @@ pub async fn charge(
     at: OffsetDateTime,
     usage: Charge,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    let all = project_limits(state, caller.project_id).await?;
+    let all = limits_for(state, caller.org_id, caller.project_id).await?;
     let applicable = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -1411,9 +1474,9 @@ pub async fn hold_job(
     request_id: &str,
     at: OffsetDateTime,
 ) -> Result<(), LimitsError> {
-    let all = project_limits(state, caller.project_id).await?;
+    let all = limits_for(state, caller.org_id, caller.project_id).await?;
     let held: Vec<&Limit> = limits::applicable(
-        &all,
+        all.iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -1597,7 +1660,7 @@ pub async fn current(
     if v.is_some() {
         return v;
     }
-    let used = store::used(&state.pg, project, l.subject, &l.scope, l.period.start(now))
+    let used = used_by(state, project, l, l.period.start(now))
         .await
         .map_err(|e| unreadable(&LimitsError::Store(e)))
         .ok()?;
@@ -1658,9 +1721,9 @@ pub async fn release_batch_hold(
     .ok()
     .and_then(Result::ok)
     .unwrap_or_default();
-    if let Ok(all) = project_limits(state, caller.project_id).await {
+    if let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await {
         let applicable = limits::applicable(
-            &all,
+            all.iter(),
             caller.project_id,
             member_of(caller),
             caller.key_id,

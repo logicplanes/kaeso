@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { catalogueModel } from "~/test/fixtures/project";
 import { limitBody, newLimit } from "./limit-editor";
-import { sameScope, scopeCovers, scopeModels, scopeSentence } from "./limit-scope";
+import { namedModels, sameScope, scopeCovers, scopeModels, scopeSentence } from "./limit-scope";
 
 const names: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", deepseek: "DeepSeek", google: "Google AI Studio", mistral: "Mistral" };
 const providerName = (id: string) => names[id] ?? id;
 const sonnet = catalogueModel();
 const gpt = catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-5", effective: { ...catalogueModel().effective, display_name: null } });
-const catalogue = [sonnet, gpt];
+const catalogue = scopeModels([sonnet, gpt]);
 
 describe("scopeSentence", () => {
   it("names a few entries, then counts the rest", () => {
@@ -42,9 +42,33 @@ describe("sameScope", () => {
 describe("scopeModels", () => {
   it("offers each model with its provider, its name only when it differs from the id, and whether it is deprecated", () => {
     expect(scopeModels([sonnet, { ...gpt, deprecated: true }])).toEqual([
-      { value: sonnet.id, provider: "anthropic", model: sonnet.model_id, name: "Claude Sonnet 4.5" },
-      { value: "cm_gpt", provider: "openai", model: "gpt-5", deprecated: true },
+      { value: sonnet.id, provider: "anthropic", model: sonnet.model_id, called: sonnet.model_id, name: "Claude Sonnet 4.5" },
+      { value: "cm_gpt", provider: "openai", model: "gpt-5", called: "gpt-5", deprecated: true },
     ]);
+  });
+});
+
+describe("an organization's models", () => {
+  it("name a provider's model as provider/model and cover the catalogue entries that call it", () => {
+    const named = namedModels([
+      { model: "anthropic/claude-sonnet-4-5", provider: "anthropic", model_id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5", deprecated: true },
+    ]);
+    expect(named).toEqual([
+      {
+        value: "anthropic/claude-sonnet-4-5",
+        provider: "anthropic",
+        model: "claude-sonnet-4-5",
+        called: "claude-sonnet-4-5",
+        name: "Claude Sonnet 4.5",
+        deprecated: true,
+      },
+    ]);
+    expect(scopeSentence({ models: ["anthropic/claude-sonnet-4-5", "openai/gone-model"], providers: [] }, named, providerName)).toBe(
+      "Counts requests to Claude Sonnet 4.5 at Anthropic and gone-model at OpenAI.",
+    );
+    const org = { models: ["anthropic/claude-sonnet-4-5"], providers: [] };
+    expect(scopeCovers(org, { models: [sonnet.id], providers: [] }, catalogue), "the entry calls it").toBe(true);
+    expect(scopeCovers(org, { models: [gpt.id], providers: [] }, catalogue)).toBe(false);
   });
 });
 

@@ -514,7 +514,7 @@ pub(super) async fn call(state: &AppState, r: Request<'_>) -> Response {
         .or(r.caller.service_account.map(Subject::ServiceAccount));
     if let Err(limited) = crate::services::limits::admit_tool_call(
         state,
-        r.caller.project,
+        (r.caller.org, r.caller.project),
         member,
         r.caller.key,
         r.at,

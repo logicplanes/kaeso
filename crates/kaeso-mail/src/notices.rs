@@ -1053,7 +1053,7 @@ impl Fact<'_> {
             } => {
                 let who = scope.name(Locale::En, project);
                 let its = match scope {
-                    BudgetScope::Project | BudgetScope::Key(_) => "its",
+                    BudgetScope::Organization | BudgetScope::Project | BudgetScope::Key(_) => "its",
                     BudgetScope::Member(_) => "the",
                 };
                 w(

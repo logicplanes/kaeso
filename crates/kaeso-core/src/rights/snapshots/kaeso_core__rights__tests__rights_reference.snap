@@ -1,6 +1,6 @@
 ---
 source: crates/kaeso-core/src/rights/tests.rs
-assertion_line: 814
+assertion_line: 816
 expression: rights_reference()
 ---
 ## Organization rights
@@ -50,6 +50,8 @@ expression: rights_reference()
 | `billing.manage` | Usage & billing | Manage billing | Change the plan and payment method (Kaeso Cloud). | `billing.view` |  | ✓ |
 | `audit_log.view` | Audit | View audit log | Read the organization's audit log. |  |  |  |
 | `audit_log.export` | Audit | Export audit log | Export the organization's audit log. | `audit_log.view` |  |  |
+| `org.limits.view` | Limits & budgets | View organization limits | See the organization's limits and budgets, which count across its projects. |  |  |  |
+| `org.limits.manage` | Limits & budgets | Manage organization limits | Add, change and remove the organization's limits and budgets. | `org.limits.view` |  |  |
 
 ## Project rights
 
@@ -158,6 +160,8 @@ expression: rights_reference()
 | `billing.manage` | ✓ |  | ✓ |  |  |  |
 | `audit_log.view` | ✓ | ✓ |  |  | ✓ |  |
 | `audit_log.export` | ✓ | ✓ |  |  | ✓ |  |
+| `org.limits.view` | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `org.limits.manage` | ✓ | ✓ | ✓ |  |  |  |
 
 ## Rights in every project, by organization role
 
@@ -323,6 +327,8 @@ expression: rights_reference()
 | `billing.manage` |  |  |  | ✓ |
 | `audit_log.view` | ✓ |  | ✓ | ✓ |
 | `audit_log.export` |  |  | ✓ | ✓ |
+| `org.limits.view` | ✓ | ✓ | ✓ | ✓ |
+| `org.limits.manage` |  |  | ✓ | ✓ |
 
 ## Project rights by agent preset
 

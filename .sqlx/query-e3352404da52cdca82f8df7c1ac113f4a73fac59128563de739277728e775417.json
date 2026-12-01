@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM limits WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND user_id = $3 RETURNING project_id",
+  "query": "SELECT DISTINCT project_id AS \"project_id!\" FROM limits WHERE org_id = $1 AND project_id IS NOT NULL ORDER BY project_id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "project_id",
+        "name": "project_id!",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -17,14 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
         "Uuid"
       ]
     },
     "nullable": [
-      false
+      true
     ]
   },
-  "hash": "73300bdfc5d84d24e3034a90a5111b47e1706956598bb675c4e6b28b867c43d9"
+  "hash": "e3352404da52cdca82f8df7c1ac113f4a73fac59128563de739277728e775417"
 }

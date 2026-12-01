@@ -179,7 +179,10 @@ pub async fn update(
     };
     tx.commit().await?;
     for project in changed {
-        crate::services::limits::forget(&state, project).await;
+        match project {
+            Some(project) => crate::services::limits::forget(&state, project).await,
+            None => crate::services::limits::forget_org(&state, org.id).await,
+        }
     }
     Ok(Json(OrgView::from_row(&org)))
 }
@@ -192,7 +195,7 @@ async fn convert_budgets(
     tx: &mut PgConnection,
     org: uuid::Uuid,
     code: &str,
-) -> ApiResult<Vec<uuid::Uuid>> {
+) -> ApiResult<Vec<Option<uuid::Uuid>>> {
     let book = rates::book(state);
     let mut projects = Vec::new();
     for row in limits_store::list_org(&mut *tx, org).await? {
@@ -212,14 +215,16 @@ async fn convert_budgets(
             .max(Decimal::new(1, 2))
             .normalize();
         after.currency = Some(code.to_owned());
-        limits_store::update(&mut *tx, row.project_id, &after).await?;
-        ctx.audit(Some(OrgId::from_uuid(org)), Action::LimitUpdate)
-            .project(ProjectId::from_uuid(row.project_id))
+        limits_store::update(&mut *tx, org, row.project_id, &after).await?;
+        let mut audit = ctx
+            .audit(Some(OrgId::from_uuid(org)), Action::LimitUpdate)
             .target("limit", LimitId::from_uuid(after.id))
             .before(serde_json::json!({ "description": before.describe() }))
-            .after(serde_json::json!({ "description": after.describe() }))
-            .write(&mut *tx)
-            .await?;
+            .after(serde_json::json!({ "description": after.describe() }));
+        if let Some(project) = row.project_id {
+            audit = audit.project(ProjectId::from_uuid(project));
+        }
+        audit.write(&mut *tx).await?;
         if !projects.contains(&row.project_id) {
             projects.push(row.project_id);
         }
