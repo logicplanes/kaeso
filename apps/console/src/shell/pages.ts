@@ -32,12 +32,12 @@ export interface ProjectPage {
   group: ProjectGroup;
 }
 
-export type ProjectGroup = "use" | "gateway" | "access";
+export type ProjectGroup = "use" | "gateway" | "administration";
 
 export const PROJECT_GROUPS: { id: ProjectGroup; label?: () => string }[] = [
   { id: "use" },
   { id: "gateway", label: () => t("shell.group.gateway", "Gateway") },
-  { id: "access", label: () => t("shell.group.access", "Access") },
+  { id: "administration", label: () => t("shell.group.administration", "Administration") },
 ];
 
 export const PROJECT_PAGES: ProjectPage[] = [
@@ -89,7 +89,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "members",
     right: "project.members.view",
     key: "e",
-    group: "access",
+    group: "administration",
   },
   {
     id: "service-accounts",
@@ -98,7 +98,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "service-accounts",
     right: "service_accounts.view",
     key: "v",
-    group: "access",
+    group: "administration",
   },
   {
     id: "audit-log",
@@ -107,7 +107,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "audit-log",
     right: "project.audit_log.view",
     key: "a",
-    group: "access",
+    group: "administration",
   },
   {
     id: "settings",
@@ -116,7 +116,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     path: "settings",
     right: "project.view",
     key: "p",
-    group: "access",
+    group: "administration",
   },
 ];
 

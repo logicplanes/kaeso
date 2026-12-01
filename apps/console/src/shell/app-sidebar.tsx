@@ -64,30 +64,30 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const pages = useProjectPages(org, project);
   const pathname = useLocation({ select: (l) => l.pathname });
   const base = projectPath(org, project);
-  const groups = PROJECT_GROUPS.flatMap((group) => {
-    const own = pages.filter((p) => p.group === group.id);
-    if (!own.length) return [];
-    return [
-      <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
-        {own.map((p) => {
-          const href = p.path ? `${base}/${p.path}` : base;
-          const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
-          return (
-            <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
-              {p.label()}
-            </Sidebar.Item>
-          );
-        })}
-      </Sidebar.Group>,
-    ];
-  });
+  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id) })).filter(({ own }) => own.length > 0);
+  const list = (own: typeof pages) =>
+    own.map((p) => {
+      const href = p.path ? `${base}/${p.path}` : base;
+      const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
+      return (
+        <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
+          {p.label()}
+        </Sidebar.Item>
+      );
+    });
+  const [first, ...rest] = groups;
+  const lead = first && !first.group.label ? first : undefined;
   return (
     <>
       <div className="flex flex-col gap-4">
         <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
-        {groups[0]}
+        {lead && <Sidebar.Group>{list(lead.own)}</Sidebar.Group>}
       </div>
-      {groups.slice(1)}
+      {(lead ? rest : groups).map(({ group, own }) => (
+        <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
+          {list(own)}
+        </Sidebar.Group>
+      ))}
     </>
   );
 }

@@ -25,7 +25,7 @@
   "shell.export.saved": "{size}，用时 {duration}",
   "shell.export.started": "导出已开始",
   "shell.goToOverview": "前往概览",
-  "shell.group.access": "访问",
+  "shell.group.administration": "管理",
   "shell.group.gateway": "网关",
   "shell.home": "Kaeso 首页",
   "shell.instance": "实例",
