@@ -122,7 +122,7 @@ importers:
         version: 21.0.4
       openai:
         specifier: 7.62.0
-        version: 7.62.0(undici@8.12.3)(ws@8.22.0)(zod@4.6.7)
+        version: 7.62.0(undici@8.12.3)(ws@8.23.1)(zod@4.6.7)
       openapi-typescript:
         specifier: 7.13.0
         version: 7.13.0(typescript@5.9.3)
@@ -5165,8 +5165,8 @@ packages:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
 
-  ws@8.22.0:
-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -8156,7 +8156,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.22.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -9210,10 +9210,10 @@ snapshots:
       regex: 6.1.0
       regex-recursion: 6.0.2
 
-  openai@7.62.0(undici@8.12.3)(ws@8.22.0)(zod@4.6.7):
+  openai@7.62.0(undici@8.12.3)(ws@8.23.1)(zod@4.6.7):
     optionalDependencies:
       undici: 8.12.3
-      ws: 8.22.0
+      ws: 8.23.1
       zod: 4.6.7
 
   openapi-fetch@0.17.0:
@@ -10262,7 +10262,7 @@ snapshots:
 
   word-wrap@1.2.5: {}
 
-  ws@8.22.0: {}
+  ws@8.23.1: {}
 
   xxhash-wasm@1.1.0: {}
 
