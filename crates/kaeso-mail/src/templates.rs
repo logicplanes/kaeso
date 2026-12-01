@@ -1,6 +1,6 @@
 use time::PrimitiveDateTime;
 
-use crate::layout::{Content, Cover, Instance, Label, Reason, never};
+use crate::layout::{Content, Cover, Instance, Label, Meter, Reason, never};
 use crate::locale::{Locale, zh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1474,6 +1474,11 @@ pub fn budget_alert(lang: Locale, to: &str, alert: &BudgetAlert<'_>, url: &str) 
         heading.clone(),
         Content::new(lang, heading, Reason::Alert)
             .sentence(sentence)
+            .meter(Meter {
+                label: Label::Used.text(lang),
+                value: p,
+                percent: *percent,
+            })
             .details(budget_details(
                 lang,
                 organization,
@@ -2203,11 +2208,7 @@ mod tests {
             }
             let heads = match email.content.cover {
                 Some(cover) => vec![format!(r#"src="cid:{}""#, cover.image().cid)],
-                None => vec![
-                    r#"src="cid:wordmark-light@kaeso""#.to_owned(),
-                    r#"src="cid:wordmark-dark@kaeso""#.to_owned(),
-                    r#"alt="Kaeso""#.to_owned(),
-                ],
+                None => vec![r#"src="cid:band-"#.to_owned(), r#"alt="Kaeso""#.to_owned()],
             };
             for needle in heads {
                 assert!(r.html.contains(&needle), "{kind}: {needle}");
@@ -2583,7 +2584,7 @@ mod tests {
             };
             assert_eq!(email.content.eyebrow.as_deref(), Some(scope.as_str()));
             assert!(
-                r.html.contains(&format!(">{scope}</p>")),
+                r.html.contains(&format!(">{scope}</span>")),
                 "{}",
                 email.kind.as_str()
             );
@@ -3188,8 +3189,21 @@ mod tests {
     }
 
     fn skeleton(html: &str) -> Vec<String> {
+        let unbroken = format!("span style=\"{}\">", crate::style::UNBROKEN);
+        let mut inside = false;
         html.split('<')
             .skip(1)
+            .filter(|t| {
+                if t.starts_with(&unbroken) {
+                    inside = true;
+                    return false;
+                }
+                if inside && t.starts_with("/span>") {
+                    inside = false;
+                    return false;
+                }
+                true
+            })
             .map(|t| {
                 t.split(|c: char| c.is_whitespace() || c == '>')
                     .next()
@@ -3838,7 +3852,7 @@ mod tests {
         assert!(r.html.contains(">40 USD (80\u{a0}%)</td>"));
         let labels = r
             .html
-            .matches("class=\"k-tertiary k-dt\" width=\"168\"")
+            .matches("class=\"k-tertiary k-dt\" width=\"104\"")
             .count();
         assert_eq!(labels, 6);
         let zh = budget_alert(
@@ -3889,6 +3903,76 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_project_without_spend_draws_no_bar() {
+        use crate::notices::*;
+        let links = Links {
+            settings: "https://kaeso.example.com/settings".to_owned(),
+            unsubscribe: None,
+        };
+        let project = |name: &str, cost: &str| ProjectUse {
+            organization: "Acme".to_owned(),
+            name: name.to_owned(),
+            requests: None,
+            cost: Some(Amount::new(cost, "USD")),
+        };
+        let email = notice(
+            Locale::En,
+            TO,
+            None,
+            &Fact::CostReport {
+                month: date!(2026 - 10 - 01),
+                total: &Amount::new("300.00", "USD"),
+                projects: vec![project("Checkout", "300.00"), project("Support", "0.00")],
+            },
+            Because::Right("costs.org.view"),
+            URL,
+            &links,
+        );
+        let html = email.render(&instance()).html;
+        assert_eq!(html.matches("line-height:6px;").count(), 1);
+        assert_eq!(
+            html.matches("width=\"100%\" bgcolor=\"#0a0a0a\"").count(),
+            1
+        );
+    }
+
+    #[test]
+    fn only_the_release_notes_lines_are_marked_english() {
+        for lang in [Locale::De, Locale::ZhCn] {
+            let emails = all_in(lang);
+            let email = emails
+                .iter()
+                .find(|e| e.kind == EmailKind::InstanceUpdates && !e.content.list.items.is_empty())
+                .unwrap();
+            let html = email.render(&instance()).html;
+            assert_eq!(
+                html.matches("lang=\"en\"").count(),
+                email.content.list.items.len()
+            );
+            assert!(!html.contains("<table lang=\"en\""));
+            assert!(!html.contains("border=\"0\" lang=\"en\""));
+        }
+    }
+
+    #[test]
+    fn outlook_gets_a_shape_for_each_button() {
+        for email in all_in(Locale::En) {
+            let html = email.render(&instance()).html;
+            let buttons = [
+                email.content.action.as_ref().map(|a| a.url.as_str()),
+                email.content.link.as_ref().map(|l| l.url.as_str()),
+            ];
+            for url in buttons.into_iter().flatten() {
+                assert!(html.contains(&format!("<v:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{url}\"")), "{url}");
+            }
+            assert_eq!(
+                html.matches("<v:roundrect").count(),
+                buttons.iter().flatten().count()
+            );
         }
     }
 
