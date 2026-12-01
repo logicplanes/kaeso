@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, OTHER_PROJECT, PROJECT, membership, signedIn, whoAmI } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, PROJECT, membership, project, signedIn, whoAmI } from "~/test/fixtures";
 import { notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -155,7 +155,111 @@ describe("the organization's limits", () => {
     await user.click(screen.getByRole("button", { name: "Actions for the monthly spend budget of 200 USD" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await user.click(await screen.findByRole("button", { name: "Remove limit" }));
-    await waitFor(() => expect(requests("DELETE", ONE)).toHaveLength(1));
+    expect(await notifications().findByText("Removed the monthly spend budget of 200 USD")).toBeInTheDocument();
+    expect(requests("DELETE", ONE)).toHaveLength(1);
+  });
+
+  it("shows a minute rate's last minute, use that sources reported, and a project it no longer finds by its id", async () => {
+    signedIn();
+    stub([
+      orgLimit({
+        id: "lim_rate",
+        kind: "request_rate",
+        period: "minute",
+        amount: "0",
+        used: "0",
+        currency: null,
+        providers: ["deepseek"],
+        resets_at: null,
+        description: "request rate of 0 requests per minute",
+      }),
+      orgLimit({ id: "lim_seen", observed: "3", projects: ["proj_gone"], description: "monthly spend budget of 200 USD" }),
+    ]);
+    await renderApp(PATH);
+    const rate = await cell(/^Request rate/);
+    expect(rate).toHaveTextContent("Per minute · All projects");
+    expect(rate).toHaveTextContent("Last minute");
+    const seen = await cell(/^Spend budget/);
+    expect(seen).toHaveTextContent("Per month · proj_gone · $3.00 reported by sources");
+  });
+
+  it("adds a request rate from the keyboard, offering only projects that aren't archived", async () => {
+    signedIn();
+    stub([]);
+    on(
+      "GET",
+      "orgs/:org/projects",
+      paged([
+        project(),
+        project({ id: OTHER_PROJECT, name: "Support triage" }),
+        project({ id: "proj_old", name: "Old pilot", archived_at: "2026-09-01T00:00:00Z" }),
+      ]),
+    );
+    on("POST", LIST, ({ body }: { body: Record<string, unknown> }) =>
+      orgLimit({ ...(body as Partial<OrgLimitView>), id: "lim_new", description: "request rate of 5 requests per minute" }),
+    );
+    const { user } = await renderApp(PATH);
+    await screen.findByText("No organization limits yet");
+    await user.keyboard("c");
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
+    await user.click(await screen.findByRole("option", { name: /Request rate/ }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Counts requests in" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Checkout assistant", "Support triage"]);
+    await user.keyboard("{Escape}");
+    const amount = within(dialog).getByRole("spinbutton", { name: "Amount" });
+    await user.type(amount, "{Enter}");
+    expect(requests("POST", LIST)).toHaveLength(0);
+    await user.type(amount, "5{Enter}");
+    await waitFor(() =>
+      expect(requests("POST", LIST).map((r) => r.body)).toEqual([
+        { kind: "request_rate", amount: "5", period: "minute", hard: true, alert_thresholds: [], projects: [] },
+      ]),
+    );
+    expect(await notifications().findByText("Added the request rate of 5 requests per minute")).toBeInTheDocument();
+  });
+
+  it("closes the editor on Cancel, and when the limit changed meanwhile", async () => {
+    signedIn();
+    stub([orgLimit()]);
+    on("PATCH", ONE, apiError(412, "precondition_failed", "This limit changed since you opened it; reload and try again."));
+    const { user } = await renderApp(PATH);
+    await cell(/^Spend budget/);
+    const edit = async () => {
+      await user.click(screen.getByRole("button", { name: "Actions for the monthly spend budget of 200 USD" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+      return screen.findByRole("dialog", { name: "Edit limit" });
+    };
+    await user.click(within(await edit()).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(within(await edit()).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(requests("PATCH", ONE)).toHaveLength(1);
+  });
+
+  it("keeps the removal open when it is refused, and closes it when the limit changed meanwhile", async () => {
+    signedIn();
+    stub([orgLimit()]);
+    on("DELETE", ONE, apiError(409, "conflict", "The limit is being changed; try again."));
+    const { user } = await renderApp(PATH);
+    await cell(/^Spend budget/);
+    await user.click(screen.getByRole("button", { name: "Actions for the monthly spend budget of 200 USD" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Remove limit" }));
+    expect((await notifications().findAllByText("The limit is being changed; try again.")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    on("DELETE", ONE, apiError(412, "precondition_failed", "This limit changed since you opened it; reload and try again."));
+    await user.click(screen.getByRole("button", { name: "Remove limit" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(requests("DELETE", ONE)).toHaveLength(2);
+  });
+
+  it("says so when the limits can't load", async () => {
+    signedIn();
+    on("GET", LIST, apiError(500, "internal", "Something went wrong."));
+    on("GET", MODELS, paged(offered));
+    await renderApp(PATH);
+    expect(await screen.findByText("The organization's limits couldn't load")).toBeInTheDocument();
   });
 
   it("shows the API's message when a change is refused", async () => {

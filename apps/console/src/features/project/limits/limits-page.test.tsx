@@ -280,6 +280,25 @@ describe("LimitsPage", () => {
                 updated_at: "2026-10-01T10:00:00Z",
                 revision: 1,
               },
+              {
+                id: "lim_org_rate",
+                kind: "request_rate",
+                models: [],
+                providers: ["anthropic"],
+                projects: [],
+                period: "minute",
+                amount: "60",
+                currency: null,
+                hard: true,
+                alert_thresholds: [],
+                used: "0",
+                observed: null,
+                resets_at: null,
+                description: "request rate of 60 requests per minute",
+                created_at: "2026-10-01T10:00:00Z",
+                updated_at: "2026-10-01T10:00:00Z",
+                revision: 1,
+              },
             ]
           : [],
       ),
@@ -290,11 +309,12 @@ describe("LimitsPage", () => {
     const row = within(grid).getAllByRole("gridcell")[1] as HTMLElement;
     expect(row).toHaveTextContent(/^Spend budgetHardPer month · All models/);
     expect(row).toHaveTextContent("$20.00 of $200.00");
+    expect(within(grid).getAllByRole("gridcell")[2]).toHaveTextContent(/^Request rateHardAnthropicPer minute/);
     expect(within(row).getByRole("link", { name: "Change the monthly spend budget of 200 USD in the organization's settings" })).toHaveAttribute(
       "href",
       `/settings/orgs/${ORG}/limits`,
     );
-    expect(screen.getAllByRole("gridcell")[0]).toHaveTextContent("Organization");
+    expect(screen.getAllByRole("gridcell")[0]).toHaveTextContent("Organization2");
 
     await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });

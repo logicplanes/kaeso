@@ -18,7 +18,8 @@ export interface LimitScope {
  * A model a scope can name: a project's catalogue model by its id, or for an organization's limit a
  * provider's model as `provider/model`. `called` is the provider's model a catalogue entry calls.
  */
-export type ScopeModel = ScopePickerModel & { called?: string };
+/** A model the scope picker offers, with the provider's model id its requests call. */
+export type ScopeModel = ScopePickerModel & { called: string };
 
 export const everyRequest = (s: LimitScope) => s.models.length === 0 && s.providers.length === 0;
 
@@ -79,7 +80,7 @@ export function scopeCovers(parent: LimitScope, child: LimitScope, models: reado
     child.providers.every((p) => parent.providers.includes(p)) &&
     child.models.every((value) => {
       const m = byValue.get(value);
-      const calls = m ? `${m.provider}/${m.called ?? m.model ?? ""}` : value;
+      const calls = m ? `${m.provider}/${m.called}` : value;
       return parent.models.includes(value) || parent.models.includes(calls) || parent.providers.includes(providerOf(value));
     })
   );

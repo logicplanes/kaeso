@@ -70,6 +70,13 @@ describe("an organization's models", () => {
     expect(scopeCovers(org, { models: [sonnet.id], providers: [] }, catalogue), "the entry calls it").toBe(true);
     expect(scopeCovers(org, { models: [gpt.id], providers: [] }, catalogue)).toBe(false);
   });
+  it("go by their id when no name is known", () => {
+    const named = namedModels([{ model: "deepseek/deepseek-flash", provider: "deepseek", model_id: "deepseek-flash", deprecated: false }]);
+    expect(named).toEqual([{ value: "deepseek/deepseek-flash", provider: "deepseek", model: "deepseek-flash", called: "deepseek-flash" }]);
+    expect(scopeSentence({ models: ["deepseek/deepseek-flash"], providers: ["anthropic"] }, named, providerName)).toBe(
+      "Counts requests to Anthropic and deepseek-flash at DeepSeek.",
+    );
+  });
 });
 
 describe("limitBody", () => {

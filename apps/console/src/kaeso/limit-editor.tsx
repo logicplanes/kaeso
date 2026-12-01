@@ -44,7 +44,7 @@ export const newLimit = (): LimitDraft => ({
   alert_thresholds: [50, 80, 100],
 });
 
-const isRate = (k: LimitKind) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
+export const isRate = (k: LimitKind) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
 
 export const alertThresholds = (d: LimitDraft): number[] => (isRate(d.kind) ? [] : d.alert_thresholds);
 

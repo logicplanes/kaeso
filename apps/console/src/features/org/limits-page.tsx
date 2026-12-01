@@ -12,7 +12,7 @@ import { alertMarks } from "~/format/alert-marks";
 import { limitDescription, limitKindLabel, periodLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
-import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, type LimitDraft } from "~/kaeso/limit-editor";
+import { LimitEditor, draftOf, isRate, limitBody, limitProblem, newLimit, type LimitDraft } from "~/kaeso/limit-editor";
 import { LimitFigure } from "~/kaeso/limit-figure";
 import { ScopeChips, namedModels, sameScope, type ScopeModel } from "~/kaeso/limit-scope";
 import { LimitKindGlyph, limitText } from "~/kaeso/limits-section";
@@ -111,11 +111,13 @@ export function OrgLimitsPage({ org }: { org: string }) {
   const manageReason = canManage ? undefined : needs("org.limits.manage");
   usePageCreateAction(canView ? { label: t("org.limits.add", "Add limit"), run: () => setAdding(true), disabledReason: manageReason } : null);
   const providerName = (id: string) => providers.name(id);
+  const list = limits.data ?? [];
+  const projectList = projects.data ?? [];
 
-  const items = (limits.data ?? []).map((l) => ({
+  const items = list.map((l) => ({
     id: l.id,
     textValue: limitDescription(l),
-    ...orgLimitCells(l, { org, models, providerName, where: projectsWords(l.projects, projects.data ?? []) }),
+    ...orgLimitCells(l, { org, models, providerName, where: projectsWords(l.projects, projectList) }),
     actions: (
       <Menu>
         <Menu.Trigger>
@@ -178,13 +180,13 @@ export function OrgLimitsPage({ org }: { org: string }) {
           )
         }
       />
-      {adding && <OrgLimitDialog org={org} models={models} projects={projects.data ?? []} taken={limits.data ?? []} onClose={() => setAdding(false)} />}
+      {adding && <OrgLimitDialog org={org} models={models} projects={projectList} taken={list} onClose={() => setAdding(false)} />}
       {editing && (
         <OrgLimitDialog
           org={org}
           models={models}
-          projects={projects.data ?? []}
-          taken={(limits.data ?? []).filter((l) => l.id !== editing.id)}
+          projects={projectList}
+          taken={list.filter((l) => l.id !== editing.id)}
           limit={editing}
           onClose={() => setEditing(null)}
         />
@@ -217,7 +219,7 @@ function OrgLimitDialog({
   const currency = useOrgCurrency(org);
   const [draft, setDraft] = useState<LimitDraft>(() => (limit ? draftOf(limit) : newLimit()));
   const [chosen, setChosen] = useState<string[]>(() => (limit ? [...limit.projects] : []));
-  const period = draft.kind === "request_rate" || draft.kind === "token_rate" || draft.kind === "tool_call_rate" ? "minute" : draft.period;
+  const period = isRate(draft.kind) ? "minute" : draft.period;
   const twin = taken.some((l) => l.kind === draft.kind && l.period === period && sameScope(l, draft));
   const blocker =
     (!draft.amount ? t("kaeso.limits.enterAmount", "Enter an amount") : limitProblem(draft, currency)) ??
@@ -311,14 +313,18 @@ function OrgLimitDialog({
 
 function DeleteOrgLimitDialog({ org, limit, open, onOpenChange }: { org: string; limit: OrgLimitView; open: boolean; onOpenChange: (open: boolean) => void }) {
   const remove = useApiMutation({
-    mutationFn: async () =>
-      data(await api.DELETE("/platform/v1/orgs/{org}/limits/{limit}", { params: { path: { org, limit: limit.id }, header: ifMatch(limit) } })),
+    // The gateway answers 204 with no body.
+    mutationFn: async () => {
+      await api.DELETE("/platform/v1/orgs/{org}/limits/{limit}", { params: { path: { org, limit: limit.id }, header: ifMatch(limit) } });
+    },
     invalidates: [LIMITS_KEY(org)],
     onSuccess: () => {
       onOpenChange(false);
       toast.success(t("org.limits.removed", "Removed the {limit}", { limit: limitDescription(limit) }));
     },
-    onError: () => onOpenChange(false),
+    onError: (error) => {
+      if (error.status === 412) onOpenChange(false);
+    },
   });
   return (
     <AlertDialog
