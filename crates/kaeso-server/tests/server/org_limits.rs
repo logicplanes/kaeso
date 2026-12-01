@@ -696,14 +696,25 @@ async fn the_models_offered_are_those_of_the_projects_whose_catalogue_the_member
         "Billing",
     )
     .await;
-    // Billing sees every project but reads only the catalogue of the one it is a viewer in.
-    assert_eq!(
-        offered(billing).await,
-        [
-            "anthropic/claude-haiku-4-5",
-            "openai/gpt-4o",
-            "openai/gpt-4o-mini",
-            "openai/text-embedding-3-small"
-        ]
-    );
+    // Billing sees every project but reads only the catalogue of the one it is a viewer in, also
+    // once that project is archived.
+    let first = [
+        "anthropic/claude-haiku-4-5",
+        "openai/gpt-4o",
+        "openai/gpt-4o-mini",
+        "openai/text-embedding-3-small",
+    ];
+    assert_eq!(offered(billing.clone()).await, first);
+    env.app
+        .post(
+            &format!(
+                "/orgs/{}/projects/{}/archive",
+                env.owner.org_id, env.project
+            ),
+            json!({}),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(offered(billing).await, first);
 }

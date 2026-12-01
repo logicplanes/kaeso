@@ -635,31 +635,25 @@ pub struct OrgLimitModel {
     pub deprecated: bool,
 }
 
-// The projects whose catalogue the caller may read, or every project. A member reads those their
-// rights in each project allow; an agent or platform key only what it may read in every project.
-async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<Option<Vec<Uuid>>> {
-    let scope = ctx.org()?;
-    let org = scope.org.id;
-    let only = ctx
-        .agent()
-        .and_then(|a| a.grant.org(org))
-        .and_then(|access| access.projects.only());
-    if scope.every_project.contains(ProjectRight::ModelsView) {
-        return Ok(only);
+// The projects whose catalogue the caller may read: every one with `models.view` in every project,
+// otherwise each as a request to that project would resolve the caller's rights there.
+async fn catalogues_readable(
+    state: &AppState,
+    ctx: &Ctx,
+    projects: Vec<Uuid>,
+) -> ApiResult<Vec<Uuid>> {
+    if ctx.org()?.every_project.contains(ProjectRight::ModelsView) {
+        return Ok(projects);
     }
-    let Some(me) = ctx.acting_user().filter(|_| ctx.agent().is_none()) else {
-        return Ok(Some(Vec::new()));
-    };
-    Ok(Some(
-        crate::services::agents::holdings(&state.pg, me.uuid())
-            .await?
-            .into_iter()
-            .filter(|held| held.id == org)
-            .flat_map(|held| held.projects)
-            .filter(|p| p.rights.contains(ProjectRight::ModelsView))
-            .map(|p| p.id)
-            .collect(),
-    ))
+    let mut readable = Vec::new();
+    for project in projects {
+        let rights =
+            crate::platform::access::rights_in(state, ctx, ProjectId::from_uuid(project)).await?;
+        if rights.is_some_and(|r| r.contains(ProjectRight::ModelsView)) {
+            readable.push(project);
+        }
+    }
+    Ok(readable)
 }
 
 #[utoipa::path(
@@ -679,11 +673,8 @@ pub async fn models(
     let org = ctx.org()?.org.id;
     let snapshot = state.kpmr.current();
     let mut found: BTreeMap<(String, String), OrgLimitModel> = BTreeMap::new();
-    let readable = catalogues_readable(&state, &ctx).await?;
-    for project in kaeso_store::pg::projects::ids_of_org(&state.pg, org).await? {
-        if readable.as_ref().is_some_and(|r| !r.contains(&project)) {
-            continue;
-        }
+    let projects = kaeso_store::pg::projects::ids_of_org(&state.pg, org).await?;
+    for project in catalogues_readable(&state, &ctx, projects).await? {
         let listed = crate::services::catalogue::project_models(&state, project).await?;
         for entry in listed.catalogue.entries() {
             let Some(eff) = crate::services::catalogue::effective(&state, entry, &listed.providers)
