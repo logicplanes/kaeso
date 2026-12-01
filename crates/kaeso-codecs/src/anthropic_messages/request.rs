@@ -773,7 +773,7 @@ fn cache_hints(r: &GenerateRequest) -> usize {
 }
 
 // Anthropic refuses `cache_control` on empty text, which is dropped; the text before it ends the
-// same prefix.
+// same prefix: https://github.com/anthropics/claude-code/issues/54013
 fn move_hints_off_empty_text(blocks: &mut [Block]) {
     let mut before: Option<&mut kaeso_kpp::TextBlock> = None;
     for b in blocks.iter_mut() {

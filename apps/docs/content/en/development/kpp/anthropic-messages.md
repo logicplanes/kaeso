@@ -111,7 +111,7 @@ What `encode_request` writes for a KPP request that did not come from Anthropic 
 | KPP | Wire | Notes |
 |---|---|---|
 | `system` | `system` as an array of text blocks | Other blocks in the system prompt → `Unsupported`. |
-| `messages[].blocks` | `content` as an array | Empty text blocks are dropped, because Anthropic rejects them; a cache hint on one moves to the text block before it. Messages left empty after dropping reasoning or empty text are left out. |
+| `messages[].blocks` | `content` as an array | Empty text blocks are dropped, because Anthropic rejects them; a cache hint on one moves to the text block right before it, and is dropped where there is none, as at the start of a message or after an image. Messages left empty after dropping reasoning or empty text are left out. |
 | `Block::Reasoning` not from Anthropic, or from another Anthropic provider | dropped | [Reasoning](reasoning.md). This includes another dialect's reasoning that an app sent back in a reasoning blob: it goes to its own provider only. |
 | `thinking` without a non-empty signature | own blocks (read from Anthropic Messages): written as received, an absent `signature` stays absent and `""` (form `empty_signature`) stays `""`; others dropped | An assistant turn that holds only such an own block is kept. Unsigned Anthropic reasoning that was not read from Anthropic Messages (built by code, without Anthropic extras) is dropped, because Anthropic rejects unsigned thinking blocks. `redacted_thinking` is replayed. |
 | `Source::Url` with a base64 `data:` URL (from another dialect) | `source: {type: base64, media_type, data}` | A `data:` URL that is not base64 → `Unsupported`; media types are checked as for base64. |

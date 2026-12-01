@@ -25,7 +25,7 @@ order: 9
 | --- | --- |
 | `system` 中的文本块 | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`；同一角色的连续消息会合并，因为 Converse 要求角色交替 |
-| 文本、拒绝 | `{text}`。空文本会被省略，其缓存点保留在它之前的内容之后，因此变得没有内容的消息也一并省略，因为 Converse 不接受消息或系统提示中的空文本（"The text field in the ContentBlock object at messages.1.content.0 is blank"）；工具结果中的空文本 Converse 接受，因此保留。 |
+| 文本、拒绝 | `{text}`。空文本会被省略，其缓存点保留在同一消息中它之前的内容之后（在消息开头时则丢弃），因此变得没有内容的消息也一并省略，因为 Converse 不接受消息或系统提示中的空文本（"The text field in the ContentBlock object at messages.1.content.0 is blank"）；工具结果中的空文本 Converse 接受，因此保留。 |
 | 图片，以字节或 `data:` URL 提供 | `{image: {format, source: {bytes}}}`，格式为 `png`、`jpeg`、`gif` 或 `webp` |
 | 文档 | `{document: {format, name, source}}`：字节，或文本文档的 `text`；`name` 取自标题，否则为 `Document N` |
 | 工具调用 | `{toolUse: {toolUseId, name, input}}` |
