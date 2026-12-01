@@ -30,6 +30,8 @@
   "models.alias.empty": "Noch keine Aliasse",
   "models.alias.emptyHint": "Ein Name wie {name}, den Apps als {field} senden; er weicht aus, wenn ein Modell ausfällt.",
   "models.alias.loadFailed": "Die Aliasse konnten nicht geladen werden",
+  "models.alias.nameClash": "Namenskonflikt",
+  "models.alias.nameClashHint": "Apps, die einen Anzeigenamen senden, können diesen Alias nicht von {others} unterscheiden; nur Groß- und Kleinschreibung, `_` oder `-` weichen ab, daher einen davon umbenennen.",
   "models.alias.nameExample": "fast",
   "models.alias.readAbout": "Mehr über Aliasse lesen",
   "models.alias.saved": "Alias {name} gespeichert",

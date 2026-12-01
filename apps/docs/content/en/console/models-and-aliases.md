@@ -93,7 +93,7 @@ Choose **Remove from catalogue** in a model's sheet. Kaeso refuses requests for 
 
 An alias is the project's own name for a model, such as `fast`. Apps send it as the model, and its route picks the model that answers, so you change models without touching the apps.
 
-On the **Aliases** tab, choose **Create alias**. The route editor fills the page: name the alias, then pick a shape under **Start from** (one model, a fallback chain, a route by a header, long prompts to another model, or an A/B test), or choose the first step's model and add fallbacks, conditions and splits with **+** ([alias routes](../concepts/alias-routes.md)). A name has 1 to 200 characters, without spaces or `/`. An alias wins over a model with the same name, and the list marks it **Shadows a model**.
+On the **Aliases** tab, choose **Create alias**. The route editor fills the page: name the alias, then pick a shape under **Start from** (one model, a fallback chain, a route by a header, long prompts to another model, or an A/B test), or choose the first step's model and add fallbacks, conditions and splits with **+** ([alias routes](../concepts/alias-routes.md)). A name has 1 to 200 characters, without spaces or `/`, and may not differ from another alias's only in case, `_` or `-` ([names as apps show them](#names-as-apps-show-them)). An alias wins over a model with the same name, and the list marks it **Shadows a model**.
 
 To start from an existing alias, choose **Duplicate** in its row's menu or in the route editor's header. The editor opens with its route, unsaved, under the first free name such as `fast-copy`; saving creates a second alias and leaves the first as it was.
 
@@ -114,10 +114,19 @@ Kaeso looks up the model a request names in this order:
 1. An alias of the project: `fast`.
 2. A provider and a model: `anthropic/claude-haiku-4-5`.
 3. A model id: `claude-haiku-4-5`.
+4. An alias's name as an app shows it: `Opus 5.5` for the alias `opus-5.5`.
 
 If two providers have a model with the same id, use the `provider/model` form. Kaeso splits it at the first `/`, so a model id that contains `/` keeps it: `togetherai/Qwen/Qwen3.5-9B` names Together AI's `Qwen/Qwen3.5-9B`.
 
 A model id can contain `/`, such as OpenRouter's `anthropic/claude-sonnet-4.5` or Groq's `openai/gpt-oss-20b`. Kaeso looks for a provider and a model before a model id, so a name that starts with another provider's id goes to that provider. In a project with OpenRouter's `openai/gpt-4o` and OpenAI's `gpt-4o`, `openai/gpt-4o` calls OpenAI. Put the provider in front to be sure: `openrouter/openai/gpt-4o` always calls OpenRouter's model, and `groq/openai/gpt-oss-20b` always calls Groq's.
+
+### Names as apps show them
+
+Some apps send a model's display name instead of its id. In Cursor, for example, a custom model named `Opus 5.5` with Kaeso as its OpenAI base URL sends `"model": "Opus 5.5"`. When no alias, `provider/model` or model id has a name exactly, Kaeso spells the name out and looks among the aliases again. It trims the name, lowercases it, and reads each run of spaces, `_` and `-` as one `-`, so `Opus 5.5`, `opus 5.5` and `OPUS_5.5` all reach the alias `opus-5.5`.
+
+Only aliases are found this way; a model id needs its exact name. The [request log](request-logs.md) shows the name the app sent as the requested model and `opus-5.5` as the alias, and `/v1/models` lists the alias as `opus-5.5`.
+
+Two aliases whose names differ only in case, `_` or `-` would share a spelling, so Kaeso refuses a new or renamed alias whose spelling another alias has. Pairs saved before that keep working by their exact names, and the list marks them **Name clash**. A request that spells their shared name gets 404 with both names; rename one of them.
 
 ## Next steps
 

@@ -250,7 +250,9 @@ Eine Anfrage benennt ein Modell in einer von drei Formen. Kaeso sucht im Katalog
 | Anbieter und Modell | `anthropic/claude-haiku-4-5` |
 | Die eigene ID des Modells | `claude-haiku-4-5` |
 
-Kaeso antwortet mit 404 für ein Modell außerhalb des Katalogs und für eines, das der Schlüssel oder sein Mitglied nicht verwenden darf. Beide erhalten dieselbe Meldung, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. Bieten mehrere Anbieter im Projekt dieselbe Modell-ID an, erhält die bloße ID 400 mit einer Meldung, die die Anbieter nennt; senden Sie dann `provider/model`. [Modelle und Aliasse](../console/models-and-aliases.md) erklärt den Katalog.
+Ein Name, der keiner davon genau entspricht, wird als Name eines Alias ausgeschrieben, sodass `Opus 5.5` den Alias `opus-5.5` erreicht ([Namen, wie Apps sie zeigen](../console/models-and-aliases.md#namen-wie-apps-sie-zeigen)).
+
+Kaeso antwortet mit 404 für ein Modell außerhalb des Katalogs und für eines, das der Schlüssel oder sein Mitglied nicht verwenden darf. Beide erhalten dieselbe Meldung, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. Bieten mehrere Anbieter im Projekt dieselbe Modell-ID an, erhält die bloße ID 400 mit einer Meldung, die die Anbieter nennt; senden Sie dann `provider/model`. Ein Name, den zwei Aliasse gleich schreiben, erhält 404 mit den Aliassen, die er meinen könnte. [Modelle und Aliasse](../console/models-and-aliases.md) erklärt den Katalog.
 
 ## Anfragekörper
 

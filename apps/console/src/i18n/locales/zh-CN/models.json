@@ -30,6 +30,8 @@
   "models.alias.empty": "暂无别名",
   "models.alias.emptyHint": "例如 {name} 这样的名称，应用将其作为 {field} 发送；某个模型失败时会回退。",
   "models.alias.loadFailed": "无法加载别名",
+  "models.alias.nameClash": "名称冲突",
+  "models.alias.nameClashHint": "发送显示名称的应用无法区分此别名与 {others}；两者仅在大小写、`_` 或 `-` 上不同，请重命名其中一个。",
   "models.alias.nameExample": "fast",
   "models.alias.readAbout": "了解别名",
   "models.alias.saved": "已保存别名 {name}",

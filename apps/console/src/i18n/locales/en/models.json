@@ -36,6 +36,8 @@
   "models.alias.emptyHint": "A name like {name} that apps send as {field}; it falls back when a model fails.",
   "models.alias.loadFailed": "The aliases couldn't load",
   "models.alias.modelRemoved": "Model removed",
+  "models.alias.nameClash": "Name clash",
+  "models.alias.nameClashHint": "Apps that send a display name can't tell this alias from {others}; only case, `_` or `-` differ, so rename one.",
   "models.alias.nameExample": "fast",
   "models.alias.readAbout": "Read about aliases",
   "models.alias.saved": "Alias {name} saved",

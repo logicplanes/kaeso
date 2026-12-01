@@ -47,6 +47,31 @@ describe("AliasesTab", () => {
     await hoverReason(user, within(haiku).getByText("Shadows a model"), "Apps that send `claude-haiku-4-5` get this alias, not the model with the same name.");
   });
 
+  it("warns about aliases whose names differ only in case, `_` or `-`", async () => {
+    setUp({
+      list: [
+        alias({ id: "al_opus", name: "opus-5.5", spelled_like: ["Opus_5.5"] }),
+        alias({ id: "al_opus_2", name: "Opus_5.5", spelled_like: ["opus-5.5"] }),
+        alias({ id: "al_three", name: "three", spelled_like: ["Three", "THREE"] }),
+      ],
+    });
+    const { user } = await renderApp(projectPath("models?tab=aliases"));
+
+    const opus = await screen.findByRole("gridcell", { name: /^opus-5\.5/ });
+    await hoverReason(
+      user,
+      within(opus).getByText("Name clash"),
+      "Apps that send a display name can't tell this alias from `Opus_5.5`; only case, `_` or `-` differ, so rename one.",
+    );
+    const three = screen.getByRole("gridcell", { name: /^three/ });
+    await hoverReason(
+      user,
+      within(three).getByText("Name clash"),
+      "Apps that send a display name can't tell this alias from `Three` and `THREE`; only case, `_` or `-` differ, so rename one.",
+    );
+    expect(within(screen.getByRole("gridcell", { name: /^Opus_5\.5/ })).getByText("Name clash")).toBeInTheDocument();
+  });
+
   it("sums up a fallback chain, a branching route and a removed model", async () => {
     setUp({
       list: [
