@@ -817,37 +817,6 @@ const messages = (): Rule[] => [
     limit: "limit",
     wait: "wait",
   }),
-  rule("errors.rateLimit.member", (v) => t("errors.rateLimit.member", "Rate limit reached: the member's {limit}; retry in {wait}.", v), {
-    limit: "limit",
-    wait: "wait",
-  }),
-  rule("errors.rateLimit.key", (v) => t("errors.rateLimit.key", "Rate limit reached: this key's {limit}; retry in {wait}.", v), {
-    limit: "limit",
-    wait: "wait",
-  }),
-  rule("errors.mayExceed.project", (v) => t("errors.mayExceed.project", "This request could exceed the project's {limit}; ask for fewer output tokens.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceed.member", (v) => t("errors.mayExceed.member", "This request could exceed the member's {limit}; ask for fewer output tokens.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceed.key", (v) => t("errors.mayExceed.key", "This request could exceed this key's {limit}; ask for fewer output tokens.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.project", (v) => t("errors.mayExceedAudio.project", "This request could exceed the project's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.member", (v) => t("errors.mayExceedAudio.member", "This request could exceed the member's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.key", (v) => t("errors.mayExceedAudio.key", "This request could exceed this key's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule(
-    "errors.nearlyUsedUp.project",
-    (v) => t("errors.nearlyUsedUp.project", "The project's {limit} is nearly used up by requests in progress; retry in a moment.", v),
-    { limit: "limit" },
-  ),
   rule(
     "errors.nearlyUsedUp.org",
     (v) => t("errors.nearlyUsedUp.org", "The organization's {limit} is nearly used up by requests in progress; retry in a moment.", v),
@@ -856,40 +825,9 @@ const messages = (): Rule[] => [
   rule("errors.mayExceedAudio.org", (v) => t("errors.mayExceedAudio.org", "This request could exceed the organization's {limit}; send shorter audio.", v), {
     limit: "limit",
   }),
-  rule("errors.mayExceedAudio.member", (v) => t("errors.mayExceedAudio.member", "This request could exceed the member's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.key", (v) => t("errors.mayExceedAudio.key", "This request could exceed this key's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule(
-    "errors.nearlyUsedUp.project",
-    (v) => t("errors.nearlyUsedUp.project", "The project's {limit} is nearly used up by requests in progress; retry in a moment.", v),
-    { limit: "limit" },
-  ),
   rule("errors.mayExceed.org", (v) => t("errors.mayExceed.org", "This request could exceed the organization's {limit}; ask for fewer output tokens.", v), {
     limit: "limit",
   }),
-  rule("errors.mayExceed.member", (v) => t("errors.mayExceed.member", "This request could exceed the member's {limit}; ask for fewer output tokens.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceed.key", (v) => t("errors.mayExceed.key", "This request could exceed this key's {limit}; ask for fewer output tokens.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.project", (v) => t("errors.mayExceedAudio.project", "This request could exceed the project's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.member", (v) => t("errors.mayExceedAudio.member", "This request could exceed the member's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule("errors.mayExceedAudio.key", (v) => t("errors.mayExceedAudio.key", "This request could exceed this key's {limit}; send shorter audio.", v), {
-    limit: "limit",
-  }),
-  rule(
-    "errors.nearlyUsedUp.project",
-    (v) => t("errors.nearlyUsedUp.project", "The project's {limit} is nearly used up by requests in progress; retry in a moment.", v),
-    { limit: "limit" },
-  ),
   rule(
     "errors.nearlyUsedUp.member",
     (v) => t("errors.nearlyUsedUp.member", "The member's {limit} is nearly used up by requests in progress; retry in a moment.", v),
@@ -939,19 +877,6 @@ const messages = (): Rule[] => [
     limit: "limit",
     time: "date",
   }),
-  rule("errors.budgetResets.member", (v) => t("errors.budgetResets.member", "Budget used up: the member's {limit}; it resets at {time}.", v), {
-    limit: "limit",
-    time: "date",
-  }),
-  rule("errors.budgetResets.key", (v) => t("errors.budgetResets.key", "Budget used up: this key's {limit}; it resets at {time}.", v), {
-    limit: "limit",
-    time: "date",
-  }),
-  rule(
-    "errors.budgetNoReset.project",
-    (v) => t("errors.budgetNoReset.project", "Budget used up: the project's {limit}; it does not reset, so raise the limit to continue.", v),
-    { limit: "limit" },
-  ),
   rule(
     "errors.budgetNoReset.org",
     (v) => t("errors.budgetNoReset.org", "Budget used up: the organization's {limit}; it does not reset, so raise the limit to continue.", v),

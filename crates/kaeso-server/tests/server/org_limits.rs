@@ -519,3 +519,191 @@ async fn a_custom_provider_leaves_the_organizations_limits_with_it() {
         (&json!(["openai"]), &json!([]))
     );
 }
+
+#[tokio::test]
+async fn changing_which_projects_a_budget_counts_counts_afresh() {
+    let env = common::v1::env(None, None).await;
+    let (other_project, other) = second_project(&env).await;
+    for key in [&env.key, &other, &other] {
+        assert_eq!(claude(&env, key).await.status, StatusCode::OK);
+        settle(&env).await;
+    }
+    let both = json!([env.project, other_project]);
+    let lim = org_limit(
+        &env,
+        json!({ "kind": "token_budget", "period": "day", "amount": 3 * TOKENS, "projects": both }),
+    )
+    .await;
+    let id = lim["id"].as_str().unwrap();
+    let r = claude(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+
+    // Without the other project, only this one's tokens count.
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/{id}", org_path(&env)),
+            Some(json!({ "projects": [env.project] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["used"], TOKENS.to_string());
+    let r = claude(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    settle(&env).await;
+    assert_eq!(
+        org_view(&env, id).await.body["used"],
+        (2 * TOKENS).to_string()
+    );
+    assert_eq!(
+        claude(&env, &other).await.status,
+        StatusCode::OK,
+        "not counted any more"
+    );
+}
+
+#[tokio::test]
+async fn archived_projects_neither_hold_back_nor_block_an_organization_limit() {
+    let env = common::v1::env(None, None).await;
+    let (other_project, _) = second_project(&env).await;
+    let other_limits = format!("/orgs/{}/projects/{other_project}/limits", env.owner.org_id);
+    env.app
+        .post(
+            &other_limits,
+            json!({ "level": "project", "kind": "token_budget", "period": "month", "amount": 2000 }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let chosen = org_limit(
+        &env,
+        json!({ "kind": "token_budget", "period": "month", "amount": 5000, "projects": [env.project, other_project] }),
+    )
+    .await;
+    env.app
+        .post(
+            &format!(
+                "/orgs/{}/projects/{other_project}/archive",
+                env.owner.org_id
+            ),
+            json!({}),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+
+    // The archived project's 2000 no longer asks to be lowered first.
+    org_limit(
+        &env,
+        json!({ "kind": "token_budget", "period": "month", "amount": 1000 }),
+    )
+    .await;
+    // A limit that counts the archived project still takes other changes.
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/{}", org_path(&env), chosen["id"].as_str().unwrap()),
+            Some(json!({ "amount": 4000, "projects": [env.project, other_project] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    // But it can't start counting another archived project.
+    let r = env
+        .app
+        .post(
+            &org_path(&env),
+            json!({ "kind": "token_budget", "period": "day", "amount": 10, "projects": [other_project] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "projects");
+}
+
+#[tokio::test]
+async fn one_organization_budget_per_provider_and_set_of_projects() {
+    let env = common::v1::env(None, None).await;
+    let (other_project, _) = second_project(&env).await;
+    let budget = |projects: Value| json!({ "kind": "spend_budget", "period": "month", "amount": "100", "providers": ["anthropic"], "projects": projects });
+    org_limit(&env, budget(json!([env.project]))).await;
+    let other = org_limit(&env, budget(json!([other_project]))).await;
+    let r = env
+        .app
+        .post(
+            &org_path(&env),
+            budget(json!([env.project])),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/{}", org_path(&env), other["id"].as_str().unwrap()),
+            Some(json!({ "projects": [env.project] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn the_models_offered_are_those_of_the_projects_whose_catalogue_the_member_reads() {
+    let env = common::v1::env(None, None).await;
+    let (other_project, _) = second_project(&env).await;
+    env.app
+        .post(
+            &format!("/orgs/{}/projects/{other_project}/models", env.owner.org_id),
+            json!({ "provider": "anthropic", "model_id": "claude-sonnet-4-5" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let offered = |cookie: String| {
+        let env = &env;
+        async move {
+            let r = env
+                .app
+                .get(&format!("{}/models", org_path(env)), &cookie)
+                .await;
+            assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+            r.body["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["model"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        }
+    };
+    assert!(
+        offered(env.owner.cookie.clone())
+            .await
+            .contains(&"anthropic/claude-sonnet-4-5".to_owned())
+    );
+    let (billing, _) = common::join(
+        &env.app,
+        &env.owner,
+        json!({
+            "email": "billing@example.com",
+            "role": "billing",
+            "project_roles": [{ "project_id": env.project, "role": "viewer" }],
+        }),
+        "Billing",
+    )
+    .await;
+    // Billing sees every project but reads only the catalogue of the one it is a viewer in.
+    assert_eq!(
+        offered(billing).await,
+        [
+            "anthropic/claude-haiku-4-5",
+            "openai/gpt-4o",
+            "openai/gpt-4o-mini",
+            "openai/text-embedding-3-small"
+        ]
+    );
+}

@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use kaeso_core::decimal_input::LimitAmount;
 use kaeso_core::id::{LimitId, OrgId, ProjectId};
 use kaeso_core::limits::{self, Kind, Limit, NamedModel, Period, Scope, Subject};
+use kaeso_core::rights::ProjectRight;
 use kaeso_store::pg::limits as store;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -245,18 +246,30 @@ async fn scope_of(
     Ok(Scope::new(Vec::new(), providers).with_named(named))
 }
 
-async fn projects_of(state: &AppState, org: Uuid, ids: &[ProjectId]) -> ApiResult<Vec<Uuid>> {
+// The projects a limit counts: new ones must be active; ones it already counts may have been
+// archived since, so an edit that keeps them still saves.
+async fn projects_of(
+    state: &AppState,
+    org: Uuid,
+    ids: &[ProjectId],
+    kept: &[Uuid],
+) -> ApiResult<Vec<Uuid>> {
     let mut ids: Vec<Uuid> = ids.iter().map(|p| p.uuid()).collect();
     ids.sort_unstable();
     ids.dedup();
-    if ids.is_empty() {
+    let added: Vec<Uuid> = ids
+        .iter()
+        .copied()
+        .filter(|id| !kept.contains(id))
+        .collect();
+    if added.is_empty() {
         return Ok(ids);
     }
-    let fetch = i64::try_from(ids.len()).unwrap_or(i64::MAX);
+    let fetch = i64::try_from(added.len()).unwrap_or(i64::MAX);
     let found =
-        kaeso_store::pg::projects::list(&state.pg, org, None, Some(&ids), false, None, fetch)
+        kaeso_store::pg::projects::list(&state.pg, org, None, Some(&added), false, None, fetch)
             .await?;
-    if let Some(missing) = ids.iter().find(|id| !found.iter().any(|p| p.id == **id)) {
+    if let Some(missing) = added.iter().find(|id| !found.iter().any(|p| p.id == **id)) {
         return Err(ApiError::invalid(
             "projects",
             format!(
@@ -304,7 +317,13 @@ async fn limit_from(
             .alert_thresholds
             .clone()
             .unwrap_or_else(|| kind.default_thresholds()),
-        projects: projects_of(state, org.id, req.projects.as_deref().unwrap_or_default()).await?,
+        projects: projects_of(
+            state,
+            org.id,
+            req.projects.as_deref().unwrap_or_default(),
+            &[],
+        )
+        .await?,
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)
@@ -344,12 +363,18 @@ async fn check_children(
     ids.sort_unstable();
     ids.dedup();
     let fetch = i64::try_from(ids.len()).unwrap_or(i64::MAX);
+    // An archived project's limits apply to no request and can't change until it is restored, so
+    // they don't hold the organization's limit back.
     let names: HashMap<Uuid, String> =
-        kaeso_store::pg::projects::list(&mut *db, org, None, Some(&ids), true, None, fetch)
+        kaeso_store::pg::projects::list(&mut *db, org, None, Some(&ids), false, None, fetch)
             .await?
             .into_iter()
             .map(|p| (p.id, p.name))
             .collect();
+    over.retain(|(project, _)| names.contains_key(project));
+    if over.is_empty() {
+        return Ok(());
+    }
     let listed: Vec<String> = over
         .iter()
         .map(|(project, child)| {
@@ -530,13 +555,13 @@ pub async fn update(
         l.scope = scope_of(&state, org, &models, &providers).await?;
     }
     if let Some(projects) = &req.projects {
-        l.projects = projects_of(&state, org, projects).await?;
+        l.projects = projects_of(&state, org, projects, &before.projects).await?;
     }
     limits::validate(&l, &rates::book(&state))
         .map_err(|e| ApiError::invalid(e.field, e.message))?;
     let all = org_limits(&mut tx, org).await?;
     check_children(&state, &mut tx, org, &l).await?;
-    if !l.scope.same(&before.scope) && twin(&l, &all) {
+    if (!l.scope.same(&before.scope) || l.projects != before.projects) && twin(&l, &all) {
         return Err(taken());
     }
     if !store::update(&mut tx, org, None, &l).await? {
@@ -610,10 +635,38 @@ pub struct OrgLimitModel {
     pub deprecated: bool,
 }
 
+// The projects whose catalogue the caller may read, or every project. A member reads those their
+// rights in each project allow; an agent or platform key only what it may read in every project.
+async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<Option<Vec<Uuid>>> {
+    let scope = ctx.org()?;
+    let org = scope.org.id;
+    let only = ctx
+        .agent()
+        .and_then(|a| a.grant.org(org))
+        .and_then(|access| access.projects.only());
+    if scope.every_project.contains(ProjectRight::ModelsView) {
+        return Ok(only);
+    }
+    let Some(me) = ctx.acting_user().filter(|_| ctx.agent().is_none()) else {
+        return Ok(Some(Vec::new()));
+    };
+    Ok(Some(
+        crate::services::agents::holdings(&state.pg, me.uuid())
+            .await?
+            .into_iter()
+            .filter(|held| held.id == org)
+            .flat_map(|held| held.projects)
+            .filter(|p| p.rights.contains(ProjectRight::ModelsView))
+            .map(|p| p.id)
+            .collect(),
+    ))
+}
+
 #[utoipa::path(
     get,
     path = "/orgs/{org}/limits/models",
-    summary = "The models the organization's projects list, as its limits name them.",
+    summary = "The models in the projects whose catalogue the caller may read, as the\n\
+    organization's limits name them.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     responses((status = 200, body = List<OrgLimitModel>))
@@ -626,7 +679,11 @@ pub async fn models(
     let org = ctx.org()?.org.id;
     let snapshot = state.kpmr.current();
     let mut found: BTreeMap<(String, String), OrgLimitModel> = BTreeMap::new();
+    let readable = catalogues_readable(&state, &ctx).await?;
     for project in kaeso_store::pg::projects::ids_of_org(&state.pg, org).await? {
+        if readable.as_ref().is_some_and(|r| !r.contains(&project)) {
+            continue;
+        }
         let listed = crate::services::catalogue::project_models(&state, project).await?;
         for entry in listed.catalogue.entries() {
             let Some(eff) = crate::services::catalogue::effective(&state, entry, &listed.providers)

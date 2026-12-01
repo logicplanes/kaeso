@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, OTHER_PROJECT, PROJECT, membership, project, signedIn, whoAmI } from "~/test/fixtures";
-import { notifications, paged } from "~/test/fixtures/org";
+import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import type { OrgLimitModel, OrgLimitView } from "~/api/generated/types";
@@ -112,9 +112,9 @@ describe("the organization's limits", () => {
     expect(await notifications().findByText("Added the monthly spend budget of 200 USD")).toBeInTheDocument();
   });
 
-  it("refuses a second limit with the same kind, period and scope before sending it", async () => {
+  it("refuses a second limit with the same kind, period, scope and projects before sending it", async () => {
     signedIn();
-    stub([orgLimit()]);
+    stub([orgLimit({ projects: [OTHER_PROJECT] })]);
     const { user } = await renderApp(PATH);
     await cell(/^Spend budget/);
     await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
@@ -123,7 +123,15 @@ describe("the organization's limits", () => {
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await user.keyboard("{Escape}");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "50");
-    expect(within(dialog).getByRole("button", { name: "Add limit" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).getByRole("button", { name: "Add limit" }), "every project isn't Support triage alone").not.toHaveAttribute("aria-disabled");
+    await user.click(within(dialog).getByRole("combobox", { name: "Counts requests in" }));
+    await user.click(await screen.findByRole("option", { name: "Support triage" }));
+    await user.keyboard("{Escape}");
+    await hoverReason(
+      user,
+      within(dialog).getByRole("button", { name: "Add limit" }),
+      "The organization already has this limit for these providers, models and projects",
+    );
   });
 
   it("changes a limit's projects and removes one", async () => {

@@ -11326,7 +11326,7 @@
         "tags": [
           "orgs"
         ],
-        "summary": "The models the organization's projects list, as its limits name them.",
+        "summary": "The models in the projects whose catalogue the caller may read, as the\norganization's limits name them.",
         "description": "**Right:** `org.limits.view` on the organization in the path.",
         "operationId": "getOrgsOrgLimitsModels",
         "parameters": [

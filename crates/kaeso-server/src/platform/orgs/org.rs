@@ -198,6 +198,9 @@ async fn convert_budgets(
 ) -> ApiResult<Vec<Option<uuid::Uuid>>> {
     let book = rates::book(state);
     let mut projects = Vec::new();
+    // Every limit change holds this lock while it checks a revision and writes, so an edit either
+    // lands before the conversion and is converted, or reads the converted row.
+    limits_store::lock_org(&mut *tx, org).await?;
     for row in limits_store::list_org(&mut *tx, org).await? {
         let before = row.limit()?;
         if before.kind != Kind::SpendBudget || before.currency() == code {

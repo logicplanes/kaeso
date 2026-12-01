@@ -757,7 +757,7 @@
   "org.limits.loadFailed": "无法加载组织的限额",
   "org.limits.none": "还没有组织限额",
   "org.limits.noneHint": "添加一个限额，限制所有项目的总支出，例如每月在 Anthropic 上花费 200 美元。",
-  "org.limits.twin": "组织已为这些服务商和模型设置了此限额",
+  "org.limits.twin": "组织已为这些服务商、模型和项目设置了此限额",
   "org.limits.saved": "已保存{limit}",
   "org.limits.added": "已添加{limit}",
   "org.limits.edit": "编辑限额",

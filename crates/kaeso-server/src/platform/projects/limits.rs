@@ -598,7 +598,8 @@ async fn locked(
     Ok((all, above))
 }
 
-// Each subject has one limit of a kind, period and scope; Kaeso checks it under its limits lock.
+// Each subject has one limit of a kind, period and scope, and an organization one per set of
+// projects too; Kaeso checks it under its limits lock.
 pub(crate) fn twin(l: &Limit, all: &[Limit]) -> bool {
     all.iter().any(|o| {
         o.id != l.id
@@ -606,6 +607,8 @@ pub(crate) fn twin(l: &Limit, all: &[Limit]) -> bool {
             && o.kind == l.kind
             && o.period == l.period
             && o.scope.same(&l.scope)
+            && o.projects.len() == l.projects.len()
+            && o.projects.iter().all(|p| l.projects.contains(p))
     })
 }
 

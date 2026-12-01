@@ -307,21 +307,11 @@ impl Scope {
     }
 
     pub fn fingerprint(&self) -> Option<String> {
-        if self.is_every() {
-            return None;
-        }
-        // FNV-1a per entry, summed: order-free without sorting, and stable across processes and
-        // releases, unlike the standard library's hasher.
-        fn fnv(tag: u8, bytes: &[u8]) -> u64 {
-            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-            for b in std::iter::once(&tag).chain(bytes) {
-                hash ^= u64::from(*b);
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            hash
-        }
-        let hash = self
-            .models
+        (!self.is_every()).then(|| format!("s{:016x}", self.entries_hash()))
+    }
+
+    fn entries_hash(&self) -> u64 {
+        self.models
             .iter()
             .map(|m| fnv(b'm', m.id.as_bytes()))
             .chain(
@@ -330,8 +320,7 @@ impl Scope {
                     .map(|n| fnv(b'n', n.to_string().as_bytes())),
             )
             .chain(self.providers.iter().map(|p| fnv(b'p', p.as_bytes())))
-            .fold(0u64, u64::wrapping_add);
-        Some(format!("s{hash:016x}"))
+            .fold(0u64, u64::wrapping_add)
     }
 
     /// Two scopes that count the same requests, whatever their order.
@@ -360,6 +349,17 @@ pub struct Limit {
     pub projects: Vec<Uuid>,
 }
 
+// FNV-1a per entry, summed by the callers: order-free without sorting, and stable across processes
+// and releases, unlike the standard library's hasher.
+fn fnv(tag: u8, bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in std::iter::once(&tag).chain(bytes) {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
 impl Limit {
     /// Whether the limit counts what this project, member and key do.
     pub fn counts(&self, project: Uuid, member: Option<Subject>, key: Option<Uuid>) -> bool {
@@ -371,12 +371,18 @@ impl Limit {
         }
     }
 
-    // Carries the scope, so a changed scope counts afresh and old rebuilds can't write into it.
+    // Carries the scope and an organization's projects, so a change to what it counts counts afresh
+    // and old rebuilds can't write into it. Without projects the key is the scope's alone.
     pub fn counter(&self, now: OffsetDateTime) -> String {
-        match self.scope.fingerprint() {
-            Some(scope) => format!("lim:{}:{scope}:{}", self.id, self.period.instance(now)),
-            None => self.holds(now),
+        if self.scope.is_every() && self.projects.is_empty() {
+            return self.holds(now);
         }
+        let hash = self
+            .projects
+            .iter()
+            .map(|p| fnv(b'j', p.as_bytes()))
+            .fold(self.scope.entries_hash(), u64::wrapping_add);
+        format!("lim:{}:s{hash:016x}:{}", self.id, self.period.instance(now))
     }
 
     // Not scoped, so work admitted before a scope changed stays held and is released where held.
@@ -1176,6 +1182,48 @@ mod tests {
             providers(&["a", "b"]).fingerprint()
         );
         assert_eq!(Scope::default().fingerprint(), None);
+        assert_eq!(
+            l.counter(now),
+            format!("lim:{}:{}:m2026-11", l.id, l.scope.fingerprint().unwrap()),
+            "a project's limit keeps the scope's key"
+        );
+
+        let (a, b) = (Uuid::from_u128(10), Uuid::from_u128(11));
+        let mut org = limit(
+            Subject::Org(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(5),
+        );
+        org.projects = vec![a, b];
+        let both = org.counter(now);
+        assert!(both.starts_with(&format!("lim:{}:s", org.id)) && both.ends_with(":m2026-11"));
+        org.projects = vec![b, a];
+        assert_eq!(org.counter(now), both, "order doesn't matter");
+        org.projects = vec![a];
+        assert_ne!(
+            org.counter(now),
+            both,
+            "a project leaving starts fresh counters"
+        );
+        org.scope = providers(&["anthropic"]);
+        let scoped = org.counter(now);
+        org.projects.clear();
+        assert_ne!(org.counter(now), scoped);
+        assert_eq!(
+            org.counter(now),
+            format!(
+                "lim:{}:{}:m2026-11",
+                org.id,
+                org.scope.fingerprint().unwrap()
+            )
+        );
+        org.scope = Scope::default();
+        assert_eq!(
+            org.counter(now),
+            org.holds(now),
+            "every project, every request"
+        );
     }
 
     fn named(list: &[&str]) -> Scope {

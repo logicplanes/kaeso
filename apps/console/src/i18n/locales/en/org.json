@@ -242,7 +242,7 @@
   "org.limits.saved": "Saved the {limit}",
   "org.limits.someProjectsHint": "Only these projects; remove them all to count every project.",
   "org.limits.title": "Limits",
-  "org.limits.twin": "The organization already has this limit for these providers and models",
+  "org.limits.twin": "The organization already has this limit for these providers, models and projects",
   "org.loadFailed.hint": "The notification says why; try again from there.",
   "org.logging.asReceived": "As received",
   "org.logging.backupText": "As an instance admin, keep the master keys apart from database backups; {backups} explains how.",

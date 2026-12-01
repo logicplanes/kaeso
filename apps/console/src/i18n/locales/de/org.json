@@ -757,7 +757,7 @@
   "org.limits.loadFailed": "Die Limits der Organisation konnten nicht geladen werden",
   "org.limits.none": "Noch keine Limits der Organisation",
   "org.limits.noneHint": "Fügen Sie eines hinzu, etwa 200 $ im Monat für Anthropic über alle Projekte zusammen.",
-  "org.limits.twin": "Die Organisation hat dieses Limit für diese Anbieter und Modelle schon",
+  "org.limits.twin": "Die Organisation hat dieses Limit für diese Anbieter, Modelle und Projekte schon",
   "org.limits.saved": "{limit} gespeichert",
   "org.limits.added": "{limit} hinzugefügt",
   "org.limits.edit": "Limit bearbeiten",

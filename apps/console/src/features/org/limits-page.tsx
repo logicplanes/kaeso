@@ -104,12 +104,17 @@ export function OrgLimitsPage({ org }: { org: string }) {
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: canView });
   const providers = useProviders(org);
   const models = useMemo(() => namedModels(offered.data ?? []), [offered.data]);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<OrgLimitView | null>(null);
+  // The limit the dialog edits, or none when it adds one.
+  const [editing, setEditing] = useState<OrgLimitView>();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const open = (l?: OrgLimitView) => {
+    setEditing(l);
+    setDialogOpen(true);
+  };
   const [deleting, setDeleting] = useState<OrgLimitView | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const manageReason = canManage ? undefined : needs("org.limits.manage");
-  usePageCreateAction(canView ? { label: t("org.limits.add", "Add limit"), run: () => setAdding(true), disabledReason: manageReason } : null);
+  usePageCreateAction(canView ? { label: t("org.limits.add", "Add limit"), run: () => open(), disabledReason: manageReason } : null);
   const providerName = (id: string) => providers.name(id);
   const list = limits.data ?? [];
   const projectList = projects.data ?? [];
@@ -124,7 +129,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
           <Button variant="ghost" icon={icons.more} aria-label={t("org.limits.actions", "Actions for the {limit}", { limit: limitDescription(l) })} size="xs" />
         </Menu.Trigger>
         <Menu.Content align="end">
-          <Menu.Item icon={icons.edit} disabled={!canManage} {...(manageReason ? { description: manageReason } : {})} onClick={() => setEditing(l)}>
+          <Menu.Item icon={icons.edit} disabled={!canManage} {...(manageReason ? { description: manageReason } : {})} onClick={() => open(l)}>
             {common.edit()}
           </Menu.Item>
           <Menu.Item
@@ -158,7 +163,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
           leadingIcon={icons.add}
           disabled={!canManage}
           {...(manageReason ? { disabledReason: manageReason } : {})}
-          onClick={() => setAdding(true)}
+          onClick={() => open()}
         >
           {t("org.limits.add", "Add limit")}
         </Button>
@@ -180,17 +185,17 @@ export function OrgLimitsPage({ org }: { org: string }) {
           )
         }
       />
-      {adding && <OrgLimitDialog org={org} models={models} projects={projectList} taken={list} onClose={() => setAdding(false)} />}
-      {editing && (
+      <DialogScope open={dialogOpen}>
         <OrgLimitDialog
           org={org}
           models={models}
           projects={projectList}
-          taken={list.filter((l) => l.id !== editing.id)}
+          taken={list.filter((l) => l.id !== editing?.id)}
           limit={editing}
-          onClose={() => setEditing(null)}
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
         />
-      )}
+      </DialogScope>
       {deleting && (
         <DialogScope open={deleteOpen}>
           <DeleteOrgLimitDialog org={org} limit={deleting} open={deleteOpen} onOpenChange={setDeleteOpen} />
@@ -206,7 +211,8 @@ function OrgLimitDialog({
   projects,
   taken,
   limit,
-  onClose,
+  open,
+  onOpenChange,
 }: {
   org: string;
   models: readonly ScopeModel[];
@@ -214,16 +220,20 @@ function OrgLimitDialog({
   /** The organization's other limits, one of which the new one mustn't repeat. */
   taken: readonly OrgLimitView[];
   limit?: OrgLimitView | undefined;
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const currency = useOrgCurrency(org);
   const [draft, setDraft] = useState<LimitDraft>(() => (limit ? draftOf(limit) : newLimit()));
   const [chosen, setChosen] = useState<string[]>(() => (limit ? [...limit.projects] : []));
   const period = isRate(draft.kind) ? "minute" : draft.period;
-  const twin = taken.some((l) => l.kind === draft.kind && l.period === period && sameScope(l, draft));
+  const twin = taken.some(
+    (l) =>
+      l.kind === draft.kind && l.period === period && sameScope(l, draft) && l.projects.length === chosen.length && l.projects.every((p) => chosen.includes(p)),
+  );
   const blocker =
     (!draft.amount ? t("kaeso.limits.enterAmount", "Enter an amount") : limitProblem(draft, currency)) ??
-    (twin ? t("org.limits.twin", "The organization already has this limit for these providers and models") : null);
+    (twin ? t("org.limits.twin", "The organization already has this limit for these providers, models and projects") : null);
   const save = useApiMutation({
     mutationFn: async () => {
       const body = { ...limitBody(draft), projects: chosen };
@@ -243,18 +253,18 @@ function OrgLimitDialog({
           ? t("org.limits.saved", "Saved the {limit}", { limit: limitDescription(l) })
           : t("org.limits.added", "Added the {limit}", { limit: limitDescription(l) }),
       );
-      onClose();
+      onOpenChange(false);
     },
     onError: (error) => {
-      if (error.status === 412) onClose();
+      if (error.status === 412) onOpenChange(false);
     },
   });
   const options = projects.filter((p) => !p.archived_at || chosen.includes(p.id)).map((p) => ({ value: p.id, label: p.name }));
   return (
     <Dialog
       busy={save.isPending}
-      open
-      onOpenChange={(o) => !o && onClose()}
+      open={open}
+      onOpenChange={onOpenChange}
       size="sm"
       title={limit ? t("org.limits.edit", "Edit limit") : t("org.limits.add", "Add limit")}
       {...(limit

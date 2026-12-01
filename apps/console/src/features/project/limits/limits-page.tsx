@@ -61,13 +61,15 @@ import { providerOptions, useOrgProviderKeys, useProviders } from "~/kaeso/provi
 type Level = "project" | "member" | "key";
 export type LimitsSearch = { level?: Level; sort?: "used"; add?: boolean; provider?: string };
 
+type Use = Pick<LimitView, "amount" | "used">;
+
 // How full a limit is, or null when its use isn't known.
-const share = (l: LimitView): number | null => {
+const share = (l: Use): number | null => {
   const amount = Number(l.amount);
   return l.used == null || !(amount > 0) ? null : Number(l.used) / amount;
 };
 
-const byUse = (a: LimitView, b: LimitView): number => {
+const byUse = (a: Use, b: Use): number => {
   const x = share(a);
   const y = share(b);
   return x === y ? 0 : x === null ? 1 : y === null ? -1 : y - x;
@@ -213,7 +215,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       id: "org",
       title: t("limits.orgGroup", "Organization"),
       count: above.length,
-      items: above.map((x) => ({
+      items: (search.sort === "used" ? [...above].sort(byUse) : above).map((x) => ({
         id: x.id,
         textValue: limitDescription(x),
         ...orgLimitCells(x, { org, models: named, providerName: (id) => providers.name(id) }),
