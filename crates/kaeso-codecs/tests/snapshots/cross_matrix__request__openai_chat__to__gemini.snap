@@ -152,6 +152,115 @@ expression: outcomes
     },
     "path": "/v1beta/models/claude-haiku-5-5:generateContent"
   },
+  "cursor-empty-content-replay": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "<user_info>The workspace is a small Rust project.</user_info>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "How many tests does the project have?"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "command": "cargo test -- --list",
+                  "description": "List the tests"
+                },
+                "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+                "name": "shell"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+                "name": "shell",
+                "response": {
+                  "output": "tests::adds: test\ntests::greets: test\n\n2 tests, 0 benchmarks"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Add one for the farewell too."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding assistant working in the user's workspace."
+          }
+        ]
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Run a shell command in the workspace.",
+              "name": "shell",
+              "parametersJsonSchema": {
+                "properties": {
+                  "command": {
+                    "description": "The command to run.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "What the command does, in a few words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Read a file from the workspace.",
+              "name": "read_file",
+              "parametersJsonSchema": {
+                "properties": {
+                  "path": {
+                    "description": "The file to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-opus-5-5:streamGenerateContent?alt=sse"
+  },
   "cursor-tool-call-replay": {
     "body": {
       "contents": [
@@ -296,6 +405,158 @@ expression: outcomes
     },
     "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
   },
+  "empty-content-arrays": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "List the files, then read the notes."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "command": "ls notes"
+                },
+                "id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+                "name": "shell"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+                "name": "shell",
+                "response": {
+                  "output": ""
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "path": "notes/todo.md"
+                },
+                "id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+                "name": "read_file"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+                "name": "read_file",
+                "response": {
+                  "output": ""
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "path": "notes/done.md"
+                },
+                "id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+                "name": "read_file"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+                "name": "read_file",
+                "response": {
+                  "output": ""
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "All three came back empty. What does that mean?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 200
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Run a shell command in the workspace.",
+              "name": "shell",
+              "parametersJsonSchema": {
+                "properties": {
+                  "command": {
+                    "description": "The command to run.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "What the command does, in a few words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Read a file from the workspace.",
+              "name": "read_file",
+              "parametersJsonSchema": {
+                "properties": {
+                  "path": {
+                    "description": "The file to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/gpt-5.4-mini:generateContent"
+  },
   "explicit-nulls": {
     "body": {
       "contents": [
@@ -400,9 +661,6 @@ expression: outcomes
         {
           "parts": [
             {
-              "text": ""
-            },
-            {
               "functionCall": {
                 "args": {
                   "command": "echo ok",
@@ -506,9 +764,6 @@ expression: outcomes
         },
         {
           "parts": [
-            {
-              "text": ""
-            },
             {
               "functionCall": {
                 "args": {
@@ -4603,9 +4858,6 @@ expression: outcomes
         {
           "parts": [
             {
-              "text": ""
-            },
-            {
               "functionCall": {
                 "args": {
                   "city": "Lisbon"
@@ -5003,9 +5255,6 @@ expression: outcomes
         },
         {
           "parts": [
-            {
-              "text": ""
-            },
             {
               "functionCall": {
                 "args": {
@@ -5668,9 +5917,6 @@ expression: outcomes
         {
           "parts": [
             {
-              "text": ""
-            },
-            {
               "functionCall": {
                 "args": {
                   "city": "Paris"
@@ -6121,9 +6367,6 @@ expression: outcomes
         {
           "parts": [
             {
-              "text": ""
-            },
-            {
               "functionCall": {
                 "args": {
                   "city": "Paris"
@@ -6274,9 +6517,6 @@ expression: outcomes
         },
         {
           "parts": [
-            {
-              "text": ""
-            },
             {
               "functionCall": {
                 "args": {

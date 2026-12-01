@@ -164,6 +164,128 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "cursor-empty-content-replay": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small Rust project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "How many tests does the project have?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+              "input": {
+                "command": "cargo test -- --list",
+                "description": "List the tests"
+              },
+              "name": "shell",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "tests::adds: test\ntests::greets: test\n\n2 tests, 0 benchmarks",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Add one for the farewell too.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "name": "shell"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "cursor-tool-call-replay": {
     "body": {
       "max_tokens": 4096,
@@ -319,6 +441,143 @@ expression: outcomes
             "type": "object"
           },
           "name": "grep"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "empty-content-arrays": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "List the files, then read the notes.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+              "input": {
+                "command": "ls notes"
+              },
+              "name": "shell",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+              "input": {
+                "path": "notes/todo.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+              "input": {
+                "path": "notes/done.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "All three came back empty. What does that mean?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "name": "shell"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
         }
       ]
     },
