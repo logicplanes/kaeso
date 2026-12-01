@@ -62,6 +62,21 @@ describe("Skeleton", () => {
     }
   });
 
+  it("says nothing when the load ends before 300 ms", () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<Skeleton shape="fields" announce />);
+      act(() => vi.advanceTimersByTime(299));
+      expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+      rerender(<p>Loaded</p>);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("speaks next to a word inside a line of text without leaving the line", () => {
     const { container } = render(
       <p>
