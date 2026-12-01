@@ -498,6 +498,33 @@ pub async fn insert_alias(
     Ok(r.rows_affected() == 1)
 }
 
+// Holds the project's alias names for the rest of the transaction: names that differ only in
+// case, `_` or `-` are refused by the gateway, which no constraint can check for it.
+pub async fn lock_alias_names(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('alias_names:' || $1::uuid::text, 0))",
+        project_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn alias_names(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+) -> Result<Vec<(Uuid, String)>, StoreError> {
+    Ok(sqlx::query!(
+        "SELECT id, name FROM aliases WHERE project_id = $1 ORDER BY name",
+        project_id
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(|r| (r.id, r.name))
+    .collect())
+}
+
 pub async fn list_aliases(
     db: impl PgExecutor<'_>,
     project_id: Uuid,

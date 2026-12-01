@@ -1,8 +1,8 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use kaeso_core::catalogue::resolve::{Catalogue, validate_alias_name};
-use std::collections::BTreeSet;
+use kaeso_core::catalogue::resolve::{Catalogue, spelling, validate_alias_name};
+use std::collections::{BTreeSet, HashMap};
 
 use kaeso_codecs::HeaderList;
 use kaeso_core::catalogue::route::{self, AppFormat, Feature, Step, Traced};
@@ -40,6 +40,11 @@ pub struct AliasView {
     #[doc = "Whether the name is also a real model's name, which the alias hides\n\
         in this project."]
     pub shadows_model: bool,
+    #[doc = "The project's other aliases whose names differ from this one only in\n\
+        case, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\n\
+        for `opus-5.5`, reaches none of them; only their exact names do. Creating\n\
+        or renaming refuses such names, so this lists pairs saved before it did."]
+    pub spelled_like: Vec<String>,
     #[doc = "Created."]
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
@@ -63,7 +68,15 @@ async fn views(
     state: &AppState,
     project: uuid::Uuid,
     rows: Vec<AliasRow>,
+    names: &[(uuid::Uuid, String)],
 ) -> ApiResult<Vec<AliasView>> {
+    let mut by_spelling: HashMap<String, Vec<(uuid::Uuid, &str)>> = HashMap::new();
+    for (id, name) in names {
+        by_spelling
+            .entry(spelling(name))
+            .or_default()
+            .push((*id, name));
+    }
     let entries = catalogue::list(&state.pg, project).await?;
     let domain = Catalogue::new(
         entries
@@ -78,6 +91,13 @@ async fn views(
         .map(|a| AliasView {
             id: AliasId::from_uuid(a.id),
             shadows_model: domain.shadows(&a.name, &loaded.snapshot),
+            spelled_like: by_spelling
+                .get(&spelling(&a.name))
+                .into_iter()
+                .flatten()
+                .filter(|(id, _)| *id != a.id)
+                .map(|(_, name)| (*name).to_owned())
+                .collect(),
             models: a
                 .route
                 .models_in_order()
@@ -99,7 +119,8 @@ async fn views(
 
 async fn one(state: &AppState, row: AliasRow) -> ApiResult<AliasView> {
     let project = row.project_id;
-    views(state, project, vec![row])
+    let names = catalogue::alias_names(&state.pg, project).await?;
+    views(state, project, vec![row], &names)
         .await?
         .pop()
         .ok_or_else(|| ApiError::not_found("alias"))
@@ -122,6 +143,31 @@ pub(super) async fn check_route(
 
 fn check_name(name: &str) -> ApiResult<()> {
     validate_alias_name(name).map_err(|m| ApiError::invalid("name", format!("An alias {m}.")))
+}
+
+// A name may not spell out as another alias's does, or apps that send display names (`Opus 5.5`)
+// would reach neither; an exact duplicate is left to the unique constraint's own refusal.
+async fn check_spelling(
+    db: &mut sqlx::PgConnection,
+    project: uuid::Uuid,
+    name: &str,
+    own: Option<uuid::Uuid>,
+) -> ApiResult<()> {
+    catalogue::lock_alias_names(&mut *db, project).await?;
+    let spelled = spelling(name);
+    match catalogue::alias_names(&mut *db, project)
+        .await?
+        .into_iter()
+        .find(|(id, other)| Some(*id) != own && other != name && spelling(other) == spelled)
+    {
+        Some((_, other)) => Err(ApiError::invalid(
+            "name",
+            format!(
+                "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name."
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 fn audited(name: &str, route: &Step) -> serde_json::Value {
@@ -164,6 +210,7 @@ pub async fn create(
     check_route(&state, project.id, &req.route).await?;
     let id = AliasId::new();
     let mut tx = state.pg.begin().await?;
+    check_spelling(&mut tx, project.id, &req.name, None).await?;
     if !catalogue::insert_alias(
         &mut *tx,
         id.uuid(),
@@ -207,7 +254,10 @@ pub async fn list(
 ) -> ApiResult<Json<List<AliasView>>> {
     let project = ctx.project()?.project.id;
     let rows = catalogue::list_aliases(&state.pg, project).await?;
-    Ok(Json(List::complete(views(&state, project, rows).await?)))
+    let names: Vec<(uuid::Uuid, String)> = rows.iter().map(|r| (r.id, r.name.clone())).collect();
+    Ok(Json(List::complete(
+        views(&state, project, rows, &names).await?,
+    )))
 }
 
 async fn alias_row(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<AliasRow> {
@@ -273,6 +323,9 @@ pub async fn update(
         None => row.route.clone(),
     };
     let mut tx = state.pg.begin().await?;
+    if name != row.name {
+        check_spelling(&mut tx, row.project_id, &name, Some(row.id)).await?;
+    }
     match catalogue::update_alias(&mut *tx, row.project_id, row.id, &name, &route).await? {
         None => {
             return Err(ApiError::Conflict(format!(
