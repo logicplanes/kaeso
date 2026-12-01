@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Outlet } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Empty } from "@logicplanes/kaeso-ui";
+import { Button, Empty, icons } from "@logicplanes/kaeso-ui";
 import { signInAnotherWay } from "~/auth/sign-in-again";
 import { useSession } from "~/auth/session";
 import { SettingsPage } from "~/shell/settings-page";
@@ -14,6 +14,7 @@ export function InstanceGate() {
     return (
       <SettingsPage title={t("instance.title", "Instance")}>
         <Empty
+          icon={icons.security}
           title={t("instance.signInAnotherWay", "Sign in another way to manage the instance")}
           description={t("instance.signInAnotherWayHint", "Your SSO sign-in can't manage the instance; confirm it's you another way.")}
           actions={
@@ -29,6 +30,7 @@ export function InstanceGate() {
     return (
       <SettingsPage title={t("instance.title", "Instance")}>
         <Empty
+          icon={icons.security}
           title={t("instance.adminsOnly", "For instance admins")}
           description={t("instance.adminsOnlyHint", "These pages manage the whole install; an instance admin can make you one.")}
         />

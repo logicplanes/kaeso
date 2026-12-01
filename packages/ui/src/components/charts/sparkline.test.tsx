@@ -18,6 +18,15 @@ describe("Sparkline", () => {
     expect(container.querySelectorAll("path")).toHaveLength(2);
   });
 
+  it("draws a quiet line, not a coloured trend, when every value is zero", () => {
+    const { rerender, container } = render(<Sparkline values={[0, 0, 0]} aria-label="Requests per day" />);
+    expect(screen.getByRole("img", { name: "Requests per day" })).toBeInTheDocument();
+    expect(container.querySelector("line")).toHaveAttribute("stroke", "var(--k-line-strong)");
+    expect(container.querySelector("path")).toBeNull();
+    rerender(<Sparkline values={[2, 2, 2]} aria-label="Requests per day" />);
+    expect(container.querySelector("path")).not.toBeNull();
+  });
+
   it("is read value by value with the arrow keys, Home and End once it has labels", () => {
     render(
       <Sparkline values={[3, 5, Number.NaN, 4]} labels={DAYS} seriesLabel="Requests" formatValue={(v) => `${v} req`} fluid aria-label="Requests per day" />,

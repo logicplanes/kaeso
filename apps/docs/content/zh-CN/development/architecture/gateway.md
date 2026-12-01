@@ -166,6 +166,12 @@ cargo xtask kpmr
 
 模型 API 把每个结束的请求交给一个接收器。它把请求的用量加到内存中的一个批次里，按天、项目、密钥、成员、模型、路由以及付费的服务商密钥归类，并每 10 秒把该批次写入 PostgreSQL 的 `usage_daily`。同一个接收器还会在 Valkey 中计入限额计数器，这些计数器从 `usage_daily` 和该批次重建。重建会等待那些已加入批次但尚未计入计数器的请求（`limits::Charging`），因此每个请求只计一次。用量页面、Platform API 的 `usage` 端点以及实例中各组织的合计只读取 `usage_daily`。
 
+有统计范围的限额，其计数器键包含该范围（`Limit::counter`）。范围改变时，限额改用新的计数器，按新范围的用量重建。进行中的请求、任务和批处理的预留保存在 `Limit::holds` 下，每个限额和周期一个键。范围扩大时它们继续计入，并由发起者在原处释放。
+
+组织的限额是与每个项目的限额并列的独立缓存列表，请求会计入统计其项目的组织限额（`Limit::counts`）。它们的计数器从整个组织的 `usage_daily` 重建，并按其项目和范围筛选。
+
+同一次写入还会写 `usage_quarter_hours`，按 UTC 15 分钟归类（每个时区的偏移都是 15 分钟的整数倍）且不含服务商密钥，每日清理会删除其中超过 95 天的行。限额的窗口（`Limit::start`、`Limit::instance`）是组织时区内的自然周期，在加载限额时确定；滚动窗口则是按完整 UTC 小时计的最近若干小时或天。从 UTC 午夜开始的窗口（例如 UTC 下使用默认开始时间的每个每日和每月限额）保留原有的计数器键和从 `usage_daily` 的重建，直到其时区第一次更改：此后窗口的键会带上时区最近一次更改的时间（`Limit::zone_changed`，由 `organizations` 和 `instance_settings` 上的触发器维护），因此改回原时区时会重新计数。其他窗口从 `usage_quarter_hours` 自窗口开始处重建；窗口更早时，从 `usage_quarter_hours_since` 起重建，之前的部分读取 `usage_daily` 中的完整天数。滚动计数器是由小时字段组成的哈希，准入时求和并裁剪（`REBUILD_ROLLING` 用 `used_by_hour` 填充）；其预留也按开始的小时记录，窗口移过该小时后这些预留不再计入；批处理除外，它在结果确定时才计费。计数器的键带有时区更改（`Limit::instance`），而预留只按窗口记录（`Limit::window`），因此不移动窗口的时区更改会保留它们。这类窗口的提醒在 `limit_alerts_sent` 中按窗口开始时间去重。
+
 请求日志通过各自的缓冲区写入 ClickHouse 的 `request_log` 和 `request_content`。没有 `clickhouse.url` 时，`AppState::clickhouse` 为 `None`：网关不运行 ClickHouse 迁移，不启动日志写入器，不为日志保留请求体，日志端点返回 `404`。Anthropic Messages、Chat Completions、Responses 或 Gemini 格式的请求体，会把历史中每个不小于 512 字节的元素（`system`/`instructions`/`systemInstruction`、每条消息或输入 item、每个工具）在每个项目中只存一次到 `request_content_part`，以其 SHA-256 的前 16 字节为键，并在原位置保留 `{"$kaeso_part":"<hash>"}`；`request_parts` 记录其数量，读取时按字节原样拼回。按项目缓存已写入的哈希，同一部分每小时最多重写一次；按时间范围删除时，`last_at` 距范围结束不足一小时的部分会被保留。用量迁移到 PostgreSQL 后，ClickHouse 迁移 0007 删除了 ClickHouse 自己的 `usage_daily`。通过 MCP 门户的工具调用写入 `tool_calls` 和 `tool_call_content`。
 
 视频任务比启动它的请求存在得更久，因此 PostgreSQL 的 `videos` 表保存每个任务：其项目、服务商的任务 ID、启动时使用的服务商密钥和价格，以及最后看到的状态。启动任务时记录日志，不产生费用。第一个看到任务结束的获取或下载请求会在一条条件 `UPDATE` 中设置 `accounted_at`，只有设置成功的请求才把完成的任务交给接收器，因此并发请求对一个视频只计费一次（[视频 API](../../api/videos.md#费用和日志)）。

@@ -25,7 +25,12 @@ A label names the field; a placeholder shows an example, never the label. Hints 
 
 ## Empty states
 
-An empty state says what will appear and how to make it appear, in one sentence, with one action. No illustration, no icon.
+An empty state says what will appear and how to make it appear, in one sentence, with one action. No illustration; a page may show its place's own icon. When the page's header already has the action, the empty state doesn't repeat it: it explains, and links to read more.
+
+- **Nothing yet:** what the place holds and how it fills ("Keys let apps call the gateway; each request names one.").
+- **Nothing matches:** the filter is the reason; offer to clear it ("No keys match “ci”." with Clear search).
+- **No access:** which right is missing and who can give it.
+- **Couldn't load:** what failed, the gateway's reason when it gave one, and Try again.
 
 | Do                                                                | Avoid                  |
 | ----------------------------------------------------------------- | ---------------------- |

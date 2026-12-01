@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { LimitView } from "~/api/generated/types";
 import { parentConflict } from "./limit-checks";
+import { scopeModels } from "./limit-scope";
 import { limitBody, limitProblem, newLimit } from "./limit-editor";
+import { catalogueModel } from "~/test/fixtures/project";
 
 const limit = (p: Partial<LimitView>): LimitView =>
   ({
@@ -10,6 +12,8 @@ const limit = (p: Partial<LimitView>): LimitView =>
     period: "month",
     amount: "50",
     model: null,
+    models: [],
+    providers: [],
     hard: true,
     alert_thresholds: [],
     level: "project",
@@ -25,12 +29,21 @@ describe("parentConflict", () => {
     expect(parentConflict({ ...newLimit(), amount: "80" }, [limit({})])?.id).toBe("lim_1");
     expect(parentConflict({ ...newLimit(), amount: "40" }, [limit({})])).toBeNull();
   });
-  it("compares only the same kind, period and model", () => {
+  it("compares only the same kind and period, under a parent that counts every request the draft does", () => {
     const draft = { ...newLimit(), amount: "80" };
+    const catalogue = scopeModels([catalogueModel({ id: "cm_a", provider: "anthropic" }), catalogueModel({ id: "cm_b", provider: "openai" })]);
     expect(parentConflict({ ...draft, period: "day" }, [limit({})])).toBeNull();
     expect(parentConflict({ ...draft, kind: "token_budget" }, [limit({})])).toBeNull();
-    expect(parentConflict({ ...draft, model: "cm_a" }, [limit({ model: "cm_b" })])).toBeNull();
-    expect(parentConflict({ ...draft, model: "cm_a" }, [limit({ model: null })])?.id).toBe("lim_1");
+    expect(parentConflict({ ...draft, models: ["cm_a"] }, [limit({ models: ["cm_b"] })], catalogue)).toBeNull();
+    expect(parentConflict({ ...draft, models: ["cm_a"] }, [limit({})], catalogue)?.id).toBe("lim_1");
+    expect(parentConflict({ ...draft, models: ["cm_a"] }, [limit({ providers: ["anthropic"] })], catalogue)?.id, "a model under its provider").toBe("lim_1");
+    expect(parentConflict({ ...draft, models: ["cm_b"] }, [limit({ providers: ["anthropic"] })], catalogue)).toBeNull();
+    expect(parentConflict({ ...draft }, [limit({ providers: ["anthropic"] })], catalogue), "every request is more than one provider's").toBeNull();
+    expect(parentConflict({ ...draft, providers: ["anthropic", "openai"] }, [limit({ providers: ["anthropic"] })], catalogue)).toBeNull();
+    expect(
+      parentConflict({ ...draft, kind: "tool_call_rate", period: "minute", providers: ["anthropic"] }, [limit({ kind: "tool_call_rate", period: "minute" })])
+        ?.id,
+    ).toBe("lim_1");
   });
   it("treats rates as per minute", () => {
     expect(

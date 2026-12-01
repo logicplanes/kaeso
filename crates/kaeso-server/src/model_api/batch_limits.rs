@@ -283,18 +283,23 @@ pub(super) fn evaluate(
     .into_iter()
     .flatten()
     .max();
+    let requests = i64::try_from(total_lines).unwrap_or(i64::MAX);
     let worst = if !bounded || parsed.unbounded_input {
         WorstCase {
+            output: i64::MAX,
             tokens: i64::MAX,
             nano_usd: i64::MAX,
             bounded: true,
+            requests,
         }
     } else {
         let total_tokens = cost::total_tokens(&usage);
         WorstCase {
+            output: i64::try_from(output).unwrap_or(i64::MAX),
             tokens: i64::try_from(total_tokens).unwrap_or(i64::MAX),
             nano_usd: cost::nano_usd(cost::cost(&usage, &priced)),
             bounded: true,
+            requests,
         }
     };
     let unpriced = parsed.unpriced.map(|u| Unpriced {
@@ -310,6 +315,8 @@ pub(super) async fn admit_batch(
     (batch_id, at): (Uuid, time::OffsetDateTime),
     (entry, eff, percent): (&Entry, &Effective, u8),
     file: &FileRow,
+    // The provider its file went to, which serves it whatever the entry calls today.
+    provider: &kaeso_core::providers::ProviderRef,
 ) -> Result<Reservation, KppError> {
     let endpoint = file.endpoint.as_deref().unwrap_or("/v1/chat/completions");
     let kind = ENDPOINTS
@@ -330,6 +337,12 @@ pub(super) async fn admit_batch(
         request_id: RequestId::from_uuid(batch_id),
         caller: caller.clone(),
         catalogue_model_id: entry.id,
+        // Checked as the model the file's requests call, even if the entry has moved since.
+        model_id: file
+            .called_model
+            .clone()
+            .unwrap_or_else(|| eff.model_id.clone()),
+        provider: super::hooks::Serving::of(provider),
         kind,
         at,
         timeout: BATCH_HOLD,
@@ -338,11 +351,13 @@ pub(super) async fn admit_batch(
         unpriced,
         sends_audio: false,
     };
-    state
+    let held = state
         .limits
         .admit(state, &admission)
         .await
-        .map_err(pipeline::limited)
+        .map_err(pipeline::limited)?;
+    crate::services::limits::note_batch_hold(state, &admission.request_id.to_string(), &held).await;
+    Ok(held)
 }
 
 pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {
@@ -356,7 +371,11 @@ pub(super) async fn release_batch(state: &AppState, row: &BatchRow) {
     crate::services::limits::release_batch_hold(
         state,
         &caller,
-        row.catalogue_model_id,
+        kaeso_core::limits::Target::new(
+            row.catalogue_model_id,
+            row.called_model.as_deref().unwrap_or(&row.upstream_model),
+            &row.provider,
+        ),
         RequestId::from_uuid(row.id),
         row.created_at,
         state.clock.now(),
@@ -388,6 +407,7 @@ mod tests {
             catalogue_model_id: None,
             model: Some("gpt-4o".into()),
             upstream_model: Some("gpt-4o".into()),
+            called_model: None,
             demand: None,
             created_at: OffsetDateTime::UNIX_EPOCH,
             expires_at: None,
@@ -434,6 +454,9 @@ mod tests {
         );
         assert!(worst.bounded);
         assert_eq!(worst.tokens, 1_350);
+        // Output limits hold the 50 one line asks for and 1,000 for the other; request budgets
+        // both lines.
+        assert_eq!((worst.output, worst.requests), (1_050, 2));
         // 300 * $1/1M + 1_050 * $2/1M = $0.0024 = 2_400_000 nano-USD (not re-tiered to $10/$20).
         assert_eq!(worst.nano_usd, 2_400_000);
         assert_eq!(

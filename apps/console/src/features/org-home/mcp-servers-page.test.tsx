@@ -156,7 +156,7 @@ describe("organization MCP servers", () => {
     signedIn();
     on("GET", SERVERS, apiError(403, "permission_denied", "You can't see these servers."));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await screen.findByText("The MCP servers couldn't load")).toBeInTheDocument();
     serve([mcpServer()]);
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await row("X")).toBeInTheDocument();

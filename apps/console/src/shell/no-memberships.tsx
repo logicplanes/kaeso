@@ -1,4 +1,4 @@
-import { AppFrame, Button, Empty, PageHeader } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Empty, PageHeader, icons } from "@logicplanes/kaeso-ui";
 import { useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { usePageTitle } from "./title";
@@ -13,7 +13,7 @@ export function NoMemberships() {
       <AppFrame.Body>
         {session.can_create_orgs ? (
           <Empty
-            size="lg"
+            icon={icons.organization}
             title={t("shell.welcome.noOrg", "You're not in an organization yet")}
             description={t("shell.welcome.createOrAsk", "Create one to start, or ask an owner or admin to invite you to theirs.")}
             actions={
@@ -24,7 +24,7 @@ export function NoMemberships() {
           />
         ) : (
           <Empty
-            size="lg"
+            icon={icons.organization}
             title={t("shell.welcome.noOrg", "You're not in an organization yet")}
             description={t("shell.welcome.ask", "Ask an owner or admin of an organization to invite you.")}
           />

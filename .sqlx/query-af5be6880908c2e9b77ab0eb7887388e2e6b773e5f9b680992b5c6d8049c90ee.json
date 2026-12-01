@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE limits SET amount = $4, currency = $7, hard = $5, alert_thresholds = $6, scoped = $8, projects_named = $9, revision = revision + 1, updated_at = now() WHERE org_id = $1 AND project_id IS NOT DISTINCT FROM $2 AND id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Bool",
+        "Int2Array",
+        "Text",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af5be6880908c2e9b77ab0eb7887388e2e6b773e5f9b680992b5c6d8049c90ee"
+}

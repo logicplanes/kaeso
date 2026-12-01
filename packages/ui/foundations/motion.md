@@ -60,6 +60,8 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 - A dialog whose content changes stays centered and grows or shrinks to its new size from the size it has, in `--k-duration-dialog` on the `move` curve; a sheet from the bottom grows upwards. Keep one dialog open through a task, and change its content, rather than closing one dialog and opening another. Its layers and steps cross-fade in place through a 2px blur.
 - A collapsible takes its height at once and fades its content in; it closes at once.
 - Hover effects only exist where a fine pointer can hover (`@media (hover: hover) and (pointer: fine)`), so a tap never leaves one behind.
+- A state outranks hover. An open, pressed, selected, checked or invalid control keeps its look under the pointer, so it never turns back to the hover of its resting state and switches again when the pointer leaves. A state that answers the pointer says so itself (`selected:hover:bg-fill-3`). The `hover:` variant and every hover rule in the styles add no specificity (`:where(:hover)`).
+- A tooltip never changes the look of the control it names.
 - Toasts pause their timers while the pointer is over them, while the window is in the background and while the tab is hidden.
 - No page-enter animation and no loops but loading's.
 - Never `transition: all`; only the properties that change.

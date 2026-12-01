@@ -189,7 +189,7 @@ function MembersPanel({
         onOpen={(item) => onOpen(item.id)}
         empty={
           members.isError ? (
-            <LoadFailed title={t("org.members.loadFailed", "The members couldn't load")} size="md" />
+            <LoadFailed query={members} title={t("org.members.loadFailed", "The members couldn't load")} size="md" />
           ) : (
             <Empty
               size="md"

@@ -7,6 +7,7 @@ export interface LimitFilter {
   user?: string;
   service_account?: string;
   key?: string;
+  provider?: string;
 }
 
 export const limitsQuery = (org: string, project: string, filter: LimitFilter = {}) =>

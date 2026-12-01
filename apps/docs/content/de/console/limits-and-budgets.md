@@ -1,34 +1,74 @@
 ---
 title: Limits und Budgets
-description: Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.
+description: Begrenzen Sie Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder eines Schlüssels.
 order: 7
 ---
 
-Limits begrenzen die Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder Dienstkontos oder eines Schlüssels. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers und ihres Projekts.
+Limits begrenzen die Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder Dienstkontos oder eines Schlüssels. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers, ihres Projekts und ihrer Organisation.
 
 ## Limit hinzufügen
 
 1. Wählen Sie auf der Seite **Limits** eines Projekts **Limit hinzufügen**.
 2. **Für wen gilt es?** Wählen Sie das Projekt, ein Mitglied oder Dienstkonto, oder einen Schlüssel.
-3. **Welches Limit?** Wählen Sie Art, Betrag, Zeitraum und Modell. Wählen Sie bei einem Budget außerdem, ob es hart ist und wann es warnt.
+3. **Welches Limit?** Wählen Sie Art, was es zählt, Betrag und Zeitraum. Wählen Sie bei einem Budget außerdem, ob es hart ist und wann es warnt. **Weitere Optionen** legt sein Fenster fest und bei Token, welche Token es zählt. Der Satz unter **Zählt Anfragen an** liest das ganze Limit vor, etwa „Bis zu 200,00 $ pro Monat für Anfragen an Anthropic.“, und sobald es gespeichert werden kann, zeigt der Dialog, was es in seinem Fenster bisher verbraucht hätte.
+4. Um anderen Anbietern dasselbe Limit mit eigenen Beträgen zu geben, wählen Sie für jeden **Weiteren Anbieter hinzufügen**. Beim Speichern entsteht ein Limit pro Anbieter.
 
-Die Seite listet jedes Limit mit seinem Verbrauch. **Alle**, **Projekt**, **Mitglieder** und **Schlüssel** zeigen je eine Ebene. Die Limits eines Mitglieds, Dienstkontos oder Schlüssels stehen auch in dessen Sheet.
+Die Seite listet jedes Limit mit seinem Verbrauch. **Alle**, **Projekt**, **Mitglieder** und **Schlüssel** zeigen je eine Ebene, und **Alle Anbieter** beschränkt die Liste auf die Limits, die einen Anbieter zählen. Die Limits eines Mitglieds, Dienstkontos oder Schlüssels stehen auch in dessen Sheet.
 
 Limits zu sehen erfordert das Recht **Limits ansehen**, sie zu ändern **Limits verwalten**.
+
+## Limits der Organisation
+
+Ein Limit der Organisation zählt die Anfragen aller Projekte zusammen oder die der gewählten Projekte, etwa 200 $ im Monat für Anthropic über alle Teams.
+
+1. Öffnen Sie in den Einstellungen der Organisation **Limits** und wählen Sie **Limit hinzufügen**.
+2. Wählen Sie wie bei einem Limit des Projekts, was es begrenzt, was es zählt und den Betrag. Seine Modelle sind Modelle eines Anbieters, etwa Claude Opus bei Anthropic, wie auch immer jedes Projekt sie nennt.
+3. Lassen Sie unter **Zählt Anfragen in** die Auswahl **Alle Projekte**, um jedes Projekt zu zählen, auch später hinzugefügte, oder wählen Sie einige.
+
+Jedes Limit in einem Projekt, das es zählt, bleibt darunter: das des Projekts, seiner Mitglieder und seiner Schlüssel. Ein höheres wird abgelehnt, und wer das Limit der Organisation unter eines senkt, wird gebeten, jenes zuerst zu senken. Die Seite **Limits** eines Projekts listet die Limits der Organisation, die es zählen, unter **Organisation**.
+
+Die Limits der Organisation zu sehen erfordert **Organisationslimits ansehen**, sie zu ändern **Organisationslimits verwalten**. Ihre Warnungen gehen an die Inhaber und Admins der Organisation.
 
 ## Arten von Limits
 
 | Art | Zählt | Zeitraum |
 | --- | --- | --- |
-| Ausgabenbudget | Die Währung der Organisation, zu den Preisen des Modells; geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Ein Tag, ein Monat oder insgesamt |
-| Token-Budget | Token | Ein Tag, ein Monat oder insgesamt |
+| Ausgabenbudget | Die Währung der Organisation, zu den Preisen des Modells; geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Eine Stunde, ein Tag, eine Woche, ein Monat, insgesamt oder die letzten Stunden oder Tage |
+| Token-Budget | Token: alle oder nur Input-, Output- oder Cache-Token | Ebenso |
+| Anfragebudget | Erfolgreiche Anfragen | Ebenso |
 | Anfragerate | Anfragen | Eine gleitende Minute |
-| Token-Rate | Token | Eine gleitende Minute |
+| Token-Rate | Token: alle oder nur Input-, Output- oder Cache-Token | Eine gleitende Minute |
 | Tool-Aufrufrate | Aufrufe der Tools des Projekts über sein MCP-Portal | Eine gleitende Minute |
 
-Tage und Monate sind Kalendertage und -monate in UTC, und „insgesamt“ beginnt nie neu. Ein Limit gilt für alle Modelle oder für eines. Eine Anfrage, die der [Antwort-Cache](response-cache.md) beantwortet, kostet nichts, zählt aber ihre Anfrage und ihre Token.
+„Insgesamt“ beginnt nie neu. Eine Anfrage, die der [Antwort-Cache](response-cache.md) beantwortet, kostet nichts, zählt aber ihre Anfrage und ihre Token.
 
-Ein Limit kann nicht höher sein als dasselbe Limit eine Ebene darüber. Das Ausgabenbudget eines Schlüssels bleibt in dem seines Inhabers, das eines Mitglieds in dem des Projekts.
+Ein Limit kann nicht höher sein als dasselbe Limit eine Ebene darüber, das alle seine Anfragen zählt. Das Ausgabenbudget eines Schlüssels bleibt in dem seines Inhabers, das eines Mitglieds in dem des Projekts und das eines Projekts in dem der Organisation. Das Budget eines Schlüssels für Claude Opus bleibt im Budget des Projekts für Anthropic, aber nicht in einem für OpenAI.
+
+## Fenster
+
+Stunden, Tage, Wochen und Monate eines Budgets sind Kalenderzeiträume in der Zeitzone der Organisation. Das ist die der Instanz, bis ein Admin in den Einstellungen **Allgemein** der Organisation unter **Zeitzone für Limits** eine andere wählt; eine neue verschiebt das Fenster jedes Limits. Unter **Weitere Optionen** kann ein Tages-, Wochen- oder Monatsbudget zu einer anderen Stunde beginnen, ein Wochenbudget an einem anderen Wochentag und ein Monatsbudget an einem anderen Tag von 1 bis 28, etwa freitags um 09:00 oder am 15. jedes Monats.
+
+Ein Stunden- oder Tagesbudget kann auch rollieren: Wählen Sie unter **Weitere Optionen** **Rollierend** und wie viele der letzten Stunden (bis 720) oder Tage (bis 90) es zählt. Es zählt in ganzen UTC-Stunden, die aktuelle eingeschlossen, sodass der Verbrauch einer Stunde das Fenster verlässt, sobald das Fenster über sie hinausgerückt ist. Ein aufgebrauchtes rollierendes Budget sagt, wann sein ältester Verbrauch es verlässt, und sein `Retry-After` nennt die Sekunden bis dahin.
+
+Ein neues Limit und ein Zähler, den Kaeso neu aufbaut, lesen den Verbrauch aus der Nutzung, die Kaeso 95 Tage lang viertelstundenweise aufbewahrt. Ein Fenster, das weiter zurückreicht oder vor die Version, die Nutzung viertelstundenweise aufbewahrt, zählt stattdessen die ganzen Tage, die es umfasst.
+
+Fenster, Beginn und welche Token ein Limit zählt, werden beim Hinzufügen festgelegt; um sie zu ändern, entfernen Sie das Limit und fügen ein neues hinzu.
+
+## Was ein Limit zählt
+
+Ein Limit zählt jede Anfrage oder nur die Anfragen an die Anbieter und Modelle, die es nennt. Wählen Sie unter **Zählt Anfragen an** eine beliebige Mischung, etwa Anthropic und OpenAI, Claude Opus und Claude Sonnet oder Anthropic und dazu `deepseek-flash` bei DeepSeek. Der Satz unter der Auswahl sagt, was das Limit zählt.
+
+Eine Anfrage zählt, wenn ihr Modell genannt ist oder der Anbieter, der sie bedient. Ein Anbieter ist ein eingebauter Anbieter oder einer der [eigenen Anbieter](custom-providers.md) der Organisation. Die Liste zeigt die Anbieter des Katalogs und die eigenen, dazu die mit einem Schlüssel, wenn Sie Schlüssel sehen dürfen; jeden anderen finden Sie über die Suche, etwa ElevenLabs. Ein genannter Anbieter umfasst alle seine Modelle, daher verlassen seine Modelle die Auswahl.
+
+- **Alias-Routen.** Jeder Schritt zählt gegen die Limits seines eigenen Modells und Anbieters. Lehnt ein Limit für einen Anbieter einen Schritt ab, [weicht](../concepts/alias-routes.md) die Route bei `limited` auf den nächsten Schritt aus. Dieser Schritt zählt gegen die Limits seines eigenen Anbieters.
+- **Jede Art von Anfrage.** Chats, Embeddings, Bilder, Videos, Audio, Batches und Echtzeit-Sitzungen zählen nach dem Modell und Anbieter, die sie bedienen. Die Anfragen einer [Quelle](../sources/index.md) zählen nach dem Anbieter, den sie meldet.
+- **Entfernte Modelle.** Verlässt ein Modell das Projekt, verlässt es jedes Limit, das es nennt. Ein Limit, das nichts anderes nannte, geht mit ihm, ebenso eines, das nur einen gelöschten eigenen Anbieter nannte.
+
+Eine Tool-Aufrufrate zählt die Tools des Projekts und nennt daher keine Anbieter oder Modelle.
+
+Ein Token-Budget oder eine Token-Rate zählt alle Token einer Anfrage oder unter **Weitere Optionen** nur ihre **Input-Token**, ihre **Output-Token** oder ihre **Cache-Token**, die aus dem Cache des Anbieters gelesenen und in ihn geschriebenen. Während eine Anfrage läuft, hält ein Output-Limit ihr Ausgabelimit und ein Input- oder Cache-Limit, was ihr Input sein kann. Ein Anfragebudget zählt die erfolgreichen Anfragen und hält eine für jede laufende Anfrage und die Zeilen eines laufenden Stapels; eine Video- oder Bildgenerierung zählt, sobald sie beginnt.
+
+Um Anfragen woandershin zu schicken, sobald ein Limit aufgebraucht ist, lassen Sie Apps einen [Alias](../concepts/alias-routes.md) aufrufen, dessen spätere Schritte andere Modelle nutzen: Ein Schritt, den ein Limit ablehnt, fällt bei `limited` zurück.
 
 ## Harte und weiche Budgets
 
@@ -54,23 +94,23 @@ Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für 
 
 ## Limit ändern
 
-Beim Bearbeiten ändern Sie den Betrag eines Limits und, bei einem Budget, seine Warnungen und ob es hart ist. Um Art, Zeitraum oder Modell zu ändern, entfernen Sie das Limit und fügen Sie ein neues hinzu.
+Beim Bearbeiten ändern Sie den Betrag eines Limits, was es zählt und, bei einem Budget, seine Warnungen und ob es hart ist. Ändern sich die Anbieter oder Modelle eines Budgets, zählt es neu, was seine neue Auswahl im aktuellen Zeitraum verbraucht hat. Um Art, Zeitraum oder Fenster zu ändern, entfernen Sie das Limit und fügen Sie ein neues hinzu.
 
 Hat jemand anderes das Limit geändert, nachdem die Seite geladen wurde, meldet das Speichern dies und lädt das aktuelle Limit. Nehmen Sie Ihre Änderung dann erneut vor.
 
-**Kopieren nach …** im Menü des Limits eines Mitglieds oder Schlüssels legt dasselbe Limit für ein anderes Mitglied, Dienstkonto oder einen anderen Schlüssel an: Sie wählen nur, für wen, und Art, Betrag, Zeitraum, Modell und Warnungen kommen vom kopierten Limit. Wer schon ein Limit dieser Art, dieses Zeitraums und Modells hat, wird nicht angeboten, weil jeder nur eines haben kann.
+**Kopieren nach …** im Menü des Limits eines Mitglieds oder Schlüssels legt dasselbe Limit für ein anderes Mitglied, Dienstkonto oder einen anderen Schlüssel an: Sie wählen nur, für wen, und Art, Betrag, Zeitraum, Anbieter, Modelle und Warnungen kommen vom kopierten Limit. Wer schon ein Limit dieser Art und dieses Zeitraums für dieselben Anbieter und Modelle hat, wird nicht angeboten, weil jeder nur eines haben kann.
 
 **Sortieren** ordnet jede Ebene nach **Ebene**, der Vorgabe, oder nach **Am meisten genutzt**: das vollste Limit zuerst, Limits mit unbekannter Nutzung zuletzt. Die Adresse der Seite behält die Reihenfolge.
 
 ## Was eine App sieht
 
-Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App, mit einer Meldung, die das Limit nennt:
+Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App, mit einer Meldung, die das Limit nennt. Ein Limit für einen Anbieter nennt den Anbieter, etwa „Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …“:
 
 - Über einer Rate sagt die Meldung, wann ein neuer Versuch möglich ist, und der Header `Retry-After` nennt die Sekunden.
-- Bei einem aufgebrauchten Budget sagt die Meldung, wann das Budget neu beginnt.
+- Bei einem aufgebrauchten Budget sagt die Meldung, wann das Budget neu beginnt, oder bei einem rollierenden, wann sein ältester Verbrauch das Fenster verlässt.
 - Über einer Tool-Aufrufrate erhält ein MCP-Client Status 429 mit `Retry-After` und einen JSON-RPC-Fehler, der sagt, wann ein neuer Versuch möglich ist.
 
-Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
+Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Ein Limit der Organisation lautet `org`, etwa `"org.spend.month"`. Ein Anfragebudget lautet `requests` mit seinem Zeitraum, etwa `"project.requests.day"`, ein Token-Limit, das nur manche Token zählt, `input_tokens`, `output_tokens` oder `cached_tokens`, und ein rollierendes Fenster nennt seine Länge, etwa `"key.tokens.24h"` oder `"org.spend.7d"`. Ein Limit, das Modelle nennt, trägt `model`, und eines, das Anbieter nennt, `provider`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
 
 Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen des Modells. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Ein Stream hält es, solange er läuft.
 

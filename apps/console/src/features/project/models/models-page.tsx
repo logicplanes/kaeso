@@ -7,14 +7,15 @@ import {
   Badge,
   Button,
   Empty,
+  Link,
   List,
   ModelLabel,
-  Tag,
-  Tabs,
   Popover,
   ProviderBadge,
   ProviderPicker,
   Select,
+  Tabs,
+  Tag,
   Text,
   Toolbar,
   Tooltip,
@@ -23,6 +24,7 @@ import {
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
+import { docsPage } from "~/format/docs";
 import type { CatalogueModelView, RetiringModelView } from "~/api/generated/types";
 import { api, data } from "~/api/client";
 import { aliasesQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
@@ -193,6 +195,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   });
 
   const filtering = !!(search.provider || search.cap || search.status || search.overridden);
+  const bare = catalogue.isSuccess && all.length === 0 && !filtering;
   const addButton = (
     <Button size="sm" variant="primary" leadingIcon={icons.add} disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={create.run}>
       {create.label}
@@ -257,78 +260,91 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             </Tabs.List>
           </Tabs>
         }
-        actions={addButton}
+        actions={(tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliases.data.length === 0) ? undefined : addButton}
       />
       {tab === "catalogue" ? (
         <>
-          <Toolbar aria-label={t("models.filter", "Filter models")}>
-            {phone ? (
-              <Popover>
-                <Popover.Trigger>
-                  <Button size="sm" leadingIcon={icons.filter}>
-                    {activeFilters ? t("models.filtersCount", "Filters · {count}", { count: activeFilters }) : t("models.filters", "Filters")}
-                  </Button>
-                </Popover.Trigger>
-                <Popover.Content aria-label={t("models.filter", "Filter models")}>
-                  <div className="flex w-280 max-w-full flex-col gap-12">{filters(true)}</div>
-                </Popover.Content>
-              </Popover>
-            ) : (
-              filters(false)
-            )}
-            <Toolbar.Spacer />
-            <Button
-              size="sm"
-              leadingIcon={icons.refresh}
-              loading={check.isPending}
-              disabled={!canManage || all.length === 0}
-              {...(reason
-                ? { disabledReason: reason }
-                : all.length === 0
-                  ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") }
-                  : {})}
-              onClick={() => check.mutate()}
-            >
-              {t("models.checkAvailability", "Check availability")}
-            </Button>
-            <Select
-              aria-label={t("models.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={sort}
-              onValueChange={(v) => setSearch({ sort: v === "price" || v === "release" ? v : undefined })}
-              options={[
-                { value: "model", label: t("models.modelId", "Model id") },
-                { value: "price", label: t("models.field.inputPrice", "Input price") },
-                { value: "release", label: t("models.newestRelease", "Newest release") },
-              ]}
-            />
-          </Toolbar>
+          {!bare && (
+            <Toolbar aria-label={t("models.filter", "Filter models")}>
+              {phone ? (
+                <Popover>
+                  <Popover.Trigger>
+                    <Button size="sm" leadingIcon={icons.filter}>
+                      {activeFilters ? t("models.filtersCount", "Filters · {count}", { count: activeFilters }) : t("models.filters", "Filters")}
+                    </Button>
+                  </Popover.Trigger>
+                  <Popover.Content aria-label={t("models.filter", "Filter models")}>
+                    <div className="flex w-280 max-w-full flex-col gap-12">{filters(true)}</div>
+                  </Popover.Content>
+                </Popover>
+              ) : (
+                filters(false)
+              )}
+              <Toolbar.Spacer />
+              <Button
+                size="sm"
+                leadingIcon={icons.refresh}
+                loading={check.isPending}
+                disabled={!canManage || all.length === 0}
+                {...(reason
+                  ? { disabledReason: reason }
+                  : all.length === 0
+                    ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") }
+                    : {})}
+                onClick={() => check.mutate()}
+              >
+                {t("models.checkAvailability", "Check availability")}
+              </Button>
+              <Select
+                aria-label={t("models.sort", "Sort")}
+                size="sm"
+                icon={icons.sort}
+                value={sort}
+                onValueChange={(v) => setSearch({ sort: v === "price" || v === "release" ? v : undefined })}
+                options={[
+                  { value: "model", label: t("models.modelId", "Model id") },
+                  { value: "price", label: t("models.field.inputPrice", "Input price") },
+                  { value: "release", label: t("models.newestRelease", "Newest release") },
+                ]}
+              />
+            </Toolbar>
+          )}
           <AppFrame.Body padding="list">
             <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
             {catalogue.isPending ? (
               <List aria-label={common.models()} items={[]} loading />
             ) : catalogue.isError ? (
-              <LoadFailed title={t("models.catalogueFailed", "The catalogue couldn't load")} />
+              <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />
             ) : filtered.length === 0 ? (
               <Empty
-                size="lg"
+                {...(filtering ? { size: "md" as const, icon: icons.search } : { icon: icons.model })}
                 title={filtering ? t("models.noMatches", "No models match these filters") : t("models.empty", "No models yet")}
                 description={
                   filtering
                     ? t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")
-                    : t("models.emptyHint", "Requests may only name catalogue models; add them from KPMR with their prices.")
+                    : t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")
                 }
                 actions={
                   filtering ? (
                     <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
                       {t("models.clearFilters", "Clear filters")}
                     </Button>
-                  ) : canManage ? (
-                    <Button variant="primary" onClick={() => setAdding(true)}>
-                      {t("models.addModels", "Add models")}
-                    </Button>
-                  ) : undefined
+                  ) : (
+                    <>
+                      <Button
+                        variant="primary"
+                        leadingIcon={icons.add}
+                        disabled={!canManage}
+                        {...(reason ? { disabledReason: reason } : {})}
+                        onClick={create.run}
+                      >
+                        {create.label}
+                      </Button>
+                      <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
+                        {t("models.readAbout", "Read about models")}
+                      </Link>
+                    </>
+                  )
                 }
               />
             ) : (

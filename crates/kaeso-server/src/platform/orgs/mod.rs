@@ -4,6 +4,7 @@ pub mod credentials;
 pub mod custom_providers;
 pub mod guardrails;
 pub mod invites;
+pub mod limits;
 pub mod mcp_servers;
 pub mod members;
 pub mod org;
@@ -183,6 +184,13 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Org(R::WebhooksManage), routes!(webhooks::rotate)))
         .routes(s.route(Access::Org(R::WebhooksManage), routes!(webhooks::test)))
         .routes(s.route(Access::Org(R::WebhooksView), routes!(webhooks::deliveries)))
+        .routes(s.route(Access::Org(R::OrgLimitsView), routes!(limits::list)))
+        .routes(s.route(Access::Org(R::OrgLimitsView), routes!(limits::models)))
+        .routes(s.route(Access::Org(R::OrgLimitsView), routes!(limits::get)))
+        .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::create)))
+        .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::preview)))
+        .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::update)))
+        .routes(s.route(Access::Org(R::OrgLimitsManage), routes!(limits::delete)))
         .routes(s.route(Access::Org(R::GuardrailsView), routes!(guardrails::list)))
         .routes(s.route(Access::Org(R::GuardrailsView), routes!(guardrails::get)))
         .routes(s.route(Access::Org(R::GuardrailsManage), routes!(guardrails::create)))

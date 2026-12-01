@@ -1,34 +1,74 @@
 ---
 title: Limits and budgets
-description: Cap the requests, tokens and spending of a project, a member or a key.
+description: Cap the requests, tokens and spending of the organization, a project, a member or a key.
 order: 7
 ---
 
-Limits cap the requests, tokens and spending of a project, of a member or service account, or of a key. A request must pass every limit that applies to it: its key's, its owner's and its project's.
+Limits cap the requests, tokens and spending of the organization, a project, a member or service account, or a key. A request must pass every limit that applies to it: its key's, its owner's, its project's and its organization's.
 
 ## Add a limit
 
 1. On a project's **Limits** page, choose **Add limit**.
 2. **Who does it apply to?** Choose the project, a member or service account, or a key.
-3. **What's the limit?** Choose its kind, amount, period and model. For a budget, also choose whether it's hard and when it alerts.
+3. **What's the limit?** Choose its kind, what it counts, its amount and its period. For a budget, also choose whether it's hard and when it alerts. **More options** sets its window and, for tokens, which tokens it counts. The sentence under **Counts requests to** reads the whole limit back, such as "Up to $200.00 a month for requests to Anthropic.", and once the limit can be saved, the dialog shows what it would have used so far in its window.
+4. To give other providers the same kind of limit with amounts of their own, choose **Add another provider** for each. Saving adds one limit per provider.
 
-The page lists every limit with what has been used. **All**, **Project**, **Members** and **Keys** show one level at a time. A member's, service account's or key's limits are also in their sheet.
+The page lists every limit with what has been used. **All**, **Project**, **Members** and **Keys** show one level at a time, and **All providers** narrows the list to the limits that count one provider. A member's, service account's or key's limits are also in their sheet.
 
 Seeing limits needs the right **View limits**, and changing them **Manage limits**.
+
+## Organization limits
+
+An organization's limit counts the requests of every project together, or of the projects you choose, such as $200 a month on Anthropic across all teams.
+
+1. In the organization's settings, open **Limits** and choose **Add limit**.
+2. Choose what it limits, what it counts and its amount, as for a project's limit. Its models are a provider's models, such as Claude Opus at Anthropic, whatever each project calls them.
+3. Under **Counts requests in**, leave **All projects** to count every project, also those added later, or choose some.
+
+Every limit in a project it counts stays within it: the project's, its members' and its keys'. A higher one is refused, and lowering the organization's limit below one asks you to lower that one first. A project's **Limits** page lists the organization's limits that count it under **Organization**.
+
+Seeing the organization's limits needs **View organization limits**, and changing them **Manage organization limits**. Their alerts go to the organization's owners and admins.
 
 ## Kinds of limits
 
 | Kind | Counts | Period |
 | --- | --- | --- |
-| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | A day, a month or in total |
-| Token budget | Tokens | A day, a month or in total |
+| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, or the last hours or days |
+| Token budget | Tokens: all of them, or only input, output or cached tokens | The same |
+| Request budget | Requests that succeed | The same |
 | Request rate | Requests | A sliding minute |
-| Token rate | Tokens | A sliding minute |
+| Token rate | Tokens: all of them, or only input, output or cached tokens | A sliding minute |
 | Tool call rate | Calls to the project's tools through its MCP portal | A sliding minute |
 
-Days and months are calendar days and months in UTC, and a total never resets. A limit applies to every model or to one. A request the [response cache](response-cache.md) answers costs nothing, but counts its request and tokens.
+A total never resets. A request the [response cache](response-cache.md) answers costs nothing, but counts its request and tokens.
 
-A limit can't be higher than the same limit one level up. A key's spend budget stays within its owner's, and a member's within the project's.
+A limit can't be higher than the same limit one level up that counts all of its requests. A key's spend budget stays within its owner's, a member's within the project's, and a project's within the organization's. A key's budget on Claude Opus stays within the project's budget on Anthropic, but not within one on OpenAI.
+
+## Windows
+
+A budget's hours, days, weeks and months are calendar periods in the organization's time zone. It is the instance's until an admin chooses another under **Time zone for limits** in the organization's **General** settings; changing it moves every limit's window. Under **More options**, a daily, weekly or monthly budget can start at another hour, a weekly one on another weekday, and a monthly one on another day from 1 to 28, such as Fridays at 09:00 or the 15th of each month.
+
+An hourly or daily budget can also roll: under **More options**, choose **Rolling** and how many of the last hours (up to 720) or days (up to 90) it counts. It counts in whole UTC hours, the current one included, so what an hour used leaves the window once the window has moved past it. A used-up rolling budget says when its oldest use leaves, and its `Retry-After` is the seconds until then.
+
+A new limit, and a counter Kaeso rebuilds, reads what was used from the usage it keeps by the quarter hour for 95 days. A window that reaches back further, or to before the release that keeps usage by the quarter hour, counts the whole days it covers instead.
+
+A window, a start and which tokens a limit counts are set when the limit is added; to change them, remove the limit and add another.
+
+## What a limit counts
+
+A limit counts every request, or only the requests to the providers and models it names. Under **Counts requests to**, choose any mix of them, such as Anthropic and OpenAI, or Claude Opus and Claude Sonnet, or Anthropic plus `deepseek-flash` at DeepSeek. The sentence under the choice says what the limit counts.
+
+A request counts when its model is named or the provider that serves it is. A provider is a built-in provider or one of the organization's [custom providers](custom-providers.md). The list shows the catalogue's and custom providers, and those with a key if you can see keys; search finds any other, such as ElevenLabs. Naming a provider covers all of its models, so its models leave the choice.
+
+- **Alias routes.** Each step counts against the limits of its own model and provider. When a limit on one provider refuses a step, the route [falls back](../concepts/alias-routes.md) on `limited` to the next step. That step counts against its own provider's limits.
+- **Every kind of request.** Chats, embeddings, images, videos, audio, batches and realtime sessions count by the model and provider that serve them. A [source's](../sources/index.md) requests count by the provider it reported.
+- **Removed models.** When a model leaves the project, it leaves every limit that names it. A limit that named nothing else goes with it, as does one that named only a deleted custom provider.
+
+A tool call rate counts the project's tools, so it names no providers or models.
+
+A token budget or rate counts all of a request's tokens, or under **More options** only its **Input tokens**, its **Output tokens** or its **Cached tokens**, those read from and written to the provider's cache. While a request runs, an output limit holds its output limit, and an input or cache limit what its input may be. A request budget counts the requests that succeed and holds one for each request still running, and a batch's lines while it runs; a video or image generation counts when it starts.
+
+To send requests elsewhere once a limit is used up, have apps call an [alias](../concepts/alias-routes.md) whose later steps use other models: a step a limit refuses falls back on `limited`.
 
 ## Hard and soft budgets
 
@@ -54,23 +94,23 @@ To use such a feature, call it with a key that no spend budget covers: not the k
 
 ## Change a limit
 
-Editing a limit changes its amount and, for a budget, its alerts and whether it's hard. To change its kind, period or model, remove it and add another.
+Editing a limit changes its amount, what it counts and, for a budget, its alerts and whether it's hard. A budget whose providers or models change counts again what its new choice used in the current period. To change its kind, period or window, remove it and add another.
 
 If someone else changed the limit after the page loaded, saving says so and loads the current limit. Make your change again on top of it.
 
-**Copy to…** in the menu of a member's or key's limit makes the same limit for another member, service account or key: you only choose whom, and the kind, amount, period, model and alerts come from the limit you copy. Those that already have a limit of that kind, period and model aren't offered, because each may have only one.
+**Copy to…** in the menu of a member's or key's limit makes the same limit for another member, service account or key: you only choose whom, and the kind, amount, period, providers, models and alerts come from the limit you copy. Those that already have a limit of that kind and period for the same providers and models aren't offered, because each may have only one.
 
 **Sort** orders each level by **Level**, the default, or by **Most used**, the fullest limit first and those whose use isn't known last. The page's address keeps the order.
 
 ## What an app sees
 
-Kaeso answers a refused request with status 429, in the app's own API format, with a message that names the limit:
+Kaeso answers a refused request with status 429, in the app's own API format, with a message that names the limit. A limit on a provider names the provider, such as "Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …":
 
 - Over a rate, the message says when to retry, and the `Retry-After` header gives the seconds.
-- With a budget used up, the message says when the budget resets.
+- With a budget used up, the message says when the budget resets, or for a rolling budget when its oldest use leaves the window.
 - Over a tool call rate, an MCP client gets status 429 with `Retry-After` and a JSON-RPC error that says when to retry.
 
-Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).
+Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. An organization's limit reads `org`, such as `"org.spend.month"`. A request budget reads `requests` with its period, such as `"project.requests.day"`, a token limit that counts only some tokens `input_tokens`, `output_tokens` or `cached_tokens`, and a rolling window its length, such as `"key.tokens.24h"` or `"org.spend.7d"`. A limit that names models carries `model`, and one that names providers `provider`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).
 
 While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the model's prices. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). A stream holds it for as long as it runs.
 

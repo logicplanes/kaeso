@@ -1065,6 +1065,9 @@ pub async fn delete(
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let providers = org_providers(&state, &ctx).await?;
     let mut tx = state.pg.begin().await?;
+    // The model leaves the scopes of the project's limits: their lock comes before the model's
+    // row, in the order a limit change takes them.
+    kaeso_store::pg::limits::lock_project(&mut *tx, ctx.project()?.project.id).await?;
     let row = locked_entry(&ctx, &mut tx, &id, &if_match).await?;
     let aliases = catalogue::list_aliases(&mut *tx, row.project_id).await?;
     let model = CatalogueModelId::from_uuid(row.id);
@@ -1084,6 +1087,7 @@ pub async fn delete(
         .await?;
     tx.commit().await?;
     service::forget(&state, row.project_id).await;
+    crate::services::limits::forget(&state, row.project_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

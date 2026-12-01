@@ -140,6 +140,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::UsageView), routes!(crate::platform::usage::project_timeline)))
         .routes(s.route(Access::Project(R::LimitsView), routes!(limits::list)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::create)))
+        .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::preview)))
         .routes(s.route(Access::Project(R::LimitsView), routes!(limits::get)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::update)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::delete)))

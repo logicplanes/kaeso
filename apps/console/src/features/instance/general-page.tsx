@@ -26,7 +26,7 @@ export function InstanceGeneralPage() {
       description={t("instance.generalHint", "Who can join this install, its time zone, and what organizations may do.")}
     >
       {settings.isError ? (
-        <LoadFailed title={t("instance.settingsFailed", "The instance settings couldn't load")} />
+        <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
       ) : !s ? (
         <SettingsLoading rows={4} />
       ) : (

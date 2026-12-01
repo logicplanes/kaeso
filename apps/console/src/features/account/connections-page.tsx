@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, Dialog, DialogScope, Empty, Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Section, SettingsGroup, SettingsRow, Status, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { PersonConnectionView } from "~/api/generated/types";
@@ -66,11 +66,12 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
       description={t("account.connections.hint", "MCP servers where you sign in with your own account.")}
     >
       {connections.isError ? (
-        <LoadFailed title={t("account.connections.failed", "Your connections couldn't load")} />
+        <LoadFailed query={connections} title={t("account.connections.failed", "Your connections couldn't load")} />
       ) : connections.isPending ? (
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Empty
+          icon={icons.instance}
           title={t("account.connections.empty", "No servers ask for your own account")}
           description={t("account.connections.emptyHint", "When an organization adds a server where each person signs in, it shows here.")}
         />

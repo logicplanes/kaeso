@@ -14,6 +14,7 @@ import {
   limitUnit,
   periodLabel,
   sessionMethodLabel,
+  windowLabel,
   toolCallStatus,
   toolErrorLabel,
   userStateLabel,
@@ -32,6 +33,37 @@ describe("limitDescription", () => {
     expect(limitDescription({ kind: "request_rate", period: "minute", amount: "60" })).toBe("request rate of 60 requests per minute");
     expect(limitDescription({ kind: "spend_budget", period: "day", amount: "0.5" })).toBe("daily spend budget of 0.5 USD");
     expect(limitDescription({ kind: "spend_budget", period: "month", amount: "40", currency: "EUR" })).toBe("monthly spend budget of 40 EUR");
+  });
+
+  it("says windows, measures and request budgets as the gateway does", async () => {
+    expect(limitDescription({ kind: "request_budget", period: "hour", amount: "500" })).toBe("hourly request budget of 500 requests");
+    expect(limitDescription({ kind: "token_budget", period: "week", amount: "5000", measure: "output" })).toBe("weekly output token budget of 5000 tokens");
+    expect(limitDescription({ kind: "token_rate", period: "minute", amount: "40", measure: "cached" })).toBe("cached token rate of 40 tokens per minute");
+    expect(limitDescription({ kind: "token_budget", period: "day", rolling: 7, amount: "10" })).toBe("token budget of 10 tokens over 7 days");
+    expect(limitDescription({ kind: "spend_budget", period: "hour", rolling: 1, amount: "5" })).toBe("spend budget of 5 USD over 1 hour");
+    expect(windowLabel({ period: "hour", rolling: 24 })).toBe("Last 24 hours");
+    expect(windowLabel({ period: "week" })).toBe("Per week");
+    expect(limitKindLabel("request_budget")).toBe("Request budget");
+    expect(limitUnit("request_budget")).toBe("requests");
+    expect(limitKindLabel("token_budget", "output")).toBe("Output token budget");
+    expect(limitKindLabel("token_rate", "cached")).toBe("Cached token rate");
+    expect(limitKindLabel("token_rate", "input")).toBe("Input token rate");
+    expect(limitKindLabel("token_rate", "output")).toBe("Output token rate");
+    expect(limitKindLabel("token_budget", "cached")).toBe("Cached token budget");
+    expect(periodLabel("hour")).toBe("Per hour");
+    expect(limitKindLabel("token_budget", "all")).toBe("Token budget");
+    expect(limitKindLabel("spend_budget", "input")).toBe("Spend budget");
+    await speak("de");
+    expect(limitDescription({ kind: "token_budget", period: "day", rolling: 7, amount: "10", measure: "input" })).toBe(
+      "Input-Token-Budget von 10 Token über 7 Tage",
+    );
+    expect(windowLabel({ period: "day", rolling: 1 })).toBe("Rollierend, 1 Tag");
+    expect(limitKindLabel("token_budget", "input")).toBe("Input-Token-Budget");
+    await speak("zh-CN");
+    expect(limitDescription({ kind: "token_budget", period: "day", amount: "10", measure: "output" })).toBe("每日输出 Token 预算（10 个 Token）");
+    expect(limitDescription({ kind: "token_budget", period: "day", rolling: 3, amount: "10" })).toBe("Token 预算（10 个 Token，最近 3 天）");
+    expect(limitDescription({ kind: "request_budget", period: "week", amount: "5" })).toBe("每周请求预算（5 次请求）");
+    await speak("en");
   });
 
   it("says every kind and period of limit", () => {
@@ -103,7 +135,7 @@ describe("labels", () => {
     expect(keyStateLabel("suspended")).toBe("Suspended");
     expect(limitKindLabel("image_budget")).toBe("Image budget");
     expect(limitUnit("image_budget")).toBe("");
-    expect(periodLabel("week")).toBe("Week");
+    expect(periodLabel("fortnight")).toBe("Fortnight");
     expect(sessionMethodLabel("passkey")).toBe("Passkey");
     expect(userStateLabel("locked")).toBe("Locked");
     expect(inviteStateLabel("bounced")).toBe("Bounced");

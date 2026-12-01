@@ -112,6 +112,7 @@ async fn used(env: &Env, model: &str, on: Date, requests: i64) {
         &env.app.state.pg,
         &[UsageRow {
             day: on,
+            quarter: None,
             org_id: common::uuid(&env.owner.org_id),
             project_id: common::uuid(&env.project),
             user_id: Some(common::uuid(&env.owner.user_id)),

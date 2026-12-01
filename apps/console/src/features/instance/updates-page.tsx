@@ -9,10 +9,10 @@ import {
   DialogScope,
   Empty,
   Link,
+  Section,
   Select,
   SettingsGroup,
   SettingsRow,
-  Section,
   Status,
   Text,
   Tooltip,
@@ -55,7 +55,7 @@ export function InstanceUpdatesPage() {
       actions={u && <StarOnGitHub stars={u.github_stars} />}
     >
       {updates.isError && !u ? (
-        <LoadFailed title={t("instance.updates.failed", "The update status couldn't load")} />
+        <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : !u ? (
         <SettingsLoading rows={3} />
       ) : (
@@ -506,6 +506,7 @@ function History() {
         onLoadMore={() => void jobs.fetchNextPage()}
         empty={
           <Empty
+            icon={icons.update}
             size="md"
             title={t("instance.updates.noHistory", "No updates yet")}
             description={t("instance.updates.noHistoryHint", "Updates applied from here show up with who started them and how they ended.")}

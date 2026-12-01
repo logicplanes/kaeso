@@ -83,6 +83,8 @@ impl OrgPreset {
                 R::UsageShare,
                 R::BillingView,
                 R::BillingManage,
+                R::OrgLimitsView,
+                R::OrgLimitsManage,
             ]
             .into_iter()
             .collect(),
@@ -98,6 +100,7 @@ impl OrgPreset {
                 R::UsageOrgView,
                 R::CostsOrgView,
                 R::UsageShare,
+                R::OrgLimitsView,
             ]
             .into_iter()
             .collect(),
@@ -117,6 +120,7 @@ impl OrgPreset {
                 R::BillingView,
                 R::AuditLogView,
                 R::AuditLogExport,
+                R::OrgLimitsView,
             ]
             .into_iter()
             .collect(),

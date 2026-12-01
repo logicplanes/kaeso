@@ -9,7 +9,7 @@ Use the names, not the icons: `icons.key` always means a key, `icons.model` a mo
 ## Rules
 
 - An icon accompanies a word or names a button that has an accessible label. Decorative icons are hidden from assistive technology.
-- No decorative icons: empty states, dialogs and badges carry words, not symbols.
+- No decorative icons: empty states, dialogs and badges carry words, not symbols. An empty page or section may show the icon its place has in the navigation, in `Empty`'s quiet tile, so the empty page still reads as that place.
 - Icons sit quieter than their label (text secondary) and take the label's color when active.
 - Stroke icons next to text are centered on the cap height, not the box.
 - Every icon is Octicons' 16px drawing, whose 1.5px lines have the weight of the medium text beside it: a hairline beside a label reads as a different, lighter thing.

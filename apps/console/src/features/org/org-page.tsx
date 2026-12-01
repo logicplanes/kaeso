@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from "react";
-import { Empty } from "@logicplanes/kaeso-ui";
+import { Empty, icons } from "@logicplanes/kaeso-ui";
 import { useLeaveGoneOrg } from "~/auth/rights";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useMembership, useOrgRights } from "~/auth/session";
@@ -34,7 +34,7 @@ export function OrgPage({
   if (!rights.has(right)) {
     return (
       <SettingsPage title={title} context={context}>
-        <Empty title={hidden} description={needs(right)} />
+        <Empty icon={icons.security} title={hidden} description={needs(right)} />
       </SettingsPage>
     );
   }

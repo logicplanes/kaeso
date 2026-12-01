@@ -26,7 +26,7 @@ export function ProfilePage() {
       description={t("account.profileHint", "Your name, picture and email address, as the people you work with see them.")}
     >
       {me.isError ? (
-        <LoadFailed title={t("account.profileFailed", "Your profile couldn't load")} />
+        <LoadFailed query={me} title={t("account.profileFailed", "Your profile couldn't load")} />
       ) : !m ? (
         <SettingsLoading rows={5} />
       ) : (
