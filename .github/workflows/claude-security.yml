@@ -14,8 +14,8 @@ concurrency:
 jobs:
   claude-security:
     name: Claude Security
-    # Each scan bills the key's Claude Console workspace, so scans run only while the repository
-    # variable CLAUDE_SECURITY is "on". Dependabot's runs get no secrets, so its pull requests pass.
+    # Each scan bills the key's workspace, so scans run only while the repository variable
+    # CLAUDE_SECURITY is "on". Runs for forks and Dependabot get no secrets, and forks no variables.
     if: >-
       vars.CLAUDE_SECURITY == 'on'
       && (github.actor != 'dependabot[bot]'
