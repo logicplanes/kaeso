@@ -180,7 +180,7 @@ describe("the project overview", () => {
     expect(await screen.findByRole("list", { name: "Members" })).toHaveTextContent("Developer");
     const limits = screen.getByRole("heading", { name: "Limits" }).closest("section") as HTMLElement;
     expect(screen.getAllByText("Hard limit")).toHaveLength(1);
-    expect(limits).toHaveTextContent("The spend budget above is this project's only limit.");
+    expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own.");
     expect(screen.getAllByRole("link", { name: "Manage" }).map((l) => l.getAttribute("href"))).toEqual([
       projectPath("limits"),
       projectPath("models"),
@@ -206,7 +206,7 @@ describe("the project overview", () => {
     expect(screen.getAllByText("Spend budget")).toHaveLength(1);
   });
 
-  it("keeps a second spend budget under the limits, since the month's spend draws only the first", async () => {
+  it("keeps a daily spend budget under the limits, since the month's spend draws only the month's budget", async () => {
     signedIn();
     projectData({
       limits: [
@@ -222,14 +222,32 @@ describe("the project overview", () => {
     expect(screen.getAllByText("Spend budget")).toHaveLength(2);
   });
 
-  it("says the spend budget above is the only limit, rather than that the project has none", async () => {
+  it("draws a budget beside the month's spend only when it counts the same money over the same month", async () => {
+    signedIn();
+    projectData({
+      limits: [
+        limit({ id: "lim_day", kind: "spend_budget", period: "day", amount: "9", used: "2" }),
+        limit({ id: "lim_rolling", kind: "spend_budget", period: "day", rolling: 30, amount: "80", used: "20" }),
+        limit({ id: "lim_mid", kind: "spend_budget", period: "month", reset_day: 15, amount: "100", used: "30" }),
+        limit({ id: "lim_scoped", kind: "spend_budget", period: "month", models: ["openai/gpt-6-sol"], amount: "40", used: "10" }),
+      ],
+    });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(within(limits).getAllByText("Spend budget")).toHaveLength(4));
+    expect(screen.getAllByText("Spend budget")).toHaveLength(4);
+  });
+
+  it("says there are no other project limits when the spend budget above is the only one, rather than none at all", async () => {
     signedIn();
     projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "71.45" })] });
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage({});
     await renderApp(projectPath());
     const limits = (await screen.findByRole("heading", { name: "Limits" })).closest("section") as HTMLElement;
-    await waitFor(() => expect(limits).toHaveTextContent("The spend budget above is this project's only limit."));
+    await waitFor(() => expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own."));
   });
 
   it("words every kind of limit by its window", async () => {

@@ -4,7 +4,7 @@ import { Avatar, Button, CellInset, Dashboard, DashboardCell, ModelLabel, RankLi
 import { formatDuration, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
-import { limitsQuery } from "~/api/queries/limits";
+import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { newestLogsQuery } from "~/api/queries/logs";
 import { projectMembersQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
@@ -178,10 +178,8 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
   const base = projectPath(org, project);
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
   if (!rights.has("limits.view")) return null;
-  const all = limits.data ?? [];
-  // The month's spend cell above draws the spend budget against what was spent; here it would be the same bar twice.
-  const above = rights.has("costs.view") ? all.find((l) => l.kind === "spend_budget") : undefined;
-  const list = all.filter((l) => l !== above);
+  const above = rights.has("costs.view") ? monthSpendBudget(limits.data) : undefined;
+  const list = (limits.data ?? []).filter((l) => l !== above);
   return (
     <DashboardCell
       className={className}
@@ -199,7 +197,7 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
           ) : !limits.isPending && list.length === 0 ? (
             <Text variant="small" tone="secondary">
               {above
-                ? t("project.overview.onlyBudget", "The spend budget above is this project's only limit.")
+                ? t("project.overview.noOtherLimits", "No other project limits. Keys and members can still have their own.")
                 : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
             </Text>
           ) : (
