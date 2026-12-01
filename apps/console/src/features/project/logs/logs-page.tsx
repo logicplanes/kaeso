@@ -426,7 +426,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           onOpenChange={setExporting}
         />
       )}
-      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")} overflow="scroll">
         <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
         <RangeControls value={filters} onChange={setSearch} />
         <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />

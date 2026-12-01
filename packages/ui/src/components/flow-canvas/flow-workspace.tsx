@@ -60,7 +60,7 @@ export const FlowWorkspacePanel = forwardRef<HTMLElement, FlowWorkspacePanelProp
 ) {
   const id = `k-flow-panel-${useId().replace(/[^\w-]/g, "")}`;
   return (
-    <section ref={ref} aria-labelledby={id} className={cn("flex flex-col px-24 pt-20 pb-40", className)} {...props}>
+    <section ref={ref} aria-labelledby={id} className={cn("flex flex-col px-gutter pt-20 pb-40", className)} {...props}>
       <header className="flex min-h-32 items-center justify-between gap-12">
         <h2 id={id} className="min-w-0 text-title-sm font-semibold text-balance text-fg">
           {title}

@@ -738,7 +738,7 @@ function DataTableInner<T>(
         if (typeof ref === "function") ref(e);
         else if (ref) (ref as { current: HTMLDivElement | null }).current = e;
       }}
-      className={cn("relative w-full min-w-0", !inset && !padded && "px-24", className)}
+      className={cn("relative w-full min-w-0", !inset && !padded && "px-gutter", className)}
     >
       <div
         role={focusable ? "grid" : "table"}

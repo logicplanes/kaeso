@@ -106,6 +106,7 @@
   "project.overview.noErrors": "No failed requests.",
   "project.overview.noLimits": "No project limits. Keys and members can still have their own.",
   "project.overview.noModel": "No model",
+  "project.overview.noOtherLimits": "No other project limits. Keys and members can still have their own.",
   "project.overview.noRequests": "No requests in this period",
   "project.overview.playground": "Playground",
   "project.overview.resets": "Resets {when}",

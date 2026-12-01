@@ -219,7 +219,7 @@ describe("fitColumns", () => {
 describe("DataTable on the gutter", () => {
   it("insets the table to the 24px gutter and pads every cell 12px, so row fills never touch the panel's edge", () => {
     const { container } = render(<DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} />);
-    expect(container.firstElementChild).toHaveClass("px-24");
+    expect(container.firstElementChild).toHaveClass("px-gutter");
     const cells = within(screen.getByText("checkout-web").closest<HTMLElement>("[role=row]")!).getAllByRole("cell");
     expect(cells[0]).toHaveClass("px-12");
     expect(cells[0]).not.toHaveClass("pl-24");
@@ -232,16 +232,16 @@ describe("DataTable on the gutter", () => {
         <DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} />
       </GutterContent>,
     );
-    expect(container.firstElementChild).not.toHaveClass("px-24");
+    expect(container.firstElementChild).not.toHaveClass("px-gutter");
   });
   it("starts its empty state and its load error on its own gutter, not 24px further in", () => {
     const { container, rerender } = render(
       <DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} empty={<Empty title="No requests in this range" />} />,
     );
-    expect(container.firstElementChild).toHaveClass("px-24");
-    expect(screen.getByRole("heading", { name: "No requests in this range" }).parentElement?.parentElement).not.toHaveClass("px-24");
+    expect(container.firstElementChild).toHaveClass("px-gutter");
+    expect(screen.getByRole("heading", { name: "No requests in this range" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
     rerender(<DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} error="Requests couldn't load" />);
-    expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-24");
+    expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
   });
   it("fits columns to the width inside the gutter without reserving it twice", () => {
     const c = (id: string, size: number, priority: number) => ({ id, size, priority, grow: false, minWidth: undefined });

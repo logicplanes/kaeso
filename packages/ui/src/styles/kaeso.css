@@ -1110,8 +1110,8 @@
   mask-image: linear-gradient(
     to right,
     transparent 0,
-    black min(16px, var(--scroll-area-overflow-x-start, 0px)),
-    black calc(100% - min(16px, var(--scroll-area-overflow-x-end, 0px))),
+    black min(32px, var(--scroll-area-overflow-x-start, 0px)),
+    black calc(100% - min(32px, var(--scroll-area-overflow-x-end, 0px))),
     transparent 100%
   );
 }
@@ -1189,8 +1189,16 @@
 /* kaeso.app's rule in line-strong: under a section's title, and over what a figure counts at a plate's foot. */
 @utility rule-b {
   box-shadow: inset 0 -1px 0 var(--k-line-strong);
+  /* A framed group right under a section's heading is its own line; a rule above it would draw the edge twice. */
+  &:has(+ [data-framed]) {
+    margin-block-end: var(--spacing-4);
+    box-shadow: none;
+  }
   @media (forced-colors: active) {
     border-block-end: 1px solid CanvasText;
+    &:has(+ [data-framed]) {
+      border-block-end: 0;
+    }
   }
 }
 @utility rule-t {
@@ -2088,4 +2096,24 @@
 [data-k-theming] *::before,
 [data-k-theming] *::after {
   transition: none !important;
+}
+
+/* The content panel's gutter: 16px on a phone, 24px from 640px (sm) on. */
+@utility px-gutter {
+  padding-inline: var(--spacing-16);
+  @media (width >= 40rem) {
+    padding-inline: var(--spacing-24);
+  }
+}
+@utility mx-gutter {
+  margin-inline: var(--spacing-16);
+  @media (width >= 40rem) {
+    margin-inline: var(--spacing-24);
+  }
+}
+@utility left-gutter {
+  left: var(--spacing-16);
+  @media (width >= 40rem) {
+    left: var(--spacing-24);
+  }
 }

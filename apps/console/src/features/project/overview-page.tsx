@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { AppFrame, Button } from "@logicplanes/kaeso-ui";
-import { limitsQuery } from "~/api/queries/limits";
+import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { HomeMetrics } from "~/kaeso/overview/home-parts";
@@ -13,7 +13,7 @@ export function OverviewPage({ org, project }: { org: string; project: string })
   const rights = useProjectRights(org, project);
   const base = projectPath(org, project);
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
-  const spend = limits.data?.find((l) => l.kind === "spend_budget");
+  const spend = monthSpendBudget(limits.data);
   return (
     <>
       <ProjectHeader

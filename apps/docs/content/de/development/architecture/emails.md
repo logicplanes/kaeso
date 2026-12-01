@@ -10,20 +10,23 @@ Jede E-Mail, die Kaeso sendet, stammt aus `crates/kaeso-mail`: ein Layout, ein a
 
 | Teil | In der Anmelde-E-Mail | Stil |
 | --- | --- | --- |
-| Wortmarke oder Titelbild | Kaeso | Die Wortmarke allein, oben links; Ankündigungen beginnen stattdessen mit einem [Titelbild](#titelbilder) |
-| Wo, wenn eine Benachrichtigung eine Organisation oder ein Projekt betrifft | Acme / Checkout | `small`, tertiär, über der Überschrift |
+| Titelbild oder Band | Die Wortmarke Kaeso auf der Release-Grafik von Kaeso | Jede E-Mail beginnt mit einer Grafik: Ankündigungen mit einem [Titelbild](#titelbilder), alle anderen mit einem schmalen Band derselben Grafik |
+| Wo, wenn eine Benachrichtigung eine Organisation oder ein Projekt betrifft | Acme / Checkout | Eine graue Pille, `caption`, tertiär, über der Überschrift |
+| Ein Chip, bei Sicherheits-, Organisations- und Warn-E-Mails | Sicherheit | Eine gefüllte Pille, `caption`, neben dem Ort |
 | Überschrift | Bei Kaeso anmelden | `title-lg` |
 | Ein Satz | Der Link funktioniert einmal und läuft in 15 Minuten ab. | `body-lg`, sekundär |
-| Kennzahlen, wenn ein Bericht sie hat | 12.480 Anfragen, 312 Tool-Aufrufe, 41,20 $ | Eine Fläche mit bis zu drei Werten, `title` und `caption` |
-| Details, wenn es Fakten gibt | Organisation: Acme, Anbieter: Anthropic, Schlüssel: Production (…8QAA) | Bezeichnung und Wert zwischen Haarlinien, `small` tertiär und `body-lg` |
-| Eine Tabelle, wenn ein Bericht Projekte aufführt | Checkout, 9.120, 30,10 $ | Zeilen zwischen Haarlinien, Zahlen rechtsbündig in Tabellenziffern, bei mehreren Organisationen unter dem Namen jeder Organisation gruppiert |
-| Eine Liste, wenn es Änderungen gibt | Was sich ändert, dann bis zu vier Zeilen der Release-Notizen; in der Zusammenfassung die Zeilen unter Acme oder Acme / Checkout | Eine kurze Bezeichnung und Zeilen mit Aufzählungspunkten |
+| Kennzahlen, wenn ein Bericht sie hat | 12.480 Anfragen, 312 Tool-Aufrufe, 41,20 $ | Bis zu drei umrandete Kacheln, Bezeichnung über dem Wert; ab 561 px nebeneinander, darunter gestapelt |
+| Eine Anzeige, wenn ein Budget teilweise verbraucht ist | 80 % verbraucht | Der Prozentwert, eine Bezeichnung und ein Balken in einem umrandeten Kasten |
+| Details, wenn es Fakten gibt | Organisation: Acme, Anbieter: Anthropic, Schlüssel: Production (…8QAA) | Bezeichnung und Wert zwischen Haarlinien in einem umrandeten Kasten, `small`, die Bezeichnung tertiär; Modellnamen sind Pillen |
+| Eine Tabelle, wenn ein Bericht Projekte aufführt | Checkout, 9.120, 30,10 $ | Ein umrandeter Kasten mit grauer Kopfzeile, Zahlen rechtsbündig in Tabellenziffern, bei mehreren Organisationen unter dem Namen jeder Organisation gruppiert; ab 481 px zeigt ein Balken den Anteil jeder Zeile an der größten |
+| Eine Liste, wenn es Änderungen gibt | Was sich ändert, dann bis zu vier Zeilen der Release-Notizen; in der Zusammenfassung die Zeilen unter Acme oder Acme / Checkout | Ein umrandeter Kasten mit grauer Kopfzeile und einer Haarlinie zwischen den Einträgen |
 | Ein Button | Anmelden | Die Pille `xl`, Tinte auf Weiß, 48 px hoch |
-| Ein Textlink, wenn es mehr zu lesen gibt | Release-Notizen lesen | Unterstrichen, Tinte |
-| Eine leise Zeile | Wenn Sie keine Anmeldung angefordert haben, können Sie diese E-Mail ignorieren. | `small`, tertiär |
+| Ein zweiter Button, wenn es mehr zu lesen gibt | Release-Notizen lesen | Eine umrandete Pille neben dem Button, auf dem Telefon darunter |
+| Eine leise Zeile | Wenn Sie keine Anmeldung angefordert haben, können Sie diese E-Mail ignorieren. | `small`, tertiär, in einer grauen Fläche |
 | Fußzeile | Gesendet von Kaeso unter kaeso.example.com. | `caption` |
 
-- **Keine Karte.** Eine einzige linksbündige Spalte, höchstens 560 px breit, auf der Fläche: weiß im hellen Modus, schwarz im dunklen. Die Abstände folgen dem 8-px-Raster, zwischen Gruppen mit mehr Raum als in ihnen; auf dem Telefon schrumpfen die Ränder auf 16 px und die Überschrift auf 24 px.
+- **Keine Karte.** Eine einzige zentrierte Spalte, höchstens 560 px breit, mit linksbündigem Text, direkt auf der Fläche: weiß im hellen Modus, schwarz im dunklen. Jeder Kasten hat dieselbe Haarlinie als Rand und Ecken mit 12 px. Die Abstände folgen dem 8-px-Raster, zwischen Gruppen mit mehr Raum als in ihnen.
+- **Klein zuerst.** Die Inline-Stile sind das Layout für das Telefon: Ränder von 16 px, eine Überschrift mit 24 px, gestapelte Kacheln und Buttons in voller Breite. Media Queries weiten es ab 481 px und 561 px, sodass eine Mail-App, die sie ignoriert, trotzdem auf einen Bildschirm mit 320 px passt, und Outlook für Windows bekommt das breite Layout aus einem eigenen Style-Block.
 - **Längen.** Ein Betreff von höchstens 60 Zeichen ohne Punkt, eine Überschrift von höchstens 48 und Sätze von höchstens 100. Deutsch und Chinesisch bekommen 15 % mehr: 69, 55 und 115. Ein Test setzt die Grenzen durch.
 - **Details benennen die Sache.** Eine E-Mail über einen Schlüssel, ein Budget oder ein Modell beantwortet was, wo und wann von selbst: Eine Liste aus Bezeichnungen und Werten unter dem Satz nennt die Organisation, das Projekt, den Anbieter, den Schlüssel und seine letzten vier Zeichen, den verbrauchten Betrag und wann er zurückgesetzt wird, die Antwort des Anbieters und die Zeitpunkte. Jede sendende Stelle übergibt, was sie weiß; die E-Mail rät nie.
 - **Keine nackten Links.** Das HTML zeigt nie eine URL; der Button trägt sie. Der Textteil enthält den vollständigen Link auf einer eigenen Zeile und sagt dieselben Worte in derselben Reihenfolge.
@@ -40,13 +43,14 @@ Text und HTML jeder E-Mail sind Snapshots in `crates/kaeso-mail/src/snapshots/`.
 | `locale.rs` | `Locale` (`en`, `de`, `zh-CN`) sowie Datumsangaben und Zahlen, wie jede Sprache sie schreibt |
 | `layout.rs` | Das gemeinsame Layout, als HTML mit maud und als reiner Text |
 | `style.rs` | Die Werte von `@logicplanes/kaeso-tokens` in seinem Makro `token!`, der Inline-Stil jeder Rolle und das Stylesheet. Das Layout schreibt nie eine eigene Farbe oder Größe |
-| `assets.rs`, `assets/` | Die Bilder der Wortmarke und der Titelbilder und ihre SVG-Quellen |
+| `assets.rs`, `assets/` | Die Bilder der Titelbilder und Bänder und ihre SVG-Quellen |
 | `mailer.rs` | Eine Warteschlange für bis zu 1.024 E-Mails, drei Wiederholungen nach 1, 5 und 30 Sekunden, die Transporte SMTP, Log und Speicher sowie die MIME-Struktur |
 
-- **E-Mail-taugliches HTML.** Tabellen geben die Struktur vor, und alles, was ein Inline-Stil sein kann, ist einer. Ein `<style>`-Block enthält nur Farbschemata, Resets und den Dunkelmodus. Bedingte Kommentare geben Outlook für Windows eine feste Spalte von 560 px. Keine Webfonts, externen Bilder, Skripte oder Tracking-Pixel.
-- **Der Button** ist ein Link mit Innenabstand und vollem Radius. Für Outlook für Windows, das einen Link weder auffüllen noch runden kann, ist er ein VML-`roundrect`, dessen Breite aus der Beschriftung kommt, sodass er nie umbricht.
+- **E-Mail-taugliches HTML.** Tabellen geben die Struktur vor, und alles, was ein Inline-Stil sein kann, ist einer. Ein `<style>`-Block enthält nur Farbschemata, Resets, die breiteren Layouts und den Dunkelmodus. Bedingte Kommentare geben Outlook für Windows eine feste Spalte von 560 px und Segoe UI für jedes Element, da es eine fehlende Schrift in Times New Roman zeichnet. Keine Webfonts, externen Bilder, Skripte oder Tracking-Pixel.
+- **Die Buttons** sind Links mit Innenabstand und vollem Radius. Für Outlook für Windows, das einen Link weder auffüllen noch runden kann, ist jeder ein VML-`roundrect`, dessen Breite aus der Beschriftung kommt, sodass er nie umbricht.
+- **Zeilenumbrüche.** Überschriften und Sätze halten einen kurzen Namen mit Bindestrich wie `ci-deploy` oder `claude-opus-latest` auf einer Zeile, weil Mail-Apps ihn sonst nach dem Bindestrich umbrechen würden.
 - **Escaping.** maud escapet die Namen, die Menschen wählen, etwa Organisationen, Schlüssel und Projekte, in Text und Attributen. Das einzige nicht escapete Markup ist fest: der Doctype, die bedingten Kommentare für Outlook und der VML-Button, der escapet, was er einbettet. Tests schicken Markup und Anführungszeichen durch jeden Namen.
-- **MIME.** `multipart/alternative` mit dem Text zuerst und einem HTML-Teil, der die Bilder, die er zeigt, per `Content-ID` eingebettet trägt, die beiden PNGs der Wortmarke oder das Titelbild, sodass Mail-Apps sie nicht als Anhänge aufführen.
+- **MIME.** `multipart/alternative` mit dem Text zuerst und einem HTML-Teil, der das Bild, das er zeigt, per `Content-ID` eingebettet trägt, das Titelbild oder das Band, sodass Mail-Apps es nicht als Anhang aufführen.
 
 ## Benachrichtigungen
 
@@ -76,21 +80,11 @@ Die Funktion jeder E-Mail hat ein `match` auf die Sprache, mit ganzen Sätzen un
 | Geld | `$1,250.00`, `€1,250.00`, `CHF 1,250.00` | `1.250,00 $`, `1.250,00 €`, `1.250,00 CHF` | `$1,250.00`, `€1,250.00`, `CHF 1,250.00` |
 | Prozent | `80%` | `80 %` | `80%` |
 
-## Die Wortmarke
-
-E-Mails tragen die Wortmarke als zwei eingebettete PNGs, hell und dunkel, zusammen etwa 6 KB. Die Adresse einer selbst betriebenen Installation kann intern sein, und viele Mail-Apps blockieren externe Bilder, verlinkte Bilder könnten also fehlen.
-
-Jedes PNG hat die dreifache Anzeigegröße und wird aus `assets/wordmark-light.svg` und `assets/wordmark-dark.svg` gerendert. Ein Test rendert die SVGs erneut mit resvg und schlägt fehl, wenn die committeten PNGs abweichen. So schreiben Sie sie neu:
-
-```bash
-KAESO_UPDATE_MAIL_ASSETS=1 cargo test -p kaeso-mail assets
-```
-
 ## Titelbilder
 
-Ankündigungen beginnen mit einem Titelbild statt der Wortmarke: Einladungen, Links zur Registrierung und Einrichtung, die Test-E-Mail, eine neue App, eine angenommene Einladung, die Wochenübersicht, die Zusammenfassung, der monatliche Kostenbericht und eine neue oder installierte Version. Warnungen, Sicherheits- und Organisations-E-Mails nie; sie bleiben kurz und beginnen mit der Wortmarke.
+Ankündigungen beginnen mit einem Titelbild: Einladungen, Links zur Registrierung und Einrichtung, die Test-E-Mail, eine neue App, eine angenommene Einladung, die Wochenübersicht, die Zusammenfassung, der monatliche Kostenbericht und eine neue oder installierte Version. Jede andere E-Mail beginnt mit einem Band, einem Streifen derselben Grafik mit 560 × 96 Pixeln und der Wortmarke links, mit einem Licht pro Art: Anfragen wie Anmeldelinks, Sicherheit, Organisation, Warnungen und Benachrichtigungen.
 
-Jedes Titelbild ist die Release-Grafik von Kaeso, gezeichnet von `drawReleaseArt` in `packages/ui` in ihrer breiten Form, mit der Wortmarke in der Ecke, die die Grafik frei lässt. Es reist eingebettet wie die Wortmarke: ein PNG mit 1120 × 480 Pixeln, angezeigt mit 560 × 240, unter 60 KB, mit Alternativtext in jeder Sprache. Es enthält keinen Text außer der Wortmarke, braucht also keine Übersetzung und sieht hell und dunkel gleich aus. `scripts/mail-covers.mjs` schreibt die SVGs, ein Test daneben prüft sie gegen die Release-Grafik, und der Asset-Test rendert die PNGs daraus. So zeichnen Sie sie neu, nachdem sich die Release-Grafik geändert hat:
+Jedes Titelbild ist die Release-Grafik von Kaeso in ihrem aktuellen Thema, dem Leuchten: ein schwarzer Grund, von einem farbigen Licht erhellt, gezeichnet von `drawReleaseArt` in `packages/ui` in ihrer breiten Form, mit der weißen Wortmarke in der Mitte. Die Adresse einer selbst betriebenen Installation kann intern sein, und viele Mail-Apps blockieren externe Bilder, also reist das Bild in der E-Mail. Es ist ein Baseline-JPEG in doppelter Anzeigegröße, 560 × 240 für ein Titelbild, unter 40 KiB, mit Alternativtext in jeder Sprache; JPEG speichert das weiche Licht in einem Fünftel der Bytes eines PNG. Es enthält keinen Text außer der Wortmarke, braucht also keine Übersetzung und sieht hell und dunkel gleich aus. `scripts/mail-covers.mjs` schreibt die SVGs, ein Test daneben prüft sie gegen die Release-Grafik, und der Asset-Test rendert die JPEGs daraus ohne die Körnung der Grafik, die ihre Größe um ein Drittel erhöhen würde. So zeichnen Sie sie neu, nachdem sich die Release-Grafik geändert hat:
 
 ```bash
 node scripts/mail-covers.mjs
@@ -105,7 +99,7 @@ Kaeso legt den Dunkelmodus selbst fest, statt ihn der Invertierung jeder Mail-Ap
 
 1. **Apps, die `prefers-color-scheme` folgen**, etwa Apple Mail und Thunderbird. Das Dokument erklärt beide Farbschemata, sodass sie es nicht invertieren, und `@media (prefers-color-scheme: dark)` schaltet jede Rolle mit `!important` auf ihr dunkles Token.
 2. **Outlook.com und das neue Outlook**, die E-Mails selbst abdunkeln und das Umgefärbte mit `data-ogsc` und `data-ogsb` markieren. Dieselben Regeln unter diesen Attributen ersetzen ihre Schätzung durch die dunklen Werte von Kaeso.
-3. **Apps, die ungefragt invertieren**, etwa die Gmail-Apps. Das helle Design übersteht die Invertierung. Sein Text ist fast schwarz, und sein Button wird zur hellen Pille des dunklen Themes. Ein weißer Rand umgibt die helle Wortmarke, und die dunkle Wortmarke bleibt verborgen.
+3. **Apps, die ungefragt invertieren**, etwa die Gmail-Apps. Das helle Design übersteht die Invertierung. Sein Text ist fast schwarz, sein Button wird zur hellen Pille des dunklen Themes, und Titelbild und Band sind Bilder auf Schwarz, die bleiben, wie sie sind.
 
 Das Stylesheet kommt aus demselben Token-Makro wie die Inline-Stile. Tests prüfen, dass jede dunkle Regel `!important` ist und jede Rolle in jeder Ebene eine Regel hat.
 

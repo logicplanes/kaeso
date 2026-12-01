@@ -40,6 +40,17 @@ export function States() {
       <div className="w-640">
         <Logs />
       </div>
+      <div className="w-320">
+        <div className="w-full rounded-well shadow-frame">
+          <Toolbar aria-label="Filters on one scrolling line" overflow="scroll">
+            <FilterChip property="Status" operator="is" value="2xx" onRemove={() => undefined} />
+            <FilterChip property="Model" operator="is" value="gpt-5" onRemove={() => undefined} />
+            <Button variant="ghost" size="sm" leadingIcon={icons.add}>
+              Add filter
+            </Button>
+          </Toolbar>
+        </div>
+      </div>
     </StateSection>
   );
 }
