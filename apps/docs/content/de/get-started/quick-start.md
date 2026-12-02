@@ -35,7 +35,7 @@ Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu
 Der Einrichtungslink, den das Skript ausgegeben hat, legt den ersten Benutzer an. Er funktioniert einmal, innerhalb von 24 Stunden. Einen neuen Link, der den alten ungültig macht, geben Sie im Ordner `kaeso` aus:
 
 ```bash
-docker compose exec gateway kaeso setup-link
+docker compose exec gateway kaeso-gateway setup-link
 ```
 
 Öffnen Sie den Link, und geben Sie Ihren Namen, Ihre E-Mail-Adresse, ein Passwort mit 12 bis 128 Zeichen und einen Namen für Ihre Organisation ein. Wählen Sie dann **Kaeso einrichten**. Damit sind Sie Instanz-Admin und Inhaber der ersten Organisation, und Kaeso öffnet ihre **Übersicht**. Die Organisation hat noch keine Projekte.

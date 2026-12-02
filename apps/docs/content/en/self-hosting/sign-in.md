@@ -86,7 +86,7 @@ Choosing it needs an instance admin's recent sign-in with a password or a sign-i
 When no instance admin can sign in that way, an operator chooses the organization on the server instead, by its id. The same rules and the same audit entry apply, and `none` chooses none:
 
 ```bash
-docker compose exec gateway kaeso instance admin-sso org_…
+docker compose exec gateway kaeso-gateway instance admin-sso org_…
 ```
 
 ## Run without passwords or sign-in links
@@ -115,16 +115,16 @@ A sign-in through single sign-on administers the instance only once an instance 
 
 ## Get back in
 
-When no way in works, print a one-time sign-in link for an existing account on the server. This helps when the identity provider is down or misconfigured, or the setup session ended before single sign-on worked. To find the address of an instance admin, list them first; `kaeso user list` without `--instance-admins` lists every account, and `--search` narrows it by address or name. Each line gives the address, name, state, whether the account is an instance admin and uses two-factor authentication, and when it was created:
+When no way in works, print a one-time sign-in link for an existing account on the server. This helps when the identity provider is down or misconfigured, or the setup session ended before single sign-on worked. To find the address of an instance admin, list them first; `kaeso-gateway user list` without `--instance-admins` lists every account, and `--search` narrows it by address or name. Each line gives the address, name, state, whether the account is an instance admin and uses two-factor authentication, and when it was created:
 
 ```bash
-docker compose exec gateway kaeso user list --instance-admins
-docker compose exec gateway kaeso user sign-in-link owner@example.com
+docker compose exec gateway kaeso-gateway user list --instance-admins
+docker compose exec gateway kaeso-gateway user sign-in-link owner@example.com
 ```
 
 The link works once, within 15 minutes, even while sign-in links by email are off, so you never need to turn passwords back on. Anyone who has the link can sign in as that person. Kaeso only prints it in your terminal and never logs or sends it. The audit log records it as `user.sign_in_link`.
 
-A deactivated account gets no link until you reactivate it. With two-factor authentication on, the link also asks for a code. When the person has lost their authenticator, remove it first with `kaeso user reset-2fa`.
+A deactivated account gets no link until you reactivate it. With two-factor authentication on, the link also asks for a code. When the person has lost their authenticator, remove it first with `kaeso-gateway user reset-2fa`.
 
 The link signs in a managed account even while its organization requires single sign-on. That session opens the person's account, their other organizations and, for an instance admin, instance administration; the organization that requires single sign-on stays closed to it.
 

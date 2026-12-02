@@ -41,14 +41,14 @@ An interval below 5 minutes, such as `1m` or `0`, stops the gateway at startup, 
 KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m: set KAESO_KPMR_INTERVAL=5m or longer, or `interval = "5m"` under `[kpmr]` in the configuration file, or remove it for `auto`
 ```
 
-`kaeso config check` prints the same error without starting the gateway ([the gateway keeps restarting](../self-hosting/troubleshooting.md#the-gateway-keeps-restarting)).
+`kaeso-gateway config check` prints the same error without starting the gateway ([the gateway keeps restarting](../self-hosting/troubleshooting.md#the-gateway-keeps-restarting)).
 
 ## Sync now
 
 To fetch the catalogue at once, such as after KPMR fixed a price, choose **Sync now** on the **Model data** card under **Instance** › **System** ([instance administration](../console/instance-administration.md#check-the-system)), or run this on the server:
 
 ```bash
-docker compose exec gateway kaeso kpmr sync
+docker compose exec gateway kaeso-gateway kpmr sync
 ```
 
 It prints what changed, and every gateway of the install takes the new data:

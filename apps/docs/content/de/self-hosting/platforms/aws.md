@@ -22,7 +22,7 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 | `Domain` | Die Domain, auf der Kaeso antwortet; ohne `HostedZoneId` richten Sie ihren A-Eintrag auf die Ausgabe `PublicIp` |
 | `KaesoVersion` | Ein zu installierendes Release; leer installiert das neueste stabile Release |
 | `InstanceType`, `DiskSizeGb` | Standardmäßig `t4g.medium` und 40 GB ([Anforderungen](../requirements.md)) |
-| `KeyName`, `AllowedSshCidr` | SSH-Zugang, den `kaeso setup-link` und Upgrades von Hand brauchen |
+| `KeyName`, `AllowedSshCidr` | SSH-Zugang, den `kaeso-gateway setup-link` und Upgrades von Hand brauchen |
 | `HostedZoneId` | Eine Route-53-Zone der Domain, um ihren Eintrag anzulegen |
 
 Sobald der Stack fertig und das Zertifikat ausgestellt ist, führen Sie die Ausgabe `SetupLink` über SSH aus, um den einmaligen Einrichtungslink auszugeben. Updates laufen wie auf jeder Compose-Installation: aus der Konsole, automatisch oder von Hand ([Upgrades](../upgrades.md)).
