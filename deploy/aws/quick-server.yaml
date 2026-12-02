@@ -122,4 +122,4 @@ Outputs:
     Value: !Ref Address
   SetupLink:
     Description: Prints the one-time setup link; the install's folder is /opt/kaeso.
-    Value: !Sub "ssh ubuntu@${Address} 'cd /opt/kaeso && (sudo docker compose exec -T gateway kaeso-gateway setup-link || sudo docker compose exec -T gateway kaeso setup-link)'"
+    Value: !Sub "ssh ubuntu@${Address} 'sudo docker compose --project-directory /opt/kaeso exec -T gateway kaeso-gateway setup-link || sudo docker compose --project-directory /opt/kaeso exec -T gateway kaeso setup-link'"
