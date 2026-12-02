@@ -168,6 +168,7 @@ class Install:
             ("openai", "gpt-4o-mini-tts", None),
             ("openai", "whisper-1", None),
             ("openai", "gpt-4o-transcribe", None),
+            ("openai", "gpt-realtime-2.1", None),
             ("elevenlabs", "eleven_flash_v2_5", None),
             ("elevenlabs", "eleven_text_to_sound_v2", None),
             ("elevenlabs", "scribe_v2", None),
