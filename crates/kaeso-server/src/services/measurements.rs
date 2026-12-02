@@ -343,6 +343,17 @@ impl Compared {
         self.models.iter().filter_map(|m| m.at.clone()).collect()
     }
 
+    // Each record once: a line and the model it points at share theirs.
+    fn distinct(&self, measured: &[Measured]) -> Vec<Measured> {
+        let mut seen = std::collections::HashSet::new();
+        self.models
+            .iter()
+            .zip(measured)
+            .filter(|(m, _)| m.at.as_deref().is_some_and(|k| seen.insert(k)))
+            .map(|(_, x)| *x)
+            .collect()
+    }
+
     /// `read` holds a value for each of `keys()`, or nothing when Valkey gave no answer.
     #[allow(clippy::too_many_arguments)]
     pub fn scores(
@@ -368,7 +379,8 @@ impl Compared {
                 stored.and_then(|s| parse(s, now)).unwrap_or_default()
             })
             .collect();
-        let output = wants(BestBy::Cost).then(|| expected_output(&measured, ask.cap));
+        let output =
+            wants(BestBy::Cost).then(|| expected_output(&self.distinct(&measured), ask.cap));
         let mut scores = Scores {
             live: read.is_some(),
             ..Scores::default()
@@ -550,5 +562,26 @@ mod tests {
         assert_eq!(expected_output(&measured, None), 450);
         assert_eq!(expected_output(&measured, Some(100)), 100);
         assert_eq!(expected_output(&[Measured::default()], Some(4000)), 0);
+
+        let model = |n: u128, at: &str| Model {
+            id: CatalogueModelId::from_uuid(Uuid::from_u128(n)),
+            at: Some(at.to_owned()),
+            busy: None,
+        };
+        let compared = Compared {
+            by: vec![BestBy::Cost],
+            models: vec![
+                model(1, "line and target"),
+                model(2, "line and target"),
+                model(3, "other"),
+            ],
+        };
+        let shared = wrote(900.0, 10.0);
+        let distinct = compared.distinct(&[shared, shared, wrote(100.0, 10.0)]);
+        assert_eq!(
+            expected_output(&distinct, None),
+            500,
+            "a record two entries share counts once"
+        );
     }
 }

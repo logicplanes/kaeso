@@ -529,6 +529,12 @@ pub async fn trace(
         .or(r.service_account.map(|s| s.uuid()));
     let models = service::project_models(&state, project).await?;
     let org = ctx.org()?.id().uuid();
+    let named = r.key.is_some() || r.member.is_some() || r.service_account.is_some();
+    let access = models.access(
+        r.key.map(|k| k.uuid()),
+        r.member.map(|m| m.uuid()),
+        r.service_account.map(|s| s.uuid()),
+    );
     let compared = measurements::Compared::of(&state.valkey, org, &req.route, &models.catalogue);
     let scores = match &compared {
         Some(c) => {
@@ -544,7 +550,7 @@ pub async fn trace(
                 },
                 read.as_deref(),
                 state.clock.now(),
-                &|_| true,
+                &|m| !named || access.allows(m.uuid()),
             )
         }
         None => route::Scores::default(),

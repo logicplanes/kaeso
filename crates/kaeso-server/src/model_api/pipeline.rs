@@ -2987,7 +2987,7 @@ async fn attempt(
     )));
     rec.measuring = models
         .catalogue
-        .measured(entry.id)
+        .measured(entry)
         .then(|| measurements::Measuring::of(caller.org_id, entry));
     let gathers = streams_upstream && !stream && kind == RequestKind::Generate;
     let deadline = tokio::time::Instant::now() + timeouts.request;
@@ -3631,23 +3631,43 @@ async fn attempt(
     }
 }
 
-fn ready(
+// Whether a request that moves on to `from` reaches a model it can try now. It passes models
+// as the route does: unknown ones and ones the caller may not use are passed, a held one is
+// left by its exit for the reason it is held, and a held one without such an exit would be
+// tried, so the request stops there.
+fn reaches_ready(
+    plan: &[route::Planned<'_>],
+    from: usize,
     sh: &Shared<'_>,
     access: &Access<'_>,
     held: &cooldowns::Lookup,
     project: Uuid,
-    model: CatalogueModelId,
     now: OffsetDateTime,
 ) -> bool {
-    sh.models.catalogue.model(model).is_some_and(|entry| {
-        let provider = entry.provider.to_string();
+    let mut i = from;
+    while let Some(p) = plan.get(i) {
+        let Some(entry) = sh.models.catalogue.model(p.step.model) else {
+            i += 1;
+            continue;
+        };
+        if !access.allows(entry.id) {
+            i += 1;
+            continue;
+        }
         let at = cooldowns::Step {
             project,
-            provider: &provider,
+            provider: &entry.provider,
             model: entry.id,
         };
-        access.allows(entry.id) && held.held(&at, now).is_none()
-    })
+        match held.held(&at, now) {
+            None => return true,
+            Some(h) => match p.next(h.reason) {
+                Some(to) if to > i => i = to,
+                _ => return false,
+            },
+        }
+    }
+    false
 }
 
 async fn hold(
@@ -3933,16 +3953,7 @@ async fn route(
         let now = state.clock.now();
         if let Some(held) = held_steps.held(&at, now)
             && let Some(to) = planned.next(held.reason)
-            && plan.get(to..).unwrap_or_default().iter().any(|p| {
-                ready(
-                    sh,
-                    &access,
-                    &held_steps,
-                    caller.project_id,
-                    p.step.model,
-                    now,
-                )
-            })
+            && reaches_ready(&plan, to, sh, &access, &held_steps, caller.project_id, now)
         {
             tracing::debug!(alias = %alias.name, %model, reason = held.reason.as_str(), "an alias step failed moments ago; skipping it");
             metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => provider_id.clone(), "reason" => held.reason.as_str())

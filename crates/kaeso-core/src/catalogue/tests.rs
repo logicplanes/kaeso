@@ -4568,3 +4568,44 @@ fn openrouter_reasoning_object_follows_clamping_left_out_and_refusals() {
         )
     );
 }
+
+#[test]
+fn a_model_a_best_step_measures_is_measured_under_every_name_that_calls_it() {
+    let target = entry("openai", "gpt-4o-mini");
+    let mut line = entry("openai", "gpt-small-latest");
+    line.target = Some("gpt-4o-mini".into());
+    let other = entry("anthropic", "claude-haiku-4-5");
+    let busy = entry("openai", "gpt-4o");
+    let branch = |id: Uuid| serde_json::json!({ "step": { "type": "model", "model": CatalogueModelId::from_uuid(id) } });
+    let route = |by: &str, a: Uuid, b: Uuid| -> Step {
+        serde_json::from_value(
+            serde_json::json!({ "type": "best", "by": by, "branches": [branch(a), branch(b)] }),
+        )
+        .unwrap()
+    };
+    let catalogue = Catalogue::new(
+        vec![target.clone(), line.clone(), other.clone(), busy.clone()],
+        vec![
+            Alias {
+                id: Uuid::now_v7(),
+                name: "fast".into(),
+                route: route("latency", line.id, other.id),
+            },
+            Alias {
+                id: Uuid::now_v7(),
+                name: "idle".into(),
+                route: route("least_busy", busy.id, other.id),
+            },
+        ],
+    );
+    assert!(catalogue.measured(&line));
+    assert!(
+        catalogue.measured(&target),
+        "requests that name the line's model add to the line's numbers"
+    );
+    assert!(catalogue.measured(&other));
+    assert!(
+        !catalogue.measured(&busy),
+        "least_busy counts requests in flight, not measurements"
+    );
+}

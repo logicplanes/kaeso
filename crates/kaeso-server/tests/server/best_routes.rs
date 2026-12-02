@@ -592,6 +592,50 @@ async fn a_failure_the_models_own_fallback_does_not_take_moves_to_the_next_branc
 }
 
 #[tokio::test]
+async fn a_held_model_is_skipped_only_when_the_request_can_reach_a_ready_one() {
+    let env = env().await;
+    let claude = model_id(&env, "claude-haiku-4-5").await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    let mini = model_id(&env, "gpt-4o-mini").await;
+    alias(
+        &env,
+        "cheap",
+        json!({
+            "type": "best", "by": "cost", "fall_back_on": ["unavailable"],
+            "branches": [
+                { "step": {
+                    "type": "model", "model": mini, "fall_back_on": ["rejected"],
+                    "fallback": { "type": "model", "model": gpt },
+                } },
+                { "step": { "type": "model", "model": claude } },
+                { "step": { "type": "model", "model": gpt } },
+            ],
+        }),
+    )
+    .await;
+    let r = ask(
+        &env,
+        "cheap",
+        "Hi [mock:fail=gpt-4o-mini overloaded] [mock:fail=claude-haiku-4-5 rate-limit]",
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    let r = ask(
+        &env,
+        "cheap",
+        "Hi [mock:fail=claude-haiku-4-5 rate-limit]",
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        walked(&r)[1..],
+        ["\"route.branches.0.step\";model=\"openai/gpt-4o-mini\";status=200"],
+        "GPT-4o mini is held, but skipping it would only reach Claude, which is held for a \
+         limit the step doesn't move on for: GPT-4o after it is out of reach"
+    );
+}
+
+#[tokio::test]
 async fn a_provider_over_its_limit_is_skipped_for_the_next_best_branch() {
     let env = env().await;
     let claude = model_id(&env, "claude-haiku-4-5").await;
@@ -815,6 +859,30 @@ async fn a_trace_ranks_every_best_step_also_those_the_request_does_not_reach() {
     assert_eq!(rankings[0]["path"], "route.then");
     assert_eq!(rankings[0]["order"], json!([1, 0]));
     assert!(rankings[0]["branches"][1]["value"].is_u64());
+
+    let keys = env
+        .app
+        .post(
+            &format!("{}/keys", base(&env)),
+            json!({ "name": "gpt only", "models": [gpt] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(keys.status, StatusCode::CREATED, "{:?}", keys.body);
+    let as_key = trace(
+        &env,
+        &env.app,
+        &route,
+        json!({ "input_tokens": 100, "key": keys.body["id"] }),
+    )
+    .await;
+    let ranked = &as_key["rankings"][0];
+    assert_eq!(
+        ranked["order"],
+        json!([0, 1]),
+        "the key may not use Claude: as its requests do, Claude goes last: {as_key}"
+    );
+    assert_eq!(ranked["branches"][1]["value"], Value::Null);
 }
 
 #[tokio::test]
