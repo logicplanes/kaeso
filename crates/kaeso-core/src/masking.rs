@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
@@ -508,6 +508,8 @@ impl Scanner {
             blocked: None,
             masked: Vec::new(),
             logged: Vec::new(),
+            bare: BTreeSet::new(),
+            quoted: BTreeSet::new(),
         }
     }
 }
@@ -532,6 +534,9 @@ pub struct Masker<'s> {
     pub blocked: Option<String>,
     masked: Vec<(String, String)>,
     logged: Vec<(String, String)>,
+    // Masked values found outside a JSON string, and those found inside one or in plain text.
+    bare: BTreeSet<String>,
+    quoted: BTreeSet<String>,
 }
 
 impl Masker<'_> {
@@ -604,13 +609,14 @@ impl Masker<'_> {
                     Self::remember(&mut self.masked, value, &p);
                     Self::remember(&mut self.logged, value, &p);
                     out.push_str(text.get(at..h.start).unwrap_or_default());
-                    let bare = quoted.as_mut().is_some_and(|q| !q.inside(h.start));
-                    if bare {
+                    if quoted.as_mut().is_some_and(|q| !q.inside(h.start)) {
+                        self.bare.insert(value.to_owned());
                         out.push('"');
-                    }
-                    out.push_str(&p);
-                    if bare {
+                        out.push_str(&p);
                         out.push('"');
+                    } else {
+                        self.quoted.insert(value.to_owned());
+                        out.push_str(&p);
                     }
                     at = h.end;
                     changed = true;
@@ -631,7 +637,10 @@ impl Masker<'_> {
 
     /// What puts the masked values back into a reply, when the rules ask for it.
     pub fn restorer(&self) -> Option<Restorer> {
-        (self.scanner.restore && !self.masked.is_empty()).then(|| Restorer::new(&self.masked))
+        (self.scanner.restore && !self.masked.is_empty()).then(|| {
+            let bare: Vec<&String> = self.bare.difference(&self.quoted).collect();
+            Restorer::new(&self.masked, &bare)
+        })
     }
 }
 
@@ -669,14 +678,41 @@ impl<'t> Quoted<'t> {
 pub struct Restorer {
     pairs: Vec<(String, String)>,
     longest: usize,
+    // Placeholders of values the request held only outside a JSON string, such as a card number
+    // written as a JSON number: in JSON text they go back without the placeholder's quotes.
+    bare: BTreeSet<String>,
 }
 
 impl Restorer {
-    fn new(masked: &[(String, String)]) -> Restorer {
+    fn new(masked: &[(String, String)], bare: &[&String]) -> Restorer {
         let pairs: Vec<(String, String)> =
             masked.iter().map(|(v, p)| (p.clone(), v.clone())).collect();
         let longest = pairs.iter().map(|(p, _)| p.len()).max().unwrap_or(0);
-        Restorer { pairs, longest }
+        let bare = masked
+            .iter()
+            .filter(|(v, _)| bare.contains(&v))
+            .map(|(_, p)| p.clone())
+            .collect();
+        Restorer {
+            pairs,
+            longest,
+            bare,
+        }
+    }
+
+    /// Restores a JSON text, such as a tool call's arguments: a value the request wrote as a
+    /// bare JSON value, such as a number, goes back bare where the text quotes its placeholder.
+    pub fn restore_json(&self, text: &str) -> String {
+        let mut out = text.to_owned();
+        for (p, v) in &self.pairs {
+            if self.bare.contains(p) {
+                let quoted = format!("\"{p}\"");
+                if out.contains(quoted.as_str()) {
+                    out = out.replace(quoted.as_str(), v);
+                }
+            }
+        }
+        self.restore(&out)
     }
 
     pub fn restore(&self, text: &str) -> String {
@@ -696,6 +732,7 @@ impl Restorer {
                 self.pairs.push(pair.clone());
             }
         }
+        self.bare.extend(other.bare.iter().cloned());
         self.longest = self.longest.max(other.longest);
     }
 

@@ -125,7 +125,7 @@ fn restore_blocks(r: &Restorer, blocks: &mut [Block]) {
         match block {
             Block::Text(t) => t.text = r.restore(&t.text),
             Block::ToolCall(c) => {
-                let restored = r.restore(c.arguments.get());
+                let restored = r.restore_json(c.arguments.get());
                 if let Ok(json) = RawJson::from_string(restored) {
                     c.arguments = json;
                 }

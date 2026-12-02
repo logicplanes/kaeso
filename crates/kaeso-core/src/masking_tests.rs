@@ -411,3 +411,37 @@ fn a_value_written_as_a_json_number_is_masked_as_a_string() {
     assert_eq!(masked, r#"{"note":"card \"[CARD_1]\"","card":"[CARD_1]"}"#);
     assert!(serde_json::from_str::<serde_json::Value>(&masked).is_ok());
 }
+
+#[test]
+fn a_value_masked_as_a_json_number_goes_back_into_json_as_a_number() {
+    let restoring = |text: &str, other: &str| {
+        let mut r = rules(&[(Detector::Card, RuleAction::Mask)]);
+        r.restore = true;
+        let scanner = r.compile().unwrap();
+        let mut m = scanner.masker();
+        m.json(text).unwrap();
+        m.text(other);
+        m.restorer().unwrap()
+    };
+    let r = restoring(r#"{"card":4111111111111111}"#, "nothing");
+    assert_eq!(
+        r.restore_json(r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#),
+        r#"{"card":4111111111111111,"note":"card 4111111111111111"}"#
+    );
+    assert_eq!(r.restore("card [CARD_1]"), "card 4111111111111111");
+    let both = restoring(
+        r#"{"card":4111111111111111}"#,
+        "and as text 4111111111111111",
+    );
+    assert_eq!(
+        both.restore_json(r#"{"card":"[CARD_1]"}"#),
+        r#"{"card":"4111111111111111"}"#,
+        "a value the request also wrote as text stays a string"
+    );
+    let mut merged = Restorer::default();
+    merged.extend(&r);
+    assert_eq!(
+        merged.restore_json(r#"{"card":"[CARD_1]"}"#),
+        r#"{"card":4111111111111111}"#
+    );
+}
