@@ -359,7 +359,8 @@ async fn what_kaeso_cannot_open_is_refused_in_openais_format_before_the_upgrade(
     let (env, base) = env().await;
     let bearer = format!("Bearer {}", env.key);
     let with_model = format!("{PATH}?model={MODEL}");
-    let cases: Vec<(String, Vec<(&str, &str)>, u16, Option<&str>)> = vec![
+    type Refusal<'a> = (String, Vec<(&'a str, &'a str)>, u16, Option<&'a str>);
+    let cases: Vec<Refusal> = vec![
         (with_model.clone(), vec![], 401, None),
         (
             with_model.clone(),
