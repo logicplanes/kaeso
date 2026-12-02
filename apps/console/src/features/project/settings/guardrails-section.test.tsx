@@ -57,9 +57,7 @@ describe("project guardrails", () => {
     expect(out).toHaveTextContent("Replies, streams held");
     expect(out).toHaveTextContent("Lets requests through when it fails");
     expect(out).toHaveTextContent("2 of 2");
-    expect(
-      screen.getByText("Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked.")).toBeInTheDocument();
   });
 
   it("says when the project uses none", async () => {
