@@ -357,6 +357,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         cancelled: false,
         stream_progress: None,
         usage_estimated: false,
+        searches_held: 0,
         content_kept: false,
         media_kept: false,
         media_reply: None,
@@ -2574,7 +2575,11 @@ async fn attempt(
     let restored_tokens =
         kaeso_core::estimate::tokens_of_bytes(u64::try_from(restored_bytes).unwrap_or(u64::MAX));
 
-    let worst = WorstCase::continuing(
+    let provider_run =
+        kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
+    let searches = provider_run.as_ref().map_or(0, |run| run.searches);
+    rec.outcome().searches_held = searches;
+    let worst = WorstCase::running(
         &req,
         request_bytes,
         keeping
@@ -2586,6 +2591,7 @@ async fn attempt(
             .saturating_add(restored_tokens),
         &eff.fields,
         &eff.provider,
+        provider_run.clone().unwrap_or_default(),
     );
     let (worst, spend_bounded) = match &req {
         Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
@@ -2612,13 +2618,14 @@ async fn attempt(
             },
             &eff.model_id,
         )
-        .or_else(|| kaeso_core::cost::unpriced(&req, plan.dialect, eff.provider.responses())),
+        .or(provider_run.err()),
         sends_audio: match &req {
             Request::Transcription(_) => true,
             Request::Speech(s) => s.audio.is_some(),
             Request::Generate(_) => heard,
             _ => false,
         },
+        runs_searches: searches > 0,
     };
     if !rec.admitted {
         rec.reservation = match state.limits.admit(state, &admission).await {
