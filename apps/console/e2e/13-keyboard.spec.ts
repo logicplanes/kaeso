@@ -87,7 +87,7 @@ test("the shell, a list, a dialog and the inspector expose names and roles", asy
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
 
   await openFirstProject(page);
-  await page.getByRole("link", { name: "API keys" }).click();
+  await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "API keys" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "API keys" })).toBeVisible();
   await expect(page.getByRole("grid", { name: /keys/i }).first()).toBeVisible();
 
