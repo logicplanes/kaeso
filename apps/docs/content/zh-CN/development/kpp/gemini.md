@@ -108,7 +108,7 @@ Schema `Part`。一个 part 恰好带有 `text`、`inlineData`、`fileData`、`f
 - **系统消息**出现在第一轮之后时，会并入下一个用户轮次，与 [Anthropic](cross-format.md#系统消息) 相同；开头的系统消息并入 `systemInstruction`。
 - **工具结果**若分布在相邻的多条用户消息中（Chat Completions 就是这样发送的），会放进同一个 content，因此并行调用以 `FC1, FC2, FR1, FR2` 的顺序答复；思考签名指南表示，调用与结果交错时 API 会返回 400。
 - **函数响应**从同一 ID 的调用获取名称。调用不在请求中的结果为 `InvalidRequest`。文本变为 `{"output": …}`，错误变为 `{"error": …}`，各文本块拼接在一起；图像和文档放进 `functionResponse.parts`，Gemini 3 模型接受这种写法。
-- **空文本**会被省略，因为 Gemini 不接受文本为空的 part（"required oneof field 'data' must have one initialized field"）。因此没有 part 的 content，例如只有空文本或只有 Gemini 不接受的推理的助手轮次，会被跳过（"contents.parts must not be empty"）；只有空文本的系统提示不会发送 `systemInstruction`。Chat 应用会在工具调用旁边发送这样的轮次（`content: ""` 或 `[]`）。
+- **空文本**会被省略，因为 Gemini 不接受文本为空的 part（"required oneof field 'data' must have one initialized field"）。因此没有 part 的 content，例如只有空文本或只有 Gemini 不接受的推理的助手轮次，会被跳过（"contents.parts must not be empty"）。只有空文本的系统提示不会发送 `systemInstruction`。Chat 应用会在工具调用旁边发送这样的轮次（`content: ""` 或 `[]`）。
 - 其他方言的 **ID** 作为 `functionCall.id` 和 `functionResponse.id` 发送。
 - 不是对象的**参数**会变为对象，与 Anthropic 相同（[工具调用参数](cross-format.md#工具调用参数)）。
 - **图像 URL** 按 URL 的文件扩展名得到 `fileData.mimeType`（`.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`、`.heic`、`.heif`；文档另有 `.pdf`、`.txt`），这是文件输入指南的要求；没有这类扩展名的图像 URL 为 `Unsupported`。文本文档以 Base64 `inlineData` 发送。
