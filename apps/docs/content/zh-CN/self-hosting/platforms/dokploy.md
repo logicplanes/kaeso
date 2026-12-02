@@ -44,7 +44,7 @@ order: 9
 7. 打开设置链接创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。使用 SMTP 时，链接会发送到 `KAESO_SETUP_EMAIL`。否则在服务器上输出它，把 `kaeso-example` 换成该服务 **General** 标签页中的应用名称：
 
    ```bash
-   docker exec kaeso-example-gateway-1 kaeso setup-link
+   docker exec kaeso-example-gateway-1 kaeso-gateway setup-link
    ```
 
 网关镜像没有 shell，因此 Dokploy 中网关容器的终端无法运行该命令。
@@ -60,7 +60,7 @@ order: 9
 
 ## 依据
 
-该模板遵循 Dokploy 模板仓库的格式，以及 Dokploy 导入模板和辅助函数的源代码，均于 2026 年 11 月 9 日阅读。`docker compose config` 接受带有模板环境变量的 Compose 文件。2026 年 11 月 9 日，它在本地 Docker 中运行，这些环境变量由手动填写：所有服务都变为健康，边缘服务把 API 发送到网关、把其他所有路径发送到控制台，网关完成了 ClickHouse 迁移，`kaeso setup-link` 输出了链接，`kaeso` 用户不是 PostgreSQL 超级用户。它尚未导入 Dokploy。请先在一台临时服务器上导入，并检查设置链接、流式回复以及请求日志中的客户端地址（[已验证的内容](index.md#已验证的内容)）。
+该模板遵循 Dokploy 模板仓库的格式，以及 Dokploy 导入模板和辅助函数的源代码，均于 2026 年 11 月 9 日阅读。`docker compose config` 接受带有模板环境变量的 Compose 文件。2026 年 11 月 9 日，它在本地 Docker 中运行，这些环境变量由手动填写：所有服务都变为健康，边缘服务把 API 发送到网关、把其他所有路径发送到控制台，网关完成了 ClickHouse 迁移，`kaeso-gateway setup-link` 输出了链接，`kaeso` 用户不是 PostgreSQL 超级用户。它尚未导入 Dokploy。请先在一台临时服务器上导入，并检查设置链接、流式回复以及请求日志中的客户端地址（[已验证的内容](index.md#已验证的内容)）。
 
 ## 下一步
 

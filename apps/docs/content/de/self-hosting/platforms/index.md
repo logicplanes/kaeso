@@ -55,7 +55,7 @@ Die verwalteten Stacks auf AWS und Google Cloud sind kein Ein-Klick-Weg: Sie wä
 | --- | --- |
 | Ein Hauptschlüssel | `docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate`, aufbewahrt im Secret Store der Plattform und in einem Passwort-Manager; Coolify und Dokploy erzeugen ihn, und Sie kopieren ihn in einen Passwort-Manager ([Backups und Hauptschlüssel](../backups.md)) |
 | E-Mail | Ein SMTP-Server; `KAESO_MAIL_TRANSPORT=log` nur zum Ausprobieren ([E-Mail](../email.md)) |
-| Der erste Benutzer | `KAESO_SETUP_EMAIL`: Das Gateway sendet den einmaligen Einrichtungslink bei jedem Start per E-Mail, bis der erste Benutzer existiert, denn das Gateway-Image hat keine Shell für `kaeso setup-link`; auf Coolify, Dokploy und CapRover führt es auch `docker exec` auf dem Server aus ([Konfiguration](../configuration.md#einstellungen)) |
+| Der erste Benutzer | `KAESO_SETUP_EMAIL`: Das Gateway sendet den einmaligen Einrichtungslink bei jedem Start per E-Mail, bis der erste Benutzer existiert, denn das Gateway-Image hat keine Shell für `kaeso-gateway setup-link`; auf Coolify, Dokploy und CapRover führt es auch `docker exec` auf dem Server aus ([Konfiguration](../configuration.md#einstellungen)) |
 | Anfrageprotokolle | Ein externes ClickHouse, etwa ClickHouse Cloud, in `KAESO_CLICKHOUSE_URL`; ohne es sind Anfrageprotokolle aus, und Nutzung, Limits und Budgets funktionieren gleich; Coolify, Dokploy und CapRover betreiben ClickHouse neben Kaeso ([festlegen, wie Anfrageprotokolle gespeichert werden](../installation.md#festlegen-wie-anfrageprotokolle-gespeichert-werden)) |
 | Eine öffentliche Adresse | `KAESO_PUBLIC_URL`, die `https`-Adresse, die Personen und Apps nutzen |
 

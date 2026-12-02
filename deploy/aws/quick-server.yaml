@@ -35,7 +35,7 @@ Parameters:
   KeyName:
     Type: String
     Default: ""
-    Description: An EC2 key pair for SSH, which kaeso setup-link and upgrades by hand need; empty gives no SSH access.
+    Description: An EC2 key pair for SSH, which kaeso-gateway setup-link and upgrades by hand need; empty gives no SSH access.
   AllowedSshCidr:
     Type: String
     Default: 0.0.0.0/0
@@ -122,4 +122,4 @@ Outputs:
     Value: !Ref Address
   SetupLink:
     Description: Prints the one-time setup link; the install's folder is /opt/kaeso.
-    Value: !Sub "ssh ubuntu@${Address} 'cd /opt/kaeso && sudo docker compose exec gateway kaeso setup-link'"
+    Value: !Sub "ssh ubuntu@${Address} 'cd /opt/kaeso && sudo docker compose exec gateway kaeso-gateway setup-link'"

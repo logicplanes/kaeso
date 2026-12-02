@@ -68,7 +68,7 @@ def stop(process: subprocess.Popen) -> None:
 @pytest.fixture(scope="session")
 def gateway():
     subprocess.run(
-        ["cargo", "build", "--quiet", "-p", "kaeso", "-p", "kaeso-testkit", "--bins"],
+        ["cargo", "build", "--quiet", "-p", "kaeso-gateway", "-p", "kaeso-testkit", "--bins"],
         cwd=ROOT,
         check=True,
     )

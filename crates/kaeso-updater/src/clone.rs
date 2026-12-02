@@ -227,8 +227,8 @@ mod tests {
                 "Image": "ghcr.io/logicplanes/kaeso-gateway:40.2.0",
                 "Env": ["KAESO_PUBLIC_URL=https://kaeso.example.com", "PATH=/usr/local/bin:/usr/bin", "KAESO_LISTEN=0.0.0.0:8080"],
                 "Cmd": ["serve"],
-                "Entrypoint": ["/usr/local/bin/kaeso"],
-                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck"] },
+                "Entrypoint": ["/usr/local/bin/kaeso-gateway"],
+                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"] },
                 "User": "nonroot:nonroot",
                 "ExposedPorts": { "8080/tcp": {}, "9100/tcp": {} },
                 "Labels": {
@@ -260,8 +260,8 @@ mod tests {
             "Config": {
                 "Env": ["PATH=/usr/local/bin:/usr/bin", "KAESO_LISTEN=0.0.0.0:8080"],
                 "Cmd": ["serve"],
-                "Entrypoint": ["/usr/local/bin/kaeso"],
-                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck"] },
+                "Entrypoint": ["/usr/local/bin/kaeso-gateway"],
+                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"] },
                 "User": "nonroot:nonroot",
                 "ExposedPorts": { "8080/tcp": {}, "9100/tcp": {} },
                 "Labels": { "org.opencontainers.image.version": "40.2.0", "org.opencontainers.image.title": "Kaeso gateway" }

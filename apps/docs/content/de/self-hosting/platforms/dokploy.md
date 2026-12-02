@@ -44,7 +44,7 @@ Jeder Dienst behält die Härtung des Compose-Pakets: keine neuen Privilegien, a
 7. Öffnen Sie den Einrichtungslink, um den ersten Benutzer anzulegen ([der erste Start](../how-it-works.md#der-erste-start)). Mit SMTP kommt er an `KAESO_SETUP_EMAIL`. Sonst geben Sie ihn auf dem Server aus, mit dem App-Namen des Dienstes aus seinem Reiter **General** statt `kaeso-example`:
 
    ```bash
-   docker exec kaeso-example-gateway-1 kaeso setup-link
+   docker exec kaeso-example-gateway-1 kaeso-gateway setup-link
    ```
 
 Das Gateway-Image hat keine Shell, das Terminal von Dokploy für den Container des Gateways kann den Befehl also nicht ausführen.
@@ -60,7 +60,7 @@ Ein Release ändert die Image-Tags in `docker-compose.yml`. Öffnen Sie die Comp
 
 ## Worauf das beruht
 
-Die Vorlage folgt dem Format des Vorlagen-Repositorys von Dokploy und dem Quellcode von Dokploy für den Import einer Vorlage und für seine Helfer, gelesen am 9. November 2026. `docker compose config` akzeptiert die Compose-Datei mit der Umgebung der Vorlage. Am 9. November 2026 lief sie lokal mit Docker, mit dieser Umgebung von Hand eingetragen: Jeder Dienst wurde gesund, der Edge sandte die APIs an das Gateway und jeden anderen Pfad an die Konsole, das Gateway migrierte ClickHouse, `kaeso setup-link` gab den Link aus, und der Benutzer `kaeso` war kein PostgreSQL-Superuser. Sie wurde noch nicht in Dokploy importiert. Tun Sie das zuerst auf einem Wegwerf-Server und prüfen Sie den Einrichtungslink, eine gestreamte Antwort und die Client-Adresse in einem Anfrageprotokoll ([was geprüft wurde](index.md#was-geprüft-wurde)).
+Die Vorlage folgt dem Format des Vorlagen-Repositorys von Dokploy und dem Quellcode von Dokploy für den Import einer Vorlage und für seine Helfer, gelesen am 9. November 2026. `docker compose config` akzeptiert die Compose-Datei mit der Umgebung der Vorlage. Am 9. November 2026 lief sie lokal mit Docker, mit dieser Umgebung von Hand eingetragen: Jeder Dienst wurde gesund, der Edge sandte die APIs an das Gateway und jeden anderen Pfad an die Konsole, das Gateway migrierte ClickHouse, `kaeso-gateway setup-link` gab den Link aus, und der Benutzer `kaeso` war kein PostgreSQL-Superuser. Sie wurde noch nicht in Dokploy importiert. Tun Sie das zuerst auf einem Wegwerf-Server und prüfen Sie den Einrichtungslink, eine gestreamte Antwort und die Client-Adresse in einem Anfrageprotokoll ([was geprüft wurde](index.md#was-geprüft-wurde)).
 
 ## Nächste Schritte
 

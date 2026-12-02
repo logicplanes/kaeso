@@ -518,7 +518,7 @@ def test_azure_keeps_secrets_out_of_the_template_and_follows_resource_manager_pr
     [script] = [r for r in azure["resources"] if r["type"] == "Microsoft.Compute/virtualMachines/extensions"]
     assert "--dir /opt/kaeso --install-docker --no-open" in script["properties"]["protectedSettings"]["commandToExecute"]
     assert {"url", "fqdn", "publicIp", "setupLink"} == set(azure["outputs"])
-    assert "docker compose exec -T gateway kaeso setup-link" in azure["outputs"]["setupLink"]["value"]
+    assert "docker compose exec -T gateway kaeso-gateway setup-link" in azure["outputs"]["setupLink"]["value"]
 
 
 def test_the_azure_portal_form_fills_exactly_the_templates_parameters(azure):

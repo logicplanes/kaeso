@@ -1,5 +1,5 @@
 [package]
-name = "kaeso"
+name = "kaeso-gateway"
 description = "The Kaeso gateway binary: CLI, configuration, startup and shutdown."
 version.workspace = true
 edition.workspace = true

@@ -13,7 +13,7 @@ use kaeso_server::services::users::{OperatorReset, OperatorSignIn};
 use secrecy::ExposeSecret;
 
 #[derive(Parser)]
-#[command(name = "kaeso", version, about = "The Kaeso gateway", long_about = None)]
+#[command(name = "kaeso-gateway", version, about = "The Kaeso gateway", long_about = None)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -56,7 +56,7 @@ enum Command {
     },
     #[command(
         hide = true,
-        about = "Print the Platform API's OpenAPI document (`kaeso openapi > openapi.json`)"
+        about = "Print the Platform API's OpenAPI document (`kaeso-gateway openapi > openapi.json`)"
     )]
     Openapi,
 }

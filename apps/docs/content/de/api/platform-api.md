@@ -59,7 +59,7 @@ Die Antwort ist eine Seite mit Projekten:
 [`openapi.json`](https://github.com/logicplanes/kaeso/blob/dev/openapi.json) beschreibt jede Operation: ihren Pfad, ihre Felder, ihre Antworten und das eine Recht, das sie prüft. Das Gateway erzeugt das Dokument aus seinem eigenen Code. So erhalten Sie das Dokument der Version, die Sie betreiben:
 
 ```bash
-docker compose exec gateway kaeso openapi > openapi.json
+docker compose exec gateway kaeso-gateway openapi > openapi.json
 ```
 
 ## Authentifizierung
@@ -198,7 +198,7 @@ Die meisten Routen unter `instance/*` nennen in `openapi.json` ein `instance.*`-
 
 Instanz-Admins sehen die Metadaten jeder Organisation, nie ihre Inhalte. Sie erstellen, benennen um, merken zur Löschung vor, stellen wieder her und löschen Organisationen unter `instance/orgs`. `POST instance/orgs/{org}/owner` macht jeden aktiven Benutzer zum Inhaber, auch den Admin selbst; so gelangt ein Instanz-Admin in eine Organisation, um sie zu verwalten. Das Audit-Log der Organisation hält das fest.
 
-Instanz-Admins setzen die Zwei-Faktor-Authentifizierung eines Benutzers mit `POST instance/users/{user}/reset-2fa` zurück, Betreiber auf dem Server mit `kaeso user reset-2fa` ([Jemand hat seinen zweiten Faktor verloren](../self-hosting/troubleshooting.md#jemand-hat-seinen-zweiten-faktor-verloren)). Abrechnungsrouten gibt es nicht: Die Rechte `billing.view` und `billing.manage` sind für Kaeso Cloud und tragen in `orgs/{org}/rights` das Kennzeichen `cloud_only`.
+Instanz-Admins setzen die Zwei-Faktor-Authentifizierung eines Benutzers mit `POST instance/users/{user}/reset-2fa` zurück, Betreiber auf dem Server mit `kaeso-gateway user reset-2fa` ([Jemand hat seinen zweiten Faktor verloren](../self-hosting/troubleshooting.md#jemand-hat-seinen-zweiten-faktor-verloren)). Abrechnungsrouten gibt es nicht: Die Rechte `billing.view` und `billing.manage` sind für Kaeso Cloud und tragen in `orgs/{org}/rights` das Kennzeichen `cloud_only`.
 
 `GET orgs/{org}/providers` braucht `org.view` und listet jeden Anbieter, den Kaeso aufruft, in jeder Organisation gleich. Jeder Anbieter hat:
 

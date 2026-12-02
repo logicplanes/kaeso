@@ -141,7 +141,7 @@ const messages = (): Rule[] => [
   rule("errors.confirmLinkInvalid", () => t("errors.confirmLinkInvalid", "This confirmation link is invalid, used or expired.")),
   rule("errors.accountExistsSignIn", () => t("errors.accountExistsSignIn", "An account with this address exists; sign in instead.")),
   rule("errors.alreadySetUp", () => t("errors.alreadySetUp", "Kaeso is already set up; sign in instead.")),
-  rule("errors.setupLinkInvalid", () => t("errors.setupLinkInvalid", "The setup link is invalid or expired; run `kaeso setup-link` for a new one.")),
+  rule("errors.setupLinkInvalid", () => t("errors.setupLinkInvalid", "The setup link is invalid or expired; run `kaeso-gateway setup-link` for a new one.")),
   rule("errors.inviteInvalidAskNew", () => t("errors.inviteInvalidAskNew", "This invitation is no longer valid; ask for a new one.")),
   rule("errors.inviteInvalid", () => t("errors.inviteInvalid", "This invitation is no longer valid.")),
   rule("errors.inviteForOther", (v) => t("errors.inviteForOther", "This invitation is for {email}; sign in with that address to accept it.", v)),

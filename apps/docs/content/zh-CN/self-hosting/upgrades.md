@@ -67,7 +67,7 @@ version={{version}}
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`） | 把更短的间隔提高到一分钟 | 至少 `1m` |
 | `KAESO_SMTP_USER`（`smtp.user`） | 未设置密码时，不经身份验证发送邮件 | 需要 `KAESO_SMTP_PASSWORD`；对于无需身份验证的服务器，请删除该用户名 |
 
-带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
+带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso-gateway config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
 
 - **从控制台或在更新时间窗口中更新：** 更新会在切换任何内容之前停止，放回 `compose.yaml`，0.6.0 继续运行。进度窗口会显示**未安装**以及写出该设置的拒绝信息。**实例** › **更新**将这次更新列为**未安装**，原因是您的 Compose 文件包含更新器无法应用的修改；`GET /platform/v1/instance/updates/jobs` 和 `docker compose logs updater` 也会显示该拒绝信息。请更正该设置，用 `docker compose up -d --wait` 使其生效，然后再次更新；自动更新会在下一个时间窗口重试。如果 `KAESO_CONFIG` 指向更新器无法从安装目录读取的文件，例如位于命名卷中的文件，更新也会这样停止：此时请改用安装脚本更新。
 - **使用安装脚本：** 它会在停止旧网关之前用新网关检查设置，输出错误，放回 `compose.yaml`，并让 0.6.0 继续运行。如果某次更新在 0.7.0 启动之前就中断了（例如镜像下载失败），再次运行安装脚本时，它会在启动 0.7.0 之前再次检查设置。

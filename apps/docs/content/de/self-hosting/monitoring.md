@@ -18,15 +18,15 @@ Das Gateway meldet seinen Zustand an zwei Endpunkten, stellt Prometheus-Metriken
 Beide Endpunkte liegen auf Port 8080 des Gateways. Caddy leitet dorthin nur `/v1/`, `/v1beta/`, `/v2/`, `/platform/`, `/mcp`, `/mcp/`, `/oauth/`, `/ingest/` und `/.well-known/oauth-` weiter, unter Ihrer Domain erreichen diese Pfade also die Konsole. Der Health-Check des Gateway-Containers ruft `/healthz` auf, und `docker compose ps` zeigt das Ergebnis. So lesen Sie `/readyz` auf dem Server:
 
 ```bash
-docker compose exec gateway kaeso healthcheck --ready
+docker compose exec gateway kaeso-gateway healthcheck --ready
 ```
 
-Das Image des Gateways hat keine Shell und kein `curl`. Eine Plattform, die mit einem Befehl im Container prüft, verwendet daher `kaeso healthcheck`:
+Das Image des Gateways hat keine Shell und kein `curl`. Eine Plattform, die mit einem Befehl im Container prüft, verwendet daher `kaeso-gateway healthcheck`:
 
 | Befehl | Fragt | Endet mit 0 | Passt zu |
 | --- | --- | --- | --- |
-| `kaeso healthcheck` | `/healthz` | solange der Prozess antwortet | einer Liveness-Prüfung, die den Container neu startet: Ein Datenbankausfall darf nicht jedes Gateway neu starten |
-| `kaeso healthcheck --ready` | `/readyz`, und gibt die Antwort aus | bei `ready` und `degraded`, nicht bei `not_ready` | einer Readiness-Prüfung, die Verkehr von einem Gateway fernhält, das PostgreSQL oder Valkey nicht erreicht |
+| `kaeso-gateway healthcheck` | `/healthz` | solange der Prozess antwortet | einer Liveness-Prüfung, die den Container neu startet: Ein Datenbankausfall darf nicht jedes Gateway neu starten |
+| `kaeso-gateway healthcheck --ready` | `/readyz`, und gibt die Antwort aus | bei `ready` und `degraded`, nicht bei `not_ready` | einer Readiness-Prüfung, die Verkehr von einem Gateway fernhält, das PostgreSQL oder Valkey nicht erreicht |
 
 ## Metriken
 
@@ -74,7 +74,7 @@ services:
 | `kaeso_valkey_failures_total{operation}`, `kaeso_limits_fail_open_total{reason}` | Probleme mit Valkey. Währenddessen lehnen harte Budgets Anfragen mit 503 ab, und andere Limits lassen sie ungeprüft durch |
 | `kaeso_job_runs_total{job, outcome}` | `outcome="failed"` bei Hintergrundjobs. `job="kpmr_sync"` ist der Abgleich mit [KPMR](../kpmr/index.md) |
 | `kaeso_kpmr_fetched_timestamp_seconds` | Wann KPMR die verwendeten Modelldaten veröffentlicht oder den eingebauten Snapshot erzeugt hat, wie **Instanz** › **System** es zeigt. Der Wert ändert sich nur, wenn KPMR neue Daten veröffentlicht; sein Alter zählt daher vor allem, wo `kpmr.sync` aus ist |
-| `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | Wann das Gateway zuletzt versucht hat, die Daten von KPMR zu holen, und 1, solange dieser Versuch fehlgeschlagen ist, 0 nach einem erfolgreichen. Ein Lauf, für den der Abgleich nicht fällig war, ist kein Versuch. Um von einem fehlschlagenden Abgleich zu erfahren, alarmieren Sie bei `kaeso_kpmr_last_attempt_failed == 1` über einige Stunden; bei mehreren Gateways mit `max()` über alle. `kaeso kpmr sync` versucht es sofort erneut und gibt aus, woran es scheitert |
+| `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | Wann das Gateway zuletzt versucht hat, die Daten von KPMR zu holen, und 1, solange dieser Versuch fehlgeschlagen ist, 0 nach einem erfolgreichen. Ein Lauf, für den der Abgleich nicht fällig war, ist kein Versuch. Um von einem fehlschlagenden Abgleich zu erfahren, alarmieren Sie bei `kaeso_kpmr_last_attempt_failed == 1` über einige Stunden; bei mehreren Gateways mit `max()` über alle. `kaeso-gateway kpmr sync` versucht es sofort erneut und gibt aus, woran es scheitert |
 | `kaeso_auth_failures_total{method, reason}` | Häufungen fehlgeschlagener Anmeldungen oder Schlüssel. `reason="throttled"` zählt Anfragen, die die [Drosselung von API-Schlüsseln](configuration.md#drosselung-von-api-schlüsseln) abgelehnt hat |
 | `kaeso_key_failure_blocks_total` | Jeder Anstieg: Eine Adresse rät API-Schlüssel |
 | `kaeso_emails_total{kind, outcome}` | `outcome="failed"` oder `dropped`: Prüfen Sie die Einstellungen für [E-Mail](email.md) |

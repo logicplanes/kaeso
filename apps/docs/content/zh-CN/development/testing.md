@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso -- openapi | diff - openapi.json
+cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 ```
 
 然后针对改动的部分运行：
@@ -116,7 +116,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | 每个依赖的许可证、安全公告、禁用项和来源（`deny.toml`） |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP 更严格的政策：库中不允许运行时或 HTTP crate |
 | `cargo sqlx prepare --workspace --check` | `.sqlx/` 中的离线查询数据与查询一致 |
-| `cargo run -q -p kaeso -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
+| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
 
 覆盖率命令是 `.cargo/config.toml` 中的别名，该文件也包含它们的阈值和排除的文件。需要数据库的测试在数据库不可用时会失败，而不是跳过。
 
@@ -257,7 +257,7 @@ e2e/.venv/bin/pytest -q e2e/mcp
 e2e/.venv/bin/pytest -q e2e/install
 ```
 
-该套件构建网关、模拟服务商、控制台和更新器的镜像，并以 `e2e/install` 中的覆盖配置从干净状态运行 `deploy/compose.yaml`。它完成首次启动设置，并用两个 SDK 调用该实例。它还检查 PostgreSQL 和 ClickHouse 没有授予网关不需要的权限，以及 Valkey 会拒绝不带密码的连接。
+该套件构建网关、模拟服务商、控制台和更新器的镜像，并以 `e2e/install` 中的覆盖配置从干净状态运行 `deploy/compose.yaml`。它完成首次启动设置，并用两个 SDK 调用该实例。它还检查 PostgreSQL 和 ClickHouse 没有授予网关不需要的权限，以及 Valkey 会拒绝不带密码的连接。它还用上一个版本发布的 `compose.yaml` 启动该版本，再用当前构建替换它，一次手动进行，一次通过更新器的运行器进行。期间任何服务都不得变为不健康，之前的会话、密钥和请求日志必须仍然可用。
 
 和真实实例一样，控制台镜像同时运行 Caddy。`KAESO_TEST_GATEWAY_IMAGE`、`KAESO_TEST_MOCK_IMAGE`、`KAESO_TEST_CONSOLE_IMAGE` 和 `KAESO_TEST_UPDATER_IMAGE` 使用已经构建好的镜像。
 

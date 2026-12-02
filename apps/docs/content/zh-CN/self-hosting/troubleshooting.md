@@ -71,7 +71,7 @@ Caddy 无法为 `KAESO_DOMAIN` 获取证书，通常是 DNS 或防火墙的原�
 设置链接仅可使用一次，24 小时内有效，并且只在实例还没有用户时可用。打印一个新链接：
 
 ```bash
-docker compose exec gateway kaeso setup-link
+docker compose exec gateway kaeso-gateway setup-link
 ```
 
 如果 Kaeso 已经设置完成，命令会提示这一点。设置页面也会显示同样的内容，并提供登录链接。请直接在您的域名上登录。
@@ -81,7 +81,7 @@ docker compose exec gateway kaeso setup-link
 网关无法连接 SMTP 服务器，或服务器拒绝了邮件。
 
 1. 在**实例** › **系统**中选择**发送测试邮件**。
-2. 在网关日志中查看 SMTP 服务器的回应。没有控制台时，`docker compose exec gateway kaeso mail test you@example.com` 会发送一封测试邮件并输出回应。
+2. 在网关日志中查看 SMTP 服务器的回应。没有控制台时，`docker compose exec gateway kaeso-gateway mail test you@example.com` 会发送一封测试邮件并输出回应。
 3. 检查 `.env` 中的 `KAESO_SMTP_HOST`、`KAESO_SMTP_PORT`、`KAESO_SMTP_TLS` 和凭据，并确认服务器允许以 `KAESO_SMTP_FROM` 发信。
 
 设置 `KAESO_MAIL_TRANSPORT=log` 时，网关只记录邮件，从不发送（[邮件](email.md)）。
@@ -133,7 +133,7 @@ docker compose exec gateway kaeso setup-link
 实例管理员可以在**实例** › **用户**中，在该用户的侧滑面板里选择**重置双重验证**。如果没有能登录的实例管理员，就在服务器上重置：
 
 ```bash
-docker compose exec gateway kaeso user reset-2fa owner@example.com
+docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
 无论哪种方式，Kaeso 都会移除该用户的身份验证器应用和恢复码，结束其会话，并向其发送一封邮件。在要求双重验证的地方，用户下次登录时需要重新设置。
@@ -146,7 +146,7 @@ Kaeso 将仅在写法上不同的邮箱地址视为同一个地址，包括大�
 
 ## 无人能通过单点登录登录
 
-在没有密码的实例上，身份提供商出故障后就没有任何登录途径。不要重新开启密码登录：请用 `kaeso user list --instance-admins` 找到实例管理员的地址，再为其打印一次性登录链接，见[重新登录](sign-in.md#重新登录)。
+在没有密码的实例上，身份提供商出故障后就没有任何登录途径。不要重新开启密码登录：请用 `kaeso-gateway user list --instance-admins` 找到实例管理员的地址，再为其打印一次性登录链接，见[重新登录](sign-in.md#重新登录)。
 
 ## 有人报告了请求 ID
 

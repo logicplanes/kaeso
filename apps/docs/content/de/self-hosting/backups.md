@@ -65,7 +65,7 @@ Die Hauptschlüssel sind die Datei `master-keys` neben der `compose.yaml`. Ein g
 1. Erzeugen Sie einen neuen Schlüssel und schreiben Sie ihn vor den alten. Weil der Befehl in die bestehende Datei schreibt, behält sie ihren Eigentümer und ihre Rechte. Er schreibt nur, wenn beide Schlüssel gelesen wurden, und danach vergisst die Shell beide:
 
 ```bash
-new=$(docker compose exec -T gateway kaeso master-key generate) &&
+new=$(docker compose exec -T gateway kaeso-gateway master-key generate) &&
   old=$(sudo cat master-keys) &&
   printf '%s,%s\n' "$new" "$old" | sudo tee master-keys > /dev/null
 unset new old
@@ -80,7 +80,7 @@ docker compose up -d --wait --force-recreate gateway
 3. Verschlüsseln Sie jedes gespeicherte Secret mit dem neuen Schlüssel neu:
 
 ```bash
-docker compose exec gateway kaeso master-key rewrap
+docker compose exec gateway kaeso-gateway master-key rewrap
 ```
 
 Der Befehl meldet, wie viele Secrets jede Schlüssel-ID noch verschlüsselt und welche alten IDs nichts mehr verwendet.

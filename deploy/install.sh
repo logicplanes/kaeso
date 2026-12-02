@@ -165,7 +165,7 @@ main() {
 
   certificate_ready || explain_certificate
 
-  setup="$(docker compose exec -T gateway kaeso setup-link </dev/null 2>&1 || true)"
+  setup="$(docker compose exec -T gateway kaeso-gateway setup-link </dev/null 2>&1 || true)"
   link="$(printf '%s\n' "$setup" | grep -m1 -oE 'https?://[^[:space:]]*/setup#token=[^[:space:]]+' || true)"
   if [ -n "$link" ]; then
     say "Kaeso is running. Open this link to create the first user:"

@@ -839,7 +839,7 @@ case "$*" in
     fi
     echo "The configuration is valid." ;;
   "compose up "*) sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
-  "compose exec -T gateway kaeso setup-link") exit 1 ;;
+  "compose exec -T gateway kaeso-gateway setup-link") exit 1 ;;
   *) echo "unexpected: docker $*" >&2; exit 99 ;;
 esac''',
     )

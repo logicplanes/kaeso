@@ -11,10 +11,10 @@ RUN cargo chef prepare --recipe-path recipe.json
 FROM chef AS build
 ARG PROFILE=release
 COPY --from=plan /src/recipe.json recipe.json
-RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso --recipe-path recipe.json
+RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-gateway --recipe-path recipe.json
 COPY . .
-RUN cargo build --profile "${PROFILE}" --locked -p kaeso \
- && cp "target/${PROFILE}/kaeso" /kaeso \
+RUN cargo build --profile "${PROFILE}" --locked -p kaeso-gateway \
+ && cp "target/${PROFILE}/kaeso-gateway" /kaeso-gateway \
  && rm -rf target
 
 FROM chef AS mock-build
@@ -43,12 +43,12 @@ LABEL org.opencontainers.image.title="Kaeso gateway" \
       org.opencontainers.image.url="https://kaeso.app" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
       org.opencontainers.image.licenses="MIT"
-COPY --from=build --chmod=0555 /kaeso /usr/local/bin/kaeso
+COPY --from=build --chmod=0555 /kaeso-gateway /usr/local/bin/kaeso-gateway
 USER nonroot:nonroot
 # Inside the container the metrics listen on every interface, so a port published to the
 # host's loopback reaches them; Compose publishes 9100 nowhere and Caddy never routes it.
 ENV KAESO_LISTEN=0.0.0.0:8080 KAESO_METRICS_LISTEN=0.0.0.0:9100
 EXPOSE 8080 9100
-HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --start-interval=1s --retries=3 CMD ["/usr/local/bin/kaeso", "healthcheck"]
-ENTRYPOINT ["/usr/local/bin/kaeso"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --start-interval=1s --retries=3 CMD ["/usr/local/bin/kaeso-gateway", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/kaeso-gateway"]
 CMD ["serve"]
