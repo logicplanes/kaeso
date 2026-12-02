@@ -1,0 +1,11 @@
+{
+  "type": "error",
+  "event_id": "event_C9G5SpV2dKtEwG8AaXBCd",
+  "error": {
+    "type": "invalid_request_error",
+    "code": "invalid_value",
+    "message": "Invalid value: 'input_audio'. Supported values are: 'input_text', 'input_image'.",
+    "param": "item.content[0].type",
+    "event_id": "event_client_002"
+  }
+}
