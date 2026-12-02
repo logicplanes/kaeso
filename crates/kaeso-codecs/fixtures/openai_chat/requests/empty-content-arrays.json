@@ -1,0 +1,146 @@
+{
+  "model": "gpt-5.4-mini",
+  "messages": [
+    {
+      "role": "system",
+      "content": []
+    },
+    {
+      "role": "developer",
+      "content": []
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": ""
+        },
+        {
+          "type": "text",
+          "text": "List the files, then read the notes."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+          "type": "function",
+          "function": {
+            "name": "shell",
+            "arguments": "{\"command\": \"ls notes\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+      "content": []
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": ""
+        }
+      ],
+      "tool_calls": [
+        {
+          "id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+          "type": "function",
+          "function": {
+            "name": "read_file",
+            "arguments": "{\"path\": \"notes/todo.md\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+      "content": [
+        {
+          "type": "text",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [],
+      "tool_calls": [
+        {
+          "id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+          "type": "function",
+          "function": {
+            "name": "read_file",
+            "arguments": "{\"path\": \"notes/done.md\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+      "content": ""
+    },
+    {
+      "role": "user",
+      "content": []
+    },
+    {
+      "role": "user",
+      "content": "All three came back empty. What does that mean?"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "shell",
+        "description": "Run a shell command in the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The command to run."
+            },
+            "description": {
+              "type": "string",
+              "description": "What the command does, in a few words."
+            }
+          },
+          "required": [
+            "command"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file from the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The file to read."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    }
+  ],
+  "max_completion_tokens": 200
+}

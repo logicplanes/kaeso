@@ -25,13 +25,13 @@ Schlagen Sie hier nach, wie eine Generierungsanfrage die Converse-API von Amazon
 | --- | --- |
 | Textblöcke in `system` | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`; aufeinanderfolgende Nachrichten einer Rolle werden zusammengefasst, da Converse abwechselnde Rollen verlangt |
-| Text, Ablehnung | `{text}` |
+| Text, Ablehnung | `{text}`. Leerer Text entfällt samt einer Nachricht, die er leer lässt, da Converse ihn außerhalb von Tool-Ergebnissen ablehnt ("The text field in the ContentBlock object … is blank"). |
 | Bild, als Bytes oder `data:`-URL | `{image: {format, source: {bytes}}}`, Format `png`, `jpeg`, `gif` oder `webp` |
 | Dokument | `{document: {format, name, source}}`: Bytes oder `text` für ein Textdokument; `name` aus dem Titel oder `Document N` |
 | Tool-Aufruf | `{toolUse: {toolUseId, name, input}}` |
 | Tool-Ergebnis | `{toolResult: {toolUseId, content[], status}}`, der Inhalt als `text`, `json`, `image` oder `document`, `status: "error"` bei einem Fehler |
 | Eigenes Reasoning von Converse | `{reasoningContent: {reasoningText: {text, signature}}}` oder `{redactedContent}` |
-| Cache-Hinweis | ein `{cachePoint: {type: "default", ttl}}`-Block nach dem markierten Block oder Tool, `ttl` `5m` oder `1h` |
+| Cache-Hinweis | ein `{cachePoint: {type: "default", ttl}}`-Block nach dem markierten Block oder Tool, `ttl` `5m` oder `1h`. Ein Hinweis auf weggelassenem leerem Text kommt nach den Inhalt davor in seiner Nachricht und entfällt am Anfang einer Nachricht. |
 | `max_output_tokens`, `temperature`, `top_p`, `stop` | `inferenceConfig.maxTokens`, `temperature`, `topP`, `stopSequences` |
 | Funktions-Tools | `toolConfig.tools[].toolSpec` `{name, description, inputSchema: {json}, strict}` |
 | `tool_choice` auto, required, ein Tool | `toolConfig.toolChoice` `{auto}`, `{any}`, `{tool: {name}}` |
