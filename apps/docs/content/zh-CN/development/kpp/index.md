@@ -295,6 +295,7 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [跨格式的决策](decisions-across-formats.md)：查阅决策请求和答案如何在各决策格式之间转换。
 - [跨格式的托管网页搜索](hosted-web-search.md)：查阅托管网页搜索工具如何在 OpenAI、SpaceX 和 Anthropic 之间转换。
 - [Anthropic Messages](anthropic-messages.md)：查找 Anthropic Messages 格式的每个字段在 KPP 中的位置。
+- [Anthropic Message Batches](anthropic-message-batches.md)：查找 Anthropic Message Batches API 的每个字段的去向。
 - [Messages 服务商](anthropic-messages-providers.md)：查看 Messages 编解码器如何适配使用该格式的每个服务商。
 - [OpenAI Chat Completions](openai-chat.md)：查找 Chat Completions 格式的每个字段在 KPP 中的位置。
 - [Chat Completions 服务商](openai-chat-providers.md)：了解编解码器如何适配使用 Chat Completions 的每个服务商。
