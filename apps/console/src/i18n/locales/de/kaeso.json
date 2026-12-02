@@ -642,5 +642,6 @@
   "kaeso.networks.saveAnyway": "Trotzdem speichern",
   "kaeso.networks.saved": "Erlaubte Netzwerke gespeichert",
   "kaeso.networks.title": "Erlaubte Netzwerke",
-  "kaeso.networks.tooMany": "Eine Liste nimmt höchstens {max} Netzwerke auf."
+  "kaeso.networks.tooMany": "Eine Liste nimmt höchstens {max} Netzwerke auf.",
+  "kaeso.networks.none": "Keine Liste"
 }

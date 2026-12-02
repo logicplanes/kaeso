@@ -591,7 +591,10 @@ describe("allowed networks", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Edit allowed networks" }));
     await user.type(networksField(), "office");
-    expect(await screen.findByText("`office` is not a network; write one such as `203.0.113.0/24`.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(networksField()).toHaveAccessibleDescription(expect.stringMatching(/office\s+is not a network; write one such as\s+203\.0\.113\.0\/24\s*\./)),
+    );
+    expect(screen.getByText("office", { selector: "code" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 

@@ -219,7 +219,7 @@
   "project.settings.mediaOn": "Media is kept from now on",
   "project.settings.nameHint": "Shown in the sidebar and in request logs.",
   "project.settings.networksDescription": "Where this project's keys work from, inside the organization's list.",
-  "project.settings.networksEmpty": "No list of its own; the organization's networks apply.",
+  "project.settings.networksEmpty": "The organization's networks apply.",
   "project.settings.networksHint": "One network per line, inside the organization's list; empty leaves just that list.",
   "project.settings.orgAllowsAtMost": "The organization allows at most {days, plural, one {# day} other {# days}}.",
   "project.settings.orgNoLimit": "The organization sets no limit.",

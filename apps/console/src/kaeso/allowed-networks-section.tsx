@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import { AlertDialog, Button, Section, Text, Textarea } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Section, SettingsGroup, SettingsRow, Text, Textarea } from "@logicplanes/kaeso-ui";
 import { fieldError } from "~/api/field-error";
 import { callerAddressQuery } from "~/api/queries/me";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { CodeText } from "./code-text";
 import { toast } from "~/shell/toast";
 import { MAX_NETWORKS, excludes, networkLines, parseNetwork } from "./networks";
 
@@ -51,6 +52,7 @@ export function AllowedNetworksSection({
     : entries.length > MAX_NETWORKS
       ? t("kaeso.networks.tooMany", "A list takes at most {max} networks.", { max: MAX_NETWORKS })
       : undefined;
+  const refusal = problem ?? fieldError(save.error, "allowed_networks");
   const submit = () => {
     if (problem) return;
     if (warnsOwnAddress && own && excludes(entries, own)) setConfirming(true);
@@ -69,7 +71,15 @@ export function AllowedNetworksSection({
         ) : undefined
       }
     >
-      {draft === null ? (
+      {draft === null && spacing === "settings" ? (
+        <SettingsGroup>
+          {networks.length === 0 ? (
+            <SettingsRow title={t("kaeso.networks.none", "No list")} description={empty} />
+          ) : (
+            networks.map((network) => <SettingsRow key={network} title={<Text mono>{network}</Text>} />)
+          )}
+        </SettingsGroup>
+      ) : draft === null ? (
         networks.length === 0 ? (
           <Text tone="secondary">{empty}</Text>
         ) : (
@@ -91,7 +101,7 @@ export function AllowedNetworksSection({
             autoFocus
             placeholder="203.0.113.0/24"
             value={draft}
-            error={problem ?? fieldError(save.error, "allowed_networks")}
+            error={refusal ? <CodeText text={refusal} /> : undefined}
             onChange={(e) => setDraft(e.target.value)}
           />
           <div className="flex gap-8">

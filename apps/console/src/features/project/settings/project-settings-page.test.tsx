@@ -381,7 +381,8 @@ describe("the project's allowed networks", () => {
     on("GET", "me/address", { address: "203.0.113.7" });
     on("PUT", PUT, project({ allowed_networks: ["203.0.113.0/24"] }));
     const { user } = await renderApp(projectPath("settings"));
-    expect(await screen.findByText("No list of its own; the organization's networks apply.")).toBeInTheDocument();
+    expect(await screen.findByText("The organization's networks apply.")).toBeInTheDocument();
+    expect(screen.getByText("No list")).toBeInTheDocument();
     expect(screen.getByText("Where this project's keys work from, inside the organization's list.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
     const field = screen.getByRole("textbox", { name: "Networks" });
@@ -405,8 +406,11 @@ describe("the project's allowed networks", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Save a list without your address?" });
     expect(dialog).toHaveTextContent("Your address 2001:db8::7 isn't in this list, so API keys you use from here stop working.");
     await user.click(within(dialog).getByRole("button", { name: "Save anyway" }));
-    expect(await screen.findByText("`198.51.100.0/24` is outside the organization's allowed networks.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Networks" })).toHaveValue("198.51.100.0/24");
+    const field = screen.getByRole("textbox", { name: "Networks" });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(expect.stringMatching(/198\.51\.100\.0\/24\s+is outside the organization's allowed networks\./)),
+    );
+    expect(field).toHaveValue("198.51.100.0/24");
   });
 
   it("hides the list without the right to set it", async () => {

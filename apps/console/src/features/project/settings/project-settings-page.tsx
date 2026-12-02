@@ -71,7 +71,7 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
                   spacing="settings"
                   networks={p.allowed_networks}
                   description={t("project.settings.networksDescription", "Where this project's keys work from, inside the organization's list.")}
-                  empty={t("project.settings.networksEmpty", "No list of its own; the organization's networks apply.")}
+                  empty={t("project.settings.networksEmpty", "The organization's networks apply.")}
                   hint={t("project.settings.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
                   canEdit={!p.archived_at}
                   warnsOwnAddress

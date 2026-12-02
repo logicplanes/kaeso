@@ -642,5 +642,6 @@
   "kaeso.networks.saveAnyway": "仍然保存",
   "kaeso.networks.saved": "已保存允许的网络",
   "kaeso.networks.title": "允许的网络",
-  "kaeso.networks.tooMany": "一个列表最多包含 {max} 个网络。"
+  "kaeso.networks.tooMany": "一个列表最多包含 {max} 个网络。",
+  "kaeso.networks.none": "未设置列表"
 }
