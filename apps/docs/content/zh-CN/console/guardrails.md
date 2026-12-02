@@ -51,7 +51,7 @@ order: 4
 
 ## Kaeso 检查哪些请求
 
-防护规则检查聊天请求：OpenAI Chat Completions 和 Responses、Anthropic Messages、Gemini 以及 Playground。嵌入、重排序、决策、图像、音频、视频、实时会话和 token 计数不经检查直接通过。
+防护规则检查聊天请求：OpenAI Chat Completions 和 Responses、Anthropic Messages、Gemini 以及 Playground。嵌入、重排序、决策、图像、音频、视频、实时会话和 token 计数不经检查直接通过。使用防护规则的项目不运行[消息批处理](../api/message-batches.md)：批处理的请求和回复不会逐一经过，因此 Kaeso 会拒绝它们。
 
 请求阶段每个请求只运行一次：在 Kaeso 读取请求并确认调用方可以使用该模型之后，在[响应缓存](response-cache.md)和[别名路由](../concepts/alias-routes.md)的第一步之前。被拦截的请求永远不会由缓存回答，路由的每一步收到的都是检查后的文本。
 

@@ -1270,6 +1270,34 @@ const messages = (): Rule[] => [
   rule("errors.batches.window", () => t("errors.batches.window", "`completion_window` must be `24h`.")),
   rule("errors.batches.after", () => t("errors.batches.after", "`after` isn't a batch id.")),
   rule("errors.batches.limit", () => t("errors.batches.limit", "`limit` must be 1 to 100.")),
+  rule("errors.messageBatches.notFound", (v) => t("errors.messageBatches.notFound", "No Message Batch found with id '{id}'.", v)),
+  rule("errors.messageBatches.stillProcessing", () =>
+    t("errors.messageBatches.stillProcessing", "This batch is still processing; its results are ready once it has ended."),
+  ),
+  rule("errors.messageBatches.deleteRunning", () =>
+    t("errors.messageBatches.deleteRunning", "This batch is still processing; cancel it, then delete it once it has ended."),
+  ),
+  rule("errors.messageBatches.stillRecording", () =>
+    t("errors.messageBatches.stillRecording", "Kaeso is still recording this batch's results; try again shortly."),
+  ),
+  rule("errors.messageBatches.noModel", (v) => t("errors.messageBatches.noModel", "No model `{model}` is available to this key.", v)),
+  rule("errors.messageBatches.providerNoBatches", (v) =>
+    t("errors.messageBatches.providerNoBatches", "{provider} runs no Message Batches Kaeso can send; Kaeso runs them for Anthropic's models.", v),
+  ),
+  rule("errors.messageBatches.accountSignIn", (v) =>
+    t("errors.messageBatches.accountSignIn", "This project's {provider} key is an account sign-in, which runs no batches.", v),
+  ),
+  rule("errors.messageBatches.format", () =>
+    t("errors.messageBatches.format", "This model isn't served in Anthropic's format; Kaeso doesn't translate batches yet."),
+  ),
+  rule("errors.messageBatches.guardrails", () =>
+    t("errors.messageBatches.guardrails", "This project's guardrails can't check a batch; send its requests one by one."),
+  ),
+  rule("errors.messageBatches.noRequest", () => t("errors.messageBatches.noRequest", "`requests` holds no Messages request.")),
+  rule("errors.messageBatches.oneModel", (v) =>
+    t("errors.messageBatches.oneModel", "It names another model than the first request, `{model}`; a batch runs one model.", v),
+  ),
+  rule("errors.messageBatches.cursor", (v) => t("errors.messageBatches.cursor", "`{param}` isn't a Message Batch id.", v)),
   rule("errors.modelApi.keyRefused", () =>
     t("errors.modelApi.keyRefused", "The provider refused this project's provider key. Ask an organization admin to check it under Providers."),
   ),
