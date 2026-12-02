@@ -127,6 +127,19 @@ describe("the analytics control room", () => {
     expect(chart.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
   });
 
+  it("keeps the legend's line on a period without a comparison, so the chart sits where it does for the others", async () => {
+    signedIn();
+    projectData({});
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, {});
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath("analytics?period=all"));
+    const chart = (await screen.findByText(/^Requests per /)).closest("section") as HTMLElement;
+    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period."));
+    expect(within(chart).queryByText(/^vs\. /, { selector: "li > span" })).toBeNull();
+    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
+  });
+
   it("leads with the totals and their change, charts the chosen one by the day and ranks what drives it", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey()] });
