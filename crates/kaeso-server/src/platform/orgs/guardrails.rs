@@ -687,7 +687,8 @@ pub struct GuardrailTest {
     pub reply: Option<Said>,
     #[doc = "The model to name; empty when absent."]
     pub model: Option<String>,
-    #[doc = "The endpoint the sample is from; `chat` when absent, and always `chat` for the `reply`\n        phase."]
+    #[doc = "The endpoint the sample is from; `chat` when absent, and always `chat` for the\n\
+        `reply` phase."]
     #[serde(default)]
     pub endpoint: service::endpoints::Endpoint,
 }

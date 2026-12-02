@@ -34366,7 +34366,7 @@
         "properties": {
           "endpoint": {
             "$ref": "#/components/schemas/GuardrailEndpoint",
-            "description": "The endpoint the sample is from; `chat` when absent."
+            "description": "The endpoint the sample is from; `chat` when absent, and always `chat` for the\n`reply` phase."
           },
           "messages": {
             "type": "array",
