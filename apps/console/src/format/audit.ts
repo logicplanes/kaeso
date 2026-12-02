@@ -93,6 +93,8 @@ const ACTION_LABELS: Record<string, () => string> = {
   "logs.project_keep_media": () => t("format.audit.action.logsProjectKeepMedia", "A project's kept media changed"),
   "logs.export": () => t("format.audit.action.logsExport", "Request logs exported"),
   "logs.delete": () => t("format.audit.action.logsDelete", "Request logs deleted"),
+  "logs.feedback_set": () => t("format.audit.action.logsFeedbackSet", "Request scored"),
+  "logs.feedback_delete": () => t("format.audit.action.logsFeedbackDelete", "Request score removed"),
   "guardrail.create": () => t("format.audit.action.guardrailCreate", "Guardrail added"),
   "guardrail.update": () => t("format.audit.action.guardrailUpdate", "Guardrail changed"),
   "guardrail.secret_rotate": () => t("format.audit.action.guardrailSecretRotate", "Guardrail's signing secret replaced"),
@@ -214,6 +216,9 @@ const RETIRED_ACTION_LABELS: Record<string, () => string> = {
 };
 
 export const auditActionLabel = (action: string): string => (ACTION_LABELS[action] ?? RETIRED_ACTION_LABELS[action])?.() ?? action;
+
+/** Every action's label in the current language: what the log's action column can ever show. */
+export const auditActionLabels = (): string[] => [...Object.values(ACTION_LABELS), ...Object.values(RETIRED_ACTION_LABELS)].map((label) => label());
 
 const RETIRED_ACTIONS: Record<string, string[]> = { models_dev: Object.keys(RETIRED_ACTION_LABELS).filter((a) => a.startsWith("models_dev.")) };
 

@@ -1,0 +1,152 @@
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 128000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You are a coding agent working in the user's repository."
+    }
+  ],
+  "tools": [
+    {
+      "name": "run_terminal_command",
+      "description": "Run a shell command in the workspace.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    {
+      "name": "grep",
+      "description": "Search file contents.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "glob": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      }
+    }
+  ],
+  "stream": true,
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized"
+  },
+  "output_config": {
+    "effort": "high"
+  },
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Find where the release version is read and tell me."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "KpxPArrgIeeBPIs8Ak15jgnaVacmJxOPEa9VT6qsX39pOXGtiEptHGKLrKSR2CJgeSxZM0fJeHnxM21UOPIUGdu3RkRtWmGazHVHxkN0JkZ3yQBlMndOLq9gibLjyrseHN0Ri1IpiY0SuO3moHORzT86q2dUFs4j4Phso3Mth+beMWlQEGGc1eJrq2eCEx2SSOZDJzS+EmsLe3ApBhs6eMpQaCxtRE/kZILgNgGTzUSdortaCpT5ntdEBkqiZGekt2sTu2dZtbTbVpyObTql/HLgAe/CKu4Ir1cbM/ktnvRrj9UHxBqMhChy3GU1TEEXF5wPMuOZz9z/2h/zV3rrVcyGHFo/sp17VAPV2IMIaqJ4fmlNzVWBgNHai9q1C8PnXjE+KqzjnUQuzIyi1zfgs0nWuTlUX3gdmTk3RXHdrRhGuAa9yLZdAlxQ1/QbXqGO7XUxzgjne6ZStW4f5Q=="
+        },
+        {
+          "type": "text",
+          "text": "Searching the repository for the version reader."
+        },
+        {
+          "type": "tool_use",
+          "id": "call-01J0000000000000000000000A",
+          "name": "grep",
+          "input": {
+            "pattern": "version",
+            "glob": "**/*.rs"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call-01J0000000000000000000000A",
+          "content": "src/version.rs:3: pub fn current() -> &'static str"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "hT5EPEOHej+2M++QQ2YKRyPCpDaB44fVG7v124QR9kge1QdkeSaFui8zo0oUrBlv9WkKBgi32XDgugMOtpGCxKNF750WYun+MCUqbHHGEIwGsWnywsGGDaBUuxMpqP3IMaqA2nELwXRAFzuMhXWa+QrxesRGv0M9tvvImByCtAMPWm/l26/YCmFHQmWp8YTtndHkOxVHxvrFZVJY1Xh/SmWBhgptNIo3SYndIR20Bhatk18PKB9O7EhU2rNhPwSy3UeJnskCHVEYj6/raIXRpQ=="
+        },
+        {
+          "type": "tool_use",
+          "id": "call-01J0000000000000000000000B",
+          "name": "run_terminal_command",
+          "input": {
+            "command": "sed -n 1,20p src/version.rs",
+            "description": "Show the version module"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call-01J0000000000000000000000B",
+          "content": "pub fn current() -> &'static str { env!(\"CARGO_PKG_VERSION\") }"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The version comes from the package manifest at build time.",
+          "signature": "KQmUn3eat95atpiUs9MSfNUH/RfFaimUHlg0/M88DkMtPpg26qM58H6GZg+ZO5bvYpXN1P478Twhg+tlXFatTLiJ0R6CbufqfHM3zYpgfhH55aWYkXZ5oUSaZM4M5arBob9BfEHQPsC7SsIz3z22dMr0lf+Udh+3nbZpWvB8Nt+PQ6ZfWXdqeQafMexkYzjg7drkAuNQUKM45TtlJ43Ifh0oCS6kEfnYjznrNQNmXqCmYHXHDDrb6nAOq9W89GIl7iO5oLsf152ndEmPnvHjfQwBX2xx12nFjDy+lxabDKlKxGEHiuHfiT0uUkyrRzP40ZjZgVvK5TPf14NPBG6fEPcF/VIBJoAeKk81WhRGPLzdTJzrD5PRnNGT9PZt4i2i79kOqBKAs4HUBIAuoY5HDRLJWII2/DmanBIKR02SNOJJjREOsXubnmUIkpheAEymFm69MUFSR1g64PFGdtQaNoRTuoygif/J54Dlx0DTpEooWm6F8HPZRdfpJ/UBxIBHl90olpBjUh9c3hC0deg7U/j6KxYGhdP6Bf9T734tcuebqrNBJUXtM6FYqxhLv/1wBym/EprxCTaZ"
+        },
+        {
+          "type": "text",
+          "text": "`src/version.rs` reads it from `CARGO_PKG_VERSION`."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Now add a test for it."
+        }
+      ]
+    }
+  ]
+}

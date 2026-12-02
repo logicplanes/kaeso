@@ -39,6 +39,22 @@ afterEach(() => {
 });
 
 describe("Project › Tools", () => {
+  it("counts all three tabs from the page's first frame, however late the last list arrives", async () => {
+    signedIn();
+    tools({ grants: [portalGrant()] });
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", PORTAL_GRANTS, () => late);
+    const drawn = renderApp(projectPath("tools"));
+    await waitFor(() => expect(requests("GET", PORTAL_GRANTS)).toHaveLength(1));
+    expect(screen.queryByRole("tab", { name: /Tools/ })).not.toBeInTheDocument();
+    answer(page([portalGrant()]));
+    await drawn;
+    expect(await screen.findByRole("tab", { name: /Tools/ })).toHaveTextContent(/2$/);
+    expect(screen.getByRole("tab", { name: /Servers/ })).toHaveTextContent(/1$/);
+    expect(screen.getAllByRole("tab").at(-1)).toHaveTextContent(/1$/);
+  });
+
   it("on a phone, keeps a server's name in its group header, and its state only when it needs a sign-in", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",

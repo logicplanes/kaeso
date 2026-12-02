@@ -24,12 +24,14 @@ const toolsSearch = (s: Record<string, unknown>): ToolsSearch => {
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/tools")({
   validateSearch: toolsSearch,
-  // Every tab's count is in the header, so the page asks for all three lists whichever tab is open.
-  loader: ({ context: { queryClient }, params: { org, project } }) => {
-    void queryClient.prefetchQuery(projectToolsQuery(org, project));
-    void queryClient.prefetchQuery(projectServersQuery(org, project));
-    void queryClient.prefetchQuery(portalGrantsQuery(org, project));
-  },
+  // Every tab's count is in the header, so the page waits for all three lists whichever tab is open: a count arriving after
+  // the first frame widens its tab and moves the ones after it.
+  loader: ({ context: { queryClient }, params: { org, project } }) =>
+    Promise.all([
+      queryClient.prefetchQuery(projectToolsQuery(org, project)),
+      queryClient.prefetchQuery(projectServersQuery(org, project)),
+      queryClient.prefetchQuery(portalGrantsQuery(org, project)),
+    ]),
   component: Tools,
 });
 

@@ -32,7 +32,7 @@ import {
 import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { LogEntryView } from "~/api/generated/types";
+import type { LogEntryView, LogView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
@@ -57,6 +57,7 @@ import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
+import { FeedbackSection } from "./feedback";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
 import { toast } from "~/shell/toast";
@@ -103,6 +104,7 @@ export function LogInspector({
   org,
   project,
   logId,
+  summary,
   keyName,
   onClose,
   onFilter,
@@ -110,6 +112,8 @@ export function LogInspector({
   org: string;
   project: string;
   logId: string | undefined;
+  /** The list's row of the request, when it was opened from the list: it has everything the header shows. */
+  summary?: LogView | undefined;
   keyName: (id: string) => string;
   onClose: () => void;
   /** Narrows the list to the requests that share a value; the inspector stays open. */
@@ -117,7 +121,12 @@ export function LogInspector({
 }) {
   const entry = useQuery({ ...logEntryQuery(org, project, logId ?? ""), enabled: !!logId });
   const modelName = useModelName(org, project);
+  const rights = useProjectRights(org, project);
   const e = entry.data;
+  // The header is drawn from the list's row while the request loads, so it's final from the first frame: on a phone the
+  // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
+  const head = e ?? (summary?.id === logId ? summary : undefined);
+  const playground = rights.has("logs.content.view") && rights.has("playground.use");
   return (
     <Sheet
       open={!!logId}
@@ -125,21 +134,28 @@ export function LogInspector({
       modal={false}
       size="lg"
       title={
-        e ? (
+        head ? (
           <span className="flex min-w-0 items-center gap-8">
-            <StatusCode code={e.status} />
-            <span className="truncate">{e.model ? modelName(e.provider, e.model) : e.endpoint}</span>
+            <StatusCode code={head.status} />
+            <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
           </span>
         ) : (
           t("logs.inspector.title", "Request")
         )
       }
-      subtitle={e?.model ? `${e.endpoint} · ${logId}` : logId}
+      subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
       actions={
-        e ? (
+        head?.stream || playground ? (
           <span className="flex items-center gap-8">
-            {e.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
-            <OpenInPlayground org={org} project={project} e={e} />
+            {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
+            {playground &&
+              (e ? (
+                <OpenInPlayground org={org} project={project} e={e} />
+              ) : (
+                <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
+                  {t("logs.inspector.openInPlayground", "Open in Playground")}
+                </Button>
+              ))}
           </span>
         ) : undefined
       }
@@ -151,12 +167,27 @@ export function LogInspector({
 
 // Tries the logged request again in the Playground: its model, system prompt and settings in the
 // address, its last user message in the composer's draft, never in the address.
+// A request that can't be tried again keeps the button, disabled with the reason, so the header doesn't change when it loads.
 function OpenInPlayground({ org, project, e }: { org: string; project: string; e: LogEntryView }) {
-  const rights = useProjectRights(org, project);
   const navigate = useNavigate();
   const [replacing, setReplacing] = useState(false);
   const start = useMemo(() => playgroundStart(e), [e]);
-  if (!start || !rights.has("logs.content.view") || !rights.has("playground.use")) return null;
+  if (!start)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        leadingIcon={icons.playground}
+        disabled
+        disabledReason={
+          e.content?.request === undefined || e.content?.request === null
+            ? t("logs.inspector.playgroundNotLogged", "This request's content wasn't logged")
+            : t("logs.inspector.playgroundUnsupported", "The Playground can't open this kind of request")
+        }
+      >
+        {t("logs.inspector.openInPlayground", "Open in Playground")}
+      </Button>
+    );
   const open = () => {
     if (start.prompt) writeDraft(project, start.prompt);
     void navigate({ to: "/orgs/$org/projects/$project/playground", params: { org, project }, search: start.search });
@@ -695,6 +726,7 @@ function Overview({
           ]}
         />
       </Section>
+      <FeedbackSection org={org} project={project} e={e} keyName={keyName} />
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
           <KeyValue

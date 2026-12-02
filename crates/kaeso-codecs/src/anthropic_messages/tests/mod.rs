@@ -89,4 +89,5 @@ mod profile;
 mod regressions;
 mod replies;
 mod requests;
+mod signatures;
 mod streams;

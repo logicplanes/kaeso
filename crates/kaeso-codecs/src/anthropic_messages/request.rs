@@ -18,7 +18,7 @@ use super::wire::{
 };
 use super::{ANTHROPIC_VERSION, COUNT_TOKENS_PATH, MESSAGES_PATH, RAW_PREDICT_VERSION};
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
-use crate::cross::{self, reasoning_map, reasoning_replayable};
+use crate::cross::{self, reasoning_map};
 use crate::inline_media::Media;
 use crate::wire::without_position;
 use crate::wire::{
@@ -379,7 +379,7 @@ pub(crate) fn encode_request(
         r
     };
     let count_only = matches!(req, Request::CountTokens(_)) && !own;
-    let mut enc = BlockEncoder::new(ctx.origin(D), Side::Request);
+    let mut enc = BlockEncoder::new(ctx.target(D), Side::Request);
     let mut w: RequestW = RequestW {
         model: r.model.clone(),
         ..RequestW::default()
@@ -433,7 +433,7 @@ pub(crate) fn encode_request(
         Some(ToolChoice::Required | ToolChoice::Tool(_))
     );
     if enabled
-        && (tool_turn_lacks_thinking(r, &ctx.origin(D))
+        && (tool_turn_lacks_thinking(r, &ctx.target(D))
             || (forced && !reasoning.is_some_and(|c| c.extras.is_from(D))))
     {
         plan = ThinkingPlan::default();
@@ -457,7 +457,7 @@ pub(crate) fn encode_request(
             kept = m
                 .blocks
                 .iter()
-                .filter(|b| !matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, &ctx.origin(D))))
+                .filter(|b| !matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, &ctx.target(D))))
                 .cloned()
                 .collect();
             &kept
@@ -954,7 +954,7 @@ fn tool_turn_lacks_thinking(r: &GenerateRequest, target: &Origin) -> bool {
 }
 
 fn replays_as_thinking(b: &ReasoningBlock, target: &Origin) -> bool {
-    reasoning_replayable(b, target)
+    super::blocks::replays_to(b, target)
         && (b.opaque_of(OpaqueKind::AnthropicRedactedThinking).is_some()
             || b.opaque_of(OpaqueKind::AnthropicThinkingSignature)
                 .is_some_and(|o| !o.data.is_empty()))
@@ -975,7 +975,7 @@ fn rebuilt_thinking(
     forced: bool,
     own_or_count: bool,
 ) -> Result<Rebuilt, KppError> {
-    let target = ctx.origin(D);
+    let target = ctx.target(D);
     let replays = r
         .messages
         .iter()

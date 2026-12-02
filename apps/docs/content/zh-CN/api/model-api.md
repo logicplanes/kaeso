@@ -164,6 +164,7 @@ console.log(response.text);
 | `GET /v1/responses/{response_id}`、`DELETE /v1/responses/{response_id}` | OpenAI Responses，服务商为项目保留的回复（见[存储的回复](../console/organizations-and-projects.md#存储的回复)） |
 | `POST /v1/embeddings` | OpenAI Embeddings |
 | `POST /v1/rerank`, `POST /v2/rerank` | Cohere Rerank ([重排序 API](rerank.md)) |
+| `POST /v1/feedback` | Kaeso 自有：为已记录的请求提交反馈评分（[反馈评分](#反馈评分)） |
 | `POST /v1/images/generations`、`POST /v1/images/edits`、`POST /v1/images/variations` | OpenAI Images（[图片 API](images.md)） |
 | `POST /v1/audio/speech` | OpenAI Speech（[音频 API](audio.md)） |
 | `POST /v1/audio/transcriptions`、`POST /v1/audio/translations` | OpenAI Transcriptions（[音频 API](audio.md)） |
@@ -332,6 +333,121 @@ Kaeso 不提供 Realtime API 的以下部分，并以 OpenAI 格式的 400 应�
 请求可以用请求头 `kaeso-timeout` 缩短 Kaeso 等待服务商的时间，单位为秒，取值 1 到 3600，例如最多等待 20 秒的应用可发送 `kaeso-timeout: 20`。它会把等待第一个字节的时间（以及非流式回复等待整个回复的时间）降到实例和模型的设置以下，但从不延长；流的空闲超时保持不变。在[别名路由](../concepts/alias-routes.md)后面，它适用于请求到达的每个步骤：超时的步骤以 `unavailable` 和 504 失败，因此在 `unavailable` 时回退的路由会继续并及时作答。其他值返回 400。SDK 自身的 `timeout` 则会直接关闭连接，应用因此永远收不到回退的回答。
 
 应用可以用请求头 `kaeso-tags` 为请求加标签，取值为逗号分隔的列表，例如 `kaeso-tags: checkout,eval-42`，以便在密钥之下区分流量：区分不同功能，或区分评估运行与生产流量。一个请求最多带 10 个标签，每个标签由 1 到 64 个小写字母、数字、`.`、`_`、`:` 和 `-` 组成；其他取值会以应用的格式返回状态 400 并指明该请求头，因此标签绝不会被悄悄丢弃。[请求日志](../console/request-logs.md)会把标签与请求元数据一同保存，其 `tag` 筛选可找出带某个标签的请求，导出中也包含标签。有权查看日志元数据的人都能看到标签，因此不要在其中放入个人数据。
+
+## 反馈评分
+
+应用通过 `POST /v1/feedback` 告诉 Kaeso 某个回复的质量，并用回复的 `kaeso-request-id` 标头中的 ID 指明请求。项目中任何可以调用模型的密钥都可以为该项目的任何请求评分，包括 Playground 的请求和上报的请求。使用 OpenAI SDK：
+
+```bash tab="curl"
+curl https://kaeso.example.com/v1/feedback \
+  -H "Authorization: Bearer $KAESO_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{
+    "request_id": "req_01m7h88803ep3sk3rt84ynzy2c",
+    "name": "helpful",
+    "score": true,
+    "comment": "Solved it on the first try.",
+    "user": "customer-481"
+  }'
+```
+
+```python tab="Python"
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://kaeso.example.com/v1",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.chat.completions.with_raw_response.create(
+    model="claude-haiku-4-5",
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "helpful", "score": True},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://kaeso.example.com/v1",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.chat.completions
+  .create({
+    model: "claude-haiku-4-5",
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "helpful", score: true },
+});
+```
+
+使用 Anthropic SDK 时，其基础 URL 不带 `/v1`：
+
+```python tab="Python"
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://kaeso.example.com",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.messages.with_raw_response.create(
+    model="claude-haiku-4-5",
+    max_tokens=200,
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/v1/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://kaeso.example.com",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.messages
+  .create({
+    model: "claude-haiku-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/v1/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
+});
+```
+
+| 字段 | 值 |
+| --- | --- |
+| `request_id` | 请求的 ID，`req_…`。必须是该密钥所属项目中的请求 |
+| `score` | 0 到 1 之间的数字，或 `true`、`false`，分别计为 1 和 0 |
+| `name` | 可选。评分的名称：1 到 64 个小写字母、数字、`.`、`_`、`:` 和 `-`；省略时为 `score` |
+| `comment` | 可选。最多 2,000 个字符 |
+| `user` | 可选。您为给出评分的人起的名称，最多 256 个字符 |
+
+每个请求的每个名称只保留一个评分：再次发送同一名称会替换该评分，重复发送相同的评分不会改变任何内容。Kaeso 返回存储的评分：`request_id`、`name`、`score`、`kind`（`number` 或 `boolean`）和 `updated_at`。该调用不是模型请求：不产生费用，也不计入任何限额。
+
+错误采用 OpenAI 的格式。Kaeso 无法接受的请求体返回状态 400，并在 `param` 中给出字段。不在该密钥所属项目中的请求返回状态 404。
+
+回复结束后，Kaeso 即可找到该请求。在有多个网关的安装上，请求可能需要多一秒才会进入日志。因此，针对最近 10 分钟内请求的 404 会带有 `x-should-retry: true` 和 `retry-after: 1`，OpenAI 和 Anthropic 的 SDK 会自动重试。
+
+[请求日志](../console/request-logs.md#为请求评分)会显示、筛选和导出评分，并与其请求保留同样长的时间。凡是可以查看日志元数据的人都能看到评分和 `user` 标签；备注需要查看内容的权限。即使项目不记录内容，Kaeso 也会保留备注，因此请勿在其中填写个人数据。
 
 ## 跨工具调用的推理
 

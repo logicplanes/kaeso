@@ -16,7 +16,7 @@ Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, To
 - **Filter hinzufügen** grenzt die Liste nach Schlüssel, Mitglied, Modell, dem Modell- oder Aliasnamen, den die App sendete (auch einem, den es nicht mehr gibt), Anbieter, Alias, App- und Anbieterformat, Endpunkt, Status, Ergebnis (**Fehlgeschlagen** oder **Erfolgreich**), Fehlerart, Streaming, Quelle (die API, der Playground oder **Beobachtet**, die Anfragen, die [Quellen](../sources/index.md) gemeldet haben), **Gemeldet von** (eine Quelle), der Antwort des [Antwort-Caches](response-cache.md), einer Dauer ab **Langsamer als** und Kosten ab einem Betrag ein. **Zurückgefallen** behält die Anfragen, deren Alias-Route auf einen späteren Schritt zurückfiel. Eine Stunde unter **Langsamste Stunden** in der Übersicht öffnet die Anfragen dieses Tages, die mindestens so langsam waren wie das 95. Perzentil der Stunde. **Tag** behält die Anfragen, die eine App mit `kaeso-tags` markiert hat ([Model API](../api/model-api.md)), und bietet die Tags der angezeigten Anfragen an; ein Tag im Abschnitt **Gesendet von** einer Anfrage setzt ihn ebenfalls. **Fehlermeldung** behält die Anfragen, deren Fehlermeldung den eingegebenen Text enthält, gleich in welcher Schreibweise. **Client** behält die Anfragen einer Client-App, benannt nach dem Anfang des User-Agents, etwa Codex oder das OpenAI Python SDK; der Abschnitt **Gesendet von** einer Anfrage nennt ihren Client und seine Version. **Guardrail** behält die Anfragen, die eine [Guardrail](guardrails.md) durchließ, blockierte oder umschrieb; der Inspektor nennt das Urteil jeder Guardrail unter **Guardrails** und bei eingebauten Regeln, wie viele Werte jede Art fand. Eingebaute Regeln mit **Im Anfrageprotokoll maskieren** halten die gefundenen Werte aus der gespeicherten Anfrage und Antwort heraus ([eingebaute Regeln](guardrails.md#eingebaute-regeln)).
 - **Format der App** und **Format des Anbieters** grenzen sie auf eine Route ein, etwa OpenAI Responses zu Anthropic Messages. Caching, Overhead und Fehler unterscheiden sich oft zwischen Routen.
 - **Live** fügt neue Anfragen hinzu, sobald sie eintreffen. Wenn Sie nach unten gescrollt haben, nennt ein Button die Zahl der neuen.
-- Die Anzeigeoptionen wählen die Spalten und die Dichte. Neben den anfangs gezeigten bieten sie die Anfrage-ID, den User-Agent, die Client-IP, den Alias, die Formate (das der App, und das des Anbieters nach einem Pfeil, wenn Kaeso übersetzt hat), die Antwort des Antwort-Caches, die Zahl der Ausweichschritte und die Anfrage-ID des Anbieters. Die Konsole merkt sich die Auswahl.
+- Die Anzeigeoptionen wählen die Spalten und die Dichte. Neben den anfangs gezeigten bieten sie die Anfrage-ID, den User-Agent, die Client-IP, den Alias, die Formate (das der App, und das des Anbieters nach einem Pfeil, wenn Kaeso übersetzt hat), die Antwort des Antwort-Caches, die Zahl der Ausweichschritte, die Anfrage-ID des Anbieters und die [Feedback-Bewertungen](#eine-anfrage-bewerten). Die Konsole merkt sich die Auswahl.
 - **Anfrage per ID öffnen** findet die Anfrage, deren Header `kaeso-request-id` Ihre App erhalten hat.
 
 Eine Anfrage, die eine Quelle gemeldet hat, etwa eine, die Claude Code direkt an Anthropic gesendet hat, trägt die Markierung **Beobachtet** und nennt ihre Quelle, wo sonst ein Schlüssel stünde. Ihre Details sagen, dass Kaeso sie protokolliert und gezählt hat, sie aber nicht routen, begrenzen oder stoppen konnte ([Quellen](../concepts/sources.md)). Ihre Dauer zeigt einen Strich, wenn ihre Quelle keine Zeiten sendet.
@@ -79,6 +79,21 @@ Anthropic speichert nur die Teile eines Prompts zwischen, die eine Anfrage mit `
 Die **Nutzung** einer Anfrage listet außerdem **Aus dem Cache** und, für das Format von Anthropic, wie viele **Cache-Breakpoints** Kaeso gesendet hat. Der CSV-Export enthält diese Zahl als `cache_breakpoints`.
 
 In einem Projekt mit eingeschaltetem [Antwort-Cache](response-cache.md) nennt die **Nutzung** außerdem, was der **Antwort-Cache** getan hat: die Anfrage beantwortet, sie an den Anbieter gesendet oder sie übergangen. Der CSV-Export enthält das als `response_cache`.
+
+## Eine Anfrage bewerten
+
+Die **Übersicht** einer Anfrage listet unter **Feedback** ihre Feedback-Bewertungen auf. Jede zeigt ihren Namen und Wert, ihren Kommentar und wer sie wann gesetzt hat: den Schlüssel, mit dem eine App sie gesendet hat, oder ein Mitglied oder Dienstkonto. Eine Bewertung `true` oder `false` steht als **Ja** oder **Nein** da. Apps senden Bewertungen mit [`POST /v1/feedback`](../api/model-api.md#feedback-bewertungen). Kommentare erscheinen nur mit dem Recht **Prompts und Ausgaben ansehen**.
+
+1. Öffnen Sie die Anfrage und wählen Sie **Anfrage bewerten**.
+2. Behalten Sie den Namen `score` oder geben Sie einen anderen ein.
+3. Wählen Sie **Ja**, **Nein** oder **Zahl**, und geben Sie für eine Zahl einen Wert von 0 bis 1 ein. **Ja** zählt als 1 und **Nein** als 0.
+4. Fügen Sie bei Bedarf einen Kommentar hinzu, und wählen Sie **Bewertung speichern**.
+
+Eine Bewertung mit einem Namen, den die Anfrage schon hat, ersetzt diese Bewertung, und die Schaltfläche neben einer Bewertung entfernt sie. Beides erfordert das Recht **Anfragen bewerten**, und das Audit-Protokoll hält beides fest.
+
+Die Anzeigeoptionen fügen eine Spalte **Feedback** hinzu, die die Bewertungen jeder Anfrage auflistet. Der Filter **Feedback** behält die Anfragen mit einer Bewertung dieses Namens. **Bewertung mindestens** und **Bewertung höchstens** behalten die Anfragen mit einer Bewertung in diesem Bereich; ist **Feedback** gesetzt, zählt nur die Bewertung dieses Namens. Auch Exporte enthalten die Bewertungen: in CSV eine Spalte `feedback` mit Paaren `name=score` wie `accuracy=0.8, helpful=1`, in JSON Lines eine Liste `feedback`.
+
+Bewertungen werden mit ihrer Anfrage gelöscht, durch die [Aufbewahrung](#aufbewahrung) und beim [Löschen von Protokollen](#protokolle-löschen).
 
 ## Protokolle exportieren
 

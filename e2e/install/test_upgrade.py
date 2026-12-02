@@ -123,10 +123,28 @@ def a_release(project: str, work: Path, monkeypatch_module):
         post(f"{base}/models", {"provider": "openai", "model_id": "gpt-4o"})
         client = openai.OpenAI(base_url=f"{url}/v1", api_key=post(f"{base}/keys", {"name": "first"})["secret"], max_retries=0)
         client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+        # A gateway writes its request log about once a second, and one stopped in between can lose the rows it
+        # was writing. The switch starts once the release has logged the request, so what the test checks is a
+        # logged request outliving the switch.
+        poll(
+            lambda: len(logged(http, f"/platform/v1{base}")) == 1,
+            "the request in the release's log",
+            seconds=30,
+            explain=lambda: what_was_logged(http, f"/platform/v1{base}", install),
+        )
         yield Release(install, http, client, f"/platform/v1{base}", released, use)
     finally:
         subprocess.run(["docker", "compose", "-p", project, "logs", "--no-color"], cwd=work, env=without_overrides, stdout=open(work / "compose.log", "w"))
         subprocess.run(["docker", "compose", "-p", project, "down", "-v", "--remove-orphans"], cwd=work, env=without_overrides, check=False)
+
+
+def logged(http: httpx.Client, base: str) -> list[str]:
+    """The ids of the project's logged requests."""
+    return [row["id"] for row in http.get(f"{base}/logs").json().get("data", [])]
+
+
+def what_was_logged(http: httpx.Client, base: str, install: Install) -> str:
+    return f"logged: {logged(http, base)}\n{recent_logs(install, 'gateway', 'clickhouse')}"
 
 
 def this_build_written(release: Release) -> None:
@@ -261,8 +279,8 @@ def test_the_session_the_key_and_the_logged_request_of_the_release_still_work(sw
     reply = release.client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
     assert reply.choices[0].message.content
     poll(
-        lambda: len(release.http.get(f"{release.base}/logs").json().get("data", [])) == 2,
+        lambda: len(logged(release.http, release.base)) == 2,
         "the request from before the switch and the one after it in the log",
         seconds=30,
-        explain=lambda: recent_logs(release.install, "gateway", "clickhouse"),
+        explain=lambda: what_was_logged(release.http, release.base, release.install),
     )

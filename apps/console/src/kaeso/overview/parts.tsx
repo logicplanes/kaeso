@@ -132,7 +132,7 @@ export function rank(
   dim: Ranked,
   metric: MetricId,
   limit: number,
-): { items: RankItem[]; loading: boolean; count: number; failed: boolean; retry: (() => unknown) | undefined } {
+): { items: RankItem[]; loading: boolean; count: number; listed: number; failed: boolean; retry: (() => unknown) | undefined } {
   const q = o.grouped[dim];
   const before = o.groupedBefore[dim];
   const m = METRICS[metric];
@@ -149,6 +149,8 @@ export function rank(
     failed: !!q?.isError,
     retry: q?.refetch,
     count: rows.length,
+    // Every row of the grouping, as its own view lists them, whatever the metric ranks.
+    listed: q?.data?.length ?? 0,
     items: rows.slice(0, limit).map((r) => ({
       id: r.key,
       label: entityLabel(o, dim, r),

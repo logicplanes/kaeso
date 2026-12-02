@@ -44,6 +44,12 @@ export interface LogFilters {
   client?: string;
   /** An action a guardrail took on the request. */
   guardrail_action?: "allow" | "block" | "replace";
+  /** The name of a feedback score the request has. */
+  feedback?: string;
+  /** The lowest feedback score, from 0 to 1. */
+  min_score?: number;
+  /** The highest feedback score, from 0 to 1. */
+  max_score?: number;
 }
 
 /** Every endpoint the request log names, as the gateway's `endpoint` filter takes them. */
@@ -121,6 +127,9 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     // The URL may hold any text; the gateway refuses a client it doesn't know.
     ...(f.client ? { client: f.client as ClientApp } : {}),
     ...(f.guardrail_action ? { guardrail_action: f.guardrail_action } : {}),
+    ...(f.feedback ? { feedback: f.feedback } : {}),
+    ...(f.min_score !== undefined ? { min_score: f.min_score } : {}),
+    ...(f.max_score !== undefined ? { max_score: f.max_score } : {}),
   };
 }
 

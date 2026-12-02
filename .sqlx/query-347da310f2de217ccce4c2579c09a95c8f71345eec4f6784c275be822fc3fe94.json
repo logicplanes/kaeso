@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_saml SET metadata_checked_at = $2 WHERE org_id = $1 AND metadata_url IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "347da310f2de217ccce4c2579c09a95c8f71345eec4f6784c275be822fc3fe94"
+}

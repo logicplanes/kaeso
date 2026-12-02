@@ -126,6 +126,7 @@ export const SAME_AS_ENGLISH = new Set([
   "logs.inspector.microseconds",
   "logs.param.topK",
   "logs.param.topP",
+  "org.sso.oidc",
   "org.webhooks.formatSlack",
   "orgHome.defaultGateway",
   "orgHome.mcp.headerValuePlaceholder",

@@ -192,6 +192,29 @@ impl Buffer {
         self.gauges(self.len());
     }
 
+    /// A request whose log entry is still waiting to be written.
+    pub fn waiting(
+        &self,
+        org: uuid::Uuid,
+        project: uuid::Uuid,
+        request: uuid::Uuid,
+    ) -> Option<crate::services::feedback::Scored> {
+        self.shards.iter().find_map(|q| {
+            q.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .filter_map(|e| e.log.as_deref())
+                .find(|l| l.request_id == request && l.org_id == org && l.project_id == project)
+                .map(|l| crate::services::feedback::Scored {
+                    request_id: l.request_id,
+                    org_id: l.org_id,
+                    project_id: l.project_id,
+                    started_at: l.started_at,
+                    expires_at: l.expires_at,
+                })
+        })
+    }
+
     pub fn len(&self) -> usize {
         self.rows.load(Ordering::Relaxed)
     }
