@@ -108,6 +108,11 @@ async fn finish(app: &App, client: String, path: String, resource: &str, approve
 }
 
 pub async fn agent(app: &App, cookie: &str, org: &str) -> Client {
+    agent_with(app, cookie, org, &[]).await
+}
+
+// An agent granted these project rights in every project of the organization.
+pub async fn agent_with(app: &App, cookie: &str, org: &str, project_rights: &[&str]) -> Client {
     let resource = format!("{}/mcp", super::ORIGIN);
     let client = register(app).await;
     let request = request(app, &client, &resource).await;
@@ -117,7 +122,7 @@ pub async fn agent(app: &App, cookie: &str, org: &str) -> Client {
             json!({ "request": request, "name": "Release helper", "grant": {
                 "preset": "observer", "customized": false, "instance": [], "account": [],
                 "orgs": [{ "org": org, "included": true, "rights": ["org.view"],
-                    "projects": { "all": true, "rights": [], "selected": [] } }],
+                    "projects": { "all": true, "rights": project_rights, "selected": [] } }],
                 "future_orgs": null } }),
             Some(cookie),
         )
@@ -141,6 +146,10 @@ pub async fn portal(app: &App, cookie: &str, project: &str) -> Client {
 }
 
 impl Client {
+    pub fn access_token(&self) -> &str {
+        &self.access
+    }
+
     pub async fn ping(&self, app: &App) -> StatusCode {
         app.raw(
             Request::builder()
