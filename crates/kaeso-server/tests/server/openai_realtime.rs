@@ -68,6 +68,7 @@ async fn serve(env: Env) -> (Env, String) {
         unlisted(SMALL),
         unlisted("gpt-realtime-refused"),
         unlisted("gpt-realtime-busy"),
+        unlisted("gpt-realtime-exact"),
     ] {
         let r = env
             .app
@@ -951,6 +952,69 @@ async fn a_route_falls_back_only_to_a_model_its_budgets_have_room_for() {
         ["model=gpt-realtime-refused"],
         "the fallback was never dialed"
     );
+
+    // A budget its worst case fits exactly has room, as it has for a session opened directly.
+    let exact = catalogue_id(&env, "gpt-realtime-exact").await;
+    alias(
+        &env,
+        "voice-exact",
+        json!({
+            "type": "model",
+            "model": refused,
+            "fall_back_on": ["rejected"],
+            "fallback": { "type": "model", "model": exact },
+        }),
+    )
+    .await;
+    hard_budget(
+        &env,
+        json!({ "level": "project", "models": [exact], "amount": "0.0048" }),
+    )
+    .await;
+    let Opened { mut ws, .. } = open(&base, "voice-exact", &env.key).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    ws.close(None).await.unwrap();
+}
+
+// A session counts as a request in the budget period its admission reserved it in, even when it
+// ends in the next one.
+#[tokio::test]
+async fn a_session_counts_its_request_in_the_period_it_opened_in() {
+    let capture = std::sync::Arc::new(common::v1::Capture::default());
+    let (env, base) = serve(common::v1::env_charged(capture).await).await;
+    let key = key_with(&env, json!({ "name": "one-a-day" })).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/limits", projects(&env)),
+            json!({ "level": "key", "key": key["id"], "kind": "request_budget", "period": "day", "amount": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let budget = r.body["id"].as_str().unwrap().to_owned();
+    let secret = key["secret"].as_str().unwrap();
+    let Opened {
+        ws: mut a,
+        id: a_id,
+        ..
+    } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut a).await;
+    env.app.clock.advance(time::Duration::days(1));
+    let Opened {
+        ws: mut b,
+        id: b_id,
+        ..
+    } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut b).await;
+    for (ws, id) in [(&mut a, &a_id), (&mut b, &b_id)] {
+        send(ws, fixture("client/response-create-bare.json")).await;
+        until(ws, "response.done").await;
+        ws.close(None).await.unwrap();
+        outcome(&env, id).await;
+    }
+    env.app.state.in_flight.settled().await;
+    crate::limits::used(&env, &budget, "1").await;
 }
 
 // A session's usage reaches the day's usage and its budgets as it runs; its log entry adds only
