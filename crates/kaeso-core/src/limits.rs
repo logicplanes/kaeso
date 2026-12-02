@@ -904,8 +904,8 @@ impl WorstCase {
 
     /// As [`WorstCase::continuing`] for a request the provider may run further model calls
     /// for: each call after the first reads up to the whole context window again, and every
-    /// search the cap allows costs its price. Only spend grows; token limits hold the request's
-    /// own input and output as before.
+    /// search the cap allows costs its price. Only spend grows: token limits hold the request's
+    /// own input and output, so a token rate doesn't refuse every search as too large.
     pub fn running(
         request: &kaeso_kpp::Request,
         body_bytes: usize,
