@@ -1263,6 +1263,7 @@ mod tests {
             cancelled: false,
             stream_progress: None,
             usage_estimated: false,
+            searches_held: 0,
             budget_at: None,
             job_billed: false,
             content_kept: false,
