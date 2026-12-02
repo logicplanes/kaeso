@@ -406,6 +406,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         transcription: None,
         elevenlabs: None,
         realtime: None,
+        settled: None,
         media: None,
         video: None,
         generation: None,
@@ -631,6 +632,39 @@ async fn serve_attached(
 /// response cache hit, or `unknown` where the model has no price for what it made. Playground
 /// replies carry it, and model API replies whose key's owner may see the project's costs.
 pub const COST_HEADER: &str = "kaeso-cost";
+
+// What a reply's usage object says the request cost: the provider's own figure never reaches an
+// app, and Kaeso's goes to whoever may see the project's costs, unless the project turned it off.
+async fn shown_cost(
+    state: &AppState,
+    outcome: &Outcome,
+    cached: bool,
+) -> Option<crate::services::usage::ShownCost> {
+    use crate::services::exchange_rates::Money;
+    let sees = outcome.source == super::hooks::Source::Playground || outcome.sees_cost;
+    let caller = outcome.caller.as_ref().filter(|_| sees)?;
+    let currency = response_cache::usage_cost_currency(state, caller.project_id).await?;
+    let local = Some(Money::of(state, &currency)).filter(|m| !m.is_usd());
+    crate::services::usage::ShownCost::of(outcome, cached, local)
+}
+
+// A whole reply says what its request log records, so it is priced once the usage is recorded,
+// from the usage the log prices: Kaeso's estimate where the provider left counts out, with the
+// searches it held.
+async fn reply_pricer(state: &AppState, outcome: &Outcome, cached: bool) -> kaeso_codecs::Pricer {
+    let shown = shown_cost(state, outcome, cached).await;
+    let usage = crate::services::usage::costed(outcome).0;
+    kaeso_codecs::Pricer::fixed(shown.and_then(|s| s.cost(&usage)))
+}
+
+// A stream's cost follows the usage it ends with; a stream without one leaves the cost out, as
+// Kaeso estimates its counts only after the app has the end.
+async fn stream_pricer(state: &AppState, outcome: &Outcome) -> kaeso_codecs::Pricer {
+    match shown_cost(state, outcome, false).await {
+        Some(shown) => kaeso_codecs::Pricer::new(move |usage| shown.cost(usage)),
+        None => kaeso_codecs::Pricer::fixed(None),
+    }
+}
 
 fn cost_header(outcome: &Outcome, resp: &mut Response) {
     let value = if crate::services::usage::cost_known(outcome) {
@@ -1817,7 +1851,7 @@ impl Shared<'_> {
 /// `off` keeps a request's content and media out of the request log: `kaeso-log-content`.
 pub const LOG_CONTENT_HEADER: &str = "kaeso-log-content";
 
-fn content_off(headers: &HeaderMap) -> Result<bool, KppError> {
+pub(super) fn content_off(headers: &HeaderMap) -> Result<bool, KppError> {
     match headers.get(LOG_CONTENT_HEADER).map(|v| v.to_str().map(str::trim)) {
         None => Ok(false),
         Some(Ok(v)) if v.eq_ignore_ascii_case("off") => Ok(true),
@@ -2953,9 +2987,11 @@ async fn attempt(
             if let Some(g) = sh.guards {
                 g.restore(&mut stored.reply);
             }
-            let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req)).with_created_at(
-                u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
-            );
+            let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
+                .with_created_at(
+                    u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
+                )
+                .with_pricer(reply_pricer(state, rec.outcome(), true).await);
             return replay(state, rec, stored, &encode_ctx, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply));
@@ -3162,7 +3198,7 @@ async fn attempt(
     {
         media.characters = billed;
     }
-    let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
+    let mut encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
         .with_created_at(u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0));
     let status = resp.status;
     let success = (200..300).contains(&status);
@@ -3249,6 +3285,7 @@ async fn attempt(
             {
                 r.usage = usage.clone();
             }
+            encode_ctx.pricer = Some(reply_pricer(state, rec.outcome(), false).await);
             let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
             keep_and_answer(state, rec, reply, out, carry, &served)
                 .await
@@ -3256,6 +3293,7 @@ async fn attempt(
         }
         ResponseBody::Stream(mut chunks) if success => {
             ectx.preserve_wire = ingress == plan.dialect;
+            encode_ctx.pricer = Some(stream_pricer(state, rec.outcome()).await);
             let media_type = dispatch::stream_media_type(ingress, &encode_ctx);
             let is_sse = media_type.starts_with("text/event-stream");
             let checks_replies = kind == RequestKind::Generate
@@ -3677,6 +3715,8 @@ async fn attempt(
             if let Some(g) = sh.guards {
                 g.restore(&mut reply);
             }
+            record_usage(rec, &reply, counter).await;
+            encode_ctx.pricer = Some(reply_pricer(state, rec.outcome(), false).await);
             let (reply, out, media_type) = off_thread(size, move || {
                 let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
                 let media_type = dispatch::response_media_type(ingress, &reply, &encode_ctx);
@@ -3687,7 +3727,7 @@ async fn attempt(
             if matches!(kind, RequestKind::Speech | RequestKind::Transcription) {
                 rec.outcome().content_type = Some(media_type);
             }
-            reply_with(state, rec, reply, out, counter, carry, &served)
+            keep_and_answer(state, rec, reply, out, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply))
         }
@@ -4149,7 +4189,10 @@ async fn route(
 }
 
 // What a `best` step chose, naming only the models the caller may use.
-fn chose(ranked: &route::Ranked, catalogue: &kaeso_core::catalogue::resolve::Catalogue) -> Chose {
+pub(super) fn chose(
+    ranked: &route::Ranked,
+    catalogue: &kaeso_core::catalogue::resolve::Catalogue,
+) -> Chose {
     Chose {
         path: ranked.path.clone(),
         by: ranked.by,

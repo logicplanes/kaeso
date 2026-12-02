@@ -1,0 +1,60 @@
+{
+  "type": "response.done",
+  "event_id": "event_C9G5Xa09",
+  "response": {
+    "object": "realtime.response",
+    "id": "resp_C9G5XyP8cLeWq5SnJvDhB",
+    "status": "completed",
+    "status_details": null,
+    "output": [
+      {
+        "id": "item_C9G5XtR2mKfYa7UoHxCgN",
+        "object": "realtime.item",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_audio",
+            "transcript": "Hello from the mock."
+          }
+        ]
+      }
+    ],
+    "conversation_id": "conv_C9G5Q1sNw6LbEz0VgTmAr",
+    "output_modalities": [
+      "audio"
+    ],
+    "max_output_tokens": "inf",
+    "audio": {
+      "output": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "voice": "marin"
+      }
+    },
+    "usage": {
+      "total_tokens": 253,
+      "input_tokens": 200,
+      "output_tokens": 53,
+      "input_token_details": {
+        "text_tokens": 120,
+        "audio_tokens": 70,
+        "image_tokens": 10,
+        "cached_tokens": 64,
+        "cached_tokens_details": {
+          "text_tokens": 40,
+          "audio_tokens": 20,
+          "image_tokens": 4
+        }
+      },
+      "output_token_details": {
+        "text_tokens": 13,
+        "audio_tokens": 40
+      }
+    },
+    "metadata": null
+  }
+}

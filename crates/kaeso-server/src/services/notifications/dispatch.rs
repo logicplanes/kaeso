@@ -217,6 +217,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::RoleUpdate
         | A::StoredResponsesOrgUpdate
         | A::StoredResponsesProjectUpdate
+        | A::UsageCostProjectUpdate
         | A::ServiceAccountArchive
         | A::ServiceAccountCreate
         | A::ServiceAccountUpdate

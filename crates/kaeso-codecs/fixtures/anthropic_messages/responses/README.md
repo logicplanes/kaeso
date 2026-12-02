@@ -5,6 +5,7 @@ Exact non-streaming HTTP 200 bodies. `count_tokens/` holds `POST /v1/messages/co
 | file | what it covers | provenance |
 |---|---|---|
 | `text-simple.json` | Plain text, `end_turn`, full usage incl. `cache_creation` breakdown, `service_tier`, `inference_geo`, `stop_details: null`. | schema: Message, Usage (field set as in the SDK's recorded stream fixtures) |
+| `usage-cost.json` | `text-simple.json` as Kaeso answers it with the request's cost: `cost`, `cost_partial`, `cost_currency` and `cost_in_currency` in `usage` | written for Kaeso: the base fixture with the cost members Kaeso adds; `cost` as in OpenRouter's usage accounting, https://openrouter.ai/docs/cookbook/administration/usage-accounting |
 | `system-string-multi-turn.json` | Short multi-turn answer (prompt below the cache minimum, so no cache tokens). | schema: Message |
 | `system-blocks-cache-ttl.json` | Cache writes split across TTLs: `cache_creation_input_tokens` = `ephemeral_5m` + `ephemeral_1h`. | schema: Usage, CacheCreation (rule from https://platform.claude.com/docs/en/build-with-claude/prompt-caching#1-hour-cache-duration) |
 | `image-base64.json` | Answer about an image. | schema: Message |

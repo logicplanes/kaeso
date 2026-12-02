@@ -26118,6 +26118,167 @@
         "x-kaeso-access": "right:usage.view"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/usage-cost": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Whether the project's replies say what each request cost.",
+        "description": "**Right:** `project.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectUsageCost",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectUsageCost"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:project.view"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Turns the cost in the usage object of the project's replies on or off.",
+        "description": "**Right:** `project.update` on the project in the path.",
+        "operationId": "patchOrgsOrgProjectsProjectUsageCost",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectUsageCostUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectUsageCost"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:project.update"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/usage/span": {
       "get": {
         "tags": [
@@ -43025,6 +43186,7 @@
           "models:generateContent",
           "models:streamGenerateContent",
           "music",
+          "realtime",
           "rerank",
           "responses",
           "responses/input_tokens",
@@ -48064,6 +48226,33 @@
             "description": "How many times a request that names a model, and an alias step that sets\nno `retries`, tries the model again after a short-lived failure: 0 to 3.",
             "maximum": 3,
             "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectUsageCost": {
+        "type": "object",
+        "description": "Whether a project's replies say what each request cost.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether a reply's usage object carries `cost`, for the playground and for keys\nwhose owner has `costs.view`."
+          }
+        }
+      },
+      "ProjectUsageCostUpdate": {
+        "type": "object",
+        "description": "A change to whether a project's replies say what each request cost.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Put `cost` into the usage object of replies and of a stream's last usage event.\nOff leaves it out, for apps that refuse members their provider's API does not\ndefine; the `kaeso-cost` header and the request log stay."
           }
         },
         "additionalProperties": false

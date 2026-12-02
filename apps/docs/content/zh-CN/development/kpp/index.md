@@ -91,6 +91,7 @@ sequenceDiagram
 | `minimax_speech` | MiniMax 文本转语音（`/v1/t2a_v2`）（[MiniMax Speech](minimax-speech.md)） |
 | `elevenlabs` | ElevenLabs 的生成、转写、视频和列表端点（[ElevenLabs](elevenlabs.md)） |
 | `openai_videos` | OpenAI 的 Videos API（`/v1/videos`）以及 Together AI 的形式（[OpenAI Videos](openai-videos.md)） |
+| `openai_realtime` | OpenAI Realtime API 通过 WebSocket 传递的事件，只读取不翻译（[OpenAI Realtime](openai-realtime.md)） |
 | `xai_videos` | SpaceX 的视频 API（[SpaceX Videos](xai-videos.md)） |
 | `minimax_videos` | MiniMax 的 Hailuo 和 H3 视频 API（[MiniMax Videos](minimax-videos.md)） |
 | `zai_videos` | Z.ai 的 CogVideoX API（[Z.ai Videos](zai-videos.md)） |
@@ -313,6 +314,7 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [OpenAI Transcriptions](openai-transcriptions.md)：查找 OpenAI 转写和翻译 API 的每个字段在 KPP 中的位置。
 - [ElevenLabs](elevenlabs.md)：了解 ElevenLabs 的语音、音效、音乐、转写和视频端点如何映射到 KPP。
 - [OpenAI Videos](openai-videos.md)：查找 OpenAI Videos API 的每个字段在 KPP 中的位置。
+- [OpenAI Realtime](openai-realtime.md)：了解 Kaeso 如何读取 OpenAI Realtime API 的事件。
 - [SpaceX Videos](xai-videos.md)：了解视频任务如何映射到 SpaceX 的 Grok Imagine 视频 API。
 - [MiniMax Videos](minimax-videos.md)：了解视频任务如何映射到 MiniMax 的 Hailuo 和 H3 视频 API。
 - [Z.ai Videos](zai-videos.md)：了解视频任务如何映射到 Z.ai 的 CogVideoX API。

@@ -16,6 +16,7 @@
 | `sampling-and-ids.json` | echo of sampling params and ids; `output_text.logprobs` with `bytes` and `top_logprobs`; `service_tier: priority` | schema: Response, OutputTextContent, LogProb, TopLogProb (openapi.yaml@e95c0fe615f4) |
 | `structured-output-json-schema.json` | JSON text output; `text.format` echoed | schema: Response, TextResponseFormatJsonSchema (openapi.yaml@e95c0fe615f4) |
 | `text-input-string.json` | plain `input` string; minimal request; full Response object | doc: https://developers.openai.com/api/reference/resources/responses/methods/create (example "Text input" response, verbatim) |
+| `usage-cost.json` | `text-input-string.json` as Kaeso answers it with the request's cost: `cost`, `cost_partial`, `cost_currency` and `cost_in_currency` in `usage` | written for Kaeso: the base fixture with the cost members Kaeso adds; `cost` as in OpenRouter's usage accounting, https://openrouter.ai/docs/cookbook/administration/usage-accounting |
 | `tool-result-error.json` | assistant reply after a tool error | schema: Response (openapi.yaml@e95c0fe615f4) |
 | `tools-function.json` | function tool without `strict` (echoed as `strict: true`), `tool_choice: "auto"`; single `function_call` output | doc: https://developers.openai.com/api/reference/resources/responses/methods/create (example "Functions" response, verbatim) |
 | `tools-parallel.json` | two parallel `function_call` items after a reasoning item | schema: Response, FunctionToolCall (openapi.yaml@e95c0fe615f4) |

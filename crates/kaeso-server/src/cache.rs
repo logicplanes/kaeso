@@ -1068,8 +1068,10 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
+            // Renamed when it gained the cost in replies and the organization's currency: an older
+            // release writes entries without them while the cost setting may be off.
             response_cache: TieredCache::new(
-                "rcfg",
+                "rcfg2",
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),
@@ -1188,7 +1190,7 @@ impl Caches {
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
                 Some(("olim2", key)) => self.org_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
-                Some(("rcfg", key)) => self.response_cache.drop_local(key).await,
+                Some(("rcfg2", key)) => self.response_cache.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),

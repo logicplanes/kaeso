@@ -358,6 +358,7 @@ const messages = (): Rule[] => [
   rule("errors.storedResponsesOffInOrg", () =>
     t("errors.storedResponsesOffInOrg", "The organization doesn't allow stored responses; a project can't turn them on."),
   ),
+  rule("errors.usageCostArchived", () => t("errors.usageCostArchived", "The project is archived; its cost in replies cannot change.")),
   rule("errors.storedResponsesArchived", () => t("errors.storedResponsesArchived", "The project is archived; its stored responses setting cannot change.")),
   rule("errors.projectArchivedResponseCache", () => t("errors.projectArchivedResponseCache", "The project is archived; its response cache cannot change.")),
   rule("errors.responseCacheTtlRange", () => t("errors.responseCacheTtlRange", "Must be 60 to 604800 seconds (1 minute to 7 days).")),
@@ -1513,12 +1514,39 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.realtimeOpenRefused", () =>
     t("errors.modelApi.realtimeOpenRefused", "ElevenLabs refused to open the socket; check its query parameters."),
   ),
-  rule("errors.modelApi.realtimeUnreachable", () => t("errors.modelApi.realtimeUnreachable", "Kaeso cannot reach ElevenLabs right now; try again shortly.")),
-  rule("errors.modelApi.realtimeClosed", () => t("errors.modelApi.realtimeClosed", "ElevenLabs closed the session.")),
-  rule("errors.modelApi.realtimeBroke", () => t("errors.modelApi.realtimeBroke", "The connection to ElevenLabs broke; open a new session.")),
-  rule("errors.modelApi.realtimeEndedUnclosed", () => t("errors.modelApi.realtimeEndedUnclosed", "ElevenLabs ended the session without closing it.")),
+  rule("errors.modelApi.realtimeUnreachable", (v) =>
+    t("errors.modelApi.realtimeUnreachable", "Kaeso cannot reach {provider} right now; try again shortly.", v),
+  ),
+  rule("errors.modelApi.realtimeProviderLimited", (v) =>
+    t("errors.modelApi.realtimeProviderLimited", "{provider} is limiting this project's realtime sessions; try again shortly.", v),
+  ),
+  rule("errors.modelApi.realtimeClosed", (v) => t("errors.modelApi.realtimeClosed", "{provider} closed the session.", v)),
+  rule("errors.modelApi.realtimeBroke", (v) => t("errors.modelApi.realtimeBroke", "The connection to {provider} broke; open a new session.", v)),
+  rule("errors.modelApi.realtimeEndedUnclosed", (v) => t("errors.modelApi.realtimeEndedUnclosed", "{provider} ended the session without closing it.", v)),
   rule("errors.modelApi.realtimeIdle", () => t("errors.modelApi.realtimeIdle", "The session was idle too long; open a new one when you need it.")),
   rule("errors.modelApi.realtimeHourUp", () => t("errors.modelApi.realtimeHourUp", "The session reached Kaeso's limit of one hour; open a new one.")),
+  rule("errors.modelApi.realtimeMessageTooLarge", (v) =>
+    t("errors.modelApi.realtimeMessageTooLarge", "A message may be at most {size} MiB; send audio in smaller pieces.", v),
+  ),
+  rule("errors.modelApi.realtimeEventTooLarge", (v) =>
+    t("errors.modelApi.realtimeEventTooLarge", "An event may be at most {size} MiB; send audio in smaller pieces.", v),
+  ),
+  rule("errors.modelApi.realtimeAccount", (v) =>
+    t("errors.modelApi.realtimeAccount", "A {product} account can't open realtime sessions. Use an API key for {provider} in this project instead.", v),
+  ),
+  rule("errors.modelApi.realtimeNameModelParam", () => t("errors.modelApi.realtimeNameModelParam", "Name the model in the `model` query parameter.")),
+  rule("errors.modelApi.realtimeOpenAiOnly", (v) =>
+    t("errors.modelApi.realtimeOpenAiOnly", "`{model}` is not an OpenAI realtime model; `/v1/realtime` reaches those only.", v),
+  ),
+  rule("errors.modelApi.realtimeOpenAiRefused", (v) =>
+    t("errors.modelApi.realtimeOpenAiRefused", "OpenAI refused to open a session with `{model}`; check the model.", v),
+  ),
+  rule("errors.modelApi.realtimeKeepsModel", (v) =>
+    t("errors.modelApi.realtimeKeepsModel", "A session keeps the model it opened with; open a new one for `{model}`.", v),
+  ),
+  rule("errors.modelApi.realtimeTypeOnly", () => t("errors.modelApi.realtimeTypeOnly", "Kaeso serves sessions of type `realtime` only.")),
+  rule("errors.modelApi.realtimeNoBinary", () => t("errors.modelApi.realtimeNoBinary", "Send events as JSON text; the Realtime API takes no binary messages.")),
+  rule("errors.modelApi.realtimeUnreadable", () => t("errors.modelApi.realtimeUnreadable", "OpenAI sent an event Kaeso can't read; open a new session.")),
   rule("errors.modelApi.noProviderKey", (v) =>
     t("errors.modelApi.noProviderKey", "This project has no provider key for {provider}. Ask an organization admin to add one under Providers.", v),
   ),
