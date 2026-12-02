@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Sidebar: {
     description:
-      "The app's navigation: the wordmark or the switcher of the place the app is in, groups of links, an account menu at the foot, collapsible and resizable.",
+      "The app's navigation: the wordmark or the switcher of the place the app is in with search under it (`Sidebar.Search`), groups of links, an account menu at the foot and under it a quiet line with the wordmark and the running version that opens what's new (`Sidebar.Version`, left out of the icon rail), collapsible and resizable.",
     props: {
       "aria-label": "Defines a string value that labels the current element.",
       resizable: "Draggable right edge (232–280px), remembered.",

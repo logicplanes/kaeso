@@ -14,7 +14,7 @@ export const KAESO_KBD_DEFAULT_VARIANTS = { tone: "default" } as const;
 // and a test without either stay on Ctrl, so their output doesn't depend on the machine.
 const isMac = () => {
   if (typeof navigator === "undefined") return false;
-  const hinted = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform;
+  const hinted = (navigator as Navigator & { userAgentData?: { platform?: string | undefined } | undefined }).userAgentData?.platform;
   return /^(?:mac|iphone|ipad|ipod|ios)/i.test(hinted || navigator.platform || "");
 };
 const subscribePlatform = () => () => undefined;

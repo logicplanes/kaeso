@@ -1,20 +1,85 @@
+import { useEffect, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, seriesColors } from "@logicplanes/kaeso-ui";
+import { Avatar, SWATCHES, nearestSwatches } from "@logicplanes/kaeso-ui";
 import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 
-type Listed = Pick<ProjectView, "id" | "created_at">;
+type Rgb = readonly [number, number, number];
+type Listed = Pick<ProjectView, "id" | "created_at"> & { avatar_url?: string | null | undefined };
 
-export function projectColors(projects: readonly Listed[] | undefined): Map<string, string> {
-  const ids = [...(projects ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).map((p) => p.id);
-  // A lone series gets the palette's first colour; the second id keeps a lone project on the colour it has among others.
-  const colors = ids.length ? seriesColors(ids.length === 1 ? [...ids, ""] : ids) : new Map<string, string>();
-  colors.delete("");
-  return colors;
+/**
+ * One colour per project, the same in its tile, the sidebar and every chart: the swatch of its place among all of the
+ * organization's projects, archived ones too, by creation, so a new or archived project never moves another's. A
+ * project with a picture takes the free swatch nearest the picture's colour instead, so its bars look like its picture.
+ */
+export function projectColors(projects: readonly Listed[] | undefined, toneOf: (url: string) => Rgb | undefined = () => undefined): Map<string, string> {
+  const sorted = [...(projects ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  const out = new Map<string, string>();
+  const pictured: { id: string; near: number[] }[] = [];
+  for (const [i, p] of sorted.entries()) {
+    const tone = p.avatar_url ? toneOf(p.avatar_url) : undefined;
+    const near = tone ? nearestSwatches(tone) : [];
+    if (near.length) pictured.push({ id: p.id, near });
+    else out.set(p.id, SWATCHES[i % SWATCHES.length]!);
+  }
+  const taken = new Set(out.values());
+  for (const { id, near } of pictured) {
+    const color = SWATCHES[near.find((i) => !taken.has(SWATCHES[i]!)) ?? near[0]!]!;
+    taken.add(color);
+    out.set(id, color);
+  }
+  return out;
 }
 
+const tones = new Map<string, Rgb | null>();
+const listeners = new Set<() => void>();
+let measured = 0;
+
+// The picture's colour: its pixels averaged, the more colourful ones counting more, as a 16px drawing of it holds them.
+function measure(url: string) {
+  if (tones.has(url) || typeof Image === "undefined") return;
+  tones.set(url, null);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 16;
+    const g = canvas.getContext("2d", { willReadFrequently: true });
+    if (!g) return;
+    g.drawImage(img, 0, 0, 16, 16);
+    const px = g.getImageData(0, 0, 16, 16).data;
+    let [r, gr, b, weight] = [0, 0, 0, 0];
+    for (let i = 0; i < px.length; i += 4) {
+      const [R, G, B, A] = [px[i]!, px[i + 1]!, px[i + 2]!, px[i + 3]!];
+      if (A < 128) continue;
+      const w = Math.max(R, G, B) - Math.min(R, G, B) + 8;
+      [r, gr, b, weight] = [r + R * w, gr + G * w, b + B * w, weight + w];
+    }
+    if (!weight) return;
+    tones.set(url, [r / weight, gr / weight, b / weight]);
+    measured += 1;
+    for (const l of listeners) l();
+  };
+  img.src = url;
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
 export function useProjectColors(org: string): Map<string, string> {
-  return projectColors(useQuery({ ...orgProjectsQuery(org), enabled: !!org }).data);
+  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !!org }).data;
+  const urls = (projects ?? []).flatMap((p) => (p.avatar_url ? [p.avatar_url] : []));
+  const key = urls.join(" ");
+  useEffect(() => {
+    for (const url of key.split(" ")) if (url) measure(url);
+  }, [key]);
+  useSyncExternalStore(
+    subscribe,
+    () => measured,
+    () => 0,
+  );
+  return projectColors(projects, (url) => tones.get(url) ?? undefined);
 }
 
 export function ProjectPicture({ org, project }: { org: string; project: Pick<ProjectView, "id" | "name" | "avatar_url"> | undefined }) {

@@ -331,6 +331,40 @@ describe("the organization overview", () => {
     expect(bar).not.toHaveAccessibleName(/proj_free/);
   });
 
+  it("colours each project's share of the month's cost as its tile in the sidebar, an archived project's too", async () => {
+    signedIn({
+      projects: [
+        project({ created_at: "2026-03-01T00:00:00Z" }),
+        project({ id: OTHER_PROJECT, name: "Support triage", created_at: "2026-05-01T00:00:00Z" }),
+        project({ id: "proj_old", name: "Old experiment", created_at: "2026-04-01T00:00:00Z", archived_at: "2026-09-01T00:00:00Z" }),
+      ],
+    });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "project"
+          ? [usageRow(OTHER_PROJECT, { cost: "4" }), usageRow("proj_old", { cost: "2" }), usageRow(PROJECT, { cost: "1" })]
+          : [],
+    }));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const bar = await screen.findByRole("img", { name: /^Cost by project:/ });
+    const legend = bar.parentElement!.querySelector("ul")!;
+    const sliceColour = (name: string) => (within(legend).getByText(name).closest("li")!.querySelector("[aria-hidden]") as HTMLElement).style.background;
+    const sidebar = screen.getByRole("navigation", { name: "Console" });
+    const tileColour = async (name: string) =>
+      ((await within(sidebar).findByRole("link", { name })).querySelector("[aria-hidden]") as HTMLElement).style.backgroundColor;
+    await waitFor(() => expect(sliceColour("Checkout assistant")).toBe("var(--k-swatch-1)"));
+    expect(await tileColour("Checkout assistant")).toBe(sliceColour("Checkout assistant"));
+    expect(await tileColour("Support triage")).toBe(sliceColour("Support triage"));
+    expect(sliceColour("Support triage")).toBe("var(--k-swatch-3)");
+    expect(sliceColour("Old experiment")).toBe("var(--k-swatch-2)");
+    expect(within(sidebar).queryByRole("link", { name: "Old experiment" })).not.toBeInTheDocument();
+    const segments = [...bar.querySelectorAll<HTMLElement>("span")].map((s) => s.style.background);
+    expect(segments).toEqual(["var(--k-swatch-3)", "var(--k-swatch-2)", "var(--k-swatch-1)"]);
+  });
+
   it("lists provider keys by last use with the ones that need attention", async () => {
     signedIn();
     usage();

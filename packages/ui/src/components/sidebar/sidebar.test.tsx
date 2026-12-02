@@ -370,7 +370,7 @@ describe("Sidebar part refs", () => {
     expect(rail.current).toBe(screen.getByRole("button", { name: "Icons only", pressed: false }));
   });
 
-  it("marks its switcher as one with a chevron, puts search in a full-width row with its shortcut, and shows the wordmark", () => {
+  it("marks its switcher as one with a chevron and puts search in a full-width row with its shortcut", () => {
     const onClick = vi.fn();
     render(
       <Sidebar.Provider shortcut={false}>
@@ -378,7 +378,6 @@ describe("Sidebar part refs", () => {
           <Menu.Item>Organization settings</Menu.Item>
         </Sidebar.Switcher>
         <Sidebar.Search label="Search" shortcut={["mod", "k"]} onClick={onClick} />
-        <Sidebar.Mark />
       </Sidebar.Provider>,
     );
     expect(screen.getByRole("button", { name: "Northwind Labs" }).querySelector("svg")).toBeInTheDocument();
@@ -387,6 +386,28 @@ describe("Sidebar part refs", () => {
     expect(search).toHaveTextContent(/Search.*K$/);
     fireEvent.click(search);
     expect(onClick).toHaveBeenCalledOnce();
-    expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
+  });
+
+  it("names the running version under the account as the wordmark and its number, which opens what's new, and leaves it out of the rail", () => {
+    const onClick = vi.fn();
+    const { rerender } = render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Footer>
+          <span>Ada Okafor</span>
+        </Sidebar.Footer>
+        <Sidebar.Version version="3.1.0" label="What's new in Kaeso" onClick={onClick} />
+      </Sidebar.Provider>,
+    );
+    const version = screen.getByRole("button", { name: "Kaeso 3.1.0" });
+    expect(version).toHaveClass("text-caption", "text-fg-tertiary", "tap-target");
+    expect(version.querySelector("svg")).toHaveAttribute("fill", "currentColor");
+    fireEvent.click(version);
+    expect(onClick).toHaveBeenCalledOnce();
+    rerender(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar.Version version="3.1.0" label="What's new in Kaeso" onClick={onClick} />
+      </Sidebar.Provider>,
+    );
+    expect(screen.queryByRole("button", { name: "Kaeso 3.1.0" })).not.toBeInTheDocument();
   });
 });

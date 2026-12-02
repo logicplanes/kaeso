@@ -105,6 +105,7 @@ function Nav({ current, onSelect, rail = false }: { current: string; onSelect: (
   return (
     <Sidebar aria-label="Console">
       <Sidebar.Brand>{rail ? <Sidebar.RailToggle /> : <Sidebar.CollapseToggle />}</Sidebar.Brand>
+      <Sidebar.Search label="Search" shortcut={["mod", "k"]} />
       <Sidebar.Content>
         <Sidebar.Group>
           <Items pages={general} current={current} onSelect={onSelect} />
@@ -121,8 +122,8 @@ function Nav({ current, onSelect, rail = false }: { current: string; onSelect: (
       </Sidebar.Content>
       <Sidebar.Footer>
         <OrgSwitcher />
-        <Sidebar.Action icon={icons.search} label="Search" shortcut={["mod", "k"]} />
       </Sidebar.Footer>
+      <Sidebar.Version version="3.1.0" label="What's new in Kaeso" />
     </Sidebar>
   );
 }

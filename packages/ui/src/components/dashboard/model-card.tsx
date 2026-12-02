@@ -93,11 +93,11 @@ export const Announcement = forwardRef<
   );
   if (quiet) {
     return (
-      <section ref={ref} className={cn("flex min-h-52 min-w-0 items-center gap-12 bg-raised py-8 pr-10 pl-20", className)}>
-        <p className="flex min-w-0 flex-1 items-baseline gap-8">
-          <span className="min-w-0 truncate text-body font-semibold text-fg">{title}</span>
-          {eyebrow && <span className="hidden min-w-0 truncate text-small text-fg-secondary sm:block">{eyebrow}</span>}
-        </p>
+      <section ref={ref} className={cn("@container flex min-h-52 min-w-0 items-center gap-12 bg-raised py-8 pr-10 pl-20", className)}>
+        <div className="flex min-w-0 flex-1 items-baseline gap-8">
+          <h2 className="min-w-0 truncate text-body font-semibold text-fg">{title}</h2>
+          {eyebrow && <p className="hidden min-w-0 truncate text-small text-fg-secondary @cell-lg:block">{eyebrow}</p>}
+        </div>
         <div className="flex shrink-0 items-center gap-4">
           {actions}
           {dismiss}

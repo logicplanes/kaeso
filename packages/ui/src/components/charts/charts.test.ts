@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupSmall, shareLabel, wholeShares } from "./donut.js";
-import { assignSeries, readableTicks, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
+import { SWATCHES, VIZ, assignSeries, nearestSwatches, readableTicks, seriesColors, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
 import { scaleLinear } from "d3-scale";
 
 describe("series colors", () => {
@@ -15,6 +15,23 @@ describe("series colors", () => {
     const slots = [...assignSeries(["gpt-5", "gpt-5-mini", "claude-sonnet-4-5", "claude-haiku-4-5"]).values()];
     for (const s of slots) if (near[s] !== undefined) expect(slots).not.toContain(near[s]);
     expect(new Set(slots).size).toBe(slots.length);
+  });
+  it("never gives a series a colour another series already carries", () => {
+    for (const taken of VIZ) {
+      const colors = seriesColors(["a", "b", "c", "solo"].slice(0, 3), false, [taken]);
+      expect([...colors.values()]).not.toContain(taken);
+      expect(seriesColors(["solo"], false, [taken]).get("solo")).not.toBe(taken);
+    }
+    expect(seriesColors(["solo"]).get("solo")).toBe(VIZ[0]);
+  });
+  it("names the swatches in the order they are given out, and finds the ones nearest a picture's colour", () => {
+    expect(SWATCHES.slice(0, 2)).toEqual(["var(--k-swatch-1)", "var(--k-swatch-2)"]);
+    expect(SWATCHES).toHaveLength(10);
+    expect(nearestSwatches([37, 99, 235])[0]).toBe(0);
+    expect(nearestSwatches([234, 88, 12])[0]).toBe(1);
+    expect(nearestSwatches([20, 184, 166])[0]).toBe(2);
+    expect(nearestSwatches([110, 110, 112])).toEqual([]);
+    expect([...nearestSwatches([217, 70, 239])].sort((a, b) => a - b)).toEqual(SWATCHES.map((_, i) => i));
   });
   it("draws cache read as the soft variant of input's blue", () => {
     expect(tokenKindColor("input")).toBe("var(--k-viz-1)");

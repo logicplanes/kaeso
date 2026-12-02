@@ -2,7 +2,7 @@ import type * as React from "react";
 import { forwardRef, memo, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { tabularText } from "../../utils/figures.js";
-import { motion, tokenKindSeries, tokenKindTint } from "@logicplanes/kaeso-tokens";
+import { motion, swatches, tokenKindSeries, tokenKindTint } from "@logicplanes/kaeso-tokens";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Button } from "../button/button.js";
 import { Empty } from "../empty/empty.js";
@@ -51,10 +51,14 @@ export function seriesIndex(id: string): number {
   return hash(id) % VIZ.length;
 }
 
-export function assignSeries(ids: string[]): Map<string, number> {
+export function assignSeries(ids: string[], taken: Iterable<string> = []): Map<string, number> {
   const out = new Map<string, number>();
-  if (new Set(ids).size === 1) return new Map([[ids[0]!, 0]]);
   const used = new Set<number>();
+  for (const color of taken) {
+    const i = (VIZ as readonly string[]).indexOf(color);
+    if (i >= 0) used.add(i);
+  }
+  if (new Set(ids).size === 1 && !used.size) return new Map([[ids[0]!, 0]]);
   const clash = (k: number) => used.has(k) || (NEAR[k] !== undefined && used.has(NEAR[k]!));
   for (const id of ids) {
     if (out.has(id)) continue;
@@ -69,8 +73,41 @@ export function assignSeries(ids: string[]): Map<string, number> {
   return out;
 }
 
-export function seriesColors(ids: string[], thin = false): Map<string, string> {
-  return new Map([...assignSeries(ids)].map(([id, i]) => [id, (thin ? VIZ_THIN : VIZ)[i]!]));
+/**
+ * A colour for each series id, the same for an id whatever else a chart holds where it can be. Colours in `taken`, the
+ * ones some series already carry, are given to no other.
+ */
+export function seriesColors(ids: string[], thin = false, taken: Iterable<string> = []): Map<string, string> {
+  return new Map([...assignSeries(ids, taken)].map(([id, i]) => [id, (thin ? VIZ_THIN : VIZ)[i]!]));
+}
+
+/** The swatches of things people name, such as projects, as CSS colours, in the order they are given out. */
+export const SWATCHES: readonly string[] = swatches.map((_, i) => `var(--k-swatch-${i + 1})`);
+
+const swatchLab = swatches.map((s) => oklab([1, 3, 5].map((i) => parseInt(s.light.slice(i, i + 2), 16)) as [number, number, number]));
+
+function oklab([r, g, b]: [number, number, number]): [number, number, number] {
+  const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [R, G, B] = [lin(r), lin(g), lin(b)];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+/**
+ * The swatches closest to a colour given as sRGB 0–255, such as a picture's, nearest first, as indexes into `SWATCHES`;
+ * an empty list for a colour too grey to resemble any. Hue counts more than lightness.
+ */
+export function nearestSwatches(rgb: readonly [number, number, number]): number[] {
+  const [L, a, b] = oklab([rgb[0], rgb[1], rgb[2]]);
+  if (Math.hypot(a, b) < 0.03) return [];
+  const away = swatchLab.map(([l2, a2, b2]) => 0.4 * Math.abs(L - l2) + Math.hypot(a - a2, b - b2));
+  return swatchLab.map((_, i) => i).sort((x, y) => away[x]! - away[y]!);
 }
 
 export const seriesColor = (id: string, thin = false) => (thin ? VIZ_THIN : VIZ)[seriesIndex(id)]!;

@@ -1027,6 +1027,7 @@ const Version = forwardRef<HTMLButtonElement, SidebarVersionProps>(function Side
         <button
           ref={ref}
           type="button"
+          aria-label={version ? `Kaeso ${version}` : "Kaeso"}
           onClick={() => {
             onClick?.();
             if (sheet && !sheet.peek) sheet.close();
@@ -1036,7 +1037,7 @@ const Version = forwardRef<HTMLButtonElement, SidebarVersionProps>(function Side
             className,
           )}
         >
-          <NavWordmark title="Kaeso" className="h-8 w-40" />
+          <NavWordmark decorative className="h-8 w-40" />
           <span className="truncate tabular">{version}</span>
         </button>
       </Tooltip>

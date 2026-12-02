@@ -1,9 +1,11 @@
 export {
   KAESO_CHARTS_DEFAULT_VARIANTS,
   KAESO_CHARTS_VARIANTS,
+  SWATCHES,
   TOKEN_KIND_ORDER,
   VIZ,
   axisLabelIndexes,
+  nearestSwatches,
   seriesColors,
   tokenKindColor,
   tokenKindLabel,

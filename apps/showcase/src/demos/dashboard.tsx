@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CellInset, Dashboard, DashboardCell, Delta, Legend, MetricTabs, RankList, Readout, TimeseriesChart } from "@logicplanes/kaeso-ui";
+import { Announcement, Button, CellInset, Dashboard, DashboardCell, Delta, Legend, MetricTabs, RankList, Readout, TimeseriesChart } from "@logicplanes/kaeso-ui";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
@@ -105,6 +105,37 @@ export function States() {
             <DashboardCell className="lg:col-span-4" title="Models by requests">
               <RankList aria-label="Models by requests" items={[]} empty="Nothing in this period" error="Couldn't load the models" onRetry={() => {}} />
             </DashboardCell>
+          </Dashboard>
+        </div>
+      </StateSection>
+      <StateSection title="News: a release in its own hue, two hues, and a pre-release as one slim row">
+        <div className="flex w-full flex-col gap-24">
+          {[258, 45].map((hue) => (
+            <Dashboard key={hue} aria-label="News">
+              <Announcement
+                className="col-span-full"
+                eyebrow="New release"
+                title="Kaeso 3.1.0"
+                description="Every project keeps one colour in the sidebar, the spend bar and every chart, and the overview leads with the release this install runs."
+                actions={<Button size="sm">Read what's new</Button>}
+                accent={hue}
+                onDismiss={() => {}}
+              />
+            </Dashboard>
+          ))}
+          <Dashboard aria-label="News">
+            <Announcement
+              className="col-span-full"
+              quiet
+              eyebrow="Pre-release, running now"
+              title="Kaeso 3.1.0-rc.2"
+              actions={
+                <Button size="sm" variant="secondary">
+                  Read what's new
+                </Button>
+              }
+              onDismiss={() => {}}
+            />
           </Dashboard>
         </div>
       </StateSection>

@@ -3,6 +3,7 @@ import { useLocation, useParams } from "@tanstack/react-router";
 import { Sidebar } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
+import { whatsNewQuery } from "~/api/queries/whats-new";
 import { useMemberships, useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
@@ -12,6 +13,7 @@ import { ProjectSwitcher } from "./project-switcher";
 import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
+import { showWhatsNew } from "./whats-new-request";
 
 export function AppSidebar() {
   const params = useParams({ strict: false });
@@ -21,6 +23,7 @@ export function AppSidebar() {
   const project = params.project;
   const opened = useQuery({ ...projectQuery(org ?? "", project ?? ""), enabled: !!org && !!project });
   const gone = isApiError(opened.error) && (opened.error.type === "not_found" || opened.error.type === "permission_denied");
+  const running = useQuery(whatsNewQuery).data?.current ?? "";
   return (
     <Sidebar aria-label={t("shell.sidebar", "Console")}>
       <Sidebar.Brand lead={org && project && !gone ? <ProjectSwitcher org={org} project={project} /> : org ? <OrgSwitcher org={org} /> : undefined}>
@@ -30,8 +33,8 @@ export function AppSidebar() {
       <Sidebar.Content>{org && project && !gone ? <ProjectArea org={org} project={project} /> : org && <OrgArea org={org} />}</Sidebar.Content>
       <Sidebar.Footer>
         <AccountSwitcher />
-        <Sidebar.Mark />
       </Sidebar.Footer>
+      <Sidebar.Version version={running} label={t("shell.whatsNew.title", "What's new in Kaeso")} onClick={showWhatsNew} />
     </Sidebar>
   );
 }

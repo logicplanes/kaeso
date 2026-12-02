@@ -91,18 +91,18 @@ export const docs = {
   },
   Announcement: {
     description:
-      "One piece of news across the top of a home page: a title set large and tight, what kind of news it is under it (never above it: no eyebrows), a line and an action, all lying on its artwork, such as a new release on a `ReleaseArt` strip. It can be closed.",
+      "One piece of news across the top of a home page: a title set large and tight, what kind of news it is under it (never above it: no eyebrows), a line and an action on a flat surface, and with `accent` Kaeso's squares in the news's own colour beside them, in the page's mode. It can be closed.",
     props: {
-      actions: "One or two buttons; the main one `primary`, which is filled in the artwork's mode.",
-      art: 'The artwork behind the words, filling the announcement: a `ReleaseArt` with `shape="strip"` and `flush`, which keeps its left clear for them.',
-      description: "A sentence or two, cut only after four lines; it keeps the room of two, so the announcement is as tall while it loads as after.",
+      accent:
+        "The news's hue in OKLCH degrees, such as a release's from `releaseArtHue`: draws Kaeso's squares and their light to the right of the words, tinted on a light card and lit on a dark one, once the announcement is 512px wide.",
+      actions: "One or two buttons; the main one `primary`.",
+      description:
+        "A sentence or two in lines of about 75 characters, cut only after four lines; it keeps the room of two, so the announcement is as tall while it loads as after.",
       eyebrow: 'What kind of news: "New release". It stands under the title as a small label, never above it.',
       onDismiss:
         "Shows a close button in the top right corner and is called when it is pressed; the app remembers which news was closed and leaves the announcement out.",
       quiet:
-        "News that shouldn't lead the page, such as a pre-release: one slim row with the title, its kind and the action, without a description or artwork.",
-      scheme:
-        "The mode the words and buttons take on the artwork, whatever the page's: `releaseArtScheme` of the art, `light` on a paper ground and `dark` on ink or a glow.",
+        "News that shouldn't lead the page, such as a pre-release: one slim row with the title, its kind and the action, without a description or the accent.",
       title: "The news itself.",
     },
   },

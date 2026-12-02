@@ -5,9 +5,11 @@ import { hydrateRoot } from "react-dom/client";
 import { Kbd } from "./kbd.js";
 
 const onPlatform = (platform: string) => Object.defineProperty(navigator, "platform", { configurable: true, value: platform });
+const withHints = (platform: string) => Object.defineProperty(navigator, "userAgentData", { configurable: true, value: { platform, mobile: false, brands: [] } });
 
 afterEach(() => {
   delete (navigator as unknown as Record<string, unknown>).platform;
+  delete (navigator as unknown as Record<string, unknown>).userAgentData;
   document.body.innerHTML = "";
 });
 
@@ -24,6 +26,34 @@ describe("Kbd", () => {
     expect(screen.getByText("⌘")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("Command")).toHaveClass("sr-only");
     act(() => root.unmount());
+  });
+
+  it("shows Command on macOS and iOS and Ctrl elsewhere, from client hints before the platform", () => {
+    const shown = () => {
+      const { container, unmount } = render(<Kbd keys={["mod", "k"]} />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    withHints("macOS");
+    expect(shown()).toBe("⌘CommandK");
+    withHints("Linux");
+    onPlatform("MacIntel");
+    expect(shown()).toBe("CtrlK");
+    delete (navigator as unknown as Record<string, unknown>).userAgentData;
+    expect(shown()).toBe("⌘CommandK");
+    onPlatform("iPad");
+    expect(shown()).toBe("⌘CommandK");
+    onPlatform("Win32");
+    expect(shown()).toBe("CtrlK");
+    onPlatform("");
+    expect(shown()).toBe("CtrlK");
+  });
+
+  it("renders Ctrl on the server whatever the machine, so the first paint is the same everywhere", () => {
+    withHints("macOS");
+    onPlatform("MacIntel");
+    expect(renderToString(<Kbd keys={["mod", "k"]} />)).toContain("Ctrl");
   });
 
   it("reads a key as its name, never twice, and gives letters no extra name", () => {

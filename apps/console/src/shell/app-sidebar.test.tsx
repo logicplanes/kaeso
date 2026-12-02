@@ -231,6 +231,23 @@ describe("the sidebar in an organization", () => {
     await user.click(search);
     expect(await screen.findByPlaceholderText("Search pages, projects and members")).toBeInTheDocument();
   });
+
+  it("opens the command palette from the search row on the welcome page, outside every organization", async () => {
+    signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
+    const { user } = await renderApp("/");
+    await user.click(await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", { name: "Search" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("names the running version under the account, and opens what's new from it", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    const account = await within(sidebar()).findByRole("button", { name: "Ada Okafor", description: "Account and sign out" });
+    const version = await within(sidebar()).findByRole("button", { name: "Kaeso 40.4.2" });
+    expect(account.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(version);
+    expect(await screen.findByRole("dialog", { name: /40\.4\.2/ })).toBeInTheDocument();
+  });
 });
 
 describe("the organization switcher", () => {
