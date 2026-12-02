@@ -174,7 +174,7 @@ A blocked request gets 400 in the app's own format, with the error kind for cont
 
 A guardrail that fails while it refuses requests on failure gets the app a 503, or 500 in the OpenAI formats: "The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly."
 
-Every checked reply carries `kaeso-guardrails`, a structured-field list with one item per guardrail: its name, `phase`, `action`, `category`, `failure` and `dur` in milliseconds.
+Every checked reply carries `kaeso-guardrails`, a structured-field list with one item per guardrail: its name, `phase`, `action`, `category`, `failure` and `dur` in milliseconds. A batch file's upload doesn't, since its lines can be many.
 
 ```http
 kaeso-guardrails: "PII check";phase=request;action=replace;category="pii";dur=18

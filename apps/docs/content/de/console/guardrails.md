@@ -174,7 +174,7 @@ Eine blockierte Anfrage erhält 400 im eigenen Format der App, mit der Fehlerart
 
 Scheitert eine Guardrail, die bei Fehlern ablehnt, erhält die App 503, in den OpenAI-Formaten 500: „The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly.“
 
-Jede geprüfte Antwort trägt `kaeso-guardrails`, eine Structured-Field-Liste mit einem Eintrag pro Guardrail: ihrem Namen, `phase`, `action`, `category`, `failure` und `dur` in Millisekunden.
+Jede geprüfte Antwort trägt `kaeso-guardrails`, eine Structured-Field-Liste mit einem Eintrag pro Guardrail: ihrem Namen, `phase`, `action`, `category`, `failure` und `dur` in Millisekunden. Das Hochladen einer Batch-Datei trägt sie nicht, da sie viele Zeilen haben kann.
 
 ```http
 kaeso-guardrails: "PII check";phase=request;action=replace;category="pii";dur=18

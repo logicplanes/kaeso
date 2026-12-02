@@ -174,7 +174,7 @@ Kaeso 像 [Standard Webhooks](https://www.standardwebhooks.com) 的投递一样�
 
 设为出错时拒绝的防护规则失败时，应用会收到 503（OpenAI 格式中为 500）："The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly."
 
-每个经过检查的回复都带有 `kaeso-guardrails`，这是一个结构化字段列表，每条防护规则一项：名称、`phase`、`action`、`category`、`failure` 以及以毫秒计的 `dur`。
+每个经过检查的回复都带有 `kaeso-guardrails`，这是一个结构化字段列表，每条防护规则一项：名称、`phase`、`action`、`category`、`failure` 以及以毫秒计的 `dur`。上传批处理文件的回复不带此头，因为文件可能有很多行。
 
 ```http
 kaeso-guardrails: "PII check";phase=request;action=replace;category="pii";dur=18
