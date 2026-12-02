@@ -47,10 +47,10 @@ ModelCard.displayName = "ModelCard";
 // margin keeps the squares clear of the close button.
 const SQUARES = [
   { x: 24, y: 20, s: 168 },
-  { x: 58, y: 54, s: 130 },
-  { x: 88, y: 84, s: 96 },
-  { x: 114, y: 110, s: 66 },
-  { x: 136, y: 132, s: 40 },
+  { x: 46, y: 42, s: 136 },
+  { x: 68, y: 64, s: 104 },
+  { x: 90, y: 86, s: 72 },
+  { x: 112, y: 108, s: 40 },
 ] as const;
 
 function AccentArt() {
