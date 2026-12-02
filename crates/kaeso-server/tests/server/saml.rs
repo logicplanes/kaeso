@@ -821,7 +821,7 @@ async fn connect_for(app: &App, owner: &Owner, idp: &MockSamlIdp, domain: &str) 
     assert_eq!(
         verified,
         kaeso_server::services::sso::OperatorVerify::Verified(owner.org_id.parse().unwrap()),
-        "`kaeso sso verify-domain` verifies a SAML org's domain"
+        "`kaeso-gateway sso verify-domain` verifies a SAML org's domain"
     );
 }
 
@@ -893,7 +893,7 @@ async fn an_account_links_to_saml_confirms_with_a_forced_sign_in_and_administers
             org: owner.org_id.parse().unwrap(),
             name: "Acme".into()
         },
-        "`kaeso instance admin-sso` takes a SAML org"
+        "`kaeso-gateway instance admin-sso` takes a SAML org"
     );
     let who = app.get("/auth/session", &sso).await;
     assert_eq!(who.body["can_administer_instance"], true);

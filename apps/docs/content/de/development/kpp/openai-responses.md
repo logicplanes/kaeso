@@ -53,10 +53,11 @@ Eingabe-Items einer Anfrage werden stattdessen an ihren Schlüsseln verglichen. 
 | `tools[]` `namespace` | `ToolDef::Unknown` | Nur im selben Dialekt; für Ziele ohne Namespaces werden seine Tools zu Funktions-Tools ([Tool-Namespaces](cross-format.md#tool-namespaces)). |
 | `tools[]` `web_search`, `web_search_2025_08_26`, `web_search_preview`, `web_search_preview_2025_03_11` | `ToolDef::Unknown` | Nur im selben Dialekt; für Anthropic Anthropics Websuche-Tool; für SpaceX das von xAI; weggelassen für Chat Completions und wo nur eine Suche im Cache verlangt wird ([gehostete Websuche](hosted-web-search.md)). |
 | `max_tool_calls` und `include` `"web_search_call.action.sources"` (Anfrage, aus Anthropic) | geschrieben für Anthropics `web_search_20250305` | `max_uses` wird zu `max_tool_calls`, und die Quellen werden angefordert, damit die Ergebnisse die App erreichen ([gehostete Websuche](hosted-web-search.md)). SpaceX bekommt stattdessen `max_turns`. |
-| `tools[]` andere Typen (`file_search`, `mcp`, `custom`, …) | `ToolDef::Unknown` | Nur im selben Dialekt. |
+| `tools[]` `custom` | `ToolDef::Unknown` | Nur im selben Dialekt; für Ziele ohne Freiform-Tools ein Funktions-Tool mit einem String-Argument, `input` ([Freiform-Tools](cross-format.md#freiform-tools)). |
+| `tools[]` andere Typen (`file_search`, `mcp`, …) | `ToolDef::Unknown` | Nur im selben Dialekt. |
 | `tool_choice` `"auto"` / `"none"` / `"required"` | `ToolChoice::Auto` / `None` / `Required` typisiert | |
 | `tool_choice` `{type: function, name}` | `ToolChoice::Tool(name)` typisiert | Mit weiteren Schlüsseln: `ToolChoice::Unknown`. |
-| `tool_choice` `allowed_tools`, gehostete Tools, `mcp`, `custom`, andere Strings | `ToolChoice::Unknown` | Nur im selben Dialekt. |
+| `tool_choice` `allowed_tools`, gehostete Tools, `mcp`, `custom`, andere Strings | `ToolChoice::Unknown` | Nur im selben Dialekt; `custom` wird zu `ToolChoice::Tool(name)`, wo sein Tool zur Funktion wird ([Freiform-Tools](cross-format.md#freiform-tools)). |
 | `parallel_tool_calls` | `parallel_tool_calls` typisiert | |
 | `text.format` `{type: text}` | `output = Text` | Fehlen ist die kanonische Form; ein ausdrückliches `{type: text}` ist Form. |
 | `text.format` `{type: json_object}` | `output = JsonObject` typisiert | |
@@ -166,8 +167,8 @@ Eine Antwort aus einem anderen Dialekt wird als vollständiges `Response`-Objekt
 - Eine Ablehnung (`Refusal`, Anthropics `stop_reason: refusal`) ist `incomplete` mit dem Grund `content_filter`, so wie Chat Completions sie mit `finish_reason: content_filter` meldet. Stoppgründe ohne Entsprechung (`StopSequence`, `PauseTurn`, `Other`) werden als `completed` gemeldet. Dabei geht Information verloren: Ein Anthropic-`pause_turn` fordert die App zum Fortsetzen auf, und eine Responses-App kann das nicht erkennen. Nachrichten-Items sind `incomplete`, wenn die Antwort es ist.
 - Reasoning eines anderen Dialekts wird zu einem Reasoning-Item mit der ID `rs_kaeso_…` ([Reasoning-Blobs](reasoning.md#reasoning-blobs)). Sein Reasoning-Text ist ein `summary_text`, gefolgt von seinen Zusammenfassungen, und `encrypted_content` ist ein Reasoning-Blob des ursprünglichen Blocks. Der Blob wird gesendet, egal ob die App ihn in `include` angefordert hat. Kaeso speichert nichts, und die Agent-Schleifen der SDKs schicken Ausgabe-Items so zurück, wie sie sie bekommen haben.
 - Antwortdaten, die dieser Dialekt nicht darstellen kann, werden weggelassen ([Antworten](cross-format.md#antworten)): fremde `Unknown`-Blöcke, fremde Zitate und Extras, Bilder, Dokumente und Tool-Ergebnisse.
-- Websuchen von Anthropic werden zu `web_search_call`-Items ([Antworten von Suchen](cross-format.md#weggelassene-tools)), und Aufrufe umbenannter Namespace-Tools bekommen ihren `namespace` zurück ([Tool-Namespaces](cross-format.md#tool-namespaces)).
-- Nachrichten-, Funktionsaufruf- und Websuche-Items bekommen die IDs `msg_kaeso_…`, `fc_kaeso_…` und `ws_kaeso_…`. Anfragen erkennen diese von Kaeso erfundenen IDs und senden sie nie an einen Anbieter.
+- Websuchen von Anthropic werden zu `web_search_call`-Items ([Antworten von Suchen](cross-format.md#weggelassene-tools)), und Aufrufe umbenannter Namespace-Tools bekommen ihren `namespace` zurück ([Tool-Namespaces](cross-format.md#tool-namespaces)). Aufrufe von Freiform-Tools, die als Funktionen gesendet wurden, werden zu `custom_tool_call`-Items ([Freiform-Tools](cross-format.md#freiform-tools)).
+- Nachrichten-, Funktionsaufruf-, Freiform-Tool-Aufruf- und Websuche-Items bekommen die IDs `msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…` und `ws_kaeso_…`. Anfragen erkennen diese von Kaeso erfundenen IDs und senden sie nie an einen Anbieter.
 
 ## Zählung der Eingabe-Token: `TokenCountsResource`
 
@@ -229,7 +230,7 @@ Das Kodieren von KPP-Events aus einem anderen Dialekt erzeugt die vollständige 
 - `reasoning_summary_*`-Part-Events um Zusammenfassungen herum, und `content_part.*` und `reasoning_text.*` um Reasoning-Text herum;
 - dann `response.completed`, oder `response.incomplete` bei `MaxTokens`, `ContentFilter` und `Refusal`, mit allen Ausgabe-Items und der Nutzung.
 
-`sequence_number` zählt ab 0. Item-IDs werden erzeugt (`msg_kaeso_…`, `fc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` aus der Antwort-ID und dem Ausgabeindex). `obfuscation` wird nie erzeugt. Ein Stream ohne `ResponseStart` bekommt einen, mit der ID `resp_kaeso_<created_at>` aus `EncodeCtx::created_at`.
+`sequence_number` zählt ab 0. Item-IDs werden erzeugt (`msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` aus der Antwort-ID und dem Ausgabeindex). `obfuscation` wird nie erzeugt. Ein Stream ohne `ResponseStart` bekommt einen, mit der ID `resp_kaeso_<created_at>` aus `EncodeCtx::created_at`.
 
 Blöcke, die bei `ResponseStop` noch offen sind, werden zuerst geschlossen. Nach `ResponseStop` oder `Error` lehnt der Encoder weitere Lebenszyklus-Events ab. Fremde Fehler werden zu einem `error`-Event, mit dem `code` aus der Fehlerart (siehe [Fehler](#fehler-errorresponse)).
 

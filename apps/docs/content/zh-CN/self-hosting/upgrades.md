@@ -52,6 +52,20 @@ version={{version}}
 
 更新器无法安装某个版本时，控制台会显示带有确切版本号的安装脚本命令。
 
+## 网关的命令是 `kaeso-gateway`
+
+网关镜像中的命令是 `kaeso-gateway`，位于 `/usr/local/bin/kaeso-gateway`。您在其容器中运行的命令都以它开头：
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+旧名称 `kaeso` 仍会运行同一个命令，至少保留到 0.8 系列版本结束。它会在标准错误输出中加一条提示；标准输出和退出码保持不变。移除它的版本会在发布说明中写明。
+
+- **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。
+- **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
+- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称。
+
 ## 升级到 0.7.0
 
 > [!IMPORTANT]
@@ -67,7 +81,7 @@ version={{version}}
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`） | 把更短的间隔提高到一分钟 | 至少 `1m` |
 | `KAESO_SMTP_USER`（`smtp.user`） | 未设置密码时，不经身份验证发送邮件 | 需要 `KAESO_SMTP_PASSWORD`；对于无需身份验证的服务器，请删除该用户名 |
 
-带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
+带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso-gateway config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
 
 - **从控制台或在更新时间窗口中更新：** 更新会在切换任何内容之前停止，放回 `compose.yaml`，0.6.0 继续运行。进度窗口会显示**未安装**以及写出该设置的拒绝信息。**实例** › **更新**将这次更新列为**未安装**，原因是您的 Compose 文件包含更新器无法应用的修改；`GET /platform/v1/instance/updates/jobs` 和 `docker compose logs updater` 也会显示该拒绝信息。请更正该设置，用 `docker compose up -d --wait` 使其生效，然后再次更新；自动更新会在下一个时间窗口重试。如果 `KAESO_CONFIG` 指向更新器无法从安装目录读取的文件，例如位于命名卷中的文件，更新也会这样停止：此时请改用安装脚本更新。
 - **使用安装脚本：** 它会在停止旧网关之前用新网关检查设置，输出错误，放回 `compose.yaml`，并让 0.6.0 继续运行。如果某次更新在 0.7.0 启动之前就中断了（例如镜像下载失败），再次运行安装脚本时，它会在启动 0.7.0 之前再次检查设置。

@@ -69,7 +69,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 - **环境变量。** 每项设置都有一个，例如 `KAESO_LOG_LEVEL`。空变量视为未设置。
 - **TOML 文件。** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` 从文件读取设置，使用下表中的 TOML 键；`KAESO_CONFIG` 为空时不读取文件。环境变量优先于文件，不是设置的键会报错。[`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) 设置了除机密以外的每项设置。
 - **从文件读取机密。** 每个机密都可以改从 `<VARIABLE>_FILE` 指定的文件读取，例如 `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`。末尾的换行符会被忽略，两者同时设置会报错。
-- **启动时检查。** 设置缺失或无效时，网关不会启动。错误消息会指明该设置，但从不打印机密。`kaeso config check` 在不启动网关的情况下执行同样的检查（[网关不断重启](troubleshooting.md#网关不断重启)）。不对应任何设置的 `KAESO_` 变量会被忽略，并在日志中留下警告。
+- **启动时检查。** 设置缺失或无效时，网关不会启动。错误消息会指明该设置，但从不打印机密。`kaeso-gateway config check` 在不启动网关的情况下执行同样的检查（[网关不断重启](troubleshooting.md#网关不断重启)）。不对应任何设置的 `KAESO_` 变量会被忽略，并在日志中留下警告。
 
 | 类型 | 取值 |
 | --- | --- |
@@ -120,8 +120,8 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 
 | 变量<br>TOML 键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | 文本，机密 | 必填 | 格式为 `id:base64,…` 的主密钥，当前使用的排在最前。用 `kaeso master-key generate` 生成（[备份和主密钥](backups.md)）。 |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | 文本 | 未设置 | 在还没有用户时，网关每次启动都会把一次性设置链接发到此地址，供无法在 shell 中运行 `kaeso setup-link` 的安装使用。每个发出的链接在完成设置或 `kaeso setup-link` 打印新链接之前都有效，多个网关同时启动时也是如此；需要 `mail.transport` 为 `smtp`（[首次启动](how-it-works.md#首次启动)）。 |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | 文本，机密 | 必填 | 格式为 `id:base64,…` 的主密钥，当前使用的排在最前。用 `kaeso-gateway master-key generate` 生成（[备份和主密钥](backups.md)）。 |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | 文本 | 未设置 | 在还没有用户时，网关每次启动都会把一次性设置链接发到此地址，供无法在 shell 中运行 `kaeso-gateway setup-link` 的安装使用。每个发出的链接在完成设置或 `kaeso-gateway setup-link` 打印新链接之前都有效，多个网关同时启动时也是如此；需要 `mail.transport` 为 `smtp`（[首次启动](how-it-works.md#首次启动)）。 |
 
 ### 电子邮件
 

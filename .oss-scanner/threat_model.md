@@ -107,7 +107,7 @@ host="$(rustc -vV | sed -n 's/^host: //p')"
 cargo +nightly fuzz run --target "$host" decode_openai_chat fuzz/corpus/decode_openai_chat crates/kaeso-codecs/fixtures/openai_chat -- -max_total_time=300 -rss_limit_mb=2048 -max_len=65536
 ```
 
-To run a whole gateway, start the mock provider and the gateway the way `e2e/sdk/conftest.py` does: `target/debug/kaeso-testkit mock-provider 127.0.0.1:<port>`, `target/debug/kaeso-testkit fresh-services --temporary` for databases, `target/debug/kaeso master-key generate` for `KAESO_MASTER_KEYS`, then `target/debug/kaeso serve` with `KAESO_PUBLIC_URL`, `KAESO_LISTEN`, `KAESO_MAIL_TRANSPORT=log`, `KAESO_KPMR_SYNC=false` and `KAESO_PROVIDERS_<ID>_BASE_URL` pointed at the mock provider. `target/debug/kaeso setup-link` prints the link that creates the first user. The Python suites in `e2e/sdk` and `e2e/mcp` do all of this: `e2e/.venv/bin/pytest -q e2e/sdk`.
+To run a whole gateway, start the mock provider and the gateway the way `e2e/sdk/conftest.py` does: `target/debug/kaeso-testkit mock-provider 127.0.0.1:<port>`, `target/debug/kaeso-testkit fresh-services --temporary` for databases, `target/debug/kaeso-gateway master-key generate` for `KAESO_MASTER_KEYS`, then `target/debug/kaeso-gateway serve` with `KAESO_PUBLIC_URL`, `KAESO_LISTEN`, `KAESO_MAIL_TRANSPORT=log`, `KAESO_KPMR_SYNC=false` and `KAESO_PROVIDERS_<ID>_BASE_URL` pointed at the mock provider. `target/debug/kaeso-gateway setup-link` prints the link that creates the first user. The Python suites in `e2e/sdk` and `e2e/mcp` do all of this: `e2e/.venv/bin/pytest -q e2e/sdk`.
 
 The console's unit tests run with `pnpm --filter kaeso-console test`, and the UI library's with `pnpm --filter @logicplanes/kaeso-ui test`.
 
@@ -152,7 +152,7 @@ Low:
 - Reading metadata you should not see that holds no secret and no content: names, ids, counts, timestamps.
 - Missing security headers or cookie attributes without a working exploit.
 - Timing differences on comparisons of values that are not secret.
-- A panic in `crates/kaeso` command-line handling that only the operator can trigger.
+- A panic in `crates/kaeso-gateway` command-line handling that only the operator can trigger.
 
 When a report needs a non-default setting, rate it as it would be with that setting on and say so. A finding that needs the attacker to be an organization owner and only affects their own organization is not a vulnerability unless it breaks a rule that holds even for owners (such as instance isolation, the updater's checks or the secrecy of provider keys toward the API).
 

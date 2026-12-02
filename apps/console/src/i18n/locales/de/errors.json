@@ -378,7 +378,7 @@
   "errors.samlSignInHttps": "Die Anmeldeadresse des Identitätsanbieters muss eine https-URL sein.",
   "errors.samlNameIdFormat": "`name_id_format` ist `email`, `persistent` oder `unspecified`.",
   "errors.samlAttributeLength": "`{field}` darf höchstens 200 Zeichen lang sein.",
-  "errors.setupLinkInvalid": "Der Einrichtungslink ist ungültig oder abgelaufen; mit `kaeso setup-link` einen neuen erzeugen.",
+  "errors.setupLinkInvalid": "Der Einrichtungslink ist ungültig oder abgelaufen; mit `kaeso-gateway setup-link` einen neuen erzeugen.",
   "errors.setupPasswordOff": "Die Anmeldung per Passwort ist in dieser Installation ausgeschaltet; `password` weglassen.",
   "errors.signInExpired": "Die Anmeldung ist abgelaufen; E-Mail und Passwort erneut eingeben.",
   "errors.signInFirst": "Bitte zuerst anmelden.",

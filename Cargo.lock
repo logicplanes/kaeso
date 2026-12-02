@@ -2778,22 +2778,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kaeso"
-version = "0.7.5-rc.8"
-dependencies = [
- "anyhow",
- "clap",
- "kaeso-crypto",
- "kaeso-server",
- "mimalloc",
- "rustix",
- "secrecy",
- "time",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "kaeso-bench"
 version = "0.7.5-rc.8"
 dependencies = [
@@ -2873,6 +2857,22 @@ dependencies = [
  "thiserror 2.0.21",
  "totp-rs",
  "zeroize",
+]
+
+[[package]]
+name = "kaeso-gateway"
+version = "0.7.5-rc.8"
+dependencies = [
+ "anyhow",
+ "clap",
+ "kaeso-crypto",
+ "kaeso-server",
+ "mimalloc",
+ "rustix",
+ "secrecy",
+ "time",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

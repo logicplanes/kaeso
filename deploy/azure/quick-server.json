@@ -348,7 +348,7 @@
       "metadata": {
         "description": "Prints the one-time setup link with the Azure CLI, without SSH; the install's folder is /opt/kaeso."
       },
-      "value": "[format('az vm run-command invoke --resource-group {0} --name {1} --command-id RunShellScript --scripts \"cd /opt/kaeso && docker compose exec -T gateway kaeso setup-link\" --query \"value[0].message\" --output tsv', resourceGroup().name, variables('name'))]"
+      "value": "[format('az vm run-command invoke --resource-group {0} --name {1} --command-id RunShellScript --scripts \"cd /opt/kaeso && (docker compose exec -T gateway kaeso-gateway setup-link || docker compose exec -T gateway kaeso setup-link)\" --query \"value[0].message\" --output tsv', resourceGroup().name, variables('name'))]"
     }
   }
 }

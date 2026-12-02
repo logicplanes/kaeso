@@ -59,7 +59,7 @@ console.log(await response.json());
 [`openapi.json`](https://github.com/logicplanes/kaeso/blob/dev/openapi.json) 描述每个操作：路径、字段、响应，以及它检查的那一项权限。网关根据自身代码生成该文档。获取您所运行版本的文档：
 
 ```bash
-docker compose exec gateway kaeso openapi > openapi.json
+docker compose exec gateway kaeso-gateway openapi > openapi.json
 ```
 
 ## 身份验证
@@ -199,7 +199,7 @@ docker compose exec gateway kaeso openapi > openapi.json
 
 实例管理员能看到每个组织的元数据，但从不能看到其内容。他们在 `instance/orgs` 下创建、重命名、计划删除、恢复和删除组织。`POST instance/orgs/{org}/owner` 可将任何有效用户设为所有者，管理员本人也可以；实例管理员正是借此进入组织进行管理。组织的审计日志会记录此操作。
 
-实例管理员用 `POST instance/users/{user}/reset-2fa` 重置用户的双重验证，运维人员也可以在服务器上用 `kaeso user reset-2fa` 重置（[有人丢失了双重验证](../self-hosting/troubleshooting.md#有人丢失了双重验证)）。没有计费路由：`billing.view` 和 `billing.manage` 权限用于 Kaeso Cloud，在 `orgs/{org}/rights` 中带有 `cloud_only` 标记。
+实例管理员用 `POST instance/users/{user}/reset-2fa` 重置用户的双重验证，运维人员也可以在服务器上用 `kaeso-gateway user reset-2fa` 重置（[有人丢失了双重验证](../self-hosting/troubleshooting.md#有人丢失了双重验证)）。没有计费路由：`billing.view` 和 `billing.manage` 权限用于 Kaeso Cloud，在 `orgs/{org}/rights` 中带有 `cloud_only` 标记。
 
 `GET orgs/{org}/providers` 需要 `org.view`，列出 Kaeso 调用的每个服务商，在每个组织中都相同。每个服务商带有：
 

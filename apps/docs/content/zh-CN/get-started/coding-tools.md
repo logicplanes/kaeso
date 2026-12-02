@@ -63,6 +63,50 @@ codex
 
 Codex 每一轮都会发送只有 OpenAI 认识的部分。Kaeso 会为其他模型转换它们：把 Codex 的工具分组和 MCP 工具变为普通工具，把它的网页搜索变为模型自己的网页搜索。线程可以切换模型：GPT 模型的工具历史会一并保留。
 
+Codex 只认识它自己目录中的 OpenAI 模型。对其他任何模型，它都会提示缺少该模型的元数据，并省略它的编辑工具 `apply_patch`，模型只能通过 shell 命令编辑文件。要让模型获得 `apply_patch`，请在你自己的目录文件中描述该模型，并在 `~/.codex/config.toml` 中指定该文件（参见 [Codex 配置参考](https://learn.chatgpt.com/docs/config-file/config-reference)）：
+
+```toml
+model_catalog_json = "/home/you/.codex/kaeso-models.json"
+```
+
+该文件会替换 Codex 的目录，所以请列出你使用的每个模型，每个都采用以下结构：
+
+```json
+{
+  "models": [
+    {
+      "slug": "claude-sonnet-5-5",
+      "display_name": "claude-sonnet-5-5",
+      "description": "Claude Sonnet 5.5 through Kaeso",
+      "default_reasoning_level": "medium",
+      "supported_reasoning_levels": [
+        { "effort": "low", "description": "low" },
+        { "effort": "medium", "description": "medium" },
+        { "effort": "high", "description": "high" }
+      ],
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 0,
+      "base_instructions": "",
+      "supports_reasoning_summaries": true,
+      "default_reasoning_summary": "auto",
+      "support_verbosity": false,
+      "apply_patch_tool_type": "freeform",
+      "truncation_policy": { "mode": "bytes", "limit": 10000 },
+      "context_window": 200000,
+      "max_context_window": 200000,
+      "effective_context_window_percent": 95,
+      "supports_parallel_tool_calls": true,
+      "experimental_supported_tools": [],
+      "input_modalities": ["text", "image"]
+    }
+  ]
+}
+```
+
+这样 Codex 会把 `apply_patch` 作为自由格式工具发送。Kaeso 把它作为函数工具交给模型，并把模型的调用作为自由格式调用交还给 Codex（参见[自由格式工具](../development/kpp/cross-format.md#自由格式工具)）。
+
 没有网页搜索的模型（例如 Mistral）收到的请求不含网页搜索。Claude 和 Grok 只做实时搜索，而 Codex 的默认值 `web_search = "cached"` 要求使用 OpenAI 的页面缓存，因此使用该默认值时它们也没有网页搜索。设置 `web_search = "live"` 即可让它们搜索。
 
 > [!NOTE]

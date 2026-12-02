@@ -378,7 +378,7 @@
   "errors.samlSignInHttps": "身份提供商的登录地址必须是 https URL。",
   "errors.samlNameIdFormat": "`name_id_format` 为 `email`、`persistent` 或 `unspecified`。",
   "errors.samlAttributeLength": "`{field}` 最多 200 个字符。",
-  "errors.setupLinkInvalid": "设置链接无效或已过期，请运行 `kaeso setup-link` 获取新链接。",
+  "errors.setupLinkInvalid": "设置链接无效或已过期，请运行 `kaeso-gateway setup-link` 获取新链接。",
   "errors.setupPasswordOff": "此实例已关闭密码登录，请不要发送 `password`。",
   "errors.signInExpired": "登录已过期，请重新输入邮箱和密码。",
   "errors.signInFirst": "请先登录。",

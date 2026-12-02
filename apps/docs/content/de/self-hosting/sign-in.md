@@ -86,7 +86,7 @@ Die Wahl verlangt die kürzliche Anmeldung eines Instanz-Admins mit Passwort ode
 Kann sich kein Instanz-Admin so anmelden, wählt ein Operator die Organisation stattdessen auf dem Server über ihre ID. Es gelten dieselben Regeln und derselbe Audit-Eintrag, und `none` wählt keine:
 
 ```bash
-docker compose exec gateway kaeso instance admin-sso org_…
+docker compose exec gateway kaeso-gateway instance admin-sso org_…
 ```
 
 ## Ohne Passwörter und Anmeldelinks betreiben
@@ -115,16 +115,16 @@ Eine Anmeldung über Single Sign-on verwaltet die Instanz erst, wenn ein Instanz
 
 ## Wieder hineinkommen
 
-Wenn kein Weg hinein funktioniert, geben Sie auf dem Server einen einmaligen Anmeldelink für ein bestehendes Konto aus. Das hilft, wenn der Identitätsanbieter ausgefallen oder falsch eingerichtet ist oder die Einrichtungssitzung endete, bevor Single Sign-on funktionierte. Um die Adresse eines Instanz-Admins zu finden, listen Sie die Instanz-Admins zuerst auf; `kaeso user list` ohne `--instance-admins` listet jedes Konto, und `--search` grenzt nach Adresse oder Name ein. Jede Zeile nennt Adresse, Name, Zustand, ob das Konto Instanz-Admin ist und Zwei-Faktor-Authentifizierung nutzt, und wann es erstellt wurde:
+Wenn kein Weg hinein funktioniert, geben Sie auf dem Server einen einmaligen Anmeldelink für ein bestehendes Konto aus. Das hilft, wenn der Identitätsanbieter ausgefallen oder falsch eingerichtet ist oder die Einrichtungssitzung endete, bevor Single Sign-on funktionierte. Um die Adresse eines Instanz-Admins zu finden, listen Sie die Instanz-Admins zuerst auf; `kaeso-gateway user list` ohne `--instance-admins` listet jedes Konto, und `--search` grenzt nach Adresse oder Name ein. Jede Zeile nennt Adresse, Name, Zustand, ob das Konto Instanz-Admin ist und Zwei-Faktor-Authentifizierung nutzt, und wann es erstellt wurde:
 
 ```bash
-docker compose exec gateway kaeso user list --instance-admins
-docker compose exec gateway kaeso user sign-in-link owner@example.com
+docker compose exec gateway kaeso-gateway user list --instance-admins
+docker compose exec gateway kaeso-gateway user sign-in-link owner@example.com
 ```
 
 Der Link funktioniert einmal, innerhalb von 15 Minuten, auch wenn Anmeldelinks per E-Mail abgeschaltet sind; Passwörter müssen Sie also nie wieder einschalten. Wer den Link hat, kann sich als diese Person anmelden. Kaeso gibt ihn nur in Ihrem Terminal aus und protokolliert oder sendet ihn nie. Das Audit-Log hält ihn als `user.sign_in_link` fest.
 
-Ein deaktiviertes Konto erhält erst einen Link, wenn Sie es wieder aktivieren. Bei eingeschalteter Zwei-Faktor-Authentifizierung fragt auch der Link nach einem Code. Hat die Person ihren Authenticator verloren, entfernen Sie ihn zuerst mit `kaeso user reset-2fa`.
+Ein deaktiviertes Konto erhält erst einen Link, wenn Sie es wieder aktivieren. Bei eingeschalteter Zwei-Faktor-Authentifizierung fragt auch der Link nach einem Code. Hat die Person ihren Authenticator verloren, entfernen Sie ihn zuerst mit `kaeso-gateway user reset-2fa`.
 
 Der Link meldet ein verwaltetes Konto auch an, während seine Organisation Single Sign-on verlangt. Diese Sitzung öffnet das Konto der Person, ihre anderen Organisationen und, bei einem Instanz-Admin, die Verwaltung der Instanz; die Organisation, die Single Sign-on verlangt, bleibt für sie gesperrt.
 

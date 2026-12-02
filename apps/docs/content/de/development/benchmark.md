@@ -25,7 +25,7 @@ flowchart TD
   gateway --> data[(PostgreSQL<br>ClickHouse<br>Valkey)]
 ```
 
-- **Das Gateway** läuft wie bei `kaeso serve`, mit demselben Router, derselben Verbindungsverwaltung, denselben Limits, Anfrageprotokollen und Metriken. Vor jedem Szenario bekommt es einen frischen Prozess, und 50 Anfragen und 8 Streams wärmen es auf.
+- **Das Gateway** läuft wie bei `kaeso-gateway serve`, mit demselben Router, derselben Verbindungsverwaltung, denselben Limits, Anfrageprotokollen und Metriken. Vor jedem Szenario bekommt es einen frischen Prozess, und 50 Anfragen und 8 Streams wärmen es auf.
 - **Der Anfrageweg** ist der, den die meisten Apps nehmen: Die Clients rufen `POST /v1/chat/completions` im Format OpenAI Chat Completions für `gpt-4o` auf. Kaeso übersetzt jede Anfrage für den Mock in das Format OpenAI Responses und jede Antwort zurück.
 - **Der Mock-Anbieter** schreibt den ersten Chunk einer Antwort sofort und die weiteren in einem festen Abstand, standardmäßig 100 ms. Bei vier Tokens pro Chunk sind das 40 Tokens pro Sekunde und Stream.
 - **Die Clients** öffnen eine Verbindung pro Stream, höchstens 100 auf einmal. Sie schließen Verbindungen mit einem Reset, damit ein Lauf mit Tausenden Streams die lokalen Ports nicht aufbraucht.

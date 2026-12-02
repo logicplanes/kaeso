@@ -69,7 +69,7 @@ Docker rotates each service's log at 10 MB and keeps five files.
 - **Environment variables.** Each setting has one, such as `KAESO_LOG_LEVEL`. An empty variable counts as unset.
 - **A TOML file.** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` reads settings from a file, with the TOML keys below; an empty `KAESO_CONFIG` reads none. An environment variable wins over the file, and a key that isn't a setting is an error. [`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) sets every setting but the secrets.
 - **Secrets from files.** Every secret can instead come from the file named in `<VARIABLE>_FILE`, such as `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`. A trailing newline is ignored, and setting both is an error.
-- **Checked at startup.** The gateway doesn't start when a setting is missing or invalid. Its message names the setting and never prints a secret. `kaeso config check` runs the same checks without starting it ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). A `KAESO_` variable that names no setting is ignored, with a warning in the log.
+- **Checked at startup.** The gateway doesn't start when a setting is missing or invalid. Its message names the setting and never prints a secret. `kaeso-gateway config check` runs the same checks without starting it ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). A `KAESO_` variable that names no setting is ignored, with a warning in the log.
 
 | Type | Values |
 | --- | --- |
@@ -120,8 +120,8 @@ Without this setting, Kaeso sends no CORS headers. The [model API](../api/model-
 
 | Variable<br>TOML key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | text, secret | required | Master keys as `id:base64,…`, the active key first. `kaeso master-key generate` makes one ([backups and master keys](backups.md)). |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | text | unset | While no user exists, every start of the gateway emails the one-time setup link to this address, for installs with no shell to run `kaeso setup-link` in. Every link emailed works until set-up is done or `kaeso setup-link` prints a new one, also when several gateways start together; needs `mail.transport` `smtp` ([the first start](how-it-works.md#the-first-start)). |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | text, secret | required | Master keys as `id:base64,…`, the active key first. `kaeso-gateway master-key generate` makes one ([backups and master keys](backups.md)). |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | text | unset | While no user exists, every start of the gateway emails the one-time setup link to this address, for installs with no shell to run `kaeso-gateway setup-link` in. Every link emailed works until set-up is done or `kaeso-gateway setup-link` prints a new one, also when several gateways start together; needs `mail.transport` `smtp` ([the first start](how-it-works.md#the-first-start)). |
 
 ### Email
 

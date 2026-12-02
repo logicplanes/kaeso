@@ -41,7 +41,7 @@ The console's development server passes `/platform`, `/v1`, `/mcp`, `/oauth`, `/
 | `accounts` | A mock of ChatGPT sign-in at `auth.openai.com` and of Grok sign-in and the xAI API at `auth.x.ai` and `api.x.ai` inside the stack, with a test certificate the gateway trusts | `http://127.0.0.1:18093` |
 | `master-key` | Writes the gateway's master key into a volume before the gateway starts | |
 
-`pnpm stack:up` prints the setup link while the install has no users. It reads the link from `kaeso setup-link` in the gateway's container.
+`pnpm stack:up` prints the setup link while the install has no users. It reads the link from `kaeso-gateway setup-link` in the gateway's container.
 
 ## Start only the databases
 
@@ -126,15 +126,15 @@ Run the gateway with Cargo when you want to restart it in seconds, attach a debu
    export KAESO_PROVIDERS_ANTHROPIC_BASE_URL=http://127.0.0.1:18090
    export KAESO_PUBLIC_URL=http://localhost:3000
    export KAESO_LISTEN=127.0.0.1:8080
-   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso -- master-key generate)"
+   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso-gateway -- master-key generate)"
    export KAESO_MAIL_TRANSPORT=log
    ```
 
 3. Print the setup link and start the gateway:
 
    ```bash
-   cargo run -q -p kaeso -- setup-link
-   cargo run -p kaeso -- serve
+   cargo run -q -p kaeso-gateway -- setup-link
+   cargo run -p kaeso-gateway -- serve
    ```
 
 4. Serve the console against it from a third terminal, then open the setup link:

@@ -90,17 +90,36 @@ pub(crate) fn as_function_calls(d: &mut Draft<'_>) -> Result<(), KppError> {
     if !any {
         return Ok(());
     }
-    for block in d
-        .edit()
-        .messages
-        .iter_mut()
-        .flat_map(|m| m.blocks.iter_mut())
-    {
-        if let Block::Unknown(item) = block
-            && is_convertible(item)
-            && let Some(b) = converted(item)?
-        {
-            *block = b;
+    let out = d.edit();
+    let mut joins = vec![false; out.messages.len()];
+    for (m, join) in out.messages.iter_mut().zip(joins.iter_mut()) {
+        for block in &mut m.blocks {
+            if let Block::Unknown(item) = block
+                && is_convertible(item)
+                && let Some(b) = converted(item)?
+            {
+                *block = b;
+                *join = true;
+            }
+        }
+        if *join {
+            m.extras.form.shift_remove(super::input::RAW_ITEM);
+        }
+    }
+    // The decoder gave each unknown item a message of its own; Chat Completions refuses tool
+    // messages that don't follow their calls directly, and Anthropic wants one user turn of results.
+    let messages = std::mem::take(&mut out.messages);
+    let mut last_joins = false;
+    for (m, join) in messages.into_iter().zip(joins) {
+        match out.messages.last_mut() {
+            Some(prev) if prev.role == m.role && (join || last_joins) => {
+                prev.blocks.extend(m.blocks);
+                last_joins = join;
+            }
+            _ => {
+                out.messages.push(m);
+                last_joins = join;
+            }
         }
     }
     Ok(())

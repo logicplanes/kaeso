@@ -41,7 +41,7 @@ flowchart TD
 | `accounts` | 栈内位于 `auth.openai.com` 的模拟 ChatGPT 登录，以及位于 `auth.x.ai` 和 `api.x.ai` 的模拟 Grok 登录和 xAI API，带有网关信任的测试证书 | `http://127.0.0.1:18093` |
 | `master-key` | 在网关启动前把网关的主密钥写入一个卷 | |
 
-只要实例中还没有用户，`pnpm stack:up` 就会输出设置链接。它从网关容器中的 `kaeso setup-link` 读取这个链接。
+只要实例中还没有用户，`pnpm stack:up` 就会输出设置链接。它从网关容器中的 `kaeso-gateway setup-link` 读取这个链接。
 
 ## 只启动数据库
 
@@ -126,15 +126,15 @@ pnpm dev --port 3001
    export KAESO_PROVIDERS_ANTHROPIC_BASE_URL=http://127.0.0.1:18090
    export KAESO_PUBLIC_URL=http://localhost:3000
    export KAESO_LISTEN=127.0.0.1:8080
-   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso -- master-key generate)"
+   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso-gateway -- master-key generate)"
    export KAESO_MAIL_TRANSPORT=log
    ```
 
 3. 输出设置链接并启动网关：
 
    ```bash
-   cargo run -q -p kaeso -- setup-link
-   cargo run -p kaeso -- serve
+   cargo run -q -p kaeso-gateway -- setup-link
+   cargo run -p kaeso-gateway -- serve
    ```
 
 4. 在第三个终端中让控制台连接这个网关，然后打开设置链接：

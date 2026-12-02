@@ -86,7 +86,7 @@ Kaeso 绝不会占用其他账户已在使用的地址，不管理该账户的�
 如果没有实例管理员能以这种方式登录，运维人员可以改在服务器上按 ID 选择该组织。规则和审计记录都相同，`none` 表示不选：
 
 ```bash
-docker compose exec gateway kaeso instance admin-sso org_…
+docker compose exec gateway kaeso-gateway instance admin-sso org_…
 ```
 
 ## 不用密码和登录链接运行
@@ -115,16 +115,16 @@ services:
 
 ## 重新登录
 
-当所有登录方式都失效时，在服务器上为已有账户打印一个一次性登录链接。身份提供商宕机或配置错误，或设置会话在单点登录生效前就已结束时，这个方法都能派上用场。如需找到实例管理员的地址，请先列出实例管理员；不带 `--instance-admins` 的 `kaeso user list` 会列出所有账户，`--search` 可按地址或名称筛选。每行给出地址、名称、状态、该账户是否为实例管理员、是否使用双因素认证，以及创建时间：
+当所有登录方式都失效时，在服务器上为已有账户打印一个一次性登录链接。身份提供商宕机或配置错误，或设置会话在单点登录生效前就已结束时，这个方法都能派上用场。如需找到实例管理员的地址，请先列出实例管理员；不带 `--instance-admins` 的 `kaeso-gateway user list` 会列出所有账户，`--search` 可按地址或名称筛选。每行给出地址、名称、状态、该账户是否为实例管理员、是否使用双因素认证，以及创建时间：
 
 ```bash
-docker compose exec gateway kaeso user list --instance-admins
-docker compose exec gateway kaeso user sign-in-link owner@example.com
+docker compose exec gateway kaeso-gateway user list --instance-admins
+docker compose exec gateway kaeso-gateway user sign-in-link owner@example.com
 ```
 
 该链接仅可使用一次，15 分钟内有效，即使邮件登录链接已关闭也能使用，因此永远不必重新开启密码登录。任何拿到链接的人都能以该用户身份登录。Kaeso 只在您的终端中打印它，从不记录或发送。审计日志会以 `user.sign_in_link` 记录此事。
 
-已停用的账户在重新启用前无法获得链接。开启双重验证时，该链接也会要求输入验证码。如果此人丢失了身份验证器，请先用 `kaeso user reset-2fa` 移除双重验证。
+已停用的账户在重新启用前无法获得链接。开启双重验证时，该链接也会要求输入验证码。如果此人丢失了身份验证器，请先用 `kaeso-gateway user reset-2fa` 移除双重验证。
 
 即使管理该账户的组织要求单点登录，该链接也能让受管理的账户登录。这个会话可以打开此人的账户、其所属的其他组织，如果此人是实例管理员，还可以打开实例管理；要求单点登录的那个组织仍对它关闭。
 
