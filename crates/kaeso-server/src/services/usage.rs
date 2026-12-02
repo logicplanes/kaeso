@@ -491,11 +491,6 @@ pub fn media_sums(outcome: &Outcome) -> MediaSums {
 
 pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
     let mut usage = outcome.usage.clone().unwrap_or_default();
-    // A reply that ended before the provider's usage came may have run every search it was
-    // allowed, and the provider bills those it ran.
-    if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
-        usage.web_searches = Some(outcome.searches_held);
-    }
     // A video job or an image generation is billed once, when it ends; the request that started
     // it costs nothing.
     if !served(outcome)
@@ -503,6 +498,11 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
         || billed_when_done(outcome)
     {
         return (usage, Decimal::ZERO);
+    }
+    // A reply that ended before the provider's usage came may have run every search it was
+    // allowed, and the provider bills those it ran.
+    if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
+        usage.web_searches = Some(outcome.searches_held);
     }
     let c = outcome
         .prices
@@ -1068,6 +1068,19 @@ mod tests {
         let (usage, cost) = costed(&o);
         assert_eq!(usage.web_searches, Some(5));
         assert_eq!(cost, rust_decimal::Decimal::new(5, 2));
+        o.response_cache = Some(crate::services::response_cache::Verdict::Hit);
+        assert_eq!(
+            costed(&o),
+            (Usage::new(0, 0), Decimal::ZERO),
+            "a reply from the response cache ran no search"
+        );
+        o.response_cache = None;
+        o.status = 502;
+        assert_eq!(
+            costed(&o),
+            (Usage::new(0, 0), Decimal::ZERO),
+            "a failed request costs nothing"
+        );
     }
 
     #[test]

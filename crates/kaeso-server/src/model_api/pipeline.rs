@@ -2570,7 +2570,8 @@ async fn attempt(
 
     let provider_run =
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
-    rec.outcome().searches_held = provider_run.as_ref().map_or(0, |run| run.searches);
+    let searches = provider_run.as_ref().map_or(0, |run| run.searches);
+    rec.outcome().searches_held = searches;
     let worst = WorstCase::running(
         &req,
         request_bytes,
@@ -2617,6 +2618,7 @@ async fn attempt(
             Request::Generate(_) => heard,
             _ => false,
         },
+        runs_searches: searches > 0,
     };
     if !rec.admitted {
         rec.reservation = match state.limits.admit(state, &admission).await {
