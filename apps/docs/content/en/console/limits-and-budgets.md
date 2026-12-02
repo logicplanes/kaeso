@@ -116,6 +116,8 @@ While requests still running could use up a hard budget or a token rate, Kaeso r
 
 A video or an image generation holds it from its start until it is billed or has failed, in the budget period it started in. Its cost counts in that period too. When videos still being made hold what a request needs, Kaeso refuses it with `Retry-After: 60` and says so.
 
+A [realtime session](../api/model-api.md#realtime-sessions) holds one response at its worst while it runs: its model's output limit and the rest of its context window. After every response and every 30 seconds, what it used counts in its budgets, and a used-up hard budget ends it. So a session can pass a hard budget by its last response, and an [ElevenLabs session](../api/elevenlabs.md#realtime-sessions) by what it sent in the last 30 seconds.
+
 A transcription, a translation or a voice change holds the longest its uploaded audio can last, at the model's highest price per second, minute or hour of audio; a model priced by the token holds the upload's size as input and the model's output limit. An uncompressed WAV file lasts exactly as long as its samples; any other file lasts at most as long as its headers state or as its size allows at 4 kbit/s, whichever is longer, so a large upload holds more than its header may claim ([audio](../api/audio.md#costs-and-logs)).
 
 The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](models-and-aliases.md#change-a-models-values)).
