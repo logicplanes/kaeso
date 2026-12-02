@@ -8,11 +8,11 @@ export const mcpUrl = (): string => `${window.location.origin}/mcp`;
 const VSCODE_CONFIG = ".vscode/mcp.json";
 const CLIENTS: readonly ClientMark[] = ["claude", "cursor", "github-copilot"];
 
-const clientName = (client: ClientMark): string => (client === "claude" ? "Claude" : client === "cursor" ? "Cursor" : "GitHub Copilot");
+const clientName = (client: ClientMark): string => (client === "claude" ? "Claude" : client === "cursor" ? "Grok Build" : "GitHub Copilot");
 
-// Install links as Cursor and VS Code document them: https://cursor.com/docs/context/mcp/install-links and
+// Install links as Grok Build and VS Code document them: https://docs.grok.com/build/agents-window/mcp/install-links and
 // https://code.visualstudio.com/docs/copilot/guides/mcp-developer-guide
-const cursorLink = (): string => `cursor://anysphere.cursor-deeplink/mcp/install?name=kaeso&config=${btoa(JSON.stringify({ url: mcpUrl() }))}`;
+const grokBuildLink = (): string => `cursor://anysphere.cursor-deeplink/mcp/install?name=kaeso&config=${btoa(JSON.stringify({ url: mcpUrl() }))}`;
 const claudeLink = (): string =>
   `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Kaeso&connectorUrl=${encodeURIComponent(mcpUrl())}`;
 const vscodeLink = (): string => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "kaeso", type: "http", url: mcpUrl() }))}`;
@@ -41,11 +41,14 @@ function Steps({ client }: { client: ClientMark }) {
   if (client === "cursor")
     return (
       <div className="flex flex-col gap-12">
-        <Button variant="primary" fullWidth href={cursorLink()} target="_self">
-          {t("account.addToCursor", "Add to Cursor")}
+        <Button variant="primary" fullWidth href={grokBuildLink()} target="_self">
+          {t("account.addToGrokBuild", "Add to Grok Build")}
         </Button>
         <Text variant="small" tone="secondary">
-          {t("account.connectCursorHint", "Or install Kaeso from the Cursor Marketplace and enter {origin} as KAESO_URL.", { origin })}
+          {t("account.connectGrokBuildSignIn", "Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings.")}
+        </Text>
+        <Text variant="small" tone="secondary">
+          {t("account.connectGrokBuildHint", "Or install Kaeso from the Grok Build Marketplace and enter {origin} as KAESO_URL.", { origin })}
         </Text>
       </div>
     );
