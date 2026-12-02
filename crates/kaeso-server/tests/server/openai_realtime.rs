@@ -53,6 +53,7 @@ fn unlisted(model: &str) -> Value {
             "cache_read_price": "0.4",
             "input_audio_price": "32",
             "output_audio_price": "64",
+            "egress_dialect": "openai_responses",
         },
     })
 }
