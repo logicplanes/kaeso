@@ -611,3 +611,30 @@ async fn a_change_writes_only_the_fields_it_names() {
     assert_eq!(renamed.name, "fast-chat");
     assert_eq!(renamed.route, step, "a rename keeps the route as it is now");
 }
+
+#[tokio::test]
+async fn a_message_batch_reads_a_spelled_name_as_its_alias_and_hides_it_from_a_key_that_may_not_use_it()
+ {
+    let env = env().await;
+    alias(&env, "opus-5.5", "claude-haiku-4-5").await;
+    let gpt_only = key_for(&env, &model_id(&env, "gpt-4o").await).await;
+    let body = json!({ "requests": [{ "custom_id": "a", "params": {
+        "model": "Opus 5.5", "max_tokens": 50, "messages": [{ "role": "user", "content": "Hi" }]
+    } }] });
+    for (key, says) in [
+        (&env.key, "`Opus 5.5` is an alias; a batch names one model."),
+        (&gpt_only, "No model `Opus 5.5` is available to this key."),
+    ] {
+        let r = call(
+            &env,
+            "/v1/messages/batches",
+            Some(key),
+            true,
+            Some(body.clone()),
+        )
+        .await;
+        assert!(r.status.is_client_error(), "{}", r.text());
+        assert!(r.text().contains(says), "{}", r.text());
+        assert!(!r.text().contains("opus-5.5"), "{}", r.text());
+    }
+}
