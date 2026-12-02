@@ -545,7 +545,7 @@ async fn a_best_step_takes_two_to_eight_branches_within_the_routes_limits() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
 
     let wide: Vec<Value> = (0..5)
-        .map(|_| json!({ "step": best("cost", &vec![claude.as_str(); 8]) }))
+        .map(|_| json!({ "step": best("cost", &[claude.as_str(); 8]) }))
         .collect();
     let r = save(json!({ "type": "best", "by": "cost", "branches": wide })).await;
     assert_eq!(
@@ -555,7 +555,7 @@ async fn a_best_step_takes_two_to_eight_branches_within_the_routes_limits() {
         r.body
     );
 
-    let r = save(best("least_busy", &vec![claude.as_str(); 8])).await;
+    let r = save(best("least_busy", &[claude.as_str(); 8])).await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     assert_eq!(r.body["route"]["type"], "best");
     assert_eq!(
