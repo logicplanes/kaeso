@@ -142,3 +142,45 @@ fn a_providers_reply_keeps_a_tool_calls_index_where_it_was() {
     );
     assert!(!call.extras.form.contains_key("index"));
 }
+
+#[test]
+fn grok_builds_image_attachment_reaches_every_format() {
+    let (_, req) = fixture("grok-build-image-attachment");
+    for target in [A, B, G, R] {
+        let (body, left_out) = sent(target, &req).unwrap_or_else(|e| panic!("{target}: {e}"));
+        assert!(left_out.is_empty(), "{target}: {left_out:?}");
+        assert_eq!(keys_named(&body, "providerOptions"), 0, "{target}: {body}");
+        assert_eq!(keys_named(&body, "dimensions"), 0, "{target}: {body}");
+        assert!(
+            body.to_string().contains("iVBORw0KGgo"),
+            "{target}: the image is sent: {body}"
+        );
+    }
+}
+
+#[test]
+fn a_chat_provider_gets_grok_builds_image_part_as_sent() {
+    let (original, req) = fixture("grok-build-image-attachment");
+    let (body, left_out) = sent(C, &req).unwrap();
+    assert!(left_out.is_empty(), "{left_out:?}");
+    assert_eq!(
+        body["messages"][2]["content"],
+        original["messages"][2]["content"]
+    );
+}
+
+#[test]
+fn provider_options_for_another_app_are_still_refused() {
+    let (mut original, _) = fixture("grok-build-image-attachment");
+    original["messages"][2]["content"][0]["providerOptions"] =
+        json!({"cursor": {"mimeType": "image/png"}, "openai": {"imageDetail": "low"}});
+    let req = decoded(original.to_string().as_bytes());
+    for target in [A, B, G, R] {
+        let err = sent(target, &req).unwrap_err();
+        assert!(
+            err.message.contains("providerOptions"),
+            "{target}: {}",
+            err.message
+        );
+    }
+}

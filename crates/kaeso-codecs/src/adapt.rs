@@ -215,6 +215,12 @@ pub(crate) fn for_target<'a>(
     {
         strip_bookkeeping(draft.edit());
     }
+    if target == DialectId::OpenAiChat
+        && !ctx.chat_profile.request.empty_content_arrays
+        && crate::openai_chat::has_empty_arrays(draft.get())
+    {
+        crate::openai_chat::spell_out_empty_arrays(draft.edit());
+    }
     verbosity::left_out(&mut draft, target, &ctx.chat_profile);
     cache_key_left_out(&mut draft, target, &ctx.chat_profile);
     let Draft {
