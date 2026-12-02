@@ -120,7 +120,7 @@ fn a_reply_says_its_cost_in_its_usage() {
 #[test]
 fn a_stream_says_its_cost_in_its_last_usage() {
     for dialect in DIALECTS {
-        let expected = fixture(dialect, "streams/usage-cost.sse");
+        let expected = fixture(dialect, "streams/stream-usage-cost.sse");
         let actual = stream(dialect, base(dialect).1, Some(priced()));
         same_sse(dialect.as_str(), &expected, &actual);
         if let Some(actual) = passed(dialect, base(dialect).1, Some(priced())) {
@@ -138,13 +138,13 @@ fn a_cost_another_gateway_wrote_round_trips_without_a_pricer() {
             &expected,
             &reply(dialect, "usage-cost.json", None),
         );
-        let expected = fixture(dialect, "streams/usage-cost.sse");
+        let expected = fixture(dialect, "streams/stream-usage-cost.sse");
         same_sse(
             dialect.as_str(),
             &expected,
-            &stream(dialect, "usage-cost.sse", None),
+            &stream(dialect, "stream-usage-cost.sse", None),
         );
-        if let Some(actual) = passed(dialect, "usage-cost.sse", None) {
+        if let Some(actual) = passed(dialect, "stream-usage-cost.sse", None) {
             assert_eq!(expected, actual, "{dialect:?}");
         }
     }
@@ -164,9 +164,9 @@ fn a_pricer_without_a_cost_takes_the_providers_cost_out() {
         same_sse(
             dialect.as_str(),
             &expected,
-            &stream(dialect, "usage-cost.sse", hidden()),
+            &stream(dialect, "stream-usage-cost.sse", hidden()),
         );
-        if let Some(actual) = passed(dialect, "usage-cost.sse", hidden()) {
+        if let Some(actual) = passed(dialect, "stream-usage-cost.sse", hidden()) {
             same_sse(dialect.as_str(), &expected, &actual);
         }
     }

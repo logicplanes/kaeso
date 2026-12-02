@@ -244,8 +244,9 @@ async fn a_key_whose_owner_may_not_see_costs_gets_no_cost() {
 #[tokio::test]
 async fn a_cost_the_provider_wrote_never_reaches_the_app() {
     let env = env().await;
-    // The mock's `usage-cost` replies carry a cost of the provider's own, partial and in euros.
+    // The mock's `usage-cost` fixtures carry a cost of the provider's own, partial and in euros.
     let hint = "Hi [mock:fixture=usage-cost]";
+    let streamed = "Hi [mock:fixture=stream-usage-cost]";
     for (path, anthropic, body) in [
         ("/v1/messages", true, messages(MODEL, hint)),
         ("/v1/chat/completions", false, chat(MODEL, hint)),
@@ -263,7 +264,7 @@ async fn a_cost_the_provider_wrote_never_reaches_the_app() {
         if passed_through {
             without_content(&env).await;
         }
-        let mut body = messages(MODEL, hint);
+        let mut body = messages(MODEL, streamed);
         body["stream"] = json!(true);
         let s = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
         assert_eq!(s.status, StatusCode::OK, "{}", s.text());
@@ -287,7 +288,7 @@ async fn a_cost_the_provider_wrote_never_reaches_the_app() {
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert!(!r.text().contains("\"cost"), "{}", r.text());
-    let mut body = messages(MODEL, hint);
+    let mut body = messages(MODEL, streamed);
     body["stream"] = json!(true);
     let s = call(&env, "/v1/messages", Some(&key), true, Some(body)).await;
     assert_eq!(s.status, StatusCode::OK, "{}", s.text());

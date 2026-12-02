@@ -15,7 +15,8 @@ export function UsageCostSection({ org, project, canChange, archived }: { org: s
     mutationFn: async (enabled: boolean) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/usage-cost", { params: { path: { org, project } }, body: { enabled } })),
     invalidates: [query.queryKey],
-    onSuccess: (s) => toast.success(s.enabled ? t("project.usageCost.on", "Cost in replies turned on") : t("project.usageCost.off", "Cost in replies turned off")),
+    onSuccess: (s) =>
+      toast.success(s.enabled ? t("project.usageCost.on", "Cost in replies turned on") : t("project.usageCost.off", "Cost in replies turned off")),
   });
   const s = settings.data;
   const locked = !canChange ? needs("project.update") : archived ? t("project.settings.archivedReadOnly", "An archived project can't change") : undefined;

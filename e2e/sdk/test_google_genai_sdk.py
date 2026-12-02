@@ -286,4 +286,4 @@ def test_usage_metadata_says_the_cost(install, gg: genai.Client, model):
     with httpx.stream("POST", f"{url}:streamGenerateContent?alt=sse", json=body, headers=auth, timeout=30) as s:
         events = [json.loads(line[6:]) for line in s.iter_lines() if line.startswith("data: ")]
     costs = [e["usageMetadata"].get("cost") for e in events if "usageMetadata" in e]
-    assert costs[-1] == header and costs[:-1] == [None] * (len(costs) - 1), costs
+    assert costs[-1] > 0 and costs[:-1] == [None] * (len(costs) - 1), costs

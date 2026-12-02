@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { projectGuardrailsQuery } from "~/api/queries/guardrails";
 import { orgQuery } from "~/api/queries/orgs";
-import { modelLifecycleQuery, projectLogSettingsQuery, projectResponseCacheQuery, projectStoredResponsesQuery, projectUsageCostQuery } from "~/api/queries/project-settings";
+import {
+  modelLifecycleQuery,
+  projectLogSettingsQuery,
+  projectResponseCacheQuery,
+  projectStoredResponsesQuery,
+  projectUsageCostQuery,
+} from "~/api/queries/project-settings";
 import { loadedProjectRights } from "~/auth/rights";
 import { sessionQuery } from "~/auth/session";
 import { ProjectSettingsPage } from "~/features/project/settings/project-settings-page";

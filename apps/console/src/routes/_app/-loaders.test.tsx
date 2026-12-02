@@ -37,7 +37,15 @@ function stubPages() {
     on("GET", path, page([]));
   on("GET", `${P}/logs/tool-calls`, page([]));
   on("GET", `${P}/logs/settings`, { content_logging: true, keep_media: false });
-  for (const path of [`${P}/response-cache`, `${P}/stored-responses`, `${P}/usage-cost`, `${P}/model-lifecycle`, "me/notifications", "me/agents/catalogue", "instance/updates"])
+  for (const path of [
+    `${P}/response-cache`,
+    `${P}/stored-responses`,
+    `${P}/usage-cost`,
+    `${P}/model-lifecycle`,
+    "me/notifications",
+    "me/agents/catalogue",
+    "instance/updates",
+  ])
     on("GET", path, {});
   on("GET", "orgs/:org/audit-log", page([]));
 }
