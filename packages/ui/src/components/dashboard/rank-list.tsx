@@ -103,10 +103,18 @@ export const RankList = forwardRef<
         ))}
       </div>
     ) : null;
+  // Standing in for the first row, the empty line is as tall as one, so a list that loads and turns out empty keeps its height.
   if (items.length === 0)
     return (
       <>
-        <p className="px-12 py-8 text-small text-pretty text-fg-secondary">{empty}</p>
+        <p
+          className={cn(
+            "px-12 text-small text-pretty text-fg-secondary",
+            loading !== undefined ? cn("flex min-h-36 items-center py-6", onOpen && "coarse:min-h-44") : "py-8",
+          )}
+        >
+          {empty}
+        </p>
         {spare(1)}
       </>
     );
