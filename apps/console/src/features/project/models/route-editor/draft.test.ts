@@ -351,6 +351,10 @@ describe("route drafts", () => {
     expect(kept && toRoute(remove(root, root.id, kept))).toMatchObject({ type: "model", model: "a" });
     const none = fromRoute({ ...route, fall_back_on: [] });
     expect([...problems(none, () => true).values()].flat()).toEqual([{ kind: "fallBackOn" }]);
+    const unset: RouteStep = { type: "best", by: "cost", branches: [{ step: model("a") }, { step: model("b") }], fallback: null };
+    expect(toRoute(fromRoute(unset)), "a best step without failures falls back on the default ones").toMatchObject({
+      fall_back_on: ["unavailable", "limited", "unsupported"],
+    });
     const added = add(fromRoute(model("a")), { kind: "root" }, "best", true);
     expect(toRoute(added.root)).toMatchObject({ type: "best", by: "cost", branches: [{ step: { model: "a" } }, { step: { model: "" } }], fallback: null });
     expect(toRoute(template("cheapest", ["a", "b"]))).toMatchObject({

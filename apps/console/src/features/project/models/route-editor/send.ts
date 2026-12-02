@@ -47,7 +47,7 @@ export function parseRoute(header: string | null): Walked[] {
         if (key === "model") step.model = quoted.value;
         continue;
       }
-      const number = /^[^;,\s]*/.exec(header.slice(i))?.[0] ?? "";
+      const number = header.slice(i).replace(/[;,\s][\s\S]*$/, "");
       i += number.length;
       if (key === "by") choice = true;
       if (key === "status") step.status = Number(number);
