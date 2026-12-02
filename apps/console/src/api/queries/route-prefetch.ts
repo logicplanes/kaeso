@@ -5,7 +5,6 @@ import { analyticsGranularity } from "~/format/buckets";
 import { previousPeriod, type PeriodSearch } from "~/format/period";
 import { comparedWith, resolvePeriod } from "~/format/presets";
 import { auditLogQuery, type AuditFilters, type AuditScope } from "./audit";
-import { limitsQuery } from "./limits";
 import { logEntryQuery, logsInfiniteQuery, toolCallFilters, toolCallsInfiniteQuery, type LogFilters, type ToolCallSearch } from "./logs";
 import { sourcesQuery } from "./sources";
 import { projectServersQuery, projectToolsQuery } from "./tools";
@@ -13,11 +12,6 @@ import { orgUsageQuery, projectUsageQuery, usageSpanQuery, type GroupBy } from "
 
 export function prefetchLogs(client: QueryClient, org: string, project: string, filters: LogFilters): Promise<void> {
   return client.prefetchInfiniteQuery(logsInfiniteQuery(org, project, filters));
-}
-
-/** The project's limits, when the page may show them. */
-export async function prefetchProjectLimits(client: QueryClient, org: string, project: string): Promise<void> {
-  if (loadedProjectRights(client, org, project).has("limits.view")) await client.prefetchQuery(limitsQuery(org, project, { level: "project" }));
 }
 
 /** One logged request, for a sheet opened by its address; the one already loaded when a filter changes with it open. */

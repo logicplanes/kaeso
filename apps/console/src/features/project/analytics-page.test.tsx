@@ -2,12 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
-import { ORG, PROJECT, exchangeRates, myMembership, signedIn, whoAmI, without } from "~/test/fixtures";
+import { exchangeRates, myMembership, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, catalogueModel, externalSource, listed, projectData, projectMember, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
-import { limitsQuery } from "~/api/queries/limits";
-import { queryClient } from "~/query";
-import { Route as ViewRoute } from "~/routes/_app/orgs/$org/projects/$project/analytics_.$view";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const USAGE = "orgs/:org/projects/:project/usage";
@@ -590,19 +587,17 @@ describe("AnalyticsPage", () => {
     expect(await screen.findByRole("table", { name: "Usage breakdown" })).toBeInTheDocument();
   });
 
-  it("waits in the route for the project's limits on the efficiency view, where the forecast draws a budget's meter", async () => {
+  it("draws the efficiency view once the project's limits are in, since the forecast draws a budget's meter", async () => {
     signedIn();
     projectData();
     usage();
-    await renderApp(projectPath(`analytics?${PERIOD}`));
-    const limits = limitsQuery(ORG, PROJECT, { level: "project" }).queryKey;
-    queryClient.removeQueries({ queryKey: limits });
-    const loader = ViewRoute.options.loader as unknown as (ctx: unknown) => Promise<void>;
-    const ctx = (view: string) => ({ context: { queryClient }, params: { org: ORG, project: PROJECT, view } });
-    await loader(ctx("reliability"));
-    expect(queryClient.getQueryData(limits)).toBeUndefined();
-    await loader(ctx("efficiency"));
-    expect(queryClient.getQueryData(limits)).toBeDefined();
+    const held: ((v: unknown) => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/limits", () => new Promise((r) => held.push(r)));
+    await renderApp(projectPath(`analytics/efficiency?${PERIOD}`));
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    expect(screen.queryByRole("heading", { name: /^Forecast for / })).not.toBeInTheDocument();
+    held.splice(0).forEach((r) => r(page([])));
+    expect(await screen.findByRole("heading", { name: /^Forecast for / })).toBeInTheDocument();
   });
 
   it("keeps every column's width while the rows load and when they arrive, Media included", async () => {
