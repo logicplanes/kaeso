@@ -4,7 +4,7 @@
     "name": "Logicplanes"
   },
   "metadata": {
-    "description": "The Kaeso plugin for Cursor."
+    "description": "The Kaeso plugin for Grok Build (formerly Cursor)."
   },
   "plugins": [
     {

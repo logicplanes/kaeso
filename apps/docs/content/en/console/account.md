@@ -65,7 +65,7 @@ A session ends after 7 days without use, and after 30 days at most.
 
 ## Manage your agents
 
-At the top, **Agents** shows the MCP server's address with the marks of Claude, Cursor and GitHub Copilot; each opens how to add the server to that client. For Claude, **Add to Claude** adds it as a custom connector to claude.ai, the desktop and mobile apps and Cowork, and a command adds it to Claude Code. Below, it lists every agent you authorized: its name and model family, a summary of its rights, the organizations it can reach, and when it was created and last used. Choose an agent to open its page, where you can:
+At the top, **Agents** shows the MCP server's address with the marks of Claude, Grok Build (formerly Cursor) and GitHub Copilot; each opens how to add the server to that client. For Claude, **Add to Claude** adds it as a custom connector to claude.ai, the desktop and mobile apps and Cowork, and a command adds it to Claude Code. Below, it lists every agent you authorized: its name and model family, a summary of its rights, the organizations it can reach, and when it was created and last used. Choose an agent to open its page, where you can:
 
 - rename it;
 - change its rights in the same editor as the consent page, then choose **Save rights**;

@@ -56,7 +56,7 @@ console.log(tools.map((tool) => tool.name));
 | Caller | How it signs in |
 | --- | --- |
 | Your own app or agent | An API key of the project with the **Tools** ability, as `Authorization: Bearer sk-kso-…` |
-| A client such as claude.ai, ChatGPT or Cursor | OAuth as a person: the client finds the sign-in from the portal's first answer, and the person allows it on the consent page |
+| A client such as claude.ai, ChatGPT or Grok Build (formerly Cursor) | OAuth as a person: the client finds the sign-in from the portal's first answer, and the person allows it on the consent page |
 
 A request without a working sign-in gets 401 with `WWW-Authenticate: Bearer resource_metadata="…"`. The metadata at `/.well-known/oauth-protected-resource/mcp/<project id>` names Kaeso as the authorization server and the scope `tools`. Clients identify themselves with a client ID metadata document or register themselves. Their tokens work only at the portal they were issued for, and **Disconnect** under **Tools** ends them at once.
 

@@ -56,7 +56,7 @@ This documentation describes Kaeso {{version}}.
 - **Aliases and routes.** An alias names the models behind it, with fallbacks, conditions and weighted splits ([alias routes](concepts/alias-routes.md)).
 - **Limits and budgets.** Request and token rates, and token and spend budgets, for a project, a member or a single key.
 - **Request logs.** The status, tokens, cost and timing of every request, and its content where you choose to keep it.
-- **An MCP portal.** Each project offers the tools of your MCP servers to claude.ai, ChatGPT, Cursor and any MCP client, behind one sign-in ([MCP portal](concepts/mcp-portal.md)).
+- **An MCP portal.** Each project offers the tools of your MCP servers to claude.ai, ChatGPT, Grok Build (formerly Cursor) and any MCP client, behind one sign-in ([MCP portal](concepts/mcp-portal.md)).
 - **A console.** A web interface for all of it, with a [playground](console/playground.md) that compares up to four models side by side, in English, German and Simplified Chinese.
 
 ## How the parts fit

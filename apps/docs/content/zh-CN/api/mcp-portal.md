@@ -56,7 +56,7 @@ console.log(tools.map((tool) => tool.name));
 | 调用方 | 登录方式 |
 | --- | --- |
 | 您自己的应用或智能体 | 项目中具有**工具**能力的 API 密钥，作为 `Authorization: Bearer sk-kso-…` 发送 |
-| claude.ai、ChatGPT 或 Cursor 等客户端 | 以个人身份进行 OAuth：客户端从门户的第一个回答中找到登录方式，由本人在同意页面上允许它 |
+| claude.ai、ChatGPT 或 Grok Build（原 Cursor）等客户端 | 以个人身份进行 OAuth：客户端从门户的第一个回答中找到登录方式，由本人在同意页面上允许它 |
 
 没有有效登录的请求会收到 401，并带有 `WWW-Authenticate: Bearer resource_metadata="…"`。`/.well-known/oauth-protected-resource/mcp/<项目 ID>` 的元数据把 Kaeso 列为授权服务器，范围为 `tools`。客户端用客户端 ID 元数据文档表明身份，或自行注册。它们的令牌只在签发它们的门户有效，**工具**下的**断开连接**会立即使其失效。
 

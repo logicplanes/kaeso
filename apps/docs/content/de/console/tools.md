@@ -25,7 +25,7 @@ Der Tab **Server** listet die Server, die das Projekt nutzt, mit ihrer Verbindun
 
 Der Tab **Verbinden** oder **Client verbinden** in der Kopfzeile zeigt die Portaladresse, etwa `https://kaeso.example.com/mcp/proj_…`, mit einer Schaltfläche zum Kopieren.
 
-1. Wählen Sie den Client: Claude, ChatGPT, Cursor oder GitHub Copilot. Der Dialog zeigt die Schritte dieses Clients mit der Adresse.
+1. Wählen Sie den Client: Claude, ChatGPT, Grok Build (früher Cursor) oder GitHub Copilot. Der Dialog zeigt die Schritte dieses Clients mit der Adresse.
 2. Fügen Sie die Adresse im Client hinzu. Der Client öffnet Ihren Browser, in dem Sie sich bei Kaeso anmelden.
 3. Prüfen Sie, worum der Client bittet, und wählen Sie dann **Verbinden**. Die Zustimmungsseite nennt jeden Server mit der Zahl seiner Tools, die der Client aufrufen kann, klappt zu den Namen der Tools auf und listet die Server, bei denen Sie noch Ihr eigenes Konto verbinden müssen.
 
