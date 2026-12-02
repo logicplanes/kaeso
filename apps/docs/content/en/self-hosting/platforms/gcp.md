@@ -27,6 +27,8 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 
 Once the instance is up and the certificate is issued, run the `setup_link` output to print the one-time setup link. The installer leaves it out of the instance's startup script log. Updates work as on any Compose install: from the console, automatically, or by hand ([upgrades](../upgrades.md)).
 
+Changing `domain` on an existing server moves its DNS record but not the install. Then, as root on the server, set `KAESO_DOMAIN` in `/opt/kaeso/.env` and run `docker compose --project-directory /opt/kaeso up -d`; Caddy gets the certificate for the new name.
+
 ## Managed production
 
 `deploy/gcp/managed/` creates:

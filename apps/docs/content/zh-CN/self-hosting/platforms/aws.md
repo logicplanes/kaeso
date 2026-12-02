@@ -27,6 +27,8 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 
 堆栈完成且证书签发后，通过 SSH 运行输出 `SetupLink` 打印一次性设置链接。安装脚本不会把它写入实例的启动日志。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
 
+在已有堆栈上修改 `Domain` 只会移动其 DNS 记录，不会更改安装本身。随后请在服务器上以 root 身份把 `/opt/kaeso/.env` 中的 `KAESO_DOMAIN` 改为新域名，并运行 `docker compose --project-directory /opt/kaeso up -d`，Caddy 会为新名称获取证书。
+
 ## 托管生产环境
 
 `deploy/aws/managed.yaml` 创建：
