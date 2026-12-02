@@ -4,7 +4,7 @@ description: Send each request that names an alias to the right model, and fall 
 order: 3
 ---
 
-An alias holds a route: the steps a request takes when an app sends the alias as `model`. A route can fall back to another model when one fails, branch on what the request asks for, split traffic between models by weight, and choose the model that is cheapest, fastest or least busy right now.
+An alias holds a route: the steps a request takes when an app sends the alias as `model`. A route can fall back to another model when one fails, branch on what the request asks for, and split traffic between models by weight. It can also choose the model that is cheapest, fastest or least busy right now.
 
 ```mermaid
 flowchart TD
@@ -160,15 +160,15 @@ A stream counts as answered once it carries output. One that fails before, such 
 
 - `kaeso-model` and `kaeso-provider` name the step that answered, or the one that failed last.
 - `kaeso-route` names every step the request reached, in order, by its path in the route as a trace names it, with its model and status, and its time in milliseconds when it failed: `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`. A step the key may not use carries `skipped` and no model; a step skipped because it failed moments ago carries `skipped` and its model ([response headers](../api/model-api.md#response-headers)). A step that sent the request more than once, because it tried its model again or tried more than one of the project's keys of its provider ([choose which key a project uses](../console/provider-keys.md#choose-which-key-a-project-uses)), carries `tries` with how many times it sent the request, such as `status=200;tries=2`.
-- A best step the request reaches adds its own entry to `kaeso-route`, before the steps it led to, with what it compared by, the branch it tried first from 0, and each branch's number: `"route";by=latency;branch=1;b0=812;b1=304`. Latency is in milliseconds, throughput in tokens per second, cost in billionths of a US dollar; `explored` marks a branch tried to be measured. A branch the key may not use has no number, and neither has any branch of a `cost` step for a key whose owner may not see the project's costs.
-- The [request log](../console/request-logs.md) keeps the alias as the requested model and lists the steps it tried or skipped first, each with its status, error and time, and what every best step chose with each branch's number. A try a step made again is listed too, marked as tried again, and doesn't count as a fallback in its filter.
+- A best step the request reaches adds its own entry to `kaeso-route`, before the steps it led to, such as `"route";by=latency;branch=1;b0=812;b1=304`. It names what the step compared by, the branch it tried first from 0, and each branch's number. Latency is in milliseconds, throughput in tokens per second, cost in billionths of a US dollar; `explored` marks a branch tried to be measured. A branch the key may not use has no number, and neither has any branch of a `cost` step for a key whose owner may not see the project's costs.
+- The [request log](../console/request-logs.md) keeps the alias as the requested model and lists the steps it tried or skipped first, each with its status, error and time. It also shows what every best step chose, with each branch's number. A try a step made again is listed too, marked as tried again, and doesn't count as a fallback in its filter.
 - `/v1/models` lists the alias with the details of its main model: the `then` side of conditions, the heaviest branch of splits and the first branch of best steps. When the key may not use that model, the alias shows the first other model it may use.
 - `kaeso_alias_fallbacks_total{provider, reason}` counts the steps that fell back or were skipped ([health and metrics](../self-hosting/monitoring.md)).
 - `kaeso_upstream_retries_total{provider, outcome}` counts the requests a step sent again, by whether a try was answered (`answered`) or every try failed (`gave_up`).
 
 ## Test a route
 
-A trace sends a request through a route without calling a model or logging anything: it shows each condition with the rules that held, the number each split draws and the branch it takes, each best step's numbers and the order it tries its branches in, and every model the request would try, in order. Its `rankings` hold every best step's numbers, also those the request doesn't reach. The route needn't be saved. In the console, use the alias's **Test** tab ([models and aliases](../console/models-and-aliases.md#test-a-route)); from a script, send the route and the request's facts to the Platform API:
+A trace sends a request through a route without calling a model or logging anything: it shows each condition with the rules that held, the number each split draws and the branch it takes, and every model the request would try, in order. For each best step it shows the numbers and the order it tries its branches in; its `rankings` hold every best step's numbers, also those the request doesn't reach. The route needn't be saved. In the console, use the alias's **Test** tab ([models and aliases](../console/models-and-aliases.md#test-a-route)); from a script, send the route and the request's facts to the Platform API:
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \

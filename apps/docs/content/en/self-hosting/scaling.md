@@ -16,7 +16,7 @@ Every gateway of an install reads the same PostgreSQL, Valkey and ClickHouse, an
 | Valkey | Rate, token and budget counters, so a limit holds across all gateways; the [response cache](../console/response-cache.md); reasoning continuity; the shared caches of keys, catalogues and settings, with invalidations every gateway receives within a second; which [alias route](../concepts/alias-routes.md#steps-that-are-skipped) steps just failed, so one gateway's failed call spares the others; the measurements [best steps](../concepts/alias-routes.md#best) compare by |
 | PostgreSQL locks | Background jobs: the KPMR sync, update checks, notifications and cleanups run on one gateway at a time, never once per gateway |
 
-Each gateway keeps to itself only what belongs to its process: the request log rows it writes every second and the usage it records every 10 seconds, its memory budget for translating streams, the requests it is sending to each model, which `least_busy` best steps compare, and its metrics. Scrape every gateway's `/metrics`; the counters add up ([health and metrics](monitoring.md#metrics)).
+Each gateway keeps to itself only what belongs to its process: the request log rows it writes every second and the usage it records every 10 seconds, its memory budget for translating streams, and its metrics. It also counts the requests it is sending to each model, which `least_busy` best steps compare. Scrape every gateway's `/metrics`; the counters add up ([health and metrics](monitoring.md#metrics)).
 
 ## In the Compose package
 
