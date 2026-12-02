@@ -1565,6 +1565,65 @@ async fn cursors_replayed_tool_calls_reach_claude_without_their_stream_index() {
 }
 
 #[tokio::test]
+async fn cursors_call_only_turn_with_an_empty_content_array_reaches_claude() {
+    let env = env().await;
+    let mut body: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../kaeso-codecs/fixtures/openai_chat/requests/cursor-empty-content-replay.json"
+    ))
+    .unwrap();
+    body["model"] = json!("claude-haiku-4-5");
+    body["stream"] = json!(false);
+    body.as_object_mut().unwrap().remove("stream_options");
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(body),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-left-out"), Some("messages[4].name"));
+    let sent = env.mock.last().unwrap().json();
+    assert_eq!(
+        sent["messages"][2],
+        json!({"role": "assistant", "content": [{"type": "tool_use",
+            "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl", "name": "shell",
+            "input": {"command": "cargo test -- --list", "description": "List the tests"}}]}),
+        "{sent}"
+    );
+    assert!(!sent.to_string().contains("\"text\":\"\""), "{sent}");
+}
+
+#[tokio::test]
+async fn an_assistant_turn_without_content_or_calls_is_refused_before_any_provider() {
+    let env = env().await;
+    for content in [json!([]), json!(null)] {
+        let body = json!({"model": "claude-haiku-4-5", "max_tokens": 64, "messages": [
+            {"role": "user", "content": "Say hi."},
+            {"role": "assistant", "content": content},
+            {"role": "user", "content": "Again."},
+        ]});
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(body),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+        assert_eq!(
+            r.json()["error"]["message"],
+            "Message 1 has no content.",
+            "{content}"
+        );
+        assert_eq!(r.json()["error"]["param"], "messages[1]", "{content}");
+    }
+    assert!(env.mock.last().is_none());
+}
+
+#[tokio::test]
 async fn instructors_json_mode_reaches_claude_as_a_sentence_in_the_system_prompt() {
     let env = env().await;
     let mut body: serde_json::Value = serde_json::from_str(include_str!(

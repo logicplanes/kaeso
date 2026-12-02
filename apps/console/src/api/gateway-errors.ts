@@ -846,6 +846,24 @@ const messages = (): Rule[] => [
     limit: "limit",
   }),
   rule(
+    "errors.mayExceedSearch.org",
+    (v) => t("errors.mayExceedSearch.org", "This request could exceed the organization's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.project",
+    (v) => t("errors.mayExceedSearch.project", "This request could exceed the project's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.member",
+    (v) => t("errors.mayExceedSearch.member", "This request could exceed the member's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule("errors.mayExceedSearch.key", (v) => t("errors.mayExceedSearch.key", "This request could exceed this key's {limit}; send it without a web search.", v), {
+    limit: "limit",
+  }),
+  rule(
     "errors.nearlyUsedUp.member",
     (v) => t("errors.nearlyUsedUp.member", "The member's {limit} is nearly used up by requests in progress; retry in a moment.", v),
     { limit: "limit" },
@@ -919,6 +937,10 @@ const messages = (): Rule[] => [
     t("errors.unpricedFeature.member", "The member has a spend budget that can't price `{feature}`; ask an admin.", v),
   ),
   rule("errors.unpricedFeature.key", (v) => t("errors.unpricedFeature.key", "This key has a spend budget that can't price `{feature}`; ask an admin.", v)),
+  rule("errors.uncappedSearch.org", (v) => t("errors.uncappedSearch.org", "The organization has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.project", (v) => t("errors.uncappedSearch.project", "The project has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.member", (v) => t("errors.uncappedSearch.member", "The member has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.key", (v) => t("errors.uncappedSearch.key", "This key has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.hardBudgetsUnavailable", () =>
     t("errors.hardBudgetsUnavailable", "Kaeso cannot check this project's hard budgets right now; try again shortly."),
   ),
@@ -1254,6 +1276,34 @@ const messages = (): Rule[] => [
   rule("errors.batches.window", () => t("errors.batches.window", "`completion_window` must be `24h`.")),
   rule("errors.batches.after", () => t("errors.batches.after", "`after` isn't a batch id.")),
   rule("errors.batches.limit", () => t("errors.batches.limit", "`limit` must be 1 to 100.")),
+  rule("errors.messageBatches.notFound", (v) => t("errors.messageBatches.notFound", "No Message Batch found with id '{id}'.", v)),
+  rule("errors.messageBatches.stillProcessing", () =>
+    t("errors.messageBatches.stillProcessing", "This batch is still processing; its results are ready once it has ended."),
+  ),
+  rule("errors.messageBatches.deleteRunning", () =>
+    t("errors.messageBatches.deleteRunning", "This batch is still processing; cancel it, then delete it once it has ended."),
+  ),
+  rule("errors.messageBatches.stillRecording", () =>
+    t("errors.messageBatches.stillRecording", "Kaeso is still recording this batch's results; try again shortly."),
+  ),
+  rule("errors.messageBatches.noModel", (v) => t("errors.messageBatches.noModel", "No model `{model}` is available to this key.", v)),
+  rule("errors.messageBatches.providerNoBatches", (v) =>
+    t("errors.messageBatches.providerNoBatches", "{provider} runs no Message Batches Kaeso can send; Kaeso runs them for Anthropic's models.", v),
+  ),
+  rule("errors.messageBatches.accountSignIn", (v) =>
+    t("errors.messageBatches.accountSignIn", "This project's {provider} key is an account sign-in, which runs no batches.", v),
+  ),
+  rule("errors.messageBatches.format", () =>
+    t("errors.messageBatches.format", "This model isn't served in Anthropic's format; Kaeso doesn't translate batches yet."),
+  ),
+  rule("errors.messageBatches.guardrails", () =>
+    t("errors.messageBatches.guardrails", "This project's guardrails can't check a batch; send its requests one by one."),
+  ),
+  rule("errors.messageBatches.noRequest", () => t("errors.messageBatches.noRequest", "`requests` holds no Messages request.")),
+  rule("errors.messageBatches.oneModel", (v) =>
+    t("errors.messageBatches.oneModel", "It names another model than the first request, `{model}`; a batch runs one model.", v),
+  ),
+  rule("errors.messageBatches.cursor", (v) => t("errors.messageBatches.cursor", "`{param}` isn't a Message Batch id.", v)),
   rule("errors.modelApi.keyRefused", () =>
     t("errors.modelApi.keyRefused", "The provider refused this project's provider key. Ask an organization admin to check it under Providers."),
   ),

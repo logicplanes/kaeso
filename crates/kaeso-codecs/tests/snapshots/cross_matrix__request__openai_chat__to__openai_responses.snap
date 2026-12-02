@@ -145,6 +145,83 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "cursor-empty-content-replay": {
+    "body": {
+      "input": [
+        {
+          "content": "<user_info>The workspace is a small Rust project.</user_info>",
+          "role": "user"
+        },
+        {
+          "content": "How many tests does the project have?",
+          "role": "user"
+        },
+        {
+          "arguments": "{\"command\": \"cargo test -- --list\", \"description\": \"List the tests\"}",
+          "call_id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+          "name": "shell",
+          "type": "function_call"
+        },
+        {
+          "call_id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+          "output": "tests::adds: test\ntests::greets: test\n\n2 tests, 0 benchmarks",
+          "type": "function_call_output"
+        },
+        {
+          "content": "Add one for the farewell too.",
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a coding assistant working in the user's workspace.",
+      "model": "claude-opus-5-5",
+      "safety_identifier": "00000000-0000-4000-8000-000000000000",
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "name": "shell",
+          "parameters": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        },
+        {
+          "description": "Read a file from the workspace.",
+          "name": "read_file",
+          "parameters": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
   "cursor-tool-call-replay": {
     "body": {
       "input": [
@@ -233,6 +310,133 @@ expression: outcomes
             },
             "required": [
               "pattern"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "empty-content-arrays": {
+    "body": {
+      "input": [
+        {
+          "content": [
+            {
+              "text": "",
+              "type": "input_text"
+            },
+            {
+              "text": "",
+              "type": "input_text"
+            }
+          ],
+          "role": "developer"
+        },
+        {
+          "content": [
+            {
+              "text": "",
+              "type": "input_text"
+            },
+            {
+              "text": "List the files, then read the notes.",
+              "type": "input_text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": "",
+          "role": "assistant"
+        },
+        {
+          "arguments": "{\"command\": \"ls notes\"}",
+          "call_id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+          "name": "shell",
+          "type": "function_call"
+        },
+        {
+          "call_id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+          "output": "",
+          "type": "function_call_output"
+        },
+        {
+          "content": "",
+          "role": "assistant"
+        },
+        {
+          "arguments": "{\"path\": \"notes/todo.md\"}",
+          "call_id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+          "name": "read_file",
+          "type": "function_call"
+        },
+        {
+          "call_id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+          "output": "",
+          "type": "function_call_output"
+        },
+        {
+          "arguments": "{\"path\": \"notes/done.md\"}",
+          "call_id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+          "name": "read_file",
+          "type": "function_call"
+        },
+        {
+          "call_id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+          "output": "",
+          "type": "function_call_output"
+        },
+        {
+          "content": "",
+          "role": "user"
+        },
+        {
+          "content": "All three came back empty. What does that mean?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "gpt-5.4-mini",
+      "store": false,
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "name": "shell",
+          "parameters": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        },
+        {
+          "description": "Read a file from the workspace.",
+          "name": "read_file",
+          "parameters": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
             ],
             "type": "object"
           },
@@ -332,6 +536,59 @@ expression: outcomes
             },
             "required": [
               "location"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "grok-build-image-attachment": {
+    "body": {
+      "input": [
+        {
+          "content": "<user_info>The workspace is a small TypeScript project.</user_info>",
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+              "type": "input_image"
+            },
+            {
+              "text": "<image_files>\nThe following image was attached: square.png\n</image_files>",
+              "type": "input_text"
+            },
+            {
+              "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>",
+              "type": "input_text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a coding assistant working in the user's workspace.",
+      "model": "claude-sonnet-5-5",
+      "safety_identifier": "00000000-0000-4000-8000-000000000000",
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Read a file from the workspace.",
+          "name": "read_file",
+          "parameters": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
             ],
             "type": "object"
           },
@@ -971,6 +1228,32 @@ expression: outcomes
     "message": "`prompt_cache_options` comes from an OpenAI Chat Completions request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format.",
     "param": null,
     "unsupported": "prompt_cache_options"
+  },
+  "prompt-cache-breakpoint-empty-text": {
+    "body": {
+      "input": [
+        {
+          "content": [
+            {
+              "text": "You are the support assistant for Northwind Mobile. Policy summary: plans renew monthly on the signup date; customers may cancel online at any time before renewal; no fees apply for cancellation; partial months are not refunded; roaming add-ons expire with the plan. Always answer in plain language and cite the relevant policy point.",
+              "type": "input_text"
+            },
+            {
+              "text": "",
+              "type": "input_text"
+            }
+          ],
+          "role": "developer"
+        },
+        {
+          "content": "Can I keep my roaming add-on after cancelling?",
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "store": false
+    },
+    "path": "/v1/responses"
   },
   "providers/alibaba/allowed-tools": {
     "message": "`enable_thinking` comes from an OpenAI Chat Completions request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format.",
