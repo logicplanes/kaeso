@@ -3,7 +3,7 @@ import { Matrix, STATE_COLUMNS, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "ClientButton",
-  description: "An agent client's mark in a raised circle, such as Claude, Grok Build or GitHub Copilot, that opens how to connect it.",
+  description: "An agent client's mark in a raised circle, such as Claude, Grok Build (formerly Cursor) or GitHub Copilot, that opens how to connect it.",
   group: "Kaeso",
   entry: "kaeso",
   import: "ClientButton",

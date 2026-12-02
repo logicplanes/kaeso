@@ -45,7 +45,7 @@ The first sends your prompts and the TUI's replies, the second each tool call's 
 | `grok_code.user_prompt`, `grok_code.assistant_response` | The turn's prompt, with its first request, and its reply, with its last |
 | `grok_code.tool_result` of an MCP tool | A tool call with its server, tool, duration and outcome |
 
-The TUI counts the whole prompt as input, cached tokens included, and the reasoning apart from the output; Kaeso keeps its own counts apart. Its requests count as xAI's, and a model xAI doesn't sell, such as a Claude model, as its maker's. They're priced from the project's catalogue or KPMR, and otherwise at the cost the TUI reported. When you're signed in with an account that has an email address, each event names it, so a source that matches members by email counts the request for that member.
+The TUI counts the whole prompt as input, cached tokens included, and the reasoning apart from the output; Kaeso keeps its own counts apart. Its requests count as xAI's, priced from the project's catalogue or KPMR. A model xAI doesn't sell, such as a Claude model, counts at the provider that prices it in the project's catalogue, or in KPMR at its maker or its only seller. A request still without a price counts as xAI's, at the cost the TUI reported. When you're signed in with an account that has an email address, each event names it, so a source that matches members by email counts the request for that member.
 
 ## Next steps
 

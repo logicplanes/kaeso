@@ -946,7 +946,7 @@
   "Every agent looks the same; write its model family with useModelName where it matters.": "Jeder Agent sieht gleich aus; schreiben Sie seine Modellfamilie mit useModelName dazu, wo es darauf ankommt.",
   "Every size": "Jede Größe",
   "Agent": "Agent",
-  "An agent client's mark in a raised circle, such as Claude, Grok Build or GitHub Copilot, that opens how to connect it.": "Das Zeichen eines Agent-Clients in einem erhabenen Kreis, etwa Claude, Grok Build oder GitHub Copilot, das zeigt, wie man ihn verbindet.",
+  "An agent client's mark in a raised circle, such as Claude, Grok Build (formerly Cursor) or GitHub Copilot, that opens how to connect it.": "Das Zeichen eines Agent-Clients in einem erhabenen Kreis, etwa Claude, Grok Build (früher Cursor) oder GitHub Copilot, das zeigt, wie man ihn verbindet.",
   "Clients": "Clients",
   "The client's name; also the tooltip.": "Der Name des Clients; zugleich der Tooltip.",
   "Which client's mark it shows; `cursor` is Grok Build, formerly Cursor, which kept Cursor's cube.": "Welches Client-Zeichen sie zeigt; `cursor` ist Grok Build, früher Cursor, das den Würfel von Cursor behalten hat.",
