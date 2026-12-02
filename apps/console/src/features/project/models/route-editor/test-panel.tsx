@@ -206,7 +206,7 @@ function outcome(at: TraceStep): string {
       if (at.explored) return t("models.route.trace.explores", "Tries branch {n} first so it gets measured", values);
       if (at.branches.every((b) => b.value === null || b.value === undefined))
         return t("models.route.trace.inOrder", "No numbers to compare; takes the branches in order", values);
-      return t("models.route.trace.best", "{by}: branch {n} first, {number}", values);
+      return t("models.route.trace.best", "Branch {n} first, {number}", values);
     }
     case "model":
       return at.attempt === 1

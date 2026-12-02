@@ -592,7 +592,7 @@
   "models.route.addBest": "回退到最优模型",
   "models.route.trace.explores": "先尝试分支 {n}，以便得到测量",
   "models.route.trace.inOrder": "没有可比较的数值；按顺序走各分支",
-  "models.route.trace.best": "{by}：先走分支 {n}，{number}",
+  "models.route.trace.best": "先走分支 {n}，{number}",
   "models.route.sent.bestFallback": "没有分支应答；走回退",
   "models.route.sent.bestBranch": "尝试分支 {n}",
   "models.route.branchShort": "分支 {n}",

@@ -592,7 +592,7 @@
   "models.route.addBest": "Auf das beste Modell ausweichen",
   "models.route.trace.explores": "Versucht zuerst Zweig {n}, damit er gemessen wird",
   "models.route.trace.inOrder": "Keine Werte zum Vergleichen; nimmt die Zweige der Reihe nach",
-  "models.route.trace.best": "{by}: Zweig {n} zuerst, {number}",
+  "models.route.trace.best": "Zweig {n} zuerst, {number}",
   "models.route.sent.bestFallback": "Kein Zweig antwortete; nimmt den Fallback",
   "models.route.sent.bestBranch": "Versucht Zweig {n}",
   "models.route.branchShort": "Zweig {n}",

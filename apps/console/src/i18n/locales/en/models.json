@@ -540,7 +540,7 @@
   "models.route.total": "Total",
   "models.route.totalOff": "{total}%, not 100%",
   "models.route.totalOk": "100%",
-  "models.route.trace.best": "{by}: branch {n} first, {number}",
+  "models.route.trace.best": "Branch {n} first, {number}",
   "models.route.trace.drew": "Drew {draw} of 100; takes branch {n}, {weight}",
   "models.route.trace.explores": "Tries branch {n} first so it gets measured",
   "models.route.trace.fails": "Doesn't hold; takes Else",

@@ -630,19 +630,18 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           ),
         }))}
       />
-      {step.by !== "least_busy" && (
+      {step.by === "cost" && (
         <Text variant="small" tone="secondary">
-          {step.by === "cost"
-            ? t("models.route.best.forCost", "For a request of {count} input tokens, as set on the Test tab, and the output these models usually write.", {
-                count: formatNumber(ctx.numbersFor.tokens),
-              })
-            : ctx.numbersFor.streamed
-              ? t("models.route.best.forStreamed", "For streamed requests, as set on the Test tab.")
-              : t("models.route.best.forWhole", "For requests that aren't streamed, as set on the Test tab.")}
+          {t("models.route.best.forCost", "For a request of {count} input tokens, as set on the Test tab, and the output these models usually write.", {
+            count: formatNumber(ctx.numbersFor.tokens),
+          })}
         </Text>
       )}
       {(step.by === "latency" || step.by === "throughput") && (
         <Text variant="small" tone="secondary">
+          {ctx.numbersFor.streamed
+            ? t("models.route.best.forStreamed", "For streamed requests, as set on the Test tab.")
+            : t("models.route.best.forWhole", "For requests that aren't streamed, as set on the Test tab.")}{" "}
           {t("models.route.best.exploreHint", "A branch with under 5 recent requests gets a small share of requests so it is measured.")}
         </Text>
       )}

@@ -457,7 +457,7 @@ describe("A best step in the Test tab", () => {
     await user.click(await screen.findByRole("tab", { name: "Test" }));
     await user.click(await screen.findByRole("radio", { name: "Preview" }));
     const panel = await screen.findByRole("complementary", { name: "Step settings" });
-    expect(await within(panel).findByText("Lowest latency: branch 2 first, 304 ms over 37 requests")).toBeInTheDocument();
+    expect(await within(panel).findByText("Branch 2 first, 304 ms over 37 requests")).toBeInTheDocument();
 
     answer = ranking(true, [null, 304]);
     await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "5");
