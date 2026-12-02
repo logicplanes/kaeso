@@ -63,6 +63,50 @@ codex
 
 Codex sends OpenAI-only parts with every turn. Kaeso translates them for other models: it turns Codex's tool groups and MCP tools into plain tools, and its web search into the model's own web search. A thread can switch models: the history of a GPT model's tools carries over.
 
+Codex knows its own catalog of OpenAI models only. For any other model it warns that the model's metadata is missing and leaves out `apply_patch`, its editing tool, so the model edits files through shell commands. To give the model `apply_patch`, describe the model in a catalog file of your own and name the file in `~/.codex/config.toml` ([Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)):
+
+```toml
+model_catalog_json = "/home/you/.codex/kaeso-models.json"
+```
+
+The file replaces Codex's catalog, so list every model you use, each in this shape:
+
+```json
+{
+  "models": [
+    {
+      "slug": "claude-sonnet-5-5",
+      "display_name": "claude-sonnet-5-5",
+      "description": "Claude Sonnet 5.5 through Kaeso",
+      "default_reasoning_level": "medium",
+      "supported_reasoning_levels": [
+        { "effort": "low", "description": "low" },
+        { "effort": "medium", "description": "medium" },
+        { "effort": "high", "description": "high" }
+      ],
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 0,
+      "base_instructions": "",
+      "supports_reasoning_summaries": true,
+      "default_reasoning_summary": "auto",
+      "support_verbosity": false,
+      "apply_patch_tool_type": "freeform",
+      "truncation_policy": { "mode": "bytes", "limit": 10000 },
+      "context_window": 200000,
+      "max_context_window": 200000,
+      "effective_context_window_percent": 95,
+      "supports_parallel_tool_calls": true,
+      "experimental_supported_tools": [],
+      "input_modalities": ["text", "image"]
+    }
+  ]
+}
+```
+
+Codex then sends `apply_patch` as a freeform tool. Kaeso gives it to the model as a function tool and hands the model's calls back to Codex as freeform calls ([freeform tools](../development/kpp/cross-format.md#freeform-tools)).
+
 Models without web search, such as Mistral, get the request without it. Claude and Grok search only live, while Codex's default, `web_search = "cached"`, asks for OpenAI's cache of pages, so with that default they get no web search either. Set `web_search = "live"` to let them search.
 
 > [!NOTE]

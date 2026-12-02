@@ -792,6 +792,113 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "codex-freeform-apply-patch": {
+    "body": {
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "You are a coding agent. Edit files with apply_patch and run commands with exec_command.",
+              "type": "text"
+            },
+            {
+              "text": "<permissions instructions>Commands run without a sandbox.</permissions instructions>",
+              "type": "text"
+            }
+          ],
+          "role": "system"
+        },
+        {
+          "content": "Add a greet function to hello.py.",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"input\":\"*** Begin Patch\\n*** Add File: hello.py\\n+def greet():\\n+    return \\\"hi\\\"\\n*** End Patch\\n\"}",
+                "name": "apply_patch"
+              },
+              "id": "call_ap1",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "Success. Updated the following files:\nA hello.py\n",
+          "role": "tool",
+          "tool_call_id": "call_ap1"
+        },
+        {
+          "content": "Added greet() to hello.py.",
+          "role": "assistant"
+        },
+        {
+          "content": "Now make it greet by name.",
+          "role": "user"
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "01a20000-0000-7000-8000-000000000001",
+      "reasoning_effort": "medium",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "description": "Shell command to execute.",
+                  "type": "string"
+                },
+                "workdir": {
+                  "description": "Working directory for the command. Defaults to the turn cwd.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "The `apply_patch` tool can be used to edit files. This is a FREEFORM tool, so do not wrap the patch in JSON.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n",
+            "name": "apply_patch",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "input": {
+                  "description": "The tool's whole input text.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
   "codex-model-switch": {
     "body": {
       "messages": [
@@ -830,10 +937,6 @@ expression: outcomes
         },
         {
           "content": "The search result describes Kaeso as a self-hosted gateway with a single compatible API and controls for keys, routing, limits, and logs. I’m writing `OK` to `proof.txt` now.",
-          "role": "assistant"
-        },
-        {
-          "content": null,
           "role": "assistant",
           "tool_calls": [
             {
@@ -1889,10 +1992,6 @@ expression: outcomes
         },
         {
           "content": "The search result describes Kaeso as a self-hosted gateway with a single compatible API and controls for keys, routing, limits, and logs. I’m writing `OK` to `proof.txt` now.",
-          "role": "assistant"
-        },
-        {
-          "content": null,
           "role": "assistant",
           "tool_calls": [
             {
