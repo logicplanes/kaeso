@@ -17,7 +17,7 @@ Damit der Agent diese Regeln bei jeder Arbeit an der Oberfläche liest:
   @node_modules/@logicplanes/kaeso-ui/AGENTS.md
   ```
 
-- **Codex, Cursor und andere Agents, die `AGENTS.md` lesen:** diese Zeile in die `AGENTS.md` des Projekts aufnehmen:
+- **Codex, Grok Build (früher Cursor) und andere Agents, die `AGENTS.md` lesen:** diese Zeile in die `AGENTS.md` des Projekts aufnehmen:
 
   ```
   Before writing interface code, read node_modules/@logicplanes/kaeso-ui/AGENTS.md and follow it.

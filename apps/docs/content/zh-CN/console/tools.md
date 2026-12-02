@@ -25,7 +25,7 @@ order: 6
 
 **连接**标签页或页眉中的**连接客户端**会显示门户地址，例如 `https://kaeso.example.com/mcp/proj_…`，并带有复制按钮。
 
-1. 选择客户端：Claude、ChatGPT、Cursor 或 GitHub Copilot。对话框会显示该客户端的步骤，并已填好地址。
+1. 选择客户端：Claude、ChatGPT、Grok Build（原 Cursor）或 GitHub Copilot。对话框会显示该客户端的步骤，并已填好地址。
 2. 在客户端中添加该地址。客户端会打开您的浏览器，您在其中登录 Kaeso。
 3. 检查客户端请求的内容，然后选择**连接**。同意页面会列出每个服务器以及客户端可调用的工具数量，展开后显示工具名称，并列出您仍需连接自己账户的服务器。
 
