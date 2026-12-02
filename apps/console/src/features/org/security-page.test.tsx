@@ -598,7 +598,7 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("SAML 2.0")).toBeInTheDocument();
     expect(screen.getByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
     expect(screen.getByText("https://login.northwind.test/saml/sso")).toBeInTheDocument();
-    expect(screen.getByText(/^Read from its address every six hours; last /)).toBeInTheDocument();
+    expect(screen.getByText(/^Last read .+; read from its address every six hours\.$/)).toBeInTheDocument();
     // An inline copy button is named by the value it shows; its label is the tooltip.
     expect(screen.getByRole("button", { name: "https://login.northwind.test/saml/metadata" })).toBeInTheDocument();
     expect(screen.getByText("3F:A2:C4:E1:B7:D9:A0:F5:8C:6E:2D:1B:4A:7F:9C:03:E5:D8:B2:A6:F1:C4:E7:D0:A3:B9:C5:F8:E2:D1:A4:B7")).toBeInTheDocument();

@@ -690,7 +690,7 @@
   "org.sso.metadataFromUrl": "An address",
   "org.sso.metadataFromXml": "Pasted XML",
   "org.sso.metadataPasted": "Pasted; paste it again when the certificate changes.",
-  "org.sso.metadataRead": "Read from its address every six hours; last {when}.",
+  "org.sso.metadataRead": "Last read {when}; read from its address every six hours.",
   "org.sso.metadataSource": "Metadata from",
   "org.sso.metadataUrl": "Metadata URL",
   "org.sso.metadataUrlExample": "https://idp.example.com/saml/metadata",

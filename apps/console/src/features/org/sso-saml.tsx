@@ -78,7 +78,7 @@ export function SamlRows({ saml }: { saml: SamlView }) {
         description={
           saml.metadata_url
             ? saml.metadata_read_at
-              ? t("org.sso.metadataRead", "Read from its address every six hours; last {when}.", { when: formatRelative(saml.metadata_read_at) })
+              ? t("org.sso.metadataRead", "Last read {when}; read from its address every six hours.", { when: formatRelative(saml.metadata_read_at) })
               : t("org.sso.metadataAddress", "Read from its address every six hours.")
             : t("org.sso.metadataPasted", "Pasted; paste it again when the certificate changes.")
         }
