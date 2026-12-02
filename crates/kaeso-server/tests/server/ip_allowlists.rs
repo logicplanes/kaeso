@@ -22,7 +22,10 @@ struct Answer {
 
 impl Answer {
     fn message(&self) -> &str {
-        self.body["error"]["message"].as_str().unwrap_or_default()
+        self.body
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
     }
 }
 

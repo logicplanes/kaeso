@@ -315,5 +315,9 @@
   "format.limitKind.cachedTokenBudget": "Cache-Token-Budget",
   "format.limitKind.inputTokenRate": "Input-Token-Rate",
   "format.limitKind.outputTokenRate": "Output-Token-Rate",
-  "format.limitKind.cachedTokenRate": "Cache-Token-Rate"
+  "format.limitKind.cachedTokenRate": "Cache-Token-Rate",
+  "format.audit.action.projectAllowedNetworks": "Erlaubte Netzwerke des Projekts geändert",
+  "format.audit.action.securityAllowedNetworks": "Erlaubte Netzwerke geändert",
+  "format.audit.action.keyAllowedNetworks": "Erlaubte Netzwerke des Schlüssels geändert",
+  "format.audit.action.platformKeyAllowedNetworks": "Erlaubte Netzwerke des Plattform-Schlüssels geändert"
 }

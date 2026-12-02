@@ -1,6 +1,5 @@
 ---
 source: crates/kaeso-core/src/rights/tests.rs
-assertion_line: 816
 expression: rights_reference()
 ---
 ## Organization rights
@@ -34,6 +33,7 @@ expression: rights_reference()
 | `security.sso.require` ⚠ | Security | Require SSO | Require the accounts this organization manages to sign in only through its SSO. |  | ✓ |  |
 | `security.2fa.require` | Security | Require two-factor | Require two-factor authentication for members. |  | ✓ |  |
 | `security.key_policy.manage` | Security | Set key lifetime | Set the organization's maximum key lifetime. |  |  |  |
+| `security.allowed_networks.manage` | Security | Set allowed networks | Set the networks the organization's API keys may be used from. |  |  |  |
 | `guardrails.view` | Security | View guardrails | See the organization's guardrails and the projects that use them (never their secrets). |  |  |  |
 | `guardrails.manage` ⚠ | Security | Manage guardrails | Add, change, test and delete guardrails, and choose the projects that use them. | `guardrails.view` | ✓ |  |
 | `platform_keys.view` | Keys | View platform keys | See the organization's platform keys (metadata). |  |  |  |
@@ -77,6 +77,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` | Keys | Create service account keys | Create and rotate keys for the project's service accounts. | `service_accounts.view` |  |  |
 | `keys.platform_access.grant` ⚠ | Keys | Give keys platform access | Give a new key access to the Platform API. |  | ✓ |  |
 | `security.key_policy.project.manage` | Keys | Set key lifetime | Set the project's maximum key lifetime. |  |  |  |
+| `security.allowed_networks.project.manage` | Keys | Set allowed networks | Set the networks the project's API keys may be used from. |  |  |  |
 | `models.view` | Models | View models | See the project's models, aliases and routing. |  |  |  |
 | `models.manage` | Models | Manage models | Add, change and remove models and aliases. | `models.view` |  |  |
 | `tools.view` | Tools | View tools | See the project's MCP servers and tools, and the clients connected to its portal. |  |  |  |
@@ -144,6 +145,7 @@ expression: rights_reference()
 | `security.sso.require` | ✓ | ✓ |  |  |  |  |
 | `security.2fa.require` | ✓ | ✓ |  |  |  |  |
 | `security.key_policy.manage` | ✓ | ✓ |  |  |  |  |
+| `security.allowed_networks.manage` | ✓ | ✓ |  |  |  |  |
 | `guardrails.view` | ✓ | ✓ |  | ✓ | ✓ |  |
 | `guardrails.manage` | ✓ | ✓ |  |  |  |  |
 | `platform_keys.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -187,6 +189,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` | ✓ | ✓ |  |  |  |  |
 | `keys.platform_access.grant` | ✓ | ✓ |  |  |  |  |
 | `security.key_policy.project.manage` | ✓ | ✓ |  |  |  |  |
+| `security.allowed_networks.project.manage` | ✓ | ✓ |  |  |  |  |
 | `models.view` | ✓ | ✓ |  |  | ✓ |  |
 | `models.manage` | ✓ | ✓ |  |  |  |  |
 | `tools.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -228,6 +231,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` | ✓ |  |  |
 | `keys.platform_access.grant` | ✓ |  |  |
 | `security.key_policy.project.manage` | ✓ |  |  |
+| `security.allowed_networks.project.manage` | ✓ |  |  |
 | `models.view` | ✓ | ✓ | ✓ |
 | `models.manage` | ✓ |  |  |
 | `tools.view` | ✓ | ✓ | ✓ |
@@ -311,6 +315,7 @@ expression: rights_reference()
 | `security.sso.require` |  |  |  |  |
 | `security.2fa.require` |  |  | ✓ | ✓ |
 | `security.key_policy.manage` |  |  | ✓ | ✓ |
+| `security.allowed_networks.manage` |  |  | ✓ | ✓ |
 | `guardrails.view` | ✓ | ✓ | ✓ | ✓ |
 | `guardrails.manage` |  |  | ✓ | ✓ |
 | `platform_keys.view` |  |  | ✓ | ✓ |
@@ -354,6 +359,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` |  |  | ✓ | ✓ |
 | `keys.platform_access.grant` |  |  | ✓ | ✓ |
 | `security.key_policy.project.manage` |  |  | ✓ | ✓ |
+| `security.allowed_networks.project.manage` |  |  | ✓ | ✓ |
 | `models.view` | ✓ | ✓ | ✓ | ✓ |
 | `models.manage` |  | ✓ | ✓ | ✓ |
 | `tools.view` | ✓ | ✓ | ✓ | ✓ |

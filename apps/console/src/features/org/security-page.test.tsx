@@ -565,3 +565,61 @@ describe("maximum key lifetime", () => {
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: null }]);
   });
 });
+
+describe("allowed networks", () => {
+  const PUT = "orgs/:org/security/allowed-networks";
+  const networksField = () => screen.getByRole("textbox", { name: "Networks" });
+
+  it("says keys work from everywhere until a list is saved", async () => {
+    signedIn();
+    serveSecurity(security());
+    on("GET", "me/address", { address: "203.0.113.7" });
+    on("PUT", PUT, security({ allowed_networks: ["203.0.113.0/24", "2001:db8::/32"] }));
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText("API keys work from every address.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
+    await user.type(networksField(), "203.0.113.0/24\n2001:db8::/32");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["203.0.113.0/24", "2001:db8::/32"] }]);
+  });
+
+  it("refuses an entry that isn't a network", async () => {
+    signedIn();
+    serveSecurity(security());
+    on("GET", "me/address", { address: "203.0.113.7" });
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Edit allowed networks" }));
+    await user.type(networksField(), "office");
+    expect(await screen.findByText("`office` is not a network; write one such as `203.0.113.0/24`.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("warns before saving a list that leaves the person's own address out", async () => {
+    signedIn();
+    serveSecurity(security({ allowed_networks: ["203.0.113.0/24"] }));
+    on("GET", "me/address", { address: "::ffff:203.0.113.7" });
+    on("PUT", PUT, security({ allowed_networks: ["198.51.100.0/24"] }));
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText("203.0.113.0/24")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
+    await user.clear(networksField());
+    await user.type(networksField(), "198.51.100.0/24");
+    await waitFor(() => expect(requests("GET", "me/address")).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Save a list without your address?" });
+    expect(dialog).toHaveTextContent("Your address ::ffff:203.0.113.7 is not in this list, so Platform API keys you use from here stop working.");
+    expect(requests("PUT", PUT)).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Save anyway" }));
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["198.51.100.0/24"] }]);
+  });
+
+  it("only shows the list to someone who can't set it", async () => {
+    withRights(["org.view"], { role: "admin" });
+    serveSecurity(security({ allowed_networks: ["203.0.113.0/24"] }));
+    await renderApp(PATH);
+    expect(await screen.findByText("203.0.113.0/24")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit allowed networks" })).not.toBeInTheDocument();
+  });
+});

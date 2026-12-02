@@ -75,6 +75,25 @@ A key also stops working when it expires, when its project is archived, and when
 
 **API keys** in your [account](account.md) lists your own keys across every project, where you can disable, enable or archive them. You create new keys in a project.
 
+## Allowed networks
+
+A list of allowed networks limits where keys work from. The organization, a project and a single key can each hold one, of up to 50 IPv4 or IPv6 networks in CIDR form, such as `203.0.113.0/24` or `2001:db8::/32`. A single address counts as a network of one.
+
+| List         | Where you set it                                           | Right                                   |
+| ------------ | ---------------------------------------------------------- | --------------------------------------- |
+| Organization | **Organization settings**, **Security**                    | **Set allowed networks**                |
+| Project      | The project's **Settings**                                 | **Set allowed networks** in the project |
+| Key          | The key's sheet, or a platform key's details               | **Manage all keys**, or **Create platform keys** |
+
+A request passes only when the caller's address is inside every list that is set: the organization's, then the project's, then the key's. An empty list restricts nothing. Platform keys follow the organization's list and their own.
+
+Kaeso checks every request a key authenticates: the model API with its realtime WebSockets, the Platform API and the MCP portal. A refused request gets a 403 that names the caller's address, the request log records it, and `kaeso_ip_allowlist_refusals_total` counts it ([health and metrics](../self-hosting/monitoring.md)). A changed list applies to the next request on every gateway. Console sessions aren't checked, so a list never locks you out of the console.
+
+Before you save a list that leaves out your own address, the console asks, because platform keys you use from there stop working.
+
+> [!IMPORTANT]
+> The list is only as good as `KAESO_TRUSTED_PROXIES`. Kaeso reads the caller's address from `X-Forwarded-For` only when a trusted proxy sends it. Trust too much and a caller can claim any address; trust too little and every caller looks like your proxy ([reverse proxies](../self-hosting/domains-and-tls.md)).
+
 ## Platform keys
 
 Platform keys are for scripts and infrastructure that manage the whole organization, such as Terraform. A platform key starts with `sk-kso-org-`. It acts with the Admin role's rights in the organization and every project, and never calls models.

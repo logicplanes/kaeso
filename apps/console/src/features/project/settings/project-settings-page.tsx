@@ -35,6 +35,7 @@ import { ModelLifecycleSection } from "./model-lifecycle-section";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { useNeedsRight } from "~/auth/needs-right";
+import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 
@@ -64,6 +65,24 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
               />
               {rights.has("security.key_policy.project.manage") && (
                 <KeyLifetime org={org} project={project} days={p.max_key_lifetime_days ?? null} archived={!!p.archived_at} />
+              )}
+              {rights.has("security.allowed_networks.project.manage") && (
+                <AllowedNetworksSection
+                  spacing="settings"
+                  networks={p.allowed_networks}
+                  description={t("project.settings.networksHint", "Where this project's API keys work from, within the organization's networks.")}
+                  empty={t("project.settings.networksEmpty", "No list of its own; the organization's networks apply.")}
+                  canEdit={!p.archived_at}
+                  invalidates={[projectViewKey(org, project)]}
+                  save={async (allowed_networks) =>
+                    data(
+                      await api.PUT("/platform/v1/orgs/{org}/projects/{project}/allowed-networks", {
+                        params: { path: { org, project } },
+                        body: { allowed_networks },
+                      }),
+                    )
+                  }
+                />
               )}
               {requestLogs && <ContentLogging org={org} project={project} canChange={rights.has("logs.content.manage")} archived={!!p.archived_at} />}
               <RetriesSection org={org} project={project} retries={p.retries} canChange={rights.has("project.update")} archived={!!p.archived_at} />

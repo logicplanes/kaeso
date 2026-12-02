@@ -776,5 +776,8 @@
   "org.general.limitsZoneSaved": "Limits beginnen jetzt in {zone} neu",
   "org.general.limitsZoneFollows": "Limits beginnen jetzt in der Zeitzone der Instanz neu",
   "org.general.limitsZone": "Zeitzone für Limits",
-  "org.general.limitsZoneHint": "Tages-, Wochen- und Monatslimits beginnen in ihr neu."
+  "org.general.limitsZoneHint": "Tages-, Wochen- und Monatslimits beginnen in ihr neu.",
+  "org.networks.description": "Von wo die API-Schlüssel der Organisation funktionieren; Konsolensitzungen werden nicht geprüft.",
+  "org.networks.empty": "API-Schlüssel funktionieren von jeder Adresse aus.",
+  "org.platformKeys.networksEmpty": "Keine eigene Liste; die Netzwerke der Organisation gelten."
 }

@@ -75,6 +75,25 @@ Ein Schlüssel hört auch auf zu funktionieren, wenn er abläuft, wenn sein Proj
 
 **API-Schlüssel** in Ihrem [Konto](account.md) listet Ihre eigenen Schlüssel aus allen Projekten, wo Sie sie deaktivieren, aktivieren oder archivieren können. Neue Schlüssel erstellen Sie in einem Projekt.
 
+## Erlaubte Netzwerke
+
+Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Organisation, ein Projekt und ein einzelner Schlüssel können je eine halten, mit bis zu 50 IPv4- oder IPv6-Netzwerken in CIDR-Schreibweise, etwa `203.0.113.0/24` oder `2001:db8::/32`. Eine einzelne Adresse zählt als Netzwerk mit einer Adresse.
+
+| Liste        | Wo Sie sie festlegen                                             | Recht                                        |
+| ------------ | ---------------------------------------------------------------- | -------------------------------------------- |
+| Organisation | **Organisationseinstellungen**, **Sicherheit**                   | **Erlaubte Netzwerke festlegen**             |
+| Projekt      | Die **Einstellungen** des Projekts                               | **Erlaubte Netzwerke festlegen** im Projekt  |
+| Schlüssel    | Das Sheet des Schlüssels oder die Details eines Plattform-Schlüssels | **Alle Schlüssel verwalten** oder **Plattform-Schlüssel erstellen** |
+
+Eine Anfrage wird nur angenommen, wenn die Adresse des Aufrufers in jeder gesetzten Liste liegt: in der der Organisation, dann des Projekts, dann des Schlüssels. Eine leere Liste schränkt nichts ein. Für Plattform-Schlüssel gelten die Liste der Organisation und ihre eigene.
+
+Kaeso prüft jede Anfrage, die ein Schlüssel authentifiziert: die Modell-API mit ihren Echtzeit-WebSockets, die Platform API und das MCP-Portal. Eine abgelehnte Anfrage erhält einen 403, der die Adresse des Aufrufers nennt, das Anfrageprotokoll verzeichnet sie, und `kaeso_ip_allowlist_refusals_total` zählt sie ([Zustand und Metriken](../self-hosting/monitoring.md)). Eine geänderte Liste gilt auf jedem Gateway ab der nächsten Anfrage. Konsolensitzungen werden nicht geprüft, eine Liste sperrt Sie also nie aus der Konsole aus.
+
+Bevor Sie eine Liste speichern, die Ihre eigene Adresse auslässt, fragt die Konsole nach, weil Plattform-Schlüssel, die Sie von dort nutzen, dann nicht mehr funktionieren.
+
+> [!IMPORTANT]
+> Die Liste ist nur so gut wie `KAESO_TRUSTED_PROXIES`. Kaeso liest die Adresse des Aufrufers nur dann aus `X-Forwarded-For`, wenn ein vertrauenswürdiger Proxy den Header sendet. Vertrauen Sie zu vielen, kann ein Aufrufer jede Adresse vorgeben; vertrauen Sie zu wenigen, sieht jeder Aufrufer wie Ihr Proxy aus ([Reverse-Proxys](../self-hosting/domains-and-tls.md)).
+
 ## Plattform-Schlüssel
 
 Plattform-Schlüssel sind für Skripte und Infrastruktur, die die ganze Organisation verwalten, etwa Terraform. Ein Plattform-Schlüssel beginnt mit `sk-kso-org-`. Er handelt mit den Rechten der Rolle Admin in der Organisation und jedem Projekt und ruft nie Modelle auf.

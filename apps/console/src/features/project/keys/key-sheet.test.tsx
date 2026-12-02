@@ -572,3 +572,23 @@ describe("KeySheet", () => {
     expect(within(dialog).queryByRole("link", { name: "See requests" })).not.toBeInTheDocument();
   });
 });
+
+describe("a key's allowed networks", () => {
+  const PUT = `${KEY}/allowed-networks`;
+
+  it("saves the key's own list", async () => {
+    signedIn();
+    projectData();
+    keyApi(apiKey());
+    on("PUT", PUT, apiKey({ allowed_networks: ["2001:db8::/32"] }));
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+    const dialog = await sheet();
+    expect(await within(dialog).findByText("No list of its own; the project's and the organization's networks apply.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Edit allowed networks" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Networks" }), "2001:db8::/32");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["2001:db8::/32"] }]);
+    expect(requests("GET", "me/address")).toHaveLength(0);
+  });
+});

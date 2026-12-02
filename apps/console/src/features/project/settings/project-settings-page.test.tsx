@@ -372,3 +372,26 @@ describe("archiving the project", () => {
     expect(router.state.location.pathname.startsWith(`/orgs/${ORG}`)).toBe(true);
   });
 });
+
+describe("the project's allowed networks", () => {
+  const PUT = "orgs/:org/projects/:project/allowed-networks";
+
+  it("saves the project's list", async () => {
+    setUp();
+    on("PUT", PUT, project({ allowed_networks: ["203.0.113.0/24"] }));
+    const { user } = await renderApp(projectPath("settings"));
+    expect(await screen.findByText("No list of its own; the organization's networks apply.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
+    await user.type(screen.getByRole("textbox", { name: "Networks" }), "203.0.113.0/24");
+    await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1) as HTMLElement);
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["203.0.113.0/24"] }]);
+  });
+
+  it("hides the list without the right to set it", async () => {
+    setUp({ rights: ["project.view"], view: project({ allowed_networks: ["203.0.113.0/24"] }) });
+    await renderApp(projectPath("settings"));
+    expect(await screen.findByText(PROJECT)).toBeInTheDocument();
+    expect(screen.queryByText("Allowed networks")).not.toBeInTheDocument();
+  });
+});

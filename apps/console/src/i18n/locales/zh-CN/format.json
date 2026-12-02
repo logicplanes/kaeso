@@ -315,5 +315,9 @@
   "format.limitKind.cachedTokenBudget": "缓存 Token 预算",
   "format.limitKind.inputTokenRate": "输入 Token 速率",
   "format.limitKind.outputTokenRate": "输出 Token 速率",
-  "format.limitKind.cachedTokenRate": "缓存 Token 速率"
+  "format.limitKind.cachedTokenRate": "缓存 Token 速率",
+  "format.audit.action.projectAllowedNetworks": "已更改项目允许的网络",
+  "format.audit.action.securityAllowedNetworks": "已更改允许的网络",
+  "format.audit.action.keyAllowedNetworks": "已更改密钥允许的网络",
+  "format.audit.action.platformKeyAllowedNetworks": "已更改平台密钥允许的网络"
 }

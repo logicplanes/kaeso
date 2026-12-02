@@ -441,5 +441,7 @@
   "project.lifecycle.moveOff": "别名保留该模型；请您自行切换。",
   "project.lifecycle.serve": "用替代模型应答已停用的模型",
   "project.lifecycle.serveOn": "指定已停用模型的应用会得到替代模型的应答。",
-  "project.lifecycle.serveOff": "对已停用模型的请求会以 410 失败。"
+  "project.lifecycle.serveOff": "对已停用模型的请求会以 410 失败。",
+  "project.settings.networksEmpty": "没有自己的列表；适用组织的网络。",
+  "project.settings.networksHint": "此项目的 API 密钥可以从哪些网络使用，限于组织的网络之内。"
 }

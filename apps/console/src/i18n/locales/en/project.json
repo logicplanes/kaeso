@@ -218,6 +218,8 @@
   "project.settings.mediaOff": "Media is no longer kept",
   "project.settings.mediaOn": "Media is kept from now on",
   "project.settings.nameHint": "Shown in the sidebar and in request logs.",
+  "project.settings.networksEmpty": "No list of its own; the organization's networks apply.",
+  "project.settings.networksHint": "Where this project's API keys work from, within the organization's networks.",
   "project.settings.orgAllowsAtMost": "The organization allows at most {days, plural, one {# day} other {# days}}.",
   "project.settings.orgNoLimit": "The organization sets no limit.",
   "project.settings.picture": "Picture",

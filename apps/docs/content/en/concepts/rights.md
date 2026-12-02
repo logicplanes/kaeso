@@ -144,6 +144,7 @@ Every change of roles and rights follows these rules:
 | `security.sso.require` | Require SSO | Require the accounts this organization manages to sign in only through its SSO. | sensitive; recent sign-in |
 | `security.2fa.require` | Require two-factor | Require two-factor authentication for members. | recent sign-in |
 | `security.key_policy.manage` | Set key lifetime | Set the organization's maximum key lifetime. |  |
+| `security.allowed_networks.manage` | Set allowed networks | Set the networks the organization's API keys may be used from. |  |
 | `guardrails.view` | View guardrails | See the organization's guardrails and the projects that use them (never their secrets). |  |
 | `guardrails.manage` | Manage guardrails | Add, change, test and delete guardrails, and choose the projects that use them. | sensitive; recent sign-in; needs `guardrails.view` |
 
@@ -229,6 +230,7 @@ Every change of roles and rights follows these rules:
 | `service_accounts.keys.create` | Create service account keys | Create and rotate keys for the project's service accounts. | needs `service_accounts.view` |
 | `keys.platform_access.grant` | Give keys platform access | Give a new key access to the Platform API. | sensitive; recent sign-in |
 | `security.key_policy.project.manage` | Set key lifetime | Set the project's maximum key lifetime. |  |
+| `security.allowed_networks.project.manage` | Set allowed networks | Set the networks the project's API keys may be used from. |  |
 
 ### Models
 

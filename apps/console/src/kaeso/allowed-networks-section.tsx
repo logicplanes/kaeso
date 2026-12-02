@@ -1,0 +1,119 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { QueryKey } from "@tanstack/react-query";
+import { AlertDialog, Button, Section, Text, Textarea } from "@logicplanes/kaeso-ui";
+import { fieldError } from "~/api/field-error";
+import { callerAddressQuery } from "~/api/queries/me";
+import { useApiMutation } from "~/auth/mutation";
+import { t } from "~/i18n";
+import { toast } from "~/shell/toast";
+import { MAX_NETWORKS, excludes, networkLines, parseNetwork } from "./networks";
+
+export function AllowedNetworksSection({
+  networks,
+  description,
+  empty,
+  spacing = "none",
+  canEdit,
+  save: run,
+  invalidates,
+  warnsOwnAddress = false,
+}: {
+  networks: readonly string[];
+  description?: string;
+  empty: string;
+  spacing?: "settings" | "none";
+  canEdit: boolean;
+  save: (networks: string[]) => Promise<unknown>;
+  invalidates: QueryKey[];
+  warnsOwnAddress?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const address = useQuery({ ...callerAddressQuery, enabled: warnsOwnAddress && draft !== null });
+  const own = address.data?.address ?? null;
+  const save = useApiMutation({
+    mutationFn: (next: string[]) => run(next),
+    invalidates,
+    onSuccess: () => {
+      setDraft(null);
+      setConfirming(false);
+      toast.success(t("kaeso.networks.saved", "Allowed networks saved"));
+    },
+    onError: () => setConfirming(false),
+  });
+  const entries = networkLines(draft ?? "");
+  const wrong = entries.find((entry) => !parseNetwork(entry));
+  const problem = wrong
+    ? t("kaeso.networks.invalid", "`{entry}` is not a network; write one such as `203.0.113.0/24`.", { entry: wrong })
+    : entries.length > MAX_NETWORKS
+      ? t("kaeso.networks.tooMany", "A list takes at most {max} networks.", { max: MAX_NETWORKS })
+      : undefined;
+  const submit = () => {
+    if (problem) return;
+    if (warnsOwnAddress && own && excludes(entries, own)) setConfirming(true);
+    else save.mutate(entries);
+  };
+  return (
+    <Section
+      title={t("kaeso.networks.title", "Allowed networks")}
+      spacing={spacing}
+      {...(description ? { description } : {})}
+      actions={
+        canEdit && draft === null ? (
+          <Button size="sm" variant="ghost" aria-label={t("kaeso.networks.edit", "Edit allowed networks")} onClick={() => setDraft(networks.join("\n"))}>
+            {t("common.edit", "Edit")}
+          </Button>
+        ) : undefined
+      }
+    >
+      {draft === null ? (
+        networks.length === 0 ? (
+          <Text tone="secondary">{empty}</Text>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {networks.map((network) => (
+              <li key={network}>
+                <Text mono>{network}</Text>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
+        <div className="flex flex-col gap-12">
+          <Textarea
+            label={t("kaeso.networks.field", "Networks")}
+            description={t("kaeso.networks.fieldHint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
+            mono
+            rows={4}
+            autoFocus
+            placeholder="203.0.113.0/24"
+            value={draft}
+            error={problem ?? fieldError(save.error, "allowed_networks")}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div className="flex gap-8">
+            <Button size="sm" variant="primary" disabled={!!problem} loading={save.isPending && !confirming} onClick={submit}>
+              {t("common.save", "Save")}
+            </Button>
+            <Button size="sm" onClick={() => setDraft(null)}>
+              {t("common.cancel", "Cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
+      <AlertDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        tone="danger"
+        title={t("kaeso.networks.excludesYouTitle", "Save a list without your address?")}
+        description={t("kaeso.networks.excludesYou", "Your address {address} is not in this list, so Platform API keys you use from here stop working.", {
+          address: own ?? "",
+        })}
+        confirmLabel={t("kaeso.networks.saveAnyway", "Save anyway")}
+        loading={save.isPending}
+        onConfirm={() => save.mutateAsync(entries)}
+      />
+    </Section>
+  );
+}

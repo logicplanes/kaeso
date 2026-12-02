@@ -27398,7 +27398,7 @@
           "orgs"
         ],
         "summary": "Sets the networks the org's API keys may be used from; an empty list\nallows every address. Console sessions aren't checked.",
-        "description": "**Right:** `security.allowed_networks.manage` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "description": "**Right:** `security.allowed_networks.manage` on the organization in the path.",
         "operationId": "putOrgsOrgSecurityAllowedNetworks",
         "parameters": [
           {

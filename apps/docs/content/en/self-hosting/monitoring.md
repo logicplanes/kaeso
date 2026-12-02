@@ -77,6 +77,7 @@ services:
 | `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | When the gateway last tried to fetch KPMR's data, and 1 while that attempt failed, 0 after one succeeded. A run that found the sync not due isn't an attempt. To hear about a failing sync, alert on `kaeso_kpmr_last_attempt_failed == 1` held for a few hours; with several gateways, use `max()` across them. `kaeso kpmr sync` tries again at once and prints why it fails |
 | `kaeso_auth_failures_total{method, reason}` | Bursts of failed sign-ins or keys. `reason="throttled"` counts requests refused by [API key throttling](configuration.md#api-key-throttling) |
 | `kaeso_key_failure_blocks_total` | Any increase: an address is guessing API keys |
+| `kaeso_ip_allowlist_refusals_total{list}` | Requests refused outside the [allowed networks](../console/api-keys.md#allowed-networks) of the `org`, `project` or `key` list. A sudden rise: a leaked key, or a wrong `KAESO_TRUSTED_PROXIES` |
 | `kaeso_emails_total{kind, outcome}` | `outcome="failed"` or `dropped`: check the [email](email.md) settings |
 | `kaeso_webhook_deliveries_total{outcome}` | Tries to deliver [webhook](../console/webhooks.md) events: `delivered`, `retried` for a failed try that is tried again, `failed` after the last try, and `dropped` for events of a webhook that was turned off. A rise in `failed`: check the receivers |
 | `kaeso_build_info{version}` | The running version |

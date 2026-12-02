@@ -59,6 +59,7 @@ export function invite(overrides: Partial<InviteView> = {}): InviteView {
 
 export function platformKey(overrides: Partial<OrgKeyView> = {}): OrgKeyView {
   return {
+    allowed_networks: [],
     id: "opk_terraform",
     name: "Terraform",
     redacted: "kso_org_…a1b2",
@@ -122,6 +123,7 @@ export function sso(overrides: Partial<SsoView> = {}): SsoView {
 
 export function security(overrides: Partial<SecurityView> = {}): SecurityView {
   return {
+    allowed_networks: [],
     require_2fa: false,
     require_sso: false,
     sso: null,

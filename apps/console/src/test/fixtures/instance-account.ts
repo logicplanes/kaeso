@@ -95,6 +95,7 @@ export function instanceUser(overrides: Partial<InstanceUserView> = {}): Instanc
 
 export function instanceOrg(overrides: Partial<InstanceOrgView> = {}): InstanceOrgView {
   return {
+    allowed_networks: [],
     id: ORG,
     name: "Northwind Labs",
     state: "active",
@@ -155,6 +156,7 @@ export function sessionItem(overrides: Partial<SessionListItem> = {}): SessionLi
 
 export function key(overrides: Partial<KeyView> = {}): KeyView {
   return {
+    allowed_networks: [],
     id: "key_support",
     name: "support-bot",
     access: "inference",
