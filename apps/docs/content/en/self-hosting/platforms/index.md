@@ -53,7 +53,7 @@ The managed stacks on AWS and Google Cloud are not one click: you choose a regio
 
 | Need | How |
 | --- | --- |
-| A master key | `docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate`, kept in the platform's secret store and in a password manager; Coolify and Dokploy generate it, and you copy it into a password manager ([backups and master keys](../backups.md)) |
+| A master key | `docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate`, kept in the platform's secret store and in a password manager; Coolify and Dokploy generate it, and you copy it into a password manager ([backups and master keys](../backups.md)) |
 | Email | An SMTP server; `KAESO_MAIL_TRANSPORT=log` only for trying Kaeso ([email](../email.md)) |
 | The first user | `KAESO_SETUP_EMAIL`: the gateway emails the one-time setup link at every start until the first user exists, since the gateway image has no shell for `kaeso-gateway setup-link`; on Coolify, Dokploy and CapRover, `docker exec` on the server also runs it ([configuration](../configuration.md#settings)) |
 | Request logs | An external ClickHouse, such as ClickHouse Cloud, in `KAESO_CLICKHOUSE_URL`; without it, request logs are off and usage, limits and budgets work the same; Coolify, Dokploy and CapRover run ClickHouse beside Kaeso ([choose how to keep request logs](../installation.md#choose-how-to-keep-request-logs)) |

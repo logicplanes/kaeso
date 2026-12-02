@@ -5,7 +5,7 @@ import { translateMessage } from "~/api/gateway-errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { t } from "~/i18n";
 import { applyEvent, endResponse, isLive, newResponse, type ResponseState } from "../../playground/responses";
-import { walk, type DraftCondition, type DraftSplit, type DraftStep } from "./draft";
+import { walk, type DraftBest, type DraftCondition, type DraftSplit, type DraftStep } from "./draft";
 
 export type Walked = { path: string; model: string | null; status: number | null; ms: number | null };
 
@@ -35,6 +35,7 @@ export function parseRoute(header: string | null): Walked[] {
     if (!path) break;
     i = path.end;
     const step: Walked = { path: path.value, model: null, status: null, ms: null };
+    let choice = false;
     while (header[i] === ";") {
       const key = /^[a-z*][a-z0-9_.*-]*/.exec(header.slice(i + 1))?.[0] ?? "";
       i += 1 + key.length;
@@ -46,12 +47,13 @@ export function parseRoute(header: string | null): Walked[] {
         if (key === "model") step.model = quoted.value;
         continue;
       }
-      const number = /^-?\d+/.exec(header.slice(i))?.[0] ?? "";
+      const number = header.slice(i).replace(/[;,\s][\s\S]*$/, "");
       i += number.length;
+      if (key === "by") choice = true;
       if (key === "status") step.status = Number(number);
       if (key === "dur") step.ms = Number(number);
     }
-    out.push(step);
+    if (!choice) out.push(step);
   }
   return out;
 }
@@ -60,7 +62,7 @@ export type Tone = "success" | "warning" | "danger";
 export const toneOf = (status: number): Tone => (status >= 500 || status < 200 ? "danger" : status >= 400 ? "warning" : "success");
 
 export type Passed =
-  | { kind: "decision"; step: DraftCondition | DraftSplit; path: string; taken: string }
+  | { kind: "decision"; step: DraftCondition | DraftSplit | DraftBest; path: string; taken: string }
   | { kind: "tried"; step: DraftStep; path: string; walked: Walked; last: boolean };
 
 export function passed(root: DraftStep, walked: readonly Walked[]): Passed[] {

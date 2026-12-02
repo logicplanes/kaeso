@@ -259,6 +259,8 @@ pub struct Outcome {
     /// The model line the request reached its model through, such as `claude-opus-latest`.
     pub line: Option<String>,
     pub fallbacks: Vec<FellBack>,
+    /// What each `best` step of the alias's route chose, in the order the request passed them.
+    pub chose: Vec<Chose>,
     pub gemini: Option<kaeso_codecs::gemini::GeminiAction>,
     pub image: Option<kaeso_kpp::ImageOperation>,
     pub transcription: Option<kaeso_kpp::TranscriptionOperation>,
@@ -388,6 +390,45 @@ pub struct FellBack {
     /// The step tried the same model again after this try.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retried: bool,
+}
+
+/// What a `best` step chose for a request, and the numbers it chose by.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Chose {
+    pub path: String,
+    pub by: kaeso_core::catalogue::route::BestBy,
+    /// The branch the request tried first, from 0.
+    pub branch: u32,
+    /// The branch went first to be measured, not for its numbers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub explored: bool,
+    /// Every branch in the route's order.
+    pub branches: Vec<ChoseBranch>,
+}
+
+impl Chose {
+    /// For a caller who may not see the project's costs: a `cost` step's numbers are prices.
+    pub fn without_costs(mut self) -> Chose {
+        if self.by == kaeso_core::catalogue::route::BestBy::Cost {
+            for b in &mut self.branches {
+                b.value = None;
+            }
+        }
+        self
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ChoseBranch {
+    /// The first model the request reaches in the branch, as `provider/model`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// In the unit of `by`: milliseconds, output tokens per 1000 seconds, nano-dollars or
+    /// requests in flight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub samples: Option<u32>,
 }
 
 impl Outcome {

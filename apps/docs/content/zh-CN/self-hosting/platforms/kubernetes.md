@@ -115,7 +115,7 @@ kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-
 
 ```bash
 kubectl --namespace kaeso create secret generic kaeso-master-keys \
-  --from-literal=master-keys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
+  --from-literal=master-keys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
 ```
 
 网关以 `KAESO_MASTER_KEYS_FILE` 指定的文件读取密钥，从不从环境变量读取。

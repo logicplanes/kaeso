@@ -1011,6 +1011,11 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         cost_basis: cost_basis(o).to_owned(),
         source_id: o.source_id.unwrap_or_default(),
         reasoning_effort: o.reasoning_effort.clone().unwrap_or_default(),
+        route_choices: if o.chose.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&o.chose).unwrap_or_default()
+        },
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1221,6 +1226,8 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.egress_dialect,
         &log.provider,
         &log.guardrails,
+        &log.fallbacks,
+        &log.route_choices,
     ]
     .iter()
     .map(|s| s.len() as u64)

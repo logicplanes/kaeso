@@ -442,12 +442,30 @@ describe("LogInspector", () => {
               retried: false,
             },
           ],
+          route_choices: [
+            {
+              path: "route",
+              by: "latency",
+              branch: 1,
+              explored: false,
+              branches: [
+                { model: "anthropic/claude-sonnet-4-5", value: 812, samples: 37 },
+                { model: "openai/gpt-5", value: 304, samples: 52 },
+              ],
+            },
+            { path: "route.fallback", by: "cost", branch: 0, explored: true, branches: [{ model: null, value: null, samples: null }] },
+          ],
         }),
       ],
     });
     await renderApp(projectPath("logs?log=req_0001"));
     const route = section(await sheet(), "Route");
     expect(route).toHaveTextContent("Aliassturdy");
+    expect(route).toHaveTextContent("Lowest latency: branch 2");
+    expect(route).toHaveTextContent("Branch 1, anthropic/claude-sonnet-4-5: 812 ms over 37 requests");
+    expect(route).toHaveTextContent("Branch 2, openai/gpt-5: 304 ms over 52 requests");
+    expect(route).toHaveTextContent("Lowest cost: branch 1, tried to be measured");
+    expect(route).toHaveTextContent("Branch 1, —: No number yet");
     expect(route).toHaveTextContent("Tried first529Overloadedanthropic/claude-sonnet-4-5Failed after 1.2 s");
   });
 

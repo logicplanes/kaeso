@@ -33,6 +33,7 @@ pub mod master_key;
 pub mod mcp_connections;
 pub mod mcp_servers;
 pub mod mcp_tools;
+pub mod measurements;
 pub mod notifications;
 pub mod observed;
 pub mod orgs;

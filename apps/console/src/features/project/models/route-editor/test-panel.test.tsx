@@ -66,6 +66,7 @@ async function open() {
             { type: "condition", path: "route", holds: true, rules: [false, true] },
             { type: "model", path: "route.then", catalogue_model_id: "cm_sonnet", attempt: 1 },
           ],
+          rankings: [],
         }
       : {
           steps: [
@@ -73,6 +74,7 @@ async function open() {
             { type: "split", path: "route.else", branch: 0, weight: 30, draw: 12 },
             { type: "model", path: "route.else.branches.0.step", catalogue_model_id: "cm_sonnet", attempt: 1 },
           ],
+          rankings: [],
         },
   );
   const app = await renderApp(projectPath("models/aliases/al_fast"));
@@ -159,6 +161,7 @@ async function openSend({ rights, route = chain, path = "models/aliases/al_fast"
       { type: "model", path: "route", catalogue_model_id: "cm_sonnet", attempt: 1 },
       { type: "model", path: "route.fallback", catalogue_model_id: "cm_haiku", attempt: 2 },
     ],
+    rankings: [],
   });
   const app = await renderApp(projectPath(path));
   await app.user.click(await screen.findByRole("tab", { name: "Test" }));
@@ -416,5 +419,67 @@ describe("Sending a request", () => {
     await user.clear(await screen.findByRole("textbox", { name: "Name" }));
     await user.click(screen.getByRole("tab", { name: "Test" }));
     expect(await screen.findByText("Give the alias a name first.")).toBeInTheDocument();
+  });
+});
+
+describe("A best step in the Test tab", () => {
+  const best: RouteStep = {
+    type: "best",
+    by: "latency",
+    branches: [{ step: modelRoute("cm_sonnet") }, { step: modelRoute("cm_haiku") }],
+    fallback: null,
+    fall_back_on: ["unavailable", "limited", "unsupported"],
+  };
+  const ranking = (explored: boolean, values: (number | null)[]) => ({
+    path: "route",
+    by: "latency",
+    order: explored ? [0, 1] : [1, 0],
+    explored,
+    measured: true,
+    branches: values.map((value, i) => ({ catalogue_model_id: i === 0 ? "cm_sonnet" : "cm_haiku", value, samples: value === null ? 0 : 37 })),
+  });
+
+  it("says which branch goes first and by which number, or that it goes to be measured", async () => {
+    let answer = ranking(false, [812, 304]);
+    signedIn();
+    const one = alias({ route: best });
+    projectData({ aliases: [one], models: models(), keys: [] });
+    modelsApi({ models: models() });
+    on("GET", ONE_ALIAS, one);
+    on("POST", TRACE, () => ({
+      steps: [
+        { type: "best", branch: answer.order[0], ...answer },
+        { type: "model", path: `route.branches.${answer.order[0]}.step`, catalogue_model_id: "cm_haiku", attempt: 1 },
+      ],
+      rankings: [answer],
+    }));
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.click(await screen.findByRole("tab", { name: "Test" }));
+    await user.click(await screen.findByRole("radio", { name: "Preview" }));
+    const panel = await screen.findByRole("complementary", { name: "Step settings" });
+    expect(await within(panel).findByText("Branch 2 first, 304 ms over 37 requests")).toBeInTheDocument();
+
+    answer = ranking(true, [null, 304]);
+    await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "5");
+    expect(await within(panel).findByText("Tries branch 1 first so it gets measured")).toBeInTheDocument();
+
+    answer = ranking(false, [null, null]);
+    await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "0");
+    expect(await within(panel).findByText("No numbers to compare; takes the branches in order")).toBeInTheDocument();
+  });
+
+  it("says which branch a sent request tried and colors the ones that failed", async () => {
+    const { user, panel } = await openSend({ route: best });
+    on(
+      "POST",
+      RESPONSES,
+      reply("Hi.", {
+        [ROUTE]:
+          '"route";by=latency;branch=1;b0=812;b1=304, "route.branches.1.step";model="anthropic/claude-haiku-4-5";status=503;dur=40, "route.branches.0.step";model="anthropic/claude-sonnet-4-5";status=200',
+      }),
+    );
+    await user.click(within(panel).getByRole("button", { name: "Send" }));
+    expect(await within(panel).findByText("Tries branch 2")).toBeInTheDocument();
+    expect(within(panel).getByText("Failed after 40 ms; fell back")).toBeInTheDocument();
   });
 });

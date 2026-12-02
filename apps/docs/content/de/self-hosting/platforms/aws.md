@@ -25,7 +25,9 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 | `KeyName`, `AllowedSshCidr` | SSH-Zugang, den `kaeso-gateway setup-link` und Upgrades von Hand brauchen |
 | `HostedZoneId` | Eine Route-53-Zone der Domain, um ihren Eintrag anzulegen |
 
-Sobald der Stack fertig und das Zertifikat ausgestellt ist, führen Sie die Ausgabe `SetupLink` über SSH aus, um den einmaligen Einrichtungslink auszugeben. Updates laufen wie auf jeder Compose-Installation: aus der Konsole, automatisch oder von Hand ([Upgrades](../upgrades.md)).
+Sobald der Stack fertig und das Zertifikat ausgestellt ist, führen Sie die Ausgabe `SetupLink` über SSH aus, um den einmaligen Einrichtungslink auszugeben. Das Installationsskript lässt ihn aus dem Boot-Log der Instanz heraus. Updates laufen wie auf jeder Compose-Installation: aus der Konsole, automatisch oder von Hand ([Upgrades](../upgrades.md)).
+
+Um einen bestehenden Server auf eine andere Domain umzuziehen, aktualisieren Sie den Stack nicht: Ein Update kann ein neueres Ubuntu-Image auflösen und die Instanz samt Festplatte ersetzen. Richten Sie den A-Eintrag der neuen Domain auf die Ausgabe `PublicIp`. Setzen Sie danach als root auf dem Server `KAESO_DOMAIN` in `/opt/kaeso/.env` und führen Sie `docker compose --project-directory /opt/kaeso up -d` aus; Caddy holt das Zertifikat für den neuen Namen.
 
 ## Verwalteter Betrieb
 
@@ -41,7 +43,7 @@ Sobald der Stack fertig und das Zertifikat ausgestellt ist, führen Sie die Ausg
 ```bash
 aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/managed.yaml --capabilities CAPABILITY_IAM \
   --parameter-overrides Domain=kaeso.example.com CertificateArn=arn:aws:acm:eu-central-1:123456789012:certificate/example \
-  MasterKeys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
+  MasterKeys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
   SetupEmail=owner@example.com SmtpHost=smtp.example.com SmtpUser=kaeso SmtpPassword=secret SmtpFrom="Kaeso <kaeso@example.com>"
 ```
 
