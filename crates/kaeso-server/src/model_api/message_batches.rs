@@ -562,9 +562,16 @@ async fn take(state: &AppState, mut row: BatchRow, sent: &Sent) -> Result<BatchR
     let batch = provider_batch(sent)?;
     let view = stored_view(&batch)?;
     let status = batch.status.as_wire().to_owned();
-    if !store::update(&state.pg, row.id, (status.as_str(), &[ENDED][..]), &view, None, None)
-        .await
-        .map_err(store_error)?
+    if !store::update(
+        &state.pg,
+        row.id,
+        (status.as_str(), &[ENDED][..]),
+        &view,
+        None,
+        None,
+    )
+    .await
+    .map_err(store_error)?
     {
         return current(state, row).await;
     }
@@ -761,7 +768,9 @@ async fn results_of(
         .map_err(|e| pipeline::upstream_error_from(&e, provider))?;
     let chunks: Chunks = match resp.body {
         ResponseBody::Full(b) => futures::stream::once(async move { Ok(b) }).boxed(),
-        ResponseBody::Stream(s) => s.map(|c| c.map_err(|e| pipeline::upstream_error(&e))).boxed(),
+        ResponseBody::Stream(s) => s
+            .map(|c| c.map_err(|e| pipeline::upstream_error(&e)))
+            .boxed(),
     };
     let lines = Lines::new(chunks, max);
     if (200..300).contains(&resp.status) {
@@ -867,13 +876,9 @@ async fn record(
             if shutdown.is_cancelled() {
                 return Ok(false);
             }
-            store::hold_settling(
-                &state.pg,
-                row.id,
-                Some(state.clock.now() + SETTLING_LEASE),
-            )
-            .await
-            .map_err(store_error)?;
+            store::hold_settling(&state.pg, row.id, Some(state.clock.now() + SETTLING_LEASE))
+                .await
+                .map_err(store_error)?;
         }
         if line.is_none() {
             return Ok(true);
@@ -1248,7 +1253,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_line_longer_than_the_limit_ends_the_lines() {
-        let got = all(lines_of(&["{\"a\":1}\n", "0123456789", "0123456789\n{}"], 12)).await;
+        let got = all(lines_of(
+            &["{\"a\":1}\n", "0123456789", "0123456789\n{}"],
+            12,
+        ))
+        .await;
         assert_eq!(
             got,
             vec![Ok("{\"a\":1}".to_owned()), Err(ErrorKind::ProviderError)]

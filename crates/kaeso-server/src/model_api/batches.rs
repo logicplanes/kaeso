@@ -1411,12 +1411,10 @@ async fn take(
 
 /// The batch as stored now, after another gateway took a newer answer about it.
 pub(super) async fn current(state: &AppState, row: BatchRow) -> Result<BatchRow, KppError> {
-    Ok(
-        store::get(&state.pg, row.org_id, row.project_id, row.id)
-            .await
-            .map_err(store_error)?
-            .unwrap_or(row),
-    )
+    Ok(store::get(&state.pg, row.org_id, row.project_id, row.id)
+        .await
+        .map_err(store_error)?
+        .unwrap_or(row))
 }
 
 /// Asks the provider how the batch stands, and records its usage once it ended.

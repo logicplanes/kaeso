@@ -509,7 +509,12 @@ async fn results_larger_than_a_provider_answer_stream_through_and_are_each_recor
     let ids: std::collections::HashSet<String> = r
         .text()
         .lines()
-        .map(|l| serde_json::from_str::<Value>(l).unwrap()["custom_id"].as_str().unwrap().to_owned())
+        .map(|l| {
+            serde_json::from_str::<Value>(l).unwrap()["custom_id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
         .collect();
     assert_eq!(ids.len(), 1_100);
 }
@@ -671,13 +676,19 @@ async fn a_message_batch_is_deleted_once_it_has_ended_and_its_results_are_record
     let path = format!("/v1/messages/batches/{id}");
     let r = send(&env, &env.key, "DELETE", &path, None).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
-    assert_eq!(sent_to_provider(&env, "DELETE", "/v1/messages/batches/msgbatch_mock1"), 0);
+    assert_eq!(
+        sent_to_provider(&env, "DELETE", "/v1/messages/batches/msgbatch_mock1"),
+        0
+    );
 
     let id = created(&env, vec![request("del-2", MODEL, "Hi")]).await;
     let path = format!("/v1/messages/batches/{id}");
     let r = send(&env, &env.key, "DELETE", &path, None).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    assert_eq!(r.json(), json!({ "id": id, "type": "message_batch_deleted" }));
+    assert_eq!(
+        r.json(),
+        json!({ "id": id, "type": "message_batch_deleted" })
+    );
     assert_eq!(
         sent_to_provider(&env, "DELETE", "/v1/messages/batches/msgbatch_mock2"),
         1
@@ -733,7 +744,12 @@ async fn the_list_pages_both_ways() {
     let (data, more, _) = page(format!("before_id={third}")).await;
     assert_eq!((data, more), (vec![], false));
 
-    for query in ["before_id=x", "after_id=msgbatch_x", "limit=0", "after_id=a&before_id=b"] {
+    for query in [
+        "before_id=x",
+        "after_id=msgbatch_x",
+        "limit=0",
+        "after_id=a&before_id=b",
+    ] {
         let r = get(&env, &format!("/v1/messages/batches?{query}")).await;
         assert_eq!(r.status, StatusCode::BAD_REQUEST, "{query}: {}", r.text());
         assert_eq!(r.json()["error"]["type"], "invalid_request_error");

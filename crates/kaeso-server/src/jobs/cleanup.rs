@@ -35,8 +35,7 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         now - kaeso_store::pg::limits::QUARTERS_KEPT,
     )
     .await?;
-    let results =
-        kaeso_store::pg::batches::prune_recorded(&state.pg).await?;
+    let results = kaeso_store::pg::batches::prune_recorded(&state.pg).await?;
     let any = sessions
         + tokens
         + invites

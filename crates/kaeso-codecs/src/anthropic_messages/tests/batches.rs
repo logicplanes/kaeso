@@ -185,10 +185,15 @@ fn a_deleted_batch_round_trips_and_is_typed() {
     let body = fixture("deleted-doc", "json");
     let deleted = batches::decode_deleted(&body).unwrap();
     assert_eq!(deleted.id, "msgbatch_013Zva2CMHLNnXjNJJKqJ2EF");
-    assert_json_eq("deleted-doc", &body, &batches::encode_deleted(&deleted).unwrap());
-    let built: Value =
-        serde_json::from_slice(&batches::encode_deleted(&batches::DeletedBatch::new("msgbatch_kso")).unwrap())
-            .unwrap();
+    assert_json_eq(
+        "deleted-doc",
+        &body,
+        &batches::encode_deleted(&deleted).unwrap(),
+    );
+    let built: Value = serde_json::from_slice(
+        &batches::encode_deleted(&batches::DeletedBatch::new("msgbatch_kso")).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
         built,
         json!({"id": "msgbatch_kso", "type": "message_batch_deleted"})

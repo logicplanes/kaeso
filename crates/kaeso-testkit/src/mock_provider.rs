@@ -1721,7 +1721,10 @@ fn message_batch_api(ctx: &Ctx, method: &Method, path: &str, body: &[u8]) -> Res
         let id = format!("msgbatch_mock{}", batches.len());
         return json_answer(
             StatusCode::OK,
-            &batches.last().map(|b| b.view(&id, "in_progress")).unwrap_or_default(),
+            &batches
+                .last()
+                .map(|b| b.view(&id, "in_progress"))
+                .unwrap_or_default(),
         );
     }
     let rest = path
@@ -1740,7 +1743,11 @@ fn message_batch_api(ctx: &Ctx, method: &Method, path: &str, body: &[u8]) -> Res
     };
     match (method.as_str(), tail) {
         ("GET", "") => {
-            let status = if batch.running() { "in_progress" } else { "ended" };
+            let status = if batch.running() {
+                "in_progress"
+            } else {
+                "ended"
+            };
             json_answer(StatusCode::OK, &batch.view(&id, status))
         }
         ("POST", "/cancel") => {

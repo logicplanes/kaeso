@@ -399,7 +399,9 @@ fn decode_line(
         .ok_or_else(|| {
             invalid(
                 "custom_id",
-                format!("`custom_id` is required: 1 to {MAX_CUSTOM_ID} letters, digits, `_` or `-`."),
+                format!(
+                    "`custom_id` is required: 1 to {MAX_CUSTOM_ID} letters, digits, `_` or `-`."
+                ),
             )
         })?;
     if !seen.insert(custom_id.clone()) {

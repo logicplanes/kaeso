@@ -144,8 +144,8 @@ impl Demand {
                 feature: u.feature,
             });
         }
-        let line_in = tokens_of_bytes(u64::try_from(body_bytes).unwrap_or(u64::MAX))
-            .saturating_add(earlier);
+        let line_in =
+            tokens_of_bytes(u64::try_from(body_bytes).unwrap_or(u64::MAX)).saturating_add(earlier);
         demand.input_tokens = demand.input_tokens.saturating_add(line_in);
         demand.max_line_input_tokens = demand.max_line_input_tokens.max(line_in);
         if asks_for_one_hour_cache(req) {
