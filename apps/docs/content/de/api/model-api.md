@@ -394,7 +394,7 @@ Fehler kommen in OpenAIs Format. Ein Body, den Kaeso nicht annehmen kann, erhäl
 
 Kaeso findet eine Anfrage, sobald ihre Antwort beendet ist. Auf einer Installation mit mehreren Gateways kann eine Anfrage eine Sekunde länger brauchen, bis sie im Protokoll steht. Ein 404 für eine Anfrage aus den letzten 10 Minuten trägt deshalb `x-should-retry: true` und `retry-after: 1`, und die SDKs von OpenAI und Anthropic versuchen es von selbst erneut.
 
-Das [Anfrageprotokoll](../console/request-logs.md#eine-anfrage-bewerten) zeigt, filtert und exportiert die Bewertungen und behält sie genau so lange wie ihre Anfrage. Wer die Metadaten des Protokolls sehen darf, sieht die Bewertungen und die Angabe `user`; Kommentare erfordern das Recht, Inhalte zu sehen.
+Das [Anfrageprotokoll](../console/request-logs.md#eine-anfrage-bewerten) zeigt, filtert und exportiert die Bewertungen und behält sie genau so lange wie ihre Anfrage. Wer die Metadaten des Protokolls sehen darf, sieht die Bewertungen und die Angabe `user`; Kommentare erfordern das Recht, Inhalte zu sehen. Kaeso behält Kommentare auch in einem Projekt, das keine Inhalte protokolliert; lassen Sie personenbezogene Daten deshalb weg.
 
 ## Reasoning über Tool-Aufrufe hinweg
 

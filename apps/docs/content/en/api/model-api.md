@@ -394,7 +394,7 @@ Errors come in OpenAI's format. A body Kaeso can't take gets status 400, with th
 
 Kaeso finds a request once its reply has ended. On an install with several gateways, a request can take a second longer to reach the log. A 404 for a request from the last 10 minutes therefore carries `x-should-retry: true` and `retry-after: 1`, and the OpenAI and Anthropic SDKs try again by themselves.
 
-The [request log](../console/request-logs.md#score-a-request) shows, filters and exports the scores, and keeps them exactly as long as their request. Anyone who may see the log's metadata sees the scores and the `user` label; comments need the right to see content.
+The [request log](../console/request-logs.md#score-a-request) shows, filters and exports the scores, and keeps them exactly as long as their request. Anyone who may see the log's metadata sees the scores and the `user` label; comments need the right to see content. Kaeso keeps comments even in a project that logs no content, so leave personal data out of them.
 
 ## Reasoning across tool calls
 
