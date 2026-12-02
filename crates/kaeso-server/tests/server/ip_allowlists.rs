@@ -845,6 +845,63 @@ async fn a_rotation_takes_the_list_the_old_key_has_when_it_is_replaced() {
 }
 
 #[tokio::test]
+async fn a_key_rotating_another_key_is_refused_a_list_widened_meanwhile() {
+    let env = env().await;
+    let base = format!("/orgs/{}/projects/{}", env.owner.org_id, env.project);
+    let (_, caller) = new_key(
+        &env,
+        json!({ "name": "automation", "access": "both", "allowed_networks": ["203.0.113.0/24"] }),
+    )
+    .await;
+    let (target, _) = new_key(
+        &env,
+        json!({ "name": "web", "allowed_networks": ["203.0.113.0/25"] }),
+    )
+    .await;
+
+    // An admin widens the target while the key's rotation of it is between its check and the copy.
+    let mut widen = env.app.state.pg.begin().await.unwrap();
+    sqlx::query("UPDATE api_keys SET allowed_networks = '{198.51.100.0/24}' WHERE id = $1")
+        .bind(common::uuid(&target))
+        .execute(&mut *widen)
+        .await
+        .unwrap();
+    let rotation = platform_as(
+        &env.app,
+        &caller,
+        Method::POST,
+        &format!("{base}/keys/{target}/rotate"),
+        Some(json!({ "grace_hours": 0 })),
+        "203.0.113.7",
+    );
+    let pg = &env.app.state.pg;
+    let commit = async move {
+        common::eventually("the rotation waits for the change", || async {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
+                 AND wait_event_type = 'Lock' AND query LIKE '%RETURNING allowed_networks%'",
+            )
+            .fetch_one(pg)
+            .await
+            .unwrap();
+            waiting > 0
+        })
+        .await;
+        widen.commit().await.unwrap();
+    };
+    let (refused, ()) = tokio::join!(rotation, commit);
+    let refused = refused.expect(StatusCode::FORBIDDEN);
+    assert_eq!(refused.message(), BEYOND);
+    let kept = env
+        .app
+        .get(&format!("{base}/keys/{target}"), &env.owner.cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(kept.body["replaced_by"], Value::Null, "{:?}", kept.body);
+    assert_eq!(kept.body["allowed_networks"], json!(["198.51.100.0/24"]));
+}
+
+#[tokio::test]
 async fn a_changed_list_reaches_every_gateway_without_a_restart() {
     let env = env().await;
     let other = env.second_gateway().await;

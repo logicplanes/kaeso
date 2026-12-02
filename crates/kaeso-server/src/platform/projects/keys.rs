@@ -263,6 +263,16 @@ async fn create_key(
     let row = keys::get(&mut *tx, project.project.id, id.uuid())
         .await?
         .ok_or_else(|| ApiError::internal("new key vanished"))?;
+    // `retire` copied the old key's list under its lock, so a widening that committed after the
+    // check above shows only here; a calling key must still contain what it receives the secret of.
+    let receives_another = match &ctx.caller {
+        Caller::ProjectKey(k) => rotation.as_ref().is_some_and(|r| r.old.id != k.id),
+        Caller::OrgKey(_) => rotation.is_some(),
+        _ => false,
+    };
+    if receives_another && !within_calling_key(ctx, &row.allowed_networks) {
+        return Err(ApiError::PermissionDenied(BEYOND_THE_CALLING_KEY.into()));
+    }
     let view = KeyView::from_row(&row, ctx.now);
     match &rotation {
         None => {
