@@ -23,12 +23,8 @@ const KEPT_MS: u64 = 7_200_000;
 const VALKEY_DEADLINE: Duration = Duration::from_millis(500);
 const FORMAT: &str = "2";
 
-// The figures a model's record holds, each as a sum and a weight, in this order.
-const FIRST_TOKEN: usize = 0;
-const REPLY: usize = 1;
-const STREAM_RATE: usize = 2;
-const REPLY_RATE: usize = 3;
-const OUTPUT: usize = 4;
+// The figures a model's record holds, each as a sum and a weight: first token, whole reply,
+// stream rate, reply rate and output tokens, in this order.
 const FIGURES: usize = 5;
 
 // KEYS[1] the model's record; ARGV: now in ms, the window in ms, how long to keep the key in
@@ -195,21 +191,37 @@ impl Figure {
 
 /// A model's measurements as Valkey holds them, aged to now.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Measured([Figure; FIGURES]);
+pub struct Measured {
+    first_token: Figure,
+    reply: Figure,
+    stream_rate: Figure,
+    reply_rate: Figure,
+    output: Figure,
+}
 
 impl Measured {
     /// Milliseconds to the first output of streamed requests, or to the whole reply of others.
     pub fn latency(&self, streamed: bool) -> Option<Sampled> {
-        self.0[if streamed { FIRST_TOKEN } else { REPLY }].sampled(1.0)
+        let f = if streamed {
+            self.first_token
+        } else {
+            self.reply
+        };
+        f.sampled(1.0)
     }
 
     /// Output tokens per 1000 seconds of streamed requests, or of the others.
     pub fn throughput(&self, streamed: bool) -> Option<Sampled> {
-        self.0[if streamed { STREAM_RATE } else { REPLY_RATE }].sampled(1000.0)
+        let f = if streamed {
+            self.stream_rate
+        } else {
+            self.reply_rate
+        };
+        f.sampled(1000.0)
     }
 
     pub fn output(&self) -> Option<Sampled> {
-        self.0[OUTPUT].sampled(1.0)
+        self.output.sampled(1.0)
     }
 }
 
@@ -227,21 +239,30 @@ pub fn parse(stored: &str, now: OffsetDateTime) -> Option<Measured> {
         .map(|p| p.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0))
         .collect::<Option<_>>()?;
     let (&at, pairs) = numbers.split_last()?;
-    if pairs.len() != 2 * FIGURES {
+    let (pairs, []) = pairs.as_chunks::<2>() else {
         return None;
-    }
+    };
+    let [first_token, reply, stream_rate, reply_rate, output] = pairs else {
+        return None;
+    };
     let keep = (-(millis(now) as f64 - at).max(0.0) / WINDOW_MS).exp();
-    let mut out = Measured::default();
-    for (figure, pair) in out.0.iter_mut().zip(pairs.chunks_exact(2)) {
-        let [sum, weight] = pair else { continue };
-        if *weight > 0.0 {
-            *figure = Figure {
+    let figure = |&[sum, weight]: &[f64; 2]| {
+        if weight > 0.0 {
+            Figure {
                 mean: sum / weight,
                 weight: weight * keep,
-            };
+            }
+        } else {
+            Figure::default()
         }
-    }
-    Some(out)
+    };
+    Some(Measured {
+        first_token: figure(first_token),
+        reply: figure(reply),
+        stream_rate: figure(stream_rate),
+        reply_rate: figure(reply_rate),
+        output: figure(output),
+    })
 }
 
 /// Reads measurements on their own, for the console; a request reads them with its cooldowns.
@@ -427,7 +448,7 @@ impl Compared {
 fn expected_output(measured: &[Measured], cap: Option<u64>) -> u64 {
     let (sum, weight) = measured
         .iter()
-        .map(|m| m.0[OUTPUT])
+        .map(|m| m.output)
         .fold((0.0, 0.0), |(s, w), f| {
             (s + f.mean * f.weight, w + f.weight)
         });
@@ -554,9 +575,12 @@ mod tests {
     fn the_expected_output_is_what_the_models_wrote_lately_within_the_limit() {
         let at = OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap();
         let wrote = |output: f64, weight: f64| {
-            let mut pairs = [(0.0, 0.0); 5];
-            pairs[OUTPUT] = (output * weight, weight);
-            parse(&record(&pairs, at), at).unwrap()
+            let none = (0.0, 0.0);
+            parse(
+                &record(&[none, none, none, none, (output * weight, weight)], at),
+                at,
+            )
+            .unwrap()
         };
         let measured = [wrote(300.0, 30.0), wrote(900.0, 10.0), Measured::default()];
         assert_eq!(expected_output(&measured, None), 450);

@@ -620,12 +620,7 @@ async fn a_held_model_is_skipped_only_when_the_request_can_reach_a_ready_one() {
     )
     .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
-    let r = ask(
-        &env,
-        "cheap",
-        "Hi [mock:fail=claude-haiku-4-5 rate-limit]",
-    )
-    .await;
+    let r = ask(&env, "cheap", "Hi [mock:fail=claude-haiku-4-5 rate-limit]").await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(
         walked(&r)[1..],

@@ -250,7 +250,9 @@ describe("route inspector", () => {
     expect(await step(/Lowest cost/)).toBeInTheDocument();
     expect(await within(panel()).findByText("$0.003")).toBeInTheDocument();
     expect(within(panel()).getByText("$0.001")).toBeInTheDocument();
-    expect(within(panel()).getByText("For a request of 1,000 input tokens, as set on the Test tab, and the output these models usually write.")).toBeInTheDocument();
+    expect(
+      within(panel()).getByText("For a request of 1,000 input tokens, as set on the Test tab, and the output these models usually write."),
+    ).toBeInTheDocument();
     await user.click(within(panel()).getByRole("button", { name: "Add branch" }));
     await user.click(within(panel()).getByRole("button", { name: "Remove branch 3" }));
     await user.click(within(panel()).getByRole("checkbox", { name: /A rate limit or budget is reached/ }));

@@ -447,7 +447,10 @@ describe("A best step in the Test tab", () => {
     modelsApi({ models: models() });
     on("GET", ONE_ALIAS, one);
     on("POST", TRACE, () => ({
-      steps: [{ type: "best", branch: answer.order[0], ...answer }, { type: "model", path: `route.branches.${answer.order[0]}.step`, catalogue_model_id: "cm_haiku", attempt: 1 }],
+      steps: [
+        { type: "best", branch: answer.order[0], ...answer },
+        { type: "model", path: `route.branches.${answer.order[0]}.step`, catalogue_model_id: "cm_haiku", attempt: 1 },
+      ],
       rankings: [answer],
     }));
     const { user } = await renderApp(projectPath("models/aliases/al_fast"));
