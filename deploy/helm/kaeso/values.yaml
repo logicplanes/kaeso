@@ -95,7 +95,7 @@ console:
   topologySpreadConstraints: []
   priorityClassName: ""
 
-# Runs `kaeso migrate` once before an install or an upgrade reaches the gateway pods, so they
+# Runs `kaeso-gateway migrate` once before an install or an upgrade reaches the gateway pods, so they
 # never migrate side by side. Off, each gateway migrates as it starts.
 migrations:
   enabled: true

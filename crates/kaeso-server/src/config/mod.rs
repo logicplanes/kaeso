@@ -17,7 +17,7 @@ pub use crate::http::cors::AllowedOrigins;
 
 pub use load::{ConfigError, MapSource, ProcessSource, Source, load, unknown_variables};
 
-/// `kaeso config check`: the settings load and the master keys parse, without a database. Gives
+/// `kaeso-gateway config check`: the settings load and the master keys parse, without a database. Gives
 /// the variables that name no setting, or the error the gateway would stop with.
 pub fn check(source: &dyn Source) -> Result<Vec<String>, String> {
     let config = load(source).map_err(|e| format!("configuration: {e}"))?;

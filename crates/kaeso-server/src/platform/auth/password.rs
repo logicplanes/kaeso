@@ -224,7 +224,7 @@ pub struct TotpRequest {
     from the authenticator app are refused with `permission_denied` and the account's owner gets \
     an email: only a recovery code signs in, until one does or the password is reset by email. \
     It refuses an account whose managing org requires SSO, even with a challenge from before the \
-    org turned that on, unless its sign-in link came from `kaeso user sign-in-link`.",
+    org turned that on, unless its sign-in link came from `kaeso-gateway user sign-in-link`.",
     tag = "auth",
     request_body = TotpRequest,
     responses((status = 200, description = "Signed in; the session cookie is set.", body = SignedIn))

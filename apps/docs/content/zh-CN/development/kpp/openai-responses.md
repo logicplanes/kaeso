@@ -53,10 +53,11 @@ order: 7
 | `tools[]` `namespace` | `ToolDef::Unknown` | 仅限同一方言；对于不支持命名空间的目标，其中的工具变为函数工具（参见[工具命名空间](cross-format.md#工具命名空间)）。 |
 | `tools[]` `web_search`、`web_search_2025_08_26`、`web_search_preview`、`web_search_preview_2025_03_11` | `ToolDef::Unknown` | 仅限同一方言；发往 Anthropic 时变为 Anthropic 的网页搜索工具；发往 SpaceX 时变为 xAI 的网页搜索工具；发往 Chat Completions 时，以及只要求缓存搜索时省略（参见[托管网页搜索](hosted-web-search.md)）。 |
 | `max_tool_calls` 和 `include` `"web_search_call.action.sources"`（请求，来自 Anthropic） | 为 Anthropic 的 `web_search_20250305` 写入 | `max_uses` 变为 `max_tool_calls`，并请求来源，使结果能到达应用（[托管网页搜索](hosted-web-search.md)）。SpaceX 改为收到 `max_turns`。 |
-| `tools[]` 其他类型（`file_search`、`mcp`、`custom` 等） | `ToolDef::Unknown` | 仅限同一方言。 |
+| `tools[]` `custom` | `ToolDef::Unknown` | 仅限同一方言；对于不支持自由格式工具的目标，变为带一个字符串参数 `input` 的函数工具（参见[自由格式工具](cross-format.md#自由格式工具)）。 |
+| `tools[]` 其他类型（`file_search`、`mcp` 等） | `ToolDef::Unknown` | 仅限同一方言。 |
 | `tool_choice` `"auto"` / `"none"` / `"required"` | `ToolChoice::Auto` / `None` / `Required` 类型化 | |
 | `tool_choice` `{type: function, name}` | `ToolChoice::Tool(name)` 类型化 | 带有其他键时：`ToolChoice::Unknown`。 |
-| `tool_choice` `allowed_tools`、托管工具、`mcp`、`custom`、其他字符串 | `ToolChoice::Unknown` | 仅限同一方言。 |
+| `tool_choice` `allowed_tools`、托管工具、`mcp`、`custom`、其他字符串 | `ToolChoice::Unknown` | 仅限同一方言；在其工具变为函数的地方，`custom` 变为 `ToolChoice::Tool(name)`（参见[自由格式工具](cross-format.md#自由格式工具)）。 |
 | `parallel_tool_calls` | `parallel_tool_calls` 类型化 | |
 | `text.format` `{type: text}` | `output = Text` | 省略是规范形式；显式写出的 `{type: text}` 是形式标记。 |
 | `text.format` `{type: json_object}` | `output = JsonObject` 类型化 | |
@@ -167,8 +168,8 @@ order: 7
 - 其他方言的推理变为一个 ID 为 `rs_kaeso_…` 的推理 item（参见[推理数据块](reasoning.md#推理数据块)）。其推理文本作为一个 `summary_text`，后接其摘要，`encrypted_content` 则是原始块的推理数据块。无论应用是否在 `include` 中请求，推理数据块都会发送。Kaeso 不存储任何内容，而各 SDK 的 agent 循环会把输出 item 原样发回。
 - 来自 OpenAI 以外服务商（例如 xAI）的推理保留其 item，`encrypted_content` 换成推理数据块（[封存的推理](reasoning.md#封存的推理)）。
 - 本方言无法呈现的回复数据会被省略（参见[回复](cross-format.md#回复)）：外来的 `Unknown` 块、外来的引用和 extras、图像、文档和工具结果。
-- Anthropic 的网页搜索变为 `web_search_call` 项（参见[搜索的回复](cross-format.md#省略的工具)），对展开后的命名空间工具的调用会恢复其 `namespace`（参见[工具命名空间](cross-format.md#工具命名空间)）。
-- 消息 item、函数调用 item 和网页搜索 item 的 ID 为 `msg_kaeso_…`、`fc_kaeso_…` 和 `ws_kaeso_…`。请求解码时会识别这些由 Kaeso 生成的 ID，绝不会把它们发给服务商。
+- Anthropic 的网页搜索变为 `web_search_call` 项（参见[搜索的回复](cross-format.md#省略的工具)），对展开后的命名空间工具的调用会恢复其 `namespace`（参见[工具命名空间](cross-format.md#工具命名空间)）。以函数发送的自由格式工具的调用变为 `custom_tool_call` 项（参见[自由格式工具](cross-format.md#自由格式工具)）。
+- 消息 item、函数调用 item、自由格式工具调用 item 和网页搜索 item 的 ID 为 `msg_kaeso_…`、`fc_kaeso_…`、`ctc_kaeso_…` 和 `ws_kaeso_…`。请求解码时会识别这些由 Kaeso 生成的 ID，绝不会把它们发给服务商。
 
 ## 输入 Token 计数：`TokenCountsResource`
 
@@ -230,7 +231,7 @@ order: 7
 - 摘要前后的 `reasoning_summary_*` 部分事件，以及推理文本前后的 `content_part.*` 和 `reasoning_text.*`；
 - 最后是 `response.completed`（`MaxTokens`、`ContentFilter` 和 `Refusal` 时为 `response.incomplete`），带有所有输出 item 和用量。
 
-`sequence_number` 从 0 开始计数。item ID 是生成的（`msg_kaeso_…`、`fc_kaeso_…`、`rs_kaeso_…`、`ws_kaeso_…`，由回复 ID 和输出索引得出）。不会生成 `obfuscation`。没有 `ResponseStart` 的流会得到一个，其 ID 为 `resp_kaeso_<created_at>`，取自 `EncodeCtx::created_at`。
+`sequence_number` 从 0 开始计数。item ID 是生成的（`msg_kaeso_…`、`fc_kaeso_…`、`ctc_kaeso_…`、`rs_kaeso_…`、`ws_kaeso_…`，由回复 ID 和输出索引得出）。不会生成 `obfuscation`。没有 `ResponseStart` 的流会得到一个，其 ID 为 `resp_kaeso_<created_at>`，取自 `EncodeCtx::created_at`。
 
 在 `ResponseStop` 时仍未关闭的块会先被关闭。在 `ResponseStop` 或 `Error` 之后，编码器拒绝后续的生命周期事件。外来错误变为一个 `error` 事件，`code` 取自错误类型（参见[错误](#错误errorresponse)）。
 

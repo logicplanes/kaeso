@@ -104,11 +104,16 @@ impl Engine {
                     Blk::Call {
                         output_index,
                         id,
+                        name,
                         args,
                         ..
                     },
                     Delta::ToolArguments(t),
                 ) => {
+                    if self.namespaces.is_freeform(name) {
+                        args.push_str(t);
+                        return Ok(());
+                    }
                     self.emit(
                         em,
                         "",

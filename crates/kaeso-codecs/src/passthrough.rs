@@ -109,8 +109,8 @@ pub fn for_stream(
             if crate::openai_responses::response::excludes_reasoning(encode.request.as_deref()) {
                 return None;
             }
-            if !crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
-                .is_empty()
+            if crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
+                .renames_calls(egress.responses_profile.custom_tools)
             {
                 return None;
             }

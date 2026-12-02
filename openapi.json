@@ -346,7 +346,7 @@
           "auth"
         ],
         "summary": "Signs in with a sign-in link. The link works once. With TOTP set up,\nanswers with a challenge for `auth/totp` instead of a session.",
-        "description": "A link from `kaeso user sign-in-link` works even while sign-in links by email are turned off, and for an account whose managing org requires SSO.\n\n**Access:** public; no authentication.",
+        "description": "A link from `kaeso-gateway user sign-in-link` works even while sign-in links by email are turned off, and for an account whose managing org requires SSO.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthMagicLinkVerify",
         "requestBody": {
           "content": {
@@ -1114,7 +1114,7 @@
           "auth"
         ],
         "summary": "Creates the first user (an instance admin) and the first organization,\nwhose owner they become, and signs them in. The setup link works once.",
-        "description": "With password sign-in off, the first user has no password: they connect the organization's identity provider in this session, and `kaeso user sign-in-link` prints a one-time sign-in link for them until it works.\n\n**Access:** public; no authentication.",
+        "description": "With password sign-in off, the first user has no password: they connect the organization's identity provider in this session, and `kaeso-gateway user sign-in-link` prints a one-time sign-in link for them until it works.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthSetup",
         "requestBody": {
           "content": {
@@ -1292,7 +1292,7 @@
           "auth"
         ],
         "summary": "Completes a password or sign-in link sign-in with a TOTP or recovery\ncode. A code of the same 30-second step is accepted only once.",
-        "description": "A challenge takes 3 codes; after 3 wrong ones it ends, and the next try needs the password or sign-in link again. After 10 wrong codes in a row, across challenges, codes from the authenticator app are refused with `permission_denied` and the account's owner gets an email: only a recovery code signs in, until one does or the password is reset by email. It refuses an account whose managing org requires SSO, even with a challenge from before the org turned that on, unless its sign-in link came from `kaeso user sign-in-link`.\n\n**Access:** public; no authentication.",
+        "description": "A challenge takes 3 codes; after 3 wrong ones it ends, and the next try needs the password or sign-in link again. After 10 wrong codes in a row, across challenges, codes from the authenticator app are refused with `permission_denied` and the account's owner gets an email: only a recovery code signs in, until one does or the password is reset by email. It refuses an account whose managing org requires SSO, even with a challenge from before the org turned that on, unless its sign-in link came from `kaeso-gateway user sign-in-link`.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthTotp",
         "requestBody": {
           "content": {
@@ -27302,7 +27302,7 @@
           "orgs"
         ],
         "summary": "Requires (or stops requiring) the accounts the org manages to sign in\nonly through its SSO. Needs an SSO connection.",
-        "description": "The accounts at the org's verified email domains then can't sign in with a password or a sign-in link anywhere on the install, and their sessions from those end, with the agents and portal grants approved in them, except the session making the request. Guests, members at other domains, keep their own sign-in. A sign-in link from `kaeso user sign-in-link` still works.\n\n**Right:** `security.sso.require` on the organization in the path; a console session only, signed in within the last 15 minutes.",
+        "description": "The accounts at the org's verified email domains then can't sign in with a password or a sign-in link anywhere on the install, and their sessions from those end, with the agents and portal grants approved in them, except the session making the request. Guests, members at other domains, keep their own sign-in. A sign-in link from `kaeso-gateway user sign-in-link` still works.\n\n**Right:** `security.sso.require` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgSecurityRequireSso",
         "parameters": [
           {
@@ -33819,6 +33819,22 @@
         },
         "additionalProperties": false
       },
+      "GuardrailEndpoint": {
+        "type": "string",
+        "description": "What a checked request asks a model for.",
+        "enum": [
+          "chat",
+          "token_count",
+          "embedding",
+          "rerank",
+          "decision",
+          "image",
+          "video",
+          "speech",
+          "sound_effect",
+          "music"
+        ]
+      },
       "GuardrailFailure": {
         "type": "string",
         "description": "Why a guardrail gave no usable answer; its On error setting then\ndecided.",
@@ -34348,6 +34364,10 @@
           "messages"
         ],
         "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/GuardrailEndpoint",
+            "description": "The endpoint the sample is from; `chat` when absent, and always `chat` for the\n`reply` phase."
+          },
           "messages": {
             "type": "array",
             "items": {

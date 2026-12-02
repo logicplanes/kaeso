@@ -576,7 +576,7 @@ async fn end_other_sign_ins(
     password or a sign-in link anywhere on the install, and their sessions from those end, with the \
     agents and portal grants approved in them, except the session making the request. Guests, \
     members at other domains, keep their own sign-in. A sign-in link from \
-    `kaeso user sign-in-link` still works.",
+    `kaeso-gateway user sign-in-link` still works.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = Switch,

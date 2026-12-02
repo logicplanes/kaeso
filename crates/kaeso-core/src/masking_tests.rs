@@ -398,3 +398,161 @@ fn checks_hold_for_their_edge_cases() {
         ["mask", "block", "flag"]
     );
 }
+
+#[test]
+fn a_value_written_as_a_json_number_is_masked_as_a_string() {
+    let scanner = rules(&[(Detector::Card, RuleAction::Mask)])
+        .compile()
+        .unwrap();
+    let mut m = scanner.masker();
+    let masked = m
+        .json(r#"{"note":"card \"4111111111111111\"","card":4111111111111111}"#)
+        .unwrap();
+    assert_eq!(masked, r#"{"note":"card \"[CARD_1]\"","card":"[CARD_1]"}"#);
+    assert!(serde_json::from_str::<serde_json::Value>(&masked).is_ok());
+}
+
+#[test]
+fn a_value_masked_as_a_json_number_goes_back_into_json_as_a_number() {
+    let restoring = |text: &str, other: &str| {
+        let mut r = rules(&[(Detector::Card, RuleAction::Mask)]);
+        r.restore = true;
+        let scanner = r.compile().unwrap();
+        let mut m = scanner.masker();
+        m.json(text).unwrap();
+        m.text(other);
+        m.restorer().unwrap()
+    };
+    let r = restoring(r#"{"card":4111111111111111}"#, "nothing");
+    assert_eq!(
+        r.restore_json(r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#),
+        r#"{"card":4111111111111111,"note":"card 4111111111111111"}"#
+    );
+    assert_eq!(r.restore("card [CARD_1]"), "card 4111111111111111");
+    let texted = restoring(
+        r#"{"card":4111111111111111}"#,
+        "and as text 4111111111111111",
+    );
+    assert_eq!(
+        texted.restore_json(r#"{"card":"[CARD_1]"}"#),
+        r#"{"card":4111111111111111}"#,
+        "plain text elsewhere doesn't make the number a string"
+    );
+    let both = restoring(
+        r#"{"card":4111111111111111,"copy":"4111111111111111"}"#,
+        "nothing",
+    );
+    assert_eq!(
+        both.restore_json(r#"{"card":"[CARD_1]"}"#),
+        r#"{"card":"4111111111111111"}"#,
+        "a value the request also had as a whole JSON string stays a string"
+    );
+    let mut merged = Restorer::default();
+    merged.extend(&r);
+    assert_eq!(
+        merged.restore_json(r#"{"card":"[CARD_1]"}"#),
+        r#"{"card":4111111111111111}"#
+    );
+}
+
+#[test]
+fn logged_json_keeps_a_value_outside_a_string_as_a_string_placeholder() {
+    let pairs = vec![("4111111111111111".to_owned(), "[CARD_1]".to_owned())];
+    assert_eq!(
+        mask_json_text(
+            r#"{"card":4111111111111111,"note":"4111111111111111","list":[4111111111111111]}"#,
+            &pairs
+        ),
+        r#"{"card":"[CARD_1]","note":"[CARD_1]","list":["[CARD_1]"]}"#
+    );
+    assert_eq!(mask_json_text(r#"{"a":1}"#, &pairs), r#"{"a":1}"#);
+}
+
+#[test]
+fn a_match_inside_a_json_number_or_literal_quotes_the_whole_token() {
+    let mut r = Rules {
+        custom: vec![CustomRule {
+            name: "price".to_owned(),
+            pattern: r"\b42\b".to_owned(),
+            action: RuleAction::Mask,
+        }],
+        ..Rules::default()
+    };
+    r.restore = true;
+    let scanner = r.compile().unwrap();
+    let mut m = scanner.masker();
+    let masked = m
+        .json(r#"{"price":42.50,"list":[1,42,-42.5,420],"note":"42 USD","currency":"USD"}"#)
+        .unwrap();
+    assert_eq!(
+        masked,
+        r#"{"price":"[PRICE_1].50","list":[1,"[PRICE_1]","-[PRICE_1].5",420],"note":"[PRICE_1] USD","currency":"USD"}"#
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&masked).unwrap();
+    assert_eq!(parsed["currency"], "USD");
+    let pairs = vec![("42".to_owned(), "[PRICE_1]".to_owned())];
+    assert_eq!(
+        mask_json_text(r#"{"price":42.50,"currency":"USD"}"#, &pairs),
+        r#"{"price":"[PRICE_1].50","currency":"USD"}"#
+    );
+}
+
+#[test]
+fn whole_and_partial_numbers_go_back_as_the_numbers_they_were() {
+    let mut r = Rules {
+        custom: vec![CustomRule {
+            name: "price".to_owned(),
+            pattern: r"\b42\b".to_owned(),
+            action: RuleAction::Mask,
+        }],
+        ..Rules::default()
+    };
+    r.restore = true;
+    let scanner = r.compile().unwrap();
+    let mut m = scanner.masker();
+    let sent = m.json(r#"{"quantity":42,"price":42.50}"#).unwrap();
+    assert_eq!(sent, r#"{"quantity":"[PRICE_1]","price":"[PRICE_1].50"}"#);
+    let restorer = m.restorer().unwrap();
+    assert_eq!(
+        restorer.restore_json(&sent),
+        r#"{"quantity":42,"price":42.50}"#
+    );
+    assert_eq!(
+        restorer.restore_json(r#"{"note":"[PRICE_1] items at [PRICE_1].50"}"#),
+        r#"{"note":"42 items at 42.50"}"#
+    );
+    assert_eq!(
+        restorer.restore_json(
+            r#"{"by_price":{"[PRICE_1].50" : "[PRICE_1].50","x":"say \"[PRICE_1]\""}}"#
+        ),
+        r#"{"by_price":{"42.50" : 42.50,"x":"say \"42\""}}"#,
+        "keys and quotes inside strings stay strings"
+    );
+}
+
+#[test]
+fn of_two_scans_with_one_placeholder_the_first_restores() {
+    let price = |n: &str| {
+        let mut r = Rules {
+            custom: vec![CustomRule {
+                name: "price".to_owned(),
+                pattern: format!(r"\b{n}\b"),
+                action: RuleAction::Mask,
+            }],
+            ..Rules::default()
+        };
+        r.restore = true;
+        let scanner = r.compile().unwrap();
+        let mut m = scanner.masker();
+        m.json(&format!(r#"{{"price":{n}}}"#)).unwrap();
+        m.restorer().unwrap()
+    };
+    let mut merged = Restorer::default();
+    merged.extend(&price("99"));
+    merged.extend(&price("42"));
+    assert_eq!(
+        merged.restore_json(r#"{"price":"[PRICE_1]"}"#),
+        r#"{"price":99}"#
+    );
+    assert_eq!(merged.restore("[PRICE_1]"), "99");
+}

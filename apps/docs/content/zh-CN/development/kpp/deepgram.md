@@ -93,7 +93,7 @@ order: 8
 | 503 | `Overloaded` |
 | 504 | `Timeout` |
 
-消息取自 `err_msg`，或 `message` 加 `details`，或原样的纯文本请求体。Deepgram 自己的错误按原样返回给 Deepgram 格式的应用。
+消息取自 `err_msg`，或 `message` 加 `details`，或原样的纯文本请求体。Deepgram 自己的错误按原样返回给 Deepgram 格式的应用。Kaeso 以 `err_code` 和 `err_msg` 写出自己的错误，状态码如表中所列；Kaeso 因内容而拒绝的请求（例如被防护规则拦截的请求）返回 400 `Bad Request`。
 
 ## Fixture
 

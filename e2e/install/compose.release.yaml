@@ -1,0 +1,20 @@
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${KAESO_TEST_PORT}:80"
+
+  gateway:
+    environment:
+      KAESO_MAIL_TRANSPORT: log
+      KAESO_KPMR_SYNC: "false"
+      KAESO_UPDATES_CHECK: "false"
+      KAESO_PROVIDERS_OPENAI_BASE_URL: http://mock:8080
+    networks: [edge, data, updates, providers]
+
+  mock:
+    image: ${KAESO_TEST_MOCK_IMAGE}
+    networks: [providers]
+
+networks:
+  providers:
+    internal: true

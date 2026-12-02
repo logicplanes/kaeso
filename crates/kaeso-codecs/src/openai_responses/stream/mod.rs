@@ -282,7 +282,12 @@ impl Engine {
                     BlockHeader::ToolCall(h) => {
                         self.close_idle_message(em, "@close")?;
                         let oi = self.take_output();
-                        let id = generated_id("fc", &self.response_id, oi);
+                        let prefix = if self.namespaces.is_freeform(&h.name) {
+                            "ctc"
+                        } else {
+                            "fc"
+                        };
+                        let id = generated_id(prefix, &self.response_id, oi);
                         let item = self.namespaces.call_item(
                             &h.id,
                             &h.name,
@@ -708,6 +713,35 @@ impl Engine {
                 name,
                 mut args,
             } => {
+                if self.namespaces.is_freeform(&name) {
+                    // The arguments are a JSON object around the input, so the input is sent
+                    // whole once the call is complete.
+                    let input = super::freeform::input_of(&args);
+                    if !input.is_empty() {
+                        self.emit(
+                            em,
+                            "",
+                            ev("response.custom_tool_call_input.delta")
+                                .with("item_id", Node::str(&id))
+                                .with("output_index", int(output_index))
+                                .with("delta", Node::str(&input)),
+                        )?;
+                    }
+                    // Not the function call's `@done`: a provider that sent its arguments only in
+                    // the finished item marks that scope skipped, and this event has no original.
+                    self.emit(
+                        em,
+                        &sc(prefix, "@custom_done"),
+                        ev("response.custom_tool_call_input.done")
+                            .with("item_id", Node::str(&id))
+                            .with("output_index", int(output_index))
+                            .with("input", Node::str(&input)),
+                    )?;
+                    let item =
+                        self.namespaces
+                            .call_item(&call_id, &name, &args, Some((&id, "completed")));
+                    return self.item_done(em, prefix, output_index, item);
+                }
                 if !self.native && args.trim().is_empty() {
                     self.emit(
                         em,

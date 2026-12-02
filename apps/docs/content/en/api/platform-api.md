@@ -59,7 +59,7 @@ The answer is a page of projects:
 [`openapi.json`](https://github.com/logicplanes/kaeso/blob/dev/openapi.json) describes every operation: its path, fields, answers and the one right it checks. The gateway generates it from its own code. To get the document of the version you run:
 
 ```bash
-docker compose exec gateway kaeso openapi > openapi.json
+docker compose exec gateway kaeso-gateway openapi > openapi.json
 ```
 
 ## Authentication
@@ -198,7 +198,7 @@ Most routes under `instance/*` name an `instance.*` right in `openapi.json`. An 
 
 Instance admins see every organization's metadata, never its content. They create, rename, schedule for deletion, restore and delete organizations under `instance/orgs`. `POST instance/orgs/{org}/owner` makes any active user an owner, the admin included, which is how an instance admin gets in to manage an organization. The organization's audit log records it.
 
-Instance admins reset a user's two-factor authentication with `POST instance/users/{user}/reset-2fa`, and operators on the server with `kaeso user reset-2fa` ([someone lost their second factor](../self-hosting/troubleshooting.md#someone-lost-their-second-factor)). There are no billing routes: the rights `billing.view` and `billing.manage` are for Kaeso Cloud, flagged `cloud_only` in `orgs/{org}/rights`.
+Instance admins reset a user's two-factor authentication with `POST instance/users/{user}/reset-2fa`, and operators on the server with `kaeso-gateway user reset-2fa` ([someone lost their second factor](../self-hosting/troubleshooting.md#someone-lost-their-second-factor)). There are no billing routes: the rights `billing.view` and `billing.manage` are for Kaeso Cloud, flagged `cloud_only` in `orgs/{org}/rights`.
 
 `GET orgs/{org}/providers` needs `org.view` and lists every provider Kaeso calls, the same in every organization. Each provider has:
 
