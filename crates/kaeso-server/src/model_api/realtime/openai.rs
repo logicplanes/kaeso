@@ -12,7 +12,7 @@ use axum::http::{HeaderMap, header};
 use axum::response::Response;
 use bytes::Bytes;
 use kaeso_codecs::openai_realtime::{self as rt, AudioFormat, ClientEvent, ServerEvent, Unserved};
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Effective, Entry};
 use kaeso_core::cost::MediaUnits;
@@ -264,6 +264,15 @@ impl Opening {
                         })
                     })
                     .collect()
+            }
+            // As for any request, a name that spells several aliases names those the key may use.
+            Err(ResolveError::SpelledLikeSeveral { name, aliases }) => {
+                return Err(crate::model_api::pipeline::spelled_like(
+                    &name,
+                    &aliases,
+                    &models.catalogue,
+                    &access,
+                ));
             }
             _ => Vec::new(),
         };

@@ -56,7 +56,7 @@ KPP then decodes the request from the app's format, such as Chat Completions or 
 
 ## The model
 
-Kaeso looks the model name up in the project's catalogue: first as an alias, then as `provider/model`, then as the model's own id. A name that isn't there gets 404. An id that several providers serve in the project gets 400, so name it as `provider/model`. An alias's route chooses the model, and when that model fails, the checks from here on run again for its fallback ([alias routes](alias-routes.md)).
+Kaeso looks the model name up in the project's catalogue: first as an alias, then as `provider/model`, then as the model's own id, and last as an alias's name spelled out, such as `Opus 5.5` for `opus-5.5` ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)). A name that isn't there gets 404. An id that several providers serve in the project gets 400, so name it as `provider/model`. An alias's route chooses the model, and when that model fails, the checks from here on run again for its fallback ([alias routes](alias-routes.md)).
 
 If the member or the key may not use the model, the request also gets 404. The message is the same as for an unknown name, so a key can't learn which other models the project has. A model its provider has retired gets 410, with the day of its shutdown and the replacement; in an alias, the route falls back to its next step ([model lifecycle](model-lifecycle.md#after-the-shutdown)).
 
@@ -74,7 +74,7 @@ A request in an OpenAI format for a Claude model needs no output limit: Kaeso se
 
 ## Guardrails
 
-When the project uses [guardrails](../console/guardrails.md), Kaeso asks them about a chat request once, in their order, before the response cache and the first step of an alias route. A caller already over one of its request rates gets 429 first, without the guardrails being asked. A guardrail that blocks gets the app 400, and one that fails while it refuses requests on failure gets it 503; neither request reaches a provider, falls back or costs anything. A replacement goes on to the next guardrail and then to the provider. Guardrails that check replies see the reply before Kaeso writes it for the app, and a streamed one only when they hold streams.
+When the project uses [guardrails](../console/guardrails.md), Kaeso asks them about a request that carries text once, in their order, before the response cache and the first step of an alias route. A caller already over one of its request rates gets 429 first, without the guardrails being asked. A guardrail that blocks gets the app 400, and one that fails while it refuses requests on failure gets it 503; neither request reaches a provider, falls back or costs anything. A replacement goes on to the next guardrail and then to the provider. Guardrails that check replies see the reply before Kaeso writes it for the app, and a streamed one only when they hold streams.
 
 ## Limits
 
