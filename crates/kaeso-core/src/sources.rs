@@ -155,6 +155,9 @@ pub enum OutputCounts {
     WithReasoning,
     /// Only the visible output; Gemini counts its thoughts apart.
     WithoutReasoning,
+    /// Whatever the API the client called counts, as Grok Build passes each API's count on:
+    /// with the reasoning, unless the count is smaller than the reasoning and so can't hold it.
+    AsTheApiCounts,
 }
 
 impl Counted {
@@ -170,6 +173,10 @@ impl Counted {
         let out = match output {
             OutputCounts::WithReasoning => self.output.max(self.reasoning),
             OutputCounts::WithoutReasoning => self.output.saturating_add(self.reasoning),
+            OutputCounts::AsTheApiCounts if self.output < self.reasoning => {
+                self.output.saturating_add(self.reasoning)
+            }
+            OutputCounts::AsTheApiCounts => self.output,
         };
         Counted {
             input: uncached,
@@ -259,6 +266,36 @@ mod tests {
         assert_eq!(
             claude.normalized(InputCounts::Uncached, OutputCounts::WithReasoning),
             claude
+        );
+    }
+
+    #[test]
+    fn an_output_below_its_reasoning_cannot_hold_it() {
+        let responses = Counted {
+            input: 108_790,
+            output: 591,
+            cache_read: 2_176,
+            cache_write: 0,
+            reasoning: 299,
+            cache_write_1h: 0,
+        };
+        assert_eq!(
+            responses
+                .normalized(InputCounts::WithCache, OutputCounts::AsTheApiCounts)
+                .output,
+            591,
+            "the Responses API counts the reasoning in the output"
+        );
+        let chat = Counted {
+            output: 18,
+            reasoning: 271,
+            ..responses
+        };
+        assert_eq!(
+            chat.normalized(InputCounts::WithCache, OutputCounts::AsTheApiCounts)
+                .output,
+            289,
+            "SpaceX's Chat Completions leave the reasoning out"
         );
     }
 
