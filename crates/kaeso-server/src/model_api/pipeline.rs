@@ -1528,6 +1528,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         &mut req,
     ))
     .await?;
+    // Speech is priced by its characters, which the guardrails may have changed.
+    if let (Some(_), Request::Speech(r)) = (&guards, &req) {
+        rec.outcome().media = Some(super::media::units_of_speech(r));
+    }
     let sh = Shared {
         ingress,
         kind,
