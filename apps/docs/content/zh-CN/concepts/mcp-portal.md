@@ -4,7 +4,7 @@ description: 把 MCP 服务器的工具提供给 AI 客户端，并使用 Kaeso 
 order: 6
 ---
 
-每个项目都在 `/mcp/<项目 ID>` 有一个 MCP 门户。claude.ai、ChatGPT 和 Cursor 等 MCP 客户端连接到它，调用项目所用 MCP 服务器的工具。Kaeso 登录每个服务器，检查谁可以调用哪个工具，应用项目的限额，并记录每次调用。
+每个项目都在 `/mcp/<项目 ID>` 有一个 MCP 门户。claude.ai、ChatGPT 和 Grok Build（原 Cursor）等 MCP 客户端连接到它，调用项目所用 MCP 服务器的工具。Kaeso 登录每个服务器，检查谁可以调用哪个工具，应用项目的限额，并记录每次调用。
 
 ```mermaid
 flowchart LR
