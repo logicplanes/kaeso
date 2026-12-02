@@ -141,6 +141,21 @@ describe("the project overview", () => {
     expect(requests("GET", "orgs/:org/projects/:project/sources")).toHaveLength(0);
   });
 
+  it("ranks the models only once the period's requests are in, so they don't reorder after they're drawn", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel(), catalogueModel({ id: "cm_mini", provider: "openai", model_id: "gpt-5.4-mini" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    const held: ((rows: unknown) => void)[] = [];
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => (query.get("group_by") === "model" ? new Promise((r) => held.push(r)) : { data: [] }));
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath());
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    expect(await screen.findByRole("list", { name: "Models" })).toHaveAttribute("aria-busy", "true");
+    expect(within(screen.getByRole("list", { name: "Models" })).queryAllByRole("button")).toHaveLength(0);
+    held.splice(0).forEach((r) => r({ data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 30 })] }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Models" })).getAllByRole("button")[0]).toHaveTextContent("gpt-5.4-mini"));
+  });
+
   it("shows the project's limits, its models by use, its keys by last use and its members", async () => {
     signedIn();
     projectData({
