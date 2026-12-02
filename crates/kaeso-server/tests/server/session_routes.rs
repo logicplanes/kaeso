@@ -85,7 +85,13 @@ async fn session_only_project_routes_refuse_every_kind_of_key_and_agents() {
         &owner.cookie,
     )
     .await;
-    let agent = clients::agent_with(&app, &owner.cookie, &org, &["playground.use"]).await;
+    let agent = clients::agent_with(
+        &app,
+        &owner.cookie,
+        &org,
+        &["project.view", "playground.use"],
+    )
+    .await;
 
     let callers = [
         ("a member's key with platform access", member_key.as_str()),
@@ -100,7 +106,9 @@ async fn session_only_project_routes_refuse_every_kind_of_key_and_agents() {
             .replace("{video}", "video_abc");
         let body = (*method == Method::POST).then(|| json!({}));
         for (who, token) in callers {
-            let r = app.with_key(method.clone(), &path, body.clone(), token).await;
+            let r = app
+                .with_key(method.clone(), &path, body.clone(), token)
+                .await;
             assert_eq!(
                 r.status,
                 StatusCode::FORBIDDEN,
