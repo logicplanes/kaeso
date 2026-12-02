@@ -62,6 +62,11 @@ pub struct Buffer {
     dropped: AtomicU64,
     failing: std::sync::atomic::AtomicBool,
     wake: Notify,
+    // Held by a write from taking its batch until the batch is written or queued again; no count
+    // sees it meanwhile, so the last flush at shutdown waits here for the writer's write.
+    writing: tokio::sync::Mutex<()>,
+    // The rows of the write under way.
+    in_write: AtomicUsize,
 }
 
 impl std::fmt::Debug for Buffer {
@@ -200,6 +205,11 @@ impl Buffer {
         self.len() == 0
     }
 
+    /// The rows not known to be written yet: those waiting and those of a write under way.
+    pub fn held(&self) -> usize {
+        self.len() + self.in_write.load(Ordering::Relaxed)
+    }
+
     /// Whether the last write to ClickHouse failed; readiness reports the logs degraded then.
     pub fn failing(&self) -> bool {
         self.failing.load(Ordering::Relaxed)
@@ -250,6 +260,29 @@ where
 }
 
 async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
+    let writing = match deadline {
+        Some(d) => tokio::time::timeout_at(d, state.logs.writing.lock())
+            .await
+            .ok(),
+        None => Some(state.logs.writing.lock().await),
+    };
+    let Some(_writing) = writing else {
+        return Flushed::OutOfTime;
+    };
+    write(state, deadline).await
+}
+
+// The rows of a write count as held until it ends, however it ends.
+struct InWrite<'a>(&'a AtomicUsize);
+
+impl Drop for InWrite<'_> {
+    fn drop(&mut self) {
+        self.0.store(0, Ordering::Relaxed);
+    }
+}
+
+// Takes a batch and writes it; the caller holds `writing`.
+async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
     let Some(clickhouse) = state.clickhouse.as_ref() else {
         return Flushed::Wrote(0);
     };
@@ -258,6 +291,8 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
         return Flushed::Wrote(0);
     }
     let taken = batch.len();
+    state.logs.in_write.store(taken, Ordering::Relaxed);
+    let _in_write = InWrite(&state.logs.in_write);
     // One table at a time, each row dropped from the batch once written: a later table that
     // fails puts back only what it still holds, so nothing is written twice.
     let mut batch = batch;
@@ -397,10 +432,19 @@ fn keep_unwritten(state: &AppState, entries: Vec<Entry>, error: StoreError) -> S
 pub async fn flush_all(state: &AppState, timeout: Duration) -> usize {
     let deadline = tokio::time::Instant::now() + timeout;
     let mut written = 0;
-    while !state.logs.is_empty() && tokio::time::Instant::now() < deadline {
-        match flush_by(state, Some(deadline)).await {
+    while tokio::time::Instant::now() < deadline {
+        // The background writer may be writing rows it took from the queues: they are written or
+        // queued again once it lets go, and only then is an empty buffer one with nothing left.
+        let Ok(writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await else {
+            break;
+        };
+        if state.logs.is_empty() {
+            break;
+        }
+        match write(state, Some(deadline)).await {
             Flushed::Wrote(n) => written += n,
             Flushed::Failed(e) => {
+                drop(writing);
                 tracing::warn!(error = %e, rows = state.logs.len(), "cannot write request logs at shutdown; retrying");
                 let retry = (tokio::time::Instant::now() + WRITE_RETRY_WAIT).min(deadline);
                 tokio::time::sleep_until(retry).await;

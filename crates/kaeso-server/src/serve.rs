@@ -324,7 +324,7 @@ pub async fn run(
         Err(e) => tracing::error!(error = %e, "cannot write the last usage at shutdown"),
     }
     let written = crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT).await;
-    let left = state.logs.len();
+    let left = state.logs.held();
     if left > 0 {
         tracing::error!(
             written,

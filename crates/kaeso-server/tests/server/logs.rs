@@ -2113,6 +2113,58 @@ async fn a_clickhouse_that_stops_answering_does_not_hold_the_log_writer() {
 }
 
 #[tokio::test]
+async fn the_last_flush_at_shutdown_waits_for_the_write_under_way() {
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", silent.local_addr().unwrap());
+    let held = tokio::spawn(async move {
+        let mut open = Vec::new();
+        while let Ok((socket, _)) = silent.accept().await {
+            open.push(socket);
+        }
+    });
+    let env = env(&[("KAESO_CLICKHOUSE_URL", &url)]).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Hello")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let state = &env.app.state;
+    state.in_flight.settled().await;
+    let rows = state.logs.len();
+    assert!(rows > 0);
+    // The background writer takes the rows and writes them to a ClickHouse that answers too late.
+    let writer = {
+        let state = state.clone();
+        tokio::spawn(async move {
+            kaeso_server::services::logs::flush_within(&state, Duration::from_millis(1500)).await
+        })
+    };
+    common::eventually("the writer took the rows", || async {
+        state.logs.is_empty()
+    })
+    .await;
+    assert_eq!(state.logs.held(), rows, "rows being written are still held");
+    let started = std::time::Instant::now();
+    kaeso_server::services::logs::flush_all(state, Duration::from_millis(2500)).await;
+    let waited = started.elapsed();
+    assert!(
+        waited >= Duration::from_secs(1),
+        "the last flush waited for the writer: {waited:?}"
+    );
+    assert_eq!(
+        state.logs.len(),
+        rows,
+        "what the writer could not write is back in the buffer, not lost"
+    );
+    assert_eq!(writer.await.unwrap().unwrap(), 0);
+    held.abort();
+}
+
+#[tokio::test]
 async fn a_column_a_migration_added_after_the_first_write_is_fetched_again() {
     let env = env(&[]).await;
     let ch = env.app.state.clickhouse.as_ref().unwrap();
