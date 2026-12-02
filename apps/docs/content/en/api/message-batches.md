@@ -101,7 +101,7 @@ Kaeso keeps no copy of the results. It streams them from Anthropic whenever an a
 Kaeso reads every request as `/v1/messages` reads a live one, before anything reaches Anthropic:
 
 - Every request has a `custom_id` of its own, 1 to 64 letters, digits, `_` or `-`, and `params` that are a valid Messages request.
-- A request leaves out what Anthropic refuses in a batch: `stream`, `speed`, `fallbacks`, `thread` and `max_tokens` of `0`.
+- A request leaves out `stream`, `speed` and `fallbacks` and asks for `max_tokens` of at least 1, as Anthropic requires in a batch. A `thread` is refused, as for a live request.
 - The model is resolved like a live request's, by its name, `provider/model` or id, and the key must be allowed it. An alias is refused: a batch names one model. So is a retired model, or one Anthropic doesn't serve to the project's key.
 - The model takes what each request asks of it, such as tools or thinking, and every tool result follows its tool call.
 - The project's Anthropic key is an API key.

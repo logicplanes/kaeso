@@ -101,7 +101,7 @@ Kaeso behält keine Kopie der Ergebnisse. Es streamt sie von Anthropic, sobald e
 Kaeso liest jede Anfrage so, wie `/v1/messages` eine Live-Anfrage liest, bevor irgendetwas Anthropic erreicht:
 
 - Jede Anfrage hat eine eigene `custom_id`, 1 bis 64 Buchstaben, Ziffern, `_` oder `-`, und `params`, die eine gültige Messages-Anfrage sind.
-- Eine Anfrage lässt weg, was Anthropic in einem Batch ablehnt: `stream`, `speed`, `fallbacks`, `thread` und `max_tokens` von `0`.
+- Eine Anfrage lässt `stream`, `speed` und `fallbacks` weg und verlangt `max_tokens` von mindestens 1, wie Anthropic es in einem Batch fordert. Ein `thread` wird abgelehnt, wie bei einer Live-Anfrage.
 - Das Modell wird wie bei einer Live-Anfrage aufgelöst, nach Name, `provider/model` oder ID, und der Schlüssel muss es nutzen dürfen. Ein Alias wird abgelehnt: Ein Batch nennt ein Modell. Ebenso ein abgeschaltetes Modell oder eines, das Anthropic dem Schlüssel des Projekts nicht bereitstellt.
 - Das Modell kann, was jede Anfrage von ihm verlangt, etwa Tools oder Thinking, und jedes Tool-Ergebnis folgt seinem Tool-Aufruf.
 - Der Anthropic-Schlüssel des Projekts ist ein API-Schlüssel.
