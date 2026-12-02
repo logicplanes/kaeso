@@ -315,5 +315,7 @@
   "format.limitKind.cachedTokenBudget": "缓存 Token 预算",
   "format.limitKind.inputTokenRate": "输入 Token 速率",
   "format.limitKind.outputTokenRate": "输出 Token 速率",
-  "format.limitKind.cachedTokenRate": "缓存 Token 速率"
+  "format.limitKind.cachedTokenRate": "缓存 Token 速率",
+  "format.audit.action.logsFeedbackSet": "已为请求评分",
+  "format.audit.action.logsFeedbackDelete": "已移除请求评分"
 }

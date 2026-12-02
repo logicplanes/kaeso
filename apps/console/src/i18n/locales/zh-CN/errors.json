@@ -956,5 +956,11 @@
   "errors.resetDayRange": "每月重置日为 1 到 28。",
   "errors.resetHourPeriods": "只有每日、每周和每月窗口可以在指定整点重置。",
   "errors.weekStartPeriod": "只有每周窗口可以从指定的星期开始。",
-  "errors.resetDayPeriod": "只有每月窗口可以在指定日期重置。"
+  "errors.resetDayPeriod": "只有每月窗口可以在指定日期重置。",
+  "errors.scoreRange": "`{param}` 必须是 0 到 1 之间的数字。",
+  "errors.feedbackArchived": "该项目已归档，无法为其请求评分。",
+  "errors.feedbackAuthor": "为请求评分需要成员或项目密钥。",
+  "errors.modelApi.feedbackUnavailable": "Kaeso 目前无法记录反馈，请稍后重试。",
+  "errors.modelApi.feedbackInvalid": "反馈无效：{e}。",
+  "errors.modelApi.feedbackLogsOff": "此安装已关闭请求日志，因此没有可评分的请求。"
 }

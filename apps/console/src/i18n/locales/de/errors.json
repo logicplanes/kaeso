@@ -956,5 +956,11 @@
   "errors.resetDayRange": "Der Tag des Neubeginns im Monat ist 1 bis 28.",
   "errors.resetHourPeriods": "Nur Tages-, Wochen- und Monatsfenster beginnen zu einer Stunde neu.",
   "errors.weekStartPeriod": "Nur Wochenfenster beginnen an einem gewählten Wochentag.",
-  "errors.resetDayPeriod": "Nur Monatsfenster beginnen an einem gewählten Tag des Monats neu."
+  "errors.resetDayPeriod": "Nur Monatsfenster beginnen an einem gewählten Tag des Monats neu.",
+  "errors.scoreRange": "`{param}` muss eine Zahl von 0 bis 1 sein.",
+  "errors.feedbackArchived": "Das Projekt ist archiviert; seine Anfragen können nicht bewertet werden.",
+  "errors.feedbackAuthor": "Eine Anfrage zu bewerten erfordert ein Mitglied oder einen Projektschlüssel.",
+  "errors.modelApi.feedbackUnavailable": "Kaeso kann gerade kein Feedback speichern. Versuchen Sie es gleich noch einmal.",
+  "errors.modelApi.feedbackInvalid": "Das Feedback ist ungültig: {e}.",
+  "errors.modelApi.feedbackLogsOff": "Anfrageprotokolle sind auf dieser Installation aus, es gibt also keine Anfrage zu bewerten."
 }

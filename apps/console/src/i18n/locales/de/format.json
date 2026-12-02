@@ -315,5 +315,7 @@
   "format.limitKind.cachedTokenBudget": "Cache-Token-Budget",
   "format.limitKind.inputTokenRate": "Input-Token-Rate",
   "format.limitKind.outputTokenRate": "Output-Token-Rate",
-  "format.limitKind.cachedTokenRate": "Cache-Token-Rate"
+  "format.limitKind.cachedTokenRate": "Cache-Token-Rate",
+  "format.audit.action.logsFeedbackSet": "Anfrage bewertet",
+  "format.audit.action.logsFeedbackDelete": "Bewertung einer Anfrage entfernt"
 }
