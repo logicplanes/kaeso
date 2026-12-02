@@ -145,9 +145,8 @@ fn check_name(name: &str) -> ApiResult<()> {
     validate_alias_name(name).map_err(|m| ApiError::invalid("name", format!("An alias {m}.")))
 }
 
-// A name may not spell out as another alias's does, or apps that send display names (`Opus 5.5`)
-// would reach neither. A name already held is left alone: this alias keeping its own, or another
-// alias's exact name, which the unique constraint refuses with its own 409.
+// Apps that send display names (`Opus 5.5`) would reach neither of two names that spell alike. A
+// name already held is left alone: it is this alias's own, or the unique constraint's 409.
 async fn check_spelling(
     db: &mut sqlx::PgConnection,
     project: uuid::Uuid,
