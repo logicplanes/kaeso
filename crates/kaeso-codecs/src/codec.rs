@@ -244,6 +244,10 @@ pub struct EgressCtx {
     pub kind: RequestKind,
     pub stream: StreamMode,
     pub provider: Option<String>,
+    /// The family of the model the request goes to, as the model catalogue names it; the reply's
+    /// reasoning carries it in its [`Origin`], which decides where that reasoning may be
+    /// replayed ([`crate::cross::reasoning_replayable`]).
+    pub family: Option<String>,
     pub(crate) tool_ids: IndexMap<String, String>,
     pub(crate) tool_names: IndexMap<String, String>,
     pub adaptive_thinking: Option<bool>,
@@ -329,6 +333,7 @@ impl EgressCtx {
             kind,
             stream,
             provider: None,
+            family: None,
             tool_ids: IndexMap::new(),
             tool_names: IndexMap::new(),
             adaptive_thinking: None,
@@ -496,11 +501,19 @@ impl EgressCtx {
         self
     }
 
+    /// Sends the request to a model of `family`, as the model catalogue names it, such as
+    /// `claude-opus`.
+    #[must_use]
+    pub fn with_family(mut self, family: impl Into<String>) -> Self {
+        self.family = Some(family.into());
+        self
+    }
+
     pub fn origin(&self, dialect: DialectId) -> Origin {
-        match &self.provider {
-            Some(p) => Origin::new(dialect).with_provider(p.clone()),
-            None => Origin::new(dialect),
-        }
+        let mut origin = Origin::new(dialect);
+        origin.provider.clone_from(&self.provider);
+        origin.family.clone_from(&self.family);
+        origin
     }
 
     pub fn original_tool_id<'a>(&'a self, sent: &'a str) -> &'a str {

@@ -18,7 +18,7 @@ use super::wire::{
 };
 use super::{ANTHROPIC_VERSION, COUNT_TOKENS_PATH, MESSAGES_PATH, RAW_PREDICT_VERSION};
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
-use crate::cross::{self, reasoning_map, reasoning_replayable};
+use crate::cross::{self, reasoning_map};
 use crate::inline_media::Media;
 use crate::wire::without_position;
 use crate::wire::{
@@ -954,7 +954,7 @@ fn tool_turn_lacks_thinking(r: &GenerateRequest, target: &Origin) -> bool {
 }
 
 fn replays_as_thinking(b: &ReasoningBlock, target: &Origin) -> bool {
-    reasoning_replayable(b, target)
+    super::blocks::replays_to(b, target)
         && (b.opaque_of(OpaqueKind::AnthropicRedactedThinking).is_some()
             || b.opaque_of(OpaqueKind::AnthropicThinkingSignature)
                 .is_some_and(|o| !o.data.is_empty()))

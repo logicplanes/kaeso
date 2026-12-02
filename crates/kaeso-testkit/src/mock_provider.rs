@@ -349,6 +349,23 @@ fn key_failure_for<'a>(body: &'a str, headers: &HeaderMap) -> Option<&'a str> {
         })
 }
 
+// `[mock:signatures]` makes Anthropic's own path refuse a request with a `thinking` block whose
+// `signature` Claude didn't write, as Claude does. Claude's are base64 of a message whose first
+// byte is 0x12, so they start with `E`, as every Anthropic fixture's does.
+fn claude_signed(body: &[u8]) -> bool {
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return true;
+    };
+    v["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .filter(|b| b["type"] == "thinking")
+        .all(|b| b["signature"].as_str().is_some_and(|s| s.starts_with('E')))
+}
+
 fn failure_for<'a>(body: &'a str, model: &str) -> Option<(&'a str, Option<Duration>)> {
     body.match_indices("[mock:fail=").find_map(|(i, start)| {
         let rest = body.get(i + start.len()..)?;
@@ -557,6 +574,7 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
             Some(CloudflarePath::Api(rest)) => rest,
             _ => path,
         };
+    let anthropics_own = path.starts_with("/v1/messages");
     // Amazon Bedrock's runtime host serves Anthropic Messages at `/anthropic/v1/messages`, as
     // DeepSeek, Moonshot, DeepInfra and Qianfan do; QwenCloud at `/apps/anthropic/v1/messages`.
     let path = match path
@@ -708,6 +726,9 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     }
     if let Some(name) = marker(&text, "error") {
         return error_response(&dir, name);
+    }
+    if anthropics_own && text.contains("[mock:signatures]") && !claude_signed(&body) {
+        return error_response(&dir, "invalid-request-thinking-signature");
     }
     if method == Method::POST
         && let Some(resp) = dashscope(&ctx.fixtures, &path, &text, &headers)

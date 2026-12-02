@@ -747,10 +747,10 @@ impl BlockEncoder {
 
     fn reasoning(&mut self, r: &ReasoningBlock) -> Result<Option<Raw>, KppError> {
         let keep = match self.side {
-            Side::Request => reasoning_replayable(r, &self.target),
+            Side::Request => replays_to(r, &self.target),
             Side::Reply => match reasoning_reply_policy(r.origin.as_ref(), D) {
                 ReplyPolicy::Keep => true,
-                ReplyPolicy::Carry => {
+                ReplyPolicy::Carry | ReplyPolicy::Seal => {
                     let w = ThinkingW {
                         ty: "thinking".into(),
                         thinking: carried_thinking(r),
@@ -882,6 +882,21 @@ pub(crate) fn own_ext<T>(known: T, extras: &kaeso_kpp::Extras) -> Ext<T> {
 pub(crate) fn empty_parameters() -> Raw {
     RawValue::from_string(r#"{"type":"object","properties":{}}"#.to_owned())
         .unwrap_or_else(|_| empty_object())
+}
+
+/// Whether a request to `target` takes `r` back as a thinking block: reasoning `target` can
+/// verify, no OpenAI encrypted reasoning that an app moved into a thinking signature, and for
+/// a Claude model only signed or redacted thinking, as Claude refuses any other.
+pub(crate) fn replays_to(r: &ReasoningBlock, target: &Origin) -> bool {
+    let signed = r.opaque_of(OpaqueKind::AnthropicRedactedThinking).is_some()
+        || r.opaque_of(OpaqueKind::AnthropicThinkingSignature)
+            .is_some_and(|o| !o.data.is_empty());
+    reasoning_replayable(r, target)
+        && (signed || !crate::cross::claude_model(target))
+        && !r.opaque.iter().any(|o| {
+            o.kind == OpaqueKind::AnthropicThinkingSignature
+                && crate::cross::openai_encrypted(&o.data)
+        })
 }
 
 pub(crate) fn carried_thinking(r: &ReasoningBlock) -> String {

@@ -2636,13 +2636,16 @@ async fn attempt(
         if response_cache::directive(headers).only_if_cached {
             return Err(fail(Stage::NotCached)(not_cached()));
         }
-        let ectx = egress_ctx(
+        let mut ectx = egress_ctx(
             &app_req,
             &eff.provider,
             plan.dialect,
             &eff.model_id,
             ModelFlags::of(&plan),
         );
+        if let Some(family) = &eff.family {
+            ectx = ectx.with_family(family.clone());
+        }
         let mut generate = g.clone();
         // Anthropic's format needs an output limit, and OpenAI Responses refuses one below 16.
         generate.sampling.max_output_tokens.get_or_insert(16);
@@ -2731,6 +2734,9 @@ async fn attempt(
         &eff.model_id,
         ModelFlags::of(&plan),
     );
+    if let Some(family) = &eff.family {
+        ectx = ectx.with_family(family.clone());
+    }
     if let Some(videos) = eff.provider.videos(&eff.model_id) {
         ectx = ectx.with_videos_profile(videos.profile);
     }
@@ -3080,6 +3086,7 @@ async fn attempt(
         asked: sent_req.map(|req| (app_req, req)),
         platform: platform.clone(),
         flags: ModelFlags::of(&plan),
+        family: eff.family.clone(),
         timeouts,
         sent_bytes,
     };

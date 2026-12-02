@@ -145,7 +145,7 @@ impl Encoder {
             BlockHeader::Unknown(item) => (!item.origin.is(D), None),
             BlockHeader::Reasoning(h) => match reasoning_reply_policy(h.origin.as_ref(), D) {
                 ReplyPolicy::Keep => (false, None),
-                ReplyPolicy::Carry => {
+                ReplyPolicy::Carry | ReplyPolicy::Seal => {
                     let mut block = ReasoningBlock::default();
                     block.origin.clone_from(&h.origin);
                     block.opaque.clone_from(&h.opaque);
@@ -173,8 +173,9 @@ impl Encoder {
                 };
                 self.next_wire = slot.wire.saturating_add(1).max(self.next_wire);
                 self.active = Some(s.index);
+                let carried = slot.carry.is_some();
                 self.slots.insert(s.index, slot);
-                return write_block_start(s, self.wire_of(s.index), out);
+                return write_block_start(s, self.wire_of(s.index), carried, out);
             }
             slot.state = State::Pending;
             slot.buffered.push(Buffered::Start(s.clone()));
@@ -247,9 +248,10 @@ impl Encoder {
             };
             slot.wire = wire;
             slot.state = State::Active;
+            let carried = slot.carry.is_some();
             for ev in std::mem::take(&mut slot.buffered) {
                 match &ev {
-                    Buffered::Start(s) => write_block_start(s, wire, out)?,
+                    Buffered::Start(s) => write_block_start(s, wire, carried, out)?,
                     Buffered::Delta(d) => write_block_delta(d, slot, out)?,
                 }
             }
@@ -434,15 +436,27 @@ fn stream_error(detail: String) -> KppError {
     ))
 }
 
-fn write_block_start(s: &BlockStart, wire: u32, out: &mut Vec<u8>) -> Result<(), KppError> {
-    let own = s.extras.is_from(D);
-    let content_block: Raw = match s.extras.form_value(D, CONTENT_BLOCK_FORM) {
+// A carried block starts empty: a sealed one's start as its provider wrote it may hold the raw
+// signature or redacted data that only its blob may carry.
+fn write_block_start(
+    s: &BlockStart,
+    wire: u32,
+    carried: bool,
+    out: &mut Vec<u8>,
+) -> Result<(), KppError> {
+    let own = s.extras.is_from(D) && !carried;
+    let form = s
+        .extras
+        .form_value(D, CONTENT_BLOCK_FORM)
+        .filter(|_| !carried);
+    let content_block: Raw = match form {
         Some(v) => to_raw(v)?,
         None => match &s.block {
             BlockHeader::Unknown(item) => item.raw.clone().into_inner(),
             header => {
-                let redacted_visible = matches!(header, BlockHeader::Reasoning(h)
-                    if h.opaque.iter().any(|o| reply_opaque_visible(o, D)));
+                let redacted_visible = !carried
+                    && matches!(header, BlockHeader::Reasoning(h)
+                        if h.opaque.iter().any(|o| reply_opaque_visible(o, D)));
                 let v = default_start_block(header, own || redacted_visible)
                     .unwrap_or_else(|| serde_json::json!({"type": "text", "text": ""}));
                 to_raw(&v)?
