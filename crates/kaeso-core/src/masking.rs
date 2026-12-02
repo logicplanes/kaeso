@@ -573,10 +573,7 @@ impl Masker<'_> {
         if hits.is_empty() {
             return None;
         }
-        let mut quoted = json.then(|| Quoted::new(text));
-        let mut out = String::with_capacity(text.len());
-        let mut at = 0;
-        let mut changed = false;
+        let mut spots = Vec::new();
         for h in hits {
             let Some(finder) = self.scanner.finders.get(h.finder) else {
                 continue;
@@ -608,25 +605,29 @@ impl Masker<'_> {
                     let p = self.placeholder(finder, value);
                     Self::remember(&mut self.masked, value, &p);
                     Self::remember(&mut self.logged, value, &p);
-                    out.push_str(text.get(at..h.start).unwrap_or_default());
-                    if quoted.as_mut().is_some_and(|q| !q.inside(h.start)) {
-                        self.bare.insert(value.to_owned());
-                        out.push('"');
-                        out.push_str(&p);
-                        out.push('"');
-                    } else {
-                        self.quoted.insert(value.to_owned());
-                        out.push_str(&p);
-                    }
-                    at = h.end;
-                    changed = true;
+                    spots.push(Spot {
+                        start: h.start,
+                        end: h.end,
+                        with: p,
+                    });
                 }
             }
         }
-        if !changed {
+        if spots.is_empty() {
             return None;
         }
-        out.push_str(text.get(at..).unwrap_or_default());
+        let (out, whole) = splice(text, json, &spots);
+        for (spot, whole) in spots.iter().zip(whole) {
+            let value = text
+                .get(spot.start..spot.end)
+                .unwrap_or_default()
+                .to_owned();
+            if whole {
+                self.bare.insert(value);
+            } else {
+                self.quoted.insert(value);
+            }
+        }
         Some(out)
     }
 
@@ -671,6 +672,73 @@ impl<'t> Quoted<'t> {
         }
         self.inside
     }
+}
+
+struct Spot {
+    start: usize,
+    end: usize,
+    with: String,
+}
+
+// JSON outside strings: a run of these bytes is one number or literal.
+fn in_bare_token(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'+' | b'-')
+}
+
+// Writes `text` with each spot, in rising order, replaced. In JSON text a spot outside a string
+// lies in a number or literal; that whole token becomes one string, such as `42.50` with `42`
+// masked becoming `"[PRICE_1].50"`, so the text stays JSON. Says for each spot whether it was a
+// whole token by itself.
+fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<bool>) {
+    let bytes = text.as_bytes();
+    let mut quoted = json.then(|| Quoted::new(text));
+    let mut out = String::with_capacity(text.len());
+    let mut whole = vec![false; spots.len()];
+    let mut at = 0;
+    let mut i = 0;
+    while let Some(s) = spots.get(i) {
+        if s.start < at {
+            i += 1;
+            continue;
+        }
+        if !quoted.as_mut().is_some_and(|q| !q.inside(s.start)) {
+            out.push_str(text.get(at..s.start).unwrap_or_default());
+            out.push_str(&s.with);
+            at = s.end;
+            i += 1;
+            continue;
+        }
+        let mut from = s.start;
+        while from > at && bytes.get(from - 1).copied().is_some_and(in_bare_token) {
+            from -= 1;
+        }
+        let mut to = s.end;
+        while bytes.get(to).copied().is_some_and(in_bare_token) {
+            to += 1;
+        }
+        let mut token = String::new();
+        let mut k = from;
+        let mut j = i;
+        while let Some(t) = spots.get(j).filter(|t| t.start < to) {
+            token.push_str(text.get(k..t.start).unwrap_or_default());
+            token.push_str(&t.with);
+            k = t.end;
+            to = to.max(t.end);
+            j += 1;
+        }
+        token.push_str(text.get(k..to).unwrap_or_default());
+        if let Some(w) = whole.get_mut(i) {
+            *w = j == i + 1 && from == s.start && to == s.end;
+        }
+        out.push_str(text.get(at..from).unwrap_or_default());
+        out.push('"');
+        out.push_str(&token);
+        out.push('"');
+        at = to;
+        i = j;
+    }
+    out.push_str(text.get(at..).unwrap_or_default());
+    (out, whole)
 }
 
 /// Puts masked values back where a text names their placeholders.
@@ -824,22 +892,15 @@ pub fn mask_json_text(text: &str, pairs: &[(String, String)]) -> String {
 }
 
 fn replace_in_json(text: &str, value: &str, placeholder: &str) -> String {
-    let mut quoted = Quoted::new(text);
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    for (i, _) in text.match_indices(value) {
-        out.push_str(text.get(at..i).unwrap_or_default());
-        if quoted.inside(i) {
-            out.push_str(placeholder);
-        } else {
-            out.push('"');
-            out.push_str(placeholder);
-            out.push('"');
-        }
-        at = i + value.len();
-    }
-    out.push_str(text.get(at..).unwrap_or_default());
-    out
+    let spots: Vec<Spot> = text
+        .match_indices(value)
+        .map(|(i, _)| Spot {
+            start: i,
+            end: i + value.len(),
+            with: placeholder.to_owned(),
+        })
+        .collect();
+    splice(text, true, &spots).0
 }
 
 #[cfg(test)]

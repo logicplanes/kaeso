@@ -458,3 +458,32 @@ fn logged_json_keeps_a_value_outside_a_string_as_a_string_placeholder() {
     );
     assert_eq!(mask_json_text(r#"{"a":1}"#, &pairs), r#"{"a":1}"#);
 }
+
+#[test]
+fn a_match_inside_a_json_number_or_literal_quotes_the_whole_token() {
+    let mut r = Rules {
+        custom: vec![CustomRule {
+            name: "price".to_owned(),
+            pattern: r"\b42\b".to_owned(),
+            action: RuleAction::Mask,
+        }],
+        ..Rules::default()
+    };
+    r.restore = true;
+    let scanner = r.compile().unwrap();
+    let mut m = scanner.masker();
+    let masked = m
+        .json(r#"{"price":42.50,"list":[1,42,-42.5,420],"note":"42 USD","currency":"USD"}"#)
+        .unwrap();
+    assert_eq!(
+        masked,
+        r#"{"price":"[PRICE_1].50","list":[1,"[PRICE_1]","-[PRICE_1].5",420],"note":"[PRICE_1] USD","currency":"USD"}"#
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&masked).unwrap();
+    assert_eq!(parsed["currency"], "USD");
+    let pairs = vec![("42".to_owned(), "[PRICE_1]".to_owned())];
+    assert_eq!(
+        mask_json_text(r#"{"price":42.50,"currency":"USD"}"#, &pairs),
+        r#"{"price":"[PRICE_1].50","currency":"USD"}"#
+    );
+}
