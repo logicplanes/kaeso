@@ -182,9 +182,12 @@ describe("organization analytics", () => {
     expect(rows.map((r) => within(r).getAllByRole("gridcell")[0]?.textContent)).toEqual([
       "Checkout assistant",
       "Support triage",
-      "OOld pilotArchived",
+      "Old pilotArchived",
       "proj_deleted",
     ]);
+    const tile = (row: HTMLElement | undefined) => (row?.querySelector("[aria-hidden]") as HTMLElement | null)?.style.backgroundColor;
+    expect(tile(rows[2])).toMatch(/^var\(--k-swatch-\d+\)$/);
+    expect(new Set(rows.slice(0, 3).map(tile)).size).toBe(3);
     expect(rows[0]).toHaveTextContent("10.0%3");
     expect(rows[2]).toHaveTextContent("100%5");
     expect(rows[3]).toHaveTextContent("—");
