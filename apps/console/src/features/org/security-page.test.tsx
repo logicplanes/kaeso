@@ -599,7 +599,8 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
     expect(screen.getByText("https://login.northwind.test/saml/sso")).toBeInTheDocument();
     expect(screen.getByText(/^Read from its address every six hours; last /)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy metadata URL" })).toBeInTheDocument();
+    // An inline copy button is named by the value it shows; its label is the tooltip.
+    expect(screen.getByRole("button", { name: "https://login.northwind.test/saml/metadata" })).toBeInTheDocument();
     expect(screen.getByText("3F:A2:C4:E1:B7:D9:A0:F5:8C:6E:2D:1B:4A:7F:9C:03:E5:D8:B2:A6:F1:C4:E7:D0:A3:B9:C5:F8:E2:D1:A4:B7")).toBeInTheDocument();
     expect(screen.getByText(/^Expires on /)).toBeInTheDocument();
     expect(screen.getByText("Asks for a persistent id that never changes.")).toBeInTheDocument();
@@ -607,8 +608,8 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("From the attribute displayName.")).toBeInTheDocument();
     expect(screen.getByText("From the attribute memberOf.")).toBeInTheDocument();
     expect(screen.getByText("Allowed from its app launcher.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy ACS URL" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy entity id" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata" })).toBeInTheDocument();
     expect(screen.queryByText("Client id")).not.toBeInTheDocument();
     expect(screen.queryByText("Key id")).not.toBeInTheDocument();
     expect(screen.queryByText("Email addresses")).not.toBeInTheDocument();
@@ -636,7 +637,7 @@ describe("SAML single sign-on", () => {
     );
     await renderApp(PATH);
     expect(await screen.findByText("Pasted; paste it again when the certificate changes.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy metadata URL" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /\/saml\/metadata$/ })).toBeNull();
     expect(screen.getByText("Takes the format the provider sends.")).toBeInTheDocument();
     expect(screen.getByText("The name id is the address.")).toBeInTheDocument();
     expect(screen.getByText("Not read; people set their own name.")).toBeInTheDocument();
