@@ -412,7 +412,7 @@ describe("Markdown", () => {
         c: [
           { t: "code", v: "docker compose exec gateway kaeso-gateway openapi" },
           { t: "text", v: ". Then " },
-          { t: "code", v: "kaeso-gateway serve" },
+          { t: "code", v: "kaeso-gateway" },
         ],
       },
     ]);
