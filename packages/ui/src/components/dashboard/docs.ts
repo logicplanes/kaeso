@@ -97,7 +97,7 @@ export const docs = {
         "The news's hue in OKLCH degrees, such as a release's from `releaseArtHue`: draws Kaeso's squares and their light to the right of the words, tinted on a light card and lit on a dark one, once the announcement is 512px wide.",
       actions: "One or two buttons; the main one `primary`.",
       description:
-        "A sentence or two in lines of about 75 characters, cut only after four lines; it keeps the room of two, so the announcement is as tall while it loads as after.",
+        "A sentence or two in lines of about 70 characters, cut only after four lines; it keeps the room of two, so the announcement is as tall while it loads as after.",
       eyebrow: 'What kind of news: "New release". It stands under the title as a small label, never above it.',
       onDismiss:
         "Shows a close button in the top right corner and is called when it is pressed; the app remembers which news was closed and leaves the announcement out.",

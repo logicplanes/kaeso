@@ -254,7 +254,7 @@ export const swatches = [
 export const releaseAccent = {
   glow: { light: [0.9, 0.06, 1], dark: [0.55, 0.16, 0.9] },
   square: { light: [0.62, 0.14, 0.12], dark: [0.86, 0.06, 0.07] },
-  edge: { light: [0.55, 0.15, 0.32], dark: [0.92, 0.04, 0.2] },
+  edge: { light: [0.55, 0.15, 0.24], dark: [0.92, 0.04, 0.2] },
 } as const;
 
 export const tokenKindSeries = { input: 1, output: 3, cacheRead: 1, cacheWrite: 2, reasoning: 5 } as const;
@@ -599,6 +599,8 @@ export const optical = {
 
 export const width = {
   prose: "68ch",
+  // A summary under a title: about 70 characters of Inter a line, where 68ch ran to 90.
+  summary: "52ch",
   settings: 760,
   auth: 400,
   menuMin: 220,

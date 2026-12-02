@@ -1317,10 +1317,10 @@
   "A skeleton that stands alone for a sheet or a section sets announce, so a polite status says it is loading.": "单独代表面板或分区的骨架屏应设置 announce，由一个礼貌的状态播报正在加载。",
   "The news's hue in OKLCH degrees, such as a release's from `releaseArtHue`: draws Kaeso's squares and their light to the right of the words, tinted on a light card and lit on a dark one, once the announcement is 512px wide.": "消息的色相，以 OKLCH 角度表示，例如版本通过 `releaseArtHue` 得到的色相：在文字右侧绘制 Kaeso 的方块及其光晕，浅色卡片上为着色，深色卡片上为发光，公告宽度达到 512px 时显示。",
   "One or two buttons; the main one `primary`.": "一到两个按钮；主要按钮用 `primary`。",
-  "A sentence or two in lines of about 75 characters, cut only after four lines; it keeps the room of two, so the announcement is as tall while it loads as after.": "一两句话，每行约 75 个字符，超过四行才截断；它保留两行的空间，因此公告在加载时与加载后一样高。",
   "News that shouldn't lead the page, such as a pre-release: one slim row with the title, its kind and the action, without a description or the accent.": "不应占据页面首位的消息，例如预发布版本：一行窄条，包含标题、类型和操作，没有描述和强调色图案。",
   "The one colour a project or another named thing has everywhere, one of `SWATCHES`: without a picture the avatar is a flat tile of it instead of letters, the same colour as its bars and legend entry. A picture that loads replaces it.": "项目或其他有名称的对象在各处使用的同一种颜色，取自 `SWATCHES`：没有图片时，头像是该颜色的纯色方块而不是字母，与它的柱形和图例项颜色相同。能加载的图片会取代它。",
   "The picture's address; without one, or when it fails to load, the `color` or else the letters show.": "图片地址；没有地址或加载失败时显示 `color`，否则显示首字母。",
   "The person's, organization's or agent's name; its first letters show without a picture or a `color`, and it is the accessible name.": "人员、组织或智能体的名称；没有图片也没有 `color` 时显示其首字母，它也是无障碍名称。",
-  "Drops the rounded corners and outline and fills the height it is given, cropping to its shape, for artwork that meets the edges of the surface it sits in, such as the head of a dialog.": "去掉圆角和轮廓，填满给定的高度并按其形状裁剪，用于贴合所在界面边缘的插图，例如对话框的顶部。"
+  "Drops the rounded corners and outline and fills the height it is given, cropping to its shape, for artwork that meets the edges of the surface it sits in, such as the head of a dialog.": "去掉圆角和轮廓，填满给定的高度并按其形状裁剪，用于贴合所在界面边缘的插图，例如对话框的顶部。",
+  "A sentence or two in lines of about 70 characters, cut only after four lines; it keeps the room of two, so the announcement is as tall while it loads as after.": "一两句话，每行约 70 个字符，超过四行才截断；它保留两行的空间，因此公告在加载时与加载后一样高。"
 }

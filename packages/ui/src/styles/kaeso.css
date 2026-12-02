@@ -2017,6 +2017,8 @@
   --k-accent-square: oklch(var(--k-accent-square-l) var(--k-accent-square-c) var(--k-accent-hue) / var(--k-accent-square-a));
   --k-accent-edge: oklch(var(--k-accent-edge-l) var(--k-accent-edge-c) var(--k-accent-hue) / var(--k-accent-edge-a));
   background-image: radial-gradient(farthest-corner at 100% 100% in oklab, var(--k-accent-glow), transparent 80%);
+  /* The motif fades in from the words' surface, so the column has no edge of its own. */
+  mask-image: linear-gradient(to right, transparent, black 45%);
   & rect {
     fill: var(--k-accent-square);
     stroke: var(--k-accent-edge);

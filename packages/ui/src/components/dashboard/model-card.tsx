@@ -56,7 +56,7 @@ const SQUARES = [
 function AccentArt() {
   return (
     <div aria-hidden className="release-accent pointer-events-none relative hidden w-2/5 shrink-0 @cell-lg:block">
-      <svg viewBox="0 0 240 208" preserveAspectRatio="xMaxYMid meet" className="absolute inset-0 size-full">
+      <svg viewBox="0 0 248 208" preserveAspectRatio="xMaxYMid meet" className="absolute inset-0 size-full">
         {SQUARES.map((q) => (
           <rect key={q.s} x={q.x} y={q.y} width={q.s} height={q.s} />
         ))}
@@ -115,7 +115,7 @@ export const Announcement = forwardRef<
       <div className="flex min-w-0 flex-1 flex-col justify-center px-20 py-24">
         <h2 className={cn("text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>
         {eyebrow && <p className="mt-6 text-small font-medium text-fg-secondary">{eyebrow}</p>}
-        {description && <p className="mt-12 line-clamp-4 min-h-40 max-w-prose text-body text-pretty text-fg-secondary">{description}</p>}
+        {description && <p className="mt-12 line-clamp-4 min-h-40 max-w-summary text-body text-pretty text-fg-secondary">{description}</p>}
         {actions && <div className="mt-16 flex flex-wrap items-center gap-8">{actions}</div>}
       </div>
       {accent !== undefined && <AccentArt />}

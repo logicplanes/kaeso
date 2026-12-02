@@ -58,7 +58,7 @@ describe("Announcement", () => {
 
   it("keeps two lines' room for a one-line summary, sets it in lines of a readable length and cuts it only after four lines", () => {
     render(<Announcement title="Kaeso 40.5.0" description="Search on every list." />);
-    expect(screen.getByText("Search on every list.")).toHaveClass("line-clamp-4", "min-h-40", "max-w-prose");
+    expect(screen.getByText("Search on every list.")).toHaveClass("line-clamp-4", "min-h-40", "max-w-summary");
   });
 
   it("draws Kaeso's squares in the news's hue beside the words, hidden from assistive technology, and nothing without a hue", () => {

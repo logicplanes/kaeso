@@ -350,8 +350,8 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const bar = await screen.findByRole("img", { name: /^Cost by project:/ });
-    const legend = bar.parentElement!.querySelector("ul")!;
-    const sliceColour = (name: string) => (within(legend).getByText(name).closest("li")!.querySelector("[aria-hidden]") as HTMLElement).style.background;
+    const legend = bar.parentElement?.querySelector("ul") as HTMLElement;
+    const sliceColour = (name: string) => (within(legend).getByText(name).closest("li")?.querySelector("[aria-hidden]") as HTMLElement).style.background;
     const sidebar = screen.getByRole("navigation", { name: "Console" });
     const tileColour = async (name: string) =>
       ((await within(sidebar).findByRole("link", { name })).querySelector("[aria-hidden]") as HTMLElement).style.backgroundColor;

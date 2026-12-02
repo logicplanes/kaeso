@@ -1033,7 +1033,7 @@ const Version = forwardRef<HTMLButtonElement, SidebarVersionProps>(function Side
             if (sheet && !sheet.peek) sheet.close();
           }}
           className={cn(
-            "relative flex h-24 min-w-0 cursor-pointer items-center gap-6 rounded-pill px-8 text-caption text-fg-tertiary transition-control tap-target focus-ring hover:text-fg-secondary",
+            "relative flex h-24 min-w-0 cursor-pointer items-center gap-6 rounded-pill px-12 text-caption text-fg-tertiary transition-control tap-target focus-ring hover:text-fg-secondary",
             className,
           )}
         >

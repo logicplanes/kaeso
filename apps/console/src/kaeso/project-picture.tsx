@@ -5,6 +5,8 @@ import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 
 type Rgb = readonly [number, number, number];
+
+const swatch = (i: number) => SWATCHES[i % SWATCHES.length] ?? "";
 type Listed = Pick<ProjectView, "id" | "created_at"> & { avatar_url?: string | null | undefined };
 
 /**
@@ -20,11 +22,11 @@ export function projectColors(projects: readonly Listed[] | undefined, toneOf: (
     const tone = p.avatar_url ? toneOf(p.avatar_url) : undefined;
     const near = tone ? nearestSwatches(tone) : [];
     if (near.length) pictured.push({ id: p.id, near });
-    else out.set(p.id, SWATCHES[i % SWATCHES.length]!);
+    else out.set(p.id, swatch(i));
   }
   const taken = new Set(out.values());
   for (const { id, near } of pictured) {
-    const color = SWATCHES[near.find((i) => !taken.has(SWATCHES[i]!)) ?? near[0]!]!;
+    const color = swatch(near.find((i) => !taken.has(swatch(i))) ?? near[0] ?? 0);
     taken.add(color);
     out.set(id, color);
   }
@@ -54,8 +56,8 @@ function measure(url: string) {
       return;
     }
     let [r, gr, b, weight] = [0, 0, 0, 0];
-    for (let i = 0; i < px.length; i += 4) {
-      const [R, G, B, A] = [px[i]!, px[i + 1]!, px[i + 2]!, px[i + 3]!];
+    for (let i = 0; i + 3 < px.length; i += 4) {
+      const [R = 0, G = 0, B = 0, A = 0] = px.subarray(i, i + 4);
       if (A < 128) continue;
       const w = Math.max(R, G, B) - Math.min(R, G, B) + 8;
       [r, gr, b, weight] = [r + R * w, gr + G * w, b + B * w, weight + w];

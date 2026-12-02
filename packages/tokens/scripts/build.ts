@@ -190,6 +190,7 @@ theme.push("  --animate-*: initial;");
 theme.push("  --blur-*: initial;", "  --perspective-*: initial;", "  --aspect-*: initial;", "  --container-*: initial;");
 theme.push(
   `  --container-prose: ${t.width.prose};`,
+  `  --container-summary: ${t.width.summary};`,
   `  --container-settings: ${t.width.settings}px;`,
   `  --container-auth: ${t.width.auth}px;`,
   `  --container-tooltip: ${t.width.tooltipMax}px;`,
