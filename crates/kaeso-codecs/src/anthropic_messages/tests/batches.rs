@@ -126,19 +126,37 @@ fn create_refuses_what_a_batch_cannot_hold() {
 }
 
 #[test]
-fn create_refuses_a_streamed_line() {
+fn create_refuses_what_a_batch_request_cannot_take() {
+    for (field, value) in [
+        ("stream", json!(true)),
+        ("max_tokens", json!(0)),
+        ("speed", json!("fast")),
+        ("fallbacks", json!([{"model": "claude-sonnet-5-5"}])),
+    ] {
+        let mut p = params();
+        p[field] = value;
+        let err = create(json!({"requests": [{"custom_id": "a", "params": p}]})).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::InvalidRequest, "{field}");
+        assert_eq!(
+            err.param.as_deref(),
+            Some(format!("requests.0.params.{field}").as_str()),
+            "{field}: {}",
+            err.message
+        );
+    }
     let mut p = params();
-    p["stream"] = json!(true);
-    let err = create(json!({"requests": [{"custom_id": "a", "params": p}]})).unwrap_err();
-    assert_eq!(err.kind, ErrorKind::InvalidRequest);
-    assert_eq!(err.param.as_deref(), Some("requests.0.params.stream"));
+    p["stream"] = json!(false);
+    assert!(create(json!({"requests": [{"custom_id": "a", "params": p}]})).is_ok());
 }
 
 #[test]
 fn every_batch_fixture_round_trips() {
     let mut n = 0;
     for (name, body) in fixtures(DIALECT, FOLDER, "json") {
-        if name.starts_with("create") || name.starts_with("list") {
+        if ["create", "list", "deleted"]
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+        {
             continue;
         }
         let batch = batches::decode_batch(&body).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -160,6 +178,29 @@ fn every_list_fixture_round_trips() {
         n += 1;
     }
     assert_eq!(n, 2);
+}
+
+#[test]
+fn a_deleted_batch_round_trips_and_is_typed() {
+    let body = fixture("deleted-doc", "json");
+    let deleted = batches::decode_deleted(&body).unwrap();
+    assert_eq!(deleted.id, "msgbatch_013Zva2CMHLNnXjNJJKqJ2EF");
+    assert_json_eq("deleted-doc", &body, &batches::encode_deleted(&deleted).unwrap());
+    let built: Value =
+        serde_json::from_slice(&batches::encode_deleted(&batches::DeletedBatch::new("msgbatch_kso")).unwrap())
+            .unwrap();
+    assert_eq!(
+        built,
+        json!({"id": "msgbatch_kso", "type": "message_batch_deleted"})
+    );
+    let other = br#"{"id":"msgbatch_1","type":"x_future_deleted","x_extra":1}"#;
+    assert_json_eq(
+        "other type",
+        other,
+        &batches::encode_deleted(&batches::decode_deleted(other).unwrap()).unwrap(),
+    );
+    let err = batches::decode_deleted(b"{}").unwrap_err();
+    assert_eq!(err.kind, ErrorKind::ProviderError);
 }
 
 #[test]
@@ -308,6 +349,12 @@ fn the_requests_for_a_batch_name_it_in_the_path() {
         (cancel.method, cancel.path.as_str()),
         ("POST", "/v1/messages/batches/msgbatch_1/cancel")
     );
+    let delete = batches::delete_request("msgbatch_1");
+    assert_eq!(
+        (delete.method, delete.path.as_str()),
+        ("DELETE", "/v1/messages/batches/msgbatch_1")
+    );
+    assert!(delete.body.is_empty());
     let results = batches::results_request("msgbatch 1");
     assert_eq!(
         (results.method, results.path.as_str()),

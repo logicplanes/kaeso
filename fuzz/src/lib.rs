@@ -251,6 +251,9 @@ fn message_batches(data: &[u8], headers: &HeaderList) {
     if let Ok(list) = batches::decode_batch_list(data) {
         let _ = batches::encode_batch_list(&list);
     }
+    if let Ok(deleted) = batches::decode_deleted(data) {
+        let _ = batches::encode_deleted(&deleted);
+    }
     let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off);
     if let Ok(result) = batches::decode_result(data, &ctx) {
         let _ = batches::encode_result(

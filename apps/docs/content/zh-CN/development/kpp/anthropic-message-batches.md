@@ -7,9 +7,9 @@ order: 4
 在这里查阅 Anthropic Message Batches API 的任意字段：它的去向，以及映射的来源。修改编解码器读写批处理的方式之前，先查看这里。批处理中的请求及其结果中的消息都是 [Anthropic Messages](anthropic-messages.md) 格式。
 
 - **代码：**`kaeso_codecs::anthropic_messages::batches`（`crates/kaeso-codecs/src/anthropic_messages/batches.rs`）
-- **端点：**`POST /v1/messages/batches`、`GET /v1/messages/batches`、`GET /v1/messages/batches/{message_batch_id}`、`POST …/cancel`、`GET …/results`（JSONL）
+- **端点：**`POST /v1/messages/batches`、`GET /v1/messages/batches`、`GET /v1/messages/batches/{message_batch_id}`、`POST …/cancel`、`DELETE /v1/messages/batches/{message_batch_id}`、`GET …/results`（JSONL）
 - **Fixture：**`crates/kaeso-codecs/fixtures/anthropic_messages/batches/`
-- **来源：**[Claude 文档](https://platform.claude.com/docs/en/)中的 [batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing.md) 指南，以及 API 参考页面 `api/messages/batches/create`、`retrieve`、`list`、`cancel` 和 `results`
+- **来源：**[Claude 文档](https://platform.claude.com/docs/en/)中的 [batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing.md) 指南，以及 API 参考页面 `api/messages/batches/create`、`retrieve`、`list`、`cancel`、`delete` 和 `results`
 
 这些 fixture 取自文档中的示例和 schema，目前还没有一个是实时 API 的录制。
 
@@ -21,7 +21,7 @@ order: 4
 |---|---|---|
 | `requests` | 每项一个 `BatchRequest` | 必填，1 到 100,000 项（文档规定的上限）；否则为 `InvalidRequest`（param 为 `requests`）。 |
 | `requests[].custom_id` | `BatchRequest::custom_id` | 必填，1 到 64 个字符，取自 `a-z`、`A-Z`、`0-9`、`_`、`-`（文档规定的模式），在批处理中只能使用一次；否则为 `InvalidRequest`（param 为 `requests.<i>.custom_id`）。 |
-| `requests[].params` | `BatchRequest::request`，即 KPP 的 `Request::Generate` | 由 Messages 编解码器按 `POST /v1/messages` 的请求体解码，并带上批处理调用的请求头。错误保留其类别，其 param 加上前缀 `requests.<i>.params.`。`stream: true` → `InvalidRequest`（param 为 `requests.<i>.params.stream`）。 |
+| `requests[].params` | `BatchRequest::request`，即 KPP 的 `Request::Generate` | 由 Messages 编解码器按 `POST /v1/messages` 的请求体解码，并带上批处理调用的请求头。错误保留其类别，其 param 加上前缀 `requests.<i>.params.`。`stream: true`、`max_tokens: 0`、`speed` 或 `fallbacks`（batch processing 指南列为批处理中会被拒绝的参数）→ `InvalidRequest`（param 为 `requests.<i>.params.<field>`）。 |
 | 顶层或某一项中的任何其他键 | （无） | `InvalidRequest`，以该键作为 param：批处理格式没有其他字段，Kaeso 不会悄悄丢弃任何内容。 |
 
 `encode_create` 只发送一次 `anthropic-version`，并把所有请求的 `anthropic-beta` 值合并为一个请求头，因为一次批处理调用只有一组请求头。
@@ -65,6 +65,16 @@ order: 4
 | `after_id`、`before_id` | `after_id`、`before_id` | 不能为空；两者同时出现 → `InvalidRequest`（param 为 `before_id`）。 |
 | 任何其他参数 | （无） | `InvalidRequest`，以该参数作为 param。 |
 
+## 删除
+
+`decode_deleted` 和 `encode_deleted` 将 `DELETE /v1/messages/batches/{id}` 返回的 `DeletedMessageBatch` 映射到 `DeletedBatch`。
+
+| 线上字段 | 类型化字段 | 没有值时的编码 |
+|---|---|---|
+| `id` | `id` | （必填） |
+| `type` | （不是 `message_batch_deleted` 时记为 form `type`） | `message_batch_deleted` |
+| 任何其他键 | fields | （不写出） |
+
 ## 结果
 
 `decode_result` 和 `encode_result` 把 `GET …/results` 的一行（一个 `MessageBatchIndividualResponse`）映射为 `BatchResult`。
@@ -90,6 +100,7 @@ order: 4
 | `retrieve_request` | `GET /v1/messages/batches/{id}` |
 | `cancel_request` | `POST /v1/messages/batches/{id}/cancel`，不带请求体 |
 | `results_request` | `GET /v1/messages/batches/{id}/results` |
+| `delete_request` | `DELETE /v1/messages/batches/{id}`，不带请求体 |
 
 每个请求都带有 `anthropic-version: 2023-06-01`，ID 在路径中经过百分号编码。
 

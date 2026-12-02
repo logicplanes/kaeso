@@ -417,7 +417,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/v1/messages/batches/{message_batch_id}",
-            get(message_batches::get_batch),
+            get(message_batches::get_batch).delete(message_batches::delete_batch),
         )
         .route(
             "/v1/messages/batches/{message_batch_id}/cancel",

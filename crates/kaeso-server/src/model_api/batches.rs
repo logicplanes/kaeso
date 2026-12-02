@@ -1391,19 +1391,32 @@ async fn take(
     )
     .await?;
     kaeso_core::secret::redact_json(&mut answer);
-    store::update(
+    if !store::update(
         &state.pg,
         row.id,
-        &status,
+        (status.as_str(), &ENDED[..]),
         &answer,
         row.output_file_id,
         row.error_file_id,
     )
     .await
-    .map_err(store_error)?;
+    .map_err(store_error)?
+    {
+        return current(state, row).await;
+    }
     row.status = status;
     row.view = answer;
     Ok(row)
+}
+
+/// The batch as stored now, after another gateway took a newer answer about it.
+pub(super) async fn current(state: &AppState, row: BatchRow) -> Result<BatchRow, KppError> {
+    Ok(
+        store::get(&state.pg, row.org_id, row.project_id, row.id)
+            .await
+            .map_err(store_error)?
+            .unwrap_or(row),
+    )
 }
 
 /// Asks the provider how the batch stands, and records its usage once it ended.
@@ -1641,7 +1654,7 @@ async fn list(state: &AppState, caller: &Caller, query: Option<&str>) -> Result<
         caller.org_id,
         caller.project_id,
         false,
-        after,
+        after.map_or(store::Cursor::Newest, store::Cursor::After),
         limit + 1,
     )
     .await

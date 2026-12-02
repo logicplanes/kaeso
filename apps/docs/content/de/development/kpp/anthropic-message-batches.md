@@ -7,9 +7,9 @@ order: 4
 Schlagen Sie hier jedes Feld von Anthropics Message-Batches-API nach: wohin es gehört und woher seine Abbildung stammt. Prüfen Sie es, bevor Sie ändern, wie der Codec einen Batch liest oder schreibt. Die Anfragen in einem Batch und die Nachrichten in seinen Ergebnissen sind das Format [Anthropic Messages](anthropic-messages.md).
 
 - **Code:** `kaeso_codecs::anthropic_messages::batches` (`crates/kaeso-codecs/src/anthropic_messages/batches.rs`)
-- **Endpunkte:** `POST /v1/messages/batches`, `GET /v1/messages/batches`, `GET /v1/messages/batches/{message_batch_id}`, `POST …/cancel`, `GET …/results` (JSONL)
+- **Endpunkte:** `POST /v1/messages/batches`, `GET /v1/messages/batches`, `GET /v1/messages/batches/{message_batch_id}`, `POST …/cancel`, `DELETE /v1/messages/batches/{message_batch_id}`, `GET …/results` (JSONL)
 - **Fixtures:** `crates/kaeso-codecs/fixtures/anthropic_messages/batches/`
-- **Quellen:** der Leitfaden [Batch Processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing.md) und die API-Referenzseiten `api/messages/batches/create`, `retrieve`, `list`, `cancel` und `results` der [Claude-Dokumentation](https://platform.claude.com/docs/en/)
+- **Quellen:** der Leitfaden [Batch Processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing.md) und die API-Referenzseiten `api/messages/batches/create`, `retrieve`, `list`, `cancel`, `delete` und `results` der [Claude-Dokumentation](https://platform.claude.com/docs/en/)
 
 Die Fixtures stammen aus den Beispielen und Schemas der Dokumentation. Noch ist keine eine Aufzeichnung der Live-API.
 
@@ -21,7 +21,7 @@ Die Fixtures stammen aus den Beispielen und Schemas der Dokumentation. Noch ist 
 |---|---|---|
 | `requests` | je eine `BatchRequest` | Pflicht, 1 bis 100.000 Einträge (das dokumentierte Limit); sonst `InvalidRequest` (param `requests`). |
 | `requests[].custom_id` | `BatchRequest::custom_id` | Pflicht, 1 bis 64 Zeichen aus `a-z`, `A-Z`, `0-9`, `_`, `-` (das dokumentierte Muster), im Batch nur einmal verwendet; sonst `InvalidRequest` (param `requests.<i>.custom_id`). |
-| `requests[].params` | `BatchRequest::request`, ein KPP-`Request::Generate` | Vom Messages-Codec dekodiert wie der Body von `POST /v1/messages`, mit den Headern des Batch-Aufrufs. Ein Fehler behält seine Art, und sein param bekommt das Präfix `requests.<i>.params.`. `stream: true` → `InvalidRequest` (param `requests.<i>.params.stream`). |
+| `requests[].params` | `BatchRequest::request`, ein KPP-`Request::Generate` | Vom Messages-Codec dekodiert wie der Body von `POST /v1/messages`, mit den Headern des Batch-Aufrufs. Ein Fehler behält seine Art, und sein param bekommt das Präfix `requests.<i>.params.`. `stream: true`, `max_tokens: 0`, `speed` oder `fallbacks`, die der Leitfaden Batch Processing in einem Batch als abgelehnt nennt → `InvalidRequest` (param `requests.<i>.params.<field>`). |
 | jeder andere Schlüssel, auf oberster Ebene oder in einem Eintrag | (keins) | `InvalidRequest`, mit dem Schlüssel als param: Das Batch-Format hat kein anderes Feld, und Kaeso lässt nichts stillschweigend weg. |
 
 `encode_create` sendet `anthropic-version` einmal und fügt die `anthropic-beta`-Werte aller Anfragen zu einem Header zusammen, weil ein Batch-Aufruf nur einen Satz Header hat.
@@ -65,6 +65,16 @@ Zeiten bleiben Text: Kein anderes Format hat ein Batch-Objekt, also rechnet nich
 | `after_id`, `before_id` | `after_id`, `before_id` | Nicht leer; beide zusammen → `InvalidRequest` (param `before_id`). |
 | jeder andere Parameter | (keins) | `InvalidRequest`, mit dem Parameter als param. |
 
+## Löschen
+
+`decode_deleted` und `encode_deleted` bilden das `DeletedMessageBatch`, mit dem `DELETE /v1/messages/batches/{id}` antwortet, auf `DeletedBatch` ab.
+
+| Wire-Feld | Typisiertes Feld | Kodiert, wenn es keinen Wert gibt |
+|---|---|---|
+| `id` | `id` | (Pflicht) |
+| `type` | (form `type`, wenn nicht `message_batch_deleted`) | `message_batch_deleted` |
+| jeder andere Schlüssel | fields | (fehlt) |
+
 ## Ergebnisse
 
 `decode_result` und `encode_result` bilden eine Zeile von `GET …/results`, eine `MessageBatchIndividualResponse`, auf `BatchResult` ab.
@@ -90,6 +100,7 @@ Eine Zeile, die kein Objekt mit `custom_id` und einem `result` mit `type` ist, i
 | `retrieve_request` | `GET /v1/messages/batches/{id}` |
 | `cancel_request` | `POST /v1/messages/batches/{id}/cancel`, ohne Body |
 | `results_request` | `GET /v1/messages/batches/{id}/results` |
+| `delete_request` | `DELETE /v1/messages/batches/{id}`, ohne Body |
 
 Jede trägt `anthropic-version: 2023-06-01`, und die ID steht prozentkodiert im Pfad.
 

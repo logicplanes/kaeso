@@ -38,7 +38,7 @@ const ENDPOINTS: &[(&str, DialectId, RequestKind)] = &[
         RequestKind::Embed,
     ),
     (
-        "/v1/messages",
+        kaeso_store::pg::batches::MESSAGES_ENDPOINT,
         DialectId::AnthropicMessages,
         RequestKind::Generate,
     ),
@@ -121,6 +121,55 @@ fn has_item_reference(request: &Request) -> bool {
     })
 }
 
+/// What a batch's requests ask for, summed request by request.
+#[derive(Default)]
+pub(super) struct Demand(BatchDemand);
+
+impl Demand {
+    /// Adds a request whose body, as the provider gets it, is `body_bytes` long, after `earlier`
+    /// tokens of a response it continues.
+    pub(super) fn add(
+        &mut self,
+        req: &Request,
+        dialect: DialectId,
+        provider: &ProviderRef,
+        (body_bytes, earlier): (usize, u64),
+    ) {
+        let demand = &mut self.0;
+        if demand.unpriced.is_none()
+            && let Some(u) = cost::unpriced(req, dialect, provider.responses())
+        {
+            demand.unpriced = Some(StoredUnpriced {
+                param: u.param.to_owned(),
+                feature: u.feature,
+            });
+        }
+        let line_in = tokens_of_bytes(u64::try_from(body_bytes).unwrap_or(u64::MAX))
+            .saturating_add(earlier);
+        demand.input_tokens = demand.input_tokens.saturating_add(line_in);
+        demand.max_line_input_tokens = demand.max_line_input_tokens.max(line_in);
+        if asks_for_one_hour_cache(req) {
+            demand.one_hour_cache = true;
+        }
+        if let Request::Generate(g) = req {
+            match g.sampling.max_output_tokens {
+                Some(m) => {
+                    demand.explicit_lines = demand.explicit_lines.saturating_add(1);
+                    demand.explicit_output_tokens =
+                        demand.explicit_output_tokens.saturating_add(u64::from(m));
+                }
+                None => {
+                    demand.unbounded_lines = demand.unbounded_lines.saturating_add(1);
+                }
+            }
+        }
+    }
+
+    pub(super) fn into_value(self) -> Value {
+        serde_json::to_value(self.0).unwrap_or_default()
+    }
+}
+
 pub(super) async fn summarize(
     state: &AppState,
     caller: &Caller,
@@ -130,9 +179,9 @@ pub(super) async fn summarize(
     lines: &[Vec<u8>],
 ) -> Value {
     let Some(&(_, dialect, kind)) = ENDPOINTS.iter().find(|(e, _, _)| *e == endpoint) else {
-        return serde_json::to_value(BatchDemand::default()).unwrap_or_default();
+        return Demand::default().into_value();
     };
-    let mut demand = BatchDemand::default();
+    let mut demand = Demand::default();
     for raw in lines {
         let Ok(env) = serde_json::from_slice::<LineEnvelope<'_>>(raw) else {
             continue;
@@ -142,20 +191,12 @@ pub(super) async fn summarize(
         else {
             continue;
         };
-        if demand.unpriced.is_none()
-            && let Some(u) = cost::unpriced(&req, dialect, provider.responses())
-        {
-            demand.unpriced = Some(StoredUnpriced {
-                param: u.param.to_owned(),
-                feature: u.feature,
-            });
-        }
         let mut earlier = 0_u64;
         if dialect == DialectId::OpenAiResponses
             && let Request::Generate(g) = &req
         {
             if has_item_reference(&req) || kaeso_codecs::openai_responses::has_kept_reference(g) {
-                demand.unbounded_input = true;
+                demand.0.unbounded_input = true;
             }
             if let Some(prev) = kaeso_codecs::openai_responses::stored_state(g)
                 .previous
@@ -174,32 +215,14 @@ pub(super) async fn summarize(
                         earlier = u64::try_from(stored.total_tokens.max(0)).unwrap_or(0);
                     }
                     _ => {
-                        demand.unbounded_input = true;
+                        demand.0.unbounded_input = true;
                     }
                 }
             }
         }
-        let line_in = tokens_of_bytes(u64::try_from(body_bytes.len()).unwrap_or(u64::MAX))
-            .saturating_add(earlier);
-        demand.input_tokens = demand.input_tokens.saturating_add(line_in);
-        demand.max_line_input_tokens = demand.max_line_input_tokens.max(line_in);
-        if asks_for_one_hour_cache(&req) {
-            demand.one_hour_cache = true;
-        }
-        if let Request::Generate(g) = &req {
-            match g.sampling.max_output_tokens {
-                Some(m) => {
-                    demand.explicit_lines = demand.explicit_lines.saturating_add(1);
-                    demand.explicit_output_tokens =
-                        demand.explicit_output_tokens.saturating_add(u64::from(m));
-                }
-                None => {
-                    demand.unbounded_lines = demand.unbounded_lines.saturating_add(1);
-                }
-            }
-        }
+        demand.add(&req, dialect, provider, (body_bytes.len(), earlier));
     }
-    serde_json::to_value(demand).unwrap_or_default()
+    demand.into_value()
 }
 
 pub(super) fn evaluate(

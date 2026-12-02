@@ -1,5 +1,5 @@
 //! Anthropic's Message Batches API: the request of `POST /v1/messages/batches`, the batch object,
-//! the list of batches and the lines of a batch's results.
+//! the list of batches, the answer of a delete and the lines of a batch's results.
 //!
 //! Sources: <https://platform.claude.com/docs/en/build-with-claude/batch-processing> and
 //! <https://platform.claude.com/docs/en/api/messages/batches>.
@@ -27,8 +27,12 @@ pub const MAX_REQUESTS: usize = 100_000;
 pub const MAX_BYTES: usize = 256 * 1024 * 1024;
 
 const MAX_CUSTOM_ID: usize = 64;
+// The Messages parameters a batch request refuses, besides `stream: true` and `max_tokens: 0`
+// (https://platform.claude.com/docs/en/build-with-claude/batch-processing#what-can-be-batched).
+const NOT_IN_A_BATCH: [&str; 2] = ["speed", "fallbacks"];
 const LIMIT_RANGE: std::ops::RangeInclusive<u32> = 1..=1000;
 const BATCH_TYPE: &str = "message_batch";
+const DELETED_TYPE: &str = "message_batch_deleted";
 const COUNTS: &str = "request_counts";
 const RESULT: &str = "result";
 const TYPE: &str = "type";
@@ -157,6 +161,23 @@ impl BatchList {
     }
 }
 
+/// What `DELETE /v1/messages/batches/{id}` answers: the id of the batch it deleted.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeletedBatch {
+    pub id: String,
+    pub extras: Extras,
+}
+
+impl DeletedBatch {
+    pub fn new(id: impl Into<String>) -> Self {
+        DeletedBatch {
+            id: id.into(),
+            extras: Extras::default(),
+        }
+    }
+}
+
 /// The query of `GET /v1/messages/batches`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -252,6 +273,13 @@ struct ListW {
     last_id: Maybe<String>,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct DeletedW {
+    id: String,
+    #[serde(rename = "type")]
+    ty: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct ResultLineW {
     custom_id: String,
@@ -327,67 +355,99 @@ pub fn decode_create(body: &[u8], headers: &HeaderList) -> Result<Vec<BatchReque
     let mut seen = HashSet::with_capacity(lines.len());
     let mut out = Vec::with_capacity(lines.len());
     for (i, raw) in lines.iter().enumerate() {
-        let at = format!("requests.{i}");
-        let line: Ext<LineW> = Ext::from_raw(raw).map_err(|e| {
+        out.push(decode_line(raw, headers, &mut seen).map_err(|e| in_request(i, e))?);
+    }
+    Ok(out)
+}
+
+/// `err`, about one request of a batch, as the request's own: its param is the path from the
+/// batch's body, and since Anthropic's error body has no `param`, its message names the request
+/// too.
+pub fn in_request(i: usize, mut err: KppError) -> KppError {
+    let at = format!("requests.{i}");
+    err.param = Some(match err.param.take() {
+        Some(p) => format!("{at}.{p}"),
+        None => at.clone(),
+    });
+    err.message = format!("`{at}`: {}", err.message);
+    err
+}
+
+// One entry of `requests`; errors name their field from the entry.
+fn decode_line(
+    raw: &RawValue,
+    headers: &HeaderList,
+    seen: &mut HashSet<String>,
+) -> Result<BatchRequest, KppError> {
+    let line: Ext<LineW> = Ext::from_raw(raw).map_err(|e| {
+        KppError::invalid_request(format!(
+            "It is not a batch request with a `custom_id` and `params`: {}.",
+            without_position(&e)
+        ))
+    })?;
+    if let Some(key) = line.extra.keys().chain(line.verbatim.keys()).next() {
+        return Err(invalid(
+            key.clone(),
+            format!("A batch request takes `custom_id` and `params` only, not `{key}`."),
+        ));
+    }
+    let custom_id = line
+        .known
+        .custom_id
+        .into_option()
+        .filter(|id| valid_custom_id(id))
+        .ok_or_else(|| {
             invalid(
-                at.clone(),
-                format!(
-                    "`{at}` is not a batch request with a `custom_id` and `params`: {}.",
-                    without_position(&e)
-                ),
+                "custom_id",
+                format!("`custom_id` is required: 1 to {MAX_CUSTOM_ID} letters, digits, `_` or `-`."),
             )
         })?;
-        if let Some(key) = line.extra.keys().chain(line.verbatim.keys()).next() {
-            return Err(invalid(
-                format!("{at}.{key}"),
-                format!("A batch request takes `custom_id` and `params` only, not `{key}`."),
-            ));
-        }
-        let custom_id = line
-            .known
-            .custom_id
-            .into_option()
-            .filter(|id| valid_custom_id(id))
-            .ok_or_else(|| {
-                invalid(
-                    format!("{at}.custom_id"),
-                    format!(
-                        "`{at}.custom_id` is required: 1 to {MAX_CUSTOM_ID} letters, digits, `_` or `-`."
-                    ),
-                )
-            })?;
-        if !seen.insert(custom_id.clone()) {
-            return Err(invalid(
-                format!("{at}.custom_id"),
-                format!(
-                    "The `custom_id` `{custom_id}` is used more than once; each request needs its own."
-                ),
-            ));
-        }
-        let params = line.known.params.into_option().ok_or_else(|| {
-            invalid(
-                format!("{at}.params"),
-                format!("`{at}.params` is required: the body of a Messages request."),
-            )
+    if !seen.insert(custom_id.clone()) {
+        return Err(invalid(
+            "custom_id",
+            format!(
+                "The `custom_id` `{custom_id}` is used more than once; each request needs its own."
+            ),
+        ));
+    }
+    let params = line.known.params.into_option().ok_or_else(|| {
+        invalid(
+            "params",
+            "`params` is required: the body of a Messages request.",
+        )
+    })?;
+    let request = request::decode_request(RequestKind::Generate, params.get().as_bytes(), headers)
+        .map_err(|mut e| {
+            e.param = Some(match e.param.take() {
+                Some(p) => format!("params.{p}"),
+                None => "params".to_owned(),
+            });
+            e
         })?;
-        let request =
-            request::decode_request(RequestKind::Generate, params.get().as_bytes(), headers)
-                .map_err(|mut e| {
-                    e.param = Some(match e.param.take() {
-                        Some(p) => format!("{at}.params.{p}"),
-                        None => format!("{at}.params"),
-                    });
-                    e
-                })?;
-        if matches!(&request, Request::Generate(r) if r.stream != StreamMode::Off) {
+    if let Request::Generate(r) = &request {
+        if r.stream != StreamMode::Off {
             return Err(invalid(
-                format!("{at}.params.stream"),
+                "params.stream",
                 "A batch request can't stream; leave `stream` out.",
             ));
         }
-        out.push(BatchRequest { custom_id, request });
+        if r.sampling.max_output_tokens == Some(0) {
+            return Err(invalid(
+                "params.max_tokens",
+                "A batch request needs `max_tokens` of at least 1.",
+            ));
+        }
+        if let Some(key) = NOT_IN_A_BATCH
+            .iter()
+            .find(|k| r.extras.fields.contains_key(**k))
+        {
+            return Err(invalid(
+                format!("params.{key}"),
+                format!("A batch request can't take `{key}`; leave it out."),
+            ));
+        }
     }
-    Ok(out)
+    Ok(BatchRequest { custom_id, request })
 }
 
 /// Builds `POST /v1/messages/batches` from requests already encoded as Messages requests. The
@@ -463,6 +523,11 @@ pub fn cancel_request(id: &str) -> EncodedRequest {
 /// `GET /v1/messages/batches/{id}/results`.
 pub fn results_request(id: &str) -> EncodedRequest {
     EncodedRequest::get(batch_path(id, "/results"), version_header())
+}
+
+/// `DELETE /v1/messages/batches/{id}`.
+pub fn delete_request(id: &str) -> EncodedRequest {
+    EncodedRequest::delete(batch_path(id, ""), version_header())
 }
 
 /// Decodes the query of `GET /v1/messages/batches`.
@@ -596,6 +661,38 @@ pub fn decode_batch(body: &[u8]) -> Result<MessageBatch, KppError> {
 /// Encodes a Message Batch.
 pub fn encode_batch(batch: &MessageBatch) -> Result<Vec<u8>, KppError> {
     to_body(&encode_batch_wire(batch))
+}
+
+/// Decodes the answer of `DELETE /v1/messages/batches/{id}`.
+pub fn decode_deleted(body: &[u8]) -> Result<DeletedBatch, KppError> {
+    let Ext {
+        known: w,
+        extra,
+        verbatim,
+    } = parse::<DeletedW>(body)?;
+    let mut extras = extras_from(&Origin::new(DIALECT), extra, verbatim);
+    if w.ty != DELETED_TYPE {
+        extras
+            .form
+            .insert(TYPE.to_owned(), serde_json::Value::from(w.ty));
+    }
+    Ok(DeletedBatch { id: w.id, extras })
+}
+
+/// Encodes the answer of `DELETE /v1/messages/batches/{id}`.
+pub fn encode_deleted(deleted: &DeletedBatch) -> Result<Vec<u8>, KppError> {
+    let ex = &deleted.extras;
+    to_body(&Ext::with(
+        DeletedW {
+            id: deleted.id.clone(),
+            ty: ex
+                .form_str(DIALECT, TYPE)
+                .unwrap_or(DELETED_TYPE)
+                .to_owned(),
+        },
+        extra_for(ex, DIALECT),
+        verbatim_from_form(ex, DIALECT, ""),
+    ))
 }
 
 /// Decodes a page of `GET /v1/messages/batches`.
