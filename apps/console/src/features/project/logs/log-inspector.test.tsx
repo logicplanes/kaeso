@@ -11,7 +11,7 @@ const sheet = () => screen.findByRole("dialog", { name: /^\d{3}/ });
 const section = (container: HTMLElement, name: string) => within(container).getByRole("heading", { name }).closest("section") as HTMLElement;
 const noSection = (container: HTMLElement, name: string) => expect(within(container).queryByRole("heading", { name })).not.toBeInTheDocument();
 const openTab = async (user: { click: (el: Element) => Promise<void> }, name: string) => {
-  await user.click(within(await sheet()).getByRole("tab", { name }));
+  await user.click(await within(await sheet()).findByRole("tab", { name }));
   return within(await sheet()).findByRole("tabpanel");
 };
 
@@ -770,8 +770,34 @@ describe("LogInspector", () => {
     on("GET", "orgs/:org/projects/:project/logs/:log", apiError(403, "permission_denied", "You can't open this request."));
     await renderApp(projectPath("logs?log=req_0001"));
 
-    const dialog = await screen.findByRole("dialog", { name: "Request" });
+    const dialog = await sheet();
     expect(await within(dialog).findByText("Couldn't load this request.")).toBeInTheDocument();
+  });
+
+  it("draws the header from the list's row while the request loads, so it doesn't change when the request arrives", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()] });
+    on("GET", "orgs/:org/projects/:project/logs/:log", () => new Promise(() => {}));
+    await renderApp(projectPath("logs?log=req_0001"));
+
+    const dialog = await sheet();
+    expect(within(dialog).getByText("/v1/chat/completions · req_0001")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Open in Playground" })).toBeDisabled();
+    expect(within(dialog).queryByRole("tab", { name: "Request" })).not.toBeInTheDocument();
+  });
+
+  it("keeps Open in Playground for a request it can't open, disabled with the reason", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry()] });
+    await renderApp(projectPath("logs?log=req_0001"));
+
+    const dialog = await sheet();
+    await within(dialog).findByRole("tab", { name: "Request" });
+    const open = within(dialog).getByRole("button", { name: "Open in Playground" });
+    expect(open).toHaveAttribute("aria-disabled", "true");
+    expect(open).toHaveAttribute("aria-description", "This request's content wasn't logged");
   });
 
   it("opens the request in the Playground with its model and settings, its last message in the composer", async () => {

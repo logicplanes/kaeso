@@ -349,5 +349,7 @@
   "logs.inspector.guardrails": "防护规则",
   "logs.inspector.guardrailFound": "找到：{what}",
   "logs.inspector.line": "模型系列",
-  "logs.tools.observed": "由来源上报"
+  "logs.tools.observed": "由来源上报",
+  "logs.inspector.playgroundNotLogged": "此请求的内容未被记录",
+  "logs.inspector.playgroundUnsupported": "试验场无法打开这类请求"
 }

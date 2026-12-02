@@ -178,6 +178,8 @@
   "logs.inspector.overhead": "Kaeso overhead",
   "logs.inspector.overview": "Overview",
   "logs.inspector.parameters": "Parameters",
+  "logs.inspector.playgroundNotLogged": "This request's content wasn't logged",
+  "logs.inspector.playgroundUnsupported": "The Playground can't open this kind of request",
   "logs.inspector.raw": "Raw",
   "logs.inspector.rawHint": "The log entry as the API returns it.",
   "logs.inspector.replace": "Replace",

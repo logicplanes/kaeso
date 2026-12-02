@@ -349,5 +349,7 @@
   "logs.inspector.guardrails": "Guardrails",
   "logs.inspector.guardrailFound": "Gefunden: {what}",
   "logs.inspector.line": "Modelllinie",
-  "logs.tools.observed": "Von einer Quelle gemeldet"
+  "logs.tools.observed": "Von einer Quelle gemeldet",
+  "logs.inspector.playgroundNotLogged": "Der Inhalt dieser Anfrage wurde nicht protokolliert",
+  "logs.inspector.playgroundUnsupported": "Diese Art von Anfrage kann der Playground nicht öffnen"
 }
