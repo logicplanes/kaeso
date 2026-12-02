@@ -89,8 +89,8 @@ impl Invalid {
             Invalid::Name => {
                 "`name` must be 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`."
             }
-            Invalid::Comment => "`comment` must be at most 2000 characters.",
-            Invalid::User => "`user` must be at most 256 characters.",
+            Invalid::Comment => "`comment` must be a string of at most 2000 characters.",
+            Invalid::User => "`user` must be a string of at most 256 characters.",
         }
     }
 }

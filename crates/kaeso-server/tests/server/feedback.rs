@@ -168,17 +168,20 @@ async fn an_app_scores_its_request_and_a_score_with_the_same_name_replaces_the_f
 }
 
 #[tokio::test]
-async fn feedback_an_app_cannot_send_is_refused_in_openais_error_format() {
+async fn feedback_an_app_cannot_send_is_refused_in_openais_error_format_naming_the_field() {
     let env = env().await;
     let id = request(&env, "Hi").await;
     flush(&env).await;
     for (body, param) in [
         (json!({ "request_id": id, "score": 1.5 }), "score"),
         (json!({ "request_id": id, "score": -0.1 }), "score"),
+        (json!({ "request_id": id }), "score"),
+        (json!({ "request_id": id, "score": "good" }), "score"),
         (
             json!({ "request_id": id, "score": 1, "name": "Not A Name" }),
             "name",
         ),
+        (json!({ "request_id": id, "score": 1, "name": 7 }), "name"),
         (
             json!({ "request_id": id, "score": 1, "comment": "x".repeat(2001) }),
             "comment",
@@ -187,27 +190,74 @@ async fn feedback_an_app_cannot_send_is_refused_in_openais_error_format() {
             json!({ "request_id": id, "score": 1, "user": "x".repeat(257) }),
             "user",
         ),
+        (
+            json!({ "request_id": id, "score": 1, "extra": true }),
+            "extra",
+        ),
+        (json!({ "score": 1 }), "request_id"),
+        (
+            json!({ "request_id": "not-an-id", "score": 1 }),
+            "request_id",
+        ),
     ] {
         let (status, answer) = send(&env, &env.key, body).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
         assert_eq!(answer["error"]["type"], "invalid_request_error");
         assert_eq!(answer["error"]["param"], param, "{answer}");
     }
-    for body in [
-        json!({ "request_id": id }),
-        json!({ "request_id": id, "score": "good" }),
-        json!({ "request_id": id, "score": 1, "extra": true }),
-    ] {
-        let (status, answer) = send(&env, &env.key, body).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
-        assert!(answer["error"]["message"].is_string(), "{answer}");
-    }
-    for unknown in ["req_01m7h88803ep3sk3rt84ynzy2c", "not-an-id"] {
-        let (status, answer) =
-            send(&env, &env.key, json!({ "request_id": unknown, "score": 1 })).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{answer}");
-        assert_eq!(answer["error"]["param"], "request_id");
-    }
+    let r = call(
+        &env,
+        "/v1/feedback",
+        Some(&env.key),
+        false,
+        Some(json!([1])),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        r.json()["error"]["message"],
+        "The body must be a JSON object."
+    );
+
+    // An id from long ago is simply unknown; a young one may still be on its way to the log.
+    let old = kaeso_core::id::RequestId::from_uuid(uuid::Uuid::new_v7(uuid::Timestamp::from_unix(
+        uuid::NoContext,
+        1_700_000_000,
+        0,
+    )));
+    let r = call(
+        &env,
+        "/v1/feedback",
+        Some(&env.key),
+        false,
+        Some(json!({ "request_id": old.to_string(), "score": 1 })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert_eq!(r.json()["error"]["param"], "request_id");
+    assert_eq!(r.header("x-should-retry"), Some("false"));
+    assert_eq!(r.header("retry-after"), None);
+    let young = kaeso_core::id::RequestId::new().to_string();
+    let r = call(
+        &env,
+        "/v1/feedback",
+        Some(&env.key),
+        false,
+        Some(json!({ "request_id": young, "score": 1 })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert_eq!(r.header("x-should-retry"), Some("true"));
+    assert_eq!(r.header("retry-after"), Some("1"));
+    assert!(
+        r.json()["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("yet; send the score once its reply has ended."),
+        "{}",
+        r.text()
+    );
+
     let r = call(
         &env,
         "/v1/feedback",
@@ -224,6 +274,25 @@ async fn feedback_an_app_cannot_send_is_refused_in_openais_error_format() {
             .unwrap()
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn sending_the_same_score_again_changes_nothing_but_its_time() {
+    let env = env().await;
+    let id = request(&env, "Hi").await;
+    flush(&env).await;
+    let body = json!({ "request_id": id, "score": 0.5, "name": "accuracy", "comment": "Close" });
+    let (status, first) = send(&env, &env.key, body.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(first["kind"], "number");
+    env.app.clock.advance(time::Duration::seconds(5));
+    let (status, again) = send(&env, &env.key, body).await;
+    assert_eq!(status, StatusCode::OK, "{again}");
+    assert_ne!(first["updated_at"], again["updated_at"]);
+    let list = scores(&env, &id, &env.owner.cookie).await;
+    assert_eq!(names(&list), [("accuracy".to_owned(), 0.5)]);
+    assert_eq!(list[0]["comment"], "Close");
+    assert_eq!(list[0]["updated_at"], again["updated_at"]);
 }
 
 #[tokio::test]
@@ -253,6 +322,11 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
         ids(&env, "").await,
         [unscored.clone(), bad.clone(), good.clone()]
     );
+    let listed = env
+        .app
+        .get(&format!("{}/logs", base(&env)), &env.owner.cookie)
+        .await
+        .body;
     assert_eq!(
         ids(&env, "?feedback=helpful").await,
         [bad.clone(), good.clone()]
@@ -269,6 +343,28 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
     assert_eq!(ids(&env, "?max_score=0").await, [bad.clone()]);
     assert_eq!(ids(&env, "?min_score=0.8").await, [good.clone()]);
     assert!(ids(&env, "?feedback=unused").await.is_empty());
+    let started = |id: &str| {
+        let entry = &listed["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["id"] == id)
+            .unwrap()["started_at"];
+        entry.as_str().unwrap().replace('+', "%2B")
+    };
+    assert_eq!(
+        ids(
+            &env,
+            &format!(
+                "?feedback=helpful&from={}&to={}",
+                started(&bad),
+                started(&unscored)
+            )
+        )
+        .await,
+        [bad.clone()],
+        "a score counts only inside the range its request started in"
+    );
     for (query, param) in [
         ("?min_score=2", "min_score"),
         ("?max_score=-1", "max_score"),
@@ -291,7 +387,7 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
             .ends_with(",reasoning_effort,feedback")
     );
     let of = |id: &str| csv.lines().find(|l| l.contains(id)).unwrap().to_owned();
-    assert!(of(&good).ends_with(",\"accuracy=0.9, helpful=1\""), "{csv}");
+    assert!(of(&good).ends_with(",\"accuracy=0.9; helpful=1\""), "{csv}");
     assert!(of(&bad).ends_with(",\"helpful=0\""), "{csv}");
     assert!(of(&unscored).ends_with(",\"\""), "{csv}");
 

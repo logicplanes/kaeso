@@ -188,3 +188,14 @@ def test_readable_thinking_from_openai_for_an_anthropic_app(an, mock):
     thinking = [b for b in message.content if b.type == "thinking"]
     assert thinking and "Multiplying 17 by 24" in thinking[0].thinking
     assert thinking[0].signature.startswith("kpp:reasoning:v1:")
+
+
+def test_feedback_scores_a_request(an, install):
+    raw = an.messages.with_raw_response.create(model="claude-haiku-4-5", max_tokens=50, messages=user("Hello"))
+    request_id = raw.headers["kaeso-request-id"]
+    stored = an.post("/v1/feedback", body={"request_id": request_id, "name": "accuracy", "score": 0.8}, cast_to=object)
+    assert stored["object"] == "feedback" and stored["kind"] == "number" and stored["score"] == 0.8
+    scores = install.http.get(f"{install.base}/logs/{request_id}/feedback").json()["data"]
+    assert [(s["name"], s["score"], s["author_kind"]) for s in scores] == [("accuracy", 0.8, "key")]
+    with pytest.raises(anthropic.BadRequestError):
+        an.post("/v1/feedback", body={"request_id": request_id, "score": 1, "extra": True}, cast_to=object)

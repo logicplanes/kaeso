@@ -422,6 +422,15 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
         );
         binds.push(Bind::Uuid(org));
         binds.push(Bind::Uuid(project));
+        // A score has its request's start, so the range keeps the set to the partitions read.
+        if let Some(t) = f.from {
+            sql.push_str(" AND started_at >= fromUnixTimestamp64Milli(?)");
+            binds.push(Bind::Millis(t));
+        }
+        if let Some(t) = f.to {
+            sql.push_str(" AND started_at < fromUnixTimestamp64Milli(?)");
+            binds.push(Bind::Millis(t));
+        }
         if let Some(n) = &score.name {
             sql.push_str(" AND name = ?");
             binds.push(Bind::Str(n.clone()));

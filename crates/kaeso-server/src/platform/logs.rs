@@ -1857,7 +1857,7 @@ fn csv_line(v: &LogView, money: &Money) -> String {
                 .iter()
                 .map(|f| format!("{}={}", f.name, f.score))
                 .collect::<Vec<_>>()
-                .join(", "),
+                .join("; "),
         ),
     ])
     .collect::<Vec<_>>();

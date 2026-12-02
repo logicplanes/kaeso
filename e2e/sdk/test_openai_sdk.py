@@ -180,5 +180,6 @@ def test_feedback_scores_a_request(oa, install):
     with pytest.raises(openai.BadRequestError) as refused:
         oa.post("/feedback", body={"request_id": request_id, "score": 2}, cast_to=object)
     assert refused.value.param == "score"
-    with pytest.raises(openai.NotFoundError):
+    with pytest.raises(openai.NotFoundError) as unknown:
         oa.post("/feedback", body={"request_id": "req_01m7h88803ep3sk3rt84ynzy2c", "score": 1}, cast_to=object)
+    assert unknown.value.param == "request_id"

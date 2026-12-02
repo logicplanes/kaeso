@@ -36,11 +36,15 @@ pub struct FeedbackRow {
     pub expires_at: OffsetDateTime,
 }
 
+// Apps send scores one at a time: without `async_insert` every score would be a part of its
+// own, and ClickHouse refuses inserts once a partition holds too many parts.
 pub async fn write(ch: &ClickHouse, row: &FeedbackRow) -> Result<(), StoreError> {
     let mut insert = ch
         .client()
         .insert::<FeedbackRow>("request_feedback")
-        .await?;
+        .await?
+        .with_setting("async_insert", "1")
+        .with_setting("wait_for_async_insert", "1");
     insert.write(row).await?;
     insert.end().await?;
     Ok(())
