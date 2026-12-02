@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 pub const MAX_CUSTOM: usize = 20;
 /// The longest custom pattern, in characters.
 pub const MAX_PATTERN: usize = 500;
+/// The longest match of a custom pattern that a streamed reply is sure to catch, in bytes: a
+/// stream holds back this much text for a custom pattern, and a longer match can leave in part.
+pub const MAX_CUSTOM_STREAM_MATCH: usize = 256;
 /// How large a compiled custom pattern may grow; the `regex` crate matches in linear time, and
 /// this keeps a pattern's program small.
 const PATTERN_SIZE_LIMIT: usize = 1 << 20;
@@ -40,6 +43,22 @@ impl Detector {
         Detector::Card,
         Detector::Ip,
     ];
+
+    /// The longest value of the detector that a streamed reply is sure to catch, in bytes, and
+    /// so how much text a stream holds back for it: a PEM block of a 4096-bit RSA key, an email
+    /// address of RFC 5321's 254 characters, a `+` and E.164's 15 digits, an IBAN's 34
+    /// characters in groups of four, a card's 19 digits with a separator between each, and an
+    /// IPv6 address written in full.
+    pub const fn stream_bound(self) -> usize {
+        match self {
+            Detector::Secrets => 4096,
+            Detector::Email => 254,
+            Detector::Phone => 16,
+            Detector::Iban => 44,
+            Detector::Card => 37,
+            Detector::Ip => 39,
+        }
+    }
 
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -87,6 +106,9 @@ pub struct CustomRule {
     pub pattern: String,
     /// What a match does.
     pub action: RuleAction,
+    /// What a match in the model's reply does; absent, replies aren't scanned for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply: Option<RuleAction>,
 }
 
 /// What built-in rules look for and what they do with it.
@@ -97,6 +119,10 @@ pub struct Rules {
     /// The detectors that run, with their action; a detector left out is off.
     #[serde(default)]
     pub detectors: BTreeMap<Detector, RuleAction>,
+    /// The detectors that scan the model's reply, with their action; a detector left out
+    /// doesn't scan replies.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reply: BTreeMap<Detector, RuleAction>,
     /// The organization's own patterns.
     #[serde(default)]
     pub custom: Vec<CustomRule>,
@@ -153,6 +179,9 @@ pub struct Scanner {
     finders: Vec<Finder>,
     pub mask_log: bool,
     pub restore: bool,
+    // The longest match a stream is sure to catch, in bytes.
+    bound: usize,
+    reply: Option<std::sync::Arc<Scanner>>,
 }
 
 const BUILT_IN_KINDS: &[&str] = &[
@@ -262,14 +291,41 @@ fn valid_name(name: &str) -> bool {
 impl Rules {
     /// Checks the rules and compiles them.
     pub fn compile(&self) -> Result<Scanner, RulesError> {
-        if self.detectors.is_empty() && self.custom.is_empty() {
+        if self.detectors.is_empty() && self.custom.is_empty() && self.reply.is_empty() {
             return Err(RulesError::Empty);
         }
         if self.custom.len() > MAX_CUSTOM {
             return Err(RulesError::TooMany);
         }
+        let finders = self.finders(&self.detectors, |c| Some(c.action))?;
+        let reply = if self.reply.is_empty() && self.custom.iter().all(|c| c.reply.is_none()) {
+            None
+        } else {
+            let finders = self.finders(&self.reply, |c| c.reply)?;
+            Some(std::sync::Arc::new(Scanner {
+                bound: bound(&self.reply, &finders),
+                finders,
+                mask_log: self.mask_log,
+                restore: false,
+                reply: None,
+            }))
+        };
+        Ok(Scanner {
+            bound: bound(&self.detectors, &finders),
+            finders,
+            mask_log: self.mask_log,
+            restore: self.restore,
+            reply,
+        })
+    }
+
+    fn finders(
+        &self,
+        detectors: &BTreeMap<Detector, RuleAction>,
+        custom: impl Fn(&CustomRule) -> Option<RuleAction>,
+    ) -> Result<Vec<Finder>, RulesError> {
         let mut finders = Vec::new();
-        for (detector, action) in &self.detectors {
+        for (detector, action) in detectors {
             for (kind, label, pattern, check) in built_in(*detector) {
                 let regex = Regex::new(&pattern).map_err(|_| RulesError::Pattern(0))?;
                 finders.push(Finder {
@@ -297,22 +353,34 @@ impl Rules {
                 .size_limit(PATTERN_SIZE_LIMIT)
                 .build()
                 .map_err(|_| RulesError::Pattern(i))?;
+            let Some(action) = custom(rule) else {
+                continue;
+            };
             finders.push(Finder {
                 kind: rule.name.clone(),
                 label: rule.name.to_ascii_uppercase(),
                 detector: "custom",
-                action: rule.action,
+                action,
                 regex,
                 check: Check::None,
                 group: 0,
             });
         }
-        Ok(Scanner {
-            finders,
-            mask_log: self.mask_log,
-            restore: self.restore,
-        })
+        Ok(finders)
     }
+}
+
+fn bound(detectors: &BTreeMap<Detector, RuleAction>, finders: &[Finder]) -> usize {
+    let custom = finders
+        .iter()
+        .any(|f| f.detector == "custom")
+        .then_some(MAX_CUSTOM_STREAM_MATCH);
+    detectors
+        .keys()
+        .map(|d| d.stream_bound())
+        .chain(custom)
+        .max()
+        .unwrap_or(0)
 }
 
 fn luhn(digits: &str) -> bool {
@@ -499,8 +567,20 @@ impl Scanner {
         kept
     }
 
+    /// The rules for the model's reply, when any detector scans replies.
+    pub fn reply(&self) -> Option<&std::sync::Arc<Scanner>> {
+        self.reply.as_ref()
+    }
+
+    /// How much text a stream holds back, in bytes: the longest value its detectors are sure
+    /// to catch, and the character before it that the phone pattern and word boundaries read.
+    pub fn stream_bound(&self) -> usize {
+        self.bound + 4
+    }
+
     pub fn masker(&self) -> Masker<'_> {
         Masker {
+            exempt: Vec::new(),
             scanner: self,
             values: HashMap::new(),
             next: HashMap::new(),
@@ -532,9 +612,48 @@ pub struct Masker<'s> {
     pub blocked: Option<String>,
     masked: Vec<(String, String)>,
     logged: Vec<(String, String)>,
+    // Values that pass unflagged: the ones the request masked, put back into its reply.
+    exempt: Vec<String>,
+}
+
+/// A text as far as a stream may send it, with what stays held back.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scanned {
+    pub ready: String,
+    pub held: String,
 }
 
 impl Masker<'_> {
+    /// Lets these values pass unflagged.
+    pub fn exempt(&mut self, values: impl IntoIterator<Item = String>) {
+        self.exempt.extend(values);
+    }
+
+    /// Scans the text a stream has held back with a new piece. Every value that starts before
+    /// the last `stream_bound` bytes is settled, since no value the detectors are sure to catch
+    /// is longer; the text up to there goes out masked and the rest stays held. `end` settles
+    /// all of it.
+    pub fn stream(&mut self, held: &str, end: bool) -> Scanned {
+        let mut cut = if end {
+            held.len()
+        } else {
+            held.len().saturating_sub(self.scanner.stream_bound())
+        };
+        while !held.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        let mut hits = self.scanner.hits(held);
+        hits.retain(|h| h.start < cut || end);
+        for h in &hits {
+            cut = cut.max(h.end);
+        }
+        let (ready, rest) = held.split_at(cut);
+        Scanned {
+            ready: self.replace(ready, hits).unwrap_or_else(|| ready.to_owned()),
+            held: rest.to_owned(),
+        }
+    }
+
     fn placeholder(&mut self, finder: &Finder, value: &str) -> String {
         if let Some(p) = self.values.get(value) {
             return p.clone();
@@ -555,6 +674,10 @@ impl Masker<'_> {
     /// Scans a text; returns it with masked values replaced, or `None` when nothing changes.
     pub fn text(&mut self, text: &str) -> Option<String> {
         let hits = self.scanner.hits(text);
+        self.replace(text, hits)
+    }
+
+    fn replace(&mut self, text: &str, hits: Vec<Hit>) -> Option<String> {
         if hits.is_empty() {
             return None;
         }
@@ -566,6 +689,9 @@ impl Masker<'_> {
                 continue;
             };
             let value = text.get(h.start..h.end).unwrap_or_default();
+            if self.exempt.iter().any(|v| v == value) {
+                continue;
+            }
             let entry = self
                 .found
                 .entry(finder.kind.clone())
@@ -640,6 +766,11 @@ impl Restorer {
             }
         }
         out
+    }
+
+    /// The values the placeholders stand for.
+    pub fn values(&self) -> impl Iterator<Item = &str> {
+        self.pairs.iter().map(|(_, v)| v.as_str())
     }
 
     /// Adds another scan's placeholders.

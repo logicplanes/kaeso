@@ -296,6 +296,7 @@ fn custom_patterns_are_checked_and_named() {
             name: name.to_owned(),
             pattern: pattern.to_owned(),
             action: RuleAction::Mask,
+            reply: None,
         }],
         ..Rules::default()
     };
@@ -339,6 +340,7 @@ fn custom_patterns_are_checked_and_named() {
             name: format!("p{i}"),
             pattern: "x".to_owned(),
             action: RuleAction::Flag,
+            reply: None,
         })
         .collect();
     assert_eq!(many.compile().unwrap_err(), RulesError::TooMany);
@@ -397,4 +399,190 @@ fn checks_hold_for_their_edge_cases() {
         [RuleAction::Mask, RuleAction::Block, RuleAction::Flag].map(RuleAction::as_str),
         ["mask", "block", "flag"]
     );
+}
+
+fn reply_rules(reply: &[(Detector, RuleAction)]) -> Scanner {
+    Rules {
+        reply: reply.iter().copied().collect(),
+        custom: vec![CustomRule {
+            name: "order_id".to_owned(),
+            pattern: "ORD-[0-9]{6}".to_owned(),
+            action: RuleAction::Flag,
+            reply: Some(RuleAction::Mask),
+        }],
+        ..Rules::default()
+    }
+    .compile()
+    .unwrap()
+}
+
+// Sends a text through a stream scan in the given pieces; what went out, piece by piece.
+fn streamed<'a>(scanner: &'a Scanner, pieces: &[&str]) -> (Vec<String>, Masker<'a>) {
+    let mut m = scanner.masker();
+    let mut held = String::new();
+    let mut out = Vec::new();
+    for piece in pieces {
+        held.push_str(piece);
+        let step = m.stream(&held, false);
+        out.push(step.ready);
+        held = step.held;
+    }
+    out.push(m.stream(&held, true).ready);
+    (out, m)
+}
+
+#[test]
+fn rules_scan_replies_only_with_the_detectors_set_for_them() {
+    let request_only = rules(&[(Detector::Email, RuleAction::Mask)])
+        .compile()
+        .unwrap();
+    assert!(request_only.reply().is_none());
+    let both = reply_rules(&[(Detector::Email, RuleAction::Block)]);
+    let reply = both.reply().unwrap();
+    let mut m = reply.masker();
+    assert_eq!(
+        m.text("ORD-123456 for ada@example.com").as_deref(),
+        Some("[ORDER_ID_1] for ada@example.com")
+    );
+    assert_eq!(m.blocked.as_deref(), Some("email"));
+    assert_eq!(both.masker().text("ada@example.com"), None);
+    let only_reply = Rules {
+        reply: [(Detector::Ip, RuleAction::Flag)].into_iter().collect(),
+        ..Rules::default()
+    };
+    assert!(only_reply.compile().unwrap().reply().is_some());
+}
+
+#[test]
+fn a_stream_holds_back_the_longest_value_its_detectors_catch() {
+    let bounds: Vec<usize> = Detector::ALL.iter().map(|d| d.stream_bound()).collect();
+    assert_eq!(bounds, [4096, 254, 16, 44, 37, 39]);
+    let phone = Rules {
+        reply: [(Detector::Phone, RuleAction::Mask)].into_iter().collect(),
+        ..Rules::default()
+    }
+    .compile()
+    .unwrap();
+    assert_eq!(phone.reply().unwrap().stream_bound(), 20);
+    let custom = reply_rules(&[(Detector::Phone, RuleAction::Mask)]);
+    assert_eq!(
+        custom.reply().unwrap().stream_bound(),
+        MAX_CUSTOM_STREAM_MATCH + 4
+    );
+}
+
+#[test]
+fn a_streamed_value_is_masked_whole_and_values_the_request_masked_pass() {
+    let scanner = reply_rules(&[(Detector::Email, RuleAction::Mask)]);
+    let reply = scanner.reply().unwrap();
+    let (out, m) = streamed(reply, &["Write to ada@exa", "mple.com or bob@example.com."]);
+    assert_eq!(out.concat(), "Write to [EMAIL_1] or [EMAIL_2].");
+    assert_eq!(m.found["email"].count, 2);
+    let mut m = reply.masker();
+    m.exempt(["ada@example.com".to_owned()]);
+    assert_eq!(
+        m.stream("Write to ada@example.com or bob@example.com.", true).ready,
+        "Write to ada@example.com or [EMAIL_1]."
+    );
+    assert_eq!(m.found["email"].count, 1);
+}
+
+mod split {
+    use super::*;
+    use proptest::prelude::*;
+
+    const VALUES: [(&str, &str); 7] = [
+        ("ada.okafor@mail.example.com", "[EMAIL_1]"),
+        ("+4930123456789", "[PHONE_1]"),
+        ("DE89 3704 0044 0532 0130 00", "[IBAN_1]"),
+        ("4111 1111 1111 1111", "[CARD_1]"),
+        ("2001:0db8:85a3:0000:0000:8a2e:0370:7334", "[IP_1]"),
+        ("sk-kso-abcdefghijklmnopqrstuvwxyz0123456789", "[API_KEY_1]"),
+        ("ORD-123456", "[ORDER_ID_1]"),
+    ];
+
+    fn scanner() -> Scanner {
+        let all: Vec<(Detector, RuleAction)> = Detector::ALL
+            .iter()
+            .map(|d| (*d, RuleAction::Mask))
+            .collect();
+        reply_rules(&all)
+    }
+
+    // Cuts a text at the given places, each moved back to a character boundary.
+    fn pieces<'a>(text: &'a str, cuts: &[usize]) -> Vec<&'a str> {
+        let mut at: Vec<usize> = cuts
+            .iter()
+            .map(|c| {
+                let mut c = c % (text.len() + 1);
+                while !text.is_char_boundary(c) {
+                    c -= 1;
+                }
+                c
+            })
+            .collect();
+        at.sort_unstable();
+        at.dedup();
+        let mut out = Vec::new();
+        let mut from = 0;
+        for c in at {
+            out.push(&text[from..c]);
+            from = c;
+        }
+        out.push(&text[from..]);
+        out
+    }
+
+    proptest! {
+        #[test]
+        fn a_value_split_at_any_chunk_boundary_is_caught_and_never_sent_in_part(
+            which in 0..VALUES.len(),
+            before in "[a-zäöü 。，,.]{0,300}",
+            after in "[a-zäöü 。，,.]{0,300}",
+            cuts in proptest::collection::vec(0usize..700, 0..12),
+        ) {
+            let (value, placeholder) = VALUES[which];
+            let text = format!("{before} {value} {after}");
+            let scanner = scanner();
+            let reply = scanner.reply().unwrap();
+            let whole = reply.masker().text(&text).unwrap();
+            let (out, _) = streamed(reply, &pieces(&text, &cuts));
+            let sent = out.concat();
+            prop_assert_eq!(&sent, &whole);
+            prop_assert!(sent.contains(placeholder));
+            for n in 4..=value.len() {
+                prop_assert!(!sent.contains(&value[..n]), "{} left in part", value);
+            }
+        }
+
+        #[test]
+        fn a_stream_never_holds_more_than_its_bound_and_a_settled_value(
+            text in "[a-z0-9@. +:-]{0,2000}",
+            cuts in proptest::collection::vec(0usize..2000, 0..20),
+        ) {
+            let scanner = reply_rules(&[(Detector::Email, RuleAction::Mask), (Detector::Card, RuleAction::Mask)]);
+            let reply = scanner.reply().unwrap();
+            let mut m = reply.masker();
+            let mut held = String::new();
+            for piece in pieces(&text, &cuts) {
+                held.push_str(piece);
+                held = m.stream(&held, false).held;
+                prop_assert!(held.len() <= reply.stream_bound());
+            }
+        }
+    }
+
+    #[test]
+    fn every_split_of_every_value_is_caught() {
+        let scanner = scanner();
+        let reply = scanner.reply().unwrap();
+        for (value, placeholder) in VALUES {
+            let text = format!("It is {value} here.");
+            for cut in 0..=text.len() {
+                let (out, _) = streamed(reply, &[&text[..cut], &text[cut..]]);
+                assert_eq!(out.concat(), format!("It is {placeholder} here."), "{value} at {cut}");
+                assert!(!out[0].contains(&value[..4]) || cut == text.len(), "{value} at {cut}");
+            }
+        }
+    }
 }
