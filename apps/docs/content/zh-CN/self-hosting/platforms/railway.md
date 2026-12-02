@@ -40,7 +40,7 @@ Railway 的私有网络使用 IPv6，2025 年 10 月 16 日之后创建的环境
 5. 要使用您自己的域名，在 `kaeso-edge` 的 **Settings** 下添加它，把 `kaeso-gateway` 的 `KAESO_PUBLIC_URL` 设为 `https://` 加该域名，并重新部署网关。
 
 > [!NOTE]
-> 网关镜像没有 shell，因此 `railway ssh` 无法在其中运行 `kaeso setup-link`。如果没有收到设置邮件，网关的日志会写明 SMTP 错误。修正 SMTP 变量并重新部署 `kaeso-gateway`：在还没有用户时，它每次启动都会发送新的链接。
+> 网关镜像没有 shell，因此 `railway ssh` 无法在其中运行 `kaeso-gateway setup-link`。如果没有收到设置邮件，网关的日志会写明 SMTP 错误。修正 SMTP 变量并重新部署 `kaeso-gateway`：在还没有用户时，它每次启动都会发送新的链接。
 
 ## 用 CLI 部署
 
@@ -85,7 +85,7 @@ Railway 的私有网络使用 IPv6，2025 年 10 月 16 日之后创建的环境
 
 该文件遵循 2026 年 11 月 6 日阅读的 Railway TypeScript 编写参考：`defineRailway`、`project`、`service`、`image`、`postgres`、`redis`、来自 `db.env` 和 `cache.env` 的服务环境、通过 `ctx.shared` 引用的共享变量，以及用于私有地址的 `${{service.RAILWAY_PRIVATE_DOMAIN}}`。Railway 把该功能标记为实验性，其 API 仍可能变化。
 
-2026 年 11 月 9 日，该文件被应用到一个空的 Railway 项目，模板被部署到另一个项目，两者都使用第八个候选版本。两次部署中，五个服务都已在线，边缘服务在 Railway 域名上提供控制台和 API，第一个用户完成设置并登录。第一次运行发现，没有 `PORT` 时网关和控制台无法通过 Railway 的健康检查；文件和模板现在都设置了它。测试使用的是占位 SMTP 服务器，因此设置链接来自通过 SSH 隧道运行的 `kaeso setup-link`，而不是邮件。邮件投递、流式回复和更新尚未在 Railway 上测试。
+2026 年 11 月 9 日，该文件被应用到一个空的 Railway 项目，模板被部署到另一个项目，两者都使用第八个候选版本。两次部署中，五个服务都已在线，边缘服务在 Railway 域名上提供控制台和 API，第一个用户完成设置并登录。第一次运行发现，没有 `PORT` 时网关和控制台无法通过 Railway 的健康检查；文件和模板现在都设置了它。测试使用的是占位 SMTP 服务器，因此设置链接来自通过 SSH 隧道运行的 `kaeso-gateway setup-link`，而不是邮件。邮件投递、流式回复和更新尚未在 Railway 上测试。
 
 边缘服务的客户端地址设置通过了模板检查，但尚未在实际运行的 Railway 部署上重新测试。
 

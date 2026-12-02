@@ -37,7 +37,7 @@ order: 2
 修改 Platform API 之后，重新生成 `openapi.json`，并与变更一起提交：
 
 ```bash
-cargo run -q -p kaeso -- openapi > openapi.json
+cargo run -q -p kaeso-gateway -- openapi > openapi.json
 ```
 
 修改权限、角色或设置会改变某个[参考快照](testing.md#快照与参考文档)。审阅其差异，并更新它对应的页面。

@@ -165,16 +165,7 @@ main() {
 
   certificate_ready || explain_certificate
 
-  setup="$(docker compose exec -T gateway kaeso setup-link </dev/null 2>&1 || true)"
-  link="$(printf '%s\n' "$setup" | grep -m1 -oE 'https?://[^[:space:]]*/setup#token=[^[:space:]]+' || true)"
-  if [ -n "$link" ]; then
-    say "Kaeso is running. Open this link to create the first user:"
-    echo
-    printf '%s\n' "$setup"
-    open_link "$link"
-  else
-    say "Kaeso is running at $(address). Sign in there."
-  fi
+  print_setup_link
   echo
 
   if [ "$domain" = localhost ]; then
@@ -730,6 +721,33 @@ open_link() {
     echo
     echo "It's open in your browser."
   fi
+}
+
+# exec, not a one-off container: what a container prints goes to Docker's logging driver, and the
+# link signs up the first admin. Releases before kaeso-gateway, which --version may install, call it kaeso.
+print_setup_link() {
+  log="$(mktemp)"
+  binary=kaeso-gateway
+  status=0
+  setup="$(docker compose exec -T gateway "$binary" setup-link </dev/null 2>"$log")" || status=$?
+  if [ "$status" -eq 126 ] || [ "$status" -eq 127 ] || { [ "$status" -ne 0 ] && grep -q 'executable file not found' "$log"; }; then
+    binary=kaeso
+    status=0
+    setup="$(docker compose exec -T gateway "$binary" setup-link </dev/null 2>"$log")" || status=$?
+  fi
+  link="$(printf '%s\n' "$setup" | grep -m1 -oE 'https?://[^[:space:]]*/setup#token=[^[:space:]]+' || true)"
+  if [ -n "$link" ]; then
+    say "Kaeso is running. Open this link to create the first user:"
+    echo
+    printf '%s\n' "$setup"
+    open_link "$link"
+  elif [ "$status" -ne 0 ]; then
+    tail -n 5 "$log" >&2
+    say "Kaeso is running at $(address), but the installer couldn't print the setup link. Print it in $here with: docker compose exec gateway $binary setup-link"
+  else
+    say "Kaeso is running at $(address). Sign in there."
+  fi
+  rm -f "$log"
 }
 
 address() {

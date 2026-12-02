@@ -316,6 +316,16 @@
   "format.limitKind.inputTokenRate": "输入 Token 速率",
   "format.limitKind.outputTokenRate": "输出 Token 速率",
   "format.limitKind.cachedTokenRate": "缓存 Token 速率",
+  "format.guardrail.endpoint.chat": "对话",
+  "format.guardrail.endpoint.tokenCount": "Token 计数",
+  "format.guardrail.endpoint.embedding": "嵌入",
+  "format.guardrail.endpoint.rerank": "重排序",
+  "format.guardrail.endpoint.decision": "决策",
+  "format.guardrail.endpoint.image": "图像提示词",
+  "format.guardrail.endpoint.video": "视频提示词",
+  "format.guardrail.endpoint.speech": "语音",
+  "format.guardrail.endpoint.soundEffect": "音效",
+  "format.guardrail.endpoint.music": "音乐",
   "format.audit.action.logsFeedbackSet": "已为请求评分",
   "format.audit.action.logsFeedbackDelete": "已移除请求评分"
 }

@@ -76,7 +76,7 @@ Fly.io 没有适用于多应用项目的部署按钮，因此用 Fly 的命令�
    fly deploy --config deploy/fly/edge.toml --app $KAESO_APP-edge
    ```
 
-7. 网关会把一次性设置链接发送到 `KAESO_SETUP_EMAIL`；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。网关镜像没有可运行 `kaeso setup-link` 的 shell。如果邮件没有送达，网关日志会写明 SMTP 错误；修正密钥后，网关会在下次启动时发送新链接。
+7. 网关会把一次性设置链接发送到 `KAESO_SETUP_EMAIL`；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。网关镜像没有可运行 `kaeso-gateway setup-link` 的 shell。如果邮件没有送达，网关日志会写明 SMTP 错误；修正密钥后，网关会在下次启动时发送新链接。
 8. 要使用自己的域名，给边缘服务添加证书，并按 `fly certs add` 的提示设置 DNS 记录。然后把网关的 `KAESO_PUBLIC_URL` 设为 `https://` 加该域名：
 
    ```bash
