@@ -37,6 +37,11 @@ const ENDPOINTS: &[(&str, DialectId, RequestKind)] = &[
         DialectId::OpenAiEmbeddings,
         RequestKind::Embed,
     ),
+    (
+        "/v1/messages",
+        DialectId::AnthropicMessages,
+        RequestKind::Generate,
+    ),
 ];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -62,8 +62,8 @@ fn every_create_fixture_decodes_each_params_to_kpp_and_encodes_it_again() {
 
 #[test]
 fn create_reads_the_typed_request_of_a_line() {
-    let requests = batches::decode_create(&fixture("create-doc", "json"), &HeaderList::new())
-        .unwrap();
+    let requests =
+        batches::decode_create(&fixture("create-doc", "json"), &HeaderList::new()).unwrap();
     assert_eq!(requests.len(), 2);
     assert_eq!(requests[1].custom_id, "my-second-request");
     let Request::Generate(r) = &requests[1].request else {
@@ -78,7 +78,10 @@ fn create_refuses_what_a_batch_cannot_hold() {
     let cases = [
         (json!({}), "requests"),
         (json!({"requests": []}), "requests"),
-        (json!({"requests": [{"params": params()}]}), "requests.0.custom_id"),
+        (
+            json!({"requests": [{"params": params()}]}),
+            "requests.0.custom_id",
+        ),
         (
             json!({"requests": [{"custom_id": "", "params": params()}]}),
             "requests.0.custom_id",
@@ -98,7 +101,10 @@ fn create_refuses_what_a_batch_cannot_hold() {
             ]}),
             "requests.1.custom_id",
         ),
-        (json!({"requests": [{"custom_id": "a"}]}), "requests.0.params"),
+        (
+            json!({"requests": [{"custom_id": "a"}]}),
+            "requests.0.params",
+        ),
         (
             json!({"requests": [{"custom_id": "a", "params": {"model": "m", "messages": []}}]}),
             "requests.0.params.max_tokens",
@@ -107,7 +113,10 @@ fn create_refuses_what_a_batch_cannot_hold() {
             json!({"requests": [{"custom_id": "a", "params": params(), "x_other": 1}]}),
             "requests.0.x_other",
         ),
-        (json!({"requests": [{"custom_id": "a", "params": params()}], "x_other": 1}), "x_other"),
+        (
+            json!({"requests": [{"custom_id": "a", "params": params()}], "x_other": 1}),
+            "x_other",
+        ),
     ];
     for (body, param) in cases {
         let err = create(body.clone()).unwrap_err();
@@ -158,14 +167,20 @@ fn a_batch_is_typed() {
     let b = batches::decode_batch(&fixture("batch-ended", "json")).unwrap();
     assert_eq!(b.id, "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d");
     assert_eq!(b.status, BatchStatus::Ended);
-    assert_eq!((b.counts.succeeded, b.counts.errored, b.counts.processing), (1, 1, 0));
+    assert_eq!(
+        (b.counts.succeeded, b.counts.errored, b.counts.processing),
+        (1, 1, 0)
+    );
     assert_eq!(b.ended_at.as_deref(), Some("2024-09-24T18:41:10.552301Z"));
     assert!(b.results_url.as_deref().unwrap().ends_with("/results"));
     let canceling = batches::decode_batch(&fixture("batch-canceling", "json")).unwrap();
     assert_eq!(canceling.status, BatchStatus::Canceling);
     assert!(canceling.cancel_initiated_at.is_some());
     let unknown = batches::decode_batch(&fixture("unknown-fields", "json")).unwrap();
-    assert_eq!(unknown.status, BatchStatus::Other("x_future_status".to_owned()));
+    assert_eq!(
+        unknown.status,
+        BatchStatus::Other("x_future_status".to_owned())
+    );
 }
 
 #[test]
@@ -254,7 +269,12 @@ fn a_result_of_an_unknown_type_is_kept_as_it_came() {
 
 #[test]
 fn a_result_that_is_not_a_result_is_a_provider_error() {
-    for line in [&b"{}"[..], b"[]", br#"{"custom_id":"a"}"#, br#"{"custom_id":"a","result":{"type":"succeeded"}}"#] {
+    for line in [
+        &b"{}"[..],
+        b"[]",
+        br#"{"custom_id":"a"}"#,
+        br#"{"custom_id":"a","result":{"type":"succeeded"}}"#,
+    ] {
         let err = batches::decode_result(line, &result_ctx()).unwrap_err();
         assert_eq!(err.kind, ErrorKind::ProviderError);
     }
@@ -266,7 +286,13 @@ fn the_list_query_takes_a_limit_and_one_cursor() {
     assert_eq!(q.limit, Some(5));
     assert_eq!(q.after_id.as_deref(), Some("msgbatch_1"));
     assert_eq!(batches::decode_list_query("").unwrap().limit, None);
-    for bad in ["limit=0", "limit=1001", "limit=x", "after_id=a&before_id=b", "other=1"] {
+    for bad in [
+        "limit=0",
+        "limit=1001",
+        "limit=x",
+        "after_id=a&before_id=b",
+        "other=1",
+    ] {
         let err = batches::decode_list_query(bad).unwrap_err();
         assert_eq!(err.kind, ErrorKind::InvalidRequest, "{bad}");
     }
@@ -275,7 +301,10 @@ fn the_list_query_takes_a_limit_and_one_cursor() {
 #[test]
 fn the_requests_for_a_batch_name_it_in_the_path() {
     let get = batches::retrieve_request("msgbatch_1");
-    assert_eq!((get.method, get.path.as_str()), ("GET", "/v1/messages/batches/msgbatch_1"));
+    assert_eq!(
+        (get.method, get.path.as_str()),
+        ("GET", "/v1/messages/batches/msgbatch_1")
+    );
     let cancel = batches::cancel_request("msgbatch_1");
     assert_eq!(
         (cancel.method, cancel.path.as_str()),

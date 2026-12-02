@@ -80,7 +80,7 @@ fn not_found(what: &str, id: &str, param: &str) -> KppError {
     error(ErrorKind::NotFound, 404, message).with_param(param)
 }
 
-fn unavailable() -> KppError {
+pub(super) fn unavailable() -> KppError {
     error(
         ErrorKind::ProviderError,
         503,
@@ -88,12 +88,12 @@ fn unavailable() -> KppError {
     )
 }
 
-fn store_error(e: kaeso_store::StoreError) -> KppError {
+pub(super) fn store_error(e: kaeso_store::StoreError) -> KppError {
     tracing::error!(error = %e, "cannot read or write a batch");
     unavailable()
 }
 
-fn replaced() -> KppError {
+pub(super) fn replaced() -> KppError {
     error(
         ErrorKind::InvalidRequest,
         409,
@@ -116,14 +116,18 @@ fn json_answer(status: StatusCode, body: Result<Value, KppError>) -> Response {
     }
 }
 
-fn segment<'a>(uri: &'a axum::http::Uri, prefix: &str) -> &'a str {
+pub(super) fn segment<'a>(uri: &'a axum::http::Uri, prefix: &str) -> &'a str {
     uri.path()
         .strip_prefix(prefix)
         .and_then(|rest| rest.split('/').next())
         .unwrap_or_default()
 }
 
-async fn caller(state: &AppState, headers: &HeaderMap, ip: ClientIp) -> Result<Caller, KppError> {
+pub(super) async fn caller(
+    state: &AppState,
+    headers: &HeaderMap,
+    ip: ClientIp,
+) -> Result<Caller, KppError> {
     let key = super::auth::authenticate(state, headers, ip.0).await?;
     Ok(pipeline::key_caller(&key))
 }
@@ -133,7 +137,7 @@ fn unix(t: OffsetDateTime) -> i64 {
 }
 
 /// The provider key a file or batch lives under, while the project still uses it.
-async fn reach(
+pub(super) async fn reach(
     state: &AppState,
     caller: &Caller,
     provider: &str,
@@ -156,13 +160,13 @@ async fn reach(
     Ok((provider, resolved))
 }
 
-struct Sent {
-    status: u16,
-    headers: HeaderList,
-    body: Bytes,
+pub(super) struct Sent {
+    pub(super) status: u16,
+    pub(super) headers: HeaderList,
+    pub(super) body: Bytes,
 }
 
-async fn send(
+pub(super) async fn send(
     state: &AppState,
     provider: &ProviderRef,
     credential: &crate::services::credentials::Resolved,
@@ -334,7 +338,7 @@ fn raw_object(raw: &[u8]) -> Option<RawFields<'_>> {
     Some(fields)
 }
 
-fn translating_busy() -> KppError {
+pub(super) fn translating_busy() -> KppError {
     error(
         ErrorKind::Overloaded,
         503,
@@ -1101,7 +1105,9 @@ fn batch_view(row: &BatchRow) -> Value {
         o.insert("id".into(), BatchId::from_uuid(row.id).to_string().into());
         o.insert(
             "input_file_id".into(),
-            BatchFileId::from_uuid(row.input_file_id).to_string().into(),
+            row.input_file_id.map_or(Value::Null, |id| {
+                BatchFileId::from_uuid(id).to_string().into()
+            }),
         );
         for (key, id) in [
             ("output_file_id", row.output_file_id),
@@ -1261,7 +1267,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned(),
-        input_file_id: file.id,
+        input_file_id: Some(file.id),
         output_file_id: None,
         error_file_id: None,
         endpoint,
@@ -1301,10 +1307,11 @@ async fn load_batch(state: &AppState, caller: &Caller, id: &str) -> Result<Batch
     store::get(&state.pg, caller.org_id, caller.project_id, parsed.uuid())
         .await
         .map_err(store_error)?
+        .filter(|row| row.endpoint != store::MESSAGES_ENDPOINT)
         .ok_or_else(|| not_found("batch", id, "batch_id"))
 }
 
-fn caller_of(row: &BatchRow) -> Caller {
+pub(super) fn caller_of(row: &BatchRow) -> Caller {
     Caller {
         org_id: row.org_id,
         project_id: row.project_id,
@@ -1403,6 +1410,9 @@ async fn take(
 pub(crate) async fn refresh(state: &AppState, row: BatchRow) -> Result<BatchRow, KppError> {
     if row.accounted_at.is_some() {
         return Ok(row);
+    }
+    if row.endpoint == store::MESSAGES_ENDPOINT {
+        return super::message_batches::refresh(state, row).await;
     }
     let caller = caller_of(&row);
     let (provider, credential) = reach(state, &caller, &row.provider, row.credential_id).await?;
@@ -1562,7 +1572,13 @@ pub(crate) async fn settle_open(
     let mut failed = 0;
     for row in open {
         match refresh(state, row).await {
-            Ok(r) if r.accounted_at.is_some() || ENDED.contains(&r.status.as_str()) => ended += 1,
+            Ok(r)
+                if r.accounted_at.is_some()
+                    || ENDED.contains(&r.status.as_str())
+                    || r.status == super::message_batches::ENDED =>
+            {
+                ended += 1;
+            }
             Ok(_) => {}
             Err(e) => {
                 failed += 1;
@@ -1624,6 +1640,7 @@ async fn list(state: &AppState, caller: &Caller, query: Option<&str>) -> Result<
         &state.pg,
         caller.org_id,
         caller.project_id,
+        false,
         after,
         limit + 1,
     )

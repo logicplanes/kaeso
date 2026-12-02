@@ -58,6 +58,8 @@ struct Shared {
     flaky: Mutex<HashMap<String, usize>>,
     // The lines of the last batch input file uploaded to `/v1/files`.
     batch_lines: Mutex<Vec<String>>,
+    // The `custom_id` and `params` of each request of the last Message Batch created.
+    message_batch: Mutex<Vec<(String, String)>>,
 }
 
 impl Shared {
@@ -513,6 +515,9 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     let batch_upload = path == "/v1/files" && text.contains("name=\"purpose\"\r\n\r\nbatch");
     if batch_upload || path.starts_with("/v1/files/file-mock") || path.starts_with("/v1/batches") {
         return batch_api(&ctx, &method, &path, &headers, &body);
+    }
+    if path.starts_with(MESSAGE_BATCHES) {
+        return message_batch_api(&ctx, &method, &path, &body);
     }
     if method == Method::POST
         && let Some(stream) = converse_call(&path)
@@ -1616,6 +1621,113 @@ fn batch_api(ctx: &Ctx, method: &Method, path: &str, headers: &HeaderMap, body: 
                     "error_file_id": null, "created_at": now, "completed_at": done.then_some(now + 60),
                     "request_counts": { "total": total, "completed": if done { total - failed } else { 0 }, "failed": if done { failed } else { 0 } },
                     "metadata": asked.get("metadata").cloned()
+                }),
+            )
+        }
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+const MESSAGE_BATCHES: &str = "/v1/messages/batches";
+
+/// Anthropic's Message Batches API: a batch is `in_progress` when created and `ended` when asked
+/// about (`[mock:batch-running]` in a request keeps it running), cancelling answers `canceling`,
+/// and its results answer each request with the dialect's default reply (`[mock:batch-fail]` in
+/// a request answers it `errored`).
+fn message_batch_api(ctx: &Ctx, method: &Method, path: &str, body: &[u8]) -> Response {
+    const ID: &str = "msgbatch_mock1";
+    if *method == Method::POST && path == MESSAGE_BATCHES {
+        let asked: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+        *ctx.shared
+            .message_batch
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = asked["requests"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| {
+                (
+                    r["custom_id"].as_str().unwrap_or_default().to_owned(),
+                    r["params"].to_string(),
+                )
+            })
+            .collect();
+    }
+    let requests = ctx
+        .shared
+        .message_batch
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let failed = requests
+        .iter()
+        .filter(|(_, p)| p.contains("[mock:batch-fail]"))
+        .count();
+    let running = requests
+        .iter()
+        .any(|(_, p)| p.contains("[mock:batch-running]"));
+    let tail = path
+        .strip_prefix(MESSAGE_BATCHES)
+        .unwrap_or_default()
+        .strip_prefix(&format!("/{ID}"));
+    match (method.as_str(), tail) {
+        ("GET", Some("/results")) => {
+            let reply: serde_json::Value = std::fs::read(
+                ctx.fixtures
+                    .join("anthropic_messages/responses/text-simple.json"),
+            )
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+            let mut out = String::new();
+            for (custom_id, params) in &requests {
+                let result = if params.contains("[mock:batch-fail]") {
+                    serde_json::json!({ "type": "errored", "error": {
+                        "type": "error",
+                        "error": { "type": "invalid_request_error", "message": "bad request" },
+                        "request_id": null
+                    } })
+                } else {
+                    let mut message = reply.clone();
+                    message["model"] = serde_json::from_str::<serde_json::Value>(params)
+                        .unwrap_or_default()["model"]
+                        .clone();
+                    serde_json::json!({ "type": "succeeded", "message": message })
+                };
+                out.push_str(
+                    &serde_json::json!({ "custom_id": custom_id, "result": result }).to_string(),
+                );
+                out.push('\n');
+            }
+            Response::builder()
+                .status(StatusCode::OK)
+                .header("content-type", "application/x-jsonl")
+                .body(Body::from(out))
+                .unwrap_or_default()
+        }
+        ("POST", None) | ("GET", Some("")) | ("POST", Some("/cancel")) => {
+            let total = requests.len();
+            let (status, ended) = match (method.as_str(), tail) {
+                ("POST", None) => ("in_progress", false),
+                ("POST", _) => ("canceling", false),
+                _ if running => ("in_progress", false),
+                _ => ("ended", true),
+            };
+            json_answer(
+                StatusCode::OK,
+                &serde_json::json!({
+                    "id": ID, "type": "message_batch", "processing_status": status,
+                    "request_counts": {
+                        "processing": if ended { 0 } else { total },
+                        "succeeded": if ended { total - failed } else { 0 },
+                        "errored": if ended { failed } else { 0 },
+                        "canceled": 0, "expired": 0
+                    },
+                    "created_at": "2026-11-16T10:00:00Z", "expires_at": "2026-11-17T10:00:00Z",
+                    "ended_at": ended.then_some("2026-11-16T10:01:00Z"),
+                    "archived_at": null,
+                    "cancel_initiated_at": (status == "canceling").then_some("2026-11-16T10:00:30Z"),
+                    "results_url": ended.then(|| format!("https://api.anthropic.com{MESSAGE_BATCHES}/{ID}/results"))
                 }),
             )
         }

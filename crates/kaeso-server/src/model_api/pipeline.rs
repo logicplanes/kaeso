@@ -1091,7 +1091,7 @@ where
     })
 }
 
-fn refused(u: capability::Unsupported) -> KppError {
+pub(super) fn refused(u: capability::Unsupported) -> KppError {
     let mut e = KppError::unsupported(u.capability, u.message).with_status(400);
     if let Some(p) = u.param {
         e = e.with_param(p);
@@ -4261,7 +4261,7 @@ pub(super) struct ModelFlags {
 }
 
 impl ModelFlags {
-    fn of(plan: &kaeso_core::catalogue::capability::Plan) -> Self {
+    pub(super) fn of(plan: &kaeso_core::catalogue::capability::Plan) -> Self {
         ModelFlags {
             adaptive_thinking: plan.adaptive_thinking,
             thinking_binding: plan.thinking_binding,

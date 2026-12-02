@@ -43,7 +43,7 @@ pub struct BatchRow {
     pub credential_id: Uuid,
     pub provider: String,
     pub upstream_id: String,
-    pub input_file_id: Uuid,
+    pub input_file_id: Option<Uuid>,
     pub output_file_id: Option<Uuid>,
     pub error_file_id: Option<Uuid>,
     pub endpoint: String,
@@ -203,11 +203,16 @@ pub async fn get(
     .await?)
 }
 
-/// The project's batches, newest first, after `after` when given.
+/// The endpoint a Message Batch's requests ask for; every other batch is one of OpenAI's format.
+pub const MESSAGES_ENDPOINT: &str = "/v1/messages";
+
+/// The project's batches, newest first, after `after` when given: its Message Batches when
+/// `messages`, its batches in OpenAI's format when not.
 pub async fn list(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
     project_id: Uuid,
+    messages: bool,
     after: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<BatchRow>, StoreError> {
@@ -217,13 +222,15 @@ pub async fn list(
          b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
          b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
          b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
-         WHERE b.org_id = $1 AND b.project_id = $2 AND ($3::uuid IS NULL OR (b.created_at, b.id) < ( \
+         WHERE b.org_id = $1 AND b.project_id = $2 \
+         AND (b.endpoint = '/v1/messages') = $5 AND ($3::uuid IS NULL OR (b.created_at, b.id) < ( \
              SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3)) \
          ORDER BY b.created_at DESC, b.id DESC LIMIT $4",
         org_id,
         project_id,
         after,
-        limit
+        limit,
+        messages
     )
     .fetch_all(db)
     .await?)

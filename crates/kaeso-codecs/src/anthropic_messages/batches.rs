@@ -528,7 +528,12 @@ fn decode_batch_wire(w: Ext<BatchW>) -> MessageBatch {
     }
     record_none(&mut extras, "ended_at", &w.ended_at, true);
     record_none(&mut extras, "archived_at", &w.archived_at, true);
-    record_none(&mut extras, "cancel_initiated_at", &w.cancel_initiated_at, true);
+    record_none(
+        &mut extras,
+        "cancel_initiated_at",
+        &w.cancel_initiated_at,
+        true,
+    );
     record_none(&mut extras, "results_url", &w.results_url, true);
     add_nested_extra(&mut extras, COUNTS, w.request_counts.extra);
     MessageBatch {
