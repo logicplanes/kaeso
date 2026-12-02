@@ -209,6 +209,9 @@ pub struct EncodeCtx {
     pub stream: StreamMode,
     pub request: Option<Arc<Request>>,
     pub created_at: Option<u64>,
+    /// What prices the reply's final usage. With one, the usage object says only the cost it
+    /// gives: a `cost` the provider wrote is taken out.
+    pub pricer: Option<crate::cost::Pricer>,
 }
 
 impl EncodeCtx {
@@ -218,6 +221,7 @@ impl EncodeCtx {
             stream,
             request: None,
             created_at: None,
+            pricer: None,
         }
     }
 
@@ -228,7 +232,15 @@ impl EncodeCtx {
             stream: req.stream_mode(),
             request: Some(req),
             created_at: None,
+            pricer: None,
         }
+    }
+
+    /// Writes the cost `pricer` gives for the reply's final usage into its usage object.
+    #[must_use]
+    pub fn with_pricer(mut self, pricer: crate::cost::Pricer) -> Self {
+        self.pricer = Some(pricer);
+        self
     }
 
     #[must_use]

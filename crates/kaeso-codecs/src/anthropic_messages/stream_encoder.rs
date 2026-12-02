@@ -66,6 +66,7 @@ pub(crate) struct Encoder {
     merged: Option<ResponseDelta>,
     delta_sent: bool,
     last_usage: Option<Usage>,
+    pricer: Option<crate::cost::Pricer>,
     pacer: Pacer,
     searches: ReplySearches,
 }
@@ -87,6 +88,7 @@ impl Encoder {
             merged: None,
             delta_sent: false,
             last_usage: None,
+            pricer: ctx.pricer.clone(),
             pacer: Pacer::default(),
             searches: ReplySearches::default(),
         }
@@ -114,9 +116,13 @@ impl Encoder {
                 add_default(&mut extra, key, "null");
             }
         }
-        let usage = encode_usage(
-            s.usage.as_ref().unwrap_or(&Usage::default()),
-            UsageShape::Full,
+        let usage = crate::cost::unpriced(
+            encode_usage(
+                s.usage.as_ref().unwrap_or(&Usage::default()),
+                UsageShape::Full,
+            ),
+            self.pricer.as_ref(),
+            crate::cost::SNAKE,
         );
         let message = Ext::with(
             MessageStartMessageW {
@@ -290,10 +296,15 @@ impl Encoder {
             verbatim_from_form(&d.extras, D, "delta"),
         );
         let usage = match d.usage.as_ref().or(self.last_usage.as_ref()) {
-            Some(u) => with_web_searches(
-                encode_usage(u, UsageShape::Delta),
+            Some(u) => crate::cost::priced(
+                with_web_searches(
+                    encode_usage(u, UsageShape::Delta),
+                    u,
+                    self.searches.completed(),
+                ),
                 u,
-                self.searches.completed(),
+                self.pricer.as_ref(),
+                crate::cost::SNAKE,
             ),
             None => serde_json::json!({"output_tokens": 0}),
         };

@@ -12,6 +12,7 @@ use super::common::{
 use super::error::decode_error;
 use super::wire::{CountTokensRespW, MessageRespW, UsageW};
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
+use crate::cost::Pricer;
 use crate::wire::without_position;
 use crate::wire::{Ext, Maybe, extra_for, extras_from, to_body, verbatim_from_form};
 use kaeso_kpp::{Extras, RequestKind};
@@ -206,9 +207,9 @@ pub(crate) fn encode_usage(u: &Usage, shape: UsageShape) -> Value {
     Value::Object(m)
 }
 
-pub(crate) fn encode_response(reply: &Reply, _ctx: &EncodeCtx) -> Result<Vec<u8>, KppError> {
+pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError> {
     match reply {
-        Reply::Generate(r) => to_body(&encode_message(r)?),
+        Reply::Generate(r) => to_body(&encode_message(r, ctx.pricer.as_ref())?),
         Reply::CountTokens(c) => to_body(&own_ext(
             CountTokensRespW {
                 input_tokens: c.input_tokens,
@@ -223,17 +224,18 @@ pub(crate) fn encode_response(reply: &Reply, _ctx: &EncodeCtx) -> Result<Vec<u8>
     }
 }
 
-fn encode_message(r: &Response) -> Result<Ext<MessageRespW>, KppError> {
+fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRespW>, KppError> {
     let own = r.extras.is_from(D);
     let mut enc = BlockEncoder::new(Origin::new(D), Side::Reply);
     let searches = crate::web_search::for_anthropic_reply(&r.blocks);
     let content = enc.blocks(searches.as_deref().unwrap_or(&r.blocks))?;
     let (stop_reason, stop_sequence) = encode_stop(Some(&r.stop), &r.extras, "");
     let searches = crate::web_search::completed_searches(&r.blocks);
-    let usage = to_raw(&with_web_searches(
-        encode_usage(&r.usage, UsageShape::Full),
+    let usage = to_raw(&crate::cost::priced(
+        with_web_searches(encode_usage(&r.usage, UsageShape::Full), &r.usage, searches),
         &r.usage,
-        searches,
+        pricer,
+        crate::cost::SNAKE,
     ))?;
     let mut extra = extra_for(&r.extras, D);
     if !own {

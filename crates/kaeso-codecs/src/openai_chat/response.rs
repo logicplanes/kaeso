@@ -15,6 +15,7 @@ use super::wire::{
     ChatResponse, Choice, CompletionTokensDetails, PromptTokensDetails, ResponseMessage, UsageWire,
 };
 use crate::codec::{EgressCtx, EncodeCtx};
+use crate::cost::Pricer;
 use crate::cross::{ReplyPolicy, reply_policy};
 use crate::wire::{Ext, StringOr, to_body};
 
@@ -460,7 +461,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
             object: Some("chat.completion".to_owned()),
             model: resp.model.clone(),
             choices: Vec::new(),
-            usage: Some(to_raw(&encode_usage(&resp.usage))?),
+            usage: Some(to_raw(&priced_usage(&resp.usage, ctx.pricer.as_ref()))?),
         },
         &resp.extras,
     );
@@ -534,6 +535,23 @@ pub(crate) fn encode_finish(stop: &StopReason, own: bool) -> &str {
         },
         _ => "stop",
     }
+}
+
+pub(crate) fn priced_usage(usage: &Usage, pricer: Option<&Pricer>) -> Value {
+    crate::cost::priced(encode_usage(usage), usage, pricer, crate::cost::SNAKE)
+}
+
+/// Prices a usage object on the wire, such as one in a chunk the decoder kept whole.
+pub(crate) fn price_wire_usage(wire: &mut Value, pricer: Option<&Pricer>) {
+    if pricer.is_none() || !wire.is_object() {
+        return;
+    }
+    let Ok(typed) = serde_json::from_value::<UsageWire>(wire.clone()) else {
+        return;
+    };
+    let mut usage = usage_from_wire(&typed);
+    usage.raw = Some(RawUsage::new(Origin::new(DIALECT), wire.clone()));
+    *wire = crate::cost::priced(wire.take(), &usage, pricer, crate::cost::SNAKE);
 }
 
 pub(crate) fn decode_usage(raw: &kaeso_kpp::RawJson, origin: &Origin) -> Result<Usage, KppError> {

@@ -6,6 +6,7 @@ pub mod audio_length;
 mod cloudflare;
 mod codec;
 pub mod continuity;
+mod cost;
 pub mod cross;
 mod decisions;
 pub mod dispatch;
@@ -80,6 +81,7 @@ pub use codec::{
     FORWARDED_HEADERS, HeaderList, JSON_MEDIA_TYPE, SHOULD_RETRY_HEADER, StreamDecoder,
     StreamEncoder, is_forwarded_header, parse_retry_after, should_retry,
 };
+pub use cost::Pricer;
 pub use keepalive::HIDDEN_TEXT_PER_KEEPALIVE;
 pub use passthrough::{PassthroughStep, PassthroughSummary, PassthroughTally, StreamPassthrough};
 pub use tool_patterns::ToolPatterns;

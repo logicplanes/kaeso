@@ -7,6 +7,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::codec::{EgressCtx, EncodeCtx, sealed};
+use crate::cost::Pricer;
 use crate::keepalive;
 use crate::openai_chat::profile::ReplyReasoning;
 use crate::openai_chat::response::{ReasoningOutput, chat_reasoning_output};
@@ -96,11 +97,9 @@ pub fn for_stream(
                 }
             );
             let running = crate::openai_chat::asks_running_usage(encode.request.as_deref());
-            Some(Box::new(ChatPassthrough::new(
-                egress,
-                include_usage,
-                running,
-            )))
+            let mut pass = ChatPassthrough::new(egress, include_usage, running);
+            pass.state.pricer.clone_from(&encode.pricer);
+            Some(Box::new(pass))
         }
         DialectId::OpenAiResponses => {
             if crate::openai_responses::response::excludes_reasoning(encode.request.as_deref()) {
@@ -111,9 +110,15 @@ pub fn for_stream(
             {
                 return None;
             }
-            Some(Box::new(ResponsesPassthrough::new(egress)))
+            let mut pass = ResponsesPassthrough::new(egress);
+            pass.state.pricer.clone_from(&encode.pricer);
+            Some(Box::new(pass))
         }
-        DialectId::AnthropicMessages => Some(Box::new(AnthropicPassthrough::new(egress))),
+        DialectId::AnthropicMessages => {
+            let mut pass = AnthropicPassthrough::new(egress);
+            pass.state.pricer.clone_from(&encode.pricer);
+            Some(Box::new(pass))
+        }
         _ => None,
     }
 }
@@ -518,6 +523,7 @@ struct ChatPassthrough {
 
 struct ChatState {
     origin: Origin,
+    pricer: Option<Pricer>,
     include_usage: bool,
     running_usage_asked: bool,
     reasons_first: bool,
@@ -547,6 +553,7 @@ impl ChatPassthrough {
             framer: RawSseFramer::new(),
             state: ChatState {
                 origin: ctx.origin(DialectId::OpenAiChat),
+                pricer: None,
                 include_usage,
                 running_usage_asked,
                 reasons_first: !ctx.chat_profile.reply.reasoning_fields.is_empty(),
@@ -806,8 +813,18 @@ impl ChatState {
             }
         }
         // The chunk goes on with the usage so far where the provider counted only its own.
-        let rewritten = summed.as_ref().and_then(|sum| {
-            let data = chunk_with_usage(&frame.data, UsageOut::Set(sum.as_raw()))?;
+        let priced = match (&self.pricer, &decoded_usage, tap.usage) {
+            (Some(pricer), Some(decoded), Some(sent)) if self.include_usage => {
+                let counts = summed.as_ref().map_or(sent, |sum| sum.as_raw());
+                crate::cost::priced_raw(counts, decoded, pricer, crate::cost::SNAKE)
+            }
+            _ => None,
+        };
+        let usage_out = priced
+            .as_deref()
+            .or_else(|| summed.as_ref().map(|sum| sum.as_raw()));
+        let rewritten = usage_out.and_then(|usage| {
+            let data = chunk_with_usage(&frame.data, UsageOut::Set(usage))?;
             let mut bytes = Vec::new();
             write_frame(&data, raw, frame.has_non_plain_framing, &mut bytes)
                 .then_some((data, bytes))
@@ -1142,6 +1159,7 @@ struct ResponsesPassthrough {
 
 struct ResponsesState {
     origin: Origin,
+    pricer: Option<Pricer>,
     id: String,
     model: String,
     usage: Usage,
@@ -1163,6 +1181,7 @@ impl ResponsesPassthrough {
             framer: RawSseFramer::new(),
             state: ResponsesState {
                 origin: ctx.origin(DialectId::OpenAiResponses),
+                pricer: None,
                 id: String::new(),
                 model: String::new(),
                 usage: Usage::default(),
@@ -1335,6 +1354,7 @@ impl ResponsesState {
                         .and_then(|d| d.reason.as_deref()),
                     has_calls,
                 );
+                let mut priced = None;
                 if let Some(u_raw) = w.usage {
                     match crate::openai_responses::response::decode_usage(u_raw, &self.origin) {
                         Ok(mut u) => {
@@ -1345,6 +1365,15 @@ impl ResponsesState {
                             if searches > 0 {
                                 u.web_searches = Some(searches);
                             }
+                            priced = self.pricer.as_ref().and_then(|pricer| {
+                                let usage =
+                                    crate::cost::priced_raw(u_raw, &u, pricer, crate::cost::SNAKE)?;
+                                crate::cost::with_member(
+                                    &frame.data,
+                                    &["response", "usage"],
+                                    &usage,
+                                )
+                            });
                             self.usage = u;
                             self.tally.final_usage = true;
                         }
@@ -1361,7 +1390,9 @@ impl ResponsesState {
                 step.saw_output = true;
                 step.ended = true;
                 step.events = step.events.saturating_add(1);
-                out.extend_from_slice(raw);
+                if !priced.is_some_and(|data| write_frame(&data, raw, true, out)) {
+                    out.extend_from_slice(raw);
+                }
             }
             Some(
                 "response.output_text.delta"
@@ -1547,6 +1578,7 @@ struct AnthropicPassthrough {
 
 struct AnthropicState {
     origin: Origin,
+    pricer: Option<Pricer>,
     id: String,
     model: String,
     start_usage: Option<Usage>,
@@ -1567,6 +1599,7 @@ impl AnthropicPassthrough {
             framer: RawSseFramer::new(),
             state: AnthropicState {
                 origin: ctx.origin(DialectId::AnthropicMessages),
+                pricer: None,
                 id: String::new(),
                 model: String::new(),
                 start_usage: None,
@@ -1715,6 +1748,7 @@ impl AnthropicState {
                 out.extend_from_slice(raw);
             }
             Some("message_delta") => {
+                let mut priced = None;
                 if let Some(d) = tap.delta
                     && let Some(reason) = d.stop_reason.as_deref()
                 {
@@ -1730,12 +1764,18 @@ impl AnthropicState {
                         self.start_usage.as_ref(),
                     )
                 {
+                    priced = self.pricer.as_ref().and_then(|pricer| {
+                        let usage = crate::cost::priced_raw(u_raw, &u, pricer, crate::cost::SNAKE)?;
+                        crate::cost::with_member(&frame.data, &["usage"], &usage)
+                    });
                     self.usage = u;
                     self.tally.final_usage = true;
                 }
                 step.saw_output = true;
                 step.events = step.events.saturating_add(1);
-                out.extend_from_slice(raw);
+                if !priced.is_some_and(|data| write_frame(&data, raw, true, out)) {
+                    out.extend_from_slice(raw);
+                }
             }
             Some("message_stop") => {
                 self.done = true;

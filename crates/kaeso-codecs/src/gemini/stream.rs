@@ -501,6 +501,7 @@ struct Chunk {
 }
 
 pub(crate) struct Encoder {
+    pricer: Option<crate::cost::Pricer>,
     id: String,
     model: String,
     chunk: Option<Chunk>,
@@ -513,8 +514,9 @@ pub(crate) struct Encoder {
 }
 
 impl Encoder {
-    pub(crate) fn new(_ctx: &EncodeCtx) -> Self {
+    pub(crate) fn new(ctx: &EncodeCtx) -> Self {
         Encoder {
+            pricer: ctx.pricer.clone(),
             id: String::new(),
             model: String::new(),
             chunk: None,
@@ -758,7 +760,13 @@ impl Encoder {
                     self.chunk().finish = Some(finish_reason(stop, &d.extras));
                 }
                 if let Some(u) = &d.usage {
-                    self.chunk().usage = Some(encode_usage(u));
+                    let usage = crate::cost::priced(
+                        encode_usage(u),
+                        u,
+                        self.pricer.as_ref(),
+                        crate::cost::CAMEL,
+                    );
+                    self.chunk().usage = Some(usage);
                 }
             }
             StreamEvent::ResponseStop(_) => {

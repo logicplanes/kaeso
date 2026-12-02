@@ -14,7 +14,8 @@ use super::DIALECT;
 use super::convert::to_raw;
 use super::error::error_body;
 use super::response::{
-    EXCLUDED_REASONING_KEYS, ReasoningOutput, chat_reasoning_output, encode_finish, encode_usage,
+    EXCLUDED_REASONING_KEYS, ReasoningOutput, chat_reasoning_output, encode_finish,
+    price_wire_usage, priced_usage,
 };
 use super::stream::{
     CHUNK_OBJECT, ENVELOPE_FIELDS, ENVELOPE_KEYS, FORM_CHUNK, FORM_CONTENT_SLOTS, FORM_EMPTY_TEXT,
@@ -22,6 +23,7 @@ use super::stream::{
     FORM_RUNNING_USAGE, FORM_SSE, FORM_TOOL_CALL, Obj, event_extras, start_envelope, value_obj,
 };
 use crate::codec::{EncodeCtx, StreamEncoder};
+use crate::cost::Pricer;
 use crate::keepalive::{self, Pacer};
 use crate::sse::write_event;
 use crate::wire::NO_ARGUMENTS;
@@ -73,6 +75,7 @@ pub(crate) struct ChatStreamEncoder {
     usage: Option<Usage>,
     usage_sent: bool,
     usage_chunk: Option<Vec<u8>>,
+    pricer: Option<Pricer>,
     finish_written: bool,
     done: bool,
     pacer: Pacer,
@@ -107,6 +110,7 @@ impl ChatStreamEncoder {
             usage: None,
             usage_sent: false,
             usage_chunk: None,
+            pricer: ctx.pricer.clone(),
             finish_written: false,
             done: false,
             pacer: Pacer::default(),
@@ -344,7 +348,7 @@ impl ChatStreamEncoder {
                 }
                 if let Some(usage) = &delta.usage {
                     if own {
-                        chunk.usage = Some(encode_usage(usage));
+                        chunk.usage = Some(priced_usage(usage, self.pricer.as_ref()));
                     }
                     self.usage = Some(usage.clone());
                 }
@@ -422,19 +426,35 @@ impl ChatStreamEncoder {
             return Ok(Moved::Keep);
         }
         self.usage_sent = true;
+        let priced = self.pricer.is_some();
+        if let Some(usage) = data.get_mut("usage") {
+            price_wire_usage(usage, self.pricer.as_ref());
+        }
+        let kept = |frame: &Value| -> Result<Moved, serde_json::Error> {
+            if priced {
+                serde_json::value::to_raw_value(frame).map(Moved::Replaced)
+            } else {
+                Ok(Moved::Keep)
+            }
+        };
         match data.get("choices").and_then(Value::as_array) {
             Some(choices) if !choices.is_empty() => {}
             Some(_) if early && !self.running_usage_asked => {
                 let mut chunk = Vec::new();
-                crate::sse::write_frame_extra(&mut chunk, raw)?;
+                if priced {
+                    let moved = serde_json::value::to_raw_value(&frame)?;
+                    crate::sse::write_frame_extra(&mut chunk, &moved)?;
+                } else {
+                    crate::sse::write_frame_extra(&mut chunk, raw)?;
+                }
                 self.usage_chunk = Some(chunk);
                 return Ok(Moved::Held);
             }
             Some(_) => {
                 self.usage_chunk = None;
-                return Ok(Moved::Keep);
+                return kept(&frame);
             }
-            None => return Ok(Moved::Keep),
+            None => return kept(&frame),
         }
         let mut alone = data.clone();
         alone.insert("choices".to_owned(), Value::Array(Vec::new()));
@@ -443,8 +463,11 @@ impl ChatStreamEncoder {
         chunk.extend_from_slice(b"\n\n");
         self.usage_chunk = Some(chunk);
         if self.running_usage_asked {
-            return Ok(Moved::Keep);
+            return kept(&frame);
         }
+        let Some(Value::Object(data)) = frame.get_mut("data") else {
+            return Ok(Moved::Keep);
+        };
         data.insert("usage".to_owned(), Value::Null);
         serde_json::value::to_raw_value(&frame).map(Moved::Replaced)
     }
@@ -500,7 +523,7 @@ impl ChatStreamEncoder {
             };
             if let Some(usage) = usage {
                 let chunk = Chunk {
-                    usage: Some(encode_usage(&usage)),
+                    usage: Some(priced_usage(&usage, self.pricer.as_ref())),
                     ..Chunk::default()
                 };
                 out.extend(self.write(chunk)?);
@@ -641,10 +664,14 @@ impl ChatStreamEncoder {
             }
         }
         let running = if own {
-            form.get(FORM_RUNNING_USAGE)
+            form.get(FORM_RUNNING_USAGE).cloned().map(|mut usage| {
+                price_wire_usage(&mut usage, self.pricer.as_ref());
+                usage
+            })
         } else {
             None
         };
+        let running = running.as_ref();
         if self.include_usage {
             if let Some(usage) = chunk.usage.as_ref().or(running) {
                 obj.insert(Cow::Borrowed("usage"), J::Value(usage));
