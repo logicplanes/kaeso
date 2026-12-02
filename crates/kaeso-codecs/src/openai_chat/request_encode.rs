@@ -17,8 +17,8 @@ use super::profile::{
     ChatProfile, EndUserField, OptionDefault, OutputLimit, ReplyReasoning, SeedField,
 };
 use super::request::{
-    CONFLICT_KEYS, FORM_CONTENT, FORM_MAX_TOKENS, FORM_MESSAGE, FORM_MODALITIES_EMPTY, FORM_N,
-    FORM_REASONING_EFFORT_SOURCE, FORM_REASONING_ENABLED, FORM_REASONING_EXCLUDE_FALSE,
+    CONFLICT_KEYS, EMPTY_ARRAY, FORM_CONTENT, FORM_MAX_TOKENS, FORM_MESSAGE, FORM_MODALITIES_EMPTY,
+    FORM_N, FORM_REASONING_EFFORT_SOURCE, FORM_REASONING_ENABLED, FORM_REASONING_EXCLUDE_FALSE,
     FORM_REPLAYED, FORM_RESPONSE_FORMAT_TEXT, FORM_ROLE, FORM_SCHEMA_ABSENT, FORM_STOP,
     FORM_STREAM_FALSE, FORM_STREAM_OPTIONS, FORM_STREAM_OPTIONS_OFF, FORM_USER, FUNCTION_ROLE,
     KEY_MAX_TOKENS_CONFLICT, MESSAGE_PREFIX, REPLAYED_REASONING, is_reasoning_object,
@@ -668,6 +668,9 @@ fn encode_text_content(
     blocks: &[&Block],
     spelling: Option<&str>,
 ) -> Result<StringOr<RawJson>, KppError> {
+    if empty_array(blocks, spelling) {
+        return Ok(StringOr::List(Vec::new()));
+    }
     if spelling != Some("array")
         && let [Block::Text(text)] = blocks
         && plain_text(text)
@@ -691,6 +694,12 @@ fn encode_text_content(
         });
     }
     Ok(StringOr::List(parts))
+}
+
+// `content: []` decodes to one empty text block; anything else in its place is written out.
+fn empty_array(blocks: &[&Block], spelling: Option<&str>) -> bool {
+    spelling == Some(EMPTY_ARRAY)
+        && matches!(blocks, [Block::Text(t)] if t.text.is_empty() && plain_text(t))
 }
 
 fn plain_text(text: &TextBlock) -> bool {
@@ -766,6 +775,7 @@ fn encode_user(
     }
     let spelling = content_form(message);
     let content = match rest.as_slice() {
+        blocks if empty_array(blocks, spelling) => StringOr::List(Vec::new()),
         [Block::Text(text)] if spelling != Some("array") && plain_text(text) => {
             StringOr::String(text.text.clone())
         }
@@ -889,6 +899,7 @@ fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<RawJson,
         {
             Some(StringOr::String(String::new()))
         }
+        [] if spelling == Some(EMPTY_ARRAY) => Some(StringOr::List(Vec::new())),
         [] => {
             if spelling != Some("absent") && !wrapped.verbatim.contains_key("content") {
                 wrapped

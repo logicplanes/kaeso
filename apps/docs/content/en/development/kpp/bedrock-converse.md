@@ -25,13 +25,13 @@ Look up how a generation request reaches Amazon Bedrock's Converse API here: whi
 | --- | --- |
 | `system` text blocks | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`, consecutive messages of one role joined, since Converse wants the roles to alternate |
-| text, refusal | `{text}` |
+| text, refusal | `{text}`. Empty text is left out with a message it empties, since Converse refuses it outside tool results ("The text field in the ContentBlock object … is blank"). |
 | image, by its bytes or a `data:` URL | `{image: {format, source: {bytes}}}`, format `png`, `jpeg`, `gif` or `webp` |
 | document | `{document: {format, name, source}}`: bytes, or `text` for a text document; `name` from the title, or `Document N` |
 | tool call | `{toolUse: {toolUseId, name, input}}` |
 | tool result | `{toolResult: {toolUseId, content[], status}}`, its content as `text`, `json`, `image` or `document`, `status: "error"` for an error |
 | Converse's own reasoning | `{reasoningContent: {reasoningText: {text, signature}}}` or `{redactedContent}` |
-| cache hint | a `{cachePoint: {type: "default", ttl}}` block after the hinted block or tool, `ttl` `5m` or `1h` |
+| cache hint | a `{cachePoint: {type: "default", ttl}}` block after the hinted block or tool, `ttl` `5m` or `1h`. A hint on left-out empty text goes after the content before it in its message, and is dropped at a message's start. |
 | `max_output_tokens`, `temperature`, `top_p`, `stop` | `inferenceConfig.maxTokens`, `temperature`, `topP`, `stopSequences` |
 | function tools | `toolConfig.tools[].toolSpec` `{name, description, inputSchema: {json}, strict}` |
 | `tool_choice` auto, required, a tool | `toolConfig.toolChoice` `{auto}`, `{any}`, `{tool: {name}}` |
