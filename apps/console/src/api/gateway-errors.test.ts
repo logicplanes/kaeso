@@ -27,6 +27,42 @@ describe("a refusal that lists limits", () => {
   });
 });
 
+describe("a model name several aliases spell", () => {
+  const two = "The model `Opus 5.5` does not exist or this key may not use it; it could mean `opus-5.5` or `Opus_5.5`.";
+  const three = "The model `Opus 5.5` does not exist or this key may not use it; it could mean `opus-5.5`, `Opus_5.5` or `OPUS-5.5`.";
+  const one = "The model `Opus 5.5` does not exist or this key may not use it; it could mean `opus-5.5`.";
+
+  it("names the aliases joined the person's way", async () => {
+    expect((await errorFromResponse(refusal(two))).message).toBe(two);
+    expect((await errorFromResponse(refusal(three))).message).toBe(three);
+    await speak("de");
+    expect((await errorFromResponse(refusal(two))).message).toBe(
+      "Das Modell `Opus 5.5` gibt es nicht, oder dieser Schlüssel darf es nicht nutzen; gemeint ist vielleicht `opus-5.5` oder `Opus_5.5`.",
+    );
+    expect((await errorFromResponse(refusal(one))).message).toBe(
+      "Das Modell `Opus 5.5` gibt es nicht, oder dieser Schlüssel darf es nicht nutzen; gemeint ist vielleicht `opus-5.5`.",
+    );
+    await speak("zh-CN");
+    expect((await errorFromResponse(refusal(three))).message).toBe("模型 `Opus 5.5` 不存在，或此密钥无权使用；可能是指 `opus-5.5`、`Opus_5.5` 或 `OPUS-5.5`。");
+  });
+
+  it("keeps an alias's own Chinese characters unspaced inside its code span", async () => {
+    await speak("zh-CN");
+    const message = "The model `快速 模型` does not exist or this key may not use it; it could mean `快速-模型` or `快速_模型`.";
+    expect((await errorFromResponse(refusal(message))).message).toBe("模型 `快速 模型` 不存在，或此密钥无权使用；可能是指 `快速-模型` 或 `快速_模型`。");
+  });
+
+  it("refuses a name that only differs in case, `_` or `-` in German and Chinese", async () => {
+    const message = "The alias `opus-5.5` differs from this name only in case, `_` or `-`; choose another name.";
+    await speak("de");
+    expect((await errorFromResponse(refusal(message))).message).toBe(
+      "Der Alias `opus-5.5` unterscheidet sich von diesem Namen nur in Groß- und Kleinschreibung, `_` oder `-`; einen anderen Namen wählen.",
+    );
+    await speak("zh-CN");
+    expect((await errorFromResponse(refusal(message))).message).toBe("别名 `opus-5.5` 与此名称仅在大小写、`_` 或 `-` 上不同；请换一个名称。");
+  });
+});
+
 describe("a refusal with a budget or a rate", () => {
   it("shows the reset time in the person's format, and a time it can't read as written", async () => {
     await speak("de");

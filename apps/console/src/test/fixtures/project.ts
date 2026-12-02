@@ -160,6 +160,7 @@ export function alias(overrides: Partial<AliasView> = {}): AliasView {
     route: modelRoute("cm_sonnet"),
     models: [{ catalogue_model_id: "cm_sonnet", target: "anthropic/claude-sonnet-4-5" }],
     shadows_model: false,
+    spelled_like: [],
     created_at: NOW,
     updated_at: NOW,
     ...overrides,

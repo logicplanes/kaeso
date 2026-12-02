@@ -30336,6 +30336,7 @@
           "route",
           "models",
           "shadows_model",
+          "spelled_like",
           "created_at",
           "updated_at"
         ],
@@ -30368,6 +30369,13 @@
           "shadows_model": {
             "type": "boolean",
             "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
+          },
+          "spelled_like": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
           },
           "updated_at": {
             "type": "string",
@@ -36711,6 +36719,7 @@
                 "route",
                 "models",
                 "shadows_model",
+                "spelled_like",
                 "created_at",
                 "updated_at"
               ],
@@ -36743,6 +36752,13 @@
                 "shadows_model": {
                   "type": "boolean",
                   "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
+                },
+                "spelled_like": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
                 },
                 "updated_at": {
                   "type": "string",

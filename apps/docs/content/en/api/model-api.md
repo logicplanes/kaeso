@@ -251,7 +251,9 @@ A request names a model in one of three forms. Kaeso looks in the project's cata
 | The provider and the model | `anthropic/claude-haiku-4-5` |
 | The model's own id | `claude-haiku-4-5` |
 
-Kaeso answers 404 for a model outside the catalogue and for one the key or its member may not use. Both get the same message, so a key can't learn which other models the project has. When several providers in the project serve the same model id, the plain id gets 400 with a message that names the providers; send `provider/model` instead. [Models and aliases](../console/models-and-aliases.md) explains the catalogue.
+A name that matches none of them exactly is spelled out as an alias's name, so `Opus 5.5` reaches the alias `opus-5.5` ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
+
+Kaeso answers 404 for a model outside the catalogue and for one the key or its member may not use. Both get the same message, so a key can't learn which other models the project has. When several providers in the project serve the same model id, the plain id gets 400 with a message that names the providers; send `provider/model` instead. A name that two aliases spell alike gets 404 with the aliases it could mean. [Models and aliases](../console/models-and-aliases.md) explains the catalogue.
 
 ## Request bodies
 
