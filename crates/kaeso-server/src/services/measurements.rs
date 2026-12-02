@@ -75,14 +75,13 @@ pub fn key(valkey: &Valkey, org: Uuid, provider: &str, model: &str) -> String {
     valkey.key(&format!("measured:{org}:{provider}:{model}"))
 }
 
-/// The requests a gateway is sending to a model now are counted under this.
+// The requests a gateway is sending to a model are counted under this, for `least_busy`.
 pub fn busy_key(org: Uuid, provider: &str, model: &str) -> u64 {
     let mut hash = DefaultHasher::new();
     (org, provider, model).hash(&mut hash);
     hash.finish()
 }
 
-/// The model a request is sent to, whose measurements its answer adds to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Measuring {
     pub org: Uuid,
@@ -110,7 +109,6 @@ pub struct Timing {
     pub ended: Instant,
 }
 
-/// What a finished request adds to its model's measurements.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sample {
     pub first_token: Option<Duration>,
@@ -293,11 +291,9 @@ pub async fn record(valkey: &Valkey, at: &Measuring, sample: Sample, now: Offset
     }
 }
 
-/// What a request is compared by before it is sent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Ask {
     pub input: u64,
-    /// The request's output limit.
     pub cap: Option<u64>,
     pub streamed: bool,
 }
