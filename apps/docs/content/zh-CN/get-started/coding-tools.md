@@ -142,7 +142,7 @@ default = "claude-sonnet"
 session_summary = "claude-sonnet"
 ```
 
-每种 `api_backend` 的基础 URL 都相同。Kaeso 会在它们之间转换，所以 `messages` 适用于所有模型；如果你希望 GPT 和 Grok 模型使用它们自己的格式，再添加一个使用 `responses` 的服务商。也请设置 `session_summary`：否则 TUI 会用它自己的 Grok 模型生成会话标题，而你的项目中没有该模型。
+每种 `api_backend` 的基础 URL 都相同。Kaeso 会在它们之间转换，所以 `messages` 适用于所有模型；如果你希望 GPT 和 Grok 模型使用它们自己的格式，再添加一个使用 `responses` 的服务商。也请设置 `session_summary`：否则 TUI 会用它自己的 Grok 模型生成会话标题，而你的项目中可能没有该模型。
 
 ## 设置其他工具
 

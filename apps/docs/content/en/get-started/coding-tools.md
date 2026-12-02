@@ -142,7 +142,7 @@ default = "claude-sonnet"
 session_summary = "claude-sonnet"
 ```
 
-The base URL is the same for every `api_backend`. Kaeso translates between them, so `messages` works for every model; add a second provider with `responses` for GPT and Grok models if you want their own format. Set `session_summary` too: the TUI writes session titles with its own Grok model otherwise, which your project doesn't have.
+The base URL is the same for every `api_backend`. Kaeso translates between them, so `messages` works for every model; add a second provider with `responses` for GPT and Grok models if you want their own format. Set `session_summary` too: the TUI writes session titles with its own Grok model otherwise, which your project may not have.
 
 ## Set up other tools
 
