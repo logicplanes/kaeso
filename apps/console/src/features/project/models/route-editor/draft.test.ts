@@ -343,6 +343,7 @@ describe("route drafts", () => {
     const second = idAt(root, "route.branches.1.step");
     expect(parentEdge(root, second)).toEqual({ kind: "branch", of: root.id, index: 1 });
     expect(parentEdge(root, idAt(root, "route.fallback"))).toEqual({ kind: "fallback", of: root.id });
+    expect(moves(root, idAt(root, "route.fallback")), "a best step's fallback has no model to swap with").toEqual([]);
     expect(removals(root, second)).toContainEqual({ kind: "branch" });
     expect(toRoute(remove(root, second, { kind: "branch" }))).toMatchObject({ branches: [{ step: { model: "a" } }, { step: { model: "c" } }] });
     const kept = removals(root, root.id).find((r) => r.kind === "keepBranch");

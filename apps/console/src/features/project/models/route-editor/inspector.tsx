@@ -20,7 +20,7 @@ import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { retriesLabel } from "../../settings/retries-section";
 import { ModelPicker, type ModelPickerOption, type ModelPickerProvider } from "@logicplanes/kaeso-ui/playground";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
-import type { RouteFailure, RouteFeature, RouteFormat, RouteRule, TraceStep } from "~/api/generated/types";
+import type { RouteFailure, RouteFeature, RouteFormat, RouteRule, TraceRanking } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { dialectLabel } from "~/format/labels";
@@ -52,6 +52,7 @@ import {
 } from "./draft";
 import {
   bestNumber,
+  bestValue,
   byHint,
   byLabel,
   failureHint,
@@ -78,13 +79,14 @@ export type InspectorContext = {
   problems: ReadonlyMap<string, Problem[]>;
   errors: FieldErrors;
   numbers: ReadonlyMap<string, BestNumbers>;
+  numbersShown: boolean;
   stepName: (step: DraftStep) => string;
   onChange: (id: string, change: (step: DraftStep) => DraftStep, coalesce?: string) => void;
   onRemove: (id: string, how: Removal) => void;
   onAddFallback: (id: string) => void;
 };
 
-export type BestNumbers = Extract<TraceStep, { type: "best" }>;
+export type BestNumbers = TraceRanking;
 
 const HEADER_EXAMPLE = "x-plan";
 const SPLIT_HEADER_EXAMPLE = "x-user-id";
@@ -608,7 +610,11 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           value: (
             <span className="flex items-center gap-8">
               <Text variant="small">
-                {current?.branches[i] ? bestNumber(step.by, current.branches[i]) : t("models.route.best.afterSave", "Shown once the route is valid")}
+                {current?.branches[i]
+                  ? bestNumber(step.by, current.branches[i])
+                  : ctx.numbersShown
+                    ? bestValue(step.by, null)
+                    : t("models.route.best.afterSave", "Shown once the route is valid")}
               </Text>
               {!ctx.readOnly && step.branches.length > 2 && (
                 <Button
@@ -625,7 +631,7 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
       />
       {(step.by === "latency" || step.by === "throughput") && (
         <Text variant="small" tone="secondary">
-          {t("models.route.best.exploreHint", "A branch with under 20 recent requests gets a small share of requests so it is measured.")}
+          {t("models.route.best.exploreHint", "A branch with under 5 recent requests gets a small share of requests so it is measured.")}
         </Text>
       )}
       <CheckboxGroup

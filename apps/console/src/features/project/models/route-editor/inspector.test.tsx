@@ -213,36 +213,38 @@ describe("route inspector", () => {
   });
 
   it("chooses what a best step compares by, shows each branch's number, and adds branches and a fallback", async () => {
-    on("POST", TRACE, ({ body }: { body: { route: { by: string } } }) => ({
-      steps: [
-        {
-          type: "best",
-          path: "route",
-          by: body.route.by,
-          branch: 1,
-          order: [1, 0],
-          explored: false,
-          measured: true,
-          branches:
-            body.route.by === "latency"
-              ? [
-                  { catalogue_model_id: "cm_sonnet", value: 812, samples: 37 },
-                  { catalogue_model_id: "cm_haiku", value: 304, samples: 52 },
-                ]
-              : [
-                  { catalogue_model_id: "cm_sonnet", value: 3_000_000, samples: null },
-                  { catalogue_model_id: "cm_haiku", value: 1_000_000, samples: null },
-                ],
-        },
-        { type: "model", path: "route.branches.1.step", catalogue_model_id: "cm_haiku", attempt: 1 },
-      ],
-    }));
+    on("POST", TRACE, ({ body }: { body: { route: { by: string } } }) => {
+      const ranking = {
+        path: "route",
+        by: body.route.by,
+        order: [1, 0],
+        explored: false,
+        measured: true,
+        branches:
+          body.route.by === "latency"
+            ? [
+                { catalogue_model_id: "cm_sonnet", value: 812, samples: 37 },
+                { catalogue_model_id: "cm_haiku", value: 304, samples: 52 },
+              ]
+            : [
+                { catalogue_model_id: "cm_sonnet", value: 3_000_000, samples: null },
+                { catalogue_model_id: "cm_haiku", value: 1_000_000, samples: null },
+              ],
+      };
+      return {
+        steps: [
+          { type: "best", branch: 1, ...ranking },
+          { type: "model", path: "route.branches.1.step", catalogue_model_id: "cm_haiku", attempt: 1 },
+        ],
+        rankings: [ranking],
+      };
+    });
     const { user } = await open(bestRoute);
-    await user.click(await step(/Fastest first token/));
+    await user.click(await step(/Lowest latency/));
     const p = panel();
     expect(await within(p).findByText("812 ms over 37 requests")).toBeInTheDocument();
     expect(within(p).getByText("304 ms over 52 requests")).toBeInTheDocument();
-    expect(within(p).getByText("A branch with under 20 recent requests gets a small share of requests so it is measured.")).toBeInTheDocument();
+    expect(within(p).getByText("A branch with under 5 recent requests gets a small share of requests so it is measured.")).toBeInTheDocument();
     await choose(user, within(p).getByRole("combobox", { name: "Choose by" }), "Lowest cost");
     expect(await step(/Lowest cost/)).toBeInTheDocument();
     expect(await within(panel()).findByText("$0.003")).toBeInTheDocument();
@@ -254,6 +256,38 @@ describe("route inspector", () => {
     await user.click(await step(/Lowest cost/));
     await user.click(within(panel()).getByRole("button", { name: "Remove" }));
     expect(await screen.findByRole("menuitem", { name: "Remove, keep Claude Haiku 4.5" })).toBeInTheDocument();
+  });
+
+  it("shows a best step's numbers when the test request doesn't reach it", async () => {
+    on("POST", TRACE, () => ({
+      steps: [
+        { type: "condition", path: "route", holds: false, rules: [false] },
+        { type: "model", path: "route.else", catalogue_model_id: "cm_sonnet", attempt: 1 },
+      ],
+      rankings: [
+        {
+          path: "route.then",
+          by: "least_busy",
+          order: [0, 1],
+          explored: false,
+          measured: true,
+          branches: [
+            { catalogue_model_id: "cm_sonnet", value: 0, samples: null },
+            { catalogue_model_id: "cm_haiku", value: 3, samples: null },
+          ],
+        },
+      ],
+    }));
+    const { user } = await open({
+      type: "condition",
+      match: "all",
+      rules: [{ field: "header", name: "x-plan", op: "equals", value: "paid" }],
+      then: { ...bestRoute, by: "least_busy" },
+      else: modelRoute("cm_sonnet"),
+    });
+    await user.click(await step(/Least busy/));
+    expect(await within(panel()).findByText("3 in flight")).toBeInTheDocument();
+    expect(within(panel()).getByText("0 in flight")).toBeInTheDocument();
   });
 
   it("sets a step's timeout and warns about a fallback it never reaches", async () => {

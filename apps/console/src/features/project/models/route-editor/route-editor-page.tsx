@@ -395,6 +395,7 @@ function Editor({
     providers: pickerProviders,
     problems,
     numbers,
+    numbersShown: testable,
     errors: stepErrors,
     stepName: (s) => stepName(s, { models, names }),
     onChange: change,

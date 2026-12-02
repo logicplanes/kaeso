@@ -458,7 +458,7 @@ describe("LogInspector", () => {
     await renderApp(projectPath("logs?log=req_0001"));
     const route = section(await sheet(), "Route");
     expect(route).toHaveTextContent("Aliassturdy");
-    expect(route).toHaveTextContent("Fastest first token: branch 2");
+    expect(route).toHaveTextContent("Lowest latency: branch 2");
     expect(route).toHaveTextContent("Branch 1, anthropic/claude-sonnet-4-5: 812 ms over 37 requests");
     expect(route).toHaveTextContent("Branch 2, openai/gpt-5: 304 ms over 52 requests");
     expect(route).toHaveTextContent("Lowest cost: branch 1, tried to be measured");

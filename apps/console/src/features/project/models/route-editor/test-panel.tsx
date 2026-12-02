@@ -5,7 +5,7 @@ import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { Composer, ResponseMetrics, ResponseView } from "@logicplanes/kaeso-ui/playground";
 import { api, data } from "~/api/client";
-import type { CatalogueModelView, KeyView, RouteFeature, RouteFormat, RouteStep, RouteTraceRequest, TraceStep } from "~/api/generated/types";
+import type { CatalogueModelView, KeyView, RouteFeature, RouteFormat, RouteStep, RouteTraceRequest, TraceRanking, TraceStep } from "~/api/generated/types";
 import { translateMessage } from "~/api/gateway-errors";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
@@ -162,7 +162,7 @@ export function useBestNumbers({
   root: DraftStep;
   request: TestRequest;
   enabled: boolean;
-}): ReadonlyMap<string, Extract<TraceStep, { type: "best" }>> {
+}): ReadonlyMap<string, TraceRanking> {
   const compares = useMemo(() => [...walk(root)].some(({ step }) => step.type === "best"), [root]);
   const sent = body(route, alias, request, undefined);
   const query = useQuery({
@@ -176,10 +176,10 @@ export function useBestNumbers({
   });
   return useMemo(() => {
     const byPath = new Map([...walk(root)].map(({ step, path }) => [path, step.id]));
-    const out = new Map<string, Extract<TraceStep, { type: "best" }>>();
-    for (const at of query.data && enabled ? query.data.steps : []) {
+    const out = new Map<string, TraceRanking>();
+    for (const at of query.data && enabled ? query.data.rankings : []) {
       const id = byPath.get(at.path);
-      if (at.type === "best" && id) out.set(id, at);
+      if (id) out.set(id, at);
     }
     return out;
   }, [query.data, root, enabled]);
@@ -203,7 +203,7 @@ function outcome(at: TraceStep): string {
       });
     case "best": {
       const values = { n: formatNumber(at.branch + 1), by: byLabel[at.by](), number: bestNumber(at.by, at.branches[at.branch] ?? {}) };
-      if (at.explored) return t("models.route.trace.explores", "Tries branch {n} first so it is measured: {number}", values);
+      if (at.explored) return t("models.route.trace.explores", "Tries branch {n} first so it gets measured", values);
       if (at.branches.every((b) => b.value === null || b.value === undefined))
         return t("models.route.trace.inOrder", "No numbers to compare; takes the branches in order", values);
       return t("models.route.trace.best", "{by}: branch {n} first, {number}", values);

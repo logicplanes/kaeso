@@ -43,7 +43,7 @@ describe("best step labels", () => {
     expect(bestNumber("latency", { value: 812, samples: 1 })).toBe("812 ms over 1 request");
     expect(bestNumber("cost", { value: 1_200_000 })).toBe("$0.0012");
     expect(bestNumber("throughput", { value: null, samples: 0 })).toBe("No number yet");
-    expect(Object.values(byLabel).map((l) => l())).toEqual(["Lowest cost", "Fastest first token", "Most tokens per second", "Least busy"]);
+    expect(Object.values(byLabel).map((l) => l())).toEqual(["Lowest cost", "Lowest latency", "Most tokens per second", "Least busy"]);
     expect(Object.values(byHint).every((h) => h().endsWith("."))).toBe(true);
     expect(kindLabel.best()).toBe("Best");
   });

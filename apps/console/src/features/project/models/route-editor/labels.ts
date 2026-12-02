@@ -14,15 +14,15 @@ export const kindLabel = {
 
 export const byLabel: Record<BestBy, () => string> = {
   cost: () => t("models.route.best.cost", "Lowest cost"),
-  latency: () => t("models.route.best.latency", "Fastest first token"),
+  latency: () => t("models.route.best.latency", "Lowest latency"),
   throughput: () => t("models.route.best.throughput", "Most tokens per second"),
   least_busy: () => t("models.route.best.leastBusy", "Least busy"),
 };
 
 export const byHint: Record<BestBy, () => string> = {
-  cost: () => t("models.route.bestHint.cost", "The branch whose model is cheapest for the request, by its prices and input tokens."),
-  latency: () => t("models.route.bestHint.latency", "The branch whose model answered with a first token fastest over the last five minutes."),
-  throughput: () => t("models.route.bestHint.throughput", "The branch whose model wrote the most output tokens per second over the last five minutes."),
+  cost: () => t("models.route.bestHint.cost", "The branch whose model costs least for the request, at its prices and the usual output."),
+  latency: () => t("models.route.bestHint.latency", "The branch whose model answered soonest lately: its first token when streamed, else its reply."),
+  throughput: () => t("models.route.bestHint.throughput", "The branch whose model wrote the most output tokens per second over the last ten minutes."),
   least_busy: () => t("models.route.bestHint.leastBusy", "The branch whose model has the fewest requests in flight on this gateway."),
 };
 

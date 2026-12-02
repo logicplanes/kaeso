@@ -420,7 +420,8 @@ export function moves(root: DraftStep, id: string): Move[] {
   const step = find(root, id);
   if (step?.type !== "model") return [];
   const out: Move[] = [];
-  if (parentEdge(root, id)?.kind === "fallback") out.push("earlier");
+  const edge = parentEdge(root, id);
+  if (edge?.kind === "fallback" && find(root, edge.of)?.type === "model") out.push("earlier");
   if (step.fallback?.type === "model") out.push("later");
   return out;
 }
