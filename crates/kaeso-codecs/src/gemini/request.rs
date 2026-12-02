@@ -7,7 +7,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use super::D;
-use super::parts::{Calls, DUMMY_SIGNATURE, PartDecoder, PartEncoder};
+use super::parts::{Calls, DUMMY_SIGNATURE, PartDecoder, PartEncoder, says_nothing};
 use super::path::GeminiAction;
 use super::wire::{
     ContentW, CountTokensW, FunctionCallingConfigW, FunctionDeclarationW, GenerationConfigW, PartW,
@@ -769,17 +769,21 @@ fn encode_generate(
         model: r.extras.form_str(D, FORM_MODEL).map(str::to_owned),
         ..RequestW::default()
     };
+    let mut system = Vec::new();
     if !r.system.is_empty() || present(SYSTEM) {
         let mut enc = PartEncoder::new(target);
         for (i, b) in r.system.iter().enumerate() {
             enc.block(b, &format!("system[{i}]"))?;
         }
-        let parts = enc
+        system = enc
             .finish()
             .into_iter()
             .map(|v| serde_json::value::to_raw_value(&v))
             .collect::<Result<Vec<_>, _>>()
             .map_err(ser)?;
+    }
+    if !system.is_empty() || present(SYSTEM) {
+        let parts = system;
         let content = ContentW {
             role: r
                 .extras
@@ -814,8 +818,10 @@ fn ser(e: serde_json::Error) -> KppError {
 
 fn only_results(m: &Message) -> bool {
     m.role == Role::User
-        && !m.blocks.is_empty()
-        && m.blocks.iter().all(|b| matches!(b, Block::ToolResult(_)))
+        && m.blocks.iter().any(|b| matches!(b, Block::ToolResult(_)))
+        && m.blocks
+            .iter()
+            .all(|b| matches!(b, Block::ToolResult(_)) || says_nothing(b))
 }
 
 // The current turn starts after the last user content that holds more than function
@@ -824,7 +830,9 @@ fn only_results(m: &Message) -> bool {
 fn current_turn_start(r: &GenerateRequest) -> usize {
     r.messages
         .iter()
-        .rposition(|m| m.role == Role::User && !only_results(m))
+        .rposition(|m| {
+            m.role == Role::User && !only_results(m) && !m.blocks.iter().all(says_nothing)
+        })
         .map_or(0, |i| i + 1)
 }
 
@@ -897,6 +905,11 @@ fn encode_contents(
             .map(|v| serde_json::value::to_raw_value(&v))
             .collect::<Result<Vec<_>, _>>()
             .map_err(ser)?;
+        // Gemini refuses a content without parts ("contents.parts must not be empty"):
+        // https://github.com/google-gemini/deprecated-generative-ai-js/issues/124
+        if parts.is_empty() && !own {
+            continue;
+        }
         let foreign_results = !own && only_results(m);
         if foreign_results
             && last_foreign_results
