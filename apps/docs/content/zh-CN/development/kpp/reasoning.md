@@ -5,12 +5,12 @@ description: 编解码器如何在各 API 格式之间传递推理内容、推�
 order: 3
 ---
 
-Anthropic 对其思考块签名，OpenAI 对其推理 item 加密，Gemini 则在其回复的 part 上附加思考签名（thought signature）。不透明的推理（签名、加密内容、item ID）只会回放给签发它的方言和服务商。
+Anthropic 对其思考块签名，OpenAI 对其推理 item 加密，Gemini 则在其回复的 part 上附加思考签名（thought signature）。不透明的推理（签名、加密内容、item ID）只会回放给能验证它的服务商。这指签发它的方言和服务商；对 Claude 模型的思考而言，则是任何提供 Claude 的平台（[跨模型的签名](#跨模型的签名)）。
 
 ## 哪些推理会被回放
 
 - **在请求中**，发往另一方言的可读推理文本和摘要作为提示字段被丢弃。旁边的[推理数据块](#推理数据块)会在对话回到其服务商时恢复原始块。
-- **没有签名时**，从 Anthropic Messages 读到的 Anthropic `thinking` 块会按收到时的样子发回 Anthropic，请求和回复都是如此。缺失的 `signature` 保持缺失，`signature: ""` 保持为 `""`。不是从 Anthropic Messages 读到的无签名 Anthropic 推理（例如由代码构建的块）没有可回放的内容，会被省略。
+- **没有签名时**，从 Anthropic Messages 读到的 Anthropic `thinking` 块会按收到时的样子发回，请求和回复都是如此。缺失的 `signature` 保持缺失，`signature: ""` 保持为 `""`。Claude 模型不会收到这样的块，因为 Claude 会拒绝它们（[Claude 拒绝的思考](#claude-拒绝的思考)）。不是从 Anthropic Messages 读到的无签名 Anthropic 推理（例如由代码构建的块）没有可回放的内容，会被省略。
 - **在回复中**，其他方言的推理会以应用自己的推理形态展示（如果应用有这种形态）。此时原始块放在推理数据块中，因此它会在下一轮重新回到其来源。OpenAI Chat 应用没有这种形态，因此由网关在两轮之间保存它们的推理。
 
 ## 推理强度与预算
@@ -135,6 +135,8 @@ Gemini 应用收不到推理数据块：`google-genai` SDK 把 `thoughtSignature
 - **绝不会与服务商数据混淆。** 前缀包含 `:`，它既不在 Anthropic 签名所用的 base64 字母表中，也不在 OpenAI 加密内容所用的 base64url 字母表中。带有该前缀但无法解码的值会作为服务商自己的不透明数据保留，随后由服务商拒绝，因此不会有任何内容被静默丢弃。
 - **Kaeso 不对它加密或签名。**其中只有应用已经看到的内容，以及只有签发它的服务商才能校验的数据。
 
+当应用自身方言的推理不是由该格式的厂商自己写出时，它也放在推理数据块中传递（[封存的推理](#封存的推理)）。
+
 来自其他方言的请求如果设置了 `none` 以外的推理强度或思考预算，会向 OpenAI Responses 请求 `include: ["reasoning.encrypted_content"]`。为网关已知会推理的模型开启思考的请求也会这样做（[可读推理与摘要](#可读推理与摘要)）。否则 Kaeso 无法判断模型是否推理，而 OpenAI 会对不推理的模型拒绝加密推理。由于这些请求带有 `store: false`（[Responses 的存储与 ID](cross-format.md#responses-的存储与-id)），没有加密内容的推理不会发给 OpenAI，因为 OpenAI 无法解析它的 item ID。
 
 ### 由网关保存的推理
@@ -148,3 +150,37 @@ Chat Completions 没有推理字段，KPP 也不会凭空创造一个。回复�
 编码器只把恢复的块回放给它们自己的服务商。对于 Anthropic，回放这些块的请求会让 Anthropic 丢弃对话已改变的块，而不是拒绝请求（[Anthropic Messages](anthropic-messages.md)）。
 
 未发送 `store: false` 的 Responses 应用可以用 `item_reference` 指向某个回复的推理和消息，而不是把它们发回。对于这类应用，网关会保留工具调用之前的每个推理块（`continuity::items_for_tool_calls`、`ReasoningCollector::every`），即其回复以推理 item 形式携带的那些块，无论是否签名，因为例如 DeepSeek 需要取回其普通推理。它还会以纯文本形式保留每次调用之前紧接着的文本，每个消息 item 一个片段列表（`CarriedReasoning::messages`），前提是项目允许在服务商处存储回复（`Carry::text`）；最后一次调用之后的文本不保留。Responses 解码器把指向推理 item 的 `item_reference` 读作 `Block::Reasoning`，把指向消息的读作空的 `Block::Text`，由它们代表所指内容（`openai_responses::reference`）。网关会先放回文本（`continuity::resolve_message_references`），早于请求的防护规则，防护规则会像检查其他文本一样检查它。每次调用之前的引用取该调用之前紧接着保留的文本。`continuity::resolve_kept_references` 把该轮次工具调用所保留的推理放在每次调用之前，并把每条保留的消息按顺序放在其引用所在的位置。它会省略没有工具调用的轮次中指向推理的引用，并给出第一个无内容可放回的引用（`continuity::Unresolved`），网关会拒绝该请求：未保留的推理或文本，或工具轮次之外的消息。不保留该请求任何内容的 Responses 服务商只能按 ID 查找推理，因此既没有文本也没有加密内容的已保留推理在那里会满足其引用，但不会被发送。
+
+## 跨模型的签名
+
+每个推理块都记录其来源：方言、服务商，以及模型目录中的模型系列，例如 `claude-opus` 或 `deepseek-flash`（`Origin::family`）。网关在每个请求上根据 KPMR 设置模型系列（`EgressCtx::with_family`）。之后，一个块只会回到能验证它的模型（`cross::reasoning_replayable`）：
+
+| 推理来自 | 回放给 |
+| --- | --- |
+| Claude 模型 | 任何平台上的任何 Claude 模型：Anthropic、Amazon Bedrock、Google Cloud，或提供 Claude 的网关 |
+| 其他模型 | 它自己的服务商，绝不回放给 Claude 模型 |
+| 应用，未记录来源 | 其方言的任何服务商 |
+
+Anthropic 的文档说明，思考签名在任何提供 Claude 的平台上都有效。Claude 模型会丢弃另一个 Claude 模型中它读不了的块，而不会拒绝请求。但对它无法解密的签名，它总是返回 400（[思考](https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption)）。
+
+### 封存的推理
+
+应用会把收到的内容原样发回，并不知道是谁写的。因此，Anthropic Messages 应用的 `signature` 中的原始数据会被当作 Claude 的，OpenAI Responses 应用的 `encrypted_content` 中的原始数据会被当作 OpenAI 的。所以，由其他模型写出、属于应用自身方言的推理，会以封存的形式到达应用（`ReplyPolicy::Seal`、`cross::sealed_reasoning`）：
+
+- 对 Anthropic Messages 应用：已知的非 Claude 模型带签名的思考，例如 DeepSeek 或 Kimi 通过其 Messages API 给出的思考。
+- 对 OpenAI Responses 应用：来自 OpenAI 以外服务商、带加密内容的推理，例如 xAI 的推理。
+
+封存的块看起来与服务商发出的一样，只是它的签名或加密内容换成了[推理数据块](#推理数据块)。请求解码器会从中恢复原始块，原始块只会回到它自己的服务商。没有签名的思考无需封存，按原样发送。含有封存推理的流不会原样透传（`passthrough::for_stream`）。
+
+应用可能把推理数据块移到另一种格式的字段里。Grok Build TUI（原 Cursor CLI）就会这样做：从 Grok 切换到 Claude 后，它把每个 Grok 推理 item 的 `encrypted_content` 作为思考块的 `signature` 发送。Kaeso 在那里认出自己的推理数据块，并为 Claude 省略这些推理。
+
+### Claude 拒绝的思考
+
+发往 Claude 模型的请求还会省略以下 `thinking` 块：
+
+- 没有签名或带有 `signature: ""` 的块，例如 Grok Build TUI 为 DeepSeek 的 `reasoning_content` 发送的块；
+- 签名是 OpenAI 加密推理的块，即以 `gAAAAA` 开头的 Fernet 令牌。
+
+对于其他原始签名，Kaeso 无法判断其来源，因此按收到时的样子发送，Claude 可能以 400 拒绝。Kaeso 不会去掉它再重发请求，因为被拒绝的请求它从不重发（[重试](../../api/errors.md#重试)）。
+
+与目标无法回放的其他推理一样，被省略的思考不会在 `kaeso-left-out` 中列出。一次长的 agent 会话包含数百个思考块，多到无法在一个标头中列出。

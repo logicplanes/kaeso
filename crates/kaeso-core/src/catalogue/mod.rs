@@ -1146,6 +1146,9 @@ pub struct Effective {
     pub dialect: DialectId,
     // KPMR's `transcription` kind, or for a model KPMR doesn't list, audio in and only text out.
     pub transcribes_only: bool,
+    // KPMR's model family, such as `claude-opus`; it decides who can verify the model's signed
+    // reasoning. None for a custom model or one KPMR doesn't list.
+    pub family: Option<String>,
 }
 
 impl Effective {
@@ -1263,6 +1266,7 @@ pub fn effective(
         fields,
         dialect,
         transcribes_only,
+        family: kpmr.and_then(|m| m.family.clone()),
     })
 }
 
