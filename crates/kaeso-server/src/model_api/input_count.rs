@@ -20,6 +20,7 @@ pub(super) struct InputCounter {
     pub(super) asked: Option<(Arc<Request>, Request)>,
     pub(super) platform: Option<crate::services::agent_platform::Egress>,
     pub(super) flags: super::pipeline::ModelFlags,
+    pub(super) family: Option<String>,
     pub(super) timeouts: Timeouts,
     pub(super) sent_bytes: usize,
 }
@@ -81,6 +82,9 @@ impl InputCounter {
             req.model(),
             self.flags,
         );
+        if let Some(family) = self.family {
+            ctx = ctx.with_family(family);
+        }
         if let Some(p) = &self.platform {
             ctx = p.apply(ctx);
         }

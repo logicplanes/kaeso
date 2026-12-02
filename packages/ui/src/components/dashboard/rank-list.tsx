@@ -94,10 +94,25 @@ export const RankList = forwardRef<
         />
       </div>
     );
-  if (items.length === 0) return <p className="px-12 py-8 text-small text-pretty text-fg-secondary">{empty}</p>;
+  // A list that loads keeps the room of its rows whatever it holds, so emptying or a short list moves nothing under it.
+  const spare = (shown: number) =>
+    loading !== undefined && shown < rows ? (
+      <div aria-hidden className="mt-2 flex flex-col gap-2">
+        {Array.from({ length: rows - shown }, (_, i) => (
+          <div key={i} className={cn("h-36", onOpen && "coarse:h-44")} />
+        ))}
+      </div>
+    ) : null;
+  if (items.length === 0)
+    return (
+      <>
+        <p className="px-12 py-8 text-small text-pretty text-fg-secondary">{empty}</p>
+        {spare(1)}
+      </>
+    );
   const max = Math.max(...items.map((i) => i.share ?? 0), 0);
   const changes = items.some((i) => i.change !== undefined);
-  return (
+  const shown = (
     <ol
       ref={(el) => {
         list.current = el;
@@ -151,6 +166,15 @@ export const RankList = forwardRef<
         );
       })}
     </ol>
+  );
+  const kept = spare(items.length);
+  return kept ? (
+    <>
+      {shown}
+      {kept}
+    </>
+  ) : (
+    shown
   );
 });
 RankList.displayName = "RankList";

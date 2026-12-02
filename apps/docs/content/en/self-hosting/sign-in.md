@@ -5,7 +5,7 @@ description: Choose how people sign in, run an install without passwords, and ge
 order: 7
 ---
 
-People sign in to the console with a password, with a sign-in link sent by email, or through their organization's identity provider over OpenID Connect. Two [sign-in settings](configuration.md#sign-in) turn passwords and sign-in links on or off for the whole install. Single sign-on is per organization, not for the install: any organization's admin can connect its identity provider on the organization's **Security** page ([organizations and projects](../console/organizations-and-projects.md)).
+People sign in to the console with a password, with a sign-in link sent by email, or through their organization's identity provider over OpenID Connect or SAML 2.0 ([SAML single sign-on](sign-in-saml.md)). Two [sign-in settings](configuration.md#sign-in) turn passwords and sign-in links on or off for the whole install. Single sign-on is per organization, not for the install: any organization's admin can connect its identity provider on the organization's **Security** page ([organizations and projects](../console/organizations-and-projects.md)).
 
 ## The sign-in page
 
@@ -21,7 +21,7 @@ After signing in, people return to the console page they first opened, through t
 
 ## Recent sign-ins
 
-When an action needs a recent sign-in, the console asks the provider to sign the person in again (`prompt=login`, `max_age=0`), as OpenID Connect specifies. Only an answer that says the person signed in during the confirmation counts, so a confirmation always means a fresh sign-in.
+When an action needs a recent sign-in, the console asks the provider to sign the person in again (`prompt=login`, `max_age=0`), as OpenID Connect specifies. Over SAML it sends `ForceAuthn` ([recent sign-ins over SAML](sign-in-saml.md#recent-sign-ins)). Only an answer that says the person signed in during the confirmation counts, so a confirmation always means a fresh sign-in.
 
 A provider can also sign someone in with a session of its own from earlier, without asking. So a session from single sign-on dates from the provider's `auth_time`, not from when it came back to Kaeso. It counts as a recent sign-in only while that time is within 15 minutes.
 
@@ -34,9 +34,9 @@ Kaeso refuses a confirmation without a fresh sign-in with `cannot_confirm`, and 
 ## Who signs in through single sign-on
 
 - Only addresses at the connection's verified email domains ([verify your email domains](../console/organizations-and-projects.md#verify-your-email-domains)). One organization on an install verifies each domain.
-- Only addresses the provider marks as verified with `email_verified`. For a provider that never sends the claim, a connection can turn off **Require verified addresses**; an address marked unverified is still refused.
+- Over OpenID Connect, only addresses the provider marks as verified with `email_verified`. For a provider that never sends the claim, a connection can turn off **Require verified addresses**; an address marked unverified is still refused.
 - Someone new to Kaeso joins the organization with an invitation to their address, or with the connection's role for people without one. Without either, they get no access. Kaeso creates their account even where the [account creation setting](../console/instance-administration.md#change-install-settings) allows no sign-ups, because the organization's provider vouches for them.
-- Kaeso links each account to its identity at the provider, the provider's issuer and subject. Later sign-ins follow that link, not the email address.
+- Kaeso links each account to its identity at the provider: the issuer and subject, or over SAML the entity id and name id. Later sign-ins follow that link, not the email address.
 - An existing account signs in through single sign-on only where it is a member, and only once its owner links it. The owner links it from **Account** › **Security** after signing in another way ([link single sign-on](../console/account.md#link-single-sign-on)). To accept an invitation, the account signs in another way first.
 - An address at another domain, such as a public mail provider's, can't sign in through the organization's provider, not even with an invitation.
 

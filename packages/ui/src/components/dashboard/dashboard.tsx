@@ -156,18 +156,17 @@ export const Readout = forwardRef<HTMLDivElement, ReadoutProps>(function Readout
           </span>
         )}
       </span>
-      {(change || detail || md) && (
-        <span className="mt-2 flex h-20 min-w-0 items-center gap-6">
-          {loading ? (
-            <Skeleton shape="line" className="w-120" />
-          ) : (
-            <>
-              {change && <Delta value={change.value} better={change.better ?? "up"} />}
-              {detail && <span className="truncate text-small text-fg-tertiary">{detail}</span>}
-            </>
-          )}
-        </span>
-      )}
+      {/* Always there, so a readout is as tall loading as with its note, and a note that comes with the data moves nothing. */}
+      <span className="mt-2 flex h-20 min-w-0 items-center gap-6">
+        {loading ? (
+          <Skeleton shape="line" className={md ? "w-120" : "w-96"} />
+        ) : (
+          <>
+            {change && <Delta value={change.value} better={change.better ?? "up"} />}
+            {detail && <span className="truncate text-small text-fg-tertiary">{detail}</span>}
+          </>
+        )}
+      </span>
     </div>
   );
 });

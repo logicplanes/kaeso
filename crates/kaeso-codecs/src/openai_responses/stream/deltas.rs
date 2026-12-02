@@ -134,11 +134,19 @@ impl Engine {
                     let new_part = d.extras.form_flag(DIALECT, NEW_PART);
                     self.reasoning_text_delta(&mut blk, t, new_part, em)?;
                 }
-                (Blk::Reasoning { encrypted, .. }, Delta::Opaque(o)) => {
+                (
+                    Blk::Reasoning {
+                        encrypted, sealed, ..
+                    },
+                    Delta::Opaque(o),
+                ) => {
                     if o.kind == OpaqueKind::OpenAiEncryptedReasoning
                         && reply_opaque_visible(o, DIALECT)
                     {
                         *encrypted = Some(o.data.clone());
+                    }
+                    if let Some(block) = sealed {
+                        block.opaque.push(o.clone());
                     }
                 }
                 (Blk::Unknown { last, .. }, Delta::Unknown(item)) if item.origin.is(DIALECT) => {

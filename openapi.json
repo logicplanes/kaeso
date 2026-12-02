@@ -899,6 +899,176 @@
         "x-kaeso-access": "public"
       }
     },
+    "/platform/v1/auth/saml/{org}/acs": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The identity provider posts its SAML answer here. A verified answer sends the\nbrowser on to `auth/saml/{org}/finish`; a refused one to the sign-in page with an error\ncode in `#sso_error=`.",
+        "description": "The form fields are `SAMLResponse` and, for a sign-in Kaeso started, the `RelayState` it sent. The assertion, or the answer around it, must be signed with one of the connection's certificates. An answer nobody asked for is refused unless the connection allows sign-in started at the identity provider. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
+        "operationId": "postAuthSamlOrgAcs",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "303": {
+            "description": "Redirect to `auth/saml/{org}/finish`, or to the sign-in page with `#sso_error=`."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-kaeso-access": "public"
+      }
+    },
+    "/platform/v1/auth/saml/{org}/finish": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Signs the browser in with a SAML answer `auth/saml/{org}/acs` verified. On\nsuccess the session cookie is set and the browser goes to the console; on failure to the\nsign-in page with an error code in `#sso_error=`.",
+        "description": "The answer travels in the cookie `auth/saml/{org}/acs` set, so it works once, within a minute, and only in the browser that posted it. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
+        "operationId": "getAuthSamlOrgFinish",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-kaeso-access": "public"
+      }
+    },
+    "/platform/v1/auth/saml/{org}/metadata": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The org's SAML service provider metadata, to give to the identity provider.",
+        "description": "Its `entityID` is this address, and its assertion consumer service takes the answer by HTTP-POST. It is the same before and after a connection exists.\n\n**Access:** public; no authentication.",
+        "operationId": "getAuthSamlOrgMetadata",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metadata.",
+            "content": {
+              "application/samlmetadata+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-kaeso-access": "public"
+      }
+    },
     "/platform/v1/auth/session": {
       "get": {
         "tags": [
@@ -18277,6 +18447,36 @@
             "schema": {
               "$ref": "#/components/schemas/GuardrailAction"
             }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
           }
         ],
         "responses": {
@@ -18600,6 +18800,36 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -18931,6 +19161,36 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -19672,6 +19932,268 @@
           }
         ],
         "x-kaeso-access": "right:logs.metadata.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "A request's feedback scores, by name.",
+        "description": "The scores apps sent to `POST /v1/feedback` and members gave in the\nconsole. Comments are left out for callers without `logs.content.view`.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectLogsLogFeedback",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_FeedbackView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.metadata.view"
+      },
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Gives a request a feedback score, replacing its score of the same name.",
+        "description": "A request has one score of each name, so a second score with a name\nreplaces the first. The score is kept as long as the request's log entry.\n\n**Right:** `logs.feedback.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectLogsLogFeedback",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.feedback.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback/{name}": {
+      "delete": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Removes a request's feedback score of this name.",
+        "description": "**Right:** `logs.feedback.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectLogsLogFeedbackName",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The score's name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.feedback.manage"
       }
     },
     "/platform/v1/orgs/{org}/projects/{project}/mcp-servers": {
@@ -27455,8 +27977,8 @@
         "tags": [
           "orgs"
         ],
-        "summary": "Sets up or replaces the SSO connection. The provider's discovery\ndocument is fetched first, so a mistake shows now, not at sign-in.",
-        "description": "A new `issuer` or `client_id` ends every session the previous provider signed in to the org, and the agents and portal grants approved in them, since that provider no longer vouches for them.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
+        "summary": "Sets up or replaces the SSO connection. The provider's discovery\ndocument or SAML metadata is read first, so a mistake shows now, not at sign-in.",
+        "description": "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every session the previous provider signed in to the org, and the agents and portal grants approved in them, since that provider no longer vouches for them.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgSecuritySso",
         "parameters": [
           {
@@ -30175,6 +30697,7 @@
           "route",
           "models",
           "shadows_model",
+          "spelled_like",
           "created_at",
           "updated_at"
         ],
@@ -30207,6 +30730,13 @@
           "shadows_model": {
             "type": "boolean",
             "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
+          },
+          "spelled_like": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
           },
           "updated_at": {
             "type": "string",
@@ -32791,6 +33321,103 @@
             "description": "The status the step failed with.",
             "example": 503,
             "minimum": 0
+          }
+        }
+      },
+      "FeedbackSet": {
+        "type": "object",
+        "description": "A feedback score to give a request.",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A comment of at most 2000 characters."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The score's name: 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`;\n`score` when left out. A request's earlier score of this name is replaced.",
+            "example": "helpful"
+          },
+          "score": {
+            "$ref": "#/components/schemas/Score",
+            "description": "The score: a number from 0 to 1, or `true` or `false`."
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your own name for the person who gave the score, at most 256 characters.",
+            "example": "user-4821"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FeedbackView": {
+        "type": "object",
+        "description": "A feedback score of a request.",
+        "required": [
+          "name",
+          "score",
+          "kind",
+          "author_kind",
+          "author_id",
+          "updated_at"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "string",
+            "description": "The id of that key, member or service account.",
+            "example": "key_01m7h88803ep3sk3rt84ynzy2c"
+          },
+          "author_kind": {
+            "type": "string",
+            "description": "Who sent the score: an API key (`key`), a member (`user`) or a service\naccount (`service_account`).",
+            "example": "key"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The comment sent with the score; `null` without one, and for callers\nwithout `logs.content.view`."
+          },
+          "kind": {
+            "type": "string",
+            "description": "How the score was sent: `number` or `boolean`.",
+            "example": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "The score's name; a request has one score of each name.",
+            "example": "helpful"
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "The score from 0 to 1; `true` is 1 and `false` is 0.",
+            "example": 1.0
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the score was last set."
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app's own name for the person who gave the score; `null` without one.",
+            "example": "user-4821"
           }
         }
       },
@@ -36550,6 +37177,7 @@
                 "route",
                 "models",
                 "shadows_model",
+                "spelled_like",
                 "created_at",
                 "updated_at"
               ],
@@ -36582,6 +37210,13 @@
                 "shadows_model": {
                   "type": "boolean",
                   "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
+                },
+                "spelled_like": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
                 },
                 "updated_at": {
                   "type": "string",
@@ -37432,6 +38067,91 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_FeedbackView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A feedback score of a request.",
+              "required": [
+                "name",
+                "score",
+                "kind",
+                "author_kind",
+                "author_id",
+                "updated_at"
+              ],
+              "properties": {
+                "author_id": {
+                  "type": "string",
+                  "description": "The id of that key, member or service account.",
+                  "example": "key_01m7h88803ep3sk3rt84ynzy2c"
+                },
+                "author_kind": {
+                  "type": "string",
+                  "description": "Who sent the score: an API key (`key`), a member (`user`) or a service\naccount (`service_account`).",
+                  "example": "key"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The comment sent with the score; `null` without one, and for callers\nwithout `logs.content.view`."
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "How the score was sent: `number` or `boolean`.",
+                  "example": "boolean"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The score's name; a request has one score of each name.",
+                  "example": "helpful"
+                },
+                "score": {
+                  "type": "number",
+                  "format": "double",
+                  "description": "The score from 0 to 1; `true` is 1 and `false` is 0.",
+                  "example": 1.0
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the score was last set."
+                },
+                "user": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The app's own name for the person who gave the score; `null` without one.",
+                  "example": "user-4821"
                 }
               }
             },
@@ -38303,6 +39023,7 @@
                 "provider",
                 "requested_model",
                 "model",
+                "feedback",
                 "stream",
                 "status",
                 "usage",
@@ -38432,6 +39153,13 @@
                     "$ref": "#/components/schemas/FallbackView"
                   },
                   "description": "The tries that failed before the one that answered, or before the last\none, in the order they were made: the steps of the alias's route that fell\nback, and the tries a step made again after a short-lived failure\n(`retried`)."
+                },
+                "feedback": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackView"
+                  },
+                  "description": "The request's feedback scores, by name."
                 },
                 "guardrails": {
                   "type": "array",
@@ -41938,6 +42666,7 @@
           "provider",
           "requested_model",
           "model",
+          "feedback",
           "stream",
           "status",
           "usage",
@@ -42067,6 +42796,13 @@
               "$ref": "#/components/schemas/FallbackView"
             },
             "description": "The tries that failed before the one that answered, or before the last\none, in the order they were made: the steps of the alias's route that fell\nback, and the tries a step made again after a short-lived failure\n(`retried`)."
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackView"
+            },
+            "description": "The request's feedback scores, by name."
           },
           "guardrails": {
             "type": "array",
@@ -49044,6 +49780,157 @@
           "not_used"
         ]
       },
+      "SamlCertificate": {
+        "type": "object",
+        "description": "A signing certificate of a SAML identity provider.",
+        "required": [
+          "sha256"
+        ],
+        "properties": {
+          "not_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the certificate expires; `null` when it doesn't say."
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The SHA-256 fingerprint of the certificate, in hex."
+          }
+        }
+      },
+      "SamlRequest": {
+        "type": "object",
+        "description": "The SAML 2.0 settings of an SSO connection.",
+        "properties": {
+          "email_attribute": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute with the email address. Leave out to keep the stored\n        one; an empty string reads the address from the name id.",
+            "example": "email"
+          },
+          "groups_attribute": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute with the person's groups, read for the org's group\n        rules. Leave out to keep the stored one; an empty string reads the\n        attribute named like the group settings' claim.",
+            "example": "groups"
+          },
+          "idp_initiated": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Accept a sign-in started at the provider, without a request from\n        Kaeso. Leave out to keep the stored choice; off for a new connection."
+          },
+          "metadata_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of the provider's metadata; Kaeso reads its entity id,\n        sign-in address and signing certificates from it now, and the address and\n        certificates again every six hours. Send this or `metadata_xml`; leave both\n        out to keep what is stored.",
+            "example": "https://login.acme.example/saml/metadata"
+          },
+          "metadata_xml": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider's metadata XML, pasted. It isn't read again, so paste it anew\n        while the provider lists both its old and new certificate."
+          },
+          "name_attribute": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute with the person's name. Leave out to keep the stored\n        one; an empty string reads no name.",
+            "example": "displayName"
+          },
+          "name_id_format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name-id format to ask for: `email` (the default), `persistent` or\n        `unspecified`. Leave out to keep the stored one.",
+            "example": "email"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SamlView": {
+        "type": "object",
+        "description": "The SAML 2.0 settings of an SSO connection.",
+        "required": [
+          "sso_url",
+          "certificates",
+          "name_id_format",
+          "idp_initiated"
+        ],
+        "properties": {
+          "certificates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamlCertificate"
+            },
+            "description": "The certificates the provider's signatures are checked against: one, or\n        more while the provider changes its certificate (at most four)."
+          },
+          "email_attribute": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute with the email address; `null`: the name id is the address."
+          },
+          "groups_attribute": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute with the person's groups; `null`: the attribute named like\n        the group settings' claim."
+          },
+          "idp_initiated": {
+            "type": "boolean",
+            "description": "Whether a sign-in started at the provider, without a request from Kaeso,\n        is accepted."
+          },
+          "metadata_read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the metadata was last read from `metadata_url`; `null` when it was pasted."
+          },
+          "metadata_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the provider's metadata is read from; `null` when it was pasted. Kaeso\n        reads it again every six hours, and when an answer's signature doesn't verify."
+          },
+          "name_attribute": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute with the person's name; `null`: no name is read."
+          },
+          "name_id_format": {
+            "type": "string",
+            "description": "The name-id format Kaeso asks for: `email`, `persistent` or `unspecified`.",
+            "example": "email"
+          },
+          "sso_url": {
+            "type": "string",
+            "description": "Where Kaeso sends the sign-in request (HTTP-Redirect).",
+            "example": "https://login.acme.example/saml/sso"
+          }
+        }
+      },
       "ScimStatus": {
         "type": "object",
         "description": "The organization's SCIM provisioning.",
@@ -49147,6 +50034,20 @@
             "description": "The categories, in display order."
           }
         }
+      },
+      "Score": {
+        "oneOf": [
+          {
+            "type": "boolean",
+            "description": "`true` counts as 1 and `false` as 0."
+          },
+          {
+            "type": "number",
+            "format": "double",
+            "description": "A number from 0 to 1."
+          }
+        ],
+        "description": "A score: a number from 0 to 1, or `true` or `false`."
       },
       "SearchHit": {
         "type": "object",
@@ -49268,6 +50169,8 @@
           "require_2fa",
           "require_sso",
           "sso_redirect_url",
+          "saml_acs_url",
+          "saml_entity_id",
           "shared_links"
         ],
         "properties": {
@@ -49286,6 +50189,14 @@
           "require_sso": {
             "type": "boolean",
             "description": "Whether the accounts the org manages sign in only through its SSO,\neverywhere on the install; guests keep their own sign-in."
+          },
+          "saml_acs_url": {
+            "type": "string",
+            "description": "The SAML assertion consumer service: where an identity provider posts\n        its answer, to register in its SAML app, also before a connection exists."
+          },
+          "saml_entity_id": {
+            "type": "string",
+            "description": "Kaeso's SAML entity id for this org, the audience to register at the\n        identity provider; the address also serves the service provider metadata."
           },
           "shared_links": {
             "$ref": "#/components/schemas/SharedLinksPolicy",
@@ -51152,8 +52063,6 @@
         "type": "object",
         "description": "An SSO connection.",
         "required": [
-          "issuer",
-          "client_id",
           "domains"
         ],
         "properties": {
@@ -51165,8 +52074,11 @@
             "description": "Send people on to the provider right after they enter their address,\nwhen the sign-in page offers it alone, without showing its button.\nLeave out to keep the stored choice; off for a new connection."
           },
           "client_id": {
-            "type": "string",
-            "description": "The client id registered at the provider."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `oidc`, required: the client id registered at the provider."
           },
           "client_secret": {
             "type": [
@@ -51203,8 +52115,11 @@
             ]
           },
           "issuer": {
-            "type": "string",
-            "description": "The issuer URL; Kaeso fetches `/.well-known/openid-configuration` from it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `oidc`, required: the issuer URL; Kaeso fetches\n        `/.well-known/openid-configuration` from it. Not sent for `saml`.",
             "example": "https://login.acme.example"
           },
           "name": {
@@ -51215,12 +52130,31 @@
             "description": "The name on the sign-in button, 1 to 50 characters, such as `Acme ID`.\nLeave out to keep the stored one; an empty string removes it.",
             "example": "Acme ID"
           },
+          "protocol": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How the provider signs people in: `oidc` (the default) or `saml`. An org\n        has one connection, so sending the other protocol replaces it.",
+            "example": "oidc"
+          },
           "require_email_verified": {
             "type": [
               "boolean",
               "null"
             ],
             "description": "Refuse ID tokens that don't mark the address as verified with\n`email_verified`. Turn off only for a provider that never sends the\nclaim and verifies every address itself; `email_verified: false` is\nalways refused. Leave out to keep the stored choice; on for a new\nconnection."
+          },
+          "saml": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SamlRequest",
+                "description": "For `saml`, required: the SAML settings."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -51229,6 +52163,7 @@
         "type": "object",
         "description": "The SSO connection, without its secret.",
         "required": [
+          "protocol",
           "issuer",
           "client_id",
           "domains",
@@ -51244,7 +52179,7 @@
           },
           "client_id": {
             "type": "string",
-            "description": "The client id Kaeso uses."
+            "description": "The client id Kaeso uses; empty for `saml`."
           },
           "confirms_sign_in": {
             "type": [
@@ -51262,12 +52197,12 @@
           },
           "issuer": {
             "type": "string",
-            "description": "The issuer URL of the identity provider.",
+            "description": "The issuer URL of the identity provider; for `saml`, its entity id.",
             "example": "https://login.acme.example"
           },
           "key_id": {
             "type": "string",
-            "description": "The master key id that wraps the client secret."
+            "description": "The master key id that wraps the client secret; empty for `saml`."
           },
           "name": {
             "type": [
@@ -51276,13 +52211,29 @@
             ],
             "description": "The name on the sign-in button, such as `Acme ID`; `null`: the button\nsays SSO."
           },
+          "protocol": {
+            "type": "string",
+            "description": "How the provider signs people in: `oidc` (OpenID Connect) or `saml` (SAML 2.0).",
+            "example": "oidc"
+          },
           "redirect_url": {
             "type": "string",
-            "description": "Where the provider must send users back (register it there)."
+            "description": "Where the provider must send users back (register it there): the\nOpenID Connect redirect URL, or for `saml` the assertion consumer service."
           },
           "require_email_verified": {
             "type": "boolean",
             "description": "Whether ID tokens must mark the address as verified with\n`email_verified`."
+          },
+          "saml": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SamlView",
+                "description": "The SAML settings; `null` for `oidc`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

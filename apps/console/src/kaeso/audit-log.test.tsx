@@ -132,13 +132,18 @@ describe("AuditLog", () => {
     expect(target).toBe("minmax(152px,");
   });
 
-  it("sizes the action to the names in view", async () => {
-    orgLog([auditEvent({ id: "evt_key", action: "key.create", target_kind: "key", target_id: "key_web" })]);
-    await renderApp(PATH);
-
-    const grid = await table();
-    await within(grid).findByText("Key created");
-    expect((within(grid).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns).toMatch(/^140px 168px 152px minmax\(152px, 1fr\)/);
+  it("sizes the action column for every action's name, so it keeps its width while rows arrive and whatever they say", async () => {
+    orgLog([]);
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", ORG_LOG, () => late);
+    const drawn = renderApp(PATH);
+    const header = () => (within(screen.getByRole("grid")).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns;
+    await waitFor(() => expect(header()).toMatch(/^140px 168px 264px minmax\(152px, 1fr\)/));
+    answer(paged([auditEvent({ id: "evt_key", action: "key.create", target_kind: "key", target_id: "key_web" })]));
+    await drawn;
+    await within(await table()).findByText("Key created");
+    expect(header()).toMatch(/^140px 168px 264px minmax\(152px, 1fr\)/);
   });
 
   it("on a phone, keeps who acted as a named picture and shortens the time", async () => {

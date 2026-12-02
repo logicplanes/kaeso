@@ -349,6 +349,49 @@ fn key_failure_for<'a>(body: &'a str, headers: &HeaderMap) -> Option<&'a str> {
         })
 }
 
+// `[mock:signatures]` makes Anthropic's own path refuse a request with a `thinking` block whose
+// `signature` the mock's Claude didn't write, as Claude does: one of the Anthropic replies and
+// streams it answers with.
+fn claude_signed(body: &[u8], fixtures: &Path) -> bool {
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return true;
+    };
+    let written = claude_signatures(fixtures);
+    v["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .filter(|b| b["type"] == "thinking")
+        .all(|b| b["signature"].as_str().is_some_and(|s| written.contains(s)))
+}
+
+fn claude_signatures(fixtures: &Path) -> std::collections::HashSet<String> {
+    let mut written = std::collections::HashSet::new();
+    for folder in ["responses", "streams"] {
+        let Ok(files) = std::fs::read_dir(fixtures.join("anthropic_messages").join(folder)) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let Ok(text) = std::fs::read_to_string(file.path()) else {
+                continue;
+            };
+            for (at, key) in text.match_indices("\"signature\"") {
+                let rest = text.get(at + key.len()..).unwrap_or_default();
+                let value = rest.trim_start().trim_start_matches(':').trim_start();
+                if let Some(value) = value.strip_prefix('"')
+                    && let Some(end) = value.find('"')
+                    && end > 0
+                {
+                    written.insert(value.get(..end).unwrap_or_default().to_owned());
+                }
+            }
+        }
+    }
+    written
+}
+
 fn failure_for<'a>(body: &'a str, model: &str) -> Option<(&'a str, Option<Duration>)> {
     body.match_indices("[mock:fail=").find_map(|(i, start)| {
         let rest = body.get(i + start.len()..)?;
@@ -557,6 +600,7 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
             Some(CloudflarePath::Api(rest)) => rest,
             _ => path,
         };
+    let anthropics_own = path.starts_with("/v1/messages");
     // Amazon Bedrock's runtime host serves Anthropic Messages at `/anthropic/v1/messages`, as
     // DeepSeek, Moonshot, DeepInfra and Qianfan do; QwenCloud at `/apps/anthropic/v1/messages`.
     let path = match path
@@ -708,6 +752,10 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     }
     if let Some(name) = marker(&text, "error") {
         return error_response(&dir, name);
+    }
+    if anthropics_own && text.contains("[mock:signatures]") && !claude_signed(&body, &ctx.fixtures)
+    {
+        return error_response(&dir, "invalid-request-thinking-signature");
     }
     if method == Method::POST
         && let Some(resp) = dashscope(&ctx.fixtures, &path, &text, &headers)
