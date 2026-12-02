@@ -445,5 +445,12 @@
   "project.settings.networksEmpty": "适用组织的网络。",
   "project.settings.networksHint": "每行一个网络，须在组织的列表之内；留空则只适用该列表。",
   "project.settings.networksDescription": "此项目的密钥可以从哪些网络使用，须在组织的列表之内。",
+  "project.usageCost.on": "已开启回复中的费用",
+  "project.usageCost.off": "已关闭回复中的费用",
+  "project.usageCost.title": "回复中的费用",
+  "project.usageCost.hint": "编程工具和 SDK 从回复中读取请求的费用。",
+  "project.usageCost.use": "在 usage 对象中写入费用",
+  "project.usageCost.onHint": "所有者可查看费用的密钥会收到 usage.cost。",
+  "project.usageCost.offHint": "回复只包含服务商 API 定义的内容。",
   "project.guardrails.unchecked": "实时会话、转录、变声和请求中的媒体不经检查直接通过。"
 }

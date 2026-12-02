@@ -457,6 +457,24 @@ Chat Completions hat kein Feld für das Reasoning eines Modells, und das Gemini-
 
 Ein Projekt kann eine wiederholte, gleiche Anfrage aus einer gespeicherten Antwort beantworten ([Antwort-Cache](../console/response-cache.md)). Senden Sie `Cache-Control: no-cache`, um den Anbieter erneut zu fragen und die neue Antwort zu speichern, `Cache-Control: no-store`, um den Cache für diese Anfrage zu umgehen, `Cache-Control: max-age=60`, um nur eine in der letzten Minute gespeicherte Antwort zu nehmen, oder `Cache-Control: only-if-cached`, um aus dem Cache oder mit 504 zu antworten, ohne den Anbieter aufzurufen.
 
+## Kosten in Antworten
+
+Das Nutzungsobjekt einer Antwort nennt die Kosten der Anfrage. Coding-Tools, SDKs und Evaluierungswerkzeuge zeigen so, was Kaeso berechnet hat, statt die Token selbst zu bepreisen. Chat Completions und Responses tragen sie als `usage.cost`, wie OpenRouter, die Messages-API in `usage` und die Gemini-API in `usageMetadata`.
+
+Ein Stream nennt sie einmal, in der Nutzung, mit der er endet: im Chat-Completions-Chunk, den `stream_options.include_usage` anfordert, in `response.completed`, in `message_delta` oder im letzten Chunk von Gemini. Mit `stream_options.continuous_usage_stats` hat die Nutzung jedes Chunks keine Kosten; der Nutzungs-Chunk am Ende hat sie.
+
+| Feld | Wert |
+| --- | --- |
+| `cost` | Der Betrag in USD als Zahl, wie ihn der Eintrag im Anfrageprotokoll nennt; `0` bei einem Treffer im Antwort-Cache |
+| `cost_partial` | `true`, wenn ein Teil der Anfrage keinen Preis hatte und `cost` deshalb unter den ganzen Kosten liegt; sonst nicht vorhanden |
+| `cost_currency`, `cost_in_currency` | Die Währung der Organisation und der Betrag darin zum heutigen Kurs, wenn die Währung nicht USD ist ([Währungen](../concepts/currencies.md)) |
+
+Die Gemini-API schreibt die letzten drei `costPartial`, `costCurrency` und `costInCurrency`. `cost` fehlt, wenn das Modell gar keinen Preis hat. Meldet der Anbieter keine Nutzung, schätzt Kaeso die Token. Eine nicht gestreamte Antwort nennt dann die Kosten der Schätzung; ein Stream nennt keine, weil Kaeso erst nach seinem Ende schätzt. Embeddings, Bilder, Audio, Reranking und Entscheidungen nennen ihre Kosten nur im Header `kaeso-cost`.
+
+Der Playground und Schlüssel, deren Inhaber im Projekt `costs.view` hat, erhalten diese Felder; andere Schlüssel erhalten keine. Kosten, die ein Anbieter wie OpenRouter in seine eigene Nutzung schreibt, erreichen die App nie. Die SDKs von OpenAI und Anthropic behalten die Felder als zusätzliche Felder, etwa `usage.cost` in Python. Googles Gen AI SDK lässt Felder weg, die seine Typen nicht definieren; dort nennen der rohe Body und der Header `kaeso-cost` die Kosten.
+
+Die Felder sind in jedem Projekt eingeschaltet. Ein Projekt, dessen Apps Felder ablehnen, die die API ihres Anbieters nicht definiert, schaltet sie in seinen Einstellungen mit **Kosten in Antworten** aus ([Projekteinstellungen](../console/organizations-and-projects.md#projekteinstellungen-ändern)). Der Header `kaeso-cost` und das Anfrageprotokoll bleiben.
+
 ## Antwort-Header
 
 | Header | Wert |

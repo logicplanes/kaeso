@@ -1002,6 +1002,7 @@
   "errors.uploadTooLarge": "The upload is larger than Kaeso accepts for this model.",
   "errors.upstreamModel": "The provider model id is 1 to 256 characters, without spaces.",
   "errors.usageByDayRange": "By day, `from` and `to` are at most 400 days apart; use `week` or `month`.",
+  "errors.usageCostArchived": "The project is archived; its cost in replies cannot change.",
   "errors.usageFilterKey": "`{name}` must be a `key` that grouping by `{name}` returns.",
   "errors.usageGroupValues": "Use `project`, `billed_to` or what a project's usage groups by, such as `day`.",
   "errors.usageGroupValuesProject": "Use a grouping the usage API lists, such as `day`, `model`, `key` or `source`.",

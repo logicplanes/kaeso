@@ -320,6 +320,8 @@
   "format.audit.action.securityAllowedNetworks": "Erlaubte Netzwerke geändert",
   "format.audit.action.keyAllowedNetworks": "Erlaubte Netzwerke des Schlüssels geändert",
   "format.audit.action.platformKeyAllowedNetworks": "Erlaubte Netzwerke des Plattform-Schlüssels geändert",
+  "format.audit.kind.usageCost": "Kosten in Antworten",
+  "format.audit.action.usageCostProjectUpdate": "Kosten in Antworten eines Projekts ein- oder ausgeschaltet",
   "format.guardrail.endpoint.chat": "Chat",
   "format.guardrail.endpoint.tokenCount": "Token-Zählung",
   "format.guardrail.endpoint.embedding": "Embedding",

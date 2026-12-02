@@ -25,6 +25,7 @@ pub mod share;
 pub mod stored_responses;
 pub mod tool_logs;
 pub mod usage;
+pub mod usage_cost;
 pub mod validate;
 pub mod views;
 

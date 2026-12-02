@@ -445,5 +445,12 @@
   "project.tools.useServer": "Use a server",
   "project.tools.waitsForReview": "Waits for review",
   "project.tools.whoCanUse": "Who can use it",
-  "project.tools.whoHint": "People and keys with Use tools whose tool access includes it."
+  "project.tools.whoHint": "People and keys with Use tools whose tool access includes it.",
+  "project.usageCost.hint": "Coding tools and SDKs read what a request cost from its reply.",
+  "project.usageCost.off": "Cost in replies turned off",
+  "project.usageCost.offHint": "Replies hold only what the provider's API defines.",
+  "project.usageCost.on": "Cost in replies turned on",
+  "project.usageCost.onHint": "Keys whose owner may view costs get usage.cost.",
+  "project.usageCost.title": "Cost in replies",
+  "project.usageCost.use": "Put the cost in the usage object"
 }

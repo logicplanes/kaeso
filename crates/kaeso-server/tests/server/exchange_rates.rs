@@ -747,3 +747,32 @@ async fn spend_is_read_in_the_org_currency_at_each_days_rate() {
         "{today}"
     );
 }
+
+#[tokio::test]
+async fn a_reply_says_its_cost_in_the_org_currency_beside_dollars() {
+    let (_ecb, url) = Ecb::start().await;
+    let env = env_with(&url).await;
+    with_rates(&env).await;
+    let ask = || {
+        call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(chat("claude-haiku-4-5", "Hi")),
+        )
+    };
+    let dollars = ask().await.json()["usage"].clone();
+    assert!(dollars.get("cost_currency").is_none(), "{dollars}");
+
+    let r = set_currency(&env, "EUR").await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let usage = ask().await.json()["usage"].clone();
+    assert_eq!(usage["cost"], dollars["cost"], "{usage}");
+    assert_eq!(usage["cost_currency"], "EUR");
+    let usd: rust_decimal::Decimal = usage["cost"].to_string().parse().unwrap();
+    let eur: rust_decimal::Decimal = usage["cost_in_currency"].to_string().parse().unwrap();
+    let rate: rust_decimal::Decimal = per_usd(&rates(&env).await, "EUR").unwrap().parse().unwrap();
+    assert_eq!(eur, (usd * rate).round_dp(12).normalize());
+    assert!(usage.get("cost_partial").is_none(), "{usage}");
+}

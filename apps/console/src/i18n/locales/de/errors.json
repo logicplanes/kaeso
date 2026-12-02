@@ -1011,6 +1011,7 @@
   "errors.networksTooMany": "`allowed_networks` nimmt höchstens 50 Netzwerke auf.",
   "errors.networkOutsideOrg": "`{network}` liegt außerhalb der erlaubten Netzwerke der Organisation.",
   "errors.networkOutsideProject": "`{network}` liegt außerhalb der erlaubten Netzwerke des Projekts.",
+  "errors.usageCostArchived": "Das Projekt ist archiviert; seine Kosten in Antworten lassen sich nicht ändern.",
   "errors.uncappedSearch.org": "Die Organisation hat ein Ausgabenbudget, daher braucht eine Websuche `{cap}`.",
   "errors.uncappedSearch.project": "Das Projekt hat ein Ausgabenbudget, daher braucht eine Websuche `{cap}`.",
   "errors.uncappedSearch.member": "Das Mitglied hat ein Ausgabenbudget, daher braucht eine Websuche `{cap}`.",

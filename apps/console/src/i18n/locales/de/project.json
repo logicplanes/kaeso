@@ -445,5 +445,12 @@
   "project.settings.networksEmpty": "Die Netzwerke der Organisation gelten.",
   "project.settings.networksHint": "Ein Netzwerk pro Zeile, innerhalb der Liste der Organisation; leer lässt nur diese Liste.",
   "project.settings.networksDescription": "Von wo die Schlüssel dieses Projekts funktionieren, innerhalb der Liste der Organisation.",
+  "project.usageCost.on": "Kosten in Antworten eingeschaltet",
+  "project.usageCost.off": "Kosten in Antworten ausgeschaltet",
+  "project.usageCost.title": "Kosten in Antworten",
+  "project.usageCost.hint": "Coding-Tools und SDKs lesen die Kosten einer Anfrage aus der Antwort.",
+  "project.usageCost.use": "Kosten ins Nutzungsobjekt schreiben",
+  "project.usageCost.onHint": "usage.cost für Schlüssel, deren Inhaber Kosten sehen darf.",
+  "project.usageCost.offHint": "Antworten enthalten nur, was die Anbieter-API kennt.",
   "project.guardrails.unchecked": "Echtzeit-Sitzungen, Transkriptionen, Stimmwechsel und Medien in Anfragen gehen ungeprüft durch."
 }
