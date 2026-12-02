@@ -260,13 +260,8 @@ async fn every_endpoint_refuses_a_request_with_a_blocked_value_before_any_provid
     rules(&env, json!({ "detectors": { "email": "block" } })).await;
     for e in &ENDPOINTS {
         let a = send(&env, e, &format!("Write to {EMAIL} today")).await;
-        // Each format writes a filtered request its own way: 400, Cohere's 498, and 500 in
-        // ElevenLabs' format, which has no error type for one.
-        let want = match e.kind {
-            "rerank" => 498,
-            "sound_effect" | "music" => 500,
-            _ => 400,
-        };
+        // Cohere writes a filtered request as 498; every other format as 400.
+        let want = if e.kind == "rerank" { 498 } else { 400 };
         assert_eq!(a.status.as_u16(), want, "{}: {}", e.kind, a.text());
         assert!(
             a.text().contains(
@@ -465,18 +460,23 @@ async fn transcriptions_pass_unchecked() {
     assert_ne!(resp.status(), StatusCode::BAD_REQUEST);
 }
 
+fn line(i: usize, text: &str) -> String {
+    json!({ "custom_id": format!("request-{i}"), "method": "POST", "url": "/v1/chat/completions",
+        "body": { "model": "openai/gpt-4o", "messages": [{ "role": "user", "content": text }] } })
+    .to_string()
+}
+
 async fn upload(env: &Env, texts: &[&str]) -> Answer {
-    env.mock.clear();
     let file: String = texts
         .iter()
         .enumerate()
-        .map(|(i, text)| {
-            json!({ "custom_id": format!("request-{i}"), "method": "POST", "url": "/v1/chat/completions",
-                "body": { "model": "openai/gpt-4o", "messages": [{ "role": "user", "content": text }] } })
-            .to_string()
-                + "\n"
-        })
+        .map(|(i, text)| line(i, text) + "\n")
         .collect();
+    upload_file(env, &file).await
+}
+
+async fn upload_file(env: &Env, file: &str) -> Answer {
+    env.mock.clear();
     let form = kaeso_codecs::multipart::FormWriter::write(&[
         kaeso_codecs::multipart::FormField::Text("purpose", "batch"),
         kaeso_codecs::multipart::FormField::File(
@@ -611,4 +611,182 @@ async fn a_card_number_written_as_a_json_number_reaches_the_provider_masked() {
     let got = provider_got(&env);
     assert!(got.contains(r#"{\"card\":\"[CARD_1]\"}"#), "{got}");
     assert!(!got.contains("4111111111111111"), "{got}");
+}
+
+#[tokio::test]
+async fn speech_is_charged_for_the_characters_it_sends_after_masking() {
+    let env = env().await;
+    rules(&env, json!({ "detectors": { "email": "mask" } })).await;
+    let speech = ENDPOINTS.iter().find(|e| e.kind == "speech").unwrap();
+    let a = send(&env, speech, &format!("Write to {EMAIL} today")).await;
+    assert!(a.status.is_success(), "{}", a.text());
+    let entry = logged(&env, &a).await;
+    let sent = "Write to [EMAIL_1] today".chars().count() as u64;
+    assert_eq!(
+        (&entry["media"]["unit"], entry["media"]["input"].as_u64()),
+        (&json!("character"), Some(sent)),
+        "{entry}"
+    );
+}
+
+#[tokio::test]
+async fn a_batch_file_names_its_first_blocked_line_across_the_lines_checked_at_once() {
+    let env = env().await;
+    let service = MockGuardrail::start().await;
+    attach(
+        &env,
+        json!({ "name": "Words", "url": service.url("/check") }),
+    )
+    .await;
+    let mut texts = vec!["fine"; 50];
+    texts[33] = "forbidden";
+    texts[37] = "forbidden";
+    let r = upload(&env, &texts).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "Line 34 of the file: The guardrail `Words` blocked this request: Forbidden words are not allowed."
+    );
+    assert_eq!(r.json()["error"]["param"], "file");
+    assert!(env.mock.received().is_empty());
+    assert_eq!(
+        service.seen().len(),
+        48,
+        "the window with line 34 ends the check"
+    );
+    texts[3] = "forbidden";
+    let r = upload(&env, &texts).await;
+    assert!(
+        r.text()
+            .contains("Line 4 of the file: The guardrail `Words` blocked"),
+        "{}",
+        r.text()
+    );
+}
+
+#[tokio::test]
+async fn a_malformed_batch_file_is_refused_before_a_guardrail_is_asked() {
+    let env = env().await;
+    let service = MockGuardrail::start().await;
+    attach(
+        &env,
+        json!({ "name": "Words", "url": service.url("/check") }),
+    )
+    .await;
+    let file = format!(
+        "{}\n\n{}\nnot json\n",
+        line(0, "forbidden"),
+        line(1, "fine")
+    );
+    let r = upload_file(&env, &file).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "Line 4 of the file: it isn't a JSON object."
+    );
+    assert!(service.seen().is_empty());
+    let file = format!("{}\n\n{}\n", line(0, "fine"), line(1, "forbidden"));
+    let r = upload_file(&env, &file).await;
+    assert!(
+        r.text()
+            .contains("Line 3 of the file: The guardrail `Words` blocked"),
+        "the number counts the blank line: {}",
+        r.text()
+    );
+}
+
+#[tokio::test]
+async fn a_refused_batch_file_counts_against_the_request_rates() {
+    let env = env().await;
+    let service = MockGuardrail::start().await;
+    attach(
+        &env,
+        json!({ "name": "Words", "url": service.url("/check") }),
+    )
+    .await;
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project),
+            json!({ "level": "project", "kind": "request_rate", "period": "minute", "amount": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let r = upload(&env, &["forbidden"]).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    let r = upload(&env, &["fine"]).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert_eq!(service.seen().len(), 1, "the guardrail wasn't asked again");
+}
+
+#[tokio::test]
+async fn a_request_without_text_is_not_asked_about() {
+    let env = env().await;
+    let service = MockGuardrail::start().await;
+    attach(
+        &env,
+        json!({ "name": "Words", "url": service.url("/check") }),
+    )
+    .await;
+    let embedding = ENDPOINTS.iter().find(|e| e.kind == "embedding").unwrap();
+    let tokens = Endpoint {
+        body: |_| json!({ "model": "text-embedding-3-small", "input": [[1, 2, 3]] }),
+        ..*embedding
+    };
+    let a = send(&env, &tokens, "").await;
+    assert!(a.status.is_success(), "{}", a.text());
+    assert!(a.header("kaeso-guardrails").is_none());
+    assert!(service.seen().is_empty());
+}
+
+#[tokio::test]
+async fn a_service_test_names_a_format_of_its_endpoint_and_replies_only_for_chat() {
+    let env = env().await;
+    let service = MockGuardrail::start().await;
+    let path = format!("/orgs/{}/guardrails", env.owner.org_id);
+    let r = env
+        .app
+        .post(
+            &path,
+            json!({ "name": "Words", "url": service.url("/check"), "phases": ["request", "reply"] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let id = r.body["guardrail"]["id"].as_str().unwrap().to_owned();
+    let said = json!([{ "role": "user", "content": [{ "type": "text", "text": "Hi" }] }]);
+    for (endpoint, format) in [
+        ("chat", "openai_chat"),
+        ("token_count", "anthropic_messages"),
+        ("embedding", "openai_embeddings"),
+        ("rerank", "cohere_rerank"),
+        ("music", "elevenlabs"),
+    ] {
+        let r = env
+            .app
+            .post(
+                &format!("{path}/{id}/test"),
+                json!({ "endpoint": endpoint, "messages": said }),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{endpoint}: {:?}", r.body);
+        let asked = service.seen().pop().unwrap().body;
+        assert_eq!(
+            (&asked["endpoint"], &asked["format"]),
+            (&json!(endpoint), &json!(format))
+        );
+    }
+    let r = env
+        .app
+        .post(
+            &format!("{path}/{id}/test"),
+            json!({ "phase": "reply", "endpoint": "embedding", "messages": said,
+                "reply": { "role": "assistant", "content": [{ "type": "text", "text": "Hi" }] } }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "endpoint");
 }
