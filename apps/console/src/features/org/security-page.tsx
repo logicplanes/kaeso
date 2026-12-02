@@ -326,9 +326,10 @@ function SsoDialog({
   const stored: Protocol | null = current ? (isSaml(current) ? "saml" : "oidc") : null;
   const [protocol, setProtocol] = useState<Protocol>(stored ?? "oidc");
   const [saml, setSaml] = useState(() => samlDraft(isSaml(current) ? current.saml : null));
-  const oidcStored = stored === "oidc";
-  const [issuer, setIssuer] = useState(oidcStored ? (current?.issuer ?? "") : "");
-  const [clientId, setClientId] = useState(oidcStored ? (current?.client_id ?? "") : "");
+  const oidcCurrent = stored === "oidc" ? current : null;
+  const oidcStored = oidcCurrent !== null;
+  const [issuer, setIssuer] = useState(oidcCurrent?.issuer ?? "");
+  const [clientId, setClientId] = useState(oidcCurrent?.client_id ?? "");
   const [secret, setSecret] = useState("");
   const [domains, setDomains] = useState<string[]>(current?.domains.map((d) => d.domain) ?? []);
   const [role, setRole] = useState(defaultRole ?? INVITE_ONLY);
@@ -390,7 +391,7 @@ function SsoDialog({
       : undefined;
   const clientReason = !clientId.trim()
     ? t("org.sso.enterClientId", "Enter the client id")
-    : !secret && (!current || !oidcStored || current.issuer !== issuer.trim().replace(/\/+$/, "") || current.client_id !== clientId.trim())
+    : !secret && (!oidcCurrent || oidcCurrent.issuer !== issuer.trim().replace(/\/+$/, "") || oidcCurrent.client_id !== clientId.trim())
       ? t("org.sso.enterSecret", "Enter the client secret")
       : undefined;
   const samlStored = stored === "saml";

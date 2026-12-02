@@ -15,7 +15,7 @@ const SOON_DAYS = 30;
 export const protocolName = (protocol: string): string => (protocol === "saml" ? t("org.sso.saml", "SAML 2.0") : t("org.sso.oidc", "OpenID Connect"));
 
 export function fingerprint(sha256: string): string {
-  return (sha256.toUpperCase().match(/../g) ?? []).join(":");
+  return sha256.toUpperCase().replace(/(..)(?=.)/g, "$1:");
 }
 
 type Health = "fine" | "soon" | "expired" | "unknown";

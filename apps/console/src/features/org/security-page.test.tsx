@@ -769,6 +769,18 @@ describe("SAML single sign-on", () => {
     ]);
   });
 
+  it("opens a pasted connection on pasted XML, which may stay empty to keep it", async () => {
+    signedIn();
+    serveSecurity(security({ sso: samlSso({ saml: saml({ metadata_url: null, metadata_read_at: null }) }) }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit single sign-on" });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await within(dialog).findByRole("radio", { name: "Pasted XML" })).toBeChecked();
+    expect(within(dialog).getByRole("textbox", { name: "Metadata XML" })).toHaveValue("");
+    expect(within(dialog).getByRole("button", { name: "Continue" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
   it("says that switching the protocol replaces the connection", async () => {
     signedIn();
     serveSecurity(security({ sso: samlSso() }));
