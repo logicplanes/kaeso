@@ -4,7 +4,8 @@ import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
 test.describe.configure({ mode: "serial" });
 test.use({ reducedMotion: "no-preference" });
 
-// The largest burst of shifts nobody asked for (web.dev's CLS: gaps under 1 s, at most 5 s), per page and width.
+// The largest burst of shifts nobody asked for (web.dev's CLS: gaps under 1 s, at most 5 s), per page and width, and every
+// column header that moved or changed width after it was drawn.
 const MOST = 0.01;
 
 const WIDTHS = {
@@ -30,9 +31,27 @@ const OBSERVE = `(() => {
       });
     }
   }).observe({ type: "layout-shift", buffered: true });
+  // A table's column headers are its sort buttons: each one's left edge and width when it's first drawn, and how far it
+  // moved or changed since. Moving sideways isn't a layout shift, so CLS doesn't see it.
+  const headers = (window.kaesoHeaders = {});
+  const look = () => {
+    for (const h of document.querySelectorAll("[role=columnheader]")) {
+      const r = h.getBoundingClientRect();
+      if (!r.width) continue;
+      const grid = h.closest("[role=grid],[role=table]");
+      const key = ((grid && grid.getAttribute("aria-label")) || "table") + " › " + (h.getAttribute("data-col") || (h.textContent || "").trim());
+      const seen = headers[key];
+      if (!seen) headers[key] = { x: Math.round(r.left), w: Math.round(r.width), moved: 0 };
+      else seen.moved = Math.max(seen.moved, Math.abs(Math.round(r.left) - seen.x), Math.abs(Math.round(r.width) - seen.w));
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
 })()`;
 
 type Shift = { t: number; value: number; sources: string[] };
+// How far a column header may move or change width after it's drawn, in pixels.
+const HEADER_MOST = 2;
 
 function largestBurst(shifts: Shift[]): { value: number; shifts: Shift[] } {
   let best = { value: 0, shifts: [] as Shift[] };
@@ -86,10 +105,16 @@ test.beforeAll(async ({ browser }) => {
     // Each CI part runs on a stack of its own, so this spec brings the provider key, model and requests its pages show.
     const credentials = (await (await page.request.get(`${api}/credentials`)).json()) as { data: { provider: string }[] };
     if (!credentials.data.some((c) => c.provider === "openai"))
-      expect((await page.request.post(`${api}/credentials`, { headers, data: { provider: "openai", name: "Mock", secret: "sk-proj-mock-0000000000000000openai" } })).ok()).toBe(true);
+      expect(
+        (
+          await page.request.post(`${api}/credentials`, { headers, data: { provider: "openai", name: "Mock", secret: "sk-proj-mock-0000000000000000openai" } })
+        ).ok(),
+      ).toBe(true);
     const models = (await (await page.request.get(`${api}/projects/${project}/models`)).json()) as { data: { model_id: string }[] };
     if (!models.data.some((m) => m.model_id === "gpt-5.4-mini"))
-      expect((await page.request.post(`${api}/projects/${project}/models`, { headers, data: { provider: "openai", model_id: "gpt-5.4-mini" } })).ok()).toBe(true);
+      expect((await page.request.post(`${api}/projects/${project}/models`, { headers, data: { provider: "openai", model_id: "gpt-5.4-mini" } })).ok()).toBe(
+        true,
+      );
     const created = await page.request.post(`${api}/projects/${project}/keys`, { headers, data: { name: "layout-shift", access: "inference" } });
     expect(created.ok()).toBe(true);
     const { secret } = (await created.json()) as { secret: string };
@@ -104,6 +129,8 @@ test.beforeAll(async ({ browser }) => {
       "project overview": p,
       analytics: `${p}/analytics`,
       "analytics by model": `${p}/analytics/models`,
+      "analytics breakdown": `${p}/analytics/breakdown`,
+      "organization analytics by project": `/orgs/${org}/analytics/projects`,
       "request logs": `${p}/logs`,
       "API keys": `${p}/keys`,
       models: `${p}/models`,
@@ -141,7 +168,12 @@ async function settled(page: Page, seen: { open: number; last: number }): Promis
     .toBe(true);
 }
 
-async function measure(browser: Browser, width: keyof typeof WIDTHS, path: string, signedIn = true): Promise<{ value: number; shifts: Shift[] }> {
+async function measure(
+  browser: Browser,
+  width: keyof typeof WIDTHS,
+  path: string,
+  signedIn = true,
+): Promise<{ value: number; shifts: Shift[]; headers: string[] }> {
   const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "no-preference" });
   try {
     if (signedIn) await context.addCookies(cookies);
@@ -153,14 +185,17 @@ async function measure(browser: Browser, width: keyof typeof WIDTHS, path: strin
     await settled(page, seen);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     const shifts = (await page.evaluate("window.kaesoShifts")) as Shift[];
-    return largestBurst(shifts);
+    const headers = (await page.evaluate("window.kaesoHeaders")) as Record<string, { moved: number }>;
+    const moved = Object.entries(headers)
+      .filter(([, h]) => h.moved > HEADER_MOST)
+      .map(([name, h]) => `column header ${name} moved ${h.moved}px`);
+    return { ...largestBurst(shifts), headers: moved };
   } finally {
     await context.close();
   }
 }
 
-const report = (burst: { value: number; shifts: Shift[] }) =>
-  burst.shifts.map((s) => `${s.value.toFixed(4)} at ${s.t} ms: ${s.sources.join("; ")}`).join("\n");
+const report = (burst: { value: number; shifts: Shift[] }) => burst.shifts.map((s) => `${s.value.toFixed(4)} at ${s.t} ms: ${s.sources.join("; ")}`).join("\n");
 
 for (const width of ["desktop", "phone"] as const) {
   test(`pages hold still while they load slowly on a ${width}`, async ({ browser }) => {
@@ -171,6 +206,7 @@ for (const width of ["desktop", "phone"] as const) {
     for (const [name, path] of Object.entries(paths)) {
       const burst = await measure(browser, width, path);
       if (burst.value >= MOST) failures.push(`${name}: ${burst.value.toFixed(4)}\n${report(burst)}`);
+      if (burst.headers.length) failures.push(`${name}: ${burst.headers.join("; ")}`);
     }
     expect(failures, failures.join("\n\n")).toEqual([]);
   });

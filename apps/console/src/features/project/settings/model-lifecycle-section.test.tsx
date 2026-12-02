@@ -18,6 +18,18 @@ function setUp({ rights, archived = false }: { rights?: string[]; archived?: boo
 }
 
 describe("model retirement settings", () => {
+  it("is drawn with the rest of the page, its rows already described, so Archive under it doesn't drop", async () => {
+    setUp();
+    const held: ((s: ModelLifecycleSettings) => void)[] = [];
+    on("GET", LIFECYCLE, () => new Promise((r) => held.push(r)));
+    await renderApp(projectPath("settings"));
+    await waitFor(() => expect(requests("GET", LIFECYCLE)).toHaveLength(1));
+    expect(screen.queryByRole("heading", { name: "Archive" })).not.toBeInTheDocument();
+    held.splice(0).forEach((r) => r({ move_on_shutdown: true, serve_replacement: false }));
+    expect(await screen.findByRole("heading", { name: "Archive" })).toBeInTheDocument();
+    expect(screen.getByText("On the shutdown day, aliases move to the replacement.")).toBeInTheDocument();
+  });
+
   it("turn each switch on and off", async () => {
     setUp();
     let current: ModelLifecycleSettings = { move_on_shutdown: false, serve_replacement: false };

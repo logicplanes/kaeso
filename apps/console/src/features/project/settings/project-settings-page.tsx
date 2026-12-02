@@ -17,11 +17,12 @@ import {
   Text,
 } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
+import { awaitingFirst } from "~/api/first-answer";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
-import { projectLogSettingsQuery } from "~/api/queries/project-settings";
+import { modelLifecycleQuery, projectLogSettingsQuery } from "~/api/queries/project-settings";
 import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -42,13 +43,17 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
   const rights = useProjectRights(org, project);
   const requestLogs = useRequestLogs();
   const view = useQuery(projectQuery(org, project));
+  // Model retirement's rows describe their setting only once it's in, so drawn without it the rows grew and pushed Archive
+  // down. The page waits for its first answer; it loads beside the project.
+  const models = rights.has("models.view");
+  const lifecycle = useQuery({ ...modelLifecycleQuery(org, project), enabled: models });
   const p = view.data;
   return (
     <>
       <ProjectHeader org={org} project={project} page={common.settings()} path="settings" />
       <AppFrame.Body padding="page">
         <div className="flex w-full flex-col lg:mx-auto lg:max-w-720">
-          {!p ? (
+          {!p || (models && awaitingFirst(lifecycle)) ? (
             <SettingsLoading rows={4} />
           ) : (
             <>

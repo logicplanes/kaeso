@@ -7,6 +7,22 @@ import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 describe("the instance's agent policy", () => {
+  it("is drawn with the rest of the page, so the sections under it don't drop when the policy arrives", async () => {
+    signedIn({ session: whoAmI({ user: account({ is_instance_admin: true }) }) });
+    on("GET", "instance/system", system());
+    on("GET", "instance/settings", instanceSettings());
+    on("GET", "me/agents/catalogue", agents);
+    const held: ((p: unknown) => void)[] = [];
+    on("GET", "instance/settings/agents", () => new Promise((r) => held.push(r)));
+    await renderApp("/settings/instance/general");
+    await waitFor(() => expect(requests("GET", "instance/settings")).toHaveLength(1));
+    await waitFor(() => expect(requests("GET", "instance/settings/agents")).toHaveLength(1));
+    expect(screen.queryByRole("heading", { name: "Deleting organizations" })).not.toBeInTheDocument();
+    held.splice(0).forEach((r) => r({ allowed: true, max: "configure" }));
+    expect(await screen.findByRole("heading", { name: "Deleting organizations" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Allow agents" })).toBeChecked();
+  });
+
   it("lets an instance admin cap and turn off agents", async () => {
     signedIn({ session: whoAmI({ user: account({ is_instance_admin: true }) }) });
     let current = { allowed: true, max: "configure" };

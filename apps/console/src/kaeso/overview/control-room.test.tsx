@@ -473,6 +473,10 @@ describe("the analytics control room", () => {
     expect(within(cell("Models by requests")).getAllByRole("listitem")).toHaveLength(5);
     await view("Cost and efficiency");
     expect(await screen.findByText("No cost in this period")).toBeInTheDocument();
+    // With no cost to split, the cell keeps the room of the bar and its five entries, and the note's line, empty.
+    const split = cell("Cost by model");
+    expect((split.querySelector(".invisible[aria-hidden] ul") as HTMLElement).style.gridTemplateRows).toBe("repeat(3, var(--spacing-28))");
+    expect(split.querySelector("p[aria-hidden]")?.textContent).toBe("\u00a0");
     await view("Reliability");
     await waitFor(() => expect(cell("Slowest hours, 95th percentile")).toHaveTextContent("Nothing in this period"));
   });
