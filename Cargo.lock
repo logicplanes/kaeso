@@ -2980,6 +2980,7 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "uuid",
+ "x509-cert",
  "xml-sec",
 ]
 
@@ -3021,12 +3022,14 @@ dependencies = [
  "bytes",
  "chrono",
  "clickhouse",
+ "flate2",
  "futures",
  "kaeso-codecs",
  "kaeso-kpp",
  "kaeso-store",
  "openidconnect",
  "p256 0.14.0",
+ "rcgen",
  "rsa 0.9.10",
  "secrecy",
  "serde",

@@ -36,6 +36,7 @@ pub mod portal_grants;
 pub mod projects;
 pub mod response_cache;
 pub mod roles;
+pub mod saml;
 pub mod scim;
 pub mod service_accounts;
 pub mod sessions;

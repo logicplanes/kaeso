@@ -18,6 +18,7 @@ pub enum TokenKind {
     ProviderOAuth,
     ProviderDevice,
     McpOAuth,
+    SamlRequest,
 }
 
 impl TokenKind {
@@ -34,6 +35,7 @@ impl TokenKind {
             TokenKind::ProviderOAuth => "provider_oauth",
             TokenKind::ProviderDevice => "provider_device",
             TokenKind::McpOAuth => "mcp_oauth",
+            TokenKind::SamlRequest => "saml_request",
         }
     }
 }

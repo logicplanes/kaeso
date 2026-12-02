@@ -134,6 +134,7 @@ mod robots;
 mod roles;
 mod route_access;
 mod route_rights;
+mod saml;
 mod scim;
 mod setup_email;
 mod shared_links;

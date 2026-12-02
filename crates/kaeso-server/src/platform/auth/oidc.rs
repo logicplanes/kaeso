@@ -29,6 +29,8 @@ const CLOCK_SKEW: Duration = Duration::minutes(1);
 const LINKED_PAGE: &str = "settings/account/security";
 const BINDING_COOKIE: &str = "__Host-kaeso_oidc";
 const DEV_BINDING_COOKIE: &str = "kaeso_oidc";
+const SAML_BINDING_COOKIE: &str = "__Host-kaeso_saml";
+const DEV_SAML_BINDING_COOKIE: &str = "kaeso_saml";
 
 const FRAGMENT: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
     .remove(b'-')
@@ -64,27 +66,32 @@ pub struct StartResponse {
     pub authorization_url: String,
 }
 
-fn binding_cookie_name(state: &AppState) -> &'static str {
-    if state.config.is_local_development() {
-        DEV_BINDING_COOKIE
-    } else {
-        BINDING_COOKIE
+fn binding_cookie_name(state: &AppState, kind: TokenKind) -> &'static str {
+    match (kind, state.config.is_local_development()) {
+        (TokenKind::SamlRequest, true) => DEV_SAML_BINDING_COOKIE,
+        (TokenKind::SamlRequest, false) => SAML_BINDING_COOKIE,
+        (_, true) => DEV_BINDING_COOKIE,
+        (_, false) => BINDING_COOKIE,
     }
 }
 
-fn binding_cookie(
+// A SAML answer is a POST from the identity provider's site, which carries no `SameSite=Lax`
+// cookie, so that flow's cookie is `SameSite=None`, which browsers take only with `Secure`; they
+// accept `Secure` from http://localhost too.
+pub(super) fn binding_cookie(
     state: &AppState,
+    kind: TokenKind,
     value: &str,
     max_age: i64,
 ) -> Result<HeaderValue, axum::http::header::InvalidHeaderValue> {
-    let secure = if state.config.is_local_development() {
-        ""
-    } else {
-        "; Secure"
+    let attributes = match (kind, state.config.is_local_development()) {
+        (TokenKind::SamlRequest, _) => "; Secure; SameSite=None",
+        (_, true) => "; SameSite=Lax",
+        (_, false) => "; Secure; SameSite=Lax",
     };
     HeaderValue::from_str(&format!(
-        "{}={value}; HttpOnly{secure}; SameSite=Lax; Path=/; Max-Age={max_age}",
-        binding_cookie_name(state)
+        "{}={value}; HttpOnly{attributes}; Path=/; Max-Age={max_age}",
+        binding_cookie_name(state, kind)
     ))
 }
 
@@ -152,15 +159,15 @@ fn no_sso() -> ApiError {
     ApiError::NotFound(NO_SSO.into())
 }
 
-struct Begun {
-    authorization_url: String,
-    cookie: HeaderValue,
+pub(super) struct Begun {
+    pub(super) authorization_url: String,
+    pub(super) cookie: HeaderValue,
 }
 
 #[derive(Default)]
-struct Back {
-    next: Option<String>,
-    to_page: bool,
+pub(super) struct Back {
+    pub(super) next: Option<String>,
+    pub(super) to_page: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -214,12 +221,15 @@ async fn begin(
     next: Option<String>,
 ) -> ApiResult<Begun> {
     let connection = oidc::get(&state.pg, org.uuid()).await?.ok_or_else(no_sso)?;
-    let provider = provider(state, org, &connection).await?;
     let (link, confirm) = match purpose {
         Purpose::SignIn => (None, None),
         Purpose::Link(user) => (Some(user), None),
         Purpose::Confirm { user, session } => (None, Some((user, session))),
     };
+    if connection.protocol == oidc::SAML {
+        return super::saml::begin(state, ctx, org, link, confirm, next).await;
+    }
+    let provider = provider(state, org, &connection).await?;
     let scopes = kaeso_store::pg::sso_groups::settings(&state.pg, org.uuid())
         .await?
         .map(|s| s.scopes)
@@ -247,8 +257,13 @@ async fn begin(
         },
     )
     .await?;
-    let cookie = binding_cookie(state, &binding, FLOW_LIFETIME.whole_seconds())
-        .map_err(ApiError::internal)?;
+    let cookie = binding_cookie(
+        state,
+        TokenKind::OidcState,
+        &binding,
+        FLOW_LIFETIME.whole_seconds(),
+    )
+    .map_err(ApiError::internal)?;
     Ok(Begun {
         authorization_url: started.url,
         cookie,
@@ -347,7 +362,7 @@ pub struct Callback {
     pub error_description: Option<String>,
 }
 
-fn redirect(location: &str) -> Response {
+pub(super) fn redirect(location: &str) -> Response {
     let mut response = StatusCode::SEE_OTHER.into_response();
     let headers = response.headers_mut();
     if let Ok(v) = HeaderValue::from_str(location) {
@@ -392,19 +407,24 @@ fn sign_in_location(state: &AppState, next: Option<&str>) -> String {
     format!("{}sign-in{query}", state.config.public_url)
 }
 
-fn refused(state: &AppState, e: &ApiError, back: &Back) -> Response {
-    metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "oidc", "reason" => e.kind())
+pub(super) fn refused(state: &AppState, kind: TokenKind, e: &ApiError, back: &Back) -> Response {
+    let method = if kind == TokenKind::SamlRequest {
+        oidc::SAML
+    } else {
+        oidc::OIDC
+    };
+    metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => method, "reason" => e.kind())
         .increment(1);
     tracing::info!(error = %e, "SSO sign-in failed");
     let mut response = redirect(&failed_location(state, failure_code(e), back));
-    if let Ok(v) = binding_cookie(state, "", 0) {
+    if let Ok(v) = binding_cookie(state, kind, "", 0) {
         response.headers_mut().append(header::SET_COOKIE, v);
     }
     response
 }
 
-fn binding_from(state: &AppState, headers: &HeaderMap) -> Option<String> {
-    let wanted = binding_cookie_name(state);
+fn binding_from(state: &AppState, kind: TokenKind, headers: &HeaderMap) -> Option<String> {
+    let wanted = binding_cookie_name(state, kind);
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -443,7 +463,7 @@ pub async fn callback(
         Ok(Query(cb)) => answer(&state, &ctx, &headers, cb).await,
         Err(e) => (Back::default(), Err(e)),
     };
-    outcome.unwrap_or_else(|e| refused(&state, &e, &back))
+    outcome.unwrap_or_else(|e| refused(&state, TokenKind::OidcState, &e, &back))
 }
 
 async fn answer(
@@ -453,7 +473,7 @@ async fn answer(
     cb: Callback,
 ) -> (Back, ApiResult<Response>) {
     let flow = match cb.state.as_deref() {
-        Some(flow_state) => take_flow(state, ctx, headers, flow_state).await,
+        Some(flow_state) => take_flow(state, ctx, TokenKind::OidcState, headers, flow_state).await,
         None => Err(incomplete()),
     };
     if let Some(error) = cb.error {
@@ -479,7 +499,7 @@ async fn answer(
     (flow.back, outcome)
 }
 
-fn incomplete() -> ApiError {
+pub(super) fn incomplete() -> ApiError {
     ApiError::Authentication(INCOMPLETE.into())
 }
 
@@ -487,38 +507,57 @@ fn no_access() -> ApiError {
     ApiError::PermissionDenied(NO_ACCESS.into())
 }
 
-struct Flow {
-    org: OrgId,
+pub(super) struct Flow {
+    pub(super) kind: TokenKind,
+    pub(super) org: OrgId,
     nonce: String,
     verifier: String,
-    link_user: Option<UserId>,
-    confirm: Option<(UserId, SessionId)>,
-    back: Back,
+    pub(super) request_id: Option<String>,
+    pub(super) link_user: Option<UserId>,
+    pub(super) confirm: Option<(UserId, SessionId)>,
+    pub(super) back: Back,
 }
 
-fn expired() -> ApiError {
+impl Flow {
+    /// An answer nobody asked for, which only a SAML connection that allows it takes.
+    pub(super) fn unsolicited(org: OrgId) -> Flow {
+        Flow {
+            kind: TokenKind::SamlRequest,
+            org,
+            nonce: String::new(),
+            verifier: String::new(),
+            request_id: None,
+            link_user: None,
+            confirm: None,
+            back: Back::default(),
+        }
+    }
+}
+
+pub(super) fn expired() -> ApiError {
     ApiError::Authentication(EXPIRED.into())
 }
 
-async fn take_flow(
+pub(super) async fn take_flow(
     state: &AppState,
     ctx: &Ctx,
+    kind: TokenKind,
     headers: &HeaderMap,
     flow_state: &str,
 ) -> ApiResult<Flow> {
     let state_hash = secret::hash(flow_state);
-    let binding = binding_from(state, headers).ok_or_else(expired)?;
+    let binding = binding_from(state, kind, headers).ok_or_else(expired)?;
     let bound = |data: &serde_json::Value| {
         data.get("binding").and_then(|v| v.as_str())
             == Some(crate::cache::hex(&secret::hash(&binding)).as_str())
     };
-    let pending = tokens::peek(&state.pg, TokenKind::OidcState, &state_hash, ctx.now)
+    let pending = tokens::peek(&state.pg, kind, &state_hash, ctx.now)
         .await?
         .ok_or_else(expired)?;
     if !bound(&pending.data) {
         return Err(expired());
     }
-    let flow = tokens::consume(&state.pg, TokenKind::OidcState, &state_hash, ctx.now)
+    let flow = tokens::consume(&state.pg, kind, &state_hash, ctx.now)
         .await?
         .filter(|f| bound(&f.data))
         .ok_or_else(expired)?;
@@ -526,8 +565,11 @@ async fn take_flow(
     let org: OrgId = field("org_id")
         .and_then(|o| o.parse().ok())
         .ok_or_else(expired)?;
-    let (Some(nonce), Some(verifier)) = (field("nonce"), field("pkce_verifier")) else {
-        return Err(expired());
+    let request_id = field("request_id");
+    let (nonce, verifier) = match (kind, field("nonce"), field("pkce_verifier")) {
+        (TokenKind::SamlRequest, _, _) if request_id.is_some() => (String::new(), String::new()),
+        (TokenKind::OidcState, Some(nonce), Some(verifier)) => (nonce, verifier),
+        _ => return Err(expired()),
     };
     let link_user = match field("link_user") {
         Some(u) => Some(u.parse::<UserId>().map_err(|_| expired())?),
@@ -541,9 +583,11 @@ async fn take_flow(
         _ => None,
     };
     Ok(Flow {
+        kind,
         org,
         nonce,
         verifier,
+        request_id,
         link_user,
         confirm,
         back: Back {
@@ -596,7 +640,11 @@ async fn still_connected(
     connection: &oidc::Connection,
 ) -> ApiResult<()> {
     match oidc::lock_pointer(&mut *tx, connection.org_id).await? {
-        Some(now) if now.issuer == connection.issuer && now.client_id == connection.client_id => {
+        Some(now)
+            if now.protocol == connection.protocol
+                && now.issuer == connection.issuer
+                && now.client_id == connection.client_id =>
+        {
             Ok(())
         }
         _ => Err(expired()),
@@ -607,6 +655,7 @@ async fn complete(state: &AppState, ctx: &Ctx, flow: &Flow, code: &str) -> ApiRe
     let org = flow.org;
     let connection = oidc::get(&state.pg, org.uuid())
         .await?
+        .filter(|c| c.protocol == oidc::OIDC)
         .ok_or_else(expired)?;
     let identity = provider(state, org, &connection)
         .await?
@@ -621,6 +670,18 @@ async fn complete(state: &AppState, ctx: &Ctx, flow: &Flow, code: &str) -> ApiRe
             tracing::info!(error = %e, "SSO answer refused");
             ApiError::Authentication(e.message().to_owned())
         })?;
+    finish(state, ctx, flow, connection, identity).await
+}
+
+// Everything after the identity is known, the same for an OpenID Connect and a SAML answer.
+pub(super) async fn finish(
+    state: &AppState,
+    ctx: &Ctx,
+    flow: &Flow,
+    connection: oidc::Connection,
+    identity: crate::auth::oidc::Identity,
+) -> ApiResult<Response> {
+    let org = flow.org;
     let email = kaeso_core::email::normalize(&identity.email)
         .map_err(|_| ApiError::Authentication(INVALID_EMAIL.into()))?;
     check_domain(&connection, &email)?;
@@ -789,7 +850,7 @@ async fn complete(state: &AppState, ctx: &Ctx, flow: &Flow, code: &str) -> ApiRe
     regrouped.forget(state).await;
     super::end_previous(state, ctx, user_id).await?;
     let mut response = redirect(&signed_in_location(state, flow.back.next.as_deref()));
-    if let Ok(v) = binding_cookie(state, "", 0) {
+    if let Ok(v) = binding_cookie(state, flow.kind, "", 0) {
         response.headers_mut().append(header::SET_COOKIE, v);
     }
     let cookie =
@@ -950,13 +1011,13 @@ async fn confirm(
     ctx.audit(Some(org), Action::UserSignInConfirm)
         .by(user)
         .target("user", user)
-        .after(serde_json::json!({ "method": "oidc", "issuer": connection.issuer }))
+        .after(serde_json::json!({ "method": connection.protocol, "issuer": connection.issuer }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
     sessions::replace(state, user, session).await?;
     let mut response = redirect(&signed_in_location(state, flow.back.next.as_deref()));
-    if let Ok(v) = binding_cookie(state, "", 0) {
+    if let Ok(v) = binding_cookie(state, flow.kind, "", 0) {
         response.headers_mut().append(header::SET_COOKIE, v);
     }
     let cookie =
@@ -1055,7 +1116,7 @@ async fn link(
         .or_else(|| state.config.public_url.join(LINKED_PAGE).ok())
         .map_or_else(|| state.config.public_url.to_string(), |u| u.to_string());
     let mut response = redirect(&to);
-    if let Ok(v) = binding_cookie(state, "", 0) {
+    if let Ok(v) = binding_cookie(state, flow.kind, "", 0) {
         response.headers_mut().append(header::SET_COOKIE, v);
     }
     Ok(response)

@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT issuer, client_id FROM org_oidc WHERE org_id = $1 FOR SHARE",
+  "query": "SELECT protocol, issuer, client_id FROM org_oidc WHERE org_id = $1 FOR SHARE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "protocol",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_oidc",
+            "name": "protocol"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "issuer",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "client_id",
         "type_info": "Text",
         "origin": {
@@ -33,8 +44,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "b2564d84fae750cca59164a167fcd544982e0c0eae1f76cc14c65c0c297762b6"
+  "hash": "b77c25572feb4e7b4f9c9a4cd33a36d8e2b29aacd1617451d84ec4b4ad311324"
 }

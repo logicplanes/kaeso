@@ -58,6 +58,7 @@ async fn connect(app: &App, org: &str, idp: &MockIdp) {
         &mut conn,
         &kaeso_store::pg::oidc::Connection {
             org_id: org.uuid(),
+            protocol: kaeso_store::pg::oidc::OIDC.to_owned(),
             issuer: idp.issuer().to_owned(),
             client_id: "kaeso".into(),
             secret_ciphertext: sealed.ciphertext,
