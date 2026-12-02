@@ -854,35 +854,38 @@ fn asks_for_one_hour_cache(request: &kaeso_kpp::Request) -> bool {
 // The context window Anthropic's `context-1m-…` beta names, whatever the catalogue lists.
 const LONG_CONTEXT_TOKENS: u64 = 1_000_000;
 
-// Every input token at the dearest input, cache and long-context price, and every output token
-// at the dearest output and reasoning price.
+// Every input token at the dearest input and cache price and every output token at the dearest
+// output and reasoning price, of the model's own prices and of each long-context tier's.
 fn dearest(request: &kaeso_kpp::Request, prices: &Fields) -> Fields {
-    let tiers = || prices.price_tiers.iter().flatten();
-    let one_hour = asks_for_one_hour_cache(request)
-        .then(|| crate::cost::one_hour_cache_write_price(prices))
-        .flatten();
-    let input = [
-        prices.input_price,
-        prices.cache_read_price,
-        prices.cache_write_price,
-        one_hour,
-    ]
-    .into_iter()
-    .chain(tiers().flat_map(|t| {
-        [
-            t.input_price,
-            t.cache_read_price,
-            t.cache_write_price,
-            t.cache_write_1h_price,
+    let one_hour = asks_for_one_hour_cache(request);
+    let lengths = std::iter::once(0).chain(
+        prices
+            .price_tiers
+            .iter()
+            .flatten()
+            .map(|t| t.context_above.saturating_add(1)),
+    );
+    let (mut input, mut output) = (None, None);
+    for length in lengths {
+        let at = crate::cost::prices_for_prompt(prices, length);
+        let written = one_hour
+            .then(|| crate::cost::one_hour_cache_write_price(&at))
+            .flatten();
+        input = [
+            input,
+            at.input_price,
+            at.cache_read_price,
+            at.cache_write_price,
+            written,
         ]
-    }))
-    .flatten()
-    .max();
-    let output = [prices.output_price, prices.reasoning_price]
         .into_iter()
-        .chain(tiers().map(|t| t.output_price))
         .flatten()
         .max();
+        output = [output, at.output_price, at.reasoning_price]
+            .into_iter()
+            .flatten()
+            .max();
+    }
     Fields {
         input_price: input,
         output_price: output,
@@ -919,8 +922,24 @@ impl WorstCase {
             prices.context_limit = prices.context_limit.map(|c| c.max(LONG_CONTEXT_TOKENS));
         }
         let worst = WorstCase::continuing(request, body_bytes, earlier, &prices, provider);
+        let priced = |input: u64| {
+            let output = u64::try_from(worst.output).unwrap_or(0);
+            crate::cost::cost(
+                &kaeso_kpp::Usage::new(input, output),
+                &dearest(request, &prices),
+            )
+        };
         if run.searches == 0 {
-            return worst;
+            if !run.long_context {
+                return worst;
+            }
+            // The size estimate may fall short of the tokens the provider counts, and the
+            // beta's prompts cross the long-context threshold by then.
+            let input = u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0);
+            return WorstCase {
+                nano_usd: crate::cost::nano_usd(priced(input)).max(worst.nano_usd),
+                ..worst
+            };
         }
         let Some(window) = prices.context_limit else {
             return WorstCase {
@@ -929,10 +948,7 @@ impl WorstCase {
             };
         };
         let calls = run.searches.saturating_add(1);
-        let input = window.saturating_mul(calls);
-        let output = u64::try_from(worst.output).unwrap_or(0);
-        let usage = kaeso_kpp::Usage::new(input, output);
-        let cost = crate::cost::cost(&usage, &dearest(request, &prices))
+        let cost = priced(window.saturating_mul(calls))
             .checked_add(crate::cost::searches_cost(run.searches, &prices))
             .unwrap_or(rust_decimal::Decimal::MAX);
         WorstCase {
@@ -1926,6 +1942,34 @@ mod tests {
             crate::cost::nano_usd(dec!(2.4) + dec!(0.01) + dec!(0.05)),
             "a window is longer than the tier's threshold, so it pays the tier"
         );
+        let asks = {
+            let mut g = kaeso_kpp::GenerateRequest::new("m");
+            g.sampling.max_output_tokens = Some(1000);
+            g.extras = kaeso_kpp::Extras::new(kaeso_kpp::DialectId::AnthropicMessages).with_field(
+                "cache_control",
+                kaeso_kpp::RawJson::from_serialize(
+                    &serde_json::json!({ "type": "ephemeral", "ttl": "1h" }),
+                )
+                .unwrap(),
+            );
+            kaeso_kpp::Request::Generate(g)
+        };
+        let one_hour = WorstCase::running(
+            &asks,
+            4000,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 5,
+                long_context: false,
+            },
+        );
+        assert_eq!(
+            one_hour.nano_usd,
+            crate::cost::nano_usd(dec!(4.8) + dec!(0.01) + dec!(0.05)),
+            "a one-hour cache write costs twice the tier's input price"
+        );
         prices.context_limit = None;
         assert!(!run(5, &prices).bounded);
         let unlimited = WorstCase::running(
@@ -1975,6 +2019,22 @@ mod tests {
         assert_eq!(
             long.nano_usd,
             crate::cost::nano_usd(dec!(3) + dec!(1000) * dec!(22.5) / dec!(1000000))
+        );
+        let short = WorstCase::running(
+            &request,
+            4000,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 0,
+                long_context: true,
+            },
+        );
+        assert_eq!(
+            short.nano_usd,
+            crate::cost::nano_usd(dec!(1000) * dec!(6) / dec!(1000000) + dec!(0.0225)),
+            "a prompt estimated below the threshold holds the tier's prices all the same"
         );
         let listed = WorstCase::of(&request, bytes, &prices, openai());
         assert!(
