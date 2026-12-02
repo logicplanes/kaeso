@@ -319,5 +319,15 @@
   "format.audit.action.projectAllowedNetworks": "Erlaubte Netzwerke des Projekts geändert",
   "format.audit.action.securityAllowedNetworks": "Erlaubte Netzwerke geändert",
   "format.audit.action.keyAllowedNetworks": "Erlaubte Netzwerke des Schlüssels geändert",
-  "format.audit.action.platformKeyAllowedNetworks": "Erlaubte Netzwerke des Plattform-Schlüssels geändert"
+  "format.audit.action.platformKeyAllowedNetworks": "Erlaubte Netzwerke des Plattform-Schlüssels geändert",
+  "format.guardrail.endpoint.chat": "Chat",
+  "format.guardrail.endpoint.tokenCount": "Token-Zählung",
+  "format.guardrail.endpoint.embedding": "Embedding",
+  "format.guardrail.endpoint.rerank": "Reranking",
+  "format.guardrail.endpoint.decision": "Entscheidung",
+  "format.guardrail.endpoint.image": "Bild-Prompt",
+  "format.guardrail.endpoint.video": "Video-Prompt",
+  "format.guardrail.endpoint.speech": "Sprache",
+  "format.guardrail.endpoint.soundEffect": "Soundeffekt",
+  "format.guardrail.endpoint.music": "Musik"
 }

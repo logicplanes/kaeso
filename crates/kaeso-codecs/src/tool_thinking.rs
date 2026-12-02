@@ -222,6 +222,33 @@ mod tests {
     }
 
     #[test]
+    fn a_forced_freeform_tool_goes_with_thinking_off() {
+        let tools = json!([
+            {"type": "function", "name": "f", "parameters": {"type": "object"}},
+            {"type": "custom", "name": "apply_patch", "description": "Edit files."}
+        ]);
+        for choice in [
+            json!({"type": "custom", "name": "apply_patch"}),
+            json!("required"),
+        ] {
+            let req = decoded(
+                R,
+                &json!({"model": "deepseek-flash", "input": "hello", "tool_choice": choice,
+                    "max_output_tokens": 100, "tools": tools}),
+            );
+            let (body, adapted) = to_chat(&req, DEEPSEEK_CHAT);
+            assert_eq!(body["reasoning_effort"], "none", "{choice}: {body}");
+            assert_eq!(adapted, ["tools[1]", "reasoning"], "{choice}");
+            let (body, _) = to_messages(&req, DEEPSEEK_MESSAGES);
+            assert_eq!(
+                body["thinking"],
+                json!({"type": "disabled"}),
+                "{choice}: {body}"
+            );
+        }
+    }
+
+    #[test]
     fn reasoning_settings_the_target_refuses_are_still_refused_with_a_forced_tool() {
         let req = decoded(
             R,

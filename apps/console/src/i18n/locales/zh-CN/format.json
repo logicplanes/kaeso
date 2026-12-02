@@ -319,5 +319,15 @@
   "format.audit.action.projectAllowedNetworks": "已更改项目允许的网络",
   "format.audit.action.securityAllowedNetworks": "已更改允许的网络",
   "format.audit.action.keyAllowedNetworks": "已更改密钥允许的网络",
-  "format.audit.action.platformKeyAllowedNetworks": "已更改平台密钥允许的网络"
+  "format.audit.action.platformKeyAllowedNetworks": "已更改平台密钥允许的网络",
+  "format.guardrail.endpoint.chat": "对话",
+  "format.guardrail.endpoint.tokenCount": "Token 计数",
+  "format.guardrail.endpoint.embedding": "嵌入",
+  "format.guardrail.endpoint.rerank": "重排序",
+  "format.guardrail.endpoint.decision": "决策",
+  "format.guardrail.endpoint.image": "图像提示词",
+  "format.guardrail.endpoint.video": "视频提示词",
+  "format.guardrail.endpoint.speech": "语音",
+  "format.guardrail.endpoint.soundEffect": "音效",
+  "format.guardrail.endpoint.music": "音乐"
 }

@@ -1,5 +1,6 @@
 pub(crate) mod assembly;
 pub(crate) mod error;
+pub(crate) mod freeform;
 pub(crate) mod history;
 mod input;
 pub(crate) mod namespaces;

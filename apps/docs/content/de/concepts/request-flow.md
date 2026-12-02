@@ -74,7 +74,7 @@ Eine Anfrage in einem OpenAI-Format für ein Claude-Modell braucht kein Ausgabel
 
 ## Guardrails
 
-Nutzt das Projekt [Guardrails](../console/guardrails.md), fragt Kaeso sie zu einer Chat-Anfrage einmal, in ihrer Reihenfolge, vor dem Antwort-Cache und dem ersten Schritt einer Alias-Route. Ein Aufrufer, der bereits über einer seiner Anfrageraten liegt, erhält zuerst 429, ohne dass die Guardrails gefragt werden. Blockiert eine Guardrail, erhält die App 400; scheitert eine, die bei Fehlern ablehnt, erhält sie 503. Keine der beiden Anfragen erreicht einen Anbieter, fällt auf einen anderen Schritt zurück oder kostet etwas. Eine Ersetzung geht an die nächste Guardrail und dann an den Anbieter. Guardrails, die Antworten prüfen, sehen die Antwort, bevor Kaeso sie für die App schreibt, und eine gestreamte nur, wenn sie Streams zurückhalten.
+Nutzt das Projekt [Guardrails](../console/guardrails.md), fragt Kaeso sie zu einer Anfrage mit Text einmal, in ihrer Reihenfolge, vor dem Antwort-Cache und dem ersten Schritt einer Alias-Route. Ein Aufrufer, der bereits über einer seiner Anfrageraten liegt, erhält zuerst 429, ohne dass die Guardrails gefragt werden. Blockiert eine Guardrail, erhält die App 400; scheitert eine, die bei Fehlern ablehnt, erhält sie 503. Keine der beiden Anfragen erreicht einen Anbieter, fällt auf einen anderen Schritt zurück oder kostet etwas. Eine Ersetzung geht an die nächste Guardrail und dann an den Anbieter. Guardrails, die Antworten prüfen, sehen die Antwort, bevor Kaeso sie für die App schreibt, und eine gestreamte nur, wenn sie Streams zurückhalten.
 
 ## Limits
 

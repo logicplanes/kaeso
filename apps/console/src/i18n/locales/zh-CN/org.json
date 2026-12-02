@@ -573,7 +573,7 @@
   "org.guardrails.failure": "失败",
   "org.guardrails.hidden": "您无法在此查看防护规则",
   "org.guardrails.how": "它检查什么？",
-  "org.guardrails.howHint": "仅检查聊天请求；嵌入、媒体和 token 计数不经检查直接通过。",
+  "org.guardrails.howHint": "检查每个带有文本的请求；实时会话、转录和请求中的媒体不经检查直接通过。",
   "org.guardrails.loadFailed": "防护规则无法加载",
   "org.guardrails.ms": "{count} 毫秒",
   "org.guardrails.nameAndUrl": "请输入名称和地址",
@@ -654,7 +654,7 @@
   "org.guardrails.rule.flag": "仅计数",
   "org.guardrails.rule.mask": "遮盖",
   "org.guardrails.rule.off": "关闭",
-  "org.guardrails.rulesHint": "它们读取聊天请求、工具调用和工具结果中的文本。",
+  "org.guardrails.rulesHint": "它们读取请求、工具调用和工具结果中的文本。",
   "org.guardrails.rulesTitle": "规则查找什么？",
   "org.guardrails.sample": "示例文本",
   "org.guardrails.samplePlaceholder": "粘贴一段提示词，查看规则能找到什么",
@@ -781,5 +781,6 @@
   "org.networks.empty": "API 密钥可以从任何地址使用。",
   "org.platformKeys.networksEmpty": "没有自己的列表；适用组织的网络。",
   "org.networks.hint": "每行一个 IPv4 或 IPv6 网络，例如 203.0.113.0/24；留空则允许所有地址。",
-  "org.platformKeys.networksHint": "每行一个网络，须在组织的列表之内；留空则只适用该列表。"
+  "org.platformKeys.networksHint": "每行一个网络，须在组织的列表之内；留空则只适用该列表。",
+  "org.guardrails.endpoint": "端点"
 }
