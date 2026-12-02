@@ -257,7 +257,9 @@ e2e/.venv/bin/pytest -q e2e/mcp
 e2e/.venv/bin/pytest -q e2e/install
 ```
 
-该套件构建网关、模拟服务商、控制台和更新器的镜像，并以 `e2e/install` 中的覆盖配置从干净状态运行 `deploy/compose.yaml`。它完成首次启动设置，并用两个 SDK 调用该实例。它还检查 PostgreSQL 和 ClickHouse 没有授予网关不需要的权限，以及 Valkey 会拒绝不带密码的连接。它还用上一个版本发布的 `compose.yaml` 启动该版本，再用当前构建替换它，一次手动进行，一次通过更新器的运行器进行。期间任何服务都不得变为不健康，之前的会话、密钥和请求日志必须仍然可用。
+该套件构建网关、模拟服务商、控制台和更新器的镜像，并以 `e2e/install` 中的覆盖配置从干净状态运行 `deploy/compose.yaml`。它完成首次启动设置，并用两个 SDK 调用该实例。它还检查 PostgreSQL 和 ClickHouse 没有授予网关不需要的权限，以及 Valkey 会拒绝不带密码的连接。
+
+它还用上一个版本发布的 `compose.yaml` 启动该版本，再用当前构建替换它，一次手动进行，一次通过更新器的运行器进行。第三次运行会为切换停止该版本，再回退到它，就像更新器在切换失败时所做的那样。期间任何服务都不得变为不健康，之前的会话、密钥和请求日志必须仍然可用。
 
 和真实实例一样，控制台镜像同时运行 Caddy。`KAESO_TEST_GATEWAY_IMAGE`、`KAESO_TEST_MOCK_IMAGE`、`KAESO_TEST_CONSOLE_IMAGE` 和 `KAESO_TEST_UPDATER_IMAGE` 使用已经构建好的镜像。
 

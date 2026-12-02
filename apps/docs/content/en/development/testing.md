@@ -257,7 +257,9 @@ This suite runs the official MCP Python SDK against a project's [MCP portal](../
 e2e/.venv/bin/pytest -q e2e/install
 ```
 
-This suite builds the gateway, mock provider, console and updater images and runs `deploy/compose.yaml` from a clean state, with the overrides in `e2e/install`. It completes the first-start setup and calls the install with both SDKs. It also checks that PostgreSQL and ClickHouse give the gateway no rights it doesn't need, and that Valkey refuses connections without its password. It also starts the last release from its published `compose.yaml` and replaces it with this build, once by hand and once through the updater's runner. No service may turn unhealthy, and the session, the key and the request log from before must still work.
+This suite builds the gateway, mock provider, console and updater images and runs `deploy/compose.yaml` from a clean state, with the overrides in `e2e/install`. It completes the first-start setup and calls the install with both SDKs. It also checks that PostgreSQL and ClickHouse give the gateway no rights it doesn't need, and that Valkey refuses connections without its password.
+
+It also starts the last release from its published `compose.yaml` and replaces it with this build, once by hand and once through the updater's runner. A third run stops the release for the switch and goes back to it, as the updater does when a switch fails. No service may turn unhealthy, and the session, the key and the request log from before must still work.
 
 The console image also runs Caddy, as in a real install. `KAESO_TEST_GATEWAY_IMAGE`, `KAESO_TEST_MOCK_IMAGE`, `KAESO_TEST_CONSOLE_IMAGE` and `KAESO_TEST_UPDATER_IMAGE` use images that are already built.
 
