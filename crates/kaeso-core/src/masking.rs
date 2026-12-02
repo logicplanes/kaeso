@@ -783,17 +783,42 @@ impl Restorer {
         }
     }
 
-    /// Restores a JSON text, such as a tool call's arguments: a string that is exactly what a
-    /// number or literal of the request became, such as `"[PRICE_1].50"`, goes back as that
-    /// number or literal.
+    /// Restores a JSON text, such as a tool call's arguments: a string value that is exactly
+    /// what a number or literal of the request became, such as `"[PRICE_1].50"`, goes back as
+    /// that number or literal. Object keys stay strings.
     pub fn restore_json(&self, text: &str) -> String {
-        let mut out = text.to_owned();
+        let mut spots: Vec<(usize, usize, &str)> = Vec::new();
         for (masked, original) in &self.tokens {
             let quoted = format!("\"{masked}\"");
-            if out.contains(quoted.as_str()) {
-                out = out.replace(quoted.as_str(), original);
-            }
+            spots.extend(
+                text.match_indices(quoted.as_str())
+                    .map(|(i, _)| (i, i + quoted.len(), original.as_str())),
+            );
         }
+        if spots.is_empty() {
+            return self.restore(text);
+        }
+        spots.sort_unstable();
+        let bytes = text.as_bytes();
+        let mut quoted = Quoted::new(text);
+        let mut out = String::with_capacity(text.len());
+        let mut at = 0;
+        for (start, end, original) in spots {
+            if start < at || quoted.inside(start) {
+                continue;
+            }
+            let key = bytes
+                .get(end..)
+                .and_then(|rest| rest.iter().find(|b| !b.is_ascii_whitespace()))
+                == Some(&b':');
+            if key {
+                continue;
+            }
+            out.push_str(text.get(at..start).unwrap_or_default());
+            out.push_str(original);
+            at = end;
+        }
+        out.push_str(text.get(at..).unwrap_or_default());
         self.restore(&out)
     }
 

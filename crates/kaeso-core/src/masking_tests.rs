@@ -521,4 +521,11 @@ fn whole_and_partial_numbers_go_back_as_the_numbers_they_were() {
         restorer.restore_json(r#"{"note":"[PRICE_1] items at [PRICE_1].50"}"#),
         r#"{"note":"42 items at 42.50"}"#
     );
+    assert_eq!(
+        restorer.restore_json(
+            r#"{"by_price":{"[PRICE_1].50" : "[PRICE_1].50","x":"say \"[PRICE_1]\""}}"#
+        ),
+        r#"{"by_price":{"42.50" : 42.50,"x":"say \"42\""}}"#,
+        "keys and quotes inside strings stay strings"
+    );
 }
