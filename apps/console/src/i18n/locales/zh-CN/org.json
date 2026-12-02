@@ -790,7 +790,7 @@
   "org.sso.nameIdEmail": "请求电子邮件地址。",
   "org.sso.signInAddress": "登录地址",
   "org.sso.metadata": "元数据",
-  "org.sso.metadataRead": "上次读取：{when}；每六小时从其地址读取一次。",
+  "org.sso.metadataRead": "上次读取：{when}；每六小时重新读取。",
   "org.sso.metadataAddress": "每六小时从其地址读取一次。",
   "org.sso.metadataPasted": "已粘贴；证书更换时请重新粘贴。",
   "org.sso.copyMetadataUrl": "复制元数据 URL",
