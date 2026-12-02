@@ -11,7 +11,7 @@ use kaeso_codecs::continuity::Unresolved;
 use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::catalogue::Entry;
-use kaeso_core::catalogue::resolve::{Access, Alias, ResolveError, Resolved};
+use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
@@ -1133,6 +1133,39 @@ fn no_such_model(model: &str) -> KppError {
     .with_param("model")
 }
 
+pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
+    alias.route.models().iter().any(|m| access.allows(m.uuid()))
+}
+
+// Only aliases with a model the key may use are named, as `/v1/models` lists only those.
+pub(super) fn spelled_like(
+    model: &str,
+    aliases: &[String],
+    catalogue: &Catalogue,
+    access: &Access<'_>,
+) -> KppError {
+    let mut usable: Vec<&str> = aliases
+        .iter()
+        .filter(|name| catalogue.alias(name).is_some_and(|a| usable(a, access)))
+        .map(String::as_str)
+        .collect();
+    usable.sort_unstable();
+    let spans: Vec<String> = usable.iter().map(|a| format!("`{a}`")).collect();
+    let named = match spans.split_last() {
+        None => return no_such_model(model),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+    };
+    error(
+        ErrorKind::NotFound,
+        404,
+        format!(
+            "The model `{model}` does not exist or this key may not use it; it could mean {named}."
+        ),
+    )
+    .with_param("model")
+}
+
 fn answers_busy() -> KppError {
     error(
         ErrorKind::Overloaded,
@@ -1500,6 +1533,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                 ResolveError::Ambiguous { name, .. } => Failure::new(
                     error(ErrorKind::InvalidRequest, 400, e.to_string()).with_param("model"),
                     Stage::AmbiguousModel(name.clone()),
+                ),
+                ResolveError::SpelledLikeSeveral { name, aliases } => Failure::new(
+                    spelled_like(
+                        name,
+                        aliases,
+                        &models.catalogue,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnknownModel(name.clone()),
                 ),
             })?,
     };
@@ -3945,11 +3987,15 @@ async fn route(
             failure.served.route = walked;
             Err(failure)
         }
+        // The name the app sent, never the alias's own: a key that may use none of its models
+        // could otherwise learn an alias's name from a display name such as `Opus 5.5`.
         None if refused => {
-            let mut f = Failure::new(
-                no_such_model(&alias.name),
-                Stage::ModelAccess(alias.name.clone()),
-            );
+            let asked = rec
+                .outcome()
+                .requested_model
+                .clone()
+                .unwrap_or_else(|| alias.name.clone());
+            let mut f = Failure::new(no_such_model(&asked), Stage::ModelAccess(asked));
             f.served.route = walked;
             Err(f)
         }

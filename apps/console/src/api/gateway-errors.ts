@@ -3,7 +3,7 @@ import { locale, t } from "~/i18n";
 import english from "~/i18n/locales/en/errors.json";
 
 type Values = Record<string, string>;
-type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "toolChoice" | "timeoutStage" | "wait";
+type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "codeOr" | "toolChoice" | "timeoutStage" | "wait";
 
 type ErrorKey = keyof typeof english;
 
@@ -730,6 +730,9 @@ const messages = (): Rule[] => [
   rule("errors.aliasLength", () => t("errors.aliasLength", "An alias must be 1 to 200 characters.")),
   rule("errors.aliasCharacters", () => t("errors.aliasCharacters", "An alias must not contain spaces, control characters or `/`.")),
   rule("errors.aliasTaken", (v) => t("errors.aliasTaken", "The alias `{name}` exists in this project.", v)),
+  rule("errors.aliasSpelledLike", (v) =>
+    t("errors.aliasSpelledLike", "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name.", v),
+  ),
   rule("errors.aliasOnlyWithRoute", () => t("errors.aliasOnlyWithRoute", "Send `alias` only with `route`.")),
   rule("errors.routeModel", () => t("errors.routeModel", "This model is not in the project's catalogue.")),
   rule("errors.aliasModelsRemoved", (v) => t("errors.aliasModelsRemoved", "The alias `{alias}` has no model left for this request; ask a project admin.", v)),
@@ -1233,6 +1236,11 @@ const messages = (): Rule[] => [
   ),
   rule("errors.notFound.modelLine", () => t("errors.notFound.modelLine", "No such model line, or you cannot see it.")),
   rule("errors.modelApi.noSuchModel", (v) => t("errors.modelApi.noSuchModel", "The model `{model}` does not exist or this key may not use it.", v)),
+  rule(
+    "errors.modelApi.spelledLike",
+    (v) => t("errors.modelApi.spelledLike", "The model `{model}` does not exist or this key may not use it; it could mean {aliases}.", v),
+    { aliases: "codeOr" },
+  ),
   rule("errors.modelApi.noRoute", (v) => t("errors.modelApi.noRoute", "Kaeso does not serve `{path}`.", v)),
   rule("errors.modelApi.method", (v) => t("errors.modelApi.method", "`{path}` does not accept `{method}` requests.", v)),
   rule("errors.modelApi.restarting", () => t("errors.modelApi.restarting", "Kaeso is restarting and ended this request. Send it again.")),
@@ -1544,11 +1552,16 @@ const compiled = () =>
 
 const codeSpans = /^`[^`]+`( `[^`]+`)*$/;
 
+// The list is joined around placeholders, so the space between Chinese words and a code span
+// never lands inside a span that starts or ends with a Chinese character.
 function codeSpanList(value: string, type: "conjunction" | "disjunction"): string | undefined {
   const parts = value.split(", ");
   if (!parts.every((p) => codeSpans.test(p))) return undefined;
-  const joined = new Intl.ListFormat(locale(), { type }).format(parts);
-  return joined.replace(/([\u4e00-\u9fff])`/g, "$1 `").replace(/`([\u4e00-\u9fff])/g, "` $1");
+  const joined = new Intl.ListFormat(locale(), { type }).format(parts.map((_, i) => `\u{E000}${i}\u{E001}`));
+  return joined
+    .replace(/([\u4e00-\u9fff])\u{E000}/gu, "$1 \u{E000}")
+    .replace(/\u{E001}([\u4e00-\u9fff])/gu, "\u{E001} $1")
+    .replace(/\u{E000}(\d+)\u{E001}/gu, (_, i: string) => parts[Number(i)] ?? "");
 }
 
 const converters: Record<Convert, (value: string) => string | undefined> = {
@@ -1560,6 +1573,7 @@ const converters: Record<Convert, (value: string) => string | undefined> = {
   },
   codeList: (value) => codeSpanList(value, "conjunction"),
   codeChoice: (value) => codeSpanList(value, "disjunction"),
+  codeOr: (value) => codeSpanList(value.replace(/ or (`[^`]+`)$/, ", $1"), "disjunction"),
   toolChoice: (value) => apply(compiled().toolChoices, value) ?? (codeSpans.test(value) ? value : undefined),
   timeoutStage: (value) => apply(compiled().timeoutStages, value),
   number: (value) => (/^\d+(\.\d+)?$/.test(value) ? formatNumber(Number(value), { maximumFractionDigits: 9 }) : value),
