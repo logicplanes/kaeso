@@ -25,13 +25,13 @@ order: 9
 | --- | --- |
 | `system` 中的文本块 | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`；同一角色的连续消息会合并，因为 Converse 要求角色交替 |
-| 文本、拒绝 | `{text}` |
+| 文本、拒绝 | `{text}`。空文本会被省略，因此变空的消息也一并省略，因为 Converse 不接受工具结果之外的空文本（"The text field in the ContentBlock object … is blank"）。 |
 | 图片，以字节或 `data:` URL 提供 | `{image: {format, source: {bytes}}}`，格式为 `png`、`jpeg`、`gif` 或 `webp` |
 | 文档 | `{document: {format, name, source}}`：字节，或文本文档的 `text`；`name` 取自标题，否则为 `Document N` |
 | 工具调用 | `{toolUse: {toolUseId, name, input}}` |
 | 工具结果 | `{toolResult: {toolUseId, content[], status}}`，内容为 `text`、`json`、`image` 或 `document`，出错时为 `status: "error"` |
 | Converse 自己的推理 | `{reasoningContent: {reasoningText: {text, signature}}}` 或 `{redactedContent}` |
-| 缓存提示 | 在带提示的块或工具之后加一个 `{cachePoint: {type: "default", ttl}}` 块，`ttl` 为 `5m` 或 `1h` |
+| 缓存提示 | 在带提示的块或工具之后加一个 `{cachePoint: {type: "default", ttl}}` 块，`ttl` 为 `5m` 或 `1h`。被省略的空文本上的提示放在同一消息中它之前的内容之后，在消息开头时则丢弃。 |
 | `max_output_tokens`、`temperature`、`top_p`、`stop` | `inferenceConfig.maxTokens`、`temperature`、`topP`、`stopSequences` |
 | 函数工具 | `toolConfig.tools[].toolSpec` `{name, description, inputSchema: {json}, strict}` |
 | `tool_choice` 为 auto、required 或某个工具 | `toolConfig.toolChoice` `{auto}`、`{any}`、`{tool: {name}}` |

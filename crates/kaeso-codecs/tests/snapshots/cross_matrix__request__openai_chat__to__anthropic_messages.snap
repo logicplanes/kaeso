@@ -164,6 +164,128 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "cursor-empty-content-replay": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small Rust project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "How many tests does the project have?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+              "input": {
+                "command": "cargo test -- --list",
+                "description": "List the tests"
+              },
+              "name": "shell",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "tests::adds: test\ntests::greets: test\n\n2 tests, 0 benchmarks",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Add one for the farewell too.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "name": "shell"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "cursor-tool-call-replay": {
     "body": {
       "max_tokens": 4096,
@@ -324,6 +446,143 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "empty-content-arrays": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "List the files, then read the notes.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+              "input": {
+                "command": "ls notes"
+              },
+              "name": "shell",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+              "input": {
+                "path": "notes/todo.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+              "input": {
+                "path": "notes/done.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "All three came back empty. What does that mean?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "name": "shell"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "explicit-nulls": {
     "body": {
       "max_tokens": 4096,
@@ -426,6 +685,82 @@ expression: outcomes
             "type": "object"
           },
           "name": "get_current_weather"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "grok-build-image-attachment": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small TypeScript project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "source": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            },
+            {
+              "text": "<image_files>\nThe following image was attached: square.png\n</image_files>",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
         }
       ]
     },
@@ -1305,6 +1640,33 @@ expression: outcomes
         {
           "cache_control": {
             "ttl": "1h",
+            "type": "ephemeral"
+          },
+          "text": "You are the support assistant for Northwind Mobile. Policy summary: plans renew monthly on the signup date; customers may cancel online at any time before renewal; no fees apply for cancellation; partial months are not refunded; roaming add-ons expire with the plan. Always answer in plain language and cite the relevant policy point.",
+          "type": "text"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "prompt-cache-breakpoint-empty-text": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Can I keep my roaming add-on after cancelling?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "system": [
+        {
+          "cache_control": {
             "type": "ephemeral"
           },
           "text": "You are the support assistant for Northwind Mobile. Policy summary: plans renew monthly on the signup date; customers may cancel online at any time before renewal; no fees apply for cancellation; partial months are not refunded; roaming add-ons expire with the plan. Always answer in plain language and cite the relevant policy point.",

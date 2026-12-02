@@ -522,6 +522,12 @@ fn own_ext<T>(known: T, extras: &Extras, prefix: &str) -> Ext<T> {
     }
 }
 
+// Gemini refuses a part with empty text ("required oneof field 'data' must have one initialized
+// field"): https://github.com/router-for-me/CLIProxyAPI/issues/3485
+pub(crate) fn says_nothing(block: &Block) -> bool {
+    matches!(block, Block::Text(t) if t.text.is_empty() && !t.extras.is_from(D))
+}
+
 impl<'a> PartEncoder<'a> {
     pub(crate) fn new(target: &'a Origin) -> Self {
         PartEncoder {
@@ -559,6 +565,7 @@ impl<'a> PartEncoder<'a> {
 
     pub(crate) fn block(&mut self, block: &Block, path: &str) -> Result<(), KppError> {
         match block {
+            _ if !self.reply && says_nothing(block) => Ok(()),
             Block::Text(t) => self.push(
                 PartW {
                     text: Some(t.text.clone()),
