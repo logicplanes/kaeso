@@ -560,14 +560,10 @@ pub fn billed_when_done(outcome: &Outcome) -> bool {
     ) || outcome.generation == Some(crate::model_api::hooks::GenerationCall::Create)
 }
 
-fn row(outcome: &Outcome, caller: &Caller, part: Settled) -> UsageRow {
+fn row(outcome: &Outcome, caller: &Caller, part: Settled, at: OffsetDateTime) -> UsageRow {
     UsageRow {
-        day: outcome
-            .budget_at
-            .unwrap_or(outcome.started_at)
-            .to_offset(time::UtcOffset::UTC)
-            .date(),
-        quarter: Some(whole(outcome.budget_at.unwrap_or(outcome.started_at), 900)),
+        day: at.to_offset(time::UtcOffset::UTC).date(),
+        quarter: Some(whole(at, 900)),
         org_id: caller.org_id,
         project_id: caller.project_id,
         user_id: caller.user_id,
@@ -595,16 +591,16 @@ fn row(outcome: &Outcome, caller: &Caller, part: Settled) -> UsageRow {
     }
 }
 
-/// Adds part of a realtime session's usage while the session runs: to the day's usage and to
-/// the counters of its limits, so requests and other sessions under the same budgets see it
-/// before the session ends. The session's own entry then adds only the rest, and counts the
-/// request.
-pub async fn settle(state: &AppState, session: &Outcome, part: Settled) {
+/// Adds part of a realtime session's usage while the session runs, in the budget periods of
+/// `at`: to the day's usage and to the counters of its limits, so requests and other sessions
+/// under the same budgets see it before the session ends. The session's own entry then adds only
+/// the rest, and counts the request.
+pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: OffsetDateTime) {
     let (Some(caller), Some(entry)) = (session.caller.clone(), session.catalogue_model_id) else {
         return;
     };
     let finishing = state.charging.finishing().await;
-    state.usage.add(row(session, &caller, part));
+    state.usage.add(row(session, &caller, part, at));
     let charge = Charge {
         tokens: i(part.tokens()),
         input: i(part.input_tokens),
@@ -615,7 +611,6 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled) {
         succeeded: false,
         requests: 0,
     };
-    let at = session.budget_at.unwrap_or(session.started_at);
     let target = limits::Target::new(
         entry,
         session.model_id.as_deref().unwrap_or_default(),
@@ -631,6 +626,9 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled) {
     )
     .await;
     drop(finishing);
+    if let Ok(moved) = &charged {
+        engine::build_skipped(state, &caller, target, at, moved).await;
+    }
     after_charge(state, caller, at, charged);
 }
 
@@ -646,7 +644,12 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         requests: i64::from(!completes_job(outcome)),
         errors: i64::from(outcome.is_error() && !completes_job(outcome)),
         media: media_sums(outcome),
-        ..row(outcome, &caller, rest)
+        ..row(
+            outcome,
+            &caller,
+            rest,
+            outcome.budget_at.unwrap_or(outcome.started_at),
+        )
     });
     // An observed request counts toward the limits whether or not the project lists its model;
     // the gateway's own metrics describe only what the gateway did.

@@ -845,6 +845,114 @@ async fn sessions_under_one_budget_see_each_others_spend_while_they_run() {
     assert_eq!(got.last().unwrap()["error"]["code"], "insufficient_quota");
 }
 
+async fn hard_budget(env: &Env, scope: Value) -> String {
+    let mut body = json!({ "kind": "spend_budget", "period": "day", "hard": true });
+    if let (Some(b), Some(s)) = (body.as_object_mut(), scope.as_object()) {
+        b.extend(s.clone());
+    }
+    let r = env
+        .app
+        .post(
+            &format!("{}/limits", projects(env)),
+            body,
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    r.body["id"].as_str().unwrap().to_owned()
+}
+
+// After a budget period ends, a running session counts in the new one, which other requests may
+// already have used up.
+#[tokio::test]
+async fn a_running_session_counts_in_the_budget_period_it_is_in() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "overnight" })).await;
+    hard_budget(
+        &env,
+        json!({ "level": "key", "key": key["id"], "amount": "0.012" }),
+    )
+    .await;
+    let secret = key["secret"].as_str().unwrap();
+    let Opened { ws: mut a, .. } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut a).await;
+    send(&mut a, fixture("client/response-create-bare.json")).await;
+    until(&mut a, "response.done").await;
+    env.app.clock.advance(time::Duration::days(1));
+    let Opened { ws: mut b, .. } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut b).await;
+    for _ in 0..2 {
+        send(&mut b, fixture("client/response-create-bare.json")).await;
+        until(&mut b, "response.done").await;
+    }
+    // The new day holds $0.0096832; A's next response passes $0.012 there, though the day it
+    // opened in has room.
+    send(&mut a, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut a).await;
+    assert_eq!(code, Some(1008));
+    assert_eq!(got.last().unwrap()["error"]["code"], "insufficient_quota");
+}
+
+// A budget made while a session runs sees the session's spend at once, also what it spent
+// before the budget existed in this period.
+#[tokio::test]
+async fn a_budget_made_during_a_session_counts_what_the_session_spent() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "late-budget" })).await;
+    let Opened { mut ws, .. } = open(&base, SMALL, key["secret"].as_str().unwrap())
+        .await
+        .unwrap();
+    next(&mut ws).await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    until(&mut ws, "response.done").await;
+    hard_budget(
+        &env,
+        json!({ "level": "key", "key": key["id"], "amount": "0.007" }),
+    )
+    .await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    assert_eq!(got.last().unwrap()["error"]["code"], "insufficient_quota");
+}
+
+// A route's later step goes on under the first step's reservation, but a budget of its own
+// model must still have room for it.
+#[tokio::test]
+async fn a_route_falls_back_only_to_a_model_its_budgets_have_room_for() {
+    let (env, base) = env().await;
+    let refused = catalogue_id(&env, "gpt-realtime-refused").await;
+    let small = catalogue_id(&env, SMALL).await;
+    alias(
+        &env,
+        "voice-budgeted",
+        json!({
+            "type": "model",
+            "model": refused,
+            "fall_back_on": ["rejected"],
+            "fallback": { "type": "model", "model": small },
+        }),
+    )
+    .await;
+    hard_budget(
+        &env,
+        json!({ "level": "project", "models": [small], "amount": "0.001" }),
+    )
+    .await;
+    let before = handshakes(&env).len();
+    let (status, body) = refusal(open(&base, "voice-budgeted", &env.key).await.err().unwrap());
+    assert_eq!(status, 429, "{body}");
+    let opened: Vec<_> = handshakes(&env)[before..]
+        .iter()
+        .map(|h| h.query.clone().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        opened,
+        ["model=gpt-realtime-refused"],
+        "the fallback was never dialed"
+    );
+}
+
 // A session's usage reaches the day's usage and its budgets as it runs; its log entry adds only
 // the rest, so nothing counts twice, also once the counters are rebuilt from the database.
 #[tokio::test]

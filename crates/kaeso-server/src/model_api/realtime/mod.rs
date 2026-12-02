@@ -53,10 +53,10 @@ enum ToApp {
 
 /// What one realtime API does with the messages of a session.
 trait Relay: Send + 'static {
-    fn from_app(&mut self, text: ws::Utf8Bytes) -> ToProvider;
-    fn from_app_binary(&mut self, bytes: Bytes) -> ToProvider;
-    fn from_provider(&mut self, text: kaeso_upstream::ws::Utf8Bytes) -> ToApp;
-    fn from_provider_binary(&mut self, bytes: Bytes) -> ToApp;
+    fn on_app(&mut self, text: ws::Utf8Bytes) -> ToProvider;
+    fn on_app_binary(&mut self, bytes: Bytes) -> ToProvider;
+    fn on_provider(&mut self, text: kaeso_upstream::ws::Utf8Bytes) -> ToApp;
+    fn on_provider_binary(&mut self, bytes: Bytes) -> ToApp;
     /// What the session has used so far.
     fn used(&self) -> (Usage, Option<MediaUnits>);
     /// The refusal for a message larger than the session takes.
@@ -281,16 +281,17 @@ struct Running {
 }
 
 impl Running {
-    // What the session used since it was last settled goes into the day's usage and its
-    // limits' counters, so requests and other sessions under the same budgets see it; then
-    // every hard spend budget is read again as it now stands.
+    // What the session used since it was last settled goes into the usage and the limits'
+    // counters of the budget periods it was used in, so requests and other sessions under the
+    // same budgets see it; then every hard spend budget is read again as it now stands.
     async fn settle(&mut self, used: &(Usage, Option<MediaUnits>)) -> Result<(), KppError> {
         let o = &self.opened;
+        let now = o.state.clock.now();
         let cost = kaeso_core::cost::cost_with_media(&used.0, &o.eff.fields, used.1.as_ref());
         let total = Settled::of(&used.0, cost);
         let part = total.less(self.settled);
         if !part.is_empty() {
-            crate::services::usage::settle(&o.state, &o.entry, part).await;
+            crate::services::usage::settle(&o.state, &o.entry, part, now).await;
             self.settled = total;
         }
         crate::services::limits::session_within_budgets(
@@ -301,7 +302,7 @@ impl Running {
                 &o.eff.model_id,
                 &Serving::of(&o.eff.provider),
             ),
-            o.entry.started_at,
+            now,
             0,
         )
         .await
@@ -367,8 +368,8 @@ async fn run<R: Relay>(
             from_app = client.recv(), if !client_closed => {
                 last = tokio::time::Instant::now();
                 let step = match from_app {
-                    Some(Ok(ws::Message::Text(text))) => relay.from_app(text),
-                    Some(Ok(ws::Message::Binary(bytes))) => relay.from_app_binary(bytes),
+                    Some(Ok(ws::Message::Text(text))) => relay.on_app(text),
+                    Some(Ok(ws::Message::Binary(bytes))) => relay.on_app_binary(bytes),
                     Some(Ok(ws::Message::Close(frame))) => {
                         client_closed = true;
                         let frame = frame.map(|f| CloseFrame {
@@ -417,8 +418,8 @@ async fn run<R: Relay>(
             from_provider = session.opened.upstream.next() => {
                 last = tokio::time::Instant::now();
                 let step = match from_provider {
-                    Some(Ok(Message::Text(text))) => relay.from_provider(text),
-                    Some(Ok(Message::Binary(bytes))) => relay.from_provider_binary(bytes),
+                    Some(Ok(Message::Text(text))) => relay.on_provider(text),
+                    Some(Ok(Message::Binary(bytes))) => relay.on_provider_binary(bytes),
                     Some(Ok(Message::Close(frame))) => {
                         let cleaned = frame.map(|f| {
                             let reason = kaeso_core::secret::redact_tokens(f.reason.as_str());
@@ -511,6 +512,8 @@ async fn run<R: Relay>(
     }
     let mut out = entry;
     out.duration = started.elapsed();
+    // The rest of the session's usage, and the request, count in the periods it ended in.
+    out.budget_at = Some(state.clock.now());
     if let End::Failed(e) = end {
         let clean = super::pipeline::without_key_fragments(e);
         out.error_kind = Some(clean.kind.as_str().to_owned());

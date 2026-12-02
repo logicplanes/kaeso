@@ -406,14 +406,32 @@ impl Opening {
                 RouteFailure::Unsupported,
             ));
         };
-        if reservation.is_none() {
-            let worst = WorstCase::of_realtime_response(&eff.fields, input_limit);
+        let worst = WorstCase::of_realtime_response(&eff.fields, input_limit);
+        let serving = crate::model_api::hooks::Serving::of(&eff.provider);
+        if reservation.is_some() {
+            // A later step goes on under the first step's reservation, as any request that falls
+            // back does, but a budget of its own model must still have room for it.
+            crate::services::limits::session_within_budgets(
+                state,
+                caller,
+                (entry.id, &eff.model_id, &serving),
+                self.started_at,
+                if worst.bounded { worst.nano_usd } else { 0 },
+            )
+            .await
+            .map_err(|r| {
+                Closed::fall(
+                    crate::model_api::pipeline::limited(r),
+                    RouteFailure::Limited,
+                )
+            })?;
+        } else {
             let admission = Admission {
                 request_id: self.request_id,
                 caller: caller.clone(),
                 catalogue_model_id: entry.id,
                 model_id: eff.model_id.clone(),
-                provider: crate::model_api::hooks::Serving::of(&eff.provider),
+                provider: serving.clone(),
                 kind: KIND,
                 at: self.started_at,
                 timeout: MAX_SESSION,
@@ -542,8 +560,8 @@ struct Measured {
     instructions: Option<String>,
     /// What was said, in order, for a log that keeps content.
     said: Vec<rt::Said>,
-    /// Where the last response's words start in `said`, and the response's id.
-    last_response: Option<(usize, String)>,
+    /// Where the last response's words lie in `said`, and the response's id.
+    last_response: Option<(std::ops::Range<usize>, String)>,
     logged_bytes: usize,
 }
 
@@ -589,7 +607,7 @@ impl Measured {
     fn responded(&mut self, id: Option<String>, said: Vec<rt::Said>) {
         let start = self.said.len();
         self.heard(said);
-        self.last_response = Some((start, id.unwrap_or_default()));
+        self.last_response = Some((start..self.said.len(), id.unwrap_or_default()));
     }
 
     fn units(&self) -> MediaUnits {
@@ -599,6 +617,22 @@ impl Measured {
             ..MediaUnits::default()
         }
     }
+}
+
+// The last response is the reply; everything else said, also after it, such as words the app
+// sent before it closed, is the request.
+type Reply = Option<(String, Vec<rt::Said>)>;
+
+fn split_reply(
+    mut said: Vec<rt::Said>,
+    last: Option<(std::ops::Range<usize>, String)>,
+) -> (Vec<rt::Said>, Reply) {
+    let Some((words, id)) = last else {
+        return (said, None);
+    };
+    let end = words.end.min(said.len());
+    let reply: Vec<rt::Said> = said.drain(words.start.min(end)..end).collect();
+    (said, Some((id, reply)))
 }
 
 fn spoken(s: &rt::Said) -> Message {
@@ -713,7 +747,7 @@ impl Talking {
 }
 
 impl Relay for Talking {
-    fn from_app(&mut self, text: ws::Utf8Bytes) -> ToProvider {
+    fn on_app(&mut self, text: ws::Utf8Bytes) -> ToProvider {
         match rt::read_client_event(text.as_str()) {
             Ok(event) => match self.pass(event) {
                 Passed::On(None) => ToProvider::Send(super::passed(text)),
@@ -729,7 +763,7 @@ impl Relay for Talking {
         }
     }
 
-    fn from_app_binary(&mut self, _: Bytes) -> ToProvider {
+    fn on_app_binary(&mut self, _: Bytes) -> ToProvider {
         ToProvider::End(error(
             ErrorKind::InvalidRequest,
             400,
@@ -737,7 +771,7 @@ impl Relay for Talking {
         ))
     }
 
-    fn from_provider(&mut self, text: kaeso_upstream::ws::Utf8Bytes) -> ToApp {
+    fn on_provider(&mut self, text: kaeso_upstream::ws::Utf8Bytes) -> ToApp {
         let mut cleaned = None;
         let mut settle = false;
         match rt::read_server_event(text.as_str()) {
@@ -781,7 +815,7 @@ impl Relay for Talking {
         ToApp::Send { message, settle }
     }
 
-    fn from_provider_binary(&mut self, _: Bytes) -> ToApp {
+    fn on_provider_binary(&mut self, _: Bytes) -> ToApp {
         ToApp::End(KppError::provider(
             "OpenAI sent an event Kaeso can't read; open a new session.",
         ))
@@ -819,13 +853,7 @@ impl Relay for Talking {
             instructions,
             ..
         } = self.measured;
-        let (before, reply) = match last_response {
-            Some((start, id)) => {
-                let (before, reply) = said.split_at(start.min(said.len()));
-                (before.to_vec(), Some((id, reply.to_vec())))
-            }
-            None => (said, None),
-        };
+        let (before, reply) = split_reply(said, last_response);
         let model = out.requested_model.clone().unwrap_or_default();
         let mut request = GenerateRequest::new(model);
         if let Some(instructions) = instructions {
@@ -849,5 +877,47 @@ impl Relay for Talking {
                 reply.iter().map(|s| Block::text(s.text.clone())).collect(),
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn said(role: &str, text: &str) -> rt::Said {
+        let mut s = rt::read_server_event(&format!(
+            r#"{{"type":"conversation.item.input_audio_transcription.completed","transcript":"{text}"}}"#
+        ));
+        match s.as_mut() {
+            Ok(ServerEvent::InputTranscript(heard)) => {
+                heard.role = role.to_owned();
+                heard.clone()
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_last_response_is_the_reply_and_words_after_it_stay_in_the_request() {
+        let words = vec![
+            said("user", "A"),
+            said("assistant", "R1"),
+            said("user", "B"),
+            said("assistant", "R2"),
+            said("user", "C"),
+        ];
+        let (request, reply) = split_reply(words.clone(), Some((3..4, "resp_2".into())));
+        let texts = |w: &[rt::Said]| w.iter().map(|s| s.text.clone()).collect::<Vec<_>>();
+        assert_eq!(texts(&request), ["A", "R1", "B", "C"]);
+        let (id, reply) = reply.unwrap();
+        assert_eq!(
+            (id.as_str(), texts(&reply)),
+            ("resp_2", vec!["R2".to_owned()])
+        );
+        let (request, reply) = split_reply(words.clone(), None);
+        assert_eq!((request.len(), reply), (5, None));
+        let (request, reply) = split_reply(words, Some((9..12, "gone".into())));
+        assert_eq!(request.len(), 5, "a range past the end takes nothing");
+        assert!(reply.unwrap().1.is_empty());
     }
 }

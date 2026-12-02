@@ -523,7 +523,7 @@ struct Speaking {
 }
 
 impl Relay for Speaking {
-    fn from_app(&mut self, text: ws::Utf8Bytes) -> ToProvider {
+    fn on_app(&mut self, text: ws::Utf8Bytes) -> ToProvider {
         match rt::read_client_message(self.api, text.as_str()) {
             Ok(read) => {
                 self.measured.add(&read, self.format.as_deref());
@@ -533,11 +533,11 @@ impl Relay for Speaking {
         }
     }
 
-    fn from_app_binary(&mut self, bytes: Bytes) -> ToProvider {
+    fn on_app_binary(&mut self, bytes: Bytes) -> ToProvider {
         ToProvider::Send(Message::binary(bytes))
     }
 
-    fn from_provider(&mut self, text: kaeso_upstream::ws::Utf8Bytes) -> ToApp {
+    fn on_provider(&mut self, text: kaeso_upstream::ws::Utf8Bytes) -> ToApp {
         let message = match scrub_provider_text(text.as_str()) {
             Some(cleaned) => ws::Message::Text(cleaned.into()),
             None => super::returned(text),
@@ -548,7 +548,7 @@ impl Relay for Speaking {
         }
     }
 
-    fn from_provider_binary(&mut self, bytes: Bytes) -> ToApp {
+    fn on_provider_binary(&mut self, bytes: Bytes) -> ToApp {
         ToApp::Send {
             message: ws::Message::Binary(bytes),
             settle: false,

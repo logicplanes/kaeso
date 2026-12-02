@@ -1642,6 +1642,35 @@ pub async fn charge(
     .await
 }
 
+/// Builds the counters of budgets a charge found missing, such as a budget made while a realtime
+/// session runs, whose counter only admission builds. The rebuild counts the usage the charge's
+/// caller already buffered, so that usage counts once.
+pub async fn build_skipped(
+    state: &AppState,
+    caller: &Caller,
+    target: Target<'_>,
+    at: OffsetDateTime,
+    charged: &[(Limit, i64, i64)],
+) {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
+        return;
+    };
+    let skipped = limits::applicable(
+        all.iter(),
+        caller.project_id,
+        member_of(caller),
+        caller.key_id,
+        target,
+    )
+    .into_iter()
+    .filter(|l| !l.kind.is_rate() && !charged.iter().any(|(c, _, _)| c.id == l.id));
+    for l in skipped {
+        if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
+            tracing::warn!(error = %e, "cannot build a limit counter a charge found missing");
+        }
+    }
+}
+
 /// Counts the request that started a video or an image generation in its request budgets, which
 /// releases what it held of them; its other reservations stay with the job until it ends.
 pub async fn charge_started_job(
