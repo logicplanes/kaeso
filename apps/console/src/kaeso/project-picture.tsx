@@ -49,6 +49,7 @@ function measure(url: string) {
     });
 }
 
+const measuredSoFar = () => measured;
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
@@ -61,11 +62,7 @@ export function useProjectColors(org: string): Map<string, string> {
   useEffect(() => {
     for (const url of key.split(" ")) if (url) measure(url);
   }, [key]);
-  useSyncExternalStore(
-    subscribe,
-    () => measured,
-    () => 0,
-  );
+  useSyncExternalStore(subscribe, measuredSoFar);
   return projectColors(projects, (url) => nearest.get(url) ?? undefined);
 }
 
