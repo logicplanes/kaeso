@@ -687,7 +687,7 @@ pub struct GuardrailTest {
     pub reply: Option<Said>,
     #[doc = "The model to name; empty when absent."]
     pub model: Option<String>,
-    #[doc = "The endpoint the sample is from; `chat` when absent."]
+    #[doc = "The endpoint the sample is from; `chat` when absent, and always `chat` for the `reply`\n        phase."]
     #[serde(default)]
     pub endpoint: service::endpoints::Endpoint,
 }
@@ -740,6 +740,12 @@ pub async fn test(
             "A test of the `reply` phase needs a `reply`.",
         ));
     }
+    if phase == Phase::Reply && req.endpoint != service::endpoints::Endpoint::Chat {
+        return Err(ApiError::invalid(
+            "endpoint",
+            "Only chat replies are checked; test the `reply` phase with `chat`.",
+        ));
+    }
     let sealed = store::sealed(&state.pg, org, row.id).await?;
     let armed = service::opened(&state, &row, sealed).map_err(ApiError::internal)?;
     if let service::Checker::Rules(scanner) = &armed.checker {
@@ -760,7 +766,7 @@ pub async fn test(
         member: None,
         service_account: None,
         model: &model,
-        format: kaeso_kpp::DialectId::OpenAiChat.as_str(),
+        format: req.endpoint.sample_format().as_str(),
         source: "test",
         messages: req.messages,
         reply: req.reply.filter(|_| phase == Phase::Reply),

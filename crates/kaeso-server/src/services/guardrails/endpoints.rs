@@ -1,7 +1,7 @@
 use kaeso_kpp::{
-    Block, DecideRequest, DecisionInput, Description, EmbedInput, EmbedRequest, ImageRequest,
-    Instructions, QuestionKind, RawJson, Request, RerankRequest, SpeechOperation, SpeechRequest,
-    VideoRequest,
+    Block, DecideRequest, DecisionInput, Description, DialectId, EmbedInput, EmbedRequest,
+    ImageRequest, Instructions, QuestionKind, RawJson, Request, RerankRequest, SpeechOperation,
+    SpeechRequest, VideoRequest,
 };
 use serde::{Deserialize, Serialize};
 
@@ -51,9 +51,28 @@ impl Endpoint {
         Endpoint::Music,
     ];
 
-    /// The endpoint of a request whose text guardrails check; a transcription and a voice
-    /// change carry audio, which they don't.
+    /// The format a test of this endpoint names: the one most apps send it in.
+    pub const fn sample_format(self) -> DialectId {
+        match self {
+            Endpoint::Chat => DialectId::OpenAiChat,
+            Endpoint::TokenCount => DialectId::AnthropicMessages,
+            Endpoint::Embedding => DialectId::OpenAiEmbeddings,
+            Endpoint::Rerank => DialectId::CohereRerank,
+            Endpoint::Decision => DialectId::OpenAiDecisions,
+            Endpoint::Image => DialectId::OpenAiImages,
+            Endpoint::Video => DialectId::OpenAiVideos,
+            Endpoint::Speech => DialectId::OpenAiSpeech,
+            Endpoint::SoundEffect | Endpoint::Music => DialectId::ElevenLabs,
+        }
+    }
+
+    /// The endpoint of a request whose text guardrails check. A transcription and a voice
+    /// change carry audio, which they don't; a request other than a conversation that holds no
+    /// text, such as an image variation or embeddings of token ids, has nothing to check.
     pub fn of(req: &Request) -> Option<Endpoint> {
+        if !matches!(req, Request::Generate(_) | Request::CountTokens(_)) && !carries_text(req) {
+            return None;
+        }
         Some(match req {
             Request::Generate(_) => Endpoint::Chat,
             Request::CountTokens(_) => Endpoint::TokenCount,
@@ -70,6 +89,21 @@ impl Endpoint {
             },
             _ => return None,
         })
+    }
+}
+
+fn carries_text(req: &Request) -> bool {
+    match req {
+        Request::Embed(r) => r.input.iter().any(|i| matches!(i, EmbedInput::Text(_))),
+        Request::Image(r) => r.prompt.is_some() || r.negative_prompt.is_some(),
+        Request::Video(r) => r.prompt.is_some() || r.negative_prompt.is_some(),
+        Request::Speech(r) => {
+            r.instructions.is_some() || r.input.is_some() || !r.dialogue.is_empty()
+        }
+        _ => conversation(req)
+            .iter()
+            .flat_map(|m| &m.content)
+            .any(|p| !matches!(p, Part::Other {})),
     }
 }
 
@@ -604,6 +638,12 @@ mod tests {
         );
         let change = SpeechRequest::new("m", SpeechOperation::VoiceChange);
         assert_eq!(Endpoint::of(&Request::Speech(change)), None);
+        let variation = ImageRequest::new("m", kaeso_kpp::ImageOperation::Variation);
+        assert_eq!(Endpoint::of(&Request::Image(variation)), None);
+        let tokens = EmbedRequest::new("m", vec![EmbedInput::Tokens(vec![1, 2])]);
+        assert_eq!(Endpoint::of(&Request::Embed(tokens)), None);
+        let chat = Request::Generate(kaeso_kpp::GenerateRequest::new("m"));
+        assert_eq!(Endpoint::of(&chat), Some(Endpoint::Chat));
         assert_eq!(
             serde_json::to_value(Endpoint::ALL).unwrap(),
             serde_json::json!([
