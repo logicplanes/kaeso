@@ -69,13 +69,20 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/logs")({
     const { log: _log, live: _live, call: _call, ...filters } = validateLogsSearch(search);
     return filters;
   },
-  loader: ({ context, params, deps }) => {
+  loader: async ({ context, params, deps, location }) => {
     if (context.queryClient.getQueryData(sessionQuery.queryKey)?.request_logs === false) return;
-    void import("~/api/queries/route-prefetch").then((m) =>
+    const prefetch = import("~/api/queries/route-prefetch");
+    void prefetch.then((m) =>
       deps.kind === "tools"
         ? m.prefetchToolCalls(context.queryClient, params.org, params.project, deps)
         : m.prefetchLogs(context.queryClient, params.org, params.project, deps),
     );
+    // A request opened by its address is in before the first frame: its sheet's header (status, model, endpoint) wraps
+    // beside the actions on a phone, so drawn without it the header grows when it lands. One opened from the list draws
+    // its header from the row, and `log` isn't a loader dependency, so a click doesn't wait for this.
+    const log = validateLogsSearch(location.search).log;
+    if (log && deps.kind !== "tools")
+      await Promise.allSettled([prefetch.then((m) => m.prefetchLogEntry(context.queryClient, params.org, params.project, log))]);
   },
   component: Logs,
 });

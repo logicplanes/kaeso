@@ -5,13 +5,18 @@ import { analyticsGranularity } from "~/format/buckets";
 import { previousPeriod, type PeriodSearch } from "~/format/period";
 import { comparedWith, resolvePeriod } from "~/format/presets";
 import { auditLogQuery, type AuditFilters, type AuditScope } from "./audit";
-import { logsInfiniteQuery, toolCallFilters, toolCallsInfiniteQuery, type LogFilters, type ToolCallSearch } from "./logs";
+import { logEntryQuery, logsInfiniteQuery, toolCallFilters, toolCallsInfiniteQuery, type LogFilters, type ToolCallSearch } from "./logs";
 import { sourcesQuery } from "./sources";
 import { projectServersQuery, projectToolsQuery } from "./tools";
 import { orgUsageQuery, projectUsageQuery, usageSpanQuery, type GroupBy } from "./usage";
 
 export function prefetchLogs(client: QueryClient, org: string, project: string, filters: LogFilters): Promise<void> {
   return client.prefetchInfiniteQuery(logsInfiniteQuery(org, project, filters));
+}
+
+/** One logged request, for a sheet opened by its address. */
+export function prefetchLogEntry(client: QueryClient, org: string, project: string, log: string): Promise<void> {
+  return client.prefetchQuery(logEntryQuery(org, project, log));
 }
 
 /** The tool calls with the address's filters, and the tools, servers and sources their rows and filters name. */
