@@ -38,7 +38,8 @@ order: 3
 1. 生成主密钥，并保存在密码管理器中：
 
    ```bash
-   docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. 打开 [Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/logicplanes/kaeso/tree/prod&refcode=881255e24b11)。App Platform 从 `prod` 分支读取规范，该分支是最新版本。

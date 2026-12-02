@@ -38,7 +38,8 @@ Both specs leave these values empty:
 1. Generate a master key, and keep it in a password manager:
 
    ```bash
-   docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. Open [Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/logicplanes/kaeso/tree/prod&refcode=881255e24b11). App Platform reads the spec from the branch `prod`, which holds the latest release.

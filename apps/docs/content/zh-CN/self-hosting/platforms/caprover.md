@@ -24,7 +24,8 @@ CapRover 的 nginx 会追加调用方的 `X-Forwarded-For`，因此边缘服务�
 1. 生成主密钥并保存到密码管理器：
 
    ```bash
-   docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. 在 CapRover 中打开 **Apps**，再打开 **One-Click Apps/Databases**，选择列表末尾的 **>> TEMPLATE <<**。

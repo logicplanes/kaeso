@@ -57,7 +57,8 @@ echo KAESO_MAIL_TRANSPORT=log >> .env
 Der Hauptschlüssel verschlüsselt die Anbieter-Schlüssel, die Kaeso speichert. Erzeugen Sie einen in die Datei `master-keys`, die Compose dem Gateway als Docker-Secret übergibt. `--log-driver none` hält den Schlüssel aus den Container-Logs von Docker heraus, und `umask 077` legt die Datei so an, dass nur Sie sie lesen können:
 
 ```bash
-(umask 077 && docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} \
+(umask 077 && docker run --rm --log-driver none \
+  ghcr.io/logicplanes/kaeso-gateway:{{version}} \
   master-key generate > master-keys)
 sudo chown 65532:65532 master-keys && sudo chmod 0400 master-keys
 ```
