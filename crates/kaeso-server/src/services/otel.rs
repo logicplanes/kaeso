@@ -1285,6 +1285,7 @@ mod tests {
                 skipped: false,
                 retried: false,
             }],
+            chose: Vec::new(),
             gemini: None,
             image: None,
             transcription: None,

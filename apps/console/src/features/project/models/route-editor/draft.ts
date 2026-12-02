@@ -1,4 +1,4 @@
-import type { RouteFailure, RouteRule, RouteStep, TraceStep } from "~/api/generated/types";
+import type { RouteBestStep, RouteFailure, RouteRule, RouteStep, TraceStep } from "~/api/generated/types";
 import { stableJson } from "~/format/stable-json";
 
 export const MAX_STEPS = 32;
@@ -27,7 +27,11 @@ export type DraftModel = {
 export type DraftCondition = { id: string; type: "condition"; match: "all" | "any"; rules: DraftRule[]; then: DraftStep; else: DraftStep };
 export type DraftBranch = { id: string; weight: number; step: DraftStep };
 export type DraftSplit = { id: string; type: "split"; by: "request" | "caller" | "header"; header: string; branches: DraftBranch[] };
-export type DraftStep = DraftModel | DraftCondition | DraftSplit;
+export type BestBy = RouteBestStep["by"];
+export const BEST_BY: readonly BestBy[] = ["cost", "latency", "throughput", "least_busy"];
+export type DraftBestBranch = { id: string; step: DraftStep };
+export type DraftBest = { id: string; type: "best"; by: BestBy; branches: DraftBestBranch[]; fallback: DraftStep | null; fall_back_on: RouteFailure[] };
+export type DraftStep = DraftModel | DraftCondition | DraftSplit | DraftBest;
 export type DraftRule = RouteRule & { id: string };
 export type StepKind = DraftStep["type"];
 
@@ -77,6 +81,15 @@ export function fromRoute(step: RouteStep): DraftStep {
         header: step.header ?? "",
         branches: step.branches.map((b) => ({ id: freshId("b"), weight: b.weight, step: fromRoute(b.step) })),
       };
+    case "best":
+      return {
+        id: freshId(),
+        type: "best",
+        by: step.by,
+        branches: step.branches.map((b) => ({ id: freshId("b"), step: fromRoute(b.step) })),
+        fallback: step.fallback ? fromRoute(step.fallback) : null,
+        fall_back_on: [...(step.fall_back_on ?? DEFAULT_FALL_BACK_ON)],
+      };
   }
 }
 
@@ -115,6 +128,14 @@ export function toRoute(step: DraftStep): RouteStep {
         ...(step.by === "header" ? { header: step.header.trim() } : {}),
         branches: step.branches.map((b) => ({ weight: b.weight, step: toRoute(b.step) })),
       };
+    case "best":
+      return {
+        type: "best",
+        by: step.by,
+        branches: step.branches.map((b) => ({ step: toRoute(b.step) })),
+        fallback: step.fallback ? toRoute(step.fallback) : null,
+        fall_back_on: FAILURES.filter((f) => step.fall_back_on.includes(f)),
+      };
   }
 }
 
@@ -129,7 +150,8 @@ export function* walk(step: DraftStep, path = "route", depth = 1): Generator<{ s
     yield* walk(step.then, `${path}.then`, depth + 1);
     yield* walk(step.else, `${path}.else`, depth + 1);
   }
-  if (step.type === "split") for (const [i, b] of step.branches.entries()) yield* walk(b.step, `${path}.branches.${i}.step`, depth + 1);
+  if (step.type === "split" || step.type === "best") for (const [i, b] of step.branches.entries()) yield* walk(b.step, `${path}.branches.${i}.step`, depth + 1);
+  if (step.type === "best" && step.fallback) yield* walk(step.fallback, `${path}.fallback`, depth + 1);
 }
 
 export function find(root: DraftStep, id: string): DraftStep | undefined {
@@ -158,12 +180,30 @@ export function map(root: DraftStep, id: string, change: (step: DraftStep) => Dr
       return { ...root, then: map(root.then, id, change), else: map(root.else, id, change) };
     case "split":
       return { ...root, branches: root.branches.map((b) => ({ ...b, step: map(b.step, id, change) })) };
+    case "best":
+      return {
+        ...root,
+        branches: root.branches.map((b) => ({ ...b, step: map(b.step, id, change) })),
+        fallback: root.fallback ? map(root.fallback, id, change) : null,
+      };
   }
 }
 
 export function fresh(kind: StepKind, keep?: DraftStep): DraftStep {
   if (kind === "model") return keep ? { ...emptyModel(), fallback: keep } : emptyModel();
   if (kind === "condition") return { id: freshId(), type: "condition", match: "all", rules: [defaultRule()], then: keep ?? emptyModel(), else: emptyModel() };
+  if (kind === "best")
+    return {
+      id: freshId(),
+      type: "best",
+      by: "cost",
+      branches: [
+        { id: freshId("b"), step: keep ?? emptyModel() },
+        { id: freshId("b"), step: emptyModel() },
+      ],
+      fallback: null,
+      fall_back_on: [...DEFAULT_FALL_BACK_ON],
+    };
   return {
     id: freshId(),
     type: "split",
@@ -205,17 +245,19 @@ function childAt(root: DraftStep, edge: Edge): DraftStep | null | undefined {
   if (edge.kind === "root") return root;
   const parent = find(root, edge.of);
   if (!parent) return undefined;
-  if (edge.kind === "fallback") return parent.type === "model" ? parent.fallback : undefined;
+  if (edge.kind === "fallback") return parent.type === "model" || parent.type === "best" ? parent.fallback : undefined;
   if (edge.kind === "then" || edge.kind === "else") return parent.type === "condition" ? parent[edge.kind] : undefined;
-  return parent.type === "split" ? parent.branches[edge.index]?.step : undefined;
+  return parent.type === "split" || parent.type === "best" ? parent.branches[edge.index]?.step : undefined;
 }
 
 function setChild(root: DraftStep, edge: Edge, next: DraftStep | null): DraftStep {
   if (edge.kind === "root") return next || root;
   return map(root, edge.of, (parent) => {
-    if (edge.kind === "fallback" && parent.type === "model") return { ...parent, fallback: next };
+    if (edge.kind === "fallback" && (parent.type === "model" || parent.type === "best")) return { ...parent, fallback: next };
     if ((edge.kind === "then" || edge.kind === "else") && parent.type === "condition" && next) return { ...parent, [edge.kind]: next };
     if (edge.kind === "branch" && parent.type === "split" && next)
+      return { ...parent, branches: parent.branches.map((b, i) => (i === edge.index ? { ...b, step: next } : b)) };
+    if (edge.kind === "branch" && parent.type === "best" && next)
       return { ...parent, branches: parent.branches.map((b, i) => (i === edge.index ? { ...b, step: next } : b)) };
     return parent;
   });
@@ -229,12 +271,12 @@ export function add(root: DraftStep, edge: Edge, kind: StepKind, insert: boolean
 
 export function parentEdge(root: DraftStep, id: string): Edge | undefined {
   for (const { step } of walk(root)) {
-    if (step.type === "model" && step.fallback?.id === id) return { kind: "fallback", of: step.id };
+    if ((step.type === "model" || step.type === "best") && step.fallback?.id === id) return { kind: "fallback", of: step.id };
     if (step.type === "condition") {
       if (step.then.id === id) return { kind: "then", of: step.id };
       if (step.else.id === id) return { kind: "else", of: step.id };
     }
-    if (step.type === "split") {
+    if (step.type === "split" || step.type === "best") {
       const index = step.branches.findIndex((b) => b.step.id === id);
       if (index >= 0) return { kind: "branch", of: step.id, index };
     }
@@ -242,7 +284,8 @@ export function parentEdge(root: DraftStep, id: string): Edge | undefined {
   return root.id === id ? { kind: "root" } : undefined;
 }
 
-export type Removal = { kind: "step" } | { kind: "keep"; edge: "then" | "else" } | { kind: "keepBranch"; branch: DraftBranch } | { kind: "branch" };
+export type Removal =
+  { kind: "step" } | { kind: "keep"; edge: "then" | "else" } | { kind: "keepBranch"; branch: DraftBranch | DraftBestBranch } | { kind: "branch" };
 
 export function removals(root: DraftStep, id: string): Removal[] {
   const step = find(root, id);
@@ -251,10 +294,10 @@ export function removals(root: DraftStep, id: string): Removal[] {
   const out: Removal[] = [];
   if (step.type === "model" && (step.fallback || edge.kind === "fallback")) out.push({ kind: "step" });
   if (step.type === "condition") out.push({ kind: "keep", edge: "then" }, { kind: "keep", edge: "else" });
-  if (step.type === "split") for (const branch of step.branches) out.push({ kind: "keepBranch", branch });
+  if (step.type === "split" || step.type === "best") for (const branch of step.branches) out.push({ kind: "keepBranch", branch });
   if (edge.kind === "branch") {
     const parent = find(root, edge.of);
-    if (parent?.type === "split" && parent.branches.length > MIN_BRANCHES) out.push({ kind: "branch" });
+    if ((parent?.type === "split" || parent?.type === "best") && parent.branches.length > MIN_BRANCHES) out.push({ kind: "branch" });
   }
   return out;
 }
@@ -265,6 +308,7 @@ export function remove(root: DraftStep, id: string, how: Removal): DraftStep {
   if (!step || !edge) return root;
   if (how.kind === "branch" && edge.kind === "branch")
     return map(root, edge.of, (parent) => {
+      if (parent.type === "best") return { ...parent, branches: parent.branches.filter((_, i) => i !== edge.index) };
       const split = parent as DraftSplit;
       const gone = split.branches.filter((_, i) => i === edge.index).reduce((n, b) => n + b.weight, 0);
       const rest = split.branches.filter((_, i) => i !== edge.index).map((b, i) => (i === 0 ? { ...b, weight: b.weight + gone } : b));
@@ -353,6 +397,7 @@ export function stepProblems(step: DraftStep, known: (model: string) => boolean)
     const total = step.branches.reduce((n, b) => n + b.weight, 0);
     if (total !== 100 || step.branches.some((b) => !Number.isInteger(b.weight) || b.weight < 1 || b.weight > 99)) out.push({ kind: "weights", total });
   }
+  if (step.type === "best" && step.fall_back_on.length === 0) out.push({ kind: "fallBackOn" });
   return out;
 }
 
@@ -375,7 +420,8 @@ export function moves(root: DraftStep, id: string): Move[] {
   const step = find(root, id);
   if (step?.type !== "model") return [];
   const out: Move[] = [];
-  if (parentEdge(root, id)?.kind === "fallback") out.push("earlier");
+  const edge = parentEdge(root, id);
+  if (edge?.kind === "fallback" && find(root, edge.of)?.type === "model") out.push("earlier");
   if (step.fallback?.type === "model") out.push("later");
   return out;
 }
@@ -399,8 +445,8 @@ export function swapBranches(root: DraftStep, id: string): DraftStep {
   return map(root, id, (s) => (s.type === "condition" ? { ...s, then: s.else, else: s.then } : s));
 }
 
-export type Template = "single" | "chain" | "header" | "long" | "ab";
-export const TEMPLATES: readonly Template[] = ["single", "chain", "header", "long", "ab"];
+export type Template = "single" | "chain" | "header" | "long" | "ab" | "cheapest" | "fastest";
+export const TEMPLATES: readonly Template[] = ["single", "chain", "header", "long", "ab", "cheapest", "fastest"];
 
 export function template(kind: Template, models: readonly string[]): DraftStep {
   const pick = (i: number) => emptyModel(models[i] ?? null);
@@ -424,6 +470,19 @@ export function template(kind: Template, models: readonly string[]): DraftStep {
       return condition({ field: "input_tokens", op: "at_least", value: 100_000 }, pick(0), pick(1));
     case "ab":
       return { id: freshId(), type: "split", by: "caller", header: "", branches: [branch(pick(0)), branch(pick(1))] };
+    case "cheapest":
+    case "fastest":
+      return {
+        id: freshId(),
+        type: "best",
+        by: kind === "cheapest" ? "cost" : "latency",
+        branches: [
+          { id: freshId("b"), step: pick(0) },
+          { id: freshId("b"), step: pick(1) },
+        ],
+        fallback: null,
+        fall_back_on: [...DEFAULT_FALL_BACK_ON],
+      };
   }
 }
 

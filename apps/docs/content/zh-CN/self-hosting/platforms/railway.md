@@ -47,7 +47,8 @@ Railway 的私有网络使用 IPv6，2025 年 10 月 16 日之后创建的环境
 1. 生成主密钥并保存到密码管理器：
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. 安装 Railway CLI，登录并创建一个空项目：

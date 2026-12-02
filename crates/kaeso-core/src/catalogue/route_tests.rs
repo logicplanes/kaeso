@@ -26,6 +26,7 @@ struct World {
     key: Option<ApiKeyId>,
     request: Uuid,
     caller: Option<Uuid>,
+    scores: Scores,
 }
 
 impl World {
@@ -38,6 +39,7 @@ impl World {
             key: None,
             request: Uuid::from_u128(7),
             caller: None,
+            scores: Scores::default(),
         }
     }
 
@@ -50,6 +52,7 @@ impl World {
             headers: &self.headers,
             uses: &self.uses,
             input_tokens: self.input_tokens,
+            scores: &self.scores,
             key: self.key,
             member: None,
             service_account: None,
@@ -559,6 +562,7 @@ fn a_trace_names_every_decision_on_the_way_to_each_model() {
             Traced::Model {
                 path: model,
                 step: chosen,
+                ..
             },
         ] = traced.as_slice()
         else {
@@ -677,4 +681,448 @@ fn every_step_that_calls_a_model_is_found_and_pointed_at_another() {
     assert_eq!(step.replace(id(1), id(4)), 3);
     assert!(!step.uses(id(1)) && step.uses(id(4)) && step.uses(id(2)));
     assert_eq!(step.replace(id(1), id(4)), 0);
+}
+
+fn best(by: &str, models: &[u128]) -> Step {
+    let branches: Vec<_> = models
+        .iter()
+        .map(|n| json!({ "step": { "type": "model", "model": m(*n) } }))
+        .collect();
+    route(json!({ "type": "best", "by": by, "branches": branches }))
+}
+
+fn measured(value: u64, samples: u32) -> Option<Sampled> {
+    Some(Sampled { value, samples })
+}
+
+fn first(step: &Step, w: &World) -> CatalogueModelId {
+    planned(step, w).first().unwrap().0
+}
+
+fn models(step: &Step, w: &World) -> Vec<CatalogueModelId> {
+    planned(step, w).into_iter().map(|p| p.0).collect()
+}
+
+#[test]
+fn a_best_step_reads_with_its_defaults_and_refuses_what_it_cannot_take() {
+    let step = best("cost", &[1, 2]);
+    let Step::Best(b) = &step else {
+        panic!("not a best step")
+    };
+    assert_eq!(b.by, BestBy::Cost);
+    assert_eq!(b.fall_back_on, default_fall_back_on());
+    assert_eq!(b.fallback, None);
+    assert_eq!(route(serde_json::to_value(&step).unwrap()), step);
+    assert!(step.validate(&|_| true).is_ok());
+    for by in ["latency", "throughput", "cost", "least_busy"] {
+        assert!(best(by, &[1, 2]).validate(&|_| true).is_ok());
+    }
+    assert!(
+        serde_json::from_value::<Step>(json!({ "type": "best", "by": "price", "branches": [] }))
+            .is_err()
+    );
+
+    let refused = |step: Step| step.validate(&|id_| id_ != id(9)).unwrap_err();
+    let e = refused(best("cost", &[1]));
+    assert_eq!(
+        (e.param.as_str(), e.message.as_str()),
+        ("route.branches", "A `best` step has 2 to 8 branches.")
+    );
+    assert_eq!(
+        refused(best("cost", &[1, 2, 3, 4, 5, 6, 7, 8, 10])).param,
+        "route.branches"
+    );
+    assert!(
+        best("cost", &[1, 2, 3, 4, 5, 6, 7, 8])
+            .validate(&|_| true)
+            .is_ok()
+    );
+    assert_eq!(
+        refused(best("cost", &[1, 9])).param,
+        "route.branches.1.step.model"
+    );
+    let e = refused(route(json!({
+        "type": "best", "by": "cost", "fall_back_on": [],
+        "branches": [
+            { "step": { "type": "model", "model": m(1) } },
+            { "step": { "type": "model", "model": m(2) } },
+        ],
+    })));
+    assert_eq!(
+        (e.param.as_str(), e.message.as_str()),
+        (
+            "route.fall_back_on",
+            "Choose when this step moves on to its next branch."
+        )
+    );
+    let e = refused(route(json!({
+        "type": "best", "by": "cost",
+        "branches": [
+            { "step": { "type": "model", "model": m(1) } },
+            { "step": { "type": "model", "model": m(2) } },
+        ],
+        "fallback": { "type": "model", "model": m(9) },
+    })));
+    assert_eq!(e.param, "route.fallback.model");
+}
+
+#[test]
+fn a_best_step_counts_towards_a_routes_size_and_depth() {
+    let mut deep = json!({ "type": "model", "model": m(1) });
+    for _ in 0..MAX_DEPTH {
+        deep = json!({ "type": "best", "by": "cost", "branches": [
+            { "step": deep },
+            { "step": { "type": "model", "model": m(2) } },
+        ]});
+    }
+    let e = route(deep).validate(&|_| true).unwrap_err();
+    assert_eq!(e.message, "A route is at most 12 steps deep.");
+
+    let eight = |n: u128| json!({ "step": best("cost", &[n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7]) });
+    let wide = json!({ "type": "best", "by": "cost", "branches": [
+        eight(1), eight(10), eight(20), eight(30),
+    ]});
+    let e = route(wide).validate(&|_| true).unwrap_err();
+    assert_eq!(e.message, "A route has at most 32 steps.");
+}
+
+#[test]
+fn without_numbers_a_best_step_takes_its_branches_as_written() {
+    let w = World::new();
+    for by in ["latency", "throughput", "cost", "least_busy"] {
+        assert_eq!(models(&best(by, &[1, 2, 3]), &w), [id(1), id(2), id(3)]);
+    }
+}
+
+#[test]
+fn cost_takes_the_cheapest_branch_and_leaves_unpriced_ones_for_last() {
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, cost) in [(1, Some(900)), (2, None), (3, Some(200)), (4, Some(200))] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                cost,
+                ..Numbers::default()
+            },
+        );
+    }
+    assert_eq!(
+        models(&best("cost", &[1, 2, 3, 4]), &w),
+        [id(3), id(4), id(1), id(2)]
+    );
+}
+
+#[test]
+fn latency_takes_the_lowest_and_throughput_the_highest_among_measured_branches() {
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, latency, throughput) in [(1, 800, 40_000), (2, 300, 90_000), (3, 500, 20_000)] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                latency: measured(latency, MIN_SAMPLES),
+                throughput: measured(throughput, MIN_SAMPLES),
+                ..Numbers::default()
+            },
+        );
+    }
+    assert_eq!(
+        models(&best("latency", &[1, 2, 3]), &w),
+        [id(2), id(3), id(1)]
+    );
+    assert_eq!(
+        models(&best("throughput", &[1, 2, 3]), &w),
+        [id(2), id(1), id(3)]
+    );
+}
+
+#[test]
+fn least_busy_takes_the_branch_with_the_fewest_requests_in_flight() {
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, in_flight) in [(1, 4), (2, 0), (3, 4)] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                in_flight: Some(in_flight),
+                ..Numbers::default()
+            },
+        );
+    }
+    assert_eq!(
+        models(&best("least_busy", &[1, 2, 3]), &w),
+        [id(2), id(1), id(3)]
+    );
+}
+
+#[test]
+fn a_branch_with_too_few_samples_gets_a_small_share_of_requests() {
+    let mut w = World::new();
+    w.scores.live = true;
+    w.scores.models.insert(
+        id(1),
+        Numbers {
+            latency: measured(900, MIN_SAMPLES),
+            ..Numbers::default()
+        },
+    );
+    w.scores.models.insert(
+        id(2),
+        Numbers {
+            latency: measured(100, MIN_SAMPLES - 1),
+            ..Numbers::default()
+        },
+    );
+    let step = best("latency", &[1, 2, 3]);
+    let mut taken = [0u32; 4];
+    for n in 0..10_000u128 {
+        w.request = Uuid::from_u128(n);
+        let Traced::Best { ranking, .. } = &step.trace(&w.facts())[0] else {
+            panic!("not a best step")
+        };
+        assert_eq!(ranking.explored, ranking.order[0] != 0);
+        taken[usize::try_from(first(&step, &w).uuid().as_u128()).unwrap()] += 1;
+    }
+    assert!((9300..=9700).contains(&taken[1]), "{taken:?}");
+    assert!((150..=350).contains(&taken[2]), "{taken:?}");
+    assert!((150..=350).contains(&taken[3]), "{taken:?}");
+
+    w.scores.live = false;
+    for n in 0..1_000u128 {
+        w.request = Uuid::from_u128(n);
+        assert_eq!(first(&step, &w), id(1));
+    }
+
+    w.scores.live = true;
+    let priced = best("cost", &[1, 2]);
+    for n in 0..1_000u128 {
+        w.request = Uuid::from_u128(n);
+        assert_eq!(first(&priced, &w), id(1));
+    }
+}
+
+#[test]
+fn a_best_step_moves_on_for_its_own_reasons_and_ends_with_its_fallback() {
+    let step = route(json!({
+        "type": "best", "by": "cost", "fall_back_on": ["rejected"],
+        "branches": [
+            { "step": { "type": "model", "model": m(1),
+                "fallback": { "type": "model", "model": m(2) } } },
+            { "step": { "type": "model", "model": m(3) } },
+        ],
+        "fallback": { "type": "model", "model": m(4) },
+    }));
+    let w = World::new();
+    let plan = step.plan(&w.facts());
+    let paths: Vec<&str> = plan.iter().map(|p| p.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "route.branches.0.step",
+            "route.branches.0.step.fallback",
+            "route.branches.1.step",
+            "route.fallback",
+        ]
+    );
+    let next = |at: usize, why: Failure| plan[at].next(why);
+    assert_eq!(next(0, Failure::Unavailable), Some(1), "its own fallback");
+    assert_eq!(
+        next(0, Failure::Rejected),
+        Some(2),
+        "its fallback doesn't take it, the step does: the next branch"
+    );
+    assert_eq!(next(1, Failure::Rejected), Some(2));
+    assert_eq!(next(1, Failure::Unavailable), None);
+    assert_eq!(next(2, Failure::Rejected), Some(3));
+    assert_eq!(next(2, Failure::Limited), None);
+    assert!(plan[3].exits.is_empty());
+    assert_eq!(plan[0].passed.len(), 1);
+    assert_eq!(plan[0].passed[0].path, "route");
+    assert!(plan[1..].iter().all(|p| p.passed.is_empty()));
+    assert_eq!(step.primary(), Some(id(1)));
+    assert_eq!(step.compares_by(), [BestBy::Cost]);
+    assert_eq!(step.paths_of(id(3)), ["route.branches.1.step".to_owned()]);
+    let mut moved = step.clone();
+    assert_eq!(moved.replace(id(4), id(5)), 1);
+    assert!(moved.uses(id(5)));
+}
+
+#[test]
+fn a_failure_leaves_a_nested_best_step_for_the_next_branch_around_it() {
+    let step = route(json!({
+        "type": "best", "by": "cost", "fall_back_on": ["unavailable", "rejected"],
+        "branches": [
+            { "step": {
+                "type": "best", "by": "cost", "fall_back_on": ["unavailable"],
+                "branches": [
+                    { "step": { "type": "model", "model": m(1) } },
+                    { "step": { "type": "model", "model": m(2) } },
+                ],
+            } },
+            { "step": {
+                "type": "best", "by": "latency",
+                "branches": [
+                    { "step": { "type": "model", "model": m(3) } },
+                    { "step": { "type": "model", "model": m(4) } },
+                ],
+            } },
+        ],
+    }));
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, cost) in [(1, 50), (2, 10), (3, 5), (4, 1)] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                cost: Some(cost),
+                ..Numbers::default()
+            },
+        );
+    }
+    let plan = step.plan(&w.facts());
+    let models: Vec<CatalogueModelId> = plan.iter().map(|p| p.step.model).collect();
+    assert_eq!(
+        models,
+        [id(3), id(4), id(2), id(1)],
+        "the outer step ranks each branch by the model it reaches first"
+    );
+    let passed: Vec<Vec<&str>> = plan
+        .iter()
+        .map(|p| p.passed.iter().map(|r| r.path.as_str()).collect())
+        .collect();
+    assert_eq!(
+        passed,
+        [
+            vec!["route", "route.branches.1.step"],
+            vec![],
+            vec!["route.branches.0.step"],
+            vec![],
+        ]
+    );
+    assert_eq!(plan[0].next(Failure::Unsupported), Some(1));
+    assert_eq!(
+        plan[0].next(Failure::Rejected),
+        Some(2),
+        "the inner step doesn't take it, the outer one does"
+    );
+    assert_eq!(plan[1].next(Failure::Rejected), Some(2));
+    assert_eq!(plan[2].next(Failure::Unavailable), Some(3));
+    assert_eq!(plan[2].next(Failure::Rejected), None, "no branch is left");
+    assert_eq!(plan[3].next(Failure::Unavailable), None);
+
+    let mut deep = json!({ "type": "model", "model": m(1) });
+    for n in 2..13u128 {
+        deep = json!({ "type": "best", "by": "cost", "branches": [
+            { "step": deep },
+            { "step": { "type": "model", "model": m(n) } },
+        ]});
+    }
+    let deep = route(deep);
+    assert!(deep.validate(&|_| true).is_ok());
+    let mut w = World::new();
+    for n in 1..13u128 {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                cost: Some(u64::try_from(n).unwrap()),
+                ..Numbers::default()
+            },
+        );
+    }
+    assert_eq!(first(&deep, &w), id(1));
+    assert_eq!(deep.plan(&w.facts()).len(), 12);
+}
+
+#[test]
+fn a_branch_the_caller_may_not_use_carries_no_number_and_goes_last() {
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, latency) in [(1, 900), (2, 100), (3, 500)] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                latency: measured(latency, MIN_SAMPLES),
+                cost: Some(latency),
+                ..Numbers::default()
+            },
+        );
+    }
+    w.scores.unusable.insert(id(2));
+    w.scores.models.insert(id(4), Numbers::default());
+    let step = best("latency", &[1, 2, 3, 4]);
+    for n in 0..2_000u128 {
+        w.request = Uuid::from_u128(n);
+        let Traced::Best { ranking, .. } = &step.trace(&w.facts())[0] else {
+            panic!("not a best step")
+        };
+        assert_ne!(ranking.order[0], 1, "never explored");
+        assert_eq!(ranking.order[3], 1);
+        assert_eq!(
+            (ranking.candidates[1].value, ranking.candidates[1].usable),
+            (None, false)
+        );
+    }
+    assert_eq!(models(&best("cost", &[1, 2, 3]), &w), [id(3), id(1), id(2)]);
+}
+
+#[test]
+fn every_best_step_is_ranked_for_a_request_even_where_it_does_not_go() {
+    let step = route(json!({
+        "type": "condition", "match": "all",
+        "rules": [{ "field": "header", "name": "x-plan", "op": "equals", "value": "paid" }],
+        "then": {
+            "type": "best", "by": "cost",
+            "branches": [
+                { "step": { "type": "model", "model": m(1) } },
+                { "step": { "type": "model", "model": m(2) } },
+            ],
+        },
+        "else": {
+            "type": "model", "model": m(3),
+            "fallback": {
+                "type": "best", "by": "least_busy",
+                "branches": [
+                    { "step": { "type": "model", "model": m(4) } },
+                    { "step": { "type": "model", "model": m(5) } },
+                ],
+            },
+        },
+    }));
+    let mut w = World::new();
+    w.scores.models.insert(
+        id(2),
+        Numbers {
+            cost: Some(1),
+            ..Numbers::default()
+        },
+    );
+    w.scores.models.insert(
+        id(1),
+        Numbers {
+            cost: Some(9),
+            ..Numbers::default()
+        },
+    );
+    let ranked = step.rankings(&w.facts());
+    let seen: Vec<(&str, BestBy, Vec<usize>)> = ranked
+        .iter()
+        .map(|r| (r.path.as_str(), r.by, r.ranking.order.clone()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("route.then", BestBy::Cost, vec![1, 0]),
+            ("route.else.fallback", BestBy::LeastBusy, vec![0, 1]),
+        ]
+    );
+    let reached: Vec<String> = step
+        .trace(&w.facts())
+        .into_iter()
+        .filter_map(|t| match t {
+            Traced::Best { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reached, ["route.else.fallback"]);
 }
