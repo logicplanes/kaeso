@@ -17,7 +17,7 @@ order: 8
 | `e2e/` | 用官方 Python SDK 测试 KPP、网关、其 MCP 门户、全新实例和 Helm chart | Python |
 | `fuzz/` | 每个 KPP 解码器的模糊测试目标 | Rust |
 | `deploy/` | Dockerfile、自托管用的 `compose.yaml`、Helm chart、各平台模板和开发栈 | Docker、Helm |
-| `plugins/` | 用于 Kaeso MCP 服务器的 Claude Code 和 Cursor 插件 | JSON、Markdown |
+| `plugins/` | 用于 Kaeso MCP 服务器的 Claude Code 和 Grok Build（原 Cursor）插件 | JSON、Markdown |
 | `openapi.json` | Platform API 文档，由网关代码生成 | |
 
 Cargo 构建 Rust 工作区，pnpm 构建 TypeScript 工作区，两者都在仓库根目录运行。

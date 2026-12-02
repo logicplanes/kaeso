@@ -959,8 +959,8 @@ fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<RawJson,
     to_raw(&wrapped)
 }
 
-// A Chat app replays the reasoning it got under its own provider's key, such as Grok CLI's
-// `reasoning_content`; a provider that refuses message keys it doesn't read takes only its own.
+// A Chat app replays the reasoning it got under its own provider's key, such as the Grok Build
+// TUI's `reasoning_content`; a provider that refuses message keys it doesn't read takes only its own.
 fn replayed_key<'a>(
     profile: &'a ChatProfile,
     replayed: &serde_json::Map<String, Value>,
