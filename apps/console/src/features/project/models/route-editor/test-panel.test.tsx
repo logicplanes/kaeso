@@ -66,6 +66,7 @@ async function open() {
             { type: "condition", path: "route", holds: true, rules: [false, true] },
             { type: "model", path: "route.then", catalogue_model_id: "cm_sonnet", attempt: 1 },
           ],
+          rankings: [],
         }
       : {
           steps: [
@@ -73,6 +74,7 @@ async function open() {
             { type: "split", path: "route.else", branch: 0, weight: 30, draw: 12 },
             { type: "model", path: "route.else.branches.0.step", catalogue_model_id: "cm_sonnet", attempt: 1 },
           ],
+          rankings: [],
         },
   );
   const app = await renderApp(projectPath("models/aliases/al_fast"));
@@ -159,6 +161,7 @@ async function openSend({ rights, route = chain, path = "models/aliases/al_fast"
       { type: "model", path: "route", catalogue_model_id: "cm_sonnet", attempt: 1 },
       { type: "model", path: "route.fallback", catalogue_model_id: "cm_haiku", attempt: 2 },
     ],
+    rankings: [],
   });
   const app = await renderApp(projectPath(path));
   await app.user.click(await screen.findByRole("tab", { name: "Test" }));
@@ -474,6 +477,6 @@ describe("A best step in the Test tab", () => {
     );
     await user.click(within(panel).getByRole("button", { name: "Send" }));
     expect(await within(panel).findByText("Tries branch 2")).toBeInTheDocument();
-    expect(within(panel).getByText("Failed; fell back")).toBeInTheDocument();
+    expect(within(panel).getByText("Failed after 40 ms; fell back")).toBeInTheDocument();
   });
 });
