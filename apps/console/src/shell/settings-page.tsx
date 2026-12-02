@@ -23,10 +23,10 @@ export function SettingsPage({
   );
 }
 
-type LoadingSection = { title?: string; description?: string; rows: number };
+type LoadingSection = { title?: string; description?: string; rows: number; fields?: boolean };
 
 // A page whose settings come in titled sections passes them, so its loading shape has their headings and rows and nothing
-// under it moves when the settings arrive.
+// under it moves when the settings arrive; rows with fields get one, which drops under the text on a phone as theirs do.
 export function SettingsLoading({ rows = 3, sections }: { rows?: number; sections?: LoadingSection[] }) {
   return (sections ?? [{ rows }]).map((section, s) => (
     <Section
@@ -41,6 +41,7 @@ export function SettingsLoading({ rows = 3, sections }: { rows?: number; section
             key={i}
             title={<Skeleton shape="line" announce={s === 0 && i === 0} className="my-4 w-120" />}
             description={<Skeleton shape="line" className="w-240" />}
+            {...(section.fields ? { control: <Skeleton shape="field" className="w-240" /> } : {})}
           />
         ))}
       </SettingsGroup>

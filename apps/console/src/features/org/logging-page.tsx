@@ -139,6 +139,7 @@ function LogSettings({ org }: { org: string }) {
             title: t("org.logging.retention", "Retention"),
             description: t("org.logging.retentionHint", "Shortening deletes older entries; lengthening applies to new ones."),
             rows: 2,
+            fields: true,
           },
         ]}
       />
