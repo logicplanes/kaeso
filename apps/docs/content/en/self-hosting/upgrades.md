@@ -52,6 +52,20 @@ The gateway migrates the databases when it starts. Migrations only move forward 
 
 When the updater can't install a release, the console shows the installer's command with the exact version.
 
+## The gateway's command is `kaeso-gateway`
+
+The gateway's command in its image is `kaeso-gateway`, at `/usr/local/bin/kaeso-gateway`. Commands you run in its container start with it:
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+Its old name, `kaeso`, still runs the same command, at least through the 0.8 releases. It adds a note on standard error; standard output and the exit code stay the same. The release that removes it says so in its notes.
+
+- **Nothing to change** for Kaeso's `compose.yaml`, the Helm chart, the platform templates and the updater, also when an update goes back to the previous release.
+- **Your own scripts**, cron jobs, runbooks and health checks that run `kaeso` in the gateway's container keep working. Change them to `kaeso-gateway` before the old name goes.
+- **An older release** has only `kaeso`. Use that name in the commands these pages show, or `docker compose run --rm gateway <command>`, which works with every release.
+
 ## Upgrading to 0.7.0
 
 > [!IMPORTANT]

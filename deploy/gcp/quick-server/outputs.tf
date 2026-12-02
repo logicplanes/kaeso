@@ -10,5 +10,5 @@ output "public_ip" {
 
 output "setup_link" {
   description = "Prints the one-time setup link; the install's folder is /opt/kaeso."
-  value       = "gcloud compute ssh ${var.name} --zone ${var.zone} -- 'cd /opt/kaeso && sudo docker compose exec gateway kaeso-gateway setup-link'"
+  value       = "gcloud compute ssh ${var.name} --zone ${var.zone} -- 'cd /opt/kaeso && sudo docker compose run --rm --no-deps -T gateway setup-link'"
 }

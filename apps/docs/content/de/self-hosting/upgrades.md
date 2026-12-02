@@ -52,6 +52,20 @@ Das Gateway migriert die Datenbanken beim Start. Migrationen laufen nur vorwärt
 
 Wenn der Updater ein Release nicht installieren kann, zeigt die Konsole den Befehl des Installationsskripts mit der genauen Version.
 
+## Der Befehl des Gateways heißt `kaeso-gateway`
+
+Der Befehl des Gateways in seinem Image heißt `kaeso-gateway` und liegt unter `/usr/local/bin/kaeso-gateway`. Befehle, die Sie in seinem Container ausführen, beginnen damit:
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+Sein alter Name `kaeso` führt mindestens bis zu den 0.8-Releases noch denselben Befehl aus. Er schreibt dann einen Hinweis in die Standardfehlerausgabe; Standardausgabe und Exit-Code bleiben gleich. Das Release, das ihn entfernt, sagt das in seinen Notes.
+
+- **Nichts zu ändern** für Kaesos `compose.yaml`, das Helm-Chart, die Plattformvorlagen und den Updater, auch wenn ein Update zum vorherigen Release zurückkehrt.
+- **Eigene Skripte**, Cronjobs, Runbooks und Health-Checks, die `kaeso` im Container des Gateways ausführen, funktionieren weiter. Stellen Sie sie auf `kaeso-gateway` um, bevor der alte Name wegfällt.
+- **Ein älteres Release** hat nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten, oder `docker compose run --rm gateway <Befehl>`, das mit jedem Release funktioniert.
+
 ## Upgrade auf 0.7.0
 
 > [!IMPORTANT]

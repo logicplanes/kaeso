@@ -192,6 +192,8 @@ Das Gateway-Image ist zugleich die Kommandozeile von Kaeso. Führen Sie einen Be
 docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
+Der alte Name des Befehls, `kaeso`, funktioniert vorerst weiter ([der Befehl des Gateways](upgrades.md#der-befehl-des-gateways-heißt-kaeso-gateway)).
+
 | Befehl | Bewirkt |
 | --- | --- |
 | `kaeso-gateway setup-link` | Gibt den Einrichtungslink aus, solange die Installation keine Benutzer hat. Der Link funktioniert einmal, 24 Stunden lang, und ein neuer macht die älteren ungültig |

@@ -52,7 +52,7 @@ Ein Release ändert die Image-Tags in `compose.yaml`. Öffnen Sie die Compose-Da
 
 ## Worauf das beruht
 
-Die Datei folgt den Seiten von Coolify zu Docker Compose und zum Beitragen eines Dienstes sowie seinen magischen Variablen, wie der Quellcode von Coolify sie erzeugt, gelesen am 9. November 2026. `docker compose config` akzeptiert sie. Am 9. November 2026 lief sie lokal mit Docker, mit den Werten, die Coolify erzeugt, von Hand eingetragen: Jeder Dienst wurde gesund, der Edge sandte die APIs an das Gateway und jeden anderen Pfad an die Konsole, `kaeso-gateway setup-link` gab den Link aus, und der Benutzer `kaeso` war kein PostgreSQL-Superuser. Sie wurde noch nicht auf Coolify ausgerollt. Tun Sie das zuerst auf einem Wegwerf-Server und prüfen Sie den Einrichtungslink, eine gestreamte Antwort und die Client-Adresse in einem Anfrageprotokoll ([was geprüft wurde](index.md#was-geprüft-wurde)).
+Die Datei folgt den Seiten von Coolify zu Docker Compose und zum Beitragen eines Dienstes sowie seinen magischen Variablen, wie der Quellcode von Coolify sie erzeugt, gelesen am 9. November 2026. `docker compose config` akzeptiert sie. Am 9. November 2026 lief sie lokal mit Docker, mit den Werten, die Coolify erzeugt, von Hand eingetragen: Jeder Dienst wurde gesund, der Edge sandte die APIs an das Gateway und jeden anderen Pfad an die Konsole, das Gateway gab den Einrichtungslink aus, und der Benutzer `kaeso` war kein PostgreSQL-Superuser. Sie wurde noch nicht auf Coolify ausgerollt. Tun Sie das zuerst auf einem Wegwerf-Server und prüfen Sie den Einrichtungslink, eine gestreamte Antwort und die Client-Adresse in einem Anfrageprotokoll ([was geprüft wurde](index.md#was-geprüft-wurde)).
 
 ## Nächste Schritte
 

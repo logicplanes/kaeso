@@ -192,6 +192,8 @@ The gateway image is also Kaeso's command line. Run a command in the running gat
 docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
+The command's old name, `kaeso`, still works for now ([the gateway's command](upgrades.md#the-gateways-command-is-kaeso-gateway)).
+
 | Command | Does |
 | --- | --- |
 | `kaeso-gateway setup-link` | Prints the setup link while the install has no users. The link works once, for 24 hours, and a new one retires the older ones |

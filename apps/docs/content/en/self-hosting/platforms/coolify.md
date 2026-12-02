@@ -52,7 +52,7 @@ A release changes the image tags in `compose.yaml`. Open the resource's Compose 
 
 ## What this is based on
 
-The file follows Coolify's pages on Docker Compose and on contributing a service, and its magic variables as Coolify's source generates them, read on 2026-11-09. `docker compose config` accepts it. On 2026-11-09 it ran locally with Docker, with the values Coolify generates filled in by hand: every service turned healthy, the edge sent the APIs to the gateway and every other path to the console, `kaeso-gateway setup-link` printed the link, and the `kaeso` user wasn't a PostgreSQL superuser. It hasn't been deployed on Coolify. Do that on a disposable server first, and check the setup link, a streamed completion and the client address in a request log ([what was validated](index.md#what-was-validated)).
+The file follows Coolify's pages on Docker Compose and on contributing a service, and its magic variables as Coolify's source generates them, read on 2026-11-09. `docker compose config` accepts it. On 2026-11-09 it ran locally with Docker, with the values Coolify generates filled in by hand: every service turned healthy, the edge sent the APIs to the gateway and every other path to the console, the gateway printed the setup link, and the `kaeso` user wasn't a PostgreSQL superuser. It hasn't been deployed on Coolify. Do that on a disposable server first, and check the setup link, a streamed completion and the client address in a request log ([what was validated](index.md#what-was-validated)).
 
 ## Next steps
 

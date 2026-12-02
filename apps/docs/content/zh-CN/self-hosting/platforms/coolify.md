@@ -52,7 +52,7 @@ Coolify 会填写名称以 `SERVICE_` 开头的值：`SERVICE_URL_EDGE_8080` 是
 
 ## 依据
 
-该文件遵循 Coolify 关于 Docker Compose 和贡献服务的页面，以及 Coolify 源代码生成魔法变量的方式，均于 2026 年 11 月 9 日阅读。`docker compose config` 接受该文件。2026 年 11 月 9 日，它在本地 Docker 中运行，Coolify 生成的值由手动填写：所有服务都变为健康，边缘服务把 API 发送到网关、把其他所有路径发送到控制台，`kaeso-gateway setup-link` 输出了链接，`kaeso` 用户不是 PostgreSQL 超级用户。它尚未在 Coolify 上部署。请先在一台临时服务器上部署，并检查设置链接、流式回复以及请求日志中的客户端地址（[已验证的内容](index.md#已验证的内容)）。
+该文件遵循 Coolify 关于 Docker Compose 和贡献服务的页面，以及 Coolify 源代码生成魔法变量的方式，均于 2026 年 11 月 9 日阅读。`docker compose config` 接受该文件。2026 年 11 月 9 日，它在本地 Docker 中运行，Coolify 生成的值由手动填写：所有服务都变为健康，边缘服务把 API 发送到网关、把其他所有路径发送到控制台，网关输出了设置链接，`kaeso` 用户不是 PostgreSQL 超级用户。它尚未在 Coolify 上部署。请先在一台临时服务器上部署，并检查设置链接、流式回复以及请求日志中的客户端地址（[已验证的内容](index.md#已验证的内容)）。
 
 ## 下一步
 

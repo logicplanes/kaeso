@@ -13,8 +13,12 @@ ARG PROFILE=release
 COPY --from=plan /src/recipe.json recipe.json
 RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-gateway --recipe-path recipe.json
 COPY . .
+# `kaeso`, the gateway's old name, stays a link to it so health checks and scripts written for
+# that name keep working; the gateway prints a note when it runs under it.
 RUN cargo build --profile "${PROFILE}" --locked -p kaeso-gateway \
- && cp "target/${PROFILE}/kaeso-gateway" /kaeso-gateway \
+ && mkdir /bin-out \
+ && install -m 0555 "target/${PROFILE}/kaeso-gateway" /bin-out/kaeso-gateway \
+ && ln -s kaeso-gateway /bin-out/kaeso \
  && rm -rf target
 
 FROM chef AS mock-build
@@ -43,7 +47,7 @@ LABEL org.opencontainers.image.title="Kaeso gateway" \
       org.opencontainers.image.url="https://kaeso.app" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
       org.opencontainers.image.licenses="MIT"
-COPY --from=build --chmod=0555 /kaeso-gateway /usr/local/bin/kaeso-gateway
+COPY --from=build /bin-out/ /usr/local/bin/
 USER nonroot:nonroot
 # Inside the container the metrics listen on every interface, so a port published to the
 # host's loopback reaches them; Compose publishes 9100 nowhere and Caddy never routes it.

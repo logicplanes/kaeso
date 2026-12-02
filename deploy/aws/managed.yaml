@@ -505,7 +505,8 @@ Resources:
           ReadonlyRootFilesystem: true
           StopTimeout: 75
           HealthCheck:
-            Command: [CMD, /usr/local/bin/kaeso-gateway, healthcheck]
+            # The gateway's old name, which every image has, so a checkout between releases still works with the image pinned above.
+            Command: [CMD, /usr/local/bin/kaeso, healthcheck]
             Interval: 10
             Timeout: 5
             StartPeriod: 60

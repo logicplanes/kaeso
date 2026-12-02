@@ -60,7 +60,7 @@ A release changes the image tags in `docker-compose.yml`. Open the service's Com
 
 ## What this is based on
 
-The template follows the format of Dokploy's template repository and Dokploy's source for importing a template and for its helpers, read on 2026-11-09. `docker compose config` accepts the Compose file with the template's environment. On 2026-11-09 it ran locally with Docker, with that environment filled in by hand: every service turned healthy, the edge sent the APIs to the gateway and every other path to the console, the gateway migrated ClickHouse, `kaeso-gateway setup-link` printed the link, and the `kaeso` user wasn't a PostgreSQL superuser. It hasn't been imported into Dokploy. Do that on a disposable server first, and check the setup link, a streamed completion and the client address in a request log ([what was validated](index.md#what-was-validated)).
+The template follows the format of Dokploy's template repository and Dokploy's source for importing a template and for its helpers, read on 2026-11-09. `docker compose config` accepts the Compose file with the template's environment. On 2026-11-09 it ran locally with Docker, with that environment filled in by hand: every service turned healthy, the edge sent the APIs to the gateway and every other path to the console, the gateway migrated ClickHouse, the gateway printed the setup link, and the `kaeso` user wasn't a PostgreSQL superuser. It hasn't been imported into Dokploy. Do that on a disposable server first, and check the setup link, a streamed completion and the client address in a request log ([what was validated](index.md#what-was-validated)).
 
 ## Next steps
 

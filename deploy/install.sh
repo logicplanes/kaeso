@@ -165,16 +165,7 @@ main() {
 
   certificate_ready || explain_certificate
 
-  setup="$(docker compose exec -T gateway kaeso-gateway setup-link </dev/null 2>&1 || true)"
-  link="$(printf '%s\n' "$setup" | grep -m1 -oE 'https?://[^[:space:]]*/setup#token=[^[:space:]]+' || true)"
-  if [ -n "$link" ]; then
-    say "Kaeso is running. Open this link to create the first user:"
-    echo
-    printf '%s\n' "$setup"
-    open_link "$link"
-  else
-    say "Kaeso is running at $(address). Sign in there."
-  fi
+  print_setup_link
   echo
 
   if [ "$domain" = localhost ]; then
@@ -730,6 +721,26 @@ open_link() {
     echo
     echo "It's open in your browser."
   fi
+}
+
+# Through the image's entrypoint, which names the gateway's command in every release --version may install.
+print_setup_link() {
+  log="$(mktemp)"
+  status=0
+  setup="$(docker compose run --rm --no-deps -T gateway setup-link </dev/null 2>"$log")" || status=$?
+  link="$(printf '%s\n' "$setup" | grep -m1 -oE 'https?://[^[:space:]]*/setup#token=[^[:space:]]+' || true)"
+  if [ -n "$link" ]; then
+    say "Kaeso is running. Open this link to create the first user:"
+    echo
+    printf '%s\n' "$setup"
+    open_link "$link"
+  elif [ "$status" -ne 0 ]; then
+    tail -n 5 "$log" >&2
+    say "Kaeso is running at $(address), but the installer couldn't print the setup link. Print it in $here with: docker compose run --rm gateway setup-link"
+  else
+    say "Kaeso is running at $(address). Sign in there."
+  fi
+  rm -f "$log"
 }
 
 address() {

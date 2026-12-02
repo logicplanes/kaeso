@@ -309,6 +309,45 @@ mod tests {
     }
 
     #[test]
+    fn a_gateway_from_before_the_rename_moves_to_the_new_images_command_and_health_check() {
+        let named = |program: &str| {
+            json!({
+                "Entrypoint": [program],
+                "Healthcheck": { "Test": ["CMD", program, "healthcheck"] },
+            })
+        };
+        let old_name = named("/usr/local/bin/kaeso");
+        let mut c = container();
+        let mut old = old_image();
+        for config in [&mut c["Config"], &mut old["Config"]] {
+            config["Entrypoint"] = old_name["Entrypoint"].clone();
+            config["Healthcheck"] = old_name["Healthcheck"].clone();
+        }
+        let mut new = old_image();
+        new["Id"] = json!("sha256:new");
+        let new_name = named("/usr/local/bin/kaeso-gateway");
+        new["Config"]["Entrypoint"] = new_name["Entrypoint"].clone();
+        new["Config"]["Healthcheck"] = new_name["Healthcheck"].clone();
+
+        let mut moved = spec(&c, &old, &new, "x").unwrap();
+        assert!(moved.get("Entrypoint").is_none() && moved.get("Healthcheck").is_none());
+        start_period(&mut moved, std::time::Duration::from_secs(600));
+        assert_eq!(
+            moved["Healthcheck"],
+            json!({ "StartPeriod": 600_000_000_000_u64 }),
+            "Docker takes the test from the new image"
+        );
+
+        let own = json!({ "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck", "--ready"] });
+        c["Config"]["Healthcheck"] = own.clone();
+        assert_eq!(
+            spec(&c, &old, &new, "x").unwrap()["Healthcheck"],
+            own,
+            "an operator's own check keeps the old name, which the image still answers to"
+        );
+    }
+
+    #[test]
     fn settings_of_the_service_that_differ_from_the_image_stay() {
         let mut c = container();
         c["Config"]["Cmd"] = json!(["serve", "--verbose"]);

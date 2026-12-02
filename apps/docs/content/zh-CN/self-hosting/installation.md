@@ -192,6 +192,8 @@ KAESO_CLICKHOUSE_URL=https://kaeso:secret@clickhouse.example.com:8443
 docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
+该命令的旧名称 `kaeso` 目前仍可使用（[网关的命令](upgrades.md#网关的命令是-kaeso-gateway)）。
+
 | 命令 | 作用 |
 | --- | --- |
 | `kaeso-gateway setup-link` | 在实例还没有用户时打印设置链接。链接仅可使用一次，24 小时内有效，新链接会让旧链接失效 |

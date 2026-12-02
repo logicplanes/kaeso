@@ -164,7 +164,21 @@ macro_rules! say {
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+// The image keeps the old name as a link to this binary, so health checks and scripts written
+// for it keep working; the note goes to standard error, so what a script reads stays the same.
+const OLD_NAME: &str = "kaeso";
+const OLD_NAME_NOTE: &str = "note: `kaeso` is the old name of this command and still works for now; use `kaeso-gateway` instead (https://docs.kaeso.app/self-hosting/upgrades#the-gateways-command-is-kaeso-gateway)";
+
+fn called_by_old_name(program: Option<&std::ffi::OsStr>) -> bool {
+    program
+        .and_then(|p| std::path::Path::new(p).file_stem())
+        .is_some_and(|name| name == OLD_NAME)
+}
+
 fn main() -> Result<()> {
+    if called_by_old_name(std::env::args_os().next().as_deref()) {
+        writeln!(std::io::stderr(), "{OLD_NAME_NOTE}").ok();
+    }
     let cli = Cli::parse();
     match cli.command.unwrap_or(Command::Serve) {
         Command::MasterKey(MasterKeyCommand::Generate) => {
@@ -563,6 +577,25 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
+
+    #[test]
+    fn only_the_old_name_gets_the_note_wherever_it_lives() {
+        let called = |program: &str| called_by_old_name(Some(std::ffi::OsStr::new(program)));
+        for old in ["kaeso", "/usr/local/bin/kaeso", "./kaeso", "kaeso.exe"] {
+            assert!(called(old), "{old}");
+        }
+        for other in [
+            "kaeso-gateway",
+            "/usr/local/bin/kaeso-gateway",
+            "target/debug/kaeso-gateway",
+            "/usr/local/bin/kaeso/serve",
+            "kaeso-testkit",
+            "",
+        ] {
+            assert!(!called(other), "{other}");
+        }
+        assert!(!called_by_old_name(None));
+    }
 
     #[cfg(unix)]
     #[test]

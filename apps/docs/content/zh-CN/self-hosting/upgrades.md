@@ -52,6 +52,20 @@ version={{version}}
 
 更新器无法安装某个版本时，控制台会显示带有确切版本号的安装脚本命令。
 
+## 网关的命令是 `kaeso-gateway`
+
+网关镜像中的命令是 `kaeso-gateway`，位于 `/usr/local/bin/kaeso-gateway`。您在其容器中运行的命令都以它开头：
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+旧名称 `kaeso` 仍会运行同一个命令，至少保留到 0.8 系列版本。它会在标准错误输出中加一条提示；标准输出和退出码保持不变。移除它的版本会在发布说明中写明。
+
+- **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。
+- **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
+- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称，或使用适用于所有版本的 `docker compose run --rm gateway <命令>`。
+
 ## 升级到 0.7.0
 
 > [!IMPORTANT]
