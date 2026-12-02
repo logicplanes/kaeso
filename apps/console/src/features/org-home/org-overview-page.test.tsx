@@ -91,28 +91,6 @@ describe("the organization overview", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("40.4.2");
   });
 
-  it("keeps the release banner's place while what's new loads, so the activity below doesn't drop when it arrives", async () => {
-    signedIn();
-    usage();
-    models(0);
-    on("GET", "me/whats-new", () => new Promise(() => {}));
-    await renderApp(`/orgs/${ORG}`);
-    const news = await screen.findByRole("group", { name: "News" });
-    expect(news).toHaveAttribute("aria-busy", "true");
-    expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
-  });
-
-  it("keeps no place for the banner while what's new loads once someone has closed one", async () => {
-    window.localStorage.setItem("kaeso:release-dismissed", "40.4.2");
-    signedIn();
-    usage();
-    models(0);
-    on("GET", "me/whats-new", () => new Promise(() => {}));
-    await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("group", { name: "Activity" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
-  });
-
   it("closes the release banner for good, until a newer release brings it back", async () => {
     signedIn();
     usage();

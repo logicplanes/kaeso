@@ -97,7 +97,8 @@ export const Announcement = forwardRef<
       <section ref={ref} className={cn("@container flex min-h-52 min-w-0 items-center gap-12 bg-raised py-8 pr-10 pl-20", className)}>
         <div className="flex min-w-0 flex-1 flex-col @cell-lg:flex-row @cell-lg:items-baseline @cell-lg:gap-8">
           <h2 className="min-w-0 truncate text-body font-semibold text-fg">{title}</h2>
-          {eyebrow && <p className="min-w-0 text-small text-pretty text-fg-secondary @cell-lg:truncate">{eyebrow}</p>}
+          {/* Under the name on a narrow row the kind wraps, and always takes two lines' room so a placeholder holds its size. */}
+          {eyebrow && <p className="min-h-36 min-w-0 text-small text-pretty text-fg-secondary @cell-lg:min-h-0 @cell-lg:truncate">{eyebrow}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {actions}
@@ -115,7 +116,7 @@ export const Announcement = forwardRef<
       <div className="flex min-w-0 flex-1 flex-col justify-center px-20 py-24">
         <h2 className={cn("text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>
         {eyebrow && <p className="mt-6 text-small font-medium text-fg-secondary">{eyebrow}</p>}
-        {description && <p className="mt-12 line-clamp-4 min-h-40 max-w-summary text-body text-pretty text-fg-secondary">{description}</p>}
+        {description && <p className="mt-12 line-clamp-2 min-h-40 max-w-summary text-body text-pretty text-fg-secondary">{description}</p>}
         {actions && <div className="mt-16 flex flex-wrap items-center gap-8">{actions}</div>}
       </div>
       {accent !== undefined && <AccentArt />}

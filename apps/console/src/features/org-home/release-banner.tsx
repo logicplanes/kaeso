@@ -1,9 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Announcement, Dashboard, isReleaseArtSpec, releaseArtFor, releaseArtHue } from "@logicplanes/kaeso-ui";
-import { whatsNewQuery } from "~/api/queries/whats-new";
 import { t } from "~/i18n";
-import { ReleaseBannerPending, ReadWhatsNew } from "./release-banner-pending";
+import { ReleaseBannerPending, ReadWhatsNew, useReleases } from "./release-banner-pending";
 import { dismissRelease, dismissedRelease } from "./release-dismissed";
 
 const firstSentence = (notes: string) =>
@@ -19,13 +17,6 @@ const firstSentence = (notes: string) =>
         .trim(),
     )
     .find((l) => l.length > 0) ?? "";
-
-function useReleases() {
-  const news = useQuery(whatsNewQuery);
-  const all = news.data ? [...news.data.releases, news.data.running] : [];
-  const unique = all.filter((r, i) => all.findIndex((x) => x.version === r.version) === i);
-  return { loading: news.isPending, releases: unique.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "")), running: news.data?.running };
-}
 
 export function ReleaseBanner() {
   const { loading, releases, running } = useReleases();

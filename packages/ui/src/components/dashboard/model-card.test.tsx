@@ -51,9 +51,9 @@ describe("Announcement", () => {
     expect(section).toHaveTextContent("Kaeso 40.5.0New releaseSearch on every list.Read what's new");
   });
 
-  it("keeps two lines' room for a one-line summary, sets it in lines of a readable length and cuts it only after four lines", () => {
+  it("keeps two lines' room for a one-line summary, sets it in lines of a readable length and cuts it after two, so it is as tall while it loads as after", () => {
     render(<Announcement title="Kaeso 40.5.0" description="Search on every list." />);
-    expect(screen.getByText("Search on every list.")).toHaveClass("line-clamp-4", "min-h-40", "max-w-summary");
+    expect(screen.getByText("Search on every list.")).toHaveClass("line-clamp-2", "min-h-40", "max-w-summary");
   });
 
   it("draws Kaeso's squares in the news's hue beside the words, hidden from assistive technology, and nothing without a hue", () => {
@@ -88,7 +88,7 @@ describe("Announcement", () => {
     const section = screen.getByRole("heading", { name: "Kaeso 40.5.0-rc.1", level: 2 }).closest("section") as HTMLElement;
     expect(section).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new");
     expect(section).toHaveClass("min-h-52");
-    expect(screen.getByText("Pre-release, running now")).toHaveClass("@cell-lg:truncate");
+    expect(screen.getByText("Pre-release, running now")).toHaveClass("@cell-lg:truncate", "min-h-36", "@cell-lg:min-h-0");
     expect(screen.getByText("Pre-release, running now")).not.toHaveClass("truncate");
     expect(screen.getByText("Pre-release, running now")).not.toHaveClass("hidden");
     expect(screen.getByText("Pre-release, running now").parentElement).toHaveClass("flex-col", "@cell-lg:flex-row");
