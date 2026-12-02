@@ -13,6 +13,8 @@ const firstSentence = (notes: string) =>
     .map((l) =>
       l
         .replace(/^[>*\-\s]+/, "")
+        .replace(/\s*\(\[#\d+\]\([^)]*\)\)/g, "")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
         .replace(/\*\*|__|`/g, "")
         .trim(),
     )
@@ -33,6 +35,7 @@ export function ReleaseBanner() {
   if (!latest || latest.version === dismissed) return null;
   const art = isReleaseArtSpec(latest.art) ? latest.art : releaseArtFor(latest.version);
   const isNew = latest.version !== running?.version;
+  const quiet = !!latest.prerelease;
   return (
     <Dashboard aria-label={t("kaeso.home.news", "News")}>
       <Announcement
@@ -48,7 +51,8 @@ export function ReleaseBanner() {
         }
         title={t("kaeso.home.releaseTitle", "Kaeso {version}", { version: latest.version })}
         description={firstSentence(latest.notes) || t("kaeso.home.noSummary", "There's no summary of this release to show here.")}
-        actions={<ReadWhatsNew />}
+        actions={<ReadWhatsNew quiet={quiet} />}
+        quiet={quiet}
         scheme={releaseArtScheme(art)}
         onDismiss={() => {
           dismissRelease(latest.version);

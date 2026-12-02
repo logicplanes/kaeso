@@ -274,7 +274,7 @@ describe("the organization overview", () => {
         within(list)
           .getAllByRole("button")
           .map((b) => b.textContent),
-      ).toEqual(["CCheckout assistant", "SSupport triage"]),
+      ).toEqual(["Checkout assistant", "Support triage"]),
     );
     expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
@@ -460,8 +460,8 @@ describe("the organization overview", () => {
     });
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
-    await waitFor(() => expect(news).toHaveTextContent("Pre-release, running now"));
-    expect(news).toHaveTextContent("Faster lists.");
+    await waitFor(() => expect(news).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new"));
+    expect(news).not.toHaveTextContent("Faster lists.");
   });
 
   it("cards models without a date, a context or prices, and opens the catalogue from the list and the dialog", async () => {

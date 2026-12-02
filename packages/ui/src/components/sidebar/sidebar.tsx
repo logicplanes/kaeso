@@ -25,6 +25,7 @@ import { showsText, useHiddenDescription } from "../../utils/hidden-description.
 import { useStoredState } from "../../hooks/use-stored-state.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "./sidebar-context.js";
 import { Icon, type IconData } from "../icon/icon.js";
+import { Kbd } from "../kbd/kbd.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Skeleton } from "../skeleton/skeleton.js";
@@ -602,6 +603,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
             {rail && named && <span className="sr-only">{label}</span>}
             {rail && hasCaption && <span className="sr-only">{caption}</span>}
             {!rail && trailing}
+            {!rail && <Icon icon={icons.unfold} size="xs" className="shrink-0 text-fg-tertiary transition-control group-hover/sw:text-fg-secondary" />}
           </button>
         }
       >
@@ -971,6 +973,53 @@ const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function Sideba
 });
 Action.displayName = "Sidebar.Action";
 
+const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(function SidebarSearch({ label, shortcut, onClick, className }, ref) {
+  const { rail } = useLayout();
+  const sheet = useContext(SidebarSheetContext);
+  if (rail) {
+    return (
+      <div className="flex shrink-0 justify-center pb-8">
+        <Action ref={ref} icon={icons.search} label={label} shortcut={shortcut} onClick={onClick} className={className} />
+      </div>
+    );
+  }
+  return (
+    <div className="shrink-0 px-12 pb-8">
+      <button
+        ref={ref}
+        type="button"
+        onClick={() => {
+          onClick?.();
+          if (sheet && !sheet.peek) sheet.close();
+        }}
+        className={cn(
+          "flex h-32 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar bg-fill-1 pr-8 pl-16 text-left text-body text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
+          className,
+        )}
+      >
+        <Icon icon={icons.search} size="sm" className="size-18 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {shortcut && (
+          <span aria-hidden className="flex shrink-0 coarse:hidden">
+            <Kbd keys={shortcut} />
+          </span>
+        )}
+      </button>
+    </div>
+  );
+});
+Search.displayName = "Sidebar.Search";
+
+const Mark = forwardRef<SVGSVGElement, { label?: string | undefined; className?: string | undefined }>(function SidebarMark(
+  { label = "Kaeso", className },
+  ref,
+) {
+  const { rail } = useLayout();
+  if (rail) return null;
+  return <NavWordmark ref={ref} title={label} className={cn("mr-8 h-10 w-48 text-fg-tertiary", className)} />;
+});
+Mark.displayName = "Sidebar.Mark";
+
 const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarCollapseToggle({ className }, ref) {
   const { collapsed, setCollapsed, shortcut } = useSidebar();
   const sheet = useContext(SidebarSheetContext);
@@ -1044,6 +1093,8 @@ export const Sidebar = Object.assign(Root, {
   Item,
   BackLink,
   Action,
+  Search,
+  Mark,
   Loading,
   RailToggle,
   CollapseToggle,

@@ -51,11 +51,40 @@ export const Announcement = forwardRef<
     actions?: ReactNode | undefined;
     art?: ReactNode | undefined;
     scheme?: "light" | "dark" | undefined;
+    quiet?: boolean | undefined;
     onDismiss?: (() => void) | undefined;
     className?: string | undefined;
   }
->(function Announcement({ eyebrow, title, description, actions, art, scheme, onDismiss, className }, ref) {
+>(function Announcement({ eyebrow, title, description, actions, art, scheme, quiet, onDismiss, className }, ref) {
   const t = useUiText();
+  const dismiss = onDismiss && (
+    <button
+      type="button"
+      aria-label={t("banner.dismiss", "Dismiss")}
+      onClick={onDismiss}
+      className={cn(
+        "inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-control tap-target focus-ring",
+        quiet ? "relative -mr-6" : "absolute top-12 right-12",
+        art && !quiet ? "material-secondary" : "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
+      )}
+    >
+      <Icon icon={icons.close} size="sm" />
+    </button>
+  );
+  if (quiet) {
+    return (
+      <section ref={ref} className={cn("flex min-h-52 min-w-0 flex-wrap items-center gap-x-12 gap-y-4 bg-raised px-20 py-8", className)}>
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-8">
+          <h2 className="text-body font-semibold text-fg">{title}</h2>
+          {eyebrow && <p className="text-small text-fg-secondary">{eyebrow}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-8">
+          {actions}
+          {dismiss}
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       ref={ref}
@@ -63,25 +92,11 @@ export const Announcement = forwardRef<
       className={cn("relative flex min-w-0 flex-col justify-center overflow-hidden bg-raised px-20 py-24", className)}
     >
       {art && <div className="absolute inset-0">{art}</div>}
-      <h2 className={cn("relative text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-32")}>{title}</h2>
+      <h2 className={cn("relative text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>
       {eyebrow && <p className="relative mt-6 text-small font-medium text-fg-secondary">{eyebrow}</p>}
-      {/* Two lines' room whatever the text, so the news keeps its size while it loads and whatever its line says. */}
-      {description && <p className="relative mt-12 line-clamp-2 min-h-40 max-w-480 text-body text-fg-secondary">{description}</p>}
+      {description && <p className="relative mt-12 line-clamp-4 min-h-40 max-w-640 text-body text-pretty text-fg-secondary">{description}</p>}
       {actions && <div className="relative mt-16 flex flex-wrap items-center gap-8">{actions}</div>}
-      {onDismiss && (
-        <button
-          type="button"
-          aria-label={t("banner.dismiss", "Dismiss")}
-          onClick={onDismiss}
-          className={cn(
-            "absolute top-12 right-12 inline-flex size-24 cursor-pointer items-center justify-center rounded-pill transition-control tap-target focus-ring",
-            // On artwork it sits on its own raised surface, like the actions' buttons, so it reads over any shape or light.
-            art ? "material-secondary" : "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
-          )}
-        >
-          <Icon icon={icons.close} size="xs" />
-        </button>
-      )}
+      {dismiss}
     </section>
   );
 });

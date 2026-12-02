@@ -1,4 +1,13 @@
-export { KAESO_CHARTS_DEFAULT_VARIANTS, KAESO_CHARTS_VARIANTS, TOKEN_KIND_ORDER, VIZ, axisLabelIndexes, tokenKindColor, tokenKindLabel } from "./core.js";
+export {
+  KAESO_CHARTS_DEFAULT_VARIANTS,
+  KAESO_CHARTS_VARIANTS,
+  TOKEN_KIND_ORDER,
+  VIZ,
+  axisLabelIndexes,
+  seriesColors,
+  tokenKindColor,
+  tokenKindLabel,
+} from "./core.js";
 export type { AxisDate, ChartState, LegendItem, TableData, TokenKind, TooltipRow } from "./core.js";
 export { KAESO_TIMESERIES_CHART_DEFAULT_VARIANTS, KAESO_TIMESERIES_CHART_VARIANTS, TimeseriesChart } from "./timeseries.js";
 export type { TimePoint, TimeSeries, TimeseriesChartProps } from "./timeseries.js";

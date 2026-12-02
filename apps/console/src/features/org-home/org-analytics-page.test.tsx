@@ -180,8 +180,8 @@ describe("organization analytics", () => {
     await within(table).findByRole("link", { name: "Checkout assistant" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("gridcell")[0]?.textContent)).toEqual([
-      "CCheckout assistant",
-      "SSupport triage",
+      "Checkout assistant",
+      "Support triage",
       "OOld pilotArchived",
       "proj_deleted",
     ]);

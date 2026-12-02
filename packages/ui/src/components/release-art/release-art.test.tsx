@@ -191,6 +191,30 @@ describe("release artwork", () => {
   });
 });
 
+describe("the glow on a strip", () => {
+  it("nests five squares in its right half, each inside the one before, and none in the other shapes", () => {
+    const spec = releaseArtFor("0.7.5");
+    const squares = (shape: "banner" | "wide" | "strip") => {
+      const out: { x: number; y: number; s: number }[] = [];
+      walk(drawReleaseArt(spec, { shape }), (n) => {
+        if (n.tag === "rect" && n.attrs?.stroke === "#ffffff") out.push({ x: Number(n.attrs.x), y: Number(n.attrs.y), s: Number(n.attrs.width) });
+      });
+      return out;
+    };
+    const strip = squares("strip");
+    expect(strip).toHaveLength(5);
+    expect(strip[0]!.x).toBeGreaterThanOrEqual(600);
+    for (let i = 1; i < strip.length; i++) {
+      const [outer, inner] = [strip[i - 1]!, strip[i]!];
+      expect(inner.s).toBeLessThan(outer.s);
+      expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+      expect(inner.x + inner.s).toBeLessThanOrEqual(outer.x + outer.s);
+    }
+    expect(squares("banner")).toHaveLength(0);
+    expect(squares("wide")).toHaveLength(0);
+  });
+});
+
 describe("ReleaseArt", () => {
   it("is an image with a label that shows its title and eyebrow", () => {
     const flat: ReleaseArtSpec = { version: 1, seed: 9, style: "albers", palette: 2 };

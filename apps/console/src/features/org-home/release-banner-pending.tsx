@@ -3,9 +3,9 @@ import { t } from "~/i18n";
 import { dismissedRelease } from "./release-dismissed";
 import { showWhatsNew } from "~/shell/whats-new-request";
 
-export function ReadWhatsNew() {
+export function ReadWhatsNew({ quiet }: { quiet?: boolean | undefined }) {
   return (
-    <Button size="sm" onClick={() => showWhatsNew()}>
+    <Button size="sm" variant={quiet ? "secondary" : "primary"} onClick={() => showWhatsNew()}>
       {t("kaeso.home.readWhatsNew", "Read what's new")}
     </Button>
   );

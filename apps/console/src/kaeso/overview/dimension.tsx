@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  Avatar,
   CellInset,
   DataTable,
   Dashboard,
@@ -22,6 +21,7 @@ import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { previousPeriod } from "~/format/period";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
+import { ProjectPicture, useProjectColors } from "~/kaeso/project-picture";
 import { totalTokens } from "~/kaeso/tokens";
 import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
@@ -127,7 +127,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       const p = o.projectOf(e.key);
       return (
         <span className="flex min-w-0 items-center gap-8">
-          <Avatar name={e.name} {...(p?.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />
+          <ProjectPicture org={o.org} project={p ?? { id: e.key, name: e.name }} />
           <span className="min-w-0 truncate">{e.name}</span>
         </span>
       );
@@ -156,9 +156,10 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         ? (key: string) => void navigate({ href: `${logs}?${filter(key)}` })
         : undefined;
 
+  const colors = useProjectColors(o.org);
   const shareSlices = (value: (e: Entity) => number) => {
     const ranked = [...entities].filter((e) => value(e) > 0).sort((a, b) => value(b) - value(a));
-    const top = ranked.slice(0, SHARES).map((e) => ({ id: e.key, label: e.name, value: value(e) }));
+    const top = ranked.slice(0, SHARES).map((e) => ({ id: e.key, label: e.name, value: value(e), ...(dim === "project" ? { color: colors.get(e.key) } : {}) }));
     const rest = ranked.slice(SHARES).reduce((a, e) => a + value(e), 0);
     return rest > 0 ? [...top, { id: "other", label: t("kaeso.overview.other", "Other"), value: rest, color: "var(--k-fill-3)" }] : top;
   };

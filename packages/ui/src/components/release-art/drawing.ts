@@ -552,6 +552,38 @@ export function releaseArtGlowText(name: string, w: number, h: number) {
   return { x: w / 2, y: h / 2 + size * 0.364, size: round(size), spacing: round((GLOW_NAME.spacing / GLOW_NAME.size) * size), weight: GLOW_NAME.weight };
 }
 
+// Kaeso's own motif on a strip: squares nested toward the light, each a step brighter, in the strip's right half so
+// the words on its left keep their contrast.
+const GLOW_SQUARES = 5;
+function glowSquares(spec: ReleaseArtSpec, main: Bloom, w: number, h: number): ArtNode[] {
+  const next = random(spec.seed ^ 0x5bd1e995);
+  const outer = h * 1.3;
+  const cx = Math.min(w - outer * 0.42, Math.max(w / 2 + outer / 2, main.x));
+  const cy = h * (0.5 + next() * 0.12);
+  const step = outer / (GLOW_SQUARES * 2 + 1);
+  // Each square sits lower in the one around it, as if seen from above the light.
+  const drift = step * (0.25 + next() * 0.3);
+  const lean = (next() - 0.5) * step * 0.6;
+  const out: ArtNode[] = [];
+  for (let i = 0; i < GLOW_SQUARES; i++) {
+    const s = outer - i * 2 * step;
+    out.push(
+      node("rect", {
+        x: round(cx - s / 2 + i * lean),
+        y: round(cy - s / 2 + i * drift),
+        width: round(s),
+        height: round(s),
+        fill: "#ffffff",
+        fillOpacity: 0.045,
+        stroke: "#ffffff",
+        strokeOpacity: 0.1,
+        strokeWidth: 1,
+      }),
+    );
+  }
+  return out;
+}
+
 function drawGlow(spec: ReleaseArtSpec, shape: ReleaseArtShape, prefix: string, name: string): ArtNode {
   const { w, h } = RELEASE_ART_VIEW[shape];
   const ramp = glowRamp(spec.palette);
@@ -561,6 +593,7 @@ function drawGlow(spec: ReleaseArtSpec, shape: ReleaseArtShape, prefix: string, 
     node("rect", { width: w, height: h, fill: `url(#${id("bloom")})` }),
     node("rect", { width: w, height: h, fill: `url(#${id("second")})` }),
   ];
+  if (shape === "strip") children.push(...glowSquares(spec, main, w, h));
   const text = name ? releaseArtGlowText(name, w, h) : null;
   return node("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${w} ${h}` }, [
     node("defs", {}, [

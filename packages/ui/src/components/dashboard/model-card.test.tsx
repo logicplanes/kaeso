@@ -58,9 +58,37 @@ describe("Announcement", () => {
     expect(screen.getByRole("img", { name: "Kaeso 40.5.0 artwork" })).toBeInTheDocument();
   });
 
-  it("keeps two lines' room for a one-line summary, so it is as tall as its loading state and as a longer summary", () => {
+  it("keeps two lines' room for a one-line summary and cuts a long one only after four lines", () => {
     render(<Announcement title="Kaeso 40.5.0" description="Search on every list." />);
-    expect(screen.getByText("Search on every list.")).toHaveClass("line-clamp-2", "min-h-40");
+    expect(screen.getByText("Search on every list.")).toHaveClass("line-clamp-4", "min-h-40", "max-w-640");
+  });
+
+  it("is one slim row when quiet: the title, its kind, the action and the close button, without the summary or artwork", async () => {
+    const onDismiss = vi.fn();
+    render(
+      <Announcement
+        quiet
+        eyebrow="Pre-release, running now"
+        title="Kaeso 40.5.0-rc.1"
+        description="Search on every list."
+        actions={<button type="button">Read what's new</button>}
+        art={<svg aria-label="artwork" role="img" />}
+        scheme="dark"
+        onDismiss={onDismiss}
+      />,
+    );
+    const section = screen.getByRole("heading", { name: "Kaeso 40.5.0-rc.1", level: 2 }).closest("section") as HTMLElement;
+    expect(section).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new");
+    expect(section).not.toHaveAttribute("data-theme");
+    expect(screen.queryByText("Search on every list.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("gives its close button a 32px target", () => {
+    render(<Announcement title="Kaeso 40.5.0" onDismiss={() => {}} />);
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveClass("size-32", "tap-target");
   });
 
   it("closes from a button named Dismiss, and has none when it can't be closed", async () => {
