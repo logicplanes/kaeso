@@ -51,7 +51,7 @@ Fügen Sie bis zu 20 eigene Muster hinzu: einen Namen aus Kleinbuchstaben, Ziffe
 
 ## Was Kaeso prüft
 
-Guardrails prüfen Chat-Anfragen: OpenAI Chat Completions und Responses, Anthropic Messages, Gemini und den Playground. Embeddings, Reranking, Entscheidungen, Bilder, Audio, Video, Echtzeit-Sitzungen und Token-Zählungen gehen ungeprüft durch.
+Guardrails prüfen Chat-Anfragen: OpenAI Chat Completions und Responses, Anthropic Messages, Gemini und den Playground. Embeddings, Reranking, Entscheidungen, Bilder, Audio, Video, Echtzeit-Sitzungen und Token-Zählungen gehen ungeprüft durch. Ein Projekt, das Guardrails nutzt, führt keine [Message Batches](../api/message-batches.md) aus: Die Anfragen und Antworten eines Batches kommen nicht einzeln vorbei, daher lehnt Kaeso sie ab.
 
 Die Anfragephase läuft einmal pro Anfrage: nachdem Kaeso sie gelesen hat und weiß, dass der Aufrufer das Modell nutzen darf, und vor dem [Antwort-Cache](response-cache.md) und dem ersten Schritt einer [Alias-Route](../concepts/alias-routes.md). Eine blockierte Anfrage wird nie aus dem Cache beantwortet, und jeder Schritt einer Route erhält den geprüften Text.
 

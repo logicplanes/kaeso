@@ -4,7 +4,7 @@ description: Run many requests at a lower price with OpenAI's Batch and Files AP
 order: 5
 ---
 
-A batch runs many requests to one model at the provider within 24 hours, at a lower price than live requests. Kaeso serves OpenAI's Batch and Files APIs, so the OpenAI SDK's batch flow works unchanged: upload a file of requests, create a batch, ask how it stands, and download the results ([Batch API](https://developers.openai.com/api/docs/guides/batch)).
+A batch runs many requests to one model at the provider within 24 hours, at a lower price than live requests. Kaeso serves OpenAI's Batch and Files APIs, so the OpenAI SDK's batch flow works unchanged: upload a file of requests, create a batch, ask how it stands, and download the results ([Batch API](https://developers.openai.com/api/docs/guides/batch)). For Anthropic's batch format, see the [Message Batches API](message-batches.md).
 
 ## Which models
 

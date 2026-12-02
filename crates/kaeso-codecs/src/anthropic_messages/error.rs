@@ -320,6 +320,10 @@ fn body_value(err: &KppError, request_id: Option<&str>) -> Value {
     }
 }
 
+pub(crate) fn error_value(err: &KppError) -> Value {
+    body_value(err, None)
+}
+
 fn stream_value(err: &KppError) -> Value {
     match own_body(err) {
         Some(map) => Value::Object(map.clone()),
