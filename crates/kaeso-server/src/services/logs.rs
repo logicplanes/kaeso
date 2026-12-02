@@ -186,13 +186,16 @@ impl Buffer {
         batch
     }
 
+    // Each row goes back to its place in sequence order, whichever of two failed writes returns
+    // first: trimming drops the oldest by the front of each queue.
     fn put_back(&self, batch: Vec<Entry>, cap: u64) {
         let mut shards = self.lock_all();
-        for e in batch.into_iter().rev() {
+        for e in batch {
             self.counted(&e);
             let shard = usize::try_from(e.seq % SHARDS as u64).unwrap_or(0);
             if let Some(q) = shards.get_mut(shard) {
-                q.push_front(e);
+                let at = q.partition_point(|held| held.seq < e.seq);
+                q.insert(at, e);
             }
         }
         self.trim(&mut shards, cap);
@@ -1361,6 +1364,43 @@ pub async fn run_jobs(state: &AppState) -> Result<crate::jobs::Ran, StoreError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry(size: u64) -> Entry {
+        Entry {
+            seq: 0,
+            log: None,
+            content: None,
+            parts: Vec::new(),
+            call: None,
+            call_content: None,
+            size,
+        }
+    }
+
+    #[test]
+    fn rows_of_two_failed_writes_go_back_in_order_and_the_oldest_are_dropped_first() {
+        let buffer = Buffer::default();
+        let cap = 3000;
+        // The writer's batch: one large row and fifteen small ones after it.
+        buffer.push(entry(2000), cap, usize::MAX);
+        for _ in 0..15 {
+            buffer.push(entry(10), cap, usize::MAX);
+        }
+        let older = buffer.take(100);
+        // The last flush's batch, beside it: one large row, newer than all of those.
+        buffer.push(entry(2000), cap, usize::MAX);
+        let newer = buffer.take(100);
+        // Both writes fail, the older batch back first; together they are over the cap.
+        buffer.put_back(older, cap);
+        buffer.put_back(newer, cap);
+        assert_eq!(buffer.dropped(), 1);
+        let kept: Vec<u64> = buffer.take(100).iter().map(|e| e.seq).collect();
+        assert_eq!(
+            kept,
+            (1..=16).collect::<Vec<u64>>(),
+            "only the oldest row was dropped"
+        );
+    }
 
     #[test]
     fn the_endpoint_filter_lists_every_endpoint_the_log_names() {
