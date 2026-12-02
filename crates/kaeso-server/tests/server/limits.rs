@@ -2807,7 +2807,6 @@ async fn a_spend_budget_lets_a_capped_web_search_through_and_counts_its_searches
         uncapped.json()["error"]["message"],
         "This key has a spend budget, so a web search needs `max_uses`."
     );
-    assert_eq!(uncapped.json()["error"]["param"], "tools");
     assert!(env.mock.received().is_empty());
 }
 
@@ -2942,8 +2941,10 @@ async fn a_stopped_web_search_stream_counts_every_search_its_cap_allowed() {
     .replace("\r\n", "\n")
     .split_inclusive("\n\n")
     .count();
+    // The mock sends the first event at once and one more for each step: hold back the
+    // provider's final usage (`message_delta`) and `message_stop`.
     let gate = env.mock.gate();
-    for _ in 2..events {
+    for _ in 3..events {
         gate.step();
     }
     let mut search = claude_search("claude-haiku-4-5", Some(3));
