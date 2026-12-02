@@ -53,8 +53,8 @@ export function AllowedNetworksSection({
       ? t("kaeso.networks.tooMany", "A list takes at most {max} networks.", { max: MAX_NETWORKS })
       : undefined;
   const refusal = problem ?? fieldError(save.error, "allowed_networks");
+  // Save is disabled while the draft has a problem, so a draft reaching here is a valid list.
   const submit = () => {
-    if (problem) return;
     if (warnsOwnAddress && own && excludes(entries, own)) setConfirming(true);
     else save.mutate(entries);
   };

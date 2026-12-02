@@ -591,4 +591,39 @@ describe("a key's allowed networks", () => {
     expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["2001:db8::/32"] }]);
     expect(requests("GET", "me/address")).toHaveLength(0);
   });
+
+  it("lists the key's networks, refuses more than 50 and is busy until the gateway answers", async () => {
+    signedIn();
+    projectData();
+    keyApi(apiKey({ allowed_networks: ["203.0.113.0/24", "2001:db8::/32"] }));
+    let answer = () => {};
+    on("PUT", PUT, () => new Promise((resolve) => (answer = () => resolve(apiKey({ allowed_networks: ["203.0.113.0/24"] })))));
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+    const dialog = await sheet();
+    expect(await within(dialog).findByText("203.0.113.0/24")).toBeInTheDocument();
+    expect(within(dialog).getByText("2001:db8::/32")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Edit allowed networks" }));
+    const field = within(dialog).getByRole("textbox", { name: "Networks" });
+    expect(field).toHaveValue("203.0.113.0/24\n2001:db8::/32");
+    await user.clear(field);
+    await user.click(field);
+    await user.paste(Array.from({ length: 51 }, (_, i) => `198.51.100.${i}`).join("\n"));
+    expect(within(dialog).getByText("A list takes at most 50 networks.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(within(dialog).queryByRole("textbox", { name: "Networks" })).not.toBeInTheDocument();
+    expect(within(dialog).getByText("2001:db8::/32")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Edit allowed networks" }));
+    await user.clear(within(dialog).getByRole("textbox", { name: "Networks" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Networks" }), "203.0.113.0/24");
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    await user.click(save);
+    await waitFor(() => expect(save).toHaveAttribute("aria-busy", "true"));
+    answer();
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["203.0.113.0/24"] }]);
+  });
 });

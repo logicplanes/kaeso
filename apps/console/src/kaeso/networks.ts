@@ -14,8 +14,8 @@ function v4(text: string): bigint | null {
 }
 
 function v6(text: string): bigint | null {
-  const halves = text.split("::");
-  if (halves.length > 2) return null;
+  const [first = "", second, ...more] = text.split("::");
+  if (more.length > 0) return null;
   const groups = (half: string): bigint[] | null => {
     if (!half) return [];
     const out: bigint[] = [];
@@ -30,11 +30,11 @@ function v6(text: string): bigint | null {
     }
     return out;
   };
-  const head = groups(halves[0] ?? "");
-  const tail = halves.length === 2 ? groups(halves[1] ?? "") : [];
+  const head = groups(first);
+  const tail = second === undefined ? [] : groups(second);
   if (!head || !tail) return null;
   const missing = 8 - head.length - tail.length;
-  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  if (second === undefined ? missing !== 0 : missing < 1) return null;
   return [...head, ...Array<bigint>(missing).fill(0n), ...tail].reduce((value, group) => (value << 16n) | group, 0n);
 }
 
