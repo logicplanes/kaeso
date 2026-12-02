@@ -25,7 +25,9 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 | `KeyName`, `AllowedSshCidr` | SSH access, which `kaeso-gateway setup-link` and upgrades by hand need |
 | `HostedZoneId` | A Route 53 zone of the domain, to create its record |
 
-Once the stack is complete and the certificate is issued, run the `SetupLink` output over SSH to print the one-time setup link. Updates work as on any Compose install: from the console, automatically, or by hand ([upgrades](../upgrades.md)).
+Once the stack is complete and the certificate is issued, run the `SetupLink` output over SSH to print the one-time setup link. The installer leaves it out of the instance's boot log. Updates work as on any Compose install: from the console, automatically, or by hand ([upgrades](../upgrades.md)).
+
+To move an existing server to another domain, don't update the stack: an update can resolve a newer Ubuntu image and replace the instance with its disk. Point the new domain's A record at the `PublicIp` output. Then, as root on the server, set `KAESO_DOMAIN` in `/opt/kaeso/.env` and run `docker compose --project-directory /opt/kaeso up -d`; Caddy gets the certificate for the new name.
 
 ## Managed production
 
@@ -41,7 +43,7 @@ Once the stack is complete and the certificate is issued, run the `SetupLink` ou
 ```bash
 aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/managed.yaml --capabilities CAPABILITY_IAM \
   --parameter-overrides Domain=kaeso.example.com CertificateArn=arn:aws:acm:eu-central-1:123456789012:certificate/example \
-  MasterKeys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
+  MasterKeys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
   SetupEmail=owner@example.com SmtpHost=smtp.example.com SmtpUser=kaeso SmtpPassword=secret SmtpFrom="Kaeso <kaeso@example.com>"
 ```
 

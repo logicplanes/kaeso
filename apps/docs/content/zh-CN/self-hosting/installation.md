@@ -54,11 +54,12 @@ echo KAESO_MAIL_TRANSPORT=log >> .env
 
 ### 创建主密钥
 
-主密钥用于加密 Kaeso 保存的服务商密钥。将一个主密钥生成到 `master-keys` 中，Compose 会把它作为 Docker secret 交给网关：
+主密钥用于加密 Kaeso 保存的服务商密钥。将一个主密钥生成到 `master-keys` 中，Compose 会把它作为 Docker secret 交给网关。`--log-driver none` 让密钥不进入 Docker 的容器日志，`umask 077` 让该文件创建时只有您能读取：
 
 ```bash
-docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} \
-  master-key generate > master-keys
+(umask 077 && docker run --rm --log-driver none \
+  ghcr.io/logicplanes/kaeso-gateway:{{version}} \
+  master-key generate > master-keys)
 sudo chown 65532:65532 master-keys && sudo chmod 0400 master-keys
 ```
 
@@ -193,6 +194,8 @@ docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
 该命令的旧名称 `kaeso` 目前仍可使用（[网关的命令](upgrades.md#网关的命令是-kaeso-gateway)）。
+
+`setup-link`、`user sign-in-link` 和 `master-key generate` 会输出机密。请用 `docker compose exec` 运行它们，Docker 不会记录其输出；或者在一次性容器中用 `docker run --rm --log-driver none` 运行。
 
 | 命令 | 作用 |
 | --- | --- |

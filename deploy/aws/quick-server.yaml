@@ -90,7 +90,7 @@ Resources:
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -q
             apt-get install -y -q curl ca-certificates
-            curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain "${Domain}" --dir /opt/kaeso --install-docker ${VersionFlag}
+            curl -fsSL https://kaeso.app/install.sh | KAESO_NO_SETUP_LINK=yes sh -s -- --domain "${Domain}" --dir /opt/kaeso --install-docker ${VersionFlag}
           - VersionFlag: !If [HasVersion, !Sub "--version ${KaesoVersion}", ""]
       Tags:
         - { Key: Name, Value: !Sub "${AWS::StackName}-kaeso" }
@@ -122,4 +122,4 @@ Outputs:
     Value: !Ref Address
   SetupLink:
     Description: Prints the one-time setup link; the install's folder is /opt/kaeso.
-    Value: !Sub "ssh ubuntu@${Address} 'cd /opt/kaeso && (sudo docker compose exec -T gateway kaeso-gateway setup-link || sudo docker compose exec -T gateway kaeso setup-link)'"
+    Value: !Sub "ssh ubuntu@${Address} 'sudo docker compose --project-directory /opt/kaeso exec -T gateway kaeso-gateway setup-link || sudo docker compose --project-directory /opt/kaeso exec -T gateway kaeso setup-link'"
