@@ -42,6 +42,17 @@ Kaeso 向用户展示的每个词都有英语、德语和简体中文版本（`e
 - 由库格式化的单位
 - 人名和组织名称
 
+## 已更名的产品
+
+Kaeso 所对接的产品改名后，所有面向用户的文字都使用新名称。在每个页面首次提及时，以及在标题和描述中，旧名称写在新名称旁边，方便按旧名称搜索的人找到页面。产品自身仍在使用的标识符保留旧词，Kaeso 自己存储的值、API 字段和文件名也一样。已发布的更新日志条目和文章保持原样。
+
+| 旧名称 | 现名称 | 英文、德文和中文的首次提及 | 保持不变 |
+| --- | --- | --- | --- |
+| Cursor | Grok Build | Grok Build (formerly Cursor), Grok Build (früher Cursor), Grok Build（原 Cursor） | `cursor://anysphere.cursor-deeplink/…` 链接、`.cursor/mcp.json`、`.cursor-plugin/`、`plugins/kaeso-cursor`、客户端标志 `cursor` |
+| Cursor CLI、Grok CLI | Grok Build TUI | Grok Build TUI，即 Grok Build 的终端应用 | `grok` 命令、来源类型 `grok` |
+
+如果某句话只提旧产品名而不提新名称，`scripts/product-names.test.mjs` 就会失败；每次更名都要在其 `RENAMED` 列表中加一行。
+
 ## 术语表
 
 | 英语 | 德语 | 简体中文 |

@@ -42,6 +42,17 @@ Nie übersetzt werden:
 - Einheiten, die die Bibliothek formatiert
 - Die Namen von Personen und Organisationen
 
+## Umbenannte Produkte
+
+Bekommt ein Produkt, mit dem Kaeso arbeitet, einen neuen Namen, steht in jedem Text, den Menschen lesen, der neue. Der alte Name steht bei der ersten Nennung auf einer Seite und in Titeln und Beschreibungen daneben, damit die Seite auch findet, wer nach ihm sucht. Bezeichner, die das Produkt selbst weiter nutzt, behalten das alte Wort, ebenso gespeicherte Werte, API-Felder und Dateinamen von Kaeso. Veröffentlichte Changelog-Einträge und Artikel bleiben, wie sie geschrieben wurden.
+
+| Alter Name | Name heute | Erste Nennung auf Englisch, Deutsch und Chinesisch | Bleiben, wie sie sind |
+| --- | --- | --- | --- |
+| Cursor | Grok Build | Grok Build (formerly Cursor), Grok Build (früher Cursor), Grok Build（原 Cursor） | Links `cursor://anysphere.cursor-deeplink/…`, `.cursor/mcp.json`, `.cursor-plugin/`, `plugins/kaeso-cursor`, das Client-Zeichen `cursor` |
+| Cursor CLI, Grok CLI | Grok Build TUI | die Grok Build TUI, die Terminal-App von Grok Build | der Befehl `grok`, die Quellenart `grok` |
+
+`scripts/product-names.test.mjs` schlägt bei einem Satz fehl, der ein altes Produkt ohne seinen neuen Namen nennt; jede Umbenennung bekommt eine Zeile in seiner Liste `RENAMED`.
+
 ## Glossar
 
 | Englisch | Deutsch | Vereinfachtes Chinesisch |

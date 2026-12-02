@@ -45,7 +45,7 @@ Quellen: die Seiten [Chat-Completions-Referenz](https://inference-docs.cerebras.
 
 | Cerebras-Feld | KPP | Hinweise |
 |---|---|---|
-| `message.reasoning`, `delta.reasoning` | `Block::Reasoning` | Über `reasoning_fields` des Profils, wie bei Groq. Thinking, das eine App in einem anderen Format zurückschickt, erreicht Cerebras als `reasoning`, das es annimmt (`responses/recorded-reasoning-sent-back`). Das `reasoning_content` einer Chat-App, etwa von Grok CLI, beantwortet Cerebras mit 400, deshalb geht es ebenfalls als `reasoning` (`replay_reasoning_as_read()`). |
+| `message.reasoning`, `delta.reasoning` | `Block::Reasoning` | Über `reasoning_fields` des Profils, wie bei Groq. Thinking, das eine App in einem anderen Format zurückschickt, erreicht Cerebras als `reasoning`, das es annimmt (`responses/recorded-reasoning-sent-back`). Das `reasoning_content` einer Chat-App, etwa von der Grok Build TUI (früher Grok CLI), beantwortet Cerebras mit 400, deshalb geht es ebenfalls als `reasoning` (`replay_reasoning_as_read()`). |
 | `time_info`, `system_fingerprint`, `choices[].reasoning_logprobs` | Extras | Gegenüber anderen Dialekten weggelassen. |
 | `completion_tokens_details.accepted_prediction_tokens` und `rejected_prediction_tokens`, `prompt_tokens_details.image_tokens` | `raw`-Usage | Die gecachten und die Reasoning-Tokens sind wie unter [Nutzung](openai-chat.md#nutzung-completionusage) typisiert. |
 | `usage` und `time_info` im Abschluss-Chunk, auch ohne `stream_options.include_usage` | `Usage` | Cerebras sendet nie einen Chunk mit `choices: []`. |
