@@ -56,18 +56,25 @@ function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
     >
       <CellInset grow>
         {/* The note keeps two lines' room on narrow screens, where it wraps to show the peak's day, and one beside the
-            legend from 1024px, loading or not. The legend's words are known before the numbers, so it stands meanwhile. */}
+            legend from 1024px, loading or not, and with nothing to say. The legend's words are known before the numbers,
+            so it stands meanwhile; when the prior period turns out empty, its line stays, so nothing under it moves. */}
         <div className="flex flex-col items-start gap-y-6 lg:flex-row lg:items-center lg:justify-between lg:gap-x-24">
           <Text variant="small" tone="tertiary" lines={2} className="max-w-full">
-            {note ?? (!context && o.pointsLoading && <Skeleton shape="word" className="w-240" />)}
+            {note ?? (!context && o.pointsLoading ? <Skeleton shape="word" className="w-240" /> : "\u00a0")}
           </Text>
-          {!context && (o.prevRows || (o.compare && o.loading)) && (
+          {!context && (o.prevRows || (o.compare && o.loading)) ? (
             <Legend
               items={[
                 { id: "now", label: t("kaeso.overview.thisPeriod", "This period"), color: m.color },
                 { id: "before", label: o.compareLabel, color: PREVIOUS, dashed: true },
               ]}
             />
+          ) : (
+            o.compare && (
+              <Text variant="small" aria-hidden>
+                {"\u00a0"}
+              </Text>
+            )
           )}
         </div>
         <div id="overview-chart" className="mt-16">

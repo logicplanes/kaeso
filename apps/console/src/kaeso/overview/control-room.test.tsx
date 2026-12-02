@@ -111,6 +111,22 @@ describe("the analytics control room", () => {
     ).toEqual(["This period", "vs. prior 14 days"]);
   });
 
+  it("keeps the lines of the note, the legend and View as table when the period and the one before had no requests", async () => {
+    signedIn();
+    projectData({});
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, {});
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    const chart = cell("Requests per day, UTC");
+    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period."));
+    expect(within(chart).queryByText("This period", { selector: "li > span" })).toBeNull();
+    expect(chart.querySelector(".line-clamp-2")?.textContent).toBe("\u00a0");
+    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
+    expect(within(chart).queryByRole("button", { name: "View as table" })).toBeNull();
+    expect(chart.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
+  });
+
   it("leads with the totals and their change, charts the chosen one by the day and ranks what drives it", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey()] });

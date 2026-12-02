@@ -35,8 +35,8 @@ describe("ChartFrame", () => {
 });
 
 describe("ChartFrame while it loads", () => {
-  it("keeps View as table while the chart loads with nothing to draw yet, so the line under the plot never folds away and back", () => {
-    const { rerender } = render(
+  it("keeps View as table while the chart loads with nothing to draw yet, and its room once it finished empty", () => {
+    const { container, rerender } = render(
       <ChartFrame label="Requests per day" height={200} table={table} legend={<Legend items={items} />} state={{ loading: true, empty: true }}>
         <svg />
       </ChartFrame>,
@@ -48,6 +48,7 @@ describe("ChartFrame while it loads", () => {
       </ChartFrame>,
     );
     expect(screen.queryByRole("button", { name: "View as table" })).toBeNull();
+    expect(container.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
   });
 });
 
