@@ -48390,7 +48390,7 @@
           },
           "by": {
             "$ref": "#/components/schemas/RouteBestBy",
-            "description": "What makes a branch the best: `latency` (the lowest recent time to first\ntoken), `throughput` (the most recent output tokens per second), `cost`\n(the cheapest for this request at catalogue prices) or `least_busy` (the\nfewest requests in flight). A branch counts with the first model the\nrequest reaches in it."
+            "description": "What makes a branch the best: `latency` (the soonest recent answers: the\nfirst token of streamed requests, the whole reply of others), `throughput`\n(the most recent output tokens per second), `cost` (the cheapest for this\nrequest at catalogue prices, counting the output the route's models wrote\nlately) or `least_busy` (the fewest requests in flight at the gateway). A\nbranch counts with the first model the request reaches in it."
           },
           "fall_back_on": {
             "type": "array",
@@ -48445,7 +48445,7 @@
               "string",
               "null"
             ],
-            "description": "The first model the request reached in the branch, as `provider/model`.",
+            "description": "The first model the request reaches in the branch, as `provider/model`;\n`null` when the key may not use it.",
             "example": "openai/gpt-5"
           },
           "samples": {
@@ -48464,7 +48464,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The number in the unit of `by`: for `latency` milliseconds to the first\ntoken, for `throughput` output tokens per 1000 seconds, for `cost`\nbillionths of a US dollar, for `least_busy` requests in flight. `null`\nwhen it wasn't known.",
+            "description": "The number in the unit of `by`: for `latency` milliseconds to the first\ntoken of a streamed request or to the whole reply of another, for\n`throughput` output tokens per 1000 seconds, for `cost` billionths of a US\ndollar, for `least_busy` requests in flight. `null` when it wasn't known or\nthe key may not use the branch's model.",
             "example": 412,
             "minimum": 0
           }
@@ -49151,15 +49151,23 @@
         "type": "object",
         "description": "The steps a request takes through a route, in order.",
         "required": [
-          "steps"
+          "steps",
+          "rankings"
         ],
         "properties": {
+          "rankings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceRanking"
+            },
+            "description": "Every `best` step of the route with its branches' numbers for this\nrequest, also the ones it doesn't reach, such as behind a condition."
+          },
           "steps": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TraceStep"
             },
-            "description": "Every condition, split and `best` step the request passes and every\nmodel it would try, in order; each model after the first is tried when the one before\nit fails."
+            "description": "Every condition, split and `best` step the request passes and every\nmodel it would try, in order; each model after the first is tried when one\nbefore it fails for a reason its step or a `best` step around it moves on\nfor."
           }
         }
       },
@@ -52271,7 +52279,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "For `latency` and `throughput`: how many recent requests the number\naverages, older ones counting less. Below 20 the branch isn't compared\nand gets a small share of requests instead.",
+            "description": "For `latency` and `throughput`: how many recent requests the number\naverages, older ones counting less. Below 5 the branch isn't compared and\ngets a small share of requests instead.",
             "example": 37,
             "minimum": 0
           },
@@ -52281,9 +52289,55 @@
               "null"
             ],
             "format": "int64",
-            "description": "The number in the unit of the step's `by`: for `latency` milliseconds to\nthe first token, for `throughput` output tokens per 1000 seconds, for\n`cost` billionths of a US dollar for this request, for `least_busy` the\nrequests in flight at the gateway that answers. None when it isn't known.",
+            "description": "The number in the unit of the step's `by`: for `latency` milliseconds to\nthe first token of a streamed request, or to the whole reply of another, for\n`throughput` output tokens per 1000 seconds, for `cost` billionths of a US\ndollar for this request, for `least_busy` the requests in flight at the\ngateway that answers. None when it isn't known.",
             "example": 412,
             "minimum": 0
+          }
+        }
+      },
+      "TraceRanking": {
+        "type": "object",
+        "description": "A `best` step of a route and how it ranks its branches for a request.",
+        "required": [
+          "path",
+          "by",
+          "order",
+          "explored",
+          "measured",
+          "branches"
+        ],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TraceBranch"
+            },
+            "description": "Every branch in the route's order, with the number it is compared by."
+          },
+          "by": {
+            "$ref": "#/components/schemas/RouteBestBy",
+            "description": "What the step compares its branches by."
+          },
+          "explored": {
+            "type": "boolean",
+            "description": "Whether the first branch goes first to be measured: it has too few\nrecent samples to be compared, and a small share of requests tries it."
+          },
+          "measured": {
+            "type": "boolean",
+            "description": "Whether measurements could be read. Without them the step takes its\nbranches in the route's order."
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The branches in the order it tries them, each from 0."
+          },
+          "path": {
+            "type": "string",
+            "description": "Where the step is in the route."
           }
         }
       },
@@ -52511,7 +52565,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The request's output limit in tokens, which a `best` step by `cost`\ncounts at each model's output price; none counts no output.",
+            "description": "The request's output limit in tokens. A `best` step by `cost` counts\nthe output the route's models wrote for recent requests, but no more than\nthis.",
             "minimum": 0
           },
           "member": {
