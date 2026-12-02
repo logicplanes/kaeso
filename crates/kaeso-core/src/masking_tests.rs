@@ -398,3 +398,16 @@ fn checks_hold_for_their_edge_cases() {
         ["mask", "block", "flag"]
     );
 }
+
+#[test]
+fn a_value_written_as_a_json_number_is_masked_as_a_string() {
+    let scanner = rules(&[(Detector::Card, RuleAction::Mask)])
+        .compile()
+        .unwrap();
+    let mut m = scanner.masker();
+    let masked = m
+        .json(r#"{"note":"card \"4111111111111111\"","card":4111111111111111}"#)
+        .unwrap();
+    assert_eq!(masked, r#"{"note":"card \"[CARD_1]\"","card":"[CARD_1]"}"#);
+    assert!(serde_json::from_str::<serde_json::Value>(&masked).is_ok());
+}

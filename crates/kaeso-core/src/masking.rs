@@ -554,10 +554,21 @@ impl Masker<'_> {
 
     /// Scans a text; returns it with masked values replaced, or `None` when nothing changes.
     pub fn text(&mut self, text: &str) -> Option<String> {
+        self.scan(text, false)
+    }
+
+    /// Scans JSON text. A value masked outside a string, such as a card number written as a
+    /// JSON number, gets its placeholder as a string, so the text stays JSON.
+    pub fn json(&mut self, text: &str) -> Option<String> {
+        self.scan(text, true)
+    }
+
+    fn scan(&mut self, text: &str, json: bool) -> Option<String> {
         let hits = self.scanner.hits(text);
         if hits.is_empty() {
             return None;
         }
+        let mut quoted = json.then(|| Quoted::new(text));
         let mut out = String::with_capacity(text.len());
         let mut at = 0;
         let mut changed = false;
@@ -593,7 +604,14 @@ impl Masker<'_> {
                     Self::remember(&mut self.masked, value, &p);
                     Self::remember(&mut self.logged, value, &p);
                     out.push_str(text.get(at..h.start).unwrap_or_default());
+                    let bare = quoted.as_mut().is_some_and(|q| !q.inside(h.start));
+                    if bare {
+                        out.push('"');
+                    }
                     out.push_str(&p);
+                    if bare {
+                        out.push('"');
+                    }
                     at = h.end;
                     changed = true;
                 }
@@ -614,6 +632,35 @@ impl Masker<'_> {
     /// What puts the masked values back into a reply, when the rules ask for it.
     pub fn restorer(&self) -> Option<Restorer> {
         (self.scanner.restore && !self.masked.is_empty()).then(|| Restorer::new(&self.masked))
+    }
+}
+
+// Tells whether a place in JSON text lies inside a string; asked for places in rising order.
+struct Quoted<'t> {
+    bytes: &'t [u8],
+    at: usize,
+    inside: bool,
+}
+
+impl<'t> Quoted<'t> {
+    fn new(text: &'t str) -> Quoted<'t> {
+        Quoted {
+            bytes: text.as_bytes(),
+            at: 0,
+            inside: false,
+        }
+    }
+
+    fn inside(&mut self, until: usize) -> bool {
+        while self.at < until {
+            match self.bytes.get(self.at) {
+                Some(b'\\') if self.inside => self.at += 1,
+                Some(b'"') => self.inside = !self.inside,
+                _ => {}
+            }
+            self.at += 1;
+        }
+        self.inside
     }
 }
 

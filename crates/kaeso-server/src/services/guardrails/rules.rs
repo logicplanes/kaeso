@@ -32,7 +32,7 @@ fn mask_blocks(m: &mut Masker<'_>, blocks: &mut [Block]) -> bool {
                 }
             }
             Block::ToolCall(c) => {
-                if let Some(out) = m.text(c.arguments.get())
+                if let Some(out) = m.json(c.arguments.get())
                     && let Ok(json) = RawJson::from_string(out)
                 {
                     c.arguments = json;
@@ -90,7 +90,7 @@ pub fn mask(scanner: &Scanner, req: &mut Request) -> Masked {
                     }
                 }
                 Slot::Json(raw) => {
-                    if let Some(out) = m.text(raw.get())
+                    if let Some(out) = m.json(raw.get())
                         && let Ok(json) = RawJson::from_string(out)
                     {
                         *raw = json;

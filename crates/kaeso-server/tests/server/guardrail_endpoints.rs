@@ -586,3 +586,29 @@ async fn the_response_cache_keys_on_the_text_after_masking() {
         assert_eq!(other.header("kaeso-cache"), Some("miss"), "{}", e.kind);
     }
 }
+
+#[tokio::test]
+async fn a_card_number_written_as_a_json_number_reaches_the_provider_masked() {
+    let env = env().await;
+    rules(&env, json!({ "detectors": { "card": "mask" } })).await;
+    env.mock.clear();
+    let body = json!({ "model": "gpt-6-luna", "messages": [
+        { "role": "user", "content": "Pay it." },
+        { "role": "assistant", "tool_calls": [{ "id": "call_1", "type": "function", "function": {
+            "name": "pay", "arguments": "{\"card\":4111111111111111}"
+        } }] },
+        { "role": "tool", "tool_call_id": "call_1", "content": "paid" }
+    ] });
+    let a = common::v1::call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(body),
+    )
+    .await;
+    assert!(a.status.is_success(), "{}", a.text());
+    let got = provider_got(&env);
+    assert!(got.contains(r#"{\"card\":\"[CARD_1]\"}"#), "{got}");
+    assert!(!got.contains("4111111111111111"), "{got}");
+}
