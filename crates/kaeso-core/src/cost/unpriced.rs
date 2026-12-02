@@ -69,6 +69,8 @@ const LONG_CONTEXT_BETAS: &[&str] = &["context-1m-"];
 
 const ANTHROPIC_SEARCH: &str = "web_search_";
 
+const PREVIEW_SEARCH: &str = "web_search_preview";
+
 const MAX_USES: &str = "max_uses";
 
 const MAX_TOOL_CALLS: &str = "max_tool_calls";
@@ -221,9 +223,15 @@ fn provider_tool(
             },
         )
     };
+    // OpenAI bills `web_search_preview` on a model without reasoning at another price per call,
+    // which the catalogue doesn't carry: https://developers.openai.com/api/docs/pricing
+    let other_price =
+        hosted_search && ty.starts_with(PREVIEW_SEARCH) && prices.reasoning != Some(true);
     // The searches' results are input of every model call the provider makes for the request,
     // which only the context window bounds.
-    let priced = crate::cost::search_price(prices).is_some() && prices.context_limit.is_some();
+    let priced = crate::cost::search_price(prices).is_some()
+        && prices.context_limit.is_some()
+        && !other_price;
     if !(hosted_search || claudes_search) || !priced {
         return by_type();
     }
@@ -778,6 +786,37 @@ mod tests {
         assert_eq!(
             provider_run(&decoded(a, &claude, &[]), r, xai, &priced).err(),
             found("tools", "web_search_20250305")
+        );
+    }
+
+    #[test]
+    fn openais_preview_search_passes_only_for_a_reasoning_model() {
+        let r = DialectId::OpenAiResponses;
+        let mut body = fixture("openai_responses/requests/web-search.json");
+        for ty in ["web_search_preview", "web_search_preview_2025_03_11"] {
+            body["tools"] = json!([{ "type": ty }]);
+            let reasoning = Fields {
+                reasoning: Some(true),
+                ..search_priced()
+            };
+            assert_eq!(run_of(r, r, &body, &reasoning), searches(2, 3), "{ty}");
+            for other in [Some(false), None] {
+                let plain = Fields {
+                    reasoning: other,
+                    ..search_priced()
+                };
+                assert_eq!(
+                    run_of(r, r, &body, &plain).err(),
+                    found("tools", ty),
+                    "{ty} at another price per call"
+                );
+            }
+        }
+        body["tools"] = json!([{ "type": "web_search" }]);
+        assert_eq!(
+            run_of(r, r, &body, &search_priced()),
+            searches(2, 3),
+            "`web_search` costs the catalogue's price on every model"
         );
     }
 

@@ -84,7 +84,7 @@ Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr An
 
 - ein Werkzeug, das der Anbieter ausführt, außer einer [Websuche, die Kaeso bepreisen kann](#websuchen-und-langer-kontext): `code_execution` oder `web_fetch` von Anthropic oder `file_search`, `image_generation`, `code_interpreter` oder `mcp` von OpenAI;
 - eine Websuche ohne Obergrenze für ihre Suchen oder an ein Modell ohne Preis pro Suche oder ohne Kontextfenster;
-- `web_search` von OpenAI, wenn Kaeso es an Claude sendet, eine Websuche, die xAI ausführt, und jede Websuche in einem Batch;
+- `web_search` von OpenAI, wenn Kaeso es an Claude sendet, `web_search_preview` von OpenAI bei einem Modell ohne Reasoning, das OpenAI zu einem anderen Preis pro Suche abrechnet, eine Websuche, die xAI ausführt, und jede Websuche in einem Batch;
 - `mcp_servers`, `web_search_options`, `plugins` von OpenRouter oder `search_parameters` von xAI;
 - einen `service_tier` außer `auto`, `default`, `flex`, `on_demand` oder `standard_only`, etwa `priority`;
 - die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet, bei einem Modell mit einem Kontextfenster unter 1.000.000 Tokens und ohne Preise für lange Prompts;

@@ -84,7 +84,7 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 
 - 由服务商运行的工具，[Kaeso 能计价的网页搜索](#网页搜索和长上下文)除外：Anthropic 的 `code_execution` 或 `web_fetch`，或 OpenAI 的 `file_search`、`image_generation`、`code_interpreter` 或 `mcp`；
 - 没有限制搜索次数的网页搜索，或发给没有每次搜索价格或没有上下文窗口的模型的网页搜索；
-- Kaeso 发给 Claude 的 OpenAI `web_search`、由 xAI 运行的网页搜索，以及批处理中的任何网页搜索；
+- Kaeso 发给 Claude 的 OpenAI `web_search`、发给不具备推理能力的模型的 OpenAI `web_search_preview`（OpenAI 按另一种每次搜索价格计费）、由 xAI 运行的网页搜索，以及批处理中的任何网页搜索；
 - `mcp_servers`、`web_search_options`、OpenRouter 的 `plugins` 或 xAI 的 `search_parameters`；
 - `auto`、`default`、`flex`、`on_demand` 或 `standard_only` 以外的 `service_tier`，例如 `priority`；
 - `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费，而模型的上下文窗口不足 1,000,000 个 token 且没有长上下文价格；

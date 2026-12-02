@@ -84,7 +84,7 @@ Kaeso prices a request by its tokens, and by the web searches its provider repor
 
 - a tool the provider runs, other than a [web search it can price](#web-searches-and-long-context): Anthropic's `code_execution` or `web_fetch`, or OpenAI's `file_search`, `image_generation`, `code_interpreter` or `mcp`;
 - a web search without a cap on its searches, or to a model without a price per search or a context window;
-- OpenAI's `web_search` when Kaeso sends it to Claude, a web search xAI runs, and any web search in a batch;
+- OpenAI's `web_search` when Kaeso sends it to Claude, OpenAI's `web_search_preview` on a model without reasoning, which OpenAI bills at another price per search, a web search xAI runs, and any web search in a batch;
 - `mcp_servers`, `web_search_options`, OpenRouter's `plugins` or xAI's `search_parameters`;
 - a `service_tier` other than `auto`, `default`, `flex`, `on_demand` or `standard_only`, such as `priority`;
 - the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate, for a model with a context window under 1,000,000 tokens and no long-context prices;
