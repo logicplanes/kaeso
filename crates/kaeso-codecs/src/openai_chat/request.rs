@@ -33,6 +33,9 @@ pub(crate) const FORM_MESSAGE: &str = "message";
 pub(crate) const FORM_MODALITIES_EMPTY: &str = "modalities_empty";
 pub(crate) const FORM_ROLE: &str = "role";
 pub(crate) const FORM_CONTENT: &str = "content";
+// OpenAI wants at least one part, but apps replay a call-only turn as `content: []`:
+// https://github.com/langchain-ai/langchainjs/issues/11416
+pub(crate) const EMPTY_ARRAY: &str = "array-empty";
 pub(crate) const FUNCTION_ROLE: &str = "function";
 pub(crate) const FORM_REPLAYED: &str = "replayed";
 pub(crate) const FORM_REASONING_OBJECT: &str = "reasoning_object";
@@ -754,17 +757,64 @@ fn with_param(err: KppError, param: String) -> KppError {
     }
 }
 
+fn empty_array_marker(extras: &Extras) -> bool {
+    extras.is_from(DIALECT)
+        && extras.form.get(FORM_CONTENT).and_then(Value::as_str) == Some(EMPTY_ARRAY)
+}
+
+fn leading_marker(block: &Block) -> Option<&serde_json::Map<String, Value>> {
+    block.extras()?.form.get(FORM_MESSAGE)?.as_object()
+}
+
+pub(crate) fn has_empty_arrays(r: &GenerateRequest) -> bool {
+    r.system
+        .iter()
+        .any(|b| leading_marker(b).and_then(|m| m.get("content")?.as_str()) == Some(EMPTY_ARRAY))
+        || r.messages.iter().any(|m| {
+            empty_array_marker(&m.extras)
+                || m.blocks
+                    .iter()
+                    .any(|b| matches!(b, Block::ToolResult(t) if empty_array_marker(&t.extras)))
+        })
+}
+
+// OpenAI refuses `content: []`, so a Chat provider without `with_empty_content_arrays()` gets the
+// empty content OpenAI documents: `null` on an assistant message, `""` on any other.
+pub(crate) fn spell_out_empty_arrays(r: &mut GenerateRequest) {
+    for block in &mut r.system {
+        if let Some(Value::Object(marker)) =
+            block_extras_mut(block).and_then(|e| e.form.get_mut(FORM_MESSAGE))
+            && marker.get("content").and_then(Value::as_str) == Some(EMPTY_ARRAY)
+        {
+            marker.insert("content".to_owned(), form_str("string"));
+        }
+    }
+    for message in &mut r.messages {
+        if empty_array_marker(&message.extras) {
+            message.extras.form.shift_remove(FORM_CONTENT);
+        }
+        for block in &mut message.blocks {
+            if let Block::ToolResult(t) = block
+                && empty_array_marker(&t.extras)
+            {
+                t.extras.form.shift_remove(FORM_CONTENT);
+            }
+        }
+    }
+}
+
 fn mark_array(extras: &mut Extras, spelling: &str) {
-    if spelling == "array" {
+    if spelling != "string" {
         extras
             .form
-            .insert(FORM_CONTENT.to_owned(), form_str("array"));
+            .insert(FORM_CONTENT.to_owned(), form_str(spelling));
     }
 }
 
 fn content_spelling<T>(content: &StringOr<T>) -> &'static str {
     match content {
         StringOr::String(_) => "string",
+        StringOr::List(parts) if parts.is_empty() => EMPTY_ARRAY,
         StringOr::List(_) => "array",
     }
 }
@@ -776,17 +826,12 @@ fn decode_content<C: AsRaw>(
 ) -> Result<Vec<Block>, KppError> {
     match content {
         StringOr::String(text) => Ok(vec![text_block(text, origin)]),
-        StringOr::List(parts) => {
-            if parts.is_empty() {
-                return Err(KppError::invalid_request(
-                    "Message `content` must be a string or a non-empty array of content parts.",
-                ));
-            }
-            parts
-                .iter()
-                .map(|p| decode_part(p.raw(), ctx, origin))
-                .collect()
-        }
+        // A message without parts says nothing, as an empty string does; the form keeps `[]`.
+        StringOr::List(parts) if parts.is_empty() => Ok(vec![text_block(String::new(), origin)]),
+        StringOr::List(parts) => parts
+            .iter()
+            .map(|p| decode_part(p.raw(), ctx, origin))
+            .collect(),
     }
 }
 
@@ -872,12 +917,13 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         Some(StringOr::String(text)) => {
             blocks.push(text_block(text, origin));
         }
+        // No content, as `null` is: Grok Build replays a call-only turn as `content: []`.
+        Some(StringOr::List(parts)) if parts.is_empty() => {
+            extras
+                .form
+                .insert(FORM_CONTENT.to_owned(), form_str(EMPTY_ARRAY));
+        }
         Some(StringOr::List(parts)) => {
-            if parts.is_empty() {
-                return Err(KppError::invalid_request(
-                    "Assistant `content` must be a string, `null` or a non-empty array of content parts.",
-                ));
-            }
             for part in &parts {
                 blocks.push(decode_part(part.as_raw(), PartContext::Assistant, origin)?);
             }
