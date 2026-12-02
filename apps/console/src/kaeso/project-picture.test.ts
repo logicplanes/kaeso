@@ -22,6 +22,13 @@ describe("projectColors", () => {
     expect(after.get("proj_y")).toBe(before.get("proj_y"));
   });
 
+  it("keeps the colour of the first project when a second is created", () => {
+    const a = project("proj_z", "2026-01-01T00:00:00Z");
+    const alone = projectColors([a]);
+    expect([...alone.keys()]).toEqual(["proj_z"]);
+    expect(projectColors([a, project("proj_y", "2026-02-01T00:00:00Z")]).get("proj_z")).toBe(alone.get("proj_z"));
+  });
+
   it("is empty while the projects load", () => {
     expect(projectColors(undefined).size).toBe(0);
   });

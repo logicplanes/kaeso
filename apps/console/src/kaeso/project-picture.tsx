@@ -5,10 +5,12 @@ import { orgProjectsQuery } from "~/api/queries/projects";
 
 type Listed = Pick<ProjectView, "id" | "created_at">;
 
-// In the order the projects were created, so a new project never changes the colour of an older one.
 export function projectColors(projects: readonly Listed[] | undefined): Map<string, string> {
   const ids = [...(projects ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).map((p) => p.id);
-  return ids.length ? seriesColors(ids) : new Map();
+  // A lone series gets the palette's first colour; the second id keeps a lone project on the colour it has among others.
+  const colors = ids.length ? seriesColors(ids.length === 1 ? [...ids, ""] : ids) : new Map<string, string>();
+  colors.delete("");
+  return colors;
 }
 
 export function useProjectColors(org: string): Map<string, string> {
