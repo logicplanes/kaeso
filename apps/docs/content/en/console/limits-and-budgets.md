@@ -136,7 +136,7 @@ A video or an image generation holds it from its start until it is billed or has
 
 A transcription, a translation or a voice change holds the longest its uploaded audio can last, at the model's highest price per second, minute or hour of audio; a model priced by the token holds the upload's size as input and the model's output limit. An uncompressed WAV file lasts exactly as long as its samples; any other file lasts at most as long as its headers state or as its size allows at 4 kbit/s, whichever is longer, so a large upload holds more than its header may claim ([audio](../api/audio.md#costs-and-logs)).
 
-The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](models-and-aliases.md#change-a-models-values)).
+The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. A web search and the `context-1m-…` beta hold the highest of all of them ([web searches and long context](#web-searches-and-long-context)). When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](models-and-aliases.md#change-a-models-values)).
 
 SpaceX's limit leaves reasoning out, so a request to a SpaceX reasoning model holds the model's own output limit. A ChatGPT account can't send an output limit, so a request through one holds the model's own too. Under a budget, a request holds at least what an average request cost in the period, or in the 30 days before.
 

@@ -87,7 +87,7 @@ Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr An
 - `web_search` von OpenAI, wenn Kaeso es an Claude sendet, eine Websuche, die xAI ausführt, und jede Websuche in einem Batch;
 - `mcp_servers`, `web_search_options`, `plugins` von OpenRouter oder `search_parameters` von xAI;
 - einen `service_tier` außer `auto`, `default`, `flex`, `on_demand` oder `standard_only`, etwa `priority`;
-- die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet, bei einem Modell ohne Preise für langen Kontext;
+- die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet, bei einem Modell ohne Preise für lange Prompts;
 - ein Modell ohne Eingabe- oder Ausgabepreis oder mit einem Preis von null, außer ein Admin hat diesen Preis am Modell von Hand gesetzt. Embeddings und Entscheidungen brauchen nur einen Eingabepreis, und die Ausgabe einer Entscheidung wird nie berechnet.
 
 Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer` und `memory` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
@@ -108,7 +108,7 @@ Ein ChatGPT-Konto kann keine Obergrenze senden, also bleibt eine Websuche darüb
 
 Solange die Anfrage läuft, hält sie den Preis pro Suche für jede Suche, die die Obergrenze erlaubt. Der Anbieter kann das Modell nach jeder Suche erneut aufrufen und den ganzen Kontext erneut berechnen. Deshalb hält die Anfrage außerdem ein Kontextfenster Eingabe pro Suche und ein weiteres, zum höchsten Eingabepreis des Modells. Mit `max_uses: 5` hält ein Modell mit einem Fenster von 200.000 Tokens 1.200.000 Eingabe-Tokens und fünf Suchen. Danach zählt das Budget die Suchen, die der Anbieter gemeldet hat, und die Tokens, die er berechnet hat. Ruft ein Anbieter das Modell öfter als einmal pro Suche auf, kann er mehr Eingabe berechnen, als die Anfrage gehalten hat.
 
-Die `anthropic-beta` `context-1m-…` ist erlaubt, wenn das Modell Preise für langen Kontext hat, aus dem Katalog oder von Hand gesetzt. Die Anfrage hält dann ihre geschätzte Eingabe bis zu 1.000.000 Tokens, zum höchsten der Preise des Modells und seiner Preise für langen Kontext.
+Die `anthropic-beta` `context-1m-…` ist erlaubt, wenn das Modell Preise für lange Prompts hat, aus dem Katalog oder von Hand gesetzt. Die Anfrage hält dann ihre geschätzte Eingabe bis zu 1.000.000 Tokens, zum höchsten der Preise des Modells und seiner Preise für lange Prompts.
 
 ## Limit ändern
 
@@ -136,7 +136,7 @@ Ein Video oder eine Bilderzeugung hält es von ihrem Start, bis sie abgerechnet 
 
 Eine Transkription, eine Übersetzung oder ein Voice Changer hält, wie lange das hochgeladene Audio höchstens dauern kann, zum höchsten Preis des Modells pro Sekunde, Minute oder Stunde Audio; ein Modell mit Preisen pro Token hält die Größe des Uploads als Eingabe und das Ausgabelimit des Modells. Eine unkomprimierte WAV-Datei dauert genau so lange wie ihre Samples; jede andere Datei höchstens so lange, wie ihre Header angeben oder ihre Größe bei 4 kbit/s erlaubt, je nachdem, was länger ist, sodass ein großer Upload mehr hält, als sein Header behaupten mag ([Audio](../api/audio.md#kosten-und-logs)).
 
-Die Eingabe zählt zum höchsten der Eingabe- und Cache-Preise des Modells, zu seinen Preisen für lange Prompts, wenn die geschätzte Eingabe die Schwelle einer Stufe überschreitet. Verlangt eine Anfrage Anthropics Ein-Stunden-Cache, gehört dazu der Schreibpreis dieses Caches ([Modelle und Aliasse](models-and-aliases.md#werte-eines-modells-ändern)).
+Die Eingabe zählt zum höchsten der Eingabe- und Cache-Preise des Modells, zu seinen Preisen für lange Prompts, wenn die geschätzte Eingabe die Schwelle einer Stufe überschreitet. Eine Websuche und die Beta `context-1m-…` halten den höchsten all dieser Preise ([Websuchen und langer Kontext](#websuchen-und-langer-kontext)). Verlangt eine Anfrage Anthropics Ein-Stunden-Cache, gehört dazu der Schreibpreis dieses Caches ([Modelle und Aliasse](models-and-aliases.md#werte-eines-modells-ändern)).
 
 Das Limit von SpaceX lässt das Reasoning aus, daher hält eine Anfrage an ein Reasoning-Modell von SpaceX das Ausgabelimit des Modells. Ein ChatGPT-Konto kann kein Ausgabelimit senden, daher hält auch eine Anfrage darüber das Ausgabelimit des Modells. Unter einem Budget hält eine Anfrage mindestens, was eine durchschnittliche Anfrage im Zeitraum oder in den 30 Tagen davor gekostet hat.
 
