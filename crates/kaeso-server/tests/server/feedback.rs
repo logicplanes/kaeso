@@ -285,7 +285,10 @@ async fn sending_the_same_score_again_changes_nothing_but_its_time() {
     let (status, first) = send(&env, &env.key, body.clone()).await;
     assert_eq!(status, StatusCode::OK, "{first}");
     assert_eq!(first["kind"], "number");
-    env.app.clock.advance(time::Duration::seconds(5));
+    // Nanoseconds the stored microseconds drop: the answer must say what a later read says.
+    env.app
+        .clock
+        .advance(time::Duration::nanoseconds(5_000_000_789));
     let (status, again) = send(&env, &env.key, body).await;
     assert_eq!(status, StatusCode::OK, "{again}");
     assert_ne!(first["updated_at"], again["updated_at"]);

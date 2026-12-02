@@ -64,28 +64,30 @@ export function FeedbackSection({ org, project, e, keyName }: { org: string; pro
             span: "row" as const,
             wrap: true,
             value: (
-              <span className="flex min-w-0 items-start gap-8">
-                <span className="flex min-w-0 flex-1 flex-col gap-4">
-                  <Text>{scoreText(f)}</Text>
-                  {f.comment && <Text tone="secondary">{f.comment}</Text>}
-                  <Text variant="small" tone="secondary">
-                    {f.user
-                      ? t("logs.feedback.metaUser", "From {user} · {author} · {when}", { author: author(f), when: formatRelative(f.updated_at), user: f.user })
-                      : t("logs.feedback.meta", "{author} · {when}", { author: author(f), when: formatRelative(f.updated_at) })}
-                  </Text>
-                </span>
-                {canManage && (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    icon={icons.delete}
-                    aria-label={t("logs.feedback.remove", "Remove the score {name}", { name: f.name })}
-                    loading={remove.isPending && remove.variables === f.name}
-                    onClick={() => remove.mutate(f.name)}
-                  />
-                )}
+              <span className="flex min-w-0 flex-col gap-4">
+                <Text>{scoreText(f)}</Text>
+                {f.comment && <Text tone="secondary">{f.comment}</Text>}
+                <Text variant="small" tone="secondary">
+                  {f.user
+                    ? t("logs.feedback.metaUser", "From {user} · {author} · {when}", { author: author(f), when: formatRelative(f.updated_at), user: f.user })
+                    : t("logs.feedback.meta", "{author} · {when}", { author: author(f), when: formatRelative(f.updated_at) })}
+                </Text>
               </span>
             ),
+            ...(canManage
+              ? {
+                  action: (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      icon={icons.delete}
+                      aria-label={t("logs.feedback.remove", "Remove the score {name}", { name: f.name })}
+                      loading={remove.isPending && remove.variables === f.name}
+                      onClick={() => remove.mutate(f.name)}
+                    />
+                  ),
+                }
+              : {}),
           }))}
         />
       )}

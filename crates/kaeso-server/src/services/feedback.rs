@@ -189,6 +189,13 @@ fn row(
     }
 }
 
+// ClickHouse keeps `updated_at` to the microsecond, so an answer says the time a later read will.
+fn now(state: &AppState) -> OffsetDateTime {
+    let now = state.clock.now();
+    now.replace_nanosecond(now.nanosecond() / 1_000 * 1_000)
+        .unwrap_or(now)
+}
+
 pub async fn set(
     state: &AppState,
     ch: &ClickHouse,
@@ -196,7 +203,7 @@ pub async fn set(
     f: &Feedback,
     author: Author,
 ) -> Result<FeedbackRow, StoreError> {
-    let row = row(of, f, author, state.clock.now(), false);
+    let row = row(of, f, author, now(state), false);
     store::write(ch, &row).await?;
     Ok(row)
 }
@@ -220,7 +227,7 @@ pub async fn remove(
             end_user: String::new(),
             author_kind: author_kind.to_owned(),
             author_id,
-            updated_at: state.clock.now(),
+            updated_at: now(state),
             deleted: true,
             ..old
         },
