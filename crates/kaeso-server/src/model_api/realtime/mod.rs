@@ -149,12 +149,13 @@ async fn close_with(client: &mut WebSocket, (body, code): (String, u16), message
     .await;
 }
 
-/// The project's key for the provider; a ChatGPT or Grok account can't open a socket.
+/// The project's key for the provider, and the key's id for the log; a ChatGPT or Grok account
+/// can't open a socket.
 async fn credential(
     state: &AppState,
     key: &KeyAuth,
     eff: &Effective,
-) -> Result<SecretString, KppError> {
+) -> Result<(uuid::Uuid, SecretString), KppError> {
     let resolved = crate::services::credentials::for_provider(
         state,
         OrgId::from_uuid(key.org_id),
@@ -188,7 +189,7 @@ async fn credential(
         )
         .with_status(400));
     }
-    Ok(resolved.secret.clone())
+    Ok((resolved.id.uuid(), resolved.secret.clone()))
 }
 
 // A provider's sockets answer under the same host as its HTTP API, `wss` for `https`.

@@ -331,8 +331,8 @@ impl Opening {
             .admit(state, &admission)
             .await
             .map_err(crate::model_api::pipeline::limited)?;
-        let opened = match self.dial(&key, &eff).await {
-            Ok(upstream) => upstream,
+        let (credential_id, opened) = match self.dial(&key, &eff).await {
+            Ok(opened) => opened,
             Err(e) => {
                 state
                     .limits
@@ -343,7 +343,8 @@ impl Opening {
         };
         let entry_id = entry.id;
         let format = self.audio_format();
-        let outcome = self.entry(&caller, entry_id, &eff);
+        let mut outcome = self.entry(&caller, entry_id, &eff);
+        outcome.credential_id = Some(credential_id);
         Ok(Session {
             relay: Speaking {
                 api: self.api,
@@ -369,10 +370,10 @@ impl Opening {
         &self,
         key: &kaeso_store::pg::keys::KeyAuth,
         eff: &Effective,
-    ) -> Result<kaeso_upstream::ws::Socket, KppError> {
-        let credential = super::credential(&self.state, key, eff).await?;
+    ) -> Result<(uuid::Uuid, kaeso_upstream::ws::Socket), KppError> {
+        let (credential_id, credential) = super::credential(&self.state, key, eff).await?;
         let url = self.upstream_url(eff)?;
-        super::dial(
+        let socket = super::dial(
             &self.state,
             eff,
             &url,
@@ -387,7 +388,8 @@ impl Opening {
             },
         )
         .await
-        .map_err(|refused| refused.err)
+        .map_err(|refused| refused.err)?;
+        Ok((credential_id, socket))
     }
 
     fn upstream_url(&self, eff: &Effective) -> Result<Url, KppError> {

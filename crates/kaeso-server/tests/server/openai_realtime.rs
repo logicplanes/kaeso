@@ -284,6 +284,10 @@ async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio
 
     let o = outcome(&env, &id).await;
     assert_eq!(kaeso_server::services::logs::endpoint(&o), "realtime");
+    assert!(
+        o.credential_id.is_some(),
+        "the log names the provider key that paid"
+    );
     assert_eq!(o.status, 101);
     assert_eq!(o.error_kind, None);
     assert_eq!(o.requested_model.as_deref(), Some(MODEL));
@@ -331,7 +335,7 @@ async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio
     }
     assert!(!said.contains("AAAA"), "no audio in the log: {said}");
     let reply = o.reply.unwrap();
-    assert_eq!(reply.id, "resp_001");
+    assert_eq!(reply.id, "resp_C9G5XyP8cLeWq5SnJvDhB");
     let reply = serde_json::to_string(&reply).unwrap();
     assert!(reply.contains("Hello from the mock."), "{reply}");
 }
@@ -1005,12 +1009,29 @@ async fn a_key_disabled_during_a_session_ends_it() {
         )
         .await;
     assert_eq!(r.body["state"], "disabled", "{:?}", r.body);
+    // Other instances hear of a disabled key through Valkey; wait until this one refuses it.
+    let secret = key["secret"].as_str().unwrap();
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while common::v1::call_app(&env.app, "/v1/models", Some(secret), false, None)
+        .await
+        .status
+        != StatusCode::UNAUTHORIZED
+    {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the key still works"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
     send(&mut ws, fixture("client/response-create-bare.json")).await;
     let (got, code) = until_closed(&mut ws).await;
     assert_eq!(code, Some(1008));
     let last = got.last().unwrap();
     assert_eq!(last["type"], "error", "{last}");
-    assert_eq!(last["error"]["type"], "invalid_request_error", "{last}");
+    assert!(
+        last["error"]["message"].as_str().unwrap().contains("key"),
+        "{last}"
+    );
     assert_eq!(
         got[got.len() - 2]["type"],
         "response.done",

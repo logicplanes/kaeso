@@ -314,7 +314,7 @@ impl Opening {
                 }
             }
         }
-        let Some((entry, (eff, upstream))) = opened else {
+        let Some((entry, (eff, credential_id, upstream))) = opened else {
             if let Some(held) = &reservation {
                 state
                     .limits
@@ -327,6 +327,7 @@ impl Opening {
             && crate::services::logs::keeps_content(state, caller.project_id).await;
         let mut outcome = self.entry(&caller, entry.id, &eff);
         outcome.alias = alias_name;
+        outcome.credential_id = Some(credential_id);
         outcome.fallbacks = fallbacks;
         let relay = Talking {
             opened_as: self.model.clone(),
@@ -391,14 +392,14 @@ impl Opening {
         models: &ProjectModels,
         entry: &Entry,
         reservation: &mut Option<Reservation>,
-    ) -> Result<(Effective, Socket), Closed> {
+    ) -> Result<(Effective, uuid::Uuid, Socket), Closed> {
         let state = &self.state;
         let Some((eff, input_limit)) = self.realtime_model(entry, models) else {
             return Err(Closed::fall(
                 param_error(
                     format!(
                         "`{}` is not an OpenAI realtime model; `/v1/realtime` reaches those only.",
-                        self.model
+                        entry.model_id
                     ),
                     "model",
                 ),
@@ -437,14 +438,15 @@ impl Opening {
             })?;
             *reservation = Some(held);
         }
-        let credential = super::credential(state, key, &eff).await.map_err(|err| {
-            let why = if err.status == Some(400) {
-                RouteFailure::Unsupported
-            } else {
-                RouteFailure::Unavailable
-            };
-            Closed::fall(err, why)
-        })?;
+        let (credential_id, credential) =
+            super::credential(state, key, &eff).await.map_err(|err| {
+                let why = if err.status == Some(400) {
+                    RouteFailure::Unsupported
+                } else {
+                    RouteFailure::Unavailable
+                };
+                Closed::fall(err, why)
+            })?;
         let mut url = super::socket_url(state, &eff)
             .map_err(|err| Closed::fall(err, RouteFailure::Unavailable))?;
         // The base URL may or may not end in `/v1`.
@@ -455,7 +457,7 @@ impl Opening {
             .clear()
             .append_pair(rt::MODEL_PARAM, eff.sent_model());
         let bearer = SecretString::from(format!("Bearer {}", credential.expose_secret()));
-        let model = &self.model;
+        let model = &eff.model_id;
         let upstream = super::dial(
             state,
             &eff,
@@ -471,7 +473,7 @@ impl Opening {
         )
         .await
         .map_err(|Refused { err, falls }| Closed::fall(err, falls))?;
-        Ok((eff, upstream))
+        Ok((eff, credential_id, upstream))
     }
 
     fn entry(&self, caller: &Caller, catalogue_model_id: uuid::Uuid, eff: &Effective) -> Outcome {
