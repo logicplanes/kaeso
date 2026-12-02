@@ -27,7 +27,7 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 
 Once the stack is complete and the certificate is issued, run the `SetupLink` output over SSH to print the one-time setup link. The installer leaves it out of the instance's boot log. Updates work as on any Compose install: from the console, automatically, or by hand ([upgrades](../upgrades.md)).
 
-Changing `Domain` on an existing stack moves its DNS record but not the install. Then, as root on the server, set `KAESO_DOMAIN` in `/opt/kaeso/.env` and run `docker compose --project-directory /opt/kaeso up -d`; Caddy gets the certificate for the new name.
+To move an existing server to another domain, don't update the stack: an update can resolve a newer Ubuntu image and replace the instance with its disk. Point the new domain's A record at the `PublicIp` output. Then, as root on the server, set `KAESO_DOMAIN` in `/opt/kaeso/.env` and run `docker compose --project-directory /opt/kaeso up -d`; Caddy gets the certificate for the new name.
 
 ## Managed production
 
