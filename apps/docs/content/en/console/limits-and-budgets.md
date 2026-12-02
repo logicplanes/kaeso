@@ -80,17 +80,33 @@ A budget alerts at up to 10 percentages of its amount, by default at 50, 80 and 
 
 ## Features a spend budget can't price
 
-Kaeso prices a request by its tokens. Some features also bill per call or at a higher rate, and Kaeso can't count that. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:
+Kaeso prices a request by its tokens, and by the web searches its provider reports when the model has a price per search. Some features bill per call or at a higher rate that Kaeso has no price or no count for. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:
 
-- a tool the provider runs, such as Anthropic's `web_search` or `code_execution`, or OpenAI's `web_search`, `file_search`, `image_generation`, `code_interpreter` or `mcp`, also when Kaeso sends OpenAI's `web_search` to Claude;
+- a tool the provider runs, other than a [web search it can price](#web-searches-and-long-context): Anthropic's `code_execution` or `web_fetch`, or OpenAI's `file_search`, `image_generation`, `code_interpreter` or `mcp`;
+- a web search without a cap on its searches, or to a model without a price per search or a context window;
+- OpenAI's `web_search` when Kaeso sends it to Claude, a web search xAI runs, and any web search in a batch;
 - `mcp_servers`, `web_search_options`, OpenRouter's `plugins` or xAI's `search_parameters`;
 - a `service_tier` other than `auto`, `default`, `flex`, `on_demand` or `standard_only`, such as `priority`;
-- the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate;
+- the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate, for a model without long-context prices;
 - a model without an input or output price, or with a price of zero, unless an admin set that price on the model by hand. Embeddings and decisions need only an input price, and a decision's output is never billed.
 
 Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer` and `memory`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
 
-To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `web_search_20250305`; ask an admin."
+To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search without a cap reads `web_search without max_uses` or `web_search without max_tool_calls`.
+
+### Web searches and long context
+
+A web search passes under a spend budget when the model has a price per search and the request caps its searches. The price comes from the catalogue or from the model's prices per unit, set by hand ([models and aliases](models-and-aliases.md#change-a-models-values)).
+
+| Request | Cap |
+| --- | --- |
+| Anthropic's `web_search` tool | `max_uses` on the tool |
+| OpenAI Responses' `web_search` tool | `max_tool_calls` on the request |
+| Anthropic's `web_search` tool sent to OpenAI Responses | `max_uses`, sent as `max_tool_calls` |
+
+While the request runs, it holds the price per search for every search the cap allows. The provider may call the model again after each search and bill the whole context again. So the request also holds one context window of input per search, and one more, at the model's highest input price. With `max_uses: 5`, a model with a window of 200,000 tokens holds 1,200,000 input tokens and five searches. Afterwards the budget counts the searches the provider reported and the tokens it billed. A provider that calls the model more often than once per search can bill more input than the request held.
+
+The `anthropic-beta` `context-1m-…` passes when the model has long-context prices, from the catalogue or set by hand. The request then holds its estimated input up to 1,000,000 tokens, at the long-context prices once it is longer than their threshold.
 
 ## Change a limit
 

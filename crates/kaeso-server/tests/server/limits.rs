@@ -2606,9 +2606,9 @@ struct Billed {
 
 fn billed_requests() -> Vec<Billed> {
     let text = "Hi";
-    let mut web_search = messages("claude-haiku-4-5", text);
-    web_search["tools"] =
-        json!([{ "type": "web_search_20250305", "name": "web_search", "max_uses": 5 }]);
+    let mut code_execution = messages("claude-haiku-4-5", text);
+    code_execution["tools"] =
+        json!([{ "type": "code_execution_20250825", "name": "code_execution" }]);
     let mut mcp = messages("claude-haiku-4-5", text);
     mcp["mcp_servers"] =
         json!([{ "type": "url", "url": "https://mcp.example.com/sse", "name": "example" }]);
@@ -2616,10 +2616,10 @@ fn billed_requests() -> Vec<Billed> {
         Billed {
             path: "/v1/messages",
             anthropic: true,
-            body: web_search,
+            body: code_execution,
             headers: &[],
             param: "tools",
-            feature: "web_search_20250305",
+            feature: "code_execution_20250825",
             error_type: "permission_error",
         },
         Billed {
@@ -2732,6 +2732,198 @@ async fn spend_budgets_refuse_what_the_provider_bills_beyond_tokens_before_anyth
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
 }
 
+fn claude_search(model: &str, max_uses: Option<u64>) -> Billed {
+    let mut body = messages(model, "Hi [mock:fixture=web-search-server-tool]");
+    let mut tool = json!({ "type": "web_search_20250305", "name": "web_search" });
+    if let Some(n) = max_uses {
+        tool["max_uses"] = json!(n);
+    }
+    body["tools"] = json!([tool]);
+    Billed {
+        path: "/v1/messages",
+        anthropic: true,
+        body,
+        headers: &[],
+        param: "tools",
+        feature: "web_search_20250305",
+        error_type: "permission_error",
+    }
+}
+
+async fn override_prices(env: &Env, model: &str, overrides: Value) {
+    let models = env
+        .app
+        .get(&format!("{}/models", base(env)), &env.owner.cookie)
+        .await;
+    let model = models.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == model)
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/models/{model}", base(env)),
+            Some(json!({ "overrides": overrides })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_spend_budget_lets_a_capped_web_search_through_and_counts_its_searches() {
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    let r = send_billed(&env, &secret, &claude_search("claude-haiku-4-5", Some(5))).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        r.json()["usage"]["server_tool_use"]["web_search_requests"],
+        1
+    );
+    assert_eq!(env.mock.received().len(), 1);
+    // 6,039 input tokens at $1 and 931 output tokens at $5 a million, and one search at $0.01.
+    used(&env, lim["id"].as_str().unwrap(), "0.020694").await;
+
+    env.mock.clear();
+    let uncapped = send_billed(&env, &secret, &claude_search("claude-haiku-4-5", None)).await;
+    assert_eq!(
+        uncapped.status,
+        StatusCode::FORBIDDEN,
+        "{}",
+        uncapped.text()
+    );
+    assert_eq!(
+        uncapped.json()["error"]["message"],
+        "This key has a spend budget that can't price `web_search without max_uses`; ask an admin."
+    );
+    assert!(env.mock.received().is_empty());
+}
+
+#[tokio::test]
+async fn a_spend_budget_counts_the_searches_openai_responses_ran() {
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    let mut body = json!({
+        "model": "gpt-4o",
+        "input": "Hi [mock:fixture=web-search]",
+        "tools": [{ "type": "web_search" }],
+    });
+    let uncapped = call(
+        &env,
+        "/v1/responses",
+        Some(&secret),
+        false,
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(
+        uncapped.status,
+        StatusCode::FORBIDDEN,
+        "{}",
+        uncapped.text()
+    );
+    assert_eq!(uncapped.json()["error"]["param"], "max_tool_calls");
+    assert_eq!(
+        uncapped.json()["error"]["message"],
+        "This key has a spend budget that can't price `web_search without max_tool_calls`; ask an admin."
+    );
+    assert!(env.mock.received().is_empty());
+    body["max_tool_calls"] = json!(2);
+    let r = call(&env, "/v1/responses", Some(&secret), false, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    // 3,261 input tokens at $2.50, 4,864 cached at $1.25 and 412 output tokens at $10 a
+    // million, and one search at $0.01.
+    used(&env, lim["id"].as_str().unwrap(), "0.0283525").await;
+}
+
+#[tokio::test]
+async fn a_web_search_holds_a_context_window_for_each_search_it_may_run() {
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    // Six windows of 200,000 tokens at the cache write price of $1.25 a million are $1.50.
+    limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": "1.5" })).await;
+    let r = send_billed(&env, &secret, &claude_search("claude-haiku-4-5", Some(5))).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert!(env.mock.received().is_empty());
+    let r = send_billed(&env, &secret, &claude_search("claude-haiku-4-5", Some(4))).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+}
+
+#[tokio::test]
+async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one() {
+    let env = common::v1::env(None, None).await;
+    add_model(&env, "anthropic", "claude-sonnet-4-5").await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    let search = claude_search("claude-sonnet-4-5", Some(2));
+    let r = send_billed(&env, &secret, &search).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "This key has a spend budget that can't price `web_search_20250305`; ask an admin."
+    );
+    assert!(env.mock.received().is_empty());
+    override_prices(
+        &env,
+        "claude-sonnet-4-5",
+        json!({ "unit_prices": [{ "per": "search", "of": "input", "usd": "0.02" }] }),
+    )
+    .await;
+    let r = send_billed(&env, &secret, &search).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    // 6,039 input tokens at $3 and 931 output tokens at $15 a million, and one search at $0.02.
+    used(&env, lim["id"].as_str().unwrap(), "0.052082").await;
+}
+
+#[tokio::test]
+async fn the_long_context_beta_passes_once_the_model_has_long_context_prices() {
+    let env = common::v1::env(None, None).await;
+    add_model(&env, "anthropic", "claude-sonnet-4-5").await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    let long = Billed {
+        path: "/v1/messages",
+        anthropic: true,
+        body: messages("claude-sonnet-4-5", "Hi"),
+        headers: &[("anthropic-beta", "context-1m-2025-08-07")],
+        param: "anthropic-beta",
+        feature: "anthropic-beta: context-1m-2025-08-07",
+        error_type: "permission_error",
+    };
+    let r = send_billed(&env, &secret, &long).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "This key has a spend budget that can't price `anthropic-beta: context-1m-2025-08-07`; ask an admin."
+    );
+    override_prices(
+        &env,
+        "claude-sonnet-4-5",
+        json!({ "price_tiers": [{ "context_above": 200000, "input_price": "6", "output_price": "22.5" }] }),
+    )
+    .await;
+    let r = send_billed(&env, &secret, &long).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(env.mock.received().len(), 1);
+    let usage = &r.json()["usage"];
+    let (input, output) = (
+        usage["input_tokens"].as_u64().unwrap(),
+        usage["output_tokens"].as_u64().unwrap(),
+    );
+    let cost = (rust_decimal::Decimal::from(input * 3 + output * 15)
+        / rust_decimal::Decimal::from(1_000_000))
+    .normalize();
+    used(&env, lim["id"].as_str().unwrap(), &cost.to_string()).await;
+}
+
 #[tokio::test]
 async fn the_most_specific_spend_budget_names_itself_when_it_refuses_a_billed_tool() {
     let env = common::v1::env(None, None).await;
@@ -2746,7 +2938,7 @@ async fn the_most_specific_spend_budget_names_itself_when_it_refuses_a_billed_to
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
-        "The project has a spend budget that can't price `web_search_20250305`; ask an admin."
+        "The project has a spend budget that can't price `code_execution_20250825`; ask an admin."
     );
     limit(&env, json!({ "level": "member", "user": env.owner.user_id, "kind": "spend_budget", "period": "month", "amount": 50 })).await;
     let r = send_billed(&env, &env.key, &b).await;

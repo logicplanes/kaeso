@@ -80,17 +80,33 @@ Token 预算或速率统计请求的全部 Token，或在**更多选项**中仅�
 
 ## 支出预算无法计价的功能
 
-Kaeso 按 token 为请求计价。有些功能还会按次计费或按更高费率计费，Kaeso 无法统计这部分费用。因此，只要请求适用任何支出预算（无论硬性还是软性），当请求使用以下功能时，Kaeso 都会在请求到达服务商之前以状态码 403 拒绝它：
+Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按服务商报告的网页搜索次数计价。有些功能按次计费或按更高费率计费，而 Kaeso 没有对应的价格或计数。因此，只要请求适用任何支出预算（无论硬性还是软性），当请求使用以下功能时，Kaeso 都会在请求到达服务商之前以状态码 403 拒绝它：
 
-- 由服务商运行的工具，例如 Anthropic 的 `web_search` 或 `code_execution`，或 OpenAI 的 `web_search`、`file_search`、`image_generation`、`code_interpreter` 或 `mcp`，Kaeso 把 OpenAI 的 `web_search` 发给 Claude 时也算在内；
+- 由服务商运行的工具，[Kaeso 能计价的网页搜索](#网页搜索和长上下文)除外：Anthropic 的 `code_execution` 或 `web_fetch`，或 OpenAI 的 `file_search`、`image_generation`、`code_interpreter` 或 `mcp`；
+- 没有限制搜索次数的网页搜索，或发给没有每次搜索价格或没有上下文窗口的模型的网页搜索；
+- Kaeso 发给 Claude 的 OpenAI `web_search`、由 xAI 运行的网页搜索，以及批处理中的任何网页搜索；
 - `mcp_servers`、`web_search_options`、OpenRouter 的 `plugins` 或 xAI 的 `search_parameters`；
 - `auto`、`default`、`flex`、`on_demand` 或 `standard_only` 以外的 `service_tier`，例如 `priority`；
-- `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费；
+- `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费，而模型没有长上下文价格；
 - 没有输入或输出价格、或价格为零的模型，除非管理员在该模型上手动设置了这个价格。Embeddings 和决策只需要输入价格，决策的输出从不计费。
 
 由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer` 和 `memory`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
 
-要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `web_search_20250305`; ask an admin.”
+要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 没有次数上限的网页搜索会显示为 `web_search without max_uses` 或 `web_search without max_tool_calls`。
+
+### 网页搜索和长上下文
+
+当模型有每次搜索的价格，并且请求限制了搜索次数时，网页搜索可以在支出预算下使用。该价格来自目录，或来自在模型上手动设置的按单位价格（[模型和别名](models-and-aliases.md#更改模型的参数)）。
+
+| 请求 | 上限 |
+| --- | --- |
+| Anthropic 的 `web_search` 工具 | 工具上的 `max_uses` |
+| OpenAI Responses 的 `web_search` 工具 | 请求上的 `max_tool_calls` |
+| 发给 OpenAI Responses 的 Anthropic `web_search` 工具 | `max_uses`，以 `max_tool_calls` 发送 |
+
+请求运行期间，会为上限允许的每次搜索预留每次搜索的价格。服务商可能在每次搜索后再次调用模型，并再次对整个上下文计费。因此，请求还会为每次搜索预留一个上下文窗口的输入，另加一个窗口，按模型最高的输入价格计算。使用 `max_uses: 5` 时，窗口为 200,000 token 的模型会预留 1,200,000 个输入 token 和五次搜索。请求结束后，预算按服务商报告的搜索次数和它计费的 token 统计。如果服务商调用模型的次数多于每次搜索一次，它计费的输入可能超过请求预留的量。
+
+当模型有长上下文价格（来自目录或手动设置）时，`anthropic-beta` 中的 `context-1m-…` 可以使用。此时请求预留其估算的输入，最多 1,000,000 个 token；输入超过长上下文价格的阈值后，按这些价格计算。
 
 ## 更改限额
 

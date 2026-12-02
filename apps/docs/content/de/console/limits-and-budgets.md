@@ -80,17 +80,33 @@ Ein Budget warnt bei bis zu 10 Prozentwerten seines Betrags, standardmäßig bei
 
 ## Funktionen, die ein Ausgabenbudget nicht bepreisen kann
 
-Kaeso bepreist eine Anfrage nach ihren Tokens. Manche Funktionen rechnen zusätzlich pro Aufruf oder zu einem höheren Satz ab, und das kann Kaeso nicht zählen. Solange ein Ausgabenbudget für eine Anfrage gilt, hart oder weich, lehnt Kaeso sie deshalb mit Status 403 ab, bevor sie den Anbieter erreicht, wenn sie Folgendes verwendet:
+Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr Anbieter meldet, wenn das Modell einen Preis pro Suche hat. Manche Funktionen rechnen pro Aufruf oder zu einem höheren Satz ab, für den Kaeso keinen Preis oder keine Zählung hat. Solange ein Ausgabenbudget für eine Anfrage gilt, hart oder weich, lehnt Kaeso sie deshalb mit Status 403 ab, bevor sie den Anbieter erreicht, wenn sie Folgendes verwendet:
 
-- ein Werkzeug, das der Anbieter ausführt, etwa `web_search` oder `code_execution` von Anthropic oder `web_search`, `file_search`, `image_generation`, `code_interpreter` oder `mcp` von OpenAI, auch wenn Kaeso `web_search` von OpenAI an Claude sendet;
+- ein Werkzeug, das der Anbieter ausführt, außer einer [Websuche, die Kaeso bepreisen kann](#websuchen-und-langer-kontext): `code_execution` oder `web_fetch` von Anthropic oder `file_search`, `image_generation`, `code_interpreter` oder `mcp` von OpenAI;
+- eine Websuche ohne Obergrenze für ihre Suchen oder an ein Modell ohne Preis pro Suche oder ohne Kontextfenster;
+- `web_search` von OpenAI, wenn Kaeso es an Claude sendet, eine Websuche, die xAI ausführt, und jede Websuche in einem Batch;
 - `mcp_servers`, `web_search_options`, `plugins` von OpenRouter oder `search_parameters` von xAI;
 - einen `service_tier` außer `auto`, `default`, `flex`, `on_demand` oder `standard_only`, etwa `priority`;
-- die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet;
+- die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet, bei einem Modell ohne Preise für langen Kontext;
 - ein Modell ohne Eingabe- oder Ausgabepreis oder mit einem Preis von null, außer ein Admin hat diesen Preis am Modell von Hand gesetzt. Embeddings und Entscheidungen brauchen nur einen Eingabepreis, und die Ausgabe einer Entscheidung wird nie berechnet.
 
 Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer` und `memory` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
 
-Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `web_search_20250305`; ask an admin.“
+Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `code_execution_20250825`; ask an admin.“ Bei einer Websuche ohne Obergrenze steht dort `web_search without max_uses` oder `web_search without max_tool_calls`.
+
+### Websuchen und langer Kontext
+
+Eine Websuche ist unter einem Ausgabenbudget erlaubt, wenn das Modell einen Preis pro Suche hat und die Anfrage ihre Suchen begrenzt. Der Preis stammt aus dem Katalog oder aus den von Hand gesetzten Preisen pro Einheit des Modells ([Modelle und Aliasse](models-and-aliases.md#werte-eines-modells-ändern)).
+
+| Anfrage | Obergrenze |
+| --- | --- |
+| Das Werkzeug `web_search` von Anthropic | `max_uses` am Werkzeug |
+| Das Werkzeug `web_search` von OpenAI Responses | `max_tool_calls` an der Anfrage |
+| Das Werkzeug `web_search` von Anthropic, an OpenAI Responses gesendet | `max_uses`, gesendet als `max_tool_calls` |
+
+Solange die Anfrage läuft, hält sie den Preis pro Suche für jede Suche, die die Obergrenze erlaubt. Der Anbieter kann das Modell nach jeder Suche erneut aufrufen und den ganzen Kontext erneut berechnen. Deshalb hält die Anfrage außerdem ein Kontextfenster Eingabe pro Suche und ein weiteres, zum höchsten Eingabepreis des Modells. Mit `max_uses: 5` hält ein Modell mit einem Fenster von 200.000 Tokens 1.200.000 Eingabe-Tokens und fünf Suchen. Danach zählt das Budget die Suchen, die der Anbieter gemeldet hat, und die Tokens, die er berechnet hat. Ruft ein Anbieter das Modell öfter als einmal pro Suche auf, kann er mehr Eingabe berechnen, als die Anfrage gehalten hat.
+
+Die `anthropic-beta` `context-1m-…` ist erlaubt, wenn das Modell Preise für langen Kontext hat, aus dem Katalog oder von Hand gesetzt. Die Anfrage hält dann ihre geschätzte Eingabe bis zu 1.000.000 Tokens, zu den Preisen für langen Kontext, sobald sie länger als deren Schwelle ist.
 
 ## Limit ändern
 

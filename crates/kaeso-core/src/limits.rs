@@ -851,6 +851,47 @@ fn asks_for_one_hour_cache(request: &kaeso_kpp::Request) -> bool {
         })
 }
 
+// The context window Anthropic's `context-1m-…` beta names, whatever the catalogue lists.
+const LONG_CONTEXT_TOKENS: u64 = 1_000_000;
+
+// Every input token at the dearest input, cache and long-context price, and every output token
+// at the dearest output and reasoning price.
+fn dearest(request: &kaeso_kpp::Request, prices: &Fields) -> Fields {
+    let tiers = || prices.price_tiers.iter().flatten();
+    let one_hour = asks_for_one_hour_cache(request)
+        .then(|| crate::cost::one_hour_cache_write_price(prices))
+        .flatten();
+    let input = [
+        prices.input_price,
+        prices.cache_read_price,
+        prices.cache_write_price,
+        one_hour,
+    ]
+    .into_iter()
+    .chain(tiers().flat_map(|t| {
+        [
+            t.input_price,
+            t.cache_read_price,
+            t.cache_write_price,
+            t.cache_write_1h_price,
+        ]
+    }))
+    .flatten()
+    .max();
+    let output = [prices.output_price, prices.reasoning_price]
+        .into_iter()
+        .chain(tiers().map(|t| t.output_price))
+        .flatten()
+        .max();
+    Fields {
+        input_price: input,
+        output_price: output,
+        reasoning_price: None,
+        price_tiers: None,
+        ..prices.clone()
+    }
+}
+
 impl WorstCase {
     pub fn of(
         request: &kaeso_kpp::Request,
@@ -859,6 +900,45 @@ impl WorstCase {
         provider: &crate::providers::ProviderRef,
     ) -> WorstCase {
         WorstCase::continuing(request, body_bytes, 0, prices, provider)
+    }
+
+    // The provider calls the model again after each search and bills the context it reads
+    // again, so the input is one window per search and one more. No provider documents a cap
+    // on those calls: a model that keeps asking for searches past its cap gets errors and
+    // more calls, which this doesn't hold.
+    pub fn running(
+        request: &kaeso_kpp::Request,
+        body_bytes: usize,
+        earlier: u64,
+        prices: &Fields,
+        provider: &crate::providers::ProviderRef,
+        run: crate::cost::ProviderRun,
+    ) -> WorstCase {
+        let mut prices = prices.clone();
+        if run.long_context {
+            prices.context_limit = prices.context_limit.map(|c| c.max(LONG_CONTEXT_TOKENS));
+        }
+        let worst = WorstCase::continuing(request, body_bytes, earlier, &prices, provider);
+        if run.searches == 0 {
+            return worst;
+        }
+        let Some(window) = prices.context_limit else {
+            return WorstCase {
+                bounded: false,
+                ..worst
+            };
+        };
+        let calls = run.searches.saturating_add(1);
+        let input = window.saturating_mul(calls);
+        let output = u64::try_from(worst.output).unwrap_or(0);
+        let usage = kaeso_kpp::Usage::new(input, output);
+        let cost = crate::cost::cost(&usage, &dearest(request, &prices))
+            .checked_add(crate::cost::searches_cost(run.searches, &prices))
+            .unwrap_or(rust_decimal::Decimal::MAX);
+        WorstCase {
+            nano_usd: crate::cost::nano_usd(cost),
+            ..worst
+        }
     }
 
     /// As [`WorstCase::of`] for a request that continues a conversation the provider keeps:
@@ -1790,6 +1870,117 @@ mod tests {
         let mut g = kaeso_kpp::GenerateRequest::new("m");
         g.sampling.max_output_tokens = max_output;
         kaeso_kpp::Request::Generate(g)
+    }
+
+    #[test]
+    fn web_searches_reserve_a_context_window_each_and_one_more_and_their_price() {
+        use crate::cost::ProviderRun;
+        let mut prices = priced("1", "5");
+        prices.context_limit = Some(200_000);
+        prices.cache_write_price = Some(dec!(1.25));
+        prices.unit_prices = Some(vec![crate::catalogue::UnitPrice {
+            per: "search".into(),
+            of: "input".into(),
+            usd: dec!(0.01),
+            ..crate::catalogue::UnitPrice::default()
+        }]);
+        let request = generate(Some(1000));
+        let plain = WorstCase::of(&request, 4000, &prices, openai());
+        let run = |searches, prices: &Fields| {
+            WorstCase::running(
+                &request,
+                4000,
+                0,
+                prices,
+                openai(),
+                ProviderRun {
+                    searches,
+                    long_context: false,
+                },
+            )
+        };
+        assert_eq!(run(0, &prices), plain);
+        let worst = run(5, &prices);
+        assert_eq!(
+            worst.nano_usd,
+            crate::cost::nano_usd(
+                dec!(1200000) * dec!(1.25) / dec!(1000000)
+                    + dec!(1000) * dec!(5) / dec!(1000000)
+                    + dec!(0.05)
+            ),
+            "six windows of input at the cache write price, the output once, five searches"
+        );
+        assert_eq!(
+            (worst.tokens, worst.output, worst.bounded),
+            (plain.tokens, plain.output, true),
+            "token limits hold what they held"
+        );
+        prices.price_tiers = Some(vec![crate::catalogue::PriceTier {
+            context_above: 100_000,
+            input_price: Some(dec!(2)),
+            output_price: Some(dec!(10)),
+            ..crate::catalogue::PriceTier::default()
+        }]);
+        assert_eq!(
+            run(5, &prices).nano_usd,
+            crate::cost::nano_usd(dec!(2.4) + dec!(0.01) + dec!(0.05)),
+            "a window is longer than the tier's threshold, so it pays the tier"
+        );
+        prices.context_limit = None;
+        assert!(!run(5, &prices).bounded);
+        let unlimited = WorstCase::running(
+            &generate(None),
+            4000,
+            0,
+            &Fields {
+                context_limit: Some(200_000),
+                output_limit: None,
+                ..prices.clone()
+            },
+            openai(),
+            ProviderRun {
+                searches: u64::MAX,
+                long_context: false,
+            },
+        );
+        assert_eq!(unlimited.nano_usd, i64::MAX);
+    }
+
+    #[test]
+    fn the_long_context_beta_reserves_input_beyond_the_listed_window_at_the_tiers_price() {
+        use crate::cost::ProviderRun;
+        let mut prices = priced("3", "15");
+        prices.context_limit = Some(200_000);
+        prices.price_tiers = Some(vec![crate::catalogue::PriceTier {
+            context_above: 200_000,
+            input_price: Some(dec!(6)),
+            output_price: Some(dec!(22.5)),
+            ..crate::catalogue::PriceTier::default()
+        }]);
+        let request = generate(Some(1000));
+        let bytes = 2_000_000;
+        let input = crate::estimate::tokens_of_bytes(bytes as u64);
+        assert_eq!(input, 500_000);
+        let long = WorstCase::running(
+            &request,
+            bytes,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 0,
+                long_context: true,
+            },
+        );
+        assert_eq!(
+            long.nano_usd,
+            crate::cost::nano_usd(dec!(3) + dec!(1000) * dec!(22.5) / dec!(1000000))
+        );
+        let listed = WorstCase::of(&request, bytes, &prices, openai());
+        assert!(
+            listed.nano_usd < long.nano_usd,
+            "without the beta the listed window bounds the input"
+        );
     }
 
     #[test]
