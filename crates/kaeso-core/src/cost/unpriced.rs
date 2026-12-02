@@ -262,11 +262,7 @@ fn request_field(extras: &Extras, egress: DialectId, prices: &Fields) -> Result<
     let Some(beta) = long_context else {
         return Ok(false);
     };
-    let tiered = prices
-        .price_tiers
-        .iter()
-        .flatten()
-        .any(|t| t.input_price.is_some());
+    let tiered = prices.price_tiers.as_ref().is_some_and(|t| !t.is_empty());
     if tiered {
         Ok(true)
     } else {
@@ -797,6 +793,18 @@ mod tests {
                 searches: 0,
                 long_context: true
             })
+        );
+        let output_only = Fields {
+            price_tiers: Some(vec![crate::catalogue::PriceTier {
+                context_above: 200_000,
+                output_price: Some(rust_decimal::Decimal::from(20)),
+                ..crate::catalogue::PriceTier::default()
+            }]),
+            ..Fields::default()
+        };
+        assert!(
+            provider_run(&request, a, ResponsesProfile::OPENAI, &output_only).is_ok(),
+            "a tier that changes only the output price keeps the model's input price"
         );
         assert_eq!(
             provider_run(&request, a, ResponsesProfile::OPENAI, &search_priced()).err(),
