@@ -924,6 +924,7 @@ mod tests {
             model_id: id.to_owned(),
             fields,
             transcribes_only: false,
+            family: None,
         }
     }
 

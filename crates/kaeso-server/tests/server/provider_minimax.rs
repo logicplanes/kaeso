@@ -101,8 +101,12 @@ async fn an_anthropic_app_reaches_minimax_with_its_key_and_gets_signed_thinking_
     let reply = r.json();
     assert_eq!(reply["id"], "066b133406cd8cfd88eb3b2b893a5daa");
     assert_eq!(reply["content"][0]["type"], "thinking");
+    let sealed = kaeso_codecs::continuity::unwrap_reasoning(
+        reply["content"][0]["signature"].as_str().unwrap(),
+    )
+    .expect("MiniMax's signature reaches the app sealed, so it never goes to Claude");
     assert_eq!(
-        reply["content"][0]["signature"],
+        sealed.opaque[0].data,
         "fa86efec7c27d4aa23eac60ba7a1f4e5f0f37a18d6ec4944fe495aebb6bd0930"
     );
     assert_eq!(reply["content"][2]["name"], "get_weather");
