@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_app/orgs/$org/")({
     // The retiring-models warning sits above the activity, so the page waits for this short list: arriving after the first
     // frame, it pushed everything under it down. The layout route waits for the providers meanwhile, so it costs no extra trip.
     await queryClient.prefetchQuery(orgRetirementsQuery(org));
-    if (queryClient.getQueryData(orgRetirementsQuery(org).queryKey)?.data.length) await RetiringProjects.preload().catch(() => undefined);
+    if (queryClient.getQueryData(orgRetirementsQuery(org).queryKey)?.data.length) await Promise.allSettled([RetiringProjects.preload()]);
   },
   component: Overview,
 });

@@ -195,8 +195,6 @@ export function SignInPage({
     );
   }
 
-  if (page === undefined) return <PublicPage title={t("signIn.title", "Sign in")}>{null}</PublicPage>;
-
   if (page?.demo) {
     return (
       <PublicPage

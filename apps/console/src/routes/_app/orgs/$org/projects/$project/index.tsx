@@ -15,8 +15,8 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
     void import("@logicplanes/kaeso-ui/charts/sparkline");
     // The share button sits before Open analytics in the header, and a monthly spend budget's meter grows the month's cell:
     // drawn after the first frame, they pushed what is beside and under them.
-    await Promise.all([ShareCard.preload().catch(() => undefined), limits]);
-    if (monthSpendBudget(queryClient.getQueryData(limitsQuery(org, project, { level: "project" }).queryKey))) await Limit.preload().catch(() => undefined);
+    await Promise.allSettled([ShareCard.preload(), limits]);
+    if (monthSpendBudget(queryClient.getQueryData(limitsQuery(org, project, { level: "project" }).queryKey))) await Promise.allSettled([Limit.preload()]);
   },
   component: Overview,
 });
