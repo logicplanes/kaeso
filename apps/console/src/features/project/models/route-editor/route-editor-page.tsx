@@ -85,13 +85,21 @@ function outcomes(root: DraftStep, walked: readonly Walked[]): Map<string, Outco
   return out;
 }
 
+// The gateway refuses a name that differs from another alias's only in case, `_` or `-`.
+const spelling = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "-");
+
 /** The first free name for a copy of `name`: `name-copy`, then `name-copy-2` and on, within the
  * 200 characters an alias name may have; alias names have no spaces. */
 export function copyName(name: string, taken: ReadonlySet<string>): string {
+  const spelled = new Set([...taken].map(spelling));
   for (let n = 1; ; n++) {
     const suffix = n === 1 ? "-copy" : `-copy-${n}`;
     const candidate = `${name.slice(0, 200 - suffix.length)}${suffix}`;
-    if (!taken.has(candidate)) return candidate;
+    if (!spelled.has(spelling(candidate))) return candidate;
   }
 }
 

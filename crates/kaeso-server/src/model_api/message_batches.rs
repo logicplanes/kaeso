@@ -229,8 +229,10 @@ async fn resolve(
         )
         .with_param(param)
     };
+    let access = models.access(caller.key_id, caller.user_id, caller.service_account_id);
     let entry = match models.catalogue.resolve(model) {
         Ok(Resolved::Model(entry, _)) => entry,
+        Ok(Resolved::Alias(alias)) if !pipeline::usable(alias, &access) => return Err(unknown()),
         Ok(Resolved::Alias(_)) => {
             return Err(invalid(
                 param,
@@ -239,10 +241,7 @@ async fn resolve(
         }
         Err(_) => return Err(unknown()),
     };
-    if !models
-        .access(caller.key_id, caller.user_id, caller.service_account_id)
-        .allows(entry.id)
-    {
+    if !access.allows(entry.id) {
         return Err(unknown());
     }
     let loaded = state.kpmr.current();

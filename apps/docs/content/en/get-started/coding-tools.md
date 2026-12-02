@@ -63,6 +63,50 @@ codex
 
 Codex sends OpenAI-only parts with every turn. Kaeso translates them for other models: it turns Codex's tool groups and MCP tools into plain tools, and its web search into the model's own web search. A thread can switch models: the history of a GPT model's tools carries over.
 
+Codex knows its own catalog of OpenAI models only. For any other model it warns that the model's metadata is missing and leaves out `apply_patch`, its editing tool, so the model edits files through shell commands. To give the model `apply_patch`, describe the model in a catalog file of your own and name the file in `~/.codex/config.toml` ([Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)):
+
+```toml
+model_catalog_json = "/home/you/.codex/kaeso-models.json"
+```
+
+The file replaces Codex's catalog, so list every model you use, each in this shape:
+
+```json
+{
+  "models": [
+    {
+      "slug": "claude-sonnet-5-5",
+      "display_name": "claude-sonnet-5-5",
+      "description": "Claude Sonnet 5.5 through Kaeso",
+      "default_reasoning_level": "medium",
+      "supported_reasoning_levels": [
+        { "effort": "low", "description": "low" },
+        { "effort": "medium", "description": "medium" },
+        { "effort": "high", "description": "high" }
+      ],
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 0,
+      "base_instructions": "",
+      "supports_reasoning_summaries": true,
+      "default_reasoning_summary": "auto",
+      "support_verbosity": false,
+      "apply_patch_tool_type": "freeform",
+      "truncation_policy": { "mode": "bytes", "limit": 10000 },
+      "context_window": 200000,
+      "max_context_window": 200000,
+      "effective_context_window_percent": 95,
+      "supports_parallel_tool_calls": true,
+      "experimental_supported_tools": [],
+      "input_modalities": ["text", "image"]
+    }
+  ]
+}
+```
+
+Codex then sends `apply_patch` as a freeform tool. Kaeso gives it to the model as a function tool and hands the model's calls back to Codex as freeform calls ([freeform tools](../development/kpp/cross-format.md#freeform-tools)).
+
 Models without web search, such as Mistral, get the request without it. Claude and Grok search only live, while Codex's default, `web_search = "cached"`, asks for OpenAI's cache of pages, so with that default they get no web search either. Set `web_search = "live"` to let them search.
 
 > [!NOTE]
@@ -123,6 +167,27 @@ qwen --auth-type openai -m claude-sonnet-5-5
 
 The model's key is its name in your Kaeso project. `mediaInput: "assets"` makes OpenCode send images as System One assets, the form Kaeso reads; Kaeso places them where the model's provider takes them.
 
+## Set up the Grok Build TUI
+
+The Grok Build TUI (`grok`) speaks Anthropic Messages, OpenAI Responses and Chat Completions, one per provider ([Grok Build settings](https://docs.grok.com/build/settings)). Add Kaeso as a provider in `~/.grok/config.toml`, and a model for each model of your project you want:
+
+```toml
+[model_providers.kaeso]
+base_url = "https://kaeso.example.com/v1"
+api_backend = "messages"
+env_key = "KAESO_API_KEY"
+
+[model.claude-sonnet]
+model = "claude-sonnet-5-5"
+model_provider = "kaeso"
+
+[models]
+default = "claude-sonnet"
+session_summary = "claude-sonnet"
+```
+
+The base URL is the same for every `api_backend`. Kaeso translates between them, so `messages` works for every model; add a second provider with `responses` for GPT and Grok models if you want their own format. Set `session_summary` too: the TUI writes session titles with its own Grok model otherwise, which your project may not have.
+
 ## Set up other tools
 
 Any tool that lets you set an OpenAI or Anthropic base URL works the same way:
@@ -137,8 +202,11 @@ Some tools need more than the base URL:
 | Tool | What to set |
 | --- | --- |
 | [Crush](https://github.com/charmbracelet/crush#custom-providers) | A provider with `type: "openai-compat"` and `base_url: "https://kaeso.example.com/v1"`, or `type: "anthropic"` and `https://kaeso.example.com`. Give each model a `context_window` and a `default_max_tokens`. |
-| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com`, without `/v1`: Goose adds `v1/chat/completions` itself. For Anthropic Messages, `ANTHROPIC_HOST` instead. |
-| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` with `OPENAI_API_BASE=https://kaeso.example.com/v1`, or `--model anthropic/<model>` with `ANTHROPIC_API_BASE=https://kaeso.example.com`. Add `--no-show-model-warnings` for models Aider doesn't know. Its token counts are its own estimates. |
+| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com`, without `/v1`: Goose adds `v1/chat/completions` itself. For Anthropic Messages, `ANTHROPIC_HOST` instead. To resume a session with another model, pass `--provider` and `--model` to `goose run --resume`; otherwise the session keeps its model. |
+| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` with `OPENAI_API_BASE=https://kaeso.example.com/v1`, or `--model anthropic/<model>` with `ANTHROPIC_API_BASE=https://kaeso.example.com`. Add `--no-show-model-warnings` for models Aider doesn't know. Its token counts are its own estimates. Before you switch a chat to a Claude model, run `/clear`: Aider sends the readable reasoning of models such as DeepSeek back as text, and Claude may refuse that conversation. |
+| [Cline](https://docs.cline.bot/cline-cli/overview) | Run `cline auth`, choose **Bring your own provider** and then **OpenAI Compatible**, and enter `https://kaeso.example.com/v1` as the base URL, the API key and the model. Cline takes a base URL only for its OpenAI-compatible provider, so Claude models go through Chat Completions too. In a script, `cline auth -p openai -k <key> -b https://kaeso.example.com/v1 -m <model>` does the same, but other users of the machine can read the key in the process list while it runs. |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-llm-models) | `COPILOT_PROVIDER_BASE_URL=https://kaeso.example.com/v1`, `COPILOT_PROVIDER_API_KEY` and `COPILOT_MODEL`. For Anthropic Messages, `COPILOT_PROVIDER_TYPE=anthropic` and `https://kaeso.example.com`; for OpenAI Responses, `COPILOT_PROVIDER_WIRE_API=responses`. `COPILOT_OFFLINE=true` skips the GitHub sign-in. |
+| [Kilo Code](https://kilo.ai/docs) | A provider in `~/.config/kilo/kilo.json` with `npm: "@ai-sdk/openai-compatible"` and `options.baseURL: "https://kaeso.example.com/v1"`, or `@ai-sdk/anthropic` with the same base URL. |
 | [Continue](https://docs.continue.dev/customize/model-providers/top-level/openai) | A model with `provider: openai` and `apiBase: https://kaeso.example.com/v1`, or `provider: anthropic` and `apiBase: https://kaeso.example.com/v1/`. |
 | [Open WebUI](https://docs.openwebui.com/reference/env-configuration) | `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` and `OPENAI_API_KEY`. For its document search through Kaeso, `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` (it doesn't take the chat connection's), `RAG_OPENAI_API_KEY`, and an embeddings model of the project in `RAG_EMBEDDING_MODEL`. |
 

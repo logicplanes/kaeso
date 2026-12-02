@@ -47,6 +47,31 @@ describe("AliasesTab", () => {
     await hoverReason(user, within(haiku).getByText("Shadows a model"), "Apps that send `claude-haiku-4-5` get this alias, not the model with the same name.");
   });
 
+  it("warns about aliases whose names differ only in case, `_` or `-`", async () => {
+    setUp({
+      list: [
+        alias({ id: "al_opus", name: "opus-5.5", spelled_like: ["Opus_5.5"] }),
+        alias({ id: "al_opus_2", name: "Opus_5.5", spelled_like: ["opus-5.5"] }),
+        alias({ id: "al_three", name: "three", spelled_like: ["Three", "THREE"] }),
+      ],
+    });
+    const { user } = await renderApp(projectPath("models?tab=aliases"));
+
+    const opus = await screen.findByRole("gridcell", { name: /^opus-5\.5/ });
+    await hoverReason(
+      user,
+      within(opus).getByText("Name clash"),
+      "Apps that send a display name can't tell this alias from `Opus_5.5`; only case, `_` or `-` differ, so rename one.",
+    );
+    const three = screen.getByRole("gridcell", { name: /^three/ });
+    await hoverReason(
+      user,
+      within(three).getByText("Name clash"),
+      "Apps that send a display name can't tell this alias from `Three` and `THREE`; only case, `_` or `-` differ, so rename one.",
+    );
+    expect(within(screen.getByRole("gridcell", { name: /^Opus_5\.5/ })).getByText("Name clash")).toBeInTheDocument();
+  });
+
   it("sums up a fallback chain, a branching route and a removed model", async () => {
     setUp({
       list: [
@@ -215,6 +240,43 @@ describe("AliasesTab", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete the alias fast?" })).not.toBeInTheDocument());
     expect(playgroundReloads(PLAYGROUND_MODELS)).toBe(true);
     expect(playgroundReloads(OTHER_PLAYGROUND_MODELS)).toBe(false);
+  });
+
+  it("says where requests go once one of two aliases that spell alike is deleted", async () => {
+    setUp({
+      list: [
+        alias({ id: "al_opus", name: "opus-5.5", spelled_like: ["Opus_5.5"] }),
+        alias({ id: "al_opus_2", name: "Opus_5.5", spelled_like: ["opus-5.5"] }),
+        alias({ id: "al_three", name: "three", spelled_like: ["Three", "THREE"] }),
+        alias({ id: "al_gpt", name: "gpt-4o", spelled_like: ["GPT_4o"], shadows_model: true }),
+      ],
+    });
+    const { user } = await renderApp(projectPath("models?tab=aliases"));
+
+    await user.click(await screen.findByRole("button", { name: "Actions for gpt-4o" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const shadowing = await screen.findByRole("alertdialog", { name: "Delete the alias gpt-4o?" });
+    expect(
+      within(shadowing).getByText("Requests that send this name are refused, unless a model has the same name."),
+      "a model with the name comes before the alias that spells it",
+    ).toBeInTheDocument();
+    await user.click(within(shadowing).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Actions for Opus_5.5" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias Opus_5.5?" });
+    expect(within(confirm).getByText("Requests for this name then reach `opus-5.5`, which differs only in case, `_` or `-`.")).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Actions for three" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const two = await screen.findByRole("alertdialog", { name: "Delete the alias three?" });
+    expect(
+      within(two).getByText("Requests that send this name are refused, unless a model has the same name."),
+      "two others left with the spelling share it, so neither gets the requests",
+    ).toBeInTheDocument();
   });
 
   it("shows aliases read-only without Manage models", async () => {

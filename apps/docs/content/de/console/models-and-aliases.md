@@ -93,7 +93,7 @@ Wählen Sie **Aus dem Katalog entfernen** im Sheet eines Modells. Kaeso lehnt An
 
 Ein Alias ist ein eigener Name des Projekts für ein Modell, etwa `fast`. Apps senden ihn als Modell, und seine Route wählt das antwortende Modell, sodass Sie Modelle wechseln, ohne die Apps anzufassen.
 
-Wählen Sie auf dem Tab **Aliasse** **Alias erstellen**. Der Routen-Editor füllt die Seite: Benennen Sie den Alias und wählen Sie unter **Beginnen mit** eine Form (ein Modell, eine Fallback-Kette, nach einem Header, lange Prompts zu einem anderen Modell, einen A/B-Test, das günstigste oder das schnellste Modell), oder wählen Sie das Modell des ersten Schritts und fügen Sie mit **+** Fallbacks, Bedingungen, Aufteilungen und Bestes-Schritte hinzu ([Alias-Routen](../concepts/alias-routes.md)). Ein Name hat 1 bis 200 Zeichen, ohne Leerzeichen und ohne `/`. Ein Alias hat Vorrang vor einem gleichnamigen Modell, und die Liste kennzeichnet ihn mit **Verdeckt ein Modell**.
+Wählen Sie auf dem Tab **Aliasse** **Alias erstellen**. Der Routen-Editor füllt die Seite: Benennen Sie den Alias und wählen Sie unter **Beginnen mit** eine Form (ein Modell, eine Fallback-Kette, nach einem Header, lange Prompts zu einem anderen Modell, einen A/B-Test, das günstigste oder das schnellste Modell), oder wählen Sie das Modell des ersten Schritts und fügen Sie mit **+** Fallbacks, Bedingungen, Aufteilungen und Bestes-Schritte hinzu ([Alias-Routen](../concepts/alias-routes.md)). Ein Name hat 1 bis 200 Zeichen, ohne Leerzeichen und ohne `/`, und darf sich von dem eines anderen Alias nicht nur in Groß- und Kleinschreibung, `_` oder `-` unterscheiden ([Namen, wie Apps sie zeigen](#namen-wie-apps-sie-zeigen)). Ein Alias hat Vorrang vor einem gleichnamigen Modell, und die Liste kennzeichnet ihn mit **Verdeckt ein Modell**.
 
 Um mit einem bestehenden Alias zu beginnen, wählen Sie **Duplizieren** im Menü seiner Zeile oder im Kopf des Routen-Editors. Der Editor öffnet sich mit seiner Route, ungespeichert, unter dem ersten freien Namen wie `fast-copy`; Speichern erstellt einen zweiten Alias und lässt den ersten, wie er war.
 
@@ -114,10 +114,19 @@ Kaeso sucht das Modell, das eine Anfrage nennt, in dieser Reihenfolge:
 1. Ein Alias des Projekts: `fast`.
 2. Ein Anbieter und ein Modell: `anthropic/claude-haiku-4-5`.
 3. Eine Modell-ID: `claude-haiku-4-5`.
+4. Der Name eines Alias, wie eine App ihn zeigt: `Opus 5.5` für den Alias `opus-5.5`.
 
 Haben zwei Anbieter ein Modell mit derselben ID, verwenden Sie die Form `provider/model`. Kaeso trennt sie am ersten `/`, eine Modell-ID mit `/` bleibt also erhalten: `togetherai/Qwen/Qwen3.5-9B` meint `Qwen/Qwen3.5-9B` von Together AI.
 
 Eine Modell-ID kann `/` enthalten, etwa OpenRouters `anthropic/claude-sonnet-4.5` oder Groqs `openai/gpt-oss-20b`. Kaeso sucht die Form Anbieter/Modell vor einer Modell-ID, daher geht ein Name, der mit der ID eines anderen Anbieters beginnt, an diesen Anbieter. Hat ein Projekt OpenRouters `openai/gpt-4o` und OpenAIs `gpt-4o`, ruft `openai/gpt-4o` OpenAI auf. Stellen Sie den Anbieter voran, um sicherzugehen: `openrouter/openai/gpt-4o` ruft immer das Modell von OpenRouter auf, `groq/openai/gpt-oss-20b` immer das von Groq.
+
+### Namen, wie Apps sie zeigen
+
+Manche Apps senden den Anzeigenamen eines Modells statt seiner ID. In Grok Build (früher Cursor) etwa sendet ein eigenes Modell namens `Opus 5.5` mit Kaeso als OpenAI-Basis-URL `"model": "Opus 5.5"`. Hat kein Alias, kein `provider/model` und keine Modell-ID genau diesen Namen, schreibt Kaeso ihn aus und sucht erneut unter den Aliassen. Es entfernt Leerzeichen am Anfang und Ende, schreibt den Namen klein und liest jede Folge aus Leerzeichen, `_` und `-` als ein `-`. So erreichen `Opus 5.5`, `opus 5.5` und `OPUS_5.5` alle den Alias `opus-5.5`.
+
+Nur Aliasse werden so gefunden; eine Modell-ID braucht ihren genauen Namen. Das [Anfrageprotokoll](request-logs.md) zeigt den Namen, den die App gesendet hat, als angefragtes Modell und `opus-5.5` als Alias, und `/v1/models` listet den Alias als `opus-5.5`.
+
+Zwei Aliasse, deren Namen sich nur in Groß- und Kleinschreibung, `_` oder `-` unterscheiden, hätten dieselbe Schreibweise. Kaeso lehnt daher einen neuen oder umbenannten Alias ab, dessen Schreibweise ein anderer Alias schon hat. Paare, die vorher gespeichert wurden, funktionieren mit ihren genauen Namen weiter, und die Liste kennzeichnet sie mit **Namenskonflikt**. Eine Anfrage mit ihrer gemeinsamen Schreibweise erhält 404 mit beiden Namen; benennen Sie einen davon um, dann erreicht sein alter Name den anderen.
 
 ## Nächste Schritte
 

@@ -59,7 +59,7 @@ Eine OpenAI-App bekommt die Wörter von ElevenLabs ohne deren Einträge `spacing
 
 ## Fehler
 
-ElevenLabs antwortet mit `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`; ältere Endpunkte mit `{"detail": {"status", "message"}}`, die Validierung mit `{"detail": [{"loc", "msg"}]}`. Kaeso liest alle drei, bildet `type` und `code` auf die Fehlerart ab (`insufficient_credits` und `payment_required` auf Abrechnung, `rate_limit_error` auf Ratenlimit) und schreibt seine eigenen Fehler an ElevenLabs-Apps in der dokumentierten Form. Die eigenen Fehler von ElevenLabs gehen weiter, wie sie kamen, mit ihrem Status.
+ElevenLabs antwortet mit `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`; ältere Endpunkte mit `{"detail": {"status", "message"}}`, die Validierung mit `{"detail": [{"loc", "msg"}]}`. Kaeso liest alle drei, bildet `type` und `code` auf die Fehlerart ab (`insufficient_credits` und `payment_required` auf Abrechnung, `rate_limit_error` auf Ratenlimit, `bad_prompt` und `bad_composition_plan`, die abgelehnten Prompts der [Musik-Anleitung](https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music), auf gefilterten Inhalt) und schreibt seine eigenen Fehler an ElevenLabs-Apps in der dokumentierten Form. Eine Anfrage, die Kaeso wegen ihres Inhalts ablehnt, etwa weil eine Guardrail sie blockiert, ist 400 mit dem Typ `validation_error` und dem Code `bad_prompt`. Die eigenen Fehler von ElevenLabs gehen weiter, wie sie kamen, mit ihrem Status.
 
 ## Bilderzeugungen
 

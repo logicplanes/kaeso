@@ -30175,6 +30175,7 @@
           "route",
           "models",
           "shadows_model",
+          "spelled_like",
           "created_at",
           "updated_at"
         ],
@@ -30207,6 +30208,13 @@
           "shadows_model": {
             "type": "boolean",
             "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
+          },
+          "spelled_like": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
           },
           "updated_at": {
             "type": "string",
@@ -33819,6 +33827,22 @@
         },
         "additionalProperties": false
       },
+      "GuardrailEndpoint": {
+        "type": "string",
+        "description": "What a checked request asks a model for.",
+        "enum": [
+          "chat",
+          "token_count",
+          "embedding",
+          "rerank",
+          "decision",
+          "image",
+          "video",
+          "speech",
+          "sound_effect",
+          "music"
+        ]
+      },
       "GuardrailFailure": {
         "type": "string",
         "description": "Why a guardrail gave no usable answer; its On error setting then\ndecided.",
@@ -34348,6 +34372,10 @@
           "messages"
         ],
         "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/GuardrailEndpoint",
+            "description": "The endpoint the sample is from; `chat` when absent, and always `chat` for the\n`reply` phase."
+          },
           "messages": {
             "type": "array",
             "items": {
@@ -36530,6 +36558,7 @@
                 "route",
                 "models",
                 "shadows_model",
+                "spelled_like",
                 "created_at",
                 "updated_at"
               ],
@@ -36562,6 +36591,13 @@
                 "shadows_model": {
                   "type": "boolean",
                   "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
+                },
+                "spelled_like": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
                 },
                 "updated_at": {
                   "type": "string",

@@ -404,10 +404,17 @@ async fn check(
         caller.service_account_id,
     )
     .await?;
+    let armed = crate::services::guardrails::of_project(state, caller.project_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "cannot load a project's guardrails");
+            crate::services::guardrails::unloaded()
+        })?;
     let mut first: Option<(&'static str, DialectId, RequestKind, String)> = None;
     let mut target = None;
     let mut ids = HashSet::new();
     let mut lines = Vec::new();
+    let mut numbers = Vec::new();
     for (i, raw) in file.split(|b| *b == b'\n').enumerate() {
         let n = i + 1;
         let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
@@ -467,7 +474,7 @@ async fn check(
                 .await
                 .map_err(|_| translating_busy())?;
         }
-        let mut body_fields = raw_object(body_raw.get().as_bytes())
+        let body_fields = raw_object(body_raw.get().as_bytes())
             .ok_or_else(|| at_line(n, "`body` must be an object.".to_owned()))?;
         if field_bool(&body_fields, "stream") == Some(true) {
             return Err(at_line(
@@ -504,6 +511,7 @@ async fn check(
         let Some((_, eff, _)) = &target else {
             continue;
         };
+        let mut body_fields = body_fields;
         let sent_model = serde_json::value::to_raw_value(eff.sent_model())
             .map_err(|e| at_line(n, e.to_string()))?;
         set_raw_field(&mut body_fields, "model", &sent_model);
@@ -512,11 +520,32 @@ async fn check(
             .map_err(|e| at_line(n, e.to_string()))?;
         set_raw_field(&mut line_fields, "body", &rewritten_raw);
         lines.push(encode_raw_object(&line_fields).into_bytes());
+        numbers.push(n);
         held.keep(base_needed);
     }
-    let (Some((endpoint, _, _, model)), Some((entry, eff, credential))) = (first, target) else {
+    let (Some((endpoint, dialect, kind, model)), Some((entry, eff, credential))) = (first, target)
+    else {
         return Err(invalid("file", "The file holds no requests.".to_owned()));
     };
+    if !armed.is_empty() {
+        let guarding = Guarding {
+            armed: &armed,
+            dialect,
+            kind,
+            model: &model,
+            provider: &eff.provider,
+            sent_model: eff.sent_model(),
+        };
+        held = guard_lines(
+            state,
+            caller,
+            &guarding,
+            (holder, base_needed, held),
+            &mut lines,
+            &numbers,
+        )
+        .await?;
+    }
     Ok((
         Checked {
             endpoint,
@@ -530,6 +559,194 @@ async fn check(
         },
         held,
     ))
+}
+
+// How many lines of a file the guardrails check at once. Each line is a question to a guardrail
+// service: one at a time, a service that takes 10 ms would hold a 50,000-line upload for over
+// eight minutes, and many more at once would flood the service.
+const GUARDED_AT_ONCE: usize = 16;
+
+// A rewritten line is held three times before the file goes out: as a line, in the joined file
+// and in the form sent to the provider.
+const COPIES_OF_A_LINE: u64 = 3;
+
+struct Guarding<'a> {
+    armed: &'a crate::services::guardrails::Armed,
+    dialect: DialectId,
+    kind: RequestKind,
+    model: &'a str,
+    provider: &'a ProviderRef,
+    sent_model: &'a str,
+}
+
+async fn reserved(
+    state: &AppState,
+    holder: Uuid,
+    mut held: super::memory::Held,
+    bytes: u64,
+) -> Result<super::memory::Held, KppError> {
+    if state.translating.try_grow(&mut held, bytes) {
+        return Ok(held);
+    }
+    drop(held);
+    state
+        .translating
+        .hold(holder, bytes)
+        .await
+        .map_err(|_| translating_busy())
+}
+
+// A batch file's lines pass the project's request-phase guardrails as live requests do, once
+// the whole file is known to be well formed. A block or a guardrail that fails refuses the file
+// and names the first such line; a line a guardrail rewrites is written again from the checked
+// request, and the others go to the provider as the app wrote them.
+async fn guard_lines(
+    state: &AppState,
+    caller: &Caller,
+    g: &Guarding<'_>,
+    (holder, base_needed, mut held): (Uuid, u64, super::memory::Held),
+    lines: &mut [Vec<u8>],
+    numbers: &[usize],
+) -> Result<super::memory::Held, KppError> {
+    // As for a live request, a caller over one of its request rates is refused before a
+    // guardrail is asked.
+    crate::services::limits::within_request_rates(state, caller, state.clock.now())
+        .await
+        .map_err(pipeline::limited)?;
+    let mut grown = 0u64;
+    let mut at = 0;
+    while at < lines.len() {
+        let upto = (at + GUARDED_AT_ONCE).min(lines.len());
+        let mut window = Vec::with_capacity(upto - at);
+        let mut peak = base_needed.saturating_add(grown);
+        for (i, line) in lines.iter().enumerate().take(upto).skip(at) {
+            let n = numbers.get(i).copied().unwrap_or(i + 1);
+            let body = raw_object(line)
+                .and_then(|f| f.into_iter().find(|(k, _)| k == "body").map(|(_, v)| v))
+                .ok_or_else(|| at_line(n, "`body` must be an object.".to_owned()))?;
+            let checked = kaeso_codecs::limits::Checked::new(g.dialect, body.get().as_bytes())
+                .map_err(|e| at_line(n, e.message))?;
+            peak = peak.saturating_add(super::memory::estimate(
+                g.kind,
+                body.get().len(),
+                checked.shape(),
+            ));
+            window.push((i, n, body.get().len(), checked));
+        }
+        held = reserved(state, holder, held, peak).await?;
+        let mut asked = Vec::with_capacity(window.len());
+        for (i, n, bytes, checked) in window {
+            let req = dispatch::decode_checked_request(g.kind, &checked, &HeaderList::new())
+                .map_err(|e| at_line(n, e.message))?;
+            asked.push((i, n, bytes, req));
+        }
+        let answers =
+            futures::future::join_all(asked.into_iter().map(|(i, n, bytes, req)| async move {
+                (i, n, guard_line(state, caller, g, (n, bytes), req).await)
+            }))
+            .await;
+        for (i, n, answer) in answers {
+            let body = match answer {
+                Ok(Some(body)) => body,
+                Ok(None) => continue,
+                Err(e) => {
+                    // A refused file reached no provider; it still counts against the request
+                    // rates, as a blocked request does.
+                    let _ = crate::services::limits::admit_follow_up(
+                        state,
+                        caller,
+                        None,
+                        state.clock.now(),
+                    )
+                    .await;
+                    return Err(e);
+                }
+            };
+            let Some(line) = lines.get_mut(i) else {
+                continue;
+            };
+            let rewritten = rewrite_line(line, &body, g.sent_model, n)?;
+            let more =
+                u64::try_from(rewritten.len().saturating_sub(line.len())).unwrap_or(u64::MAX);
+            grown = grown.saturating_add(more.saturating_mul(COPIES_OF_A_LINE));
+            *line = rewritten;
+        }
+        held = reserved(state, holder, held, base_needed.saturating_add(grown)).await?;
+        at = upto;
+    }
+    Ok(held)
+}
+
+fn rewrite_line(line: &[u8], body: &str, sent_model: &str, n: usize) -> Result<Vec<u8>, KppError> {
+    let mut line_fields =
+        raw_object(line).ok_or_else(|| at_line(n, "it isn't a JSON object.".to_owned()))?;
+    let mut body_fields = raw_object(body.as_bytes())
+        .ok_or_else(|| at_line(n, "`body` must be an object.".to_owned()))?;
+    let sent_model =
+        serde_json::value::to_raw_value(sent_model).map_err(|e| at_line(n, e.to_string()))?;
+    set_raw_field(&mut body_fields, "model", &sent_model);
+    let rewritten = serde_json::value::RawValue::from_string(encode_raw_object(&body_fields))
+        .map_err(|e| at_line(n, e.to_string()))?;
+    set_raw_field(&mut line_fields, "body", &rewritten);
+    Ok(encode_raw_object(&line_fields).into_bytes())
+}
+
+async fn guard_line(
+    state: &AppState,
+    caller: &Caller,
+    g: &Guarding<'_>,
+    (n, bytes): (usize, usize),
+    mut req: kaeso_kpp::Request,
+) -> Result<Option<String>, KppError> {
+    use crate::services::guardrails::{self, Action};
+    let Some(endpoint) = guardrails::endpoints::Endpoint::of(&req) else {
+        return Ok(None);
+    };
+    let ctx = guardrails::Context {
+        request_id: RequestId::new().to_string(),
+        organization: OrgId::from_uuid(caller.org_id).to_string(),
+        project: ProjectId::from_uuid(caller.project_id).to_string(),
+        key: caller
+            .key_id
+            .map(|k| kaeso_core::id::ApiKeyId::from_uuid(k).to_string()),
+        member: caller
+            .user_id
+            .map(|u| kaeso_core::id::UserId::from_uuid(u).to_string()),
+        service_account: caller
+            .service_account_id
+            .map(|s| kaeso_core::id::ServiceAccountId::from_uuid(s).to_string()),
+        model: g.model.to_owned(),
+        format: g.dialect.as_str(),
+        source: "batch",
+        endpoint,
+        request_bytes: bytes,
+    };
+    let mut runs = Vec::new();
+    let mut masks = guardrails::Masks::default();
+    Box::pin(guardrails::check_request(
+        state, g.armed, &ctx, &mut req, &mut runs, &mut masks,
+    ))
+    .await
+    .map_err(|e| {
+        let status = e.status.unwrap_or(400);
+        error(
+            e.kind,
+            status,
+            format!("Line {n} of the file: {}", e.message),
+        )
+        .with_param("file")
+    })?;
+    if !runs.iter().any(|r| r.action == Action::Replace) {
+        return Ok(None);
+    }
+    let mut ectx = kaeso_codecs::EgressCtx::for_kind(req.kind(), kaeso_kpp::StreamMode::Off)
+        .with_provider(g.provider.id())
+        .with_responses_profile(g.provider.responses());
+    let encoded =
+        dispatch::encode_request(g.dialect, &req, &mut ectx).map_err(|e| at_line(n, e.message))?;
+    String::from_utf8(encoded.body)
+        .map(Some)
+        .map_err(|e| at_line(n, e.to_string()))
 }
 
 type Target = (
@@ -547,8 +764,12 @@ async fn resolve(
     dialect: DialectId,
 ) -> Result<Target, KppError> {
     let unknown = || at_line(n, format!("no model `{model}` is available to this key."));
+    let access = models.access(caller.key_id, caller.user_id, caller.service_account_id);
     let entry = match models.catalogue.resolve(model) {
         Ok(Resolved::Model(entry, _)) => entry,
+        Ok(Resolved::Alias(alias)) if !super::pipeline::usable(alias, &access) => {
+            return Err(unknown());
+        }
         Ok(Resolved::Alias(_)) => {
             return Err(at_line(
                 n,
@@ -557,10 +778,7 @@ async fn resolve(
         }
         Err(_) => return Err(unknown()),
     };
-    if !models
-        .access(caller.key_id, caller.user_id, caller.service_account_id)
-        .allows(entry.id)
-    {
+    if !access.allows(entry.id) {
         return Err(unknown());
     }
     let eff = crate::services::catalogue::effective(state, entry, &models.providers)
