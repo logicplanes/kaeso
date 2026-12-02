@@ -18,15 +18,15 @@ The gateway reports its health on two endpoints, serves Prometheus metrics on a 
 Both endpoints are on the gateway's port 8080. Caddy routes only `/v1/`, `/v1beta/`, `/v2/`, `/platform/`, `/mcp`, `/mcp/`, `/oauth/`, `/ingest/` and `/.well-known/oauth-` there, so on your domain these paths reach the console. The gateway's container health check calls `/healthz`, and `docker compose ps` shows the result. To read `/readyz` on the server:
 
 ```bash
-docker compose exec gateway kaeso healthcheck --ready
+docker compose exec gateway kaeso-gateway healthcheck --ready
 ```
 
-The gateway's image has no shell or `curl`, so a platform that probes by running a command inside the container uses `kaeso healthcheck`:
+The gateway's image has no shell or `curl`, so a platform that probes by running a command inside the container uses `kaeso-gateway healthcheck`:
 
 | Command | Asks | Exits 0 | Suits |
 | --- | --- | --- | --- |
-| `kaeso healthcheck` | `/healthz` | while the process answers | a liveness check, which restarts the container: a database outage must not restart every gateway |
-| `kaeso healthcheck --ready` | `/readyz`, and prints its answer | on `ready` and `degraded`, not on `not_ready` | a readiness check, which keeps traffic away from a gateway that can't reach PostgreSQL or Valkey |
+| `kaeso-gateway healthcheck` | `/healthz` | while the process answers | a liveness check, which restarts the container: a database outage must not restart every gateway |
+| `kaeso-gateway healthcheck --ready` | `/readyz`, and prints its answer | on `ready` and `degraded`, not on `not_ready` | a readiness check, which keeps traffic away from a gateway that can't reach PostgreSQL or Valkey |
 
 ## Metrics
 
@@ -74,7 +74,7 @@ services:
 | `kaeso_valkey_failures_total{operation}`, `kaeso_limits_fail_open_total{reason}` | Valkey trouble. Meanwhile, hard budgets refuse requests with 503, and other limits let them through unchecked |
 | `kaeso_job_runs_total{job, outcome}` | `outcome="failed"` for background jobs. `job="kpmr_sync"` is the [KPMR](../kpmr/index.md) sync |
 | `kaeso_kpmr_fetched_timestamp_seconds` | When KPMR published the model data in use, or generated the built-in snapshot, as **Instance** › **System** shows it. It moves only when KPMR publishes new data, so its age matters mainly where `kpmr.sync` is off |
-| `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | When the gateway last tried to fetch KPMR's data, and 1 while that attempt failed, 0 after one succeeded. A run that found the sync not due isn't an attempt. To hear about a failing sync, alert on `kaeso_kpmr_last_attempt_failed == 1` held for a few hours; with several gateways, use `max()` across them. `kaeso kpmr sync` tries again at once and prints why it fails |
+| `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | When the gateway last tried to fetch KPMR's data, and 1 while that attempt failed, 0 after one succeeded. A run that found the sync not due isn't an attempt. To hear about a failing sync, alert on `kaeso_kpmr_last_attempt_failed == 1` held for a few hours; with several gateways, use `max()` across them. `kaeso-gateway kpmr sync` tries again at once and prints why it fails |
 | `kaeso_auth_failures_total{method, reason}` | Bursts of failed sign-ins or keys. `reason="throttled"` counts requests refused by [API key throttling](configuration.md#api-key-throttling) |
 | `kaeso_key_failure_blocks_total` | Any increase: an address is guessing API keys |
 | `kaeso_ip_allowlist_refusals_total{list}` | Requests refused outside the [allowed networks](../console/api-keys.md#allowed-networks) of the `org`, `project` or `key` list. A sudden rise: a leaked key, or a wrong `KAESO_TRUSTED_PROXIES` |

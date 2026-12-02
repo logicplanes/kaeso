@@ -157,7 +157,7 @@ caproverOneClickApp:
       Kaeso is starting as $$cap_appname. It takes a minute or two.
       Open the app $$cap_appname, turn on HTTPS and Force HTTPS, and connect your domain if KAESO_PUBLIC_URL names one.
       Then create the first user with the setup link: it arrives at the setup email when SMTP is set, or run this on the server:
-      docker exec $(docker ps -q -f name=srv-captain--$$cap_appname-gateway) kaeso setup-link
+      docker exec $(docker ps -q -f name=srv-captain--$$cap_appname-gateway) kaeso-gateway setup-link
   variables:
     - id: $$cap_public_url
       label: Public URL

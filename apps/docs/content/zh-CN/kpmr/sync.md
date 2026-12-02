@@ -41,14 +41,14 @@ sequenceDiagram
 KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m: set KAESO_KPMR_INTERVAL=5m or longer, or `interval = "5m"` under `[kpmr]` in the configuration file, or remove it for `auto`
 ```
 
-`kaeso config check` 会打印同样的错误，而不启动网关（[网关不断重启](../self-hosting/troubleshooting.md#网关不断重启)）。
+`kaeso-gateway config check` 会打印同样的错误，而不启动网关（[网关不断重启](../self-hosting/troubleshooting.md#网关不断重启)）。
 
 ## 立即同步
 
 要立即获取目录（例如 KPMR 更正了某个价格之后），请在**实例** › **系统**的**模型数据**卡片上选择**立即同步**（[实例管理](../console/instance-administration.md#检查系统)），或在服务器上运行：
 
 ```bash
-docker compose exec gateway kaeso kpmr sync
+docker compose exec gateway kaeso-gateway kpmr sync
 ```
 
 命令会打印变化的内容，实例中的每个网关都会采用新数据：

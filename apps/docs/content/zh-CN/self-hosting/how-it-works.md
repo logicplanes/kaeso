@@ -70,7 +70,7 @@ Caddy 启动前，`caddy-init` 会运行一次，把 Caddy 的卷交给 Caddy �
 4. 在实例还没有用户时，网关会在日志中说明尚未完成设置。它从不把设置链接写入日志，因为任何能读日志的人都能借此接管实例。设置了 `KAESO_SETUP_EMAIL` 时，它会改为把链接发到该地址（[配置](configuration.md#设置)）。
 5. 网关和控制台健康后，Caddy 启动，并在后台申请证书。
 
-`kaeso setup-link` 会打印设置链接，用它创建第一个用户。该用户成为实例管理员，以及第一个组织的所有者。其他人通过邀请加入，或在实例允许时自行注册（[实例管理](../console/instance-administration.md)）。
+`kaeso-gateway setup-link` 会打印设置链接，用它创建第一个用户。该用户成为实例管理员，以及第一个组织的所有者。其他人通过邀请加入，或在实例允许时自行注册（[实例管理](../console/instance-administration.md)）。
 
 ## 隔离
 
