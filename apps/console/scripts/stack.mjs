@@ -94,20 +94,20 @@ export function psql(stack, sql, database = "kaeso") {
 }
 
 export function resetTwoFactor(stack, email) {
-  compose(stack, ["exec", "--no-TTY", "gateway", "kaeso", "user", "reset-2fa", email], { stdio: ["ignore", "pipe", "inherit"] });
+  compose(stack, ["exec", "--no-TTY", "gateway", "kaeso-gateway", "user", "reset-2fa", email], { stdio: ["ignore", "pipe", "inherit"] });
 }
 
 export function setupToken(stack, service = "gateway") {
-  const printed = compose(stack, ["exec", "--no-TTY", service, "kaeso", "setup-link"], { stdio: ["ignore", "pipe", "inherit"] });
+  const printed = compose(stack, ["exec", "--no-TTY", service, "kaeso-gateway", "setup-link"], { stdio: ["ignore", "pipe", "inherit"] });
   return /#token=(\S+)/.exec(printed)?.[1] ?? null;
 }
 
 export function verifySsoDomain(stack, domain, service = "gateway") {
-  compose(stack, ["exec", "--no-TTY", service, "kaeso", "sso", "verify-domain", domain], { stdio: ["ignore", "pipe", "inherit"] });
+  compose(stack, ["exec", "--no-TTY", service, "kaeso-gateway", "sso", "verify-domain", domain], { stdio: ["ignore", "pipe", "inherit"] });
 }
 
 export function signInLinkToken(stack, email, service = "gateway") {
-  const printed = compose(stack, ["exec", "--no-TTY", service, "kaeso", "user", "sign-in-link", email], { stdio: ["ignore", "pipe", "inherit"] });
+  const printed = compose(stack, ["exec", "--no-TTY", service, "kaeso-gateway", "user", "sign-in-link", email], { stdio: ["ignore", "pipe", "inherit"] });
   return /#token=(\S+)/.exec(printed)?.[1] ?? null;
 }
 

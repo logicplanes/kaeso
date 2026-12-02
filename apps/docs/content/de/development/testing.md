@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso -- openapi | diff - openapi.json
+cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 ```
 
 Führen Sie dann diese für die Teile aus, die Sie geändert haben:
@@ -116,7 +116,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | Lizenzen, Sicherheitshinweise, Verbote und Quellen jeder Abhängigkeit (`deny.toml`) |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | Die strengere Richtlinie von KPP: keine Runtime- oder HTTP-Crates in der Bibliothek |
 | `cargo sqlx prepare --workspace --check` | Die Offline-Abfragedaten in `.sqlx/` passen zu den Abfragen |
-| `cargo run -q -p kaeso -- openapi \| diff - openapi.json` | `openapi.json` ist aktuell |
+| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` ist aktuell |
 
 Die Coverage-Befehle sind Aliasse in `.cargo/config.toml`, wo auch ihre Schwellen und die ausgelassenen Dateien stehen. Tests, die die Datenbanken brauchen, schlagen fehl, statt übersprungen zu werden, wenn die Datenbanken fehlen.
 
@@ -258,6 +258,8 @@ e2e/.venv/bin/pytest -q e2e/install
 ```
 
 Diese Suite baut die Images des Gateways, des Mock-Anbieters, der Konsole und des Updaters und startet `deploy/compose.yaml` aus einem sauberen Zustand, mit den Overrides in `e2e/install`. Sie schließt die Einrichtung beim ersten Start ab und ruft die Installation mit beiden SDKs auf. Sie prüft außerdem, dass PostgreSQL und ClickHouse dem Gateway keine Rechte geben, die es nicht braucht, und dass Valkey Verbindungen ohne sein Passwort ablehnt.
+
+Außerdem startet sie das letzte Release aus seiner veröffentlichten `compose.yaml` und ersetzt es durch diesen Build, einmal von Hand und einmal über den Runner des Updaters. Ein dritter Lauf stoppt das Release für den Wechsel und kehrt zu ihm zurück, wie der Updater es tut, wenn ein Wechsel scheitert. Kein Dienst darf dabei ungesund werden, und die Sitzung, der Schlüssel und das Anfrageprotokoll von vorher müssen weiter funktionieren.
 
 Das Image der Konsole führt wie in einer echten Installation auch Caddy aus. `KAESO_TEST_GATEWAY_IMAGE`, `KAESO_TEST_MOCK_IMAGE`, `KAESO_TEST_CONSOLE_IMAGE` und `KAESO_TEST_UPDATER_IMAGE` nutzen bereits gebaute Images.
 

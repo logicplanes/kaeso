@@ -45,7 +45,7 @@ Der nginx von CapRover hängt an das `X-Forwarded-For` des Aufrufers an, deshalb
 7. Öffnen Sie den Einrichtungslink, um den ersten Benutzer anzulegen ([der erste Start](../how-it-works.md#der-erste-start)). Mit SMTP kommt er an die Setup-E-Mail. Sonst geben Sie ihn auf dem Server aus:
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso setup-link
+   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso-gateway setup-link
    ```
 
 ## Aktualisieren und zurückrollen

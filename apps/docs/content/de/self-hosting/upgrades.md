@@ -52,6 +52,20 @@ Das Gateway migriert die Datenbanken beim Start. Migrationen laufen nur vorwärt
 
 Wenn der Updater ein Release nicht installieren kann, zeigt die Konsole den Befehl des Installationsskripts mit der genauen Version.
 
+## Der Befehl des Gateways heißt `kaeso-gateway`
+
+Der Befehl des Gateways in seinem Image heißt `kaeso-gateway` und liegt unter `/usr/local/bin/kaeso-gateway`. Befehle, die Sie in seinem Container ausführen, beginnen damit:
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+Sein alter Name `kaeso` führt weiter denselben Befehl aus, mindestens bis einschließlich der 0.8-Releases. Er schreibt dann einen Hinweis in die Standardfehlerausgabe; Standardausgabe und Exit-Code bleiben gleich. Das Release, das ihn entfernt, sagt das in seinen Release-Notizen.
+
+- **Nichts zu ändern** für Kaesos `compose.yaml`, das Helm-Chart, die Plattformvorlagen und den Updater, auch wenn ein Update zum vorherigen Release zurückkehrt.
+- **Eigene Skripte**, Cronjobs, Runbooks und Health-Checks, die `kaeso` im Container des Gateways ausführen, funktionieren weiter. Stellen Sie sie auf `kaeso-gateway` um, bevor der alte Name wegfällt.
+- **Ein älteres Release** hat nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten.
+
 ## Upgrade auf 0.7.0
 
 > [!IMPORTANT]
@@ -67,7 +81,7 @@ Wenn der Updater ein Release nicht installieren kann, zeigt die Konsole den Befe
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL` (`mcp_servers.sync_interval`) | Hob ein kürzeres Intervall auf eine Minute an | Mindestens `1m` |
 | `KAESO_SMTP_USER` (`smtp.user`) | Sendete E-Mails ohne Anmeldung, wenn kein Passwort gesetzt war | Braucht `KAESO_SMTP_PASSWORD`; für einen Server ohne Anmeldung entfernen Sie den Benutzer |
 
-Ein Gateway mit einer dieser Einstellungen hält beim Start an, bevor es die Datenbanken berührt, und seine Fehlermeldung nennt die Einstellung, den Wert und die Abhilfe. `kaeso config check` gibt denselben Fehler aus ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). So endet ein Update mit einer solchen Einstellung:
+Ein Gateway mit einer dieser Einstellungen hält beim Start an, bevor es die Datenbanken berührt, und seine Fehlermeldung nennt die Einstellung, den Wert und die Abhilfe. `kaeso-gateway config check` gibt denselben Fehler aus ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). So endet ein Update mit einer solchen Einstellung:
 
 - **Aus der Konsole oder im Update-Fenster:** Das Update hält an, bevor es etwas umstellt, legt die `compose.yaml` zurück, und 0.6.0 läuft weiter. Das Fortschrittsfenster zeigt **Nicht eingespielt** mit der Ablehnung, die die Einstellung nennt. **Instanz** › **Updates** führt das Update als **Nicht eingespielt**, mit dem Grund, dass Ihre Compose-Dateien Änderungen haben, die der Updater nicht übernehmen kann; auch `GET /platform/v1/instance/updates/jobs` und `docker compose logs updater` zeigen die Ablehnung. Korrigieren Sie die Einstellung, übernehmen Sie sie mit `docker compose up -d --wait` und aktualisieren Sie erneut; ein automatisches Update versucht es im nächsten Fenster wieder. Nennt `KAESO_CONFIG` eine Datei, die der Updater nicht aus dem Ordner der Installation lesen kann, etwa eine in einem benannten Volume, hält das Update ebenso an: Aktualisieren Sie dann mit dem Installationsskript.
 - **Mit dem Installationsskript:** Es prüft die Einstellungen mit dem neuen Gateway, bevor es das alte anhält, gibt den Fehler aus, legt die `compose.yaml` zurück und lässt 0.6.0 laufen. Führen Sie es nach einem Update erneut aus, das vor dem Start von 0.7.0 abbrach, etwa weil der Download der Images fehlschlug, prüft es die Einstellungen erneut, bevor es 0.7.0 startet.

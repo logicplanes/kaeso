@@ -68,12 +68,12 @@ def stop(process: subprocess.Popen) -> None:
 @pytest.fixture(scope="session")
 def gateway():
     subprocess.run(
-        ["cargo", "build", "--quiet", "-p", "kaeso", "-p", "kaeso-testkit", "--bins"],
+        ["cargo", "build", "--quiet", "-p", "kaeso-gateway", "-p", "kaeso-testkit", "--bins"],
         cwd=ROOT,
         check=True,
     )
     LOGS.mkdir(parents=True, exist_ok=True)
-    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso")
+    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso-gateway")
     mock_url = f"http://127.0.0.1:{free_port()}"
     port = free_port()
     url = f"http://localhost:{port}"

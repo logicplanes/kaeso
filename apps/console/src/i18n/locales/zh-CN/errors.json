@@ -366,7 +366,7 @@
   "errors.serviceAccountKeysPath": "服务账号通过 service-accounts/{account}/keys 获取密钥。",
   "errors.sessionEnded": "会话已结束，请重新登录。",
   "errors.setUpSsoFirst": "要求 SSO 之前，请先设置 SSO 连接。",
-  "errors.setupLinkInvalid": "设置链接无效或已过期，请运行 `kaeso setup-link` 获取新链接。",
+  "errors.setupLinkInvalid": "设置链接无效或已过期，请运行 `kaeso-gateway setup-link` 获取新链接。",
   "errors.setupPasswordOff": "此实例已关闭密码登录，请不要发送 `password`。",
   "errors.signInExpired": "登录已过期，请重新输入邮箱和密码。",
   "errors.signInFirst": "请先登录。",

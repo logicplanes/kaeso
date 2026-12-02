@@ -40,7 +40,7 @@ Der Edge liest die Adresse des Clients aus `X-Real-IP`, das Railways Proxy über
 5. Für Ihre eigene Domain fügen Sie sie unter **Settings** zu `kaeso-edge` hinzu, setzen `KAESO_PUBLIC_URL` von `kaeso-gateway` auf `https://` und diese Domain und rollen das Gateway neu aus.
 
 > [!NOTE]
-> Das Gateway-Image hat keine Shell, `railway ssh` kann `kaeso setup-link` darin also nicht ausführen. Kommt die Einrichtungs-E-Mail nicht an, nennen die Protokolle des Gateways den SMTP-Fehler. Korrigieren Sie die SMTP-Variablen und rollen Sie `kaeso-gateway` neu aus: Solange kein Benutzer existiert, sendet es bei jedem Start einen neuen Link.
+> Das Gateway-Image hat keine Shell, `railway ssh` kann `kaeso-gateway setup-link` darin also nicht ausführen. Kommt die Einrichtungs-E-Mail nicht an, nennen die Protokolle des Gateways den SMTP-Fehler. Korrigieren Sie die SMTP-Variablen und rollen Sie `kaeso-gateway` neu aus: Solange kein Benutzer existiert, sendet es bei jedem Start einen neuen Link.
 
 ## Mit der CLI ausrollen
 
@@ -85,7 +85,7 @@ Ein Release ändert die Image-Tags. Bei einem Projekt aus dem Button ändern Sie
 
 Die Datei folgt Railways TypeScript-Referenz, gelesen am 6. November 2026: `defineRailway`, `project`, `service`, `image`, `postgres`, `redis`, Dienstumgebungen aus `db.env` und `cache.env`, geteilte Variablen über `ctx.shared` und `${{service.RAILWAY_PRIVATE_DOMAIN}}` für die privaten Adressen. Railway kennzeichnet die Funktion als experimentell, ihre API kann sich also noch ändern.
 
-Am 9. November 2026 wurde die Datei auf ein leeres Railway-Projekt angewendet und die Vorlage in ein weiteres ausgerollt, beide mit dem achten Release Candidate. In beiden kamen die fünf Dienste online, der Edge lieferte Konsole und APIs auf der Railway-Domain aus, und der erste Benutzer wurde eingerichtet und angemeldet. Der erste Lauf ergab, dass Gateway und Konsole ohne `PORT` an Railways Health-Checks scheiterten; Datei und Vorlage setzen ihn jetzt. Der Test nutzte einen Platzhalter-SMTP-Server, der Einrichtungslink kam also von `kaeso setup-link` über einen SSH-Tunnel statt per E-Mail. E-Mail-Zustellung, eine gestreamte Antwort und ein Update wurden auf Railway nicht getestet.
+Am 9. November 2026 wurde die Datei auf ein leeres Railway-Projekt angewendet und die Vorlage in ein weiteres ausgerollt, beide mit dem achten Release Candidate. In beiden kamen die fünf Dienste online, der Edge lieferte Konsole und APIs auf der Railway-Domain aus, und der erste Benutzer wurde eingerichtet und angemeldet. Der erste Lauf ergab, dass Gateway und Konsole ohne `PORT` an Railways Health-Checks scheiterten; Datei und Vorlage setzen ihn jetzt. Der Test nutzte einen Platzhalter-SMTP-Server, der Einrichtungslink kam also von `kaeso-gateway setup-link` über einen SSH-Tunnel statt per E-Mail. E-Mail-Zustellung, eine gestreamte Antwort und ein Update wurden auf Railway nicht getestet.
 
 Die Einstellungen des Edge für die Client-Adresse bestehen die Prüfung der Vorlage, wurden aber noch nicht auf einem laufenden Railway-Deployment erneut getestet.
 

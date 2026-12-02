@@ -1501,7 +1501,7 @@ pub fn test(lang: Locale, to: &str) -> Email {
 pub enum TestFrom {
     /// The instance settings or one's own notification settings in the console.
     Settings,
-    /// `kaeso mail test` on the gateway's server.
+    /// `kaeso-gateway mail test` on the gateway's server.
     Command,
 }
 
@@ -1516,19 +1516,19 @@ pub fn test_from(lang: Locale, to: &str, from: TestFrom) -> Email {
             "This test from the instance settings arrived, so Kaeso can send email."
         }
         (Locale::En, TestFrom::Command) => {
-            "This test from the kaeso mail test command arrived, so Kaeso can send email."
+            "This test from the kaeso-gateway mail test command arrived, so Kaeso can send email."
         }
         (Locale::De, TestFrom::Settings) => {
             "Dieser Test aus den Instanzeinstellungen ist angekommen, also kann Kaeso E-Mails senden."
         }
         (Locale::De, TestFrom::Command) => {
-            "Dieser Test vom Befehl kaeso mail test ist angekommen, also kann Kaeso E-Mails senden."
+            "Dieser Test vom Befehl kaeso-gateway mail test ist angekommen, also kann Kaeso E-Mails senden."
         }
         (Locale::ZhCn, TestFrom::Settings) => {
             "这封来自实例设置的测试邮件已送达，说明 Kaeso 可以发送邮件。"
         }
         (Locale::ZhCn, TestFrom::Command) => {
-            "这封来自 kaeso mail test 命令的测试邮件已送达，说明 Kaeso 可以发送邮件。"
+            "这封来自 kaeso-gateway mail test 命令的测试邮件已送达，说明 Kaeso 可以发送邮件。"
         }
     };
     Email::new(

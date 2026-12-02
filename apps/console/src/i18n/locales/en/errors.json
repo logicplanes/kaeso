@@ -834,7 +834,7 @@
   "errors.sessionEnded": "Your session has ended; sign in again.",
   "errors.sessionOnly": "Only a console session can do this; API keys and agents can't.",
   "errors.setUpSsoFirst": "Set up an SSO connection before requiring SSO.",
-  "errors.setupLinkInvalid": "The setup link is invalid or expired; run `kaeso setup-link` for a new one.",
+  "errors.setupLinkInvalid": "The setup link is invalid or expired; run `kaeso-gateway setup-link` for a new one.",
   "errors.setupPasswordOff": "Password sign-in is turned off on this install; leave `password` out.",
   "errors.share.costs": "Showing costs needs the right to see them.",
   "errors.share.days": "`days` must be 1 to 400.",
