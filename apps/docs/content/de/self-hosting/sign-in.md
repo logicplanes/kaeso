@@ -5,7 +5,7 @@ description: Legen Sie Anmeldemethoden fest, betreiben Sie Kaeso ohne Passwörte
 order: 7
 ---
 
-Personen melden sich an der Konsole mit einem Passwort an, mit einem Anmeldelink per E-Mail oder über den Identitätsanbieter ihrer Organisation per OpenID Connect. Zwei [Einstellungen zur Anmeldung](configuration.md#anmeldung) schalten Passwörter und Anmeldelinks für die ganze Installation ein oder aus. Single Sign-on richtet jede Organisation selbst ein, nicht die Installation: Der Admin jeder Organisation kann ihren Identitätsanbieter auf der Seite **Sicherheit** der Organisation verbinden ([Organisationen und Projekte](../console/organizations-and-projects.md)).
+Personen melden sich an der Konsole mit einem Passwort an, mit einem Anmeldelink per E-Mail oder über den Identitätsanbieter ihrer Organisation per OpenID Connect oder SAML 2.0 ([SAML-Single-Sign-on](sign-in-saml.md)). Zwei [Einstellungen zur Anmeldung](configuration.md#anmeldung) schalten Passwörter und Anmeldelinks für die ganze Installation ein oder aus. Single Sign-on richtet jede Organisation selbst ein, nicht die Installation: Der Admin jeder Organisation kann ihren Identitätsanbieter auf der Seite **Sicherheit** der Organisation verbinden ([Organisationen und Projekte](../console/organizations-and-projects.md)).
 
 ## Die Anmeldeseite
 
@@ -21,7 +21,7 @@ Nach der Anmeldung kehren Personen zu der Konsolenseite zurück, die sie zuerst 
 
 ## Kürzliche Anmeldungen
 
-Verlangt eine Aktion eine kürzliche Anmeldung, bittet die Konsole den Anbieter, die Person erneut anzumelden (`prompt=login`, `max_age=0`), wie OpenID Connect es vorsieht. Nur eine Antwort, nach der sich die Person während der Bestätigung angemeldet hat, zählt; eine Bestätigung bedeutet also immer eine frische Anmeldung.
+Verlangt eine Aktion eine kürzliche Anmeldung, bittet die Konsole den Anbieter, die Person erneut anzumelden (`prompt=login`, `max_age=0`), wie OpenID Connect es vorsieht. Per SAML sendet sie `ForceAuthn` ([kürzliche Anmeldungen per SAML](sign-in-saml.md#kürzliche-anmeldungen)). Nur eine Antwort, nach der sich die Person während der Bestätigung angemeldet hat, zählt; eine Bestätigung bedeutet also immer eine frische Anmeldung.
 
 Ein Anbieter kann eine Person auch ohne Nachfrage mit einer eigenen, älteren Sitzung anmelden. Eine Sitzung aus Single Sign-on zählt deshalb ab dem `auth_time` des Anbieters, nicht ab der Rückkehr zu Kaeso. Sie gilt nur als kürzliche Anmeldung, solange dieser Zeitpunkt höchstens 15 Minuten zurückliegt.
 
@@ -34,9 +34,9 @@ Kaeso lehnt eine Bestätigung ohne frische Anmeldung mit `cannot_confirm` ab und
 ## Wer sich über Single Sign-on anmeldet
 
 - Nur Adressen unter den bestätigten E-Mail-Domains der Verbindung ([E-Mail-Domains bestätigen](../console/organizations-and-projects.md#e-mail-domains-bestätigen)). Jede Domain bestätigt auf einer Installation eine Organisation.
-- Nur Adressen, die der Anbieter mit `email_verified` als bestätigt kennzeichnet. Für einen Anbieter, der den Claim nie sendet, kann eine Verbindung **Bestätigte Adressen verlangen** abschalten; eine als unbestätigt gekennzeichnete Adresse bleibt abgewiesen.
+- Per OpenID Connect nur Adressen, die der Anbieter mit `email_verified` als bestätigt kennzeichnet. Für einen Anbieter, der den Claim nie sendet, kann eine Verbindung **Bestätigte Adressen verlangen** abschalten; eine als unbestätigt gekennzeichnete Adresse bleibt abgewiesen.
 - Wer neu bei Kaeso ist, tritt der Organisation mit einer Einladung an seine Adresse bei oder mit der Rolle, die die Verbindung Personen ohne Einladung gibt. Ohne beides erhält er keinen Zugang. Kaeso legt das Konto auch an, wo die [Einstellung zur Kontoerstellung](../console/instance-administration.md#installationseinstellungen-ändern) keine Registrierungen erlaubt, denn der Anbieter der Organisation bürgt für die Person.
-- Kaeso verknüpft jedes Konto mit seiner Identität beim Anbieter, dem Aussteller und dem Subjekt des Anbieters. Spätere Anmeldungen folgen dieser Verknüpfung, nicht der E-Mail-Adresse.
+- Kaeso verknüpft jedes Konto mit seiner Identität beim Anbieter: dem Aussteller und dem Subjekt, oder per SAML der Entitäts-ID und der Name-ID. Spätere Anmeldungen folgen dieser Verknüpfung, nicht der E-Mail-Adresse.
 - Ein bestehendes Konto meldet sich über Single Sign-on nur dort an, wo es Mitglied ist, und erst, wenn seine Inhaberin oder sein Inhaber es verknüpft. Dazu meldet sich die Person auf anderem Weg an und verknüpft es unter **Konto** › **Sicherheit** ([Single Sign-on verknüpfen](../console/account.md#single-sign-on-verknüpfen)). Um eine Einladung anzunehmen, meldet sich das Konto zuerst auf anderem Weg an.
 - Eine Adresse unter einer anderen Domain, etwa der eines öffentlichen Mail-Anbieters, kann sich nicht über den Anbieter der Organisation anmelden, auch nicht mit Einladung.
 

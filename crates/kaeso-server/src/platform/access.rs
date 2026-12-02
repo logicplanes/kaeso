@@ -35,7 +35,9 @@ use crate::state::AppState;
 const WHILE_SCHEDULED: &[&str] = &["/orgs/{org}/restore"];
 // RFC 8058 one-click unsubscribes come from mail providers without `Origin`; the signed token in
 // the link is the authority, so a forged request can do nothing the link's holder couldn't.
-const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe"];
+// A SAML answer is posted by the browser from the identity provider's page, so its `Origin` is
+// the provider's; the provider's signature on the assertion is the authority there.
+const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe", "/auth/saml/{org}/acs"];
 pub const AGENT_NEEDS_SESSION: &str = "Agents can't do this; it needs a console session.";
 const SESSION_ONLY: &str = "Only a console session can do this; API keys and agents can't.";
 const ORG_REFUSES_AGENTS: &str = "This organization doesn't allow agents; ask one of its admins.";

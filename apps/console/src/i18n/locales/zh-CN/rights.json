@@ -248,5 +248,7 @@
   "rights.securityAllowedNetworksManage.description": "设置可以使用组织 API 密钥的网络。",
   "rights.securityAllowedNetworksManage.name": "设置允许的网络",
   "rights.securityAllowedNetworksProjectManage.description": "设置可以使用项目 API 密钥的网络。",
-  "rights.securityAllowedNetworksProjectManage.name": "设置允许的网络"
+  "rights.securityAllowedNetworksProjectManage.name": "设置允许的网络",
+  "rights.logsFeedbackManage.name": "为请求评分",
+  "rights.logsFeedbackManage.description": "为已记录的请求添加和移除反馈评分。"
 }

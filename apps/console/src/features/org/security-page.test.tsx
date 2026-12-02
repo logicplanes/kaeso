@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { MemberWithout2fa, SecurityView } from "~/api/generated/types";
 import { ORG, USER, signedIn, whoAmI, withRights } from "~/test/fixtures";
-import { hoverReason, notifications, security, sso, ssoDomain, fill } from "~/test/fixtures/org";
+import { hoverReason, notifications, saml, samlCertificate, samlSso, security, sso, ssoDomain, fill } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { queryClient } from "~/query";
 import { renderApp } from "~/test/render";
@@ -16,15 +16,27 @@ function without2fa(members: MemberWithout2fa[]) {
 }
 const MEMBER_ROLE = { id: "member", kind: "builtin", name: "Member" };
 
-type SsoBody = { issuer: string; client_id: string; client_secret?: string; domains: string[]; default_role: string | null };
+type SsoBody = {
+  protocol: "oidc" | "saml";
+  issuer?: string;
+  client_id?: string;
+  client_secret?: string;
+  domains: string[];
+  default_role: string | null;
+  saml?: { metadata_url?: string };
+};
 
 function serveSecurity(initial: SecurityView) {
   let current = initial;
   on("GET", "orgs/:org/security", () => current);
   on("PUT", "orgs/:org/security/sso", ({ body }: { body: SsoBody }) => {
+    const domains = body.domains.map((d) => ssoDomain(d, false));
     current = {
       ...current,
-      sso: sso({ issuer: body.issuer, client_id: body.client_id, domains: body.domains.map((d) => ssoDomain(d, false)) }),
+      sso:
+        body.protocol === "saml"
+          ? samlSso({ domains, saml: saml({ metadata_url: body.saml?.metadata_url ?? null }) })
+          : sso({ issuer: body.issuer ?? "", client_id: body.client_id ?? "", domains }),
       sso_default_role: body.default_role ? MEMBER_ROLE : null,
     };
     return current;
@@ -247,6 +259,7 @@ describe("connecting an identity provider", () => {
     expect(await notifications().findByText("Identity provider connected")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/sso").map((r) => r.body)).toEqual([
       {
+        protocol: "oidc",
         issuer: "https://login.example.com",
         client_id: "app-1",
         domains: ["example.com"],
@@ -310,6 +323,7 @@ describe("connecting an identity provider", () => {
     expect(await notifications().findByText("Single sign-on saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/sso").map((r) => r.body)).toEqual([
       {
+        protocol: "oidc",
         issuer: "https://login.northwind.test",
         client_id: "client-123",
         domains: ["northwind.test", "northwind.example"],
@@ -624,5 +638,222 @@ describe("allowed networks", () => {
     await renderApp(PATH);
     expect(await screen.findByText("203.0.113.0/24")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit allowed networks" })).not.toBeInTheDocument();
+  });
+});
+
+describe("SAML single sign-on", () => {
+  const DAY = 86_400_000;
+  const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+
+  it("shows a SAML connection with its metadata, certificates, attributes and addresses", async () => {
+    signedIn();
+    serveSecurity(
+      security({
+        sso: samlSso({
+          saml: saml({ email_attribute: "mail", groups_attribute: "memberOf", idp_initiated: true, name_id_format: "persistent" }),
+        }),
+      }),
+    );
+    await renderApp(PATH);
+    expect(await screen.findByText("https://sts.northwind.test/tenant")).toBeInTheDocument();
+    expect(screen.getByText("SAML 2.0")).toBeInTheDocument();
+    expect(screen.getByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
+    expect(screen.getByText("https://login.northwind.test/saml/sso")).toBeInTheDocument();
+    expect(screen.getByText(/^Last read .+; read again every six hours\.$/)).toBeInTheDocument();
+    // An inline copy button is named by the value it shows; its label is the tooltip.
+    expect(screen.getByRole("button", { name: "https://login.northwind.test/saml/metadata" })).toBeInTheDocument();
+    expect(screen.getByText("3F:A2:C4:E1:B7:D9:A0:F5:8C:6E:2D:1B:4A:7F:9C:03:E5:D8:B2:A6:F1:C4:E7:D0:A3:B9:C5:F8:E2:D1:A4:B7")).toBeInTheDocument();
+    expect(screen.getByText(/^Expires on /)).toBeInTheDocument();
+    expect(screen.getByText("Asks for a persistent id that never changes.")).toBeInTheDocument();
+    expect(screen.getByText("From the attribute mail.")).toBeInTheDocument();
+    expect(screen.getByText("From the attribute displayName.")).toBeInTheDocument();
+    expect(screen.getByText("From the attribute memberOf.")).toBeInTheDocument();
+    expect(screen.getByText("Allowed from its app launcher.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata" })).toBeInTheDocument();
+    expect(screen.queryByText("Client id")).not.toBeInTheDocument();
+    expect(screen.queryByText("Key id")).not.toBeInTheDocument();
+    expect(screen.queryByText("Email addresses")).not.toBeInTheDocument();
+    expect(screen.queryByText("Redirect URL")).not.toBeInTheDocument();
+  });
+
+  it("says what a pasted connection without attributes reads, and which certificates need a look", async () => {
+    signedIn();
+    serveSecurity(
+      security({
+        sso: samlSso({
+          saml: saml({
+            metadata_url: null,
+            metadata_read_at: null,
+            name_attribute: null,
+            name_id_format: "unspecified",
+            certificates: [
+              samlCertificate({ sha256: "aa".repeat(32), not_after: inDays(-2) }),
+              samlCertificate({ sha256: "bb".repeat(32), not_after: inDays(10) }),
+              samlCertificate({ sha256: "cc".repeat(32), not_after: null }),
+            ],
+          }),
+        }),
+      }),
+    );
+    await renderApp(PATH);
+    expect(await screen.findByText("Pasted; paste it again when the certificate changes.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /\/saml\/metadata$/ })).toBeNull();
+    expect(screen.getByText("Takes the format the provider sends.")).toBeInTheDocument();
+    expect(screen.getByText("The name id is the address.")).toBeInTheDocument();
+    expect(screen.getByText("Not read; people set their own name.")).toBeInTheDocument();
+    expect(screen.getByText("From the attribute the groups claim names.")).toBeInTheDocument();
+    expect(screen.getByText("Off; sign-in starts on Kaeso's sign-in page.")).toBeInTheDocument();
+    expect(screen.getByText(/^Expired on /)).toBeInTheDocument();
+    expect(screen.getByText("No expiry date given.")).toBeInTheDocument();
+    const expired = screen.getByText("Expired");
+    const soon = screen.getByText("Expires soon");
+    expect(expired).toHaveClass("bg-fill-2");
+    expect(soon).toHaveClass("bg-fill-2");
+  });
+
+  it("flags a certificate about to expire when no other one outlives it", async () => {
+    signedIn();
+    serveSecurity(
+      security({
+        sso: samlSso({ saml: saml({ name_id_format: "email", metadata_read_at: null, certificates: [samlCertificate({ not_after: inDays(5) })] }) }),
+      }),
+    );
+    await renderApp(PATH);
+    expect(await screen.findByText("Expires soon")).toHaveClass("bg-warning-tint");
+    expect(screen.getByText("Asks for the email address.")).toBeInTheDocument();
+    expect(screen.getByText("Read from its address every six hours.")).toBeInTheDocument();
+  });
+
+  it("flags an expired certificate when it is the only one", async () => {
+    signedIn();
+    serveSecurity(security({ sso: samlSso({ saml: saml({ certificates: [samlCertificate({ not_after: inDays(-1) })] }) }) }));
+    await renderApp(PATH);
+    expect(await screen.findByText("Expired")).toHaveClass("bg-danger-tint");
+  });
+
+  it("connects over SAML from a metadata address", async () => {
+    signedIn();
+    serveSecurity(security());
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Connect an identity provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Connect an identity provider" });
+    const next = () => within(dialog).getByRole("button", { name: "Continue" });
+    await user.click(within(dialog).getByRole("radio", { name: "SAML 2.0" }));
+    expect(within(dialog).getByText("Create a SAML app at your provider with these two addresses, then copy its metadata.")).toBeInTheDocument();
+    expect(within(dialog).getByText("https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs")).toBeInTheDocument();
+    expect(within(dialog).getByText("https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox", { name: "Issuer URL" })).not.toBeInTheDocument();
+    await user.click(next());
+    expect(await within(dialog).findByText("From an address, Kaeso follows certificate changes; pasted XML stays as it is.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Pasted XML" }));
+    await hoverReason(user, next(), "Paste the provider's metadata XML");
+    await user.click(within(dialog).getByRole("radio", { name: "An address" }));
+    await hoverReason(user, next(), "Enter the metadata URL");
+    const address = within(dialog).getByRole("textbox", { name: "Metadata URL" });
+    await fill(user, address, "idp.example.com/metadata");
+    await hoverReason(user, next(), "The metadata URL is a URL, like https://idp.example.com/metadata");
+    await user.clear(address);
+    await fill(user, address, " https://idp.example.com/saml/metadata ");
+    await user.click(next());
+    expect(await within(dialog).findByText("Which values name the person?")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Name id format" }));
+    await user.click(await screen.findByRole("option", { name: /Persistent id/ }));
+    await hoverReason(user, next(), "A persistent id isn't an address; name the email attribute");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Email attribute" }), " email ");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Groups attribute" }), "groups");
+    await user.click(next());
+    await fill(user, await within(dialog).findByRole("combobox", { name: "Email domains" }), "example.com");
+    await user.keyboard("{Enter}");
+    await user.click(next());
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    expect(await within(dialog).findByText("How does the sign-in page offer it?")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("switch", { name: "Require verified addresses" })).not.toBeInTheDocument();
+    const launcher = within(dialog).getByRole("switch", { name: "Allow sign-in from the provider's app launcher" });
+    expect(launcher).not.toBeChecked();
+    await user.click(launcher);
+    await user.click(within(dialog).getByRole("button", { name: "Connect" }));
+    expect(await notifications().findByText("Identity provider connected")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Connect an identity provider" })).not.toBeInTheDocument());
+    expect(requests("PUT", "orgs/:org/security/sso").map((r) => r.body)).toEqual([
+      {
+        protocol: "saml",
+        domains: ["example.com"],
+        default_role: null,
+        name: "",
+        auto_redirect: false,
+        saml: {
+          metadata_url: "https://idp.example.com/saml/metadata",
+          name_id_format: "persistent",
+          email_attribute: "email",
+          name_attribute: "",
+          groups_attribute: "groups",
+          idp_initiated: true,
+        },
+      },
+    ]);
+    expect(await screen.findByText("SAML 2.0")).toBeInTheDocument();
+  });
+
+  it("keeps the stored metadata when editing, or takes pasted XML", async () => {
+    signedIn();
+    serveSecurity(security({ sso: samlSso() }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit single sign-on" });
+    const next = () => within(dialog).getByRole("button", { name: "Continue" });
+    expect(within(dialog).getByRole("radio", { name: "SAML 2.0" })).toBeChecked();
+    await user.click(next());
+    expect(await within(dialog).findByText("Leave it empty to keep the stored metadata; an address is read again on save.")).toBeInTheDocument();
+    const address = within(dialog).getByRole("textbox", { name: "Metadata URL" });
+    expect(address).toHaveValue("https://login.northwind.test/saml/metadata");
+    await user.clear(address);
+    expect(next()).not.toHaveAttribute("aria-disabled", "true");
+    await user.click(within(dialog).getByRole("radio", { name: "Pasted XML" }));
+    await fill(user, within(dialog).getByRole("textbox", { name: "Metadata XML" }), "<md:EntityDescriptor/>");
+    await user.click(next());
+    expect(await within(dialog).findByRole("textbox", { name: "Name attribute" })).toHaveValue("displayName");
+    await user.click(next());
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Single sign-on saved")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/security/sso").map((r) => (r.body as SsoBody).saml)).toEqual([
+      {
+        metadata_xml: "<md:EntityDescriptor/>",
+        name_id_format: "email",
+        email_attribute: "",
+        name_attribute: "displayName",
+        groups_attribute: "",
+        idp_initiated: false,
+      },
+    ]);
+  });
+
+  it("opens a pasted connection on pasted XML, which may stay empty to keep it", async () => {
+    signedIn();
+    serveSecurity(security({ sso: samlSso({ saml: saml({ metadata_url: null, metadata_read_at: null }) }) }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit single sign-on" });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await within(dialog).findByRole("radio", { name: "Pasted XML" })).toBeChecked();
+    expect(within(dialog).getByRole("textbox", { name: "Metadata XML" })).toHaveValue("");
+    expect(within(dialog).getByRole("button", { name: "Continue" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("says that switching the protocol replaces the connection", async () => {
+    signedIn();
+    serveSecurity(security({ sso: samlSso() }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit single sign-on" });
+    await user.click(within(dialog).getByRole("radio", { name: "OpenID Connect" }));
+    expect(within(dialog).getByText("Saving replaces the connection and ends the sessions it signed in.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Issuer URL" })).toHaveValue("");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Issuer URL" }), "https://login.example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Client id" }), "app-1");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Enter the client secret");
   });
 });

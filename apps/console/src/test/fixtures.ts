@@ -218,6 +218,8 @@ export function signedIn(options: SignedInOptions = {}): WhoAmI {
     sso: null,
     sso_default_role: null,
     sso_redirect_url: "https://console.northwind.test/sso/callback",
+    saml_acs_url: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs",
+    saml_entity_id: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata",
     max_key_lifetime_days: null,
     shared_links: { allow: "members", max_days: 90 },
   });

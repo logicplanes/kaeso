@@ -965,6 +965,17 @@
             "needs": ["project.view", "logs.metadata.view"]
           },
           {
+            "id": "logs.feedback.manage",
+            "scope": "project",
+            "name": "Score requests",
+            "description": "Give a logged request feedback scores and remove them.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "logs.metadata.view"]
+          },
+          {
             "id": "logs.content.manage",
             "scope": "project",
             "name": "Switch content logging",

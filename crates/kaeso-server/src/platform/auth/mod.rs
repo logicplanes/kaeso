@@ -6,6 +6,7 @@ pub mod next;
 pub mod oidc;
 pub mod password;
 pub mod reset;
+pub mod saml;
 pub mod session;
 pub mod setup;
 pub mod signup;
@@ -43,6 +44,9 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Public, routes!(reset::lookup)))
         .routes(s.route(Access::Public, routes!(oidc::start)))
         .routes(s.route(Access::Public, routes!(oidc::callback)))
+        .routes(s.route(Access::Public, routes!(saml::metadata)))
+        .routes(s.route(Access::Public, routes!(saml::acs)))
+        .routes(s.route(Access::Public, routes!(saml::finish_answer)))
         .routes(s.route(Access::Public, routes!(invites::lookup)))
         .routes(s.route(Access::Public, routes!(invites::accept_invite)))
         .routes(s.route(Access::Public, routes!(signup::request)))

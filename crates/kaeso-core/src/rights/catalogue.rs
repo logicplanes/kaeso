@@ -256,6 +256,7 @@ rights!(
         LogsMetadataView = "logs.metadata.view", Logs, "View request logs", false, false, false, [], "See request logs: model, tokens, cost, latency, status and key.";
         LogsContentView = "logs.content.view", Logs, "View prompts and outputs", true, false, false, [LogsMetadataView], "See request and response bodies in the logs.";
         LogsExport = "logs.export", Logs, "Export logs", true, false, false, [LogsMetadataView], "Export the project's request logs.";
+        LogsFeedbackManage = "logs.feedback.manage", Logs, "Score requests", false, false, false, [LogsMetadataView], "Give a logged request feedback scores and remove them.";
         LogsContentManage = "logs.content.manage", Logs, "Switch content logging", true, false, false, [], "Switch content logging and kept media on or off for this project.";
         SourcesView = "sources.view", Logs, "View sources", false, false, false, [], "See the project's sources, how each is set up and what it reported last (never keys).";
         SourcesManage = "sources.manage", Logs, "Manage sources", false, false, false, [SourcesView], "Add, change, disable and archive the project's sources and replace their keys.";

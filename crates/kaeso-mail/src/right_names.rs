@@ -210,6 +210,12 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "导出日志",
     ),
     (
+        "logs.feedback.manage",
+        "Score requests",
+        "Anfragen bewerten",
+        "为请求评分",
+    ),
+    (
         "logs.metadata.view",
         "View request logs",
         "Anfrageprotokolle ansehen",

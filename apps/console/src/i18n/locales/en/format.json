@@ -62,6 +62,8 @@
   "format.audit.action.limitUpdate": "Limit changed",
   "format.audit.action.logsDelete": "Request logs deleted",
   "format.audit.action.logsExport": "Request logs exported",
+  "format.audit.action.logsFeedbackDelete": "Request score removed",
+  "format.audit.action.logsFeedbackSet": "Request scored",
   "format.audit.action.logsProjectContentLogging": "A project's content logging changed",
   "format.audit.action.logsProjectKeepMedia": "A project's kept media changed",
   "format.audit.action.logsSettingsUpdate": "Logging settings changed",
