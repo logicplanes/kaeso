@@ -12,7 +12,7 @@ So your agent reads these rules every time it works on the interface:
   @node_modules/@logicplanes/kaeso-ui/AGENTS.md
   ```
 
-- **Codex, Cursor and other agents that read `AGENTS.md`:** add this line to your project's `AGENTS.md`:
+- **Codex, Grok Build (formerly Cursor) and other agents that read `AGENTS.md`:** add this line to your project's `AGENTS.md`:
 
   ```
   Before writing interface code, read node_modules/@logicplanes/kaeso-ui/AGENTS.md and follow it.

@@ -57,7 +57,7 @@ impl SourceKind {
             SourceKind::Codex => "Codex",
             SourceKind::GeminiCli => "Gemini CLI",
             SourceKind::Antigravity => "Antigravity",
-            SourceKind::Grok => "Grok Build",
+            SourceKind::Grok => "Grok Build TUI",
             SourceKind::OpenTelemetry => "OpenTelemetry",
             SourceKind::Http => "HTTP",
             SourceKind::Litellm => "LiteLLM",

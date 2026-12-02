@@ -642,7 +642,7 @@ pub(crate) fn decode_tool_call(
         verbatim,
         ..
     } = call;
-    // Cursor replays a call with its stream delta's `index` (`ChatCompletionMessageToolCallChunk`);
+    // Grok Build (formerly Cursor) replays a call with its stream delta's `index` (`ChatCompletionMessageToolCallChunk`);
     // history pairs calls and results by `id`, so in a request the index is form, not data.
     let index = extra
         .get(FORM_INDEX)
