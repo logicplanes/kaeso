@@ -857,6 +857,7 @@
   "errors.guardrails.replyBlocked": "防护规则 `{name}` 拦截了模型的回复。",
   "errors.guardrails.replyBlockedBecause": "防护规则 `{name}` 拦截了模型的回复：{reason}",
   "errors.guardrails.testNeedsReply": "测试 `reply` 阶段需要提供 `reply`。",
+  "errors.guardrails.testReplyChat": "只检查聊天回复；请用 `chat` 测试 `reply` 阶段。",
   "errors.guardrails.timeout": "`timeout_ms` 必须在 100 到 10000 毫秒之间。",
   "errors.guardrails.twice": "`{id}` 在列表中出现了两次。",
   "errors.guardrails.unchecked": "防护规则 `{name}` 无法检查此请求，因此 Kaeso 拒绝了它；请稍后重试。",

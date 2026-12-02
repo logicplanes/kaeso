@@ -74,7 +74,7 @@ A request in an OpenAI format for a Claude model needs no output limit: Kaeso se
 
 ## Guardrails
 
-When the project uses [guardrails](../console/guardrails.md), Kaeso asks them about a chat request once, in their order, before the response cache and the first step of an alias route. A caller already over one of its request rates gets 429 first, without the guardrails being asked. A guardrail that blocks gets the app 400, and one that fails while it refuses requests on failure gets it 503; neither request reaches a provider, falls back or costs anything. A replacement goes on to the next guardrail and then to the provider. Guardrails that check replies see the reply before Kaeso writes it for the app, and a streamed one only when they hold streams.
+When the project uses [guardrails](../console/guardrails.md), Kaeso asks them about a request that carries text once, in their order, before the response cache and the first step of an alias route. A caller already over one of its request rates gets 429 first, without the guardrails being asked. A guardrail that blocks gets the app 400, and one that fails while it refuses requests on failure gets it 503; neither request reaches a provider, falls back or costs anything. A replacement goes on to the next guardrail and then to the provider. Guardrails that check replies see the reply before Kaeso writes it for the app, and a streamed one only when they hold streams.
 
 ## Limits
 

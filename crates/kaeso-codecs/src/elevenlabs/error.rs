@@ -1,6 +1,8 @@
 //! ElevenLabs' errors (<https://elevenlabs.io/docs/eleven-api/resources/errors>):
 //! `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`, the older
 //! `{"detail": {"status", "message"}}`, and FastAPI's validation `{"detail": [{loc, msg}]}`.
+//! A prompt ElevenLabs refuses is `bad_prompt` or `bad_composition_plan`
+//! (<https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music>).
 
 use kaeso_kpp::{ErrorKind, KppError, Origin};
 use serde_json::{Value, json};
@@ -11,6 +13,7 @@ use crate::codec::{EncodedError, HeaderList, parse_retry_after};
 fn kind_of(status: u16, ty: Option<&str>, code: Option<&str>) -> ErrorKind {
     match (ty, code) {
         (_, Some("insufficient_credits" | "quota_exceeded")) => ErrorKind::Billing,
+        (_, Some("bad_prompt" | "bad_composition_plan")) => ErrorKind::ContentFiltered,
         (Some("authentication_error"), _) | (_, Some("invalid_api_key" | "missing_api_key")) => {
             ErrorKind::Authentication
         }
@@ -97,6 +100,7 @@ pub(super) fn wire_for(err: &KppError) -> (u16, &'static str, &'static str) {
             (400, "invalid_request", "invalid_parameters")
         }
         ErrorKind::Unsupported { .. } => (400, "invalid_request", "unsupported_parameter"),
+        ErrorKind::ContentFiltered => (400, "validation_error", "bad_prompt"),
         ErrorKind::RequestTooLarge => (413, "invalid_request", "request_too_large"),
         ErrorKind::Authentication => (401, "authentication_error", "invalid_api_key"),
         ErrorKind::PermissionDenied => (403, "authorization_error", "permission_denied"),
