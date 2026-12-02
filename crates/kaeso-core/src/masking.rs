@@ -804,6 +804,44 @@ pub fn mask_text(text: &str, pairs: &[(String, String)]) -> String {
     out
 }
 
+/// [`mask_text`] for JSON text: a value outside a string, such as a card number written as a
+/// number, gets its placeholder as a string, so the text stays JSON.
+pub fn mask_json_text(text: &str, pairs: &[(String, String)]) -> String {
+    let mut out = text.to_owned();
+    for (value, placeholder) in pairs {
+        if !value.is_empty() && out.contains(value.as_str()) {
+            out = replace_in_json(&out, value, placeholder);
+        }
+        if let Ok(json) = serde_json::to_string(value)
+            && let Some(inner) = json.get(1..json.len().saturating_sub(1))
+            && inner != value
+            && out.contains(inner)
+        {
+            out = out.replace(inner, placeholder);
+        }
+    }
+    out
+}
+
+fn replace_in_json(text: &str, value: &str, placeholder: &str) -> String {
+    let mut quoted = Quoted::new(text);
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    for (i, _) in text.match_indices(value) {
+        out.push_str(text.get(at..i).unwrap_or_default());
+        if quoted.inside(i) {
+            out.push_str(placeholder);
+        } else {
+            out.push('"');
+            out.push_str(placeholder);
+            out.push('"');
+        }
+        at = i + value.len();
+    }
+    out.push_str(text.get(at..).unwrap_or_default());
+    out
+}
+
 #[cfg(test)]
 #[path = "masking_tests.rs"]
 mod tests;

@@ -103,7 +103,17 @@ fn carries_text(req: &Request) -> bool {
         _ => conversation(req)
             .iter()
             .flat_map(|m| &m.content)
-            .any(|p| !matches!(p, Part::Other {})),
+            .any(holds_text),
+    }
+}
+
+fn holds_text(p: &Part) -> bool {
+    match p {
+        Part::Text { .. } | Part::Refusal { .. } | Part::Json { .. } | Part::ToolCall { .. } => {
+            true
+        }
+        Part::ToolResult { content, .. } => content.iter().any(holds_text),
+        _ => false,
     }
 }
 
@@ -644,6 +654,18 @@ mod tests {
         assert_eq!(Endpoint::of(&Request::Embed(tokens)), None);
         let chat = Request::Generate(kaeso_kpp::GenerateRequest::new("m"));
         assert_eq!(Endpoint::of(&chat), Some(Endpoint::Chat));
+        let image = Block::Image(kaeso_kpp::ImageBlock::new(kaeso_kpp::Source::Url(
+            "https://example.com/a.png".to_owned(),
+        )));
+        let pictured = DecideRequest::new(
+            "m",
+            DecisionInput::Messages(vec![Message::new(Role::User, vec![image])]),
+        )
+        .with_question(Question::new(
+            None,
+            QuestionKind::Predicate(Predicate::new(None, None)),
+        ));
+        assert_eq!(Endpoint::of(&Request::Decide(pictured)), None);
         assert_eq!(
             serde_json::to_value(Endpoint::ALL).unwrap(),
             serde_json::json!([

@@ -445,3 +445,16 @@ fn a_value_masked_as_a_json_number_goes_back_into_json_as_a_number() {
         r#"{"card":4111111111111111}"#
     );
 }
+
+#[test]
+fn logged_json_keeps_a_value_outside_a_string_as_a_string_placeholder() {
+    let pairs = vec![("4111111111111111".to_owned(), "[CARD_1]".to_owned())];
+    assert_eq!(
+        mask_json_text(
+            r#"{"card":4111111111111111,"note":"4111111111111111","list":[4111111111111111]}"#,
+            &pairs
+        ),
+        r#"{"card":"[CARD_1]","note":"[CARD_1]","list":["[CARD_1]"]}"#
+    );
+    assert_eq!(mask_json_text(r#"{"a":1}"#, &pairs), r#"{"a":1}"#);
+}

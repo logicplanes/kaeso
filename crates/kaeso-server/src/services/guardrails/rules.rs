@@ -146,8 +146,12 @@ pub fn mask_reply(pairs: &[(String, String)], reply: &mut Response) {
         match block {
             Block::Text(t) => t.text = kaeso_core::masking::mask_text(&t.text, pairs),
             Block::ToolCall(c) => {
-                let masked = kaeso_core::masking::mask_text(c.arguments.get(), pairs);
-                if let Ok(json) = RawJson::from_string(masked) {
+                let masked = kaeso_core::masking::mask_json_text(c.arguments.get(), pairs);
+                // Arguments that still aren't JSON are kept as a string: the log never keeps
+                // the value.
+                if let Ok(json) = RawJson::from_string(masked.clone())
+                    .or_else(|_| RawJson::from_serialize(&masked))
+                {
                     c.arguments = json;
                 }
             }
@@ -165,13 +169,18 @@ pub fn mask_logged(o: &mut crate::model_api::hooks::Outcome) {
     if let Some(body) = &o.request_body
         && let Ok(text) = std::str::from_utf8(body)
     {
-        o.request_body = Some(bytes::Bytes::from(kaeso_core::masking::mask_text(
-            text,
-            &o.log_masks,
-        )));
+        o.request_body = Some(bytes::Bytes::from(masked_body(text, &o.log_masks)));
     }
     if let Some(reply) = o.reply.as_mut() {
         mask_reply(&o.log_masks, reply);
+    }
+}
+
+fn masked_body(text: &str, pairs: &[(String, String)]) -> String {
+    if text.trim_start().starts_with(['{', '[']) {
+        kaeso_core::masking::mask_json_text(text, pairs)
+    } else {
+        kaeso_core::masking::mask_text(text, pairs)
     }
 }
 
@@ -326,6 +335,62 @@ mod tests {
             panic!()
         };
         assert_eq!(t.text, "Done for [EMAIL_1] and [EMAIL_2].");
+    }
+
+    #[test]
+    fn a_card_number_restored_as_a_number_is_masked_again_in_the_log() {
+        let scanner = Rules {
+            detectors: [(Detector::Card, RuleAction::Mask)].into_iter().collect(),
+            restore: true,
+            ..Rules::default()
+        }
+        .compile()
+        .unwrap();
+        let mut g = GenerateRequest::new("m").with_message(Message::new(
+            Role::Assistant,
+            vec![Block::tool_call(
+                "c1",
+                "pay",
+                RawJson::from_string(r#"{"card":4111111111111111}"#.to_owned()).unwrap(),
+            )],
+        ));
+        let masked = mask_request(&scanner, &mut g);
+        let call = |args: &str| {
+            Response::new(
+                "r",
+                "m",
+                vec![Block::tool_call(
+                    "c2",
+                    "pay",
+                    RawJson::from_string(args.to_owned()).unwrap(),
+                )],
+            )
+        };
+        let args = |r: &Response| {
+            let Block::ToolCall(c) = &r.blocks[0] else {
+                panic!()
+            };
+            c.arguments.get().to_owned()
+        };
+        let mut reply = call(r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#);
+        restore_reply(masked.restorer.as_ref().unwrap(), &mut reply);
+        assert_eq!(
+            args(&reply),
+            r#"{"card":4111111111111111,"note":"card 4111111111111111"}"#
+        );
+        mask_reply(&masked.logged, &mut reply);
+        assert_eq!(
+            args(&reply),
+            r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#
+        );
+        assert_eq!(
+            masked_body(r#"{"input":{"card":4111111111111111}}"#, &masked.logged),
+            r#"{"input":{"card":"[CARD_1]"}}"#
+        );
+        assert_eq!(
+            masked_body("card=4111111111111111", &masked.logged),
+            "card=[CARD_1]"
+        );
     }
 
     #[test]
