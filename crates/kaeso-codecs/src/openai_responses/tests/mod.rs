@@ -78,5 +78,6 @@ mod malformed;
 mod plan;
 mod replies;
 mod requests;
+mod sealed;
 mod stream_edges;
 mod streams;

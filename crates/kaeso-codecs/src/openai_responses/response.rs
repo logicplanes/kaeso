@@ -1,6 +1,6 @@
 use kaeso_kpp::{
-    Block, CountTokensResponse, Extras, KppError, Origin, RawUsage, Reply, Response, StopReason,
-    Usage,
+    Block, CountTokensResponse, Extras, KppError, OpaqueKind, Origin, RawUsage, Reply, Response,
+    StopReason, Usage,
 };
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -573,6 +573,17 @@ pub(super) fn output_items(
                     ReplyPolicy::Keep => {
                         let mut node = reasoning_node(r, &target, Some(&id));
                         apply(&r.extras, DIALECT, "", &[], &mut node);
+                        items.push(node);
+                    }
+                    ReplyPolicy::Seal => {
+                        let mut node = reasoning_node(r, &target, Some(&id));
+                        apply(&r.extras, DIALECT, "", &[], &mut node);
+                        if r.opaque_of(OpaqueKind::OpenAiEncryptedReasoning).is_some() {
+                            node.insert(
+                                "encrypted_content",
+                                Node::str(crate::continuity::wrap_reasoning(r)),
+                            );
+                        }
                         items.push(node);
                     }
                     ReplyPolicy::Carry => items.push(reasoning_item(

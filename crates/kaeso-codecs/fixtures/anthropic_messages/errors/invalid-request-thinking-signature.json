@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "invalid_request_error",
+    "message": "messages.4.content.0: Invalid `signature` in `thinking` block"
+  },
+  "request_id": "req_011CwN000000000000000000"
+}

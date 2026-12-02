@@ -47,12 +47,32 @@ struct Slot {
     // that isn't, and a call whose arguments stay blank gets no `input_json_delta`.
     blank_args: Option<String>,
     carry: Option<Box<Carried>>,
+    // A sealed block streams as its provider sent it, and its signature goes out as a reasoning
+    // blob of the whole block when it stops.
+    sealed: Option<Box<ReasoningBlock>>,
 }
 
 #[derive(Default)]
 struct Carried {
     block: ReasoningBlock,
     part: Option<Option<u32>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Start {
+    Own,
+    Carried,
+    Sealed,
+}
+
+impl Slot {
+    fn start(&self) -> Start {
+        match (&self.carry, &self.sealed) {
+            (Some(_), _) => Start::Carried,
+            (None, Some(_)) => Start::Sealed,
+            (None, None) => Start::Own,
+        }
+    }
 }
 
 pub(crate) struct Encoder {
@@ -147,19 +167,24 @@ impl Encoder {
         if self.slots.contains_key(&s.index) {
             return Err(stream_error(format!("block {} started twice", s.index)));
         }
-        let (omitted, carry) = match &s.block {
-            BlockHeader::Unknown(item) => (!item.origin.is(D), None),
+        let header = |h: &kaeso_kpp::ReasoningHeader| {
+            let mut block = ReasoningBlock::default();
+            block.origin.clone_from(&h.origin);
+            block.opaque.clone_from(&h.opaque);
+            Box::new(block)
+        };
+        let (omitted, carry, sealed) = match &s.block {
+            BlockHeader::Unknown(item) => (!item.origin.is(D), None, None),
             BlockHeader::Reasoning(h) => match reasoning_reply_policy(h.origin.as_ref(), D) {
-                ReplyPolicy::Keep => (false, None),
+                ReplyPolicy::Keep => (false, None, None),
                 ReplyPolicy::Carry => {
-                    let mut block = ReasoningBlock::default();
-                    block.origin.clone_from(&h.origin);
-                    block.opaque.clone_from(&h.opaque);
-                    (false, Some(Box::new(Carried { block, part: None })))
+                    let block = *header(h);
+                    (false, Some(Box::new(Carried { block, part: None })), None)
                 }
-                _ => (true, None),
+                ReplyPolicy::Seal => (false, None, Some(header(h))),
+                _ => (true, None, None),
             },
-            _ => (false, None),
+            _ => (false, None, None),
         };
         let mut slot = Slot {
             state: State::Omitted,
@@ -169,6 +194,7 @@ impl Encoder {
             blank_args: (matches!(s.block, BlockHeader::ToolCall(_)) && !s.extras.is_from(D))
                 .then(String::new),
             carry,
+            sealed,
         };
         if !omitted {
             if self.active.is_none() && self.pending.is_empty() {
@@ -179,8 +205,9 @@ impl Encoder {
                 };
                 self.next_wire = slot.wire.saturating_add(1).max(self.next_wire);
                 self.active = Some(s.index);
+                let start = slot.start();
                 self.slots.insert(s.index, slot);
-                return write_block_start(s, self.wire_of(s.index), out);
+                return write_block_start(s, self.wire_of(s.index), start, out);
             }
             slot.state = State::Pending;
             slot.buffered.push(Buffered::Start(s.clone()));
@@ -253,9 +280,10 @@ impl Encoder {
             };
             slot.wire = wire;
             slot.state = State::Active;
+            let start = slot.start();
             for ev in std::mem::take(&mut slot.buffered) {
                 match &ev {
-                    Buffered::Start(s) => write_block_start(s, wire, out)?,
+                    Buffered::Start(s) => write_block_start(s, wire, start, out)?,
                     Buffered::Delta(d) => write_block_delta(d, slot, out)?,
                 }
             }
@@ -455,15 +483,43 @@ fn stream_error(detail: String) -> KppError {
     ))
 }
 
-fn write_block_start(s: &BlockStart, wire: u32, out: &mut Vec<u8>) -> Result<(), KppError> {
-    let own = s.extras.is_from(D);
-    let content_block: Raw = match s.extras.form_value(D, CONTENT_BLOCK_FORM) {
-        Some(v) => to_raw(v)?,
+// A sealed block's start as its provider wrote it may hold the raw signature, which only its
+// blob may carry; redacted data is all a redacted block holds, so such a start is left out.
+fn without_signature(start: &Value) -> Option<Value> {
+    let Value::Object(block) = start else {
+        return None;
+    };
+    if block.get("type").and_then(Value::as_str) != Some("thinking") {
+        return None;
+    }
+    let mut block = block.clone();
+    if let Some(v) = block.get_mut("signature") {
+        *v = Value::String(String::new());
+    }
+    Some(Value::Object(block))
+}
+
+fn write_block_start(
+    s: &BlockStart,
+    wire: u32,
+    start: Start,
+    out: &mut Vec<u8>,
+) -> Result<(), KppError> {
+    let own = start == Start::Own && s.extras.is_from(D);
+    let form = match (s.extras.form_value(D, CONTENT_BLOCK_FORM), start) {
+        (_, Start::Carried) => None,
+        (Some(v), Start::Sealed) => without_signature(v),
+        (other, Start::Own) => other.cloned(),
+        (None, Start::Sealed) => None,
+    };
+    let content_block: Raw = match form {
+        Some(v) => to_raw(&v)?,
         None => match &s.block {
             BlockHeader::Unknown(item) => item.raw.clone().into_inner(),
             header => {
-                let redacted_visible = matches!(header, BlockHeader::Reasoning(h)
-                    if h.opaque.iter().any(|o| reply_opaque_visible(o, D)));
+                let redacted_visible = start == Start::Own
+                    && matches!(header, BlockHeader::Reasoning(h)
+                        if h.opaque.iter().any(|o| reply_opaque_visible(o, D)));
                 let v = default_start_block(header, own || redacted_visible)
                     .unwrap_or_else(|| serde_json::json!({"type": "text", "text": ""}));
                 to_raw(&v)?
@@ -529,6 +585,12 @@ fn write_block_delta(d: &BlockDelta, slot: &mut Slot, out: &mut Vec<u8>) -> Resu
     }
     if let Some(carried) = slot.carry.as_deref_mut() {
         return write_carried_delta(d, carried, slot.wire, out);
+    }
+    if let Some(sealed) = slot.sealed.as_deref_mut() {
+        crate::continuity::add_reasoning_delta(sealed, &d.delta, false)?;
+        if matches!(&d.delta, Delta::Opaque(_)) {
+            return Ok(());
+        }
     }
     let own = d.extras.is_from(D);
     if own && d.extras.form_flag(D, IN_START_FORM) {
@@ -630,13 +692,20 @@ fn write_plain_delta(
 }
 
 fn write_block_stop(slot: &mut Slot, extras: &Extras, out: &mut Vec<u8>) -> Result<(), KppError> {
-    if let Some(carried) = slot.carry.take() {
+    let blob = match (slot.carry.take(), slot.sealed.take()) {
+        (Some(carried), _) => Some(crate::continuity::wrap_reasoning(&carried.block)),
+        (None, Some(sealed)) if super::blocks::signed(&sealed) => {
+            Some(crate::continuity::wrap_reasoning(&sealed))
+        }
+        _ => None,
+    };
+    if let Some(blob) = blob {
         let ev = BlockDeltaW {
             ty: "content_block_delta".into(),
             index: slot.wire,
             delta: to_raw(&SignatureDeltaW {
                 ty: "signature_delta".into(),
-                signature: crate::continuity::wrap_reasoning(&carried.block),
+                signature: blob,
             })?,
         };
         write(out, "content_block_delta", &ev, &Extras::default())?;
