@@ -37,7 +37,7 @@ flowchart LR
 | Gateway Deployment and Service | The `kaeso-gateway` image, 2 replicas, ready on `/readyz` and alive on `/healthz` at port 8080. It runs as a non-root user with a read-only root file system, no capabilities and no privilege escalation, as the Compose package runs it |
 | Metrics Service | Port 9100 alone, so no Ingress or route ever reaches the metrics. A `ServiceMonitor` for the Prometheus Operator is optional |
 | Console Deployment and Service | The `kaeso-console` image at port 3000, read-only, with scratch space for Caddy |
-| Migration Job | `kaeso migrate`, as a Helm hook before every install and upgrade reaches the gateways, so they never migrate side by side |
+| Migration Job | `kaeso-gateway migrate`, as a Helm hook before every install and upgrade reaches the gateways, so they never migrate side by side |
 | Ingress, or HTTPRoute | The APIs to the gateway and every other path to the console, on one host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
@@ -94,7 +94,7 @@ The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the ch
 4. Print the one-time setup link and open it. Helm prints these commands too.
 
    ```bash
-   kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso setup-link
+   kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso-gateway setup-link
    ```
 
 `helm show values oci://ghcr.io/logicplanes/charts/kaeso` lists every value with what it does. The chart checks values against its schema, so a misspelled one fails the install instead of being ignored.

@@ -227,8 +227,8 @@ mod tests {
                 "Image": "ghcr.io/logicplanes/kaeso-gateway:40.2.0",
                 "Env": ["KAESO_PUBLIC_URL=https://kaeso.example.com", "PATH=/usr/local/bin:/usr/bin", "KAESO_LISTEN=0.0.0.0:8080"],
                 "Cmd": ["serve"],
-                "Entrypoint": ["/usr/local/bin/kaeso"],
-                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck"] },
+                "Entrypoint": ["/usr/local/bin/kaeso-gateway"],
+                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"] },
                 "User": "nonroot:nonroot",
                 "ExposedPorts": { "8080/tcp": {}, "9100/tcp": {} },
                 "Labels": {
@@ -260,8 +260,8 @@ mod tests {
             "Config": {
                 "Env": ["PATH=/usr/local/bin:/usr/bin", "KAESO_LISTEN=0.0.0.0:8080"],
                 "Cmd": ["serve"],
-                "Entrypoint": ["/usr/local/bin/kaeso"],
-                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck"] },
+                "Entrypoint": ["/usr/local/bin/kaeso-gateway"],
+                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"] },
                 "User": "nonroot:nonroot",
                 "ExposedPorts": { "8080/tcp": {}, "9100/tcp": {} },
                 "Labels": { "org.opencontainers.image.version": "40.2.0", "org.opencontainers.image.title": "Kaeso gateway" }
@@ -305,6 +305,45 @@ mod tests {
                 "kaeso_edge": { "Aliases": ["kaeso-gateway-1", "gateway"] },
                 "kaeso_data": { "Aliases": ["kaeso-gateway-1", "gateway"] },
             })
+        );
+    }
+
+    #[test]
+    fn a_gateway_from_before_the_rename_moves_to_the_new_images_command_and_health_check() {
+        let named = |program: &str| {
+            json!({
+                "Entrypoint": [program],
+                "Healthcheck": { "Test": ["CMD", program, "healthcheck"] },
+            })
+        };
+        let old_name = named("/usr/local/bin/kaeso");
+        let mut c = container();
+        let mut old = old_image();
+        for config in [&mut c["Config"], &mut old["Config"]] {
+            config["Entrypoint"] = old_name["Entrypoint"].clone();
+            config["Healthcheck"] = old_name["Healthcheck"].clone();
+        }
+        let mut new = old_image();
+        new["Id"] = json!("sha256:new");
+        let new_name = named("/usr/local/bin/kaeso-gateway");
+        new["Config"]["Entrypoint"] = new_name["Entrypoint"].clone();
+        new["Config"]["Healthcheck"] = new_name["Healthcheck"].clone();
+
+        let mut moved = spec(&c, &old, &new, "x").unwrap();
+        assert!(moved.get("Entrypoint").is_none() && moved.get("Healthcheck").is_none());
+        start_period(&mut moved, std::time::Duration::from_secs(600));
+        assert_eq!(
+            moved["Healthcheck"],
+            json!({ "StartPeriod": 600_000_000_000_u64 }),
+            "Docker takes the test from the new image"
+        );
+
+        let own = json!({ "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck", "--ready"] });
+        c["Config"]["Healthcheck"] = own.clone();
+        assert_eq!(
+            spec(&c, &old, &new, "x").unwrap()["Healthcheck"],
+            own,
+            "an operator's own check keeps the old name, which the image still answers to"
         );
     }
 

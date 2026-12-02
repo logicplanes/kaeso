@@ -41,14 +41,14 @@ Ein Intervall unter 5 Minuten, etwa `1m` oder `0`, hält das Gateway beim Start 
 KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m: set KAESO_KPMR_INTERVAL=5m or longer, or `interval = "5m"` under `[kpmr]` in the configuration file, or remove it for `auto`
 ```
 
-`kaeso config check` gibt denselben Fehler aus, ohne das Gateway zu starten ([Das Gateway startet immer wieder neu](../self-hosting/troubleshooting.md#das-gateway-startet-immer-wieder-neu)).
+`kaeso-gateway config check` gibt denselben Fehler aus, ohne das Gateway zu starten ([Das Gateway startet immer wieder neu](../self-hosting/troubleshooting.md#das-gateway-startet-immer-wieder-neu)).
 
 ## Jetzt synchronisieren
 
 Um den Katalog sofort abzurufen, etwa nachdem KPMR einen Preis korrigiert hat, wählen Sie **Jetzt synchronisieren** auf der Karte **Modelldaten** unter **Instanz** › **System** ([Instanzverwaltung](../console/instance-administration.md#system-prüfen)), oder führen Sie dies auf dem Server aus:
 
 ```bash
-docker compose exec gateway kaeso kpmr sync
+docker compose exec gateway kaeso-gateway kpmr sync
 ```
 
 Der Befehl gibt aus, was sich geändert hat, und jedes Gateway der Installation übernimmt die neuen Daten:

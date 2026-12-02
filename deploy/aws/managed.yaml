@@ -27,7 +27,7 @@ Parameters:
   MasterKeys:
     Type: String
     NoEcho: true
-    Description: The master keys as id:base64, from kaeso master-key generate; keep a copy in a password manager.
+    Description: The master keys as id:base64, from kaeso-gateway master-key generate; keep a copy in a password manager.
     MinLength: 20
   SetupEmail:
     Type: String
@@ -505,6 +505,7 @@ Resources:
           ReadonlyRootFilesystem: true
           StopTimeout: 75
           HealthCheck:
+            # The gateway's old name, which every image has, so a checkout between releases still works with the image pinned above.
             Command: [CMD, /usr/local/bin/kaeso, healthcheck]
             Interval: 10
             Timeout: 5

@@ -126,7 +126,7 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
     Ok(state)
 }
 
-/// `kaeso mail test`: sends a test email with the mailer the settings describe, without a
+/// `kaeso-gateway mail test`: sends a test email with the mailer the settings describe, without a
 /// database, and gives what the mail server answered when it refused.
 pub async fn send_test_email(config: &Config, to: &str) -> Result<(), MailError> {
     send_test_email_with(config, mail_transport(config), to).await
