@@ -73,7 +73,7 @@ def gateway():
         check=True,
     )
     LOGS.mkdir(parents=True, exist_ok=True)
-    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso")
+    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso-gateway")
     mock_url = f"http://127.0.0.1:{free_port()}"
     port = free_port()
     url = f"http://localhost:{port}"
