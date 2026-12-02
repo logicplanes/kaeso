@@ -1572,6 +1572,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         &mut req,
     ))
     .await?;
+    // Speech is priced by its characters, which the guardrails may have changed.
+    if let (Some(_), Request::Speech(r)) = (&guards, &req) {
+        rec.outcome().media = Some(super::media::units_of_speech(r));
+    }
     let sh = Shared {
         ingress,
         kind,
@@ -1630,8 +1634,9 @@ async fn preload(state: &AppState, org: Uuid, project: Uuid) {
 }
 
 // The request phase: the project's guardrails see the decoded request once, before the response
-// cache and the first step, so a blocked prompt is never answered and every step of an alias
-// gets the checked request. Only chat requests are checked.
+// cache and the first step, so a blocked prompt is never answered, the cache keys on the checked
+// text and every step of an alias gets the checked request. A request without text for them, a
+// transcription or a voice change, passes unchecked.
 async fn guard_request(
     state: &AppState,
     rec: &mut Recording,
@@ -1639,7 +1644,7 @@ async fn guard_request(
     (source, ingress, request_bytes): (Source, DialectId, usize),
     req: &mut Request,
 ) -> Result<Option<Guards>, Failure> {
-    let Request::Generate(g) = req else {
+    let Some(endpoint) = crate::services::guardrails::endpoints::Endpoint::of(req) else {
         return Ok(None);
     };
     let armed = crate::services::guardrails::of_project(state, caller.project_id)
@@ -1664,15 +1669,16 @@ async fn guard_request(
         service_account: caller
             .service_account_id
             .map(|s| ServiceAccountId::from_uuid(s).to_string()),
-        model: g.model.clone(),
+        model: req.model().to_owned(),
         format: ingress.as_str(),
         source: source.as_str(),
+        endpoint,
         request_bytes,
     };
     let mut runs = Vec::new();
     let mut masks = crate::services::guardrails::Masks::default();
     let checked = Box::pin(crate::services::guardrails::check_request(
-        state, &armed, &ctx, g, &mut runs, &mut masks,
+        state, &armed, &ctx, req, &mut runs, &mut masks,
     ))
     .await;
     rec.outcome().guardrails = runs;

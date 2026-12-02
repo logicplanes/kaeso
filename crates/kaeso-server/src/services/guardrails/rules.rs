@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kaeso_core::masking::{Masker, Restorer, RuleAction, Scanner, StreamRestore};
-use kaeso_kpp::{Block, Delta, GenerateRequest, RawJson, Response, StreamEvent};
+use kaeso_kpp::{Block, Delta, GenerateRequest, RawJson, Request, Response, StreamEvent};
+
+use super::endpoints::{self, Slot};
 
 /// What built-in rules found in a request, for its verdict, its log and its reply.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -30,7 +32,7 @@ fn mask_blocks(m: &mut Masker<'_>, blocks: &mut [Block]) -> bool {
                 }
             }
             Block::ToolCall(c) => {
-                if let Some(out) = m.text(c.arguments.get())
+                if let Some(out) = m.json(c.arguments.get())
                     && let Ok(json) = RawJson::from_string(out)
                 {
                     c.arguments = json;
@@ -52,6 +54,10 @@ pub fn mask_request(scanner: &Scanner, g: &mut GenerateRequest) -> Masked {
     for message in &mut g.messages {
         changed |= mask_blocks(&mut m, &mut message.blocks);
     }
+    masked(&m, changed)
+}
+
+fn masked(m: &Masker<'_>, changed: bool) -> Masked {
     Masked {
         found: m.found.iter().map(|(k, f)| (k.clone(), f.count)).collect(),
         actions: m
@@ -64,6 +70,39 @@ pub fn mask_request(scanner: &Scanner, g: &mut GenerateRequest) -> Masked {
         logged: m.logged().to_vec(),
         restorer: m.restorer(),
     }
+}
+
+/// Scans the text of any request guardrails check and masks what the rules mask: a
+/// conversation as `mask_request` does, and of the others every text `endpoints` lists.
+pub fn mask(scanner: &Scanner, req: &mut Request) -> Masked {
+    if let Request::Generate(g) | Request::CountTokens(g) = req {
+        return mask_request(scanner, g);
+    }
+    let mut m = scanner.masker();
+    let mut changed = false;
+    for group in endpoints::slots(req) {
+        for slot in group.slots {
+            match slot {
+                Slot::Text(t) => {
+                    if let Some(out) = m.text(t) {
+                        *t = out;
+                        changed = true;
+                    }
+                }
+                Slot::Json(raw) => {
+                    if let Some(out) = m.json(raw.get())
+                        && let Ok(json) = RawJson::from_string(out)
+                    {
+                        *raw = json;
+                        changed = true;
+                    }
+                }
+                Slot::Blocks(blocks) => changed |= mask_blocks(&mut m, blocks),
+                Slot::Fixed => {}
+            }
+        }
+    }
+    masked(&m, changed)
 }
 
 /// How the app's error names what a blocking rule found; never the value.
@@ -86,7 +125,7 @@ fn restore_blocks(r: &Restorer, blocks: &mut [Block]) {
         match block {
             Block::Text(t) => t.text = r.restore(&t.text),
             Block::ToolCall(c) => {
-                let restored = r.restore(c.arguments.get());
+                let restored = r.restore_json(c.arguments.get());
                 if let Ok(json) = RawJson::from_string(restored) {
                     c.arguments = json;
                 }
@@ -107,8 +146,12 @@ pub fn mask_reply(pairs: &[(String, String)], reply: &mut Response) {
         match block {
             Block::Text(t) => t.text = kaeso_core::masking::mask_text(&t.text, pairs),
             Block::ToolCall(c) => {
-                let masked = kaeso_core::masking::mask_text(c.arguments.get(), pairs);
-                if let Ok(json) = RawJson::from_string(masked) {
+                let masked = kaeso_core::masking::mask_json_text(c.arguments.get(), pairs);
+                // Arguments that still aren't JSON are kept as a string: the log never keeps
+                // the value.
+                if let Ok(json) = RawJson::from_string(masked.clone())
+                    .or_else(|_| RawJson::from_serialize(&masked))
+                {
                     c.arguments = json;
                 }
             }
@@ -126,13 +169,18 @@ pub fn mask_logged(o: &mut crate::model_api::hooks::Outcome) {
     if let Some(body) = &o.request_body
         && let Ok(text) = std::str::from_utf8(body)
     {
-        o.request_body = Some(bytes::Bytes::from(kaeso_core::masking::mask_text(
-            text,
-            &o.log_masks,
-        )));
+        o.request_body = Some(bytes::Bytes::from(masked_body(text, &o.log_masks)));
     }
     if let Some(reply) = o.reply.as_mut() {
         mask_reply(&o.log_masks, reply);
+    }
+}
+
+fn masked_body(text: &str, pairs: &[(String, String)]) -> String {
+    if text.trim_start().starts_with(['{', '[']) {
+        kaeso_core::masking::mask_json_text(text, pairs)
+    } else {
+        kaeso_core::masking::mask_text(text, pairs)
     }
 }
 
@@ -287,6 +335,62 @@ mod tests {
             panic!()
         };
         assert_eq!(t.text, "Done for [EMAIL_1] and [EMAIL_2].");
+    }
+
+    #[test]
+    fn a_card_number_restored_as_a_number_is_masked_again_in_the_log() {
+        let scanner = Rules {
+            detectors: [(Detector::Card, RuleAction::Mask)].into_iter().collect(),
+            restore: true,
+            ..Rules::default()
+        }
+        .compile()
+        .unwrap();
+        let mut g = GenerateRequest::new("m").with_message(Message::new(
+            Role::Assistant,
+            vec![Block::tool_call(
+                "c1",
+                "pay",
+                RawJson::from_string(r#"{"card":4111111111111111}"#.to_owned()).unwrap(),
+            )],
+        ));
+        let masked = mask_request(&scanner, &mut g);
+        let call = |args: &str| {
+            Response::new(
+                "r",
+                "m",
+                vec![Block::tool_call(
+                    "c2",
+                    "pay",
+                    RawJson::from_string(args.to_owned()).unwrap(),
+                )],
+            )
+        };
+        let args = |r: &Response| {
+            let Block::ToolCall(c) = &r.blocks[0] else {
+                panic!()
+            };
+            c.arguments.get().to_owned()
+        };
+        let mut reply = call(r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#);
+        restore_reply(masked.restorer.as_ref().unwrap(), &mut reply);
+        assert_eq!(
+            args(&reply),
+            r#"{"card":4111111111111111,"note":"card 4111111111111111"}"#
+        );
+        mask_reply(&masked.logged, &mut reply);
+        assert_eq!(
+            args(&reply),
+            r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#
+        );
+        assert_eq!(
+            masked_body(r#"{"input":{"card":4111111111111111}}"#, &masked.logged),
+            r#"{"input":{"card":"[CARD_1]"}}"#
+        );
+        assert_eq!(
+            masked_body("card=4111111111111111", &masked.logged),
+            "card=[CARD_1]"
+        );
     }
 
     #[test]

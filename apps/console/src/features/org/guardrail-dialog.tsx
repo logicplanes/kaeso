@@ -226,7 +226,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
                 {
                   id: "rules",
                   title: t("org.guardrails.rulesTitle", "What do the rules find?"),
-                  description: t("org.guardrails.rulesHint", "They read the text of chat requests, tool calls and tool results."),
+                  description: t("org.guardrails.rulesHint", "They read the text of requests, tool calls and tool results."),
                   blockedReason: ruled,
                   content: (
                     <div className="flex flex-col gap-16">
@@ -247,7 +247,10 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
                 {
                   id: "how",
                   title: t("org.guardrails.how", "What does it check?"),
-                  description: t("org.guardrails.howHint", "Chat requests only; embeddings, media and token counts pass unchecked."),
+                  description: t(
+                    "org.guardrails.howHint",
+                    "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked.",
+                  ),
                   blockedReason: how,
                   content: <HowFields draft={draft} set={set} error={create.error} />,
                 },

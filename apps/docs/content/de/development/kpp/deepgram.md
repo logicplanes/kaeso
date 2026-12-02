@@ -93,7 +93,7 @@ Das Audio selbst, mit seinem `content-type`; `audio/mpeg`, wenn es keinen hat. `
 | 503 | `Overloaded` |
 | 504 | `Timeout` |
 
-Die Meldung ist `err_msg`, oder `message` und `details`, oder ein Body aus reinem Text, wie er ist. Die eigenen Fehler von Deepgram gehen an eine App im Format von Deepgram zurück, wie sie kamen.
+Die Meldung ist `err_msg`, oder `message` und `details`, oder ein Body aus reinem Text, wie er ist. Die eigenen Fehler von Deepgram gehen an eine App im Format von Deepgram zurück, wie sie kamen. Kaeso schreibt seine eigenen Fehler als `err_code` und `err_msg` mit dem Status, den die Tabelle nennt; eine Anfrage, die es wegen ihres Inhalts ablehnt, etwa weil eine Guardrail sie blockiert, ist 400 `Bad Request`.
 
 ## Fixtures
 

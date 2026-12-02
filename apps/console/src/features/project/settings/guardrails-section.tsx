@@ -25,7 +25,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
     <Section
       spacing="settings"
       title={t("project.guardrails.title", "Guardrails")}
-      description={t("project.guardrails.hint", "The organization's checks on this project's chat requests, in order.")}
+      description={t("project.guardrails.hint", "The organization's checks on this project's requests, in order.")}
       actions={
         <Button size="sm" disabled={!canManage} {...(canManage ? {} : { disabledReason: needs("guardrails.manage") })} onClick={() => setChoosing(true)}>
           {t("project.guardrails.choose", "Choose guardrails")}
@@ -63,6 +63,11 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
             ),
           }))}
         />
+      )}
+      {list.length > 0 && (
+        <Text variant="small" tone="secondary">
+          {t("project.guardrails.unchecked", "Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked.")}
+        </Text>
       )}
       {choosing && <ChooseDialog org={org} project={project} current={list} onClose={() => setChoosing(false)} />}
     </Section>
