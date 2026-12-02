@@ -133,7 +133,6 @@ fn embedding_slots(r: &mut EmbedRequest) -> Vec<Group<'_>> {
     vec![group("user", slots)]
 }
 
-/// Applies a `replace` to an embeddings request.
 pub fn replace_embedding(r: &mut EmbedRequest, with: &[Said]) -> Result<(), Misshapen> {
     write(embedding_slots(r), with)
 }
@@ -160,7 +159,6 @@ fn rerank_slots(r: &mut RerankRequest) -> Vec<Group<'_>> {
     ]
 }
 
-/// Applies a `replace` to a rerank request.
 pub fn replace_rerank(r: &mut RerankRequest, with: &[Said]) -> Result<(), Misshapen> {
     write(rerank_slots(r), with)
 }
@@ -268,7 +266,6 @@ fn decision_slots(r: &mut DecideRequest) -> Vec<Group<'_>> {
     out
 }
 
-/// Applies a `replace` to a decision request.
 pub fn replace_decision(r: &mut DecideRequest, with: &[Said]) -> Result<(), Misshapen> {
     write(decision_slots(r), with)
 }
@@ -300,7 +297,6 @@ pub fn image(r: &ImageRequest) -> Vec<Said> {
     prompts(r.prompt.as_ref(), r.negative_prompt.as_ref())
 }
 
-/// Applies a `replace` to an image request.
 pub fn replace_image(r: &mut ImageRequest, with: &[Said]) -> Result<(), Misshapen> {
     write(
         prompt_slots(r.prompt.as_mut(), r.negative_prompt.as_mut()),
@@ -314,7 +310,6 @@ pub fn video(r: &VideoRequest) -> Vec<Said> {
     prompts(r.prompt.as_ref(), r.negative_prompt.as_ref())
 }
 
-/// Applies a `replace` to a video request.
 pub fn replace_video(r: &mut VideoRequest, with: &[Said]) -> Result<(), Misshapen> {
     write(
         prompt_slots(r.prompt.as_mut(), r.negative_prompt.as_mut()),
@@ -353,7 +348,6 @@ fn speech_slots(r: &mut SpeechRequest) -> Vec<Group<'_>> {
     system.into_iter().chain([group("user", slots)]).collect()
 }
 
-/// Applies a `replace` to a request for speech, a sound effect or music.
 pub fn replace_speech(r: &mut SpeechRequest, with: &[Said]) -> Result<(), Misshapen> {
     write(speech_slots(r), with)
 }
@@ -376,7 +370,12 @@ pub fn conversation(req: &Request) -> Vec<Said> {
 /// sent, message by message and part by part.
 pub fn replace_request(req: &mut Request, with: &[Said]) -> Result<(), Misshapen> {
     match req {
-        Request::Generate(g) | Request::CountTokens(g) => contract::replace_request(g, with),
+        Request::Generate(g) | Request::CountTokens(g) => {
+            let mut rewritten = g.clone();
+            contract::replace_request(&mut rewritten, with)?;
+            *g = rewritten;
+            Ok(())
+        }
         Request::Embed(r) => replace_embedding(r, with),
         Request::Rerank(r) => replace_rerank(r, with),
         Request::Decide(r) => replace_decision(r, with),
