@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use crate::common;
 
@@ -64,8 +64,10 @@ async fn send_with(
 }
 
 async fn send(app: &App, req: Request<Body>, peer: &str, forwarded: Option<&str>) -> Answer {
-    let headers: Vec<(&'static str, &str)> =
-        forwarded.map(|f| ("x-forwarded-for", f)).into_iter().collect();
+    let headers: Vec<(&'static str, &str)> = forwarded
+        .map(|f| ("x-forwarded-for", f))
+        .into_iter()
+        .collect();
     send_with(app, req, peer, &headers).await
 }
 
@@ -285,7 +287,10 @@ async fn the_address_comes_from_trusted_proxies_only() {
     let (app, key) = (&env.app, env.key.as_str());
 
     ok(ask(app, key, PROXY, Some("203.0.113.7")).await);
-    refused_from(&ask(app, key, PROXY, Some("198.51.100.1")).await, "198.51.100.1");
+    refused_from(
+        &ask(app, key, PROXY, Some("198.51.100.1")).await,
+        "198.51.100.1",
+    );
 
     // A caller that reaches the gateway directly can't name another address in any header.
     for (name, value) in [
@@ -325,7 +330,13 @@ async fn the_address_comes_from_trusted_proxies_only() {
         .await,
         "198.51.100.1",
     );
-    ok(ask(app, key, PROXY, Some("198.51.100.1, 203.0.113.7, 127.0.0.5")).await);
+    ok(ask(
+        app,
+        key,
+        PROXY,
+        Some("198.51.100.1, 203.0.113.7, 127.0.0.5"),
+    )
+    .await);
     refused_from(
         &ask(app, key, PROXY, Some("::ffff:198.51.100.1")).await,
         "198.51.100.1",
@@ -444,13 +455,7 @@ async fn every_request_a_key_authenticates_is_checked() {
             a.body
         );
     }
-    let inside = send(
-        &env.app,
-        get("/v1/models", bearer()),
-        "203.0.113.7",
-        None,
-    )
-    .await;
+    let inside = send(&env.app, get("/v1/models", bearer()), "203.0.113.7", None).await;
     assert_eq!(inside.status, StatusCode::OK, "{:?}", inside.body);
 }
 
@@ -589,15 +594,24 @@ async fn a_key_only_narrows_where_keys_work() {
     let own = format!("{base}/keys/{mine}/allowed-networks");
     let theirs = format!("{base}/keys/{other}/allowed-networks");
 
-    for wider in [&["203.0.0.0/16"][..], &[], &["203.0.113.0/24", "198.51.100.0/24"]] {
+    for wider in [
+        &["203.0.0.0/16"][..],
+        &[],
+        &["203.0.113.0/24", "198.51.100.0/24"],
+    ] {
         let a = call(&limited, Method::PUT, own.clone(), networks(wider))
             .await
             .expect(StatusCode::FORBIDDEN);
         assert_eq!(a.message(), WIDENS);
     }
-    let a = call(&limited, Method::PUT, own.clone(), networks(&["203.0.113.0/25"]))
-        .await
-        .expect(StatusCode::OK);
+    let a = call(
+        &limited,
+        Method::PUT,
+        own.clone(),
+        networks(&["203.0.113.0/25"]),
+    )
+    .await
+    .expect(StatusCode::OK);
     assert_eq!(a.body["allowed_networks"], json!(["203.0.113.0/25"]));
 
     for wider in [&[][..], &["198.51.100.0/24"], &["203.0.113.0/24"]] {
@@ -606,9 +620,14 @@ async fn a_key_only_narrows_where_keys_work() {
             .expect(StatusCode::FORBIDDEN);
         assert_eq!(a.message(), WIDENS);
     }
-    call(&limited, Method::PUT, theirs.clone(), networks(&["203.0.113.64/26"]))
-        .await
-        .expect(StatusCode::OK);
+    call(
+        &limited,
+        Method::PUT,
+        theirs.clone(),
+        networks(&["203.0.113.64/26"]),
+    )
+    .await
+    .expect(StatusCode::OK);
 
     let keys = format!("{base}/keys");
     for body in [
@@ -631,13 +650,23 @@ async fn a_key_only_narrows_where_keys_work() {
     assert_eq!(made.body["allowed_networks"], json!(["203.0.113.0/26"]));
 
     let rotate = |id: &str| format!("{base}/keys/{id}/rotate");
-    let a = call(&limited, Method::POST, rotate(&far), json!({ "grace_hours": 0 }))
-        .await
-        .expect(StatusCode::FORBIDDEN);
+    let a = call(
+        &limited,
+        Method::POST,
+        rotate(&far),
+        json!({ "grace_hours": 0 }),
+    )
+    .await
+    .expect(StatusCode::FORBIDDEN);
     assert_eq!(a.message(), BEYOND);
-    let rotated = call(&limited, Method::POST, rotate(&other), json!({ "grace_hours": 0 }))
-        .await
-        .expect(StatusCode::CREATED);
+    let rotated = call(
+        &limited,
+        Method::POST,
+        rotate(&other),
+        json!({ "grace_hours": 0 }),
+    )
+    .await
+    .expect(StatusCode::CREATED);
     assert_eq!(rotated.body["allowed_networks"], json!(["203.0.113.64/26"]));
 
     let (_, platform_key) = new_platform_key(&env, &["203.0.113.0/24"]).await;
@@ -653,9 +682,14 @@ async fn a_key_only_narrows_where_keys_work() {
         "{base}/service-accounts/{}/keys",
         account.body["id"].as_str().unwrap()
     );
-    let a = call(&platform_key, Method::POST, account_keys.clone(), json!({ "name": "ci" }))
-        .await
-        .expect(StatusCode::FORBIDDEN);
+    let a = call(
+        &platform_key,
+        Method::POST,
+        account_keys.clone(),
+        json!({ "name": "ci" }),
+    )
+    .await
+    .expect(StatusCode::FORBIDDEN);
     assert_eq!(a.message(), BEYOND);
     call(
         &platform_key,
@@ -677,7 +711,8 @@ async fn a_lower_list_stays_inside_the_lists_above_it() {
     let env = env().await;
     let project = format!("/projects/{}", env.project);
     set(&env, "/security", &["203.0.113.0/24"]).await;
-    let org_message = |net: &str| format!("`{net}` is outside the organization's allowed networks.");
+    let org_message =
+        |net: &str| format!("`{net}` is outside the organization's allowed networks.");
     let project_message = |net: &str| format!("`{net}` is outside the project's allowed networks.");
 
     outside(
@@ -701,7 +736,10 @@ async fn a_lower_list_stays_inside_the_lists_above_it() {
         &create(&["203.0.113.128/26"]).await,
         &project_message("203.0.113.128/26"),
     );
-    outside(&create(&["2001:db8::/32"]).await, &org_message("2001:db8::/32"));
+    outside(
+        &create(&["2001:db8::/32"]).await,
+        &org_message("2001:db8::/32"),
+    );
     let key = first_key(&env).await;
     outside(
         &put(&env, &format!("{project}/keys/{key}"), &["198.51.100.7"]).await,
@@ -725,7 +763,12 @@ async fn a_lower_list_stays_inside_the_lists_above_it() {
     outside(&r, &org_message("198.51.100.0/24"));
     let (platform_id, _) = new_platform_key(&env, &["203.0.113.0/28"]).await;
     outside(
-        &put(&env, &format!("/platform-keys/{platform_id}"), &["198.51.100.0/24"]).await,
+        &put(
+            &env,
+            &format!("/platform-keys/{platform_id}"),
+            &["198.51.100.0/24"],
+        )
+        .await,
         &org_message("198.51.100.0/24"),
     );
 
@@ -844,9 +887,13 @@ async fn a_changed_list_reaches_every_gateway_without_a_restart() {
 async fn lists_are_validated_and_audited() {
     let env = env().await;
     let org = format!("/orgs/{}", env.owner.org_id);
-    let invalid =
-        "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.";
-    for bad in ["office", "203.0.113.0/33", "::ffff:203.0.113.0/64", "203.0.113.7:443"] {
+    let invalid = "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.";
+    for bad in [
+        "office",
+        "203.0.113.0/33",
+        "::ffff:203.0.113.0/64",
+        "203.0.113.7:443",
+    ] {
         let r = put(&env, "/security", &[bad]).await;
         assert_eq!(r.status, StatusCode::BAD_REQUEST, "{bad}: {:?}", r.body);
         assert_eq!(r.body["error"]["param"], "allowed_networks");
@@ -864,7 +911,11 @@ async fn lists_are_validated_and_audited() {
     let view = set(
         &env,
         "/security",
-        &["::ffff:203.0.113.0/120", "::ffff:198.51.100.7", "2001:db8::/32"],
+        &[
+            "::ffff:203.0.113.0/120",
+            "::ffff:198.51.100.7",
+            "2001:db8::/32",
+        ],
     )
     .await;
     assert_eq!(
@@ -872,7 +923,9 @@ async fn lists_are_validated_and_audited() {
         json!(["203.0.113.0/24", "198.51.100.7/32", "2001:db8::/32"])
     );
     assert_eq!(
-        ask(&env.app, &env.key, "::ffff:198.51.100.7", None).await.status,
+        ask(&env.app, &env.key, "::ffff:198.51.100.7", None)
+            .await
+            .status,
         StatusCode::OK
     );
 
@@ -881,7 +934,12 @@ async fn lists_are_validated_and_audited() {
     let key = first_key(&env).await;
     set(&env, &format!("{project}/keys/{key}"), &["203.0.113.7"]).await;
     let (platform_id, _) = new_platform_key(&env, &[]).await;
-    set(&env, &format!("/platform-keys/{platform_id}"), &["2001:db8::/48"]).await;
+    set(
+        &env,
+        &format!("/platform-keys/{platform_id}"),
+        &["2001:db8::/48"],
+    )
+    .await;
 
     let audit = |action: &'static str| {
         let (app, cookie) = (&env.app, &env.owner.cookie);
@@ -891,7 +949,10 @@ async fn lists_are_validated_and_audited() {
     let event = audit("security.allowed_networks").await;
     assert_eq!(event["target_kind"], "org");
     assert_eq!(
-        event["before"]["allowed_networks"].as_array().unwrap().len(),
+        event["before"]["allowed_networks"]
+            .as_array()
+            .unwrap()
+            .len(),
         50
     );
     assert_eq!(
@@ -901,12 +962,18 @@ async fn lists_are_validated_and_audited() {
     let event = audit("project.allowed_networks").await;
     assert_eq!(event["project_id"], env.project.as_str());
     assert_eq!(event["before"]["allowed_networks"], json!([]));
-    assert_eq!(event["after"]["allowed_networks"], json!(["203.0.113.0/24"]));
+    assert_eq!(
+        event["after"]["allowed_networks"],
+        json!(["203.0.113.0/24"])
+    );
     let event = audit("key.allowed_networks").await;
     assert_eq!(event["target_kind"], "key");
     assert_eq!(event["target_id"], key.as_str());
     assert_eq!(event["before"]["allowed_networks"], json!([]));
-    assert_eq!(event["after"]["allowed_networks"], json!(["203.0.113.7/32"]));
+    assert_eq!(
+        event["after"]["allowed_networks"],
+        json!(["203.0.113.7/32"])
+    );
     let event = audit("platform_key.allowed_networks").await;
     assert_eq!(event["target_kind"], "platform_key");
     assert_eq!(event["target_id"], platform_id.as_str());

@@ -591,6 +591,11 @@ async fn check(
                 Caller::Anonymous => return Err(ApiError::Authentication("Sign in first.".into())),
             };
             let project_scope = project_scope.ok_or_else(|| ApiError::not_found("project"))?;
+            if matches!(access, Access::ProjectSession(_))
+                && !matches!(ctx.caller, Caller::Session(_))
+            {
+                return Err(ApiError::PermissionDenied(SESSION_ONLY.into()));
+            }
             if !project_scope.rights.contains(right) {
                 return Err(refused(&ctx.caller, Right::Project(right), "project"));
             }

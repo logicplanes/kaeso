@@ -14,10 +14,10 @@ use crate::platform::access::{Caller, Ctx, denied};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
-use crate::platform::networks::{self, AllowedNetworks, Parent};
 use crate::platform::keys::{
     CreatedKey, ExpiryRequest, KeyRotate, OrgKeyView, creator_of, new_secret, validate_name,
 };
+use crate::platform::networks::{self, AllowedNetworks, Parent};
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
 use crate::state::AppState;
@@ -62,7 +62,10 @@ pub async fn create(
         .expiry
         .resolve(ctx.now, ctx.org()?.org.max_key_lifetime_days)?;
     let networks = networks::parse(&req.allowed_networks)?;
-    networks::inside(&networks, &[(Parent::Org, &ctx.org()?.org.allowed_networks)])?;
+    networks::inside(
+        &networks,
+        &[(Parent::Org, &ctx.org()?.org.allowed_networks)],
+    )?;
     mint(&state, &ctx, &name, expires_at, &networks, None).await
 }
 

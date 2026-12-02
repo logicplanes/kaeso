@@ -72,9 +72,7 @@ fn outside<'a>(inner: &'a [IpNet], outer: &[IpNet]) -> Option<&'a IpNet> {
         return None;
     }
     let outer = IpNet::aggregate(&outer.to_vec());
-    inner
-        .iter()
-        .find(|n| !outer.iter().any(|o| o.contains(*n)))
+    inner.iter().find(|n| !outer.iter().any(|o| o.contains(*n)))
 }
 
 // Whether `inner` reaches no further than `outer` when both restrict a key: an empty `inner`
@@ -195,11 +193,7 @@ mod tests {
         assert!(within(&nets(&["203.0.113.64/26"]), &halves));
         let gap = nets(&["203.0.113.0/26", "203.0.113.128/25"]);
         assert!(!within(&nets(&["203.0.113.0/24"]), &gap));
-        let quarters = nets(&[
-            "2001:db8::/34",
-            "2001:db8:4000::/34",
-            "2001:db8:8000::/33",
-        ]);
+        let quarters = nets(&["2001:db8::/34", "2001:db8:4000::/34", "2001:db8:8000::/33"]);
         assert!(within(&nets(&["2001:db8::/32"]), &quarters));
         assert!(!within(&nets(&["2001:db8::/31"]), &quarters));
     }
