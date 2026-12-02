@@ -1,4 +1,5 @@
 import base64
+import time
 
 import anthropic
 import pytest
@@ -206,3 +207,90 @@ def test_usage_says_the_cost(an):
         assert final.usage.output_tokens > 0, model
         started = next(e for e in events if e.type == "message_start")
         assert "cost" not in (started.message.usage.model_extra or {}), model
+
+
+def batch_request(custom_id: str, text: str) -> dict:
+    return {
+        "custom_id": custom_id,
+        "params": {"model": "claude-haiku-4-5", "max_tokens": 100, "messages": user(text)},
+    }
+
+
+def test_message_batches(an, mock, install):
+    batch = an.messages.batches.create(
+        requests=[batch_request(f"e2e-batch-{n}", text) for n, text in enumerate(["Say blue.", "Say green."])]
+    )
+    assert batch.id.startswith("msgbatch_") and batch.processing_status == "in_progress"
+    sent = mock.last()
+    assert sent["path"] == "/v1/messages/batches"
+    assert sent["headers"]["x-api-key"].startswith("sk-ant-test")
+    assert [r["params"]["model"] for r in sent["body"]["requests"]] == ["claude-haiku-4-5"] * 2
+
+    for _ in range(20):
+        batch = an.messages.batches.retrieve(batch.id)
+        if batch.processing_status == "ended":
+            break
+    assert batch.processing_status == "ended"
+    assert batch.request_counts.succeeded == 2
+    assert batch.results_url == f"{install.url}/v1/messages/batches/{batch.id}/results"
+
+    results = {r.custom_id: r.result for r in an.messages.batches.results(batch.id)}
+    assert sorted(results) == ["e2e-batch-0", "e2e-batch-1"]
+    assert all(r.type == "succeeded" and r.message.usage.output_tokens > 0 for r in results.values())
+
+    def logged() -> list:
+        rows = install.http.get(f"{install.base}/logs", params={"limit": 100})
+        assert rows.status_code == 200, rows.text
+        return [r for r in rows.json()["data"] if (r.get("upstream_request_id") or "").startswith("e2e-batch-")]
+
+    deadline = time.monotonic() + 30
+    while len(logged()) < 2 and time.monotonic() < deadline:
+        time.sleep(0.2)
+    rows = logged()
+    assert len(rows) == 2, "each result is its own request in the request log"
+    assert all(r["status"] == 200 and r["model"] == "claude-haiku-4-5" and float(r["cost"]) > 0 for r in rows)
+
+    for _ in range(50):
+        try:
+            deleted = an.messages.batches.delete(batch.id)
+            break
+        except anthropic.ConflictError:
+            time.sleep(0.1)
+    assert (deleted.id, deleted.type) == (batch.id, "message_batch_deleted")
+    with pytest.raises(anthropic.NotFoundError):
+        an.messages.batches.retrieve(batch.id)
+
+
+def test_message_batches_page_both_ways_and_cancel(an, mock):
+    ids = [an.messages.batches.create(requests=[batch_request(f"e2e-page-{n}", "Hi")]).id for n in range(3)]
+    newest_first = [b.id for b in an.messages.batches.list(limit=1)]
+    assert newest_first[:3] == ids[::-1], "auto-paging with after_id walks back"
+    page = an.messages.batches.list(limit=1, before_id=ids[0])
+    assert [b.id for b in page.data] == [ids[1]] and page.has_more
+    assert [b.id for b in page.get_next_page().data] == [ids[2]]
+
+    running = an.messages.batches.create(requests=[batch_request("e2e-cancel-0", "Hi [mock:batch-running]")])
+    with pytest.raises(anthropic.BadRequestError):
+        an.messages.batches.delete(running.id)
+    canceling = an.messages.batches.cancel(running.id)
+    assert canceling.processing_status == "canceling" and canceling.cancel_initiated_at is not None
+    ended = an.messages.batches.retrieve(running.id)
+    assert ended.processing_status == "ended" and ended.request_counts.canceled == 1
+    assert [r.result.type for r in an.messages.batches.results(running.id)] == ["canceled"]
+
+    with pytest.raises(anthropic.BadRequestError) as refused:
+        an.messages.batches.create(
+            requests=[batch_request("e2e-mixed-0", "Hi"), {**batch_request("e2e-mixed-1", "Hi"), "params": {
+                "model": "claude-sonnet-4-6", "max_tokens": 10, "messages": user("Hi")}}]
+        )
+    assert "`requests.1`: It names another model" in refused.value.message
+
+    for batch_id in [*ids, running.id]:
+        for _ in range(50):
+            try:
+                an.messages.batches.delete(batch_id)
+                break
+            except anthropic.ConflictError:
+                time.sleep(0.1)
+        with pytest.raises(anthropic.NotFoundError):
+            an.messages.batches.retrieve(batch_id)

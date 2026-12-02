@@ -43,7 +43,7 @@ pub struct BatchRow {
     pub credential_id: Uuid,
     pub provider: String,
     pub upstream_id: String,
-    pub input_file_id: Uuid,
+    pub input_file_id: Option<Uuid>,
     pub output_file_id: Option<Uuid>,
     pub error_file_id: Option<Uuid>,
     pub endpoint: String,
@@ -203,30 +203,94 @@ pub async fn get(
     .await?)
 }
 
-/// The project's batches, newest first, after `after` when given.
+/// The endpoint a Message Batch's requests ask for; every other batch is one of OpenAI's format.
+pub const MESSAGES_ENDPOINT: &str = "/v1/messages";
+
+/// Where a page of batches starts. A batch is created with its time-ordered id, so a cursor whose
+/// batch was deleted still marks a place: batches before or after its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cursor {
+    /// The newest batches.
+    Newest,
+    /// The batches created before this one.
+    After(Uuid),
+    /// The batches created after this one, the closest first in the page's order.
+    Before(Uuid),
+}
+
+/// A page of the project's batches, newest first: its Message Batches when `messages`, its
+/// batches in OpenAI's format when not.
 pub async fn list(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
     project_id: Uuid,
-    after: Option<Uuid>,
+    messages: bool,
+    cursor: Cursor,
     limit: i64,
 ) -> Result<Vec<BatchRow>, StoreError> {
-    Ok(sqlx::query_as!(
+    let Cursor::Before(before) = cursor else {
+        let after = match cursor {
+            Cursor::After(id) => Some(id),
+            _ => None,
+        };
+        return Ok(sqlx::query_as!(
+            BatchRow,
+            "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
+             b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
+             b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
+             b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
+             WHERE b.org_id = $1 AND b.project_id = $2 \
+             AND (b.endpoint = '/v1/messages') = $5 AND ($3::uuid IS NULL OR COALESCE((b.created_at, b.id) < ( \
+                 SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id < $3)) \
+             ORDER BY b.created_at DESC, b.id DESC LIMIT $4",
+            org_id,
+            project_id,
+            after,
+            limit,
+            messages
+        )
+        .fetch_all(db)
+        .await?);
+    };
+    let mut rows = sqlx::query_as!(
         BatchRow,
         "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
          b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
          b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
          b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
-         WHERE b.org_id = $1 AND b.project_id = $2 AND ($3::uuid IS NULL OR (b.created_at, b.id) < ( \
-             SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3)) \
-         ORDER BY b.created_at DESC, b.id DESC LIMIT $4",
+         WHERE b.org_id = $1 AND b.project_id = $2 \
+         AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( \
+             SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id > $3) \
+         ORDER BY b.created_at, b.id LIMIT $4",
         org_id,
         project_id,
-        after,
-        limit
+        before,
+        limit,
+        messages
     )
     .fetch_all(db)
-    .await?)
+    .await?;
+    rows.reverse();
+    Ok(rows)
+}
+
+/// Deletes a batch of the project; `false` when it has none of that id.
+pub async fn delete(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    project_id: Uuid,
+    id: Uuid,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "DELETE FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
+        org_id,
+        project_id,
+        id
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 /// Batches whose usage isn't recorded yet, oldest first.
@@ -243,26 +307,31 @@ pub async fn open(db: impl PgExecutor<'_>, limit: i64) -> Result<Vec<BatchRow>, 
     .await?)
 }
 
+/// Takes the provider's answer about a batch; `false` when the batch has ended and the answer
+/// says it hasn't, as an answer read before it ended and written after would.
 pub async fn update(
     db: impl PgExecutor<'_>,
     id: Uuid,
-    status: &str,
+    (status, ended): (&str, &[&str]),
     view: &Value,
     output_file_id: Option<Uuid>,
     error_file_id: Option<Uuid>,
-) -> Result<(), StoreError> {
-    sqlx::query!(
+) -> Result<bool, StoreError> {
+    let ended: Vec<String> = ended.iter().map(|s| (*s).to_owned()).collect();
+    Ok(sqlx::query!(
         "UPDATE batches SET status = $2, view = $3, output_file_id = $4, error_file_id = $5 \
-         WHERE id = $1",
+         WHERE id = $1 AND (status <> ALL($6::text[]) OR $2 = ANY($6::text[]))",
         id,
         status,
         view,
         output_file_id,
-        error_file_id
+        error_file_id,
+        &ended[..]
     )
     .execute(db)
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 /// Marks a batch's usage recorded; `false` when another gateway already did.
@@ -272,7 +341,8 @@ pub async fn mark_accounted(
     at: OffsetDateTime,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "UPDATE batches SET accounted_at = $2 WHERE id = $1 AND accounted_at IS NULL",
+        "UPDATE batches SET accounted_at = $2, settling_until = NULL \
+         WHERE id = $1 AND accounted_at IS NULL",
         id,
         at
     )
@@ -280,4 +350,71 @@ pub async fn mark_accounted(
     .await?
     .rows_affected()
         == 1)
+}
+
+/// Lets this gateway record an ended batch's results until `until`; `false` while another
+/// gateway does, or once they are recorded.
+pub async fn lease_settling(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    now: OffsetDateTime,
+    until: OffsetDateTime,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "UPDATE batches SET settling_until = $3 WHERE id = $1 AND accounted_at IS NULL \
+         AND (settling_until IS NULL OR settling_until <= $2)",
+        id,
+        now,
+        until
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// Keeps or gives up this gateway's lease on recording a batch's results.
+pub async fn hold_settling(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    until: Option<OffsetDateTime>,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE batches SET settling_until = $2 WHERE id = $1 AND accounted_at IS NULL",
+        id,
+        until
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Notes results of a batch as recorded and gives back the `custom_id`s that weren't before,
+/// the only ones to record now; none once the batch is settled.
+pub async fn note_recorded(
+    db: impl PgExecutor<'_>,
+    batch_id: Uuid,
+    custom_ids: &[String],
+) -> Result<Vec<String>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "INSERT INTO batch_results_recorded (batch_id, custom_id) \
+         SELECT $1, id FROM unnest($2::text[]) AS id \
+         WHERE EXISTS (SELECT 1 FROM batches WHERE id = $1 AND accounted_at IS NULL) \
+         ON CONFLICT DO NOTHING RETURNING custom_id",
+        batch_id,
+        custom_ids
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// Forgets which results of settled batches were recorded: no more are noted for them.
+pub async fn prune_recorded(db: impl PgExecutor<'_>) -> Result<u64, StoreError> {
+    Ok(sqlx::query!(
+        "DELETE FROM batch_results_recorded r USING batches b \
+         WHERE r.batch_id = b.id AND b.accounted_at IS NOT NULL"
+    )
+    .execute(db)
+    .await?
+    .rows_affected())
 }
