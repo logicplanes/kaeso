@@ -429,6 +429,19 @@ fn attribute(
     }
 }
 
+/// Whether a SAML save keeps the stored metadata: it sends neither an address nor a document.
+fn keeps_metadata(req: &SsoRequest) -> bool {
+    req.saml.as_ref().is_some_and(|saml| {
+        saml.metadata_url
+            .as_deref()
+            .is_none_or(|u| u.trim().is_empty())
+            && saml
+                .metadata_xml
+                .as_deref()
+                .is_none_or(|x| x.trim().is_empty())
+    })
+}
+
 async fn saml_target(
     state: &AppState,
     org: OrgId,
@@ -665,7 +678,7 @@ pub async fn put_sso(
     let require_email_verified = req
         .require_email_verified
         .unwrap_or_else(|| existing.as_ref().is_none_or(|c| c.require_email_verified));
-    let (issuer, client_id, sealed, saml) = if protocol == oidc::SAML {
+    let (issuer, client_id, sealed, mut saml) = if protocol == oidc::SAML {
         let stored = match existing.as_ref().filter(|c| c.protocol == oidc::SAML) {
             Some(connection) => saml_store::get(&state.pg, scope.org.id)
                 .await?
@@ -692,8 +705,9 @@ pub async fn put_sso(
     };
     let mut tx = state.pg.begin().await?;
     let mut row = lock_changeable(&mut tx, &ctx).await?;
-    let repointed = oidc::get(&mut *tx, scope.org.id)
-        .await?
+    let before = oidc::get(&mut *tx, scope.org.id).await?;
+    let repointed = before
+        .as_ref()
         .is_some_and(|c| c.protocol != protocol || c.issuer != issuer || c.client_id != client_id);
     let stored = oidc::upsert(
         &mut tx,
@@ -724,7 +738,23 @@ pub async fn put_sso(
             kaeso_core::email::display_domain(&domain)
         )));
     }
-    if let Some(settings) = &saml {
+    if let Some(settings) = &mut saml {
+        // Kept metadata is read again here, under the locks the metadata refresh takes and in its
+        // order (the connection row, then these settings), so a refresh that committed after the
+        // read above isn't undone by the copy taken then.
+        let same_provider = before
+            .as_ref()
+            .is_some_and(|c| c.protocol == oidc::SAML && c.issuer == issuer);
+        if keeps_metadata(&req)
+            && same_provider
+            && let Some(locked) = saml_store::lock(&mut *tx, scope.org.id).await?
+        {
+            settings.sso_url = locked.sso_url;
+            settings.certificates = locked.certificates;
+            settings.metadata_url = locked.metadata_url;
+            settings.metadata_read_at = locked.metadata_read_at;
+            settings.metadata_checked_at = locked.metadata_checked_at;
+        }
         saml_store::upsert(&mut *tx, settings).await?;
     }
     row.sso_default_preset = default_role.as_ref().map(|g| g.preset.clone());

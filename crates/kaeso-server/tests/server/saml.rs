@@ -7,6 +7,7 @@ use axum::http::{Method, Request, StatusCode, header};
 use common::{App, ORIGIN, Owner};
 use kaeso_core::clock::Clock;
 use kaeso_store::pg::oidc;
+use kaeso_store::pg::saml as saml_settings;
 use kaeso_testkit::saml::{MockSamlIdp, Posted, Signed, Tamper};
 use kaeso_testkit::services::TestServices;
 use serde_json::{Value, json};
@@ -109,7 +110,7 @@ fn finish_of(r: &common::Resp) -> Option<String> {
         .get(header::LOCATION)
         .and_then(|l| l.to_str().ok())
         .and_then(|l| l.strip_prefix(ORIGIN))
-        .filter(|l| l.contains("/finish?answer="))
+        .filter(|l| l.ends_with("/finish"))
         .map(str::to_owned)
 }
 
@@ -1163,6 +1164,10 @@ async fn an_answer_posted_from_another_site_never_replaces_another_accounts_sess
         "the cross-site POST sets no session"
     );
     let finish = finish_of(&handed).expect("a hand-over to the same-site finish");
+    assert!(
+        !location(&handed).contains('?'),
+        "the one-time token stays out of the address"
+    );
     let binding = handed.set_cookie(COOKIE).unwrap();
 
     let elsewhere = follow(&t.app, &finish, None, None).await;
@@ -1221,6 +1226,80 @@ async fn a_certificate_removed_while_an_answer_is_in_flight_signs_nobody_in() {
     );
     let r = follow(&t.app, &finish, Some(&binding), None).await;
     assert_refused(&r, "expired", "the certificate that verified it is gone");
+    t.s.cleanup().await;
+}
+
+/// Waits until a request blocks on a row lock `held` has, then commits `held` and lets it go on.
+async fn once_it_waits(
+    app: &App,
+    held: sqlx::Transaction<'static, sqlx::Postgres>,
+    request: impl std::future::Future<Output = common::Resp>,
+) -> common::Resp {
+    tokio::pin!(request);
+    let waiting = async {
+        loop {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )
+            .fetch_one(&app.state.pg)
+            .await
+            .unwrap();
+            if waiting > 0 {
+                return;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::select! {
+        r = &mut request => panic!("the save did not wait for the refresh: {:?}", r.body),
+        () = waiting => {}
+    }
+    held.commit().await.unwrap();
+    request.await
+}
+
+// The metadata refresh can commit between a save's first read and its write. A save that keeps
+// the stored metadata must keep the refreshed sign-in address and certificates, not its copy.
+#[tokio::test]
+async fn a_save_that_keeps_the_metadata_keeps_a_refresh_committed_meanwhile() {
+    let t = setup().await;
+    let org = common::uuid(&t.owner.org_id);
+    let moved = format!("{}/moved", t.idp.sso_url());
+    // A refresh in flight: it holds the connection row, as the job does, and has written.
+    let mut refresh = t.app.state.pg.begin().await.unwrap();
+    oidc::lock_pointer(&mut *refresh, org)
+        .await
+        .unwrap()
+        .unwrap();
+    let locked = saml_settings::lock(&mut *refresh, org)
+        .await
+        .unwrap()
+        .unwrap();
+    saml_settings::record_read(
+        &mut *refresh,
+        org,
+        &moved,
+        &locked.certificates,
+        t.app.clock.now(),
+    )
+    .await
+    .unwrap();
+
+    let saving = save(
+        &t.app,
+        &t.owner,
+        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "name_attribute": "cn" } }),
+    );
+    let r = once_it_waits(&t.app, refresh, saving).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["sso"]["saml"]["sso_url"], moved.as_str());
+    assert_eq!(r.body["sso"]["saml"]["name_attribute"], "cn");
+    let stored = saml_settings::get(&t.app.state.pg, org)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.sso_url, moved, "the refresh isn't undone");
+    assert_eq!(stored.name_attribute.as_deref(), Some("cn"));
     t.s.cleanup().await;
 }
 

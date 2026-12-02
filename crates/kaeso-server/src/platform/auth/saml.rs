@@ -16,7 +16,7 @@ use super::oidc::{
 use crate::auth::saml::{self, Certificate, Expected, NameIdFormat, Request, SamlError};
 use crate::platform::access::Ctx;
 use crate::platform::error::{ApiError, ApiResult};
-use crate::platform::params::{Path, Query};
+use crate::platform::params::Path;
 use crate::services::saml_metadata::{self, Refreshed};
 use crate::state::AppState;
 
@@ -298,7 +298,6 @@ async fn complete(
         link_user: flow.link_user.map(|u| u.to_string()),
         confirm_user: flow.confirm.map(|(u, _)| u.to_string()),
         confirm_session: flow.confirm.map(|(_, s)| s.to_string()),
-        binding: String::new(),
     };
     hand_over(state, ctx, org, answered).await
 }
@@ -321,22 +320,20 @@ struct Answered {
     link_user: Option<String>,
     confirm_user: Option<String>,
     confirm_session: Option<String>,
-    binding: String,
 }
 
 // The answer arrives as a cross-site POST, which carries no `SameSite=Lax` session cookie, so
 // signing in there would replace a session the browser already has with someone else's. The
 // session is set on a same-site GET instead, where `finish` sees the browser's session, and only
-// in the browser that posted the answer: the hand-over is bound to a cookie set here.
+// in the browser that posted the answer: the one-time token is the cookie set here, so it stays
+// out of addresses, logs and `Referer` headers.
 async fn hand_over(
     state: &AppState,
     ctx: &Ctx,
     org: OrgId,
-    mut answered: Answered,
+    answered: Answered,
 ) -> ApiResult<Response> {
     let token = random_token();
-    let binding = random_token();
-    answered.binding = crate::cache::hex(&secret::hash(&binding));
     tokens::insert(
         &state.pg,
         NewToken {
@@ -350,25 +347,18 @@ async fn hand_over(
     )
     .await?;
     let mut response = redirect(&format!(
-        "{}platform/v1/auth/saml/{org}/finish?answer={token}",
+        "{}platform/v1/auth/saml/{org}/finish",
         state.config.public_url
     ));
     let cookie = binding_cookie(
         state,
         TokenKind::SamlRequest,
-        &binding,
+        &token,
         ANSWER_LIFETIME.whole_seconds(),
     )
     .map_err(ApiError::internal)?;
     response.headers_mut().append(header::SET_COOKIE, cookie);
     Ok(response)
-}
-
-#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
-pub struct Finish {
-    #[doc = "The one-time answer from `auth/saml/{org}/acs`."]
-    pub answer: Option<String>,
 }
 
 #[utoipa::path(
@@ -377,10 +367,11 @@ pub struct Finish {
     summary = "Signs the browser in with a SAML answer `auth/saml/{org}/acs` verified. On\n\
     success the session cookie is set and the browser goes to the console; on failure to the\n\
     sign-in page with an error code in `#sso_error=`.",
-    description = "The answer works once, within a minute, and only in the browser that posted \
-    it to `auth/saml/{org}/acs`. The codes are those of `auth/oidc/callback`.",
+    description = "The answer travels in the cookie `auth/saml/{org}/acs` set, so it works once, \
+    within a minute, and only in the browser that posted it. The codes are those of \
+    `auth/oidc/callback`.",
     tag = "auth",
-    params(("org" = OrgId, Path), Finish),
+    params(("org" = OrgId, Path)),
     responses((status = 303, description = "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."))
 )]
 pub async fn finish_answer(
@@ -388,10 +379,8 @@ pub async fn finish_answer(
     ctx: Ctx,
     Path(org): Path<String>,
     headers: HeaderMap,
-    query: Result<Query<Finish>, ApiError>,
 ) -> Response {
-    let answer = query.ok().and_then(|Query(q)| q.answer);
-    let (back, outcome) = finished(&state, &ctx, &org, &headers, answer.as_deref()).await;
+    let (back, outcome) = finished(&state, &ctx, &org, &headers).await;
     outcome.unwrap_or_else(|e| refused(&state, TokenKind::SamlRequest, &e, &back))
 }
 
@@ -400,42 +389,30 @@ async fn finished(
     ctx: &Ctx,
     org: &str,
     headers: &HeaderMap,
-    answer: Option<&str>,
 ) -> (Back, ApiResult<Response>) {
+    let answer = binding_from(state, TokenKind::SamlRequest, headers);
     let (Ok(org), Some(answer)) = (org.parse::<OrgId>(), answer) else {
         return (Back::default(), Err(expired()));
     };
-    let hash = secret::hash(answer);
-    let read = |token: Option<tokens::Token>| {
-        token
+    let answered = match tokens::consume(
+        &state.pg,
+        TokenKind::SamlAnswer,
+        &secret::hash(&answer),
+        ctx.now,
+    )
+    .await
+    {
+        Ok(token) => token
             .and_then(|t| serde_json::from_value::<Answered>(t.data).ok())
-            .filter(|a| a.org_id == org.to_string())
-    };
-    let pending = match tokens::peek(&state.pg, TokenKind::SamlAnswer, &hash, ctx.now).await {
-        Ok(token) => read(token),
+            .filter(|a| a.org_id == org.to_string()),
         Err(e) => return (Back::default(), Err(e.into())),
     };
-    let Some(pending) = pending else {
+    let Some(answered) = answered else {
         return (Back::default(), Err(expired()));
     };
     let back = Back {
-        next: pending.next.clone(),
-        to_page: pending.to_page,
-    };
-    // Checked before the token is used up, so a request from another browser can't spend it.
-    let bound = |a: &Answered| {
-        binding_from(state, TokenKind::SamlRequest, headers)
-            .is_some_and(|b| crate::cache::hex(&secret::hash(&b)) == a.binding)
-    };
-    if !bound(&pending) {
-        return (back, Err(expired()));
-    }
-    let answered = match tokens::consume(&state.pg, TokenKind::SamlAnswer, &hash, ctx.now).await {
-        Ok(token) => read(token).filter(|a| bound(a)),
-        Err(e) => return (back, Err(e.into())),
-    };
-    let Some(answered) = answered else {
-        return (back, Err(expired()));
+        next: answered.next.clone(),
+        to_page: answered.to_page,
     };
     let outcome = sign_in(state, ctx, org, answered).await;
     (back, outcome)

@@ -254,7 +254,7 @@ function samlPost(asked, form) {
     `<saml:Issuer>${text(SAML.entityId)}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>${assertion}</samlp:Response>`;
   const relay = form.get("RelayState");
   const hidden = relay ? `<input type="hidden" name="RelayState" value="${escape(relay)}">` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Signing in</title></head><body onload="document.forms[0].submit()"><form method="post" action="${escape(asked.acs)}"><input type="hidden" name="SAMLResponse" value="${Buffer.from(response).toString("base64")}">${hidden}<noscript><button type="submit">Continue</button></noscript></form></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Signing in</title></head><body onload="document.forms[0].submit()"><form method="post" action="${escape(asked.acs)}"><input type="hidden" name="SAMLResponse" value="${escape(Buffer.from(response).toString("base64"))}">${hidden}<noscript><button type="submit">Continue</button></noscript></form></body></html>`;
 }
 
 function samlSignInPage(params) {
