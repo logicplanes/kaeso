@@ -584,6 +584,7 @@ pub const ENDPOINTS: &[&str] = &[
     "models:generateContent",
     "models:streamGenerateContent",
     "music",
+    "realtime",
     "rerank",
     "responses",
     "responses/input_tokens",
@@ -619,14 +620,18 @@ pub fn endpoint(o: &Outcome) -> &'static str {
             crate::model_api::hooks::VideoCall::Completed => "videos/completed",
         };
     }
-    if let Some(api) = o.realtime {
+    if let Some(socket) = o.realtime {
+        use crate::model_api::hooks::Realtime;
         use kaeso_codecs::elevenlabs::realtime::RealtimeApi as Api;
-        return match api {
-            Api::TextToSpeechContexts => "text-to-speech/multi-stream-input",
-            Api::TextToDialogue => "text-to-dialogue/stream-input",
-            Api::TextToDialogueContexts => "text-to-dialogue/multi-stream-input",
-            Api::SpeechToText => "speech-to-text/realtime",
-            _ => "text-to-speech/stream-input",
+        return match socket {
+            Realtime::OpenAi => "realtime",
+            Realtime::ElevenLabs(Api::TextToSpeechContexts) => "text-to-speech/multi-stream-input",
+            Realtime::ElevenLabs(Api::TextToDialogue) => "text-to-dialogue/stream-input",
+            Realtime::ElevenLabs(Api::TextToDialogueContexts) => {
+                "text-to-dialogue/multi-stream-input"
+            }
+            Realtime::ElevenLabs(Api::SpeechToText) => "speech-to-text/realtime",
+            Realtime::ElevenLabs(_) => "text-to-speech/stream-input",
         };
     }
     if let Some(operation) = o.elevenlabs {
