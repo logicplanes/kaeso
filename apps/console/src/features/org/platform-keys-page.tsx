@@ -31,7 +31,7 @@ import { expiryDetail } from "~/features/project/keys/expiry";
 import { useOrgPartyName } from "./party";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
-import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
+import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { asKeyState } from "~/features/project/keys/party";
@@ -44,6 +44,11 @@ import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useNeedsRight } from "~/auth/needs-right";
 import { LastUsed } from "~/kaeso/last-used";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: string | undefined; onOpen: (key: string | undefined) => void }) {
   const needs = useNeedsRight(org);

@@ -37,7 +37,7 @@ import { OrgAgents } from "./agents-section";
 import { Provisioning } from "./provisioning-section";
 import { SsoGroups } from "./sso-groups-section";
 import { SharedLinksPolicy } from "./shared-links-policy";
-import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
+import { lazyReady } from "~/shell/lazy-ready";
 import { useOrgGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import {
@@ -56,6 +56,11 @@ import {
   samlDraft,
   type Protocol,
 } from "./sso-saml";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 const INVITE_ONLY = "invite-only";
 const looksLikeDomain = (s: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
