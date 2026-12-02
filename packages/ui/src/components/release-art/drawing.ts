@@ -21,12 +21,12 @@ export interface ArtNode {
   text?: string | undefined;
 }
 
-export const RELEASE_ART_VIEW = { banner: { w: 640, h: 360 }, wide: { w: 840, h: 360 }, strip: { w: 1200, h: 240 } } as const;
+export const RELEASE_ART_VIEW = { banner: { w: 640, h: 360 }, wide: { w: 840, h: 360 } } as const;
 export type ReleaseArtShape = keyof typeof RELEASE_ART_VIEW;
 
 const U = 40;
-// The corner kept clear for words: a title on a cover, and on a strip the whole text of the surface the art lies behind.
-const CLEAR = { banner: { rx: U * 7.5, ry: U * 7.5 }, wide: { rx: U * 7.5, ry: U * 7.5 }, strip: { rx: U * 18, ry: U * 18 } } as const;
+// The corner kept clear for a cover's title.
+const CLEAR = { banner: { rx: U * 7.5, ry: U * 7.5 }, wide: { rx: U * 7.5, ry: U * 7.5 } } as const;
 
 function hash(text: string): number {
   let h = 2166136261;
@@ -396,12 +396,6 @@ export interface DrawOptions {
 
 const paletteOf = (spec: ReleaseArtSpec) => art.palettes[spec.palette % art.palettes.length] ?? art.palettes[0];
 
-// Which of the interface's two modes reads on the artwork's ground: paper takes dark text, ink and a glow light text.
-export function releaseArtScheme(spec: ReleaseArtSpec): "light" | "dark" {
-  if (spec.style === "glow" || !Object.hasOwn(STYLE, spec.style)) return "dark";
-  return paletteOf(spec).ground === "paper" ? "light" : "dark";
-}
-
 export function releaseArtText(spec: ReleaseArtSpec) {
   if (spec.style === "glow" || !Object.hasOwn(STYLE, spec.style)) return { color: "#ffffff", eyebrow: { x: U, bottom: 96 }, title: { x: U - 2, bottom: U } };
   return { color: art.grounds[paletteOf(spec).ground].text, eyebrow: { x: U, bottom: 96 }, title: { x: U - 2, bottom: U } };
@@ -493,25 +487,21 @@ export function releaseArtGlowLight(spec: ReleaseArtSpec, shape: ReleaseArtShape
   // The blooms are drawn again until white stands out at 7:1 or more where the name sits, and the light is bright
   // enough somewhere to read as light, not as a stain.
   for (let attempt = 0; ; attempt++) {
-    const coin = next() < 0.5;
-    // A strip's light rises from its lower right, large enough to fill its low height and clear of a close button in
-    // the top right corner, and its fainter one on its left.
-    const strip = shape === "strip";
-    const top = coin && !strip;
+    const top = next() < 0.5;
     const main: Bloom = {
-      x: w * (strip ? 0.68 + next() * 0.22 : 0.15 + next() * 0.7),
+      x: w * (0.15 + next() * 0.7),
       y: h * (top ? -0.18 - next() * 0.15 : 1.18 + next() * 0.15),
-      r: h * (strip ? 0.7 + next() * 0.25 : 0.42 + next() * 0.2),
+      r: h * (0.42 + next() * 0.2),
       strength: 1,
     };
-    const second: Bloom = { x: w * next() * (strip ? 0.3 : 1), y: h * (next() < 0.5 ? -0.3 : 1.3), r: h * (0.3 + next() * 0.2), strength: 0.3 };
+    const second: Bloom = { x: w * next(), y: h * (next() < 0.5 ? -0.3 : 1.3), r: h * (0.3 + next() * 0.2), strength: 0.3 };
     const at = (x: number, y: number) => {
       const a = bloomLight(ramp, main, Math.hypot(x - main.x, y - main.y));
       const b = bloomLight(ramp, second, Math.hypot(x - second.x, y - second.y));
       return luminance([NIGHT[0] + a[0] + b[0], NIGHT[1] + a[1] + b[1], NIGHT[2] + a[2] + b[2]]);
     };
-    // A strip lies behind a surface's words, which fill its left; a cover carries its name in its middle.
-    const [x0, x1, y0, y1] = strip ? [0, 0.5, 0, 1] : [0.25, 0.75, 0.38, 0.62];
+    // A cover carries its name in its middle.
+    const [x0, x1, y0, y1] = [0.25, 0.75, 0.38, 0.62];
     let behindName = 0;
     for (let x = w * x0; x <= w * x1; x += w / 40) for (let y = h * y0; y <= h * y1; y += h / 40) behindName = Math.max(behindName, at(x, y));
     let brightest = 0;
@@ -541,6 +531,13 @@ function glowGradient(id: string, ramp: (t: number) => Linear, bloom: Bloom, gro
   return node("radialGradient", { id, gradientUnits: "userSpaceOnUse", cx: round(bloom.x), cy: round(bloom.y), r: round(reach) }, stops);
 }
 
+// The hue a release's accent takes wherever its artwork can't be drawn whole, such as an announcement's motif: the
+// hue its glow is lit with near its rim, the deepest light that still reads as colour.
+export function releaseArtHue(spec: ReleaseArtSpec): number {
+  const ramp = art.glows[spec.palette % art.glows.length] ?? art.glows[0];
+  return ramp.stops[1]![2];
+}
+
 export function releaseArtGlowName(eyebrow: string | undefined, title: string | undefined): string {
   return [eyebrow, title].filter((part) => part && part.trim()).join(" ");
 }
@@ -552,38 +549,6 @@ export function releaseArtGlowText(name: string, w: number, h: number) {
   return { x: w / 2, y: h / 2 + size * 0.364, size: round(size), spacing: round((GLOW_NAME.spacing / GLOW_NAME.size) * size), weight: GLOW_NAME.weight };
 }
 
-// Kaeso's own motif on a strip: squares nested toward the light, each a step brighter, in the strip's right half so
-// the words on its left keep their contrast.
-const GLOW_SQUARES = 5;
-function glowSquares(spec: ReleaseArtSpec, main: Bloom, w: number, h: number): ArtNode[] {
-  const next = random(spec.seed ^ 0x5bd1e995);
-  const outer = h * 1.3;
-  const cx = Math.min(w - outer * 0.42, Math.max(w / 2 + outer / 2, main.x));
-  const cy = h * (0.5 + next() * 0.12);
-  const step = outer / (GLOW_SQUARES * 2 + 1);
-  // Each square sits lower in the one around it, as if seen from above the light.
-  const drift = step * (0.25 + next() * 0.3);
-  const lean = (next() - 0.5) * step * 0.6;
-  const out: ArtNode[] = [];
-  for (let i = 0; i < GLOW_SQUARES; i++) {
-    const s = outer - i * 2 * step;
-    out.push(
-      node("rect", {
-        x: round(cx - s / 2 + i * lean),
-        y: round(cy - s / 2 + i * drift),
-        width: round(s),
-        height: round(s),
-        fill: "#ffffff",
-        fillOpacity: 0.045,
-        stroke: "#ffffff",
-        strokeOpacity: 0.1,
-        strokeWidth: 1,
-      }),
-    );
-  }
-  return out;
-}
-
 function drawGlow(spec: ReleaseArtSpec, shape: ReleaseArtShape, prefix: string, name: string): ArtNode {
   const { w, h } = RELEASE_ART_VIEW[shape];
   const ramp = glowRamp(spec.palette);
@@ -593,7 +558,6 @@ function drawGlow(spec: ReleaseArtSpec, shape: ReleaseArtShape, prefix: string, 
     node("rect", { width: w, height: h, fill: `url(#${id("bloom")})` }),
     node("rect", { width: w, height: h, fill: `url(#${id("second")})` }),
   ];
-  if (shape === "strip") children.push(...glowSquares(spec, main, w, h));
   const text = name ? releaseArtGlowText(name, w, h) : null;
   return node("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${w} ${h}` }, [
     node("defs", {}, [

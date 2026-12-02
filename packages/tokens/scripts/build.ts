@@ -35,6 +35,14 @@ t.viz.forEach((v, i) => {
   both(`viz-${i + 1}`, { light: v.light, dark: v.dark });
   both(`viz-thin-${i + 1}`, { light: v.thin, dark: v.dark });
 });
+t.swatches.forEach((v, i) => both(`swatch-${i + 1}`, { light: v.light, dark: v.dark }));
+for (const [role, m] of Object.entries(t.releaseAccent)) {
+  const [ll, lc, la] = m.light;
+  const [dl, dc, da] = m.dark;
+  both(`accent-${role}-l`, { light: String(ll), dark: String(dl) });
+  both(`accent-${role}-c`, { light: String(lc), dark: String(dc) });
+  both(`accent-${role}-a`, { light: String(la), dark: String(da) });
+}
 for (const [name, m] of Object.entries(t.weight)) both(`weight-${name}`, m);
 for (const [name, m] of Object.entries(t.shadow)) both(`shadow-${name}`, m);
 for (const [name, m] of Object.entries(t.material)) both(name, m);
@@ -42,6 +50,7 @@ for (const [name, m] of Object.entries(t.themeDisplay)) both(name, m);
 light.push("  color-scheme: light;");
 dark.push("  color-scheme: dark;");
 
+fixed.push("  --k-accent-hue: 250;");
 fixed.push(`  --k-font-sans: ${t.font.sans};`, `  --k-font-mono: ${t.font.mono};`, `  --k-font-features: ${t.font.features};`);
 for (const [name, s] of Object.entries(t.type)) {
   fixed.push(`  --k-text-${name}: ${s.size}px;`, `  --k-leading-${name}: ${s.lineHeight}px;`, `  --k-tracking-${name}: ${s.tracking}em;`);
@@ -214,6 +223,8 @@ writeFileSync(
       code: resolve(t.code),
       dangerFill: t.dangerFill,
       viz: t.viz,
+      swatches: t.swatches,
+      releaseAccent: t.releaseAccent,
       providerMark: resolve(t.providerMark),
       tokenKindSeries: t.tokenKindSeries,
       tokenKindTint: t.tokenKindTint,

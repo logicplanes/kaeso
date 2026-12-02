@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { Icon } from "../icon/icon.js";
@@ -42,6 +42,28 @@ export const ModelCard = forwardRef<HTMLElement, ModelCardProps>(function ModelC
 });
 ModelCard.displayName = "ModelCard";
 
+// Kaeso's squares, nested toward the light in the lower right, in a release's hue: tinted fills on a light card, faint
+// light on a dark one. The words never lie on them: they keep their own flat surface to the left.
+const SQUARES = [
+  { x: 24, y: 20, s: 168 },
+  { x: 58, y: 54, s: 130 },
+  { x: 88, y: 84, s: 96 },
+  { x: 114, y: 110, s: 66 },
+  { x: 136, y: 132, s: 40 },
+] as const;
+
+function AccentArt() {
+  return (
+    <div aria-hidden className="release-accent pointer-events-none relative hidden w-2/5 shrink-0 @cell-lg:block">
+      <svg viewBox="0 0 208 208" preserveAspectRatio="xMaxYMid meet" className="absolute inset-0 size-full">
+        {SQUARES.map((q) => (
+          <rect key={q.s} x={q.x} y={q.y} width={q.s} height={q.s} />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 export const Announcement = forwardRef<
   HTMLElement,
   {
@@ -49,13 +71,12 @@ export const Announcement = forwardRef<
     title: ReactNode;
     description?: ReactNode | undefined;
     actions?: ReactNode | undefined;
-    art?: ReactNode | undefined;
-    scheme?: "light" | "dark" | undefined;
+    accent?: number | undefined;
     quiet?: boolean | undefined;
     onDismiss?: (() => void) | undefined;
     className?: string | undefined;
   }
->(function Announcement({ eyebrow, title, description, actions, art, scheme, quiet, onDismiss, className }, ref) {
+>(function Announcement({ eyebrow, title, description, actions, accent, quiet, onDismiss, className }, ref) {
   const t = useUiText();
   const dismiss = onDismiss && (
     <button
@@ -63,9 +84,8 @@ export const Announcement = forwardRef<
       aria-label={t("banner.dismiss", "Dismiss")}
       onClick={onDismiss}
       className={cn(
-        "inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-control tap-target focus-ring",
-        quiet ? "relative -mr-6" : "absolute top-12 right-12",
-        art && !quiet ? "material-secondary" : "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
+        "inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-secondary transition-control tap-target focus-ring hover:bg-fill-2 hover:text-fg active:bg-fill-3",
+        quiet ? "relative" : "absolute top-12 right-12",
       )}
     >
       <Icon icon={icons.close} size="sm" />
@@ -73,12 +93,12 @@ export const Announcement = forwardRef<
   );
   if (quiet) {
     return (
-      <section ref={ref} className={cn("flex min-h-52 min-w-0 flex-wrap items-center gap-x-12 gap-y-4 bg-raised px-20 py-8", className)}>
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-8">
-          <h2 className="text-body font-semibold text-fg">{title}</h2>
-          {eyebrow && <p className="text-small text-fg-secondary">{eyebrow}</p>}
-        </div>
-        <div className="flex shrink-0 items-center gap-8">
+      <section ref={ref} className={cn("flex min-h-52 min-w-0 items-center gap-12 bg-raised py-8 pr-10 pl-20", className)}>
+        <p className="flex min-w-0 flex-1 items-baseline gap-8">
+          <span className="min-w-0 truncate text-body font-semibold text-fg">{title}</span>
+          {eyebrow && <span className="hidden min-w-0 truncate text-small text-fg-secondary sm:block">{eyebrow}</span>}
+        </p>
+        <div className="flex shrink-0 items-center gap-4">
           {actions}
           {dismiss}
         </div>
@@ -88,14 +108,16 @@ export const Announcement = forwardRef<
   return (
     <section
       ref={ref}
-      {...(art && scheme ? { "data-theme": scheme } : {})}
-      className={cn("relative flex min-w-0 flex-col justify-center overflow-hidden bg-raised px-20 py-24", className)}
+      {...(accent === undefined ? {} : { style: { "--k-accent-hue": accent } as CSSProperties })}
+      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised", className)}
     >
-      {art && <div className="absolute inset-0">{art}</div>}
-      <h2 className={cn("relative text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>
-      {eyebrow && <p className="relative mt-6 text-small font-medium text-fg-secondary">{eyebrow}</p>}
-      {description && <p className="relative mt-12 line-clamp-4 min-h-40 max-w-640 text-body text-pretty text-fg-secondary">{description}</p>}
-      {actions && <div className="relative mt-16 flex flex-wrap items-center gap-8">{actions}</div>}
+      <div className="flex min-w-0 flex-1 flex-col justify-center px-20 py-24">
+        <h2 className={cn("text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>
+        {eyebrow && <p className="mt-6 text-small font-medium text-fg-secondary">{eyebrow}</p>}
+        {description && <p className="mt-12 line-clamp-4 min-h-40 max-w-prose text-body text-pretty text-fg-secondary">{description}</p>}
+        {actions && <div className="mt-16 flex flex-wrap items-center gap-8">{actions}</div>}
+      </div>
+      {accent !== undefined && <AccentArt />}
       {dismiss}
     </section>
   );

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Announcement, Dashboard, ReleaseArt, isReleaseArtSpec, releaseArtFor, releaseArtScheme } from "@logicplanes/kaeso-ui";
+import { Announcement, Dashboard, isReleaseArtSpec, releaseArtFor, releaseArtHue } from "@logicplanes/kaeso-ui";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { t } from "~/i18n";
 import { ReleaseBannerPending, ReadWhatsNew } from "./release-banner-pending";
@@ -53,20 +53,11 @@ export function ReleaseBanner() {
         description={firstSentence(latest.notes) || t("kaeso.home.noSummary", "There's no summary of this release to show here.")}
         actions={<ReadWhatsNew quiet={quiet} />}
         quiet={quiet}
-        scheme={releaseArtScheme(art)}
+        accent={releaseArtHue(art)}
         onDismiss={() => {
           dismissRelease(latest.version);
           setDismissed(latest.version);
         }}
-        art={
-          <ReleaseArt
-            seed={latest.version}
-            art={art}
-            label={t("shell.whatsNew.artLabel", "Kaeso {version}", { version: latest.version })}
-            shape="strip"
-            flush
-          />
-        }
       />
     </Dashboard>
   );

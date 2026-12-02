@@ -10,7 +10,13 @@ export const KAESO_KBD_VARIANTS = {
 } as const;
 export const KAESO_KBD_DEFAULT_VARIANTS = { tone: "default" } as const;
 
-const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+// Client hints name the platform where the browser sends them (Chromium); elsewhere `platform` still does. A server render
+// and a test without either stay on Ctrl, so their output doesn't depend on the machine.
+const isMac = () => {
+  if (typeof navigator === "undefined") return false;
+  const hinted = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform;
+  return /^(?:mac|iphone|ipad|ipod|ios)/i.test(hinted || navigator.platform || "");
+};
 const subscribePlatform = () => () => undefined;
 const useMac = () => useSyncExternalStore(subscribePlatform, isMac, () => false);
 

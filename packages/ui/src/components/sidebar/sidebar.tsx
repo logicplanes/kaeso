@@ -1010,15 +1010,40 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
 });
 Search.displayName = "Sidebar.Search";
 
-const Mark = forwardRef<SVGSVGElement, { label?: string | undefined; className?: string | undefined }>(function SidebarMark(
-  { label = "Kaeso", className },
-  ref,
-) {
+export interface SidebarVersionProps {
+  version: string;
+  label: string;
+  onClick?: (() => void) | undefined;
+  className?: string | undefined;
+}
+
+const Version = forwardRef<HTMLButtonElement, SidebarVersionProps>(function SidebarVersion({ version, label, onClick, className }, ref) {
   const { rail } = useLayout();
+  const sheet = useContext(SidebarSheetContext);
   if (rail) return null;
-  return <NavWordmark ref={ref} title={label} className={cn("mr-8 h-10 w-48 text-fg-tertiary", className)} />;
+  return (
+    <div className="flex shrink-0 px-12 pb-12">
+      <Tooltip content={label}>
+        <button
+          ref={ref}
+          type="button"
+          onClick={() => {
+            onClick?.();
+            if (sheet && !sheet.peek) sheet.close();
+          }}
+          className={cn(
+            "relative flex h-24 min-w-0 cursor-pointer items-center gap-6 rounded-pill px-8 text-caption text-fg-tertiary transition-control tap-target focus-ring hover:text-fg-secondary",
+            className,
+          )}
+        >
+          <NavWordmark title="Kaeso" className="h-8 w-40" />
+          <span className="truncate tabular">{version}</span>
+        </button>
+      </Tooltip>
+    </div>
+  );
 });
-Mark.displayName = "Sidebar.Mark";
+Version.displayName = "Sidebar.Version";
 
 const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarCollapseToggle({ className }, ref) {
   const { collapsed, setCollapsed, shortcut } = useSidebar();
@@ -1094,7 +1119,7 @@ export const Sidebar = Object.assign(Root, {
   BackLink,
   Action,
   Search,
-  Mark,
+  Version,
   Loading,
   RailToggle,
   CollapseToggle,

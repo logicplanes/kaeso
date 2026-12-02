@@ -48,6 +48,14 @@ const md = [
     ["Variable", "Series", "Light", "Dark"],
     t.viz.map((v, i) => [code(`--k-viz-${i + 1}`), v.name, v.light, v.dark]),
   ),
+  "## Swatches",
+  "",
+  "The colour a named thing such as a project keeps everywhere, given out in this order (`swatchColors`).",
+  "",
+  ...table(
+    ["Variable", "Swatch", "Light", "Dark"],
+    t.swatches.map((v, i) => [code(`--k-swatch-${i + 1}`), v.name, v.light, v.dark]),
+  ),
   "## Type",
   "",
   ...table(

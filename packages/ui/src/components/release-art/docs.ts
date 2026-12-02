@@ -13,7 +13,7 @@ export const docs = {
       eyebrow: "Small text above the title, e.g. “Kaeso”; a glow sets it before the title on one line.",
       shape: "The artwork's aspect ratio.",
       flush:
-        "Drops the rounded corners and outline and fills the height it is given, cropping to its shape, for artwork that meets the edges of the surface it sits in, such as an `Announcement`.",
+        "Drops the rounded corners and outline and fills the height it is given, cropping to its shape, for artwork that meets the edges of the surface it sits in, such as the head of a dialog.",
     },
   },
 } satisfies ComponentDocs;

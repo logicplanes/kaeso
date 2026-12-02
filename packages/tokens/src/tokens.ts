@@ -233,6 +233,30 @@ export const art = {
   ],
 } as const;
 
+// The colours of things people name, such as projects: each keeps its swatch in its tile, its legend entry and its bars.
+// Given out in this order, so the first few stand apart for every kind of colour vision: neighbours differ in lightness
+// as well as hue, and every colour keeps 3:1 on the panel and the quiet fill in both modes.
+export const swatches = [
+  { name: "blue", light: "#1d4ed8", dark: "#3b82f6" },
+  { name: "orange", light: "#ea580c", dark: "#fb923c" },
+  { name: "teal", light: "#0d9488", dark: "#5eead4" },
+  { name: "rose", light: "#be123c", dark: "#f43f5e" },
+  { name: "fuchsia", light: "#d946ef", dark: "#f0abfc" },
+  { name: "emerald", light: "#047857", dark: "#10b981" },
+  { name: "violet", light: "#7c3aed", dark: "#a78bfa" },
+  { name: "yellow", light: "#a16207", dark: "#fde047" },
+  { name: "indigo", light: "#4338ca", dark: "#6366f1" },
+  { name: "green", light: "#16a34a", dark: "#86efac" },
+] as const;
+
+// A release's accent: one hue per release (from its artwork's light), drawn at these OKLCH lightness and chroma
+// values, with an alpha where it lies over the surface. Light mode tints a light card; dark mode lights a dark one.
+export const releaseAccent = {
+  glow: { light: [0.9, 0.06, 1], dark: [0.55, 0.16, 0.9] },
+  square: { light: [0.62, 0.14, 0.12], dark: [0.86, 0.06, 0.07] },
+  edge: { light: [0.55, 0.15, 0.32], dark: [0.92, 0.04, 0.2] },
+} as const;
+
 export const tokenKindSeries = { input: 1, output: 3, cacheRead: 1, cacheWrite: 2, reasoning: 5 } as const;
 export const tokenKindTint: Partial<Record<keyof typeof tokenKindSeries, true>> = { cacheRead: true };
 export const vizSoft = mode("#a7c7fb", "#3d72b8");
