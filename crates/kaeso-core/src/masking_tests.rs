@@ -529,3 +529,30 @@ fn whole_and_partial_numbers_go_back_as_the_numbers_they_were() {
         "keys and quotes inside strings stay strings"
     );
 }
+
+#[test]
+fn of_two_scans_with_one_placeholder_the_first_restores() {
+    let price = |n: &str| {
+        let mut r = Rules {
+            custom: vec![CustomRule {
+                name: "price".to_owned(),
+                pattern: format!(r"\b{n}\b"),
+                action: RuleAction::Mask,
+            }],
+            ..Rules::default()
+        };
+        r.restore = true;
+        let scanner = r.compile().unwrap();
+        let mut m = scanner.masker();
+        m.json(&format!(r#"{{"price":{n}}}"#)).unwrap();
+        m.restorer().unwrap()
+    };
+    let mut merged = Restorer::default();
+    merged.extend(&price("99"));
+    merged.extend(&price("42"));
+    assert_eq!(
+        merged.restore_json(r#"{"price":"[PRICE_1]"}"#),
+        r#"{"price":99}"#
+    );
+    assert_eq!(merged.restore("[PRICE_1]"), "99");
+}

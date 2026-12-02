@@ -798,7 +798,8 @@ impl Restorer {
         if spots.is_empty() {
             return self.restore(text);
         }
-        spots.sort_unstable();
+        // Stable, so of two scans' tokens at one place the first one's wins, as in `restore`.
+        spots.sort_by_key(|&(start, _, _)| start);
         let bytes = text.as_bytes();
         let mut quoted = Quoted::new(text);
         let mut out = String::with_capacity(text.len());
