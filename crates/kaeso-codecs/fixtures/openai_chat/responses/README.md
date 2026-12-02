@@ -9,6 +9,7 @@ Non-streaming 200 bodies
 | `functions-tool-choice-auto-doc.json` | `content: null` + one `tool_calls` entry, `finish_reason: tool_calls`; message WITHOUT `refusal`/`annotations` and usage WITHOUT `prompt_tokens_details` (omitted vs null) | doc: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (example "Functions") |
 | `image-url-doc.json` | plain text answer to an image prompt | doc: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (example "Image input") |
 | `json-object.json` | JSON-mode output in `content` | schema: CreateChatCompletionResponse |
+| `usage-cost.json` | `json-object.json` as Kaeso answers it with the request's cost: `cost`, `cost_partial`, `cost_currency` and `cost_in_currency` in `usage` | written for Kaeso: the base fixture with the cost members Kaeso adds; `cost` as in OpenRouter's usage accounting, https://openrouter.ai/docs/cookbook/administration/usage-accounting |
 | `json-schema.json` | JSON-schema output; `reasoning_tokens` > 0 included in `completion_tokens` | schema: CreateChatCompletionResponse, CompletionUsage |
 | `logprobs-top-logprobs-doc.json` | `choices[].logprobs.content` with `top_logprobs`, a `bytes: null` entry, `refusal: null`; message without `refusal`/`annotations` | doc: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create (example "Logprobs") |
 | `max-tokens-length.json` | truncated content, `finish_reason: length` | schema: CreateChatCompletionResponse |

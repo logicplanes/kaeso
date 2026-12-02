@@ -1669,5 +1669,76 @@ expression: outcomes
       "total_tokens": 60
     },
     "user": null
+  },
+  "usage-cost": {
+    "background": false,
+    "completed_at": 1760000000,
+    "created_at": 1760000000,
+    "error": null,
+    "id": "G-Tvaq3CIPjsxN8P5sOSeQ",
+    "incomplete_details": null,
+    "instructions": null,
+    "max_output_tokens": null,
+    "max_tool_calls": null,
+    "metadata": {},
+    "model": "gemini-3.6-flash",
+    "object": "response",
+    "output": [
+      {
+        "encrypted_content": "kpp:reasoning:v1:eyJvcmlnaW4iOnsiZGlhbGVjdCI6ImdlbWluaSJ9LCJvcGFxdWUiOlt7Im9yaWdpbiI6eyJkaWFsZWN0IjoiZ2VtaW5pIn0sImtpbmQiOiJnZW1pbmlfdGhvdWdodF9zaWduYXR1cmUiLCJkYXRhIjoiRXNNTENzQUxBV2tVZlJOVWg5TVYzRWtycCtrc1ZvTUpYeHNwcVBmUjQrdzZYelhHU1BFZTZHOXhWd2VTMmRvenEyRFNzdU9KOEdrZ3J1VE1ISDh3QytEZWE0VzlFVWNHdWg2ZHp2K24xQVNZcktIaFhsdUpQRzU0VkJMYWtVWVNrV3JsaW9nZEZmMnUzTkRjMzJKTmlSR25QYjVReTBBem14U3BUUVg2bW10M1l0QktaU2dQaEozOUU2SmUzSU13cE0rM2E4Nk4vR2lXU0VaVGhmUnN4UTA2NW1Hd3VoSEZOanFvRUZ1ZE1mT1VVY2NXNVY3NHpvVlA1cm9Zek9jZUxMbXZKcnFnd0Jhc0RqT2ZPbWVJaVhrWWpFMkJYQWp0cTVPTnN5S0hUQWpiRThwRDBWU3ZvS3VkSUR3WU1lYXlpSXdCSi9MaVlrbHJZdXEzOG1ZcWpFcU5HQWFGWkFuOGxnWDdRU0dSMFRWWXJzU29LZncwZ0p3Q2h6VWdOUkVFTEhWSXRlSkgwZU0yWFhOMnIxQm8wdFlUeGxBS3hnWTRmZXUwNTF5NDhhd21vaC9ieUVZN2k0ZWdKZlV2SzYwTWtHMmV1TEttUjJ3VU1YU0ZnMlBTYXUwdEUrRFlMK3pKSjhsZHNRZzQ0cnNSbkZqYjRVOVhmdCtINXp5eXZhRUczLzZybk91NTBKc0Y3WmROSWJvWDRNQ3FIZjhUVEZKM3BrZk92VUNLazNna0R4Q2lkb2g2d1g3UzZZZktGbXBCRHBNaVBCU0UyY2ZBRlRNKzZES0tySytzeUFXWW82NWd0blA4b1hlWGwxYVJLZ0w4ak8yZE5GVG82dHJObEZrQjQ4YStZbUhUYmJaYjdycHdrR1EyOGNjbFJpVkVPZ2pXVWZKaW5QRmQ0bUFXK3R6Zk1xMUFudStXUGlXektzaXJoamNKTVBKOFYvN0lYQnVzZ3BsODJRMnNMMEF5bmMyeTM5SlFXNG1tSGtad3BibDArUTg1dFZWejhVTEJqZkdiUmxFQVB4Y0pJbFQvb3JCQm10WVNkOUxKNWVzbWM3Zkw4LzRtUUZwWGEwdjYvUGhOSFhmZEMyb1ZQdzQxMElNV2ZDbHl6NDNxZmtBTXZ5aHlYenJubk9JQVlEUTV2aGpVQjZUbTRxUjU5U0E0QmNIU0J0T2xuUys5SmpEYUtMb3gwN2ZVelZWQVI3a1l6eEE1bEx3Z2RUNkNnQ1JqdkZLWXdNUy9oTU5wY20rR2ZVMlFPU0JlcjhhSzE3dFRtWWt4VEFhZm1QSUtjMHI3aW9vek5GdXVkS1Zvcis4clBZU0NHbWVRMVI2eUM4K0NPTS83VHFQb1ZnMDl0cjFSZFJaVXF5ZmdHV3g5bHNSRWxCcitqTGU2N2NiaUI5U1JxbmZNSUpwZndkblFiS2tVUmpqZUEzMGpyQ1U2MGNWWEU3STJ2RFROV2FqUUwyVjgrcDIvdmN3VjRsZ3Q2eWFVTytXUWtIbkhlM3pWQUJ0c2dMdm9OYjdEMDZhS0gzTW5Rc09uZGJ0bmRPZHlTVVBYOGFySnJMVkMyNjZ3MHNvRk1kVWJuVE1hTHl1Y0ZHZC9XTzBReUE0ak03aGtDN09zSHFmUUk0WmVoZFdYQ3RGeE5qZlBLY1d3UDdnb0NwVmE4cGRrdFlpY2hhcE1NMEs2SElYck8rSUQ1QkhPMzJsaGVQWG9VWUliZTc2YlpTOElQd3NWeHlUOVE5Q01JKzNNQ056bzFqdDhGa3A1cE1WZ0FnMk4zck14eVBkK2RzZXlHMG5xTmV2VkVpdGgvNTczckZqRWQvbERObWo0RjFYd3owZkk1WWQxcmxQVmlLUG5kS3pjK2ErcHQwK2JCRmNVRXhrWld1RGhXR0grbkluREJxR1FGRlh0OHRNdlE2eURoOWxQdkhCeFRLN0MvQzgvR3B6djFFVjg4WllqalZJL1FMbDlrekNXRWxJRk9QUGFVYkhqOW9uajcxb0NhQWVQaW1BbFVDT2VMa1RtbE5QMXE3T3c3QWtia3o4RVhsU3pBQTNXeVJYZkNhdEg0YUxmSTJ5SXBRUFV0dDJDZFkraUFkcFBaeXZZd21VNkU3V1Q2SWc2ZEhldEZhd3lYRUNiS09iMGJiZG1rWU1KdG5KT1VvSlRLUzNIeTZQWlNtNEVkRlZvNDR2VWNuSjI3UlNRNlZXRk5hMEloRmhRV3hTWUJYenJSYXJWVk9BWHV6czlNQnhWOXBpZXMreWtJN1NNcXQrM0pTMld6SVdYK0prZzAzaW9VR3VGdmV5cmlIT0V3aFBPVGgrMEJIa3FxeUVEWWxKK1RPblQvV2RHaHhYaGJ0a0tCS3FKN1p2cnUxekVsbUlWZVlKQTRuMzhYRmQ5ZTlsRVN6VEZxRVBHbVlEamxHa2FPOC9DYWgzWlo1RUJlSktCYnU4NmRDbnl5K09QY1lCYStoZ3F4V080YnQrWWdxVG9KSWExN21ZbEJGUUtDWnpqeHdMdFJTcnZSQ1oza25ycXNzR3ZObng3SWUzTzIxQWIxcjV2czkrTVVpYzVPOTh1eWVobmlJcDJTbUk1SWxoUTVXNnJXSTRMeDRJckxtWVkxRDYzaVZyV2VXaEY0VjQzcW9FPSJ9XX0",
+        "id": "rs_kaeso_GTvaq3CIPjsxN8P5sOSeQ_0",
+        "summary": [],
+        "type": "reasoning"
+      },
+      {
+        "content": [
+          {
+            "annotations": [],
+            "logprobs": [],
+            "text": "Hello, how are you today?",
+            "type": "output_text"
+          }
+        ],
+        "id": "msg_kaeso_GTvaq3CIPjsxN8P5sOSeQ_1",
+        "role": "assistant",
+        "status": "completed",
+        "type": "message"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "reasoning": {
+      "effort": null,
+      "summary": null
+    },
+    "safety_identifier": null,
+    "service_tier": "default",
+    "status": "completed",
+    "store": false,
+    "temperature": 1.0,
+    "text": {
+      "format": {
+        "type": "text"
+      }
+    },
+    "tool_choice": "auto",
+    "tools": [],
+    "top_logprobs": 0,
+    "top_p": 1.0,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 7,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "output_tokens": 482,
+      "output_tokens_details": {
+        "reasoning_tokens": 475
+      },
+      "total_tokens": 489
+    },
+    "user": null
   }
 }

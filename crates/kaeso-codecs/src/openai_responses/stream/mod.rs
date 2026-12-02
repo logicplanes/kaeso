@@ -17,7 +17,7 @@ use super::namespaces::Namespaces;
 use super::node::Node;
 use super::parts::{generated_id, reasoning_item, web_search_call_item};
 use super::response::{
-    NATIVE, message_item, message_status, response_object, status_for, usage_node,
+    NATIVE, message_item, message_status, priced_usage_node, response_object, status_for,
 };
 use crate::cross::{ReplyPolicy, reasoning_reply_policy, reply_opaque_visible};
 use crate::web_search;
@@ -123,6 +123,7 @@ pub(super) struct Engine {
     namespaces: Namespaces,
     searches: Vec<Search>,
     exclude_reasoning: bool,
+    pricer: Option<crate::cost::Pricer>,
     seals: bool,
 }
 
@@ -170,8 +171,14 @@ impl Engine {
             namespaces,
             searches: Vec::new(),
             exclude_reasoning: false,
+            pricer: None,
             seals: true,
         }
+    }
+
+    pub(super) fn with_pricer(mut self, pricer: Option<crate::cost::Pricer>) -> Engine {
+        self.pricer = pricer;
+        self
     }
 
     pub(super) fn with_exclude_reasoning(mut self, exclude: bool) -> Engine {
@@ -240,7 +247,7 @@ impl Engine {
                 self.response_id = s.id.clone();
                 self.model = s.model.clone();
                 let usage = match (&s.usage, self.native) {
-                    (Some(u), true) => usage_node(u),
+                    (Some(u), true) => priced_usage_node(u, self.pricer.as_ref(), false),
                     _ => Node::null(),
                 };
                 let echo = (!self.native).then_some((self.echo.as_slice(), self.created_at));
@@ -484,7 +491,9 @@ impl Engine {
                 );
                 obj.insert(
                     "usage",
-                    self.usage.as_ref().map_or_else(Node::null, usage_node),
+                    self.usage.as_ref().map_or_else(Node::null, |u| {
+                        priced_usage_node(u, self.pricer.as_ref(), true)
+                    }),
                 );
                 let ty = if status == "incomplete" {
                     "response.incomplete"

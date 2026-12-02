@@ -196,6 +196,8 @@ Die KPP-Felder folgen der Konvention unter [Nutzung](cross-format.md#nutzung).
 
 Aus anderen Dialekten: `prompt_tokens = input + cache_read + cache_write`, `prompt_tokens_details.cached_tokens = cache_read`, dazu `cache_write_tokens`, wenn es nicht null ist, und `completion_tokens_details.reasoning_tokens`, wenn KPP eine Reasoning-Zahl hat.
 
+Mit einem Pricer in `EncodeCtx` schreibt der Encoder die Kosten der Anfrage als `cost`, `cost_partial`, `cost_currency`, `cost_in_currency` in `usage` und in das letzte Nutzungsereignis eines Streams ([Kosten in der Nutzung](cross-format.md#kosten-in-der-nutzung)).
+
 ## Streams: `CreateChatCompletionStreamResponse`
 
 Einfache `data:`-Frames mit je einem JSON-Chunk, am Ende `data: [DONE]`.

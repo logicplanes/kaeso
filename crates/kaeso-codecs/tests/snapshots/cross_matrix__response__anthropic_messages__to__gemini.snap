@@ -2071,6 +2071,29 @@ expression: outcomes
       "totalTokenCount": 27
     }
   },
+  "usage-cost": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Hello! It's nice to meet you. How can I help you today?"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-opus-5-5",
+    "responseId": "msg_01YPYNJ43PX3m1nxqjPEjfaw",
+    "usageMetadata": {
+      "candidatesTokenCount": 18,
+      "promptTokenCount": 10,
+      "totalTokenCount": 28
+    }
+  },
   "web-search-server-tool": {
     "candidates": [
       {

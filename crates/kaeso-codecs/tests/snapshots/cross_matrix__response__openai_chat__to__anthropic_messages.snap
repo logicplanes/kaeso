@@ -6383,6 +6383,31 @@ expression: outcomes
       }
     }
   },
+  "usage-cost": {
+    "content": [
+      {
+        "text": "{\"answer\":\"Paris\",\"confidence\":0.99}",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-72ER9Myq9oAqGHz1ZhPaNDVL6V7jz",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 34,
+      "output_tokens": 12,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
   "web-search": {
     "content": [
       {
