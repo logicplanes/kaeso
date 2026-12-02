@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT org_id, sso_url, certificates, metadata_url, name_id_format, email_attribute, name_attribute, groups_attribute, idp_initiated FROM org_saml WHERE org_id = $1",
+  "query": "SELECT org_id, sso_url, certificates, metadata_url, metadata_read_at, metadata_checked_at, name_id_format, email_attribute, name_attribute, groups_attribute, idp_initiated FROM org_saml WHERE org_id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,28 @@
       },
       {
         "ordinal": 4,
+        "name": "metadata_read_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "metadata_read_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "metadata_checked_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "metadata_checked_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "name_id_format",
         "type_info": "Text",
         "origin": {
@@ -59,7 +81,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
         "name": "email_attribute",
         "type_info": "Text",
         "origin": {
@@ -70,7 +92,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 8,
         "name": "name_attribute",
         "type_info": "Text",
         "origin": {
@@ -81,7 +103,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 9,
         "name": "groups_attribute",
         "type_info": "Text",
         "origin": {
@@ -92,7 +114,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 10,
         "name": "idp_initiated",
         "type_info": "Bool",
         "origin": {
@@ -113,6 +135,8 @@
       false,
       false,
       true,
+      true,
+      true,
       false,
       true,
       true,
@@ -120,5 +144,5 @@
       false
     ]
   },
-  "hash": "56c9cafee7459a69dde966caad9ead13e65728205fb3929684256fa8bb3fea4a"
+  "hash": "0173060538bdca8f01216bd1c9e7947bd3683f0104f1f326db739b97e2a9150e"
 }

@@ -7,6 +7,8 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await page.goto(`/settings/orgs/${org}/security`);
   await page.getByRole("button", { name: /Connect an identity provider|Edit/ }).first().click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const editing = (await page.getByRole("dialog", { name: "Edit single sign-on" }).count()) > 0;
   await dialog.getByRole("radio", { name: "SAML 2.0" }).click();
   await expect(dialog.getByText(`/platform/v1/auth/saml/${org}/acs`, { exact: false })).toBeVisible();
   const address = dialog.getByRole("textbox", { name: "Metadata URL" });
@@ -25,7 +27,7 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await stepTo(dialog, dialog.getByRole("combobox", { name: "People without an invitation" }));
   await dialog.getByRole("combobox", { name: "People without an invitation" }).click();
   await page.getByRole("option", { name: /Join as Member/ }).click();
-  await submitSteps(dialog, (await dialog.getByRole("button", { name: "Save", exact: true }).count()) ? "Save" : "Connect");
+  await submitSteps(dialog, editing ? "Save" : "Connect");
   await expect(toastText(page, /Identity provider connected|Single sign-on saved/)).toBeVisible();
   await expect(page.getByText("SAML 2.0", { exact: true })).toBeVisible();
   await expect(page.getByText("Register it at the provider as the reply address.")).toBeVisible();

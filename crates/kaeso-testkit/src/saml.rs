@@ -207,15 +207,6 @@ fn sign_template(
     } else {
         builder
     };
-    let template = builder
-        .add_reference(
-            ReferenceBuilder::new(digest)
-                .uri(format!("#{id}"))
-                .transform(Transform::Enveloped)
-                .transform(Transform::C14n(c14n)),
-        )
-        .build_template()
-        .expect("signature template");
     // An explicit allowlist, so tests can also make the signatures a verifier must refuse.
     let policy = SigningPolicy {
         signature_algorithms: Some(BTreeSet::from([method])),
@@ -223,6 +214,15 @@ fn sign_template(
         digest_algorithms: Some(BTreeSet::from([digest])),
         ..SigningPolicy::default()
     };
+    let template = builder
+        .add_reference(
+            ReferenceBuilder::new(digest)
+                .uri(format!("#{id}"))
+                .transform(Transform::Enveloped)
+                .transform(Transform::C14n(c14n)),
+        )
+        .build_template_with_policy(&policy)
+        .expect("signature template");
     SignContext::new(key)
         .policy(policy)
         .sign_template(

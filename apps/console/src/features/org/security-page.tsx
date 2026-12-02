@@ -159,11 +159,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                 </div>
               }
             />
-            {isSaml(sso) ? (
-              <SamlRows saml={sso.saml} />
-            ) : (
-              <SettingsRow title={t("org.sso.clientId", "Client id")} control={<Code>{sso.client_id}</Code>} />
-            )}
+            {isSaml(sso) ? <SamlRows saml={sso.saml} /> : <SettingsRow title={t("org.sso.clientId", "Client id")} control={<Code>{sso.client_id}</Code>} />}
             <SettingsRow
               title={t("org.sso.domains", "Email domains")}
               description={t("org.sso.domainsHint", "Verified domains' addresses sign in through the provider.")}
@@ -398,8 +394,7 @@ function SsoDialog({
       ? t("org.sso.enterSecret", "Enter the client secret")
       : undefined;
   const samlStored = stored === "saml";
-  const blocked =
-    protocol === "saml" ? (metadataReason(saml, samlStored) ?? attributesReason(saml)) : (providerReason ?? clientReason);
+  const blocked = protocol === "saml" ? (metadataReason(saml, samlStored) ?? attributesReason(saml)) : (providerReason ?? clientReason);
   const switching = stored !== null && stored !== protocol;
   const switchHint = t("org.sso.switchHint", "Saving replaces the connection and ends the sessions it signed in.");
   const oidcSteps = [

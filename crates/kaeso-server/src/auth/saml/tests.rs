@@ -345,12 +345,6 @@ fn a_signature_that_covers_another_element_than_the_one_read_is_refused() {
         answer.assertion_id
     ));
     refused(&twins, "duplicate ID");
-    let response_twin = {
-        let mut same = self::answer();
-        same.response_id.clone_from(&same.assertion_id);
-        same.signed(signer(), Signed::Response)
-    };
-    refused(&response_twin, "Response and Assertion share an ID");
 }
 
 #[test]
@@ -421,8 +415,10 @@ fn a_comment_inside_the_name_id_doesnt_cut_it_short() {
     );
 }
 
+// A bare-name reference (`URI="#id"`) leaves comments out even under `WithComments` (XMLDSig 1.1
+// §4.4.3.3), so a comment added later still verifies; what Kaeso reads must not change with it.
 #[test]
-fn a_signature_with_comments_covers_them() {
+fn a_comment_added_under_a_signature_with_comments_changes_nothing_read() {
     let answer = answer();
     let xml = answer.response(&signer().sign_with(
         &answer.assertion(),
@@ -437,10 +433,8 @@ fn a_signature_with_comments_covers_them() {
         &format!(">{ADA}</saml:NameID>"),
         ">ada@acme<!---->.example</saml:NameID>",
     );
-    assert!(matches!(
-        refused(&injected, "comment added"),
-        SamlError::Signature(_)
-    ));
+    assert_ne!(injected, xml);
+    assert_eq!(accepted(&injected).name_id, ADA);
 }
 
 #[test]

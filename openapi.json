@@ -904,7 +904,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "The identity provider posts its SAML answer here. On success the session\ncookie is set and the browser goes to the console; on failure to the sign-in\npage with an error code in `#sso_error=`.",
+        "summary": "The identity provider posts its SAML answer here. A verified answer sends the\nbrowser on to `auth/saml/{org}/finish`; a refused one to the sign-in page with an error\ncode in `#sso_error=`.",
         "description": "The form fields are `SAMLResponse` and, for a sign-in Kaeso started, the `RelayState` it sent. The assertion, or the answer around it, must be signed with one of the connection's certificates. An answer nobody asked for is refused unless the connection allows sign-in started at the identity provider. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthSamlOrgAcs",
         "parameters": [
@@ -929,7 +929,7 @@
         },
         "responses": {
           "303": {
-            "description": "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."
+            "description": "Redirect to `auth/saml/{org}/finish`, or to the sign-in page with `#sso_error=`."
           },
           "400": {
             "$ref": "#/components/responses/InvalidRequest"
@@ -945,6 +945,65 @@
           },
           "413": {
             "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-kaeso-access": "public"
+      }
+    },
+    "/platform/v1/auth/saml/{org}/finish": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Signs the browser in with a SAML answer `auth/saml/{org}/acs` verified. On\nsuccess the session cookie is set and the browser goes to the console; on failure to the\nsign-in page with an error code in `#sso_error=`.",
+        "description": "The answer works once, within a minute, and only in the browser that posted it to `auth/saml/{org}/acs`. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
+        "operationId": "getAuthSamlOrgFinish",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "answer",
+            "in": "query",
+            "description": "The one-time answer from `auth/saml/{org}/acs`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -49197,7 +49256,7 @@
               "string",
               "null"
             ],
-            "description": "The address of the provider's metadata; Kaeso reads its entity id,\n        sign-in address and signing certificates from it now, not again later.\n        Send this or `metadata_xml`; leave both out to keep what is stored.",
+            "description": "The address of the provider's metadata; Kaeso reads its entity id,\n        sign-in address and signing certificates from it now, and the address and\n        certificates again every six hours. Send this or `metadata_xml`; leave both\n        out to keep what is stored.",
             "example": "https://login.acme.example/saml/metadata"
           },
           "metadata_xml": {
@@ -49205,7 +49264,7 @@
               "string",
               "null"
             ],
-            "description": "The provider's metadata XML, pasted. It may hold two signing\n        certificates while the provider changes its certificate."
+            "description": "The provider's metadata XML, pasted. It isn't read again, so paste it anew\n        while the provider lists both its old and new certificate."
           },
           "name_attribute": {
             "type": [
@@ -49241,7 +49300,7 @@
             "items": {
               "$ref": "#/components/schemas/SamlCertificate"
             },
-            "description": "The certificates the provider's signatures are checked against: one, or\n        two while the provider changes its certificate."
+            "description": "The certificates the provider's signatures are checked against: one, or\n        more while the provider changes its certificate (at most four)."
           },
           "email_attribute": {
             "type": [
@@ -49261,12 +49320,20 @@
             "type": "boolean",
             "description": "Whether a sign-in started at the provider, without a request from Kaeso,\n        is accepted."
           },
+          "metadata_read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the metadata was last read from `metadata_url`; `null` when it was pasted."
+          },
           "metadata_url": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Where the provider's metadata was read from; `null` when it was pasted."
+            "description": "Where the provider's metadata is read from; `null` when it was pasted. Kaeso\n        reads it again every six hours, and when an answer's signature doesn't verify."
           },
           "name_attribute": {
             "type": [
@@ -51560,7 +51627,7 @@
           },
           "redirect_url": {
             "type": "string",
-            "description": "Where the provider must send users back (register it there)."
+            "description": "Where the provider must send users back (register it there): the\nOpenID Connect redirect URL, or for `saml` the assertion consumer service."
           },
           "require_email_verified": {
             "type": "boolean",

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Badge, CopyButton, Field, Input, Segmented, Select, SettingsRow, Switch, Text, Textarea } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { SamlCertificate, SamlView, SsoView } from "~/api/generated/types";
@@ -11,8 +12,7 @@ const DAY = 86_400_000;
 // Within this many days of its expiry a certificate is flagged, unless another one outlives it.
 const SOON_DAYS = 30;
 
-export const protocolName = (protocol: string): string =>
-  protocol === "saml" ? t("org.sso.saml", "SAML 2.0") : t("org.sso.oidc", "OpenID Connect");
+export const protocolName = (protocol: string): string => (protocol === "saml" ? t("org.sso.saml", "SAML 2.0") : t("org.sso.oidc", "OpenID Connect"));
 
 export function fingerprint(sha256: string): string {
   return (sha256.toUpperCase().match(/../g) ?? []).join(":");
@@ -60,7 +60,8 @@ function nameIdSentence(format: string): string {
   return t("org.sso.nameIdEmail", "Asks for the email address.");
 }
 
-export function SamlRows({ saml, now = Date.now() }: { saml: SamlView; now?: number }) {
+export function SamlRows({ saml }: { saml: SamlView }) {
+  const [now] = useState(() => Date.now());
   const fine = saml.certificates.filter((c) => health(c, now) === "fine" || health(c, now) === "unknown").length;
   return (
     <>
@@ -274,8 +275,16 @@ export function SamlAttributes({ draft, onChange }: { draft: SamlDraft; onChange
         onValueChange={(v) => onChange({ ...draft, nameIdFormat: asFormat(v) })}
         options={[
           { value: "email", label: t("org.sso.formatEmail", "Email address"), description: t("org.sso.formatEmailHint", "The provider sends the address") },
-          { value: "persistent", label: t("org.sso.formatPersistent", "Persistent id"), description: t("org.sso.formatPersistentHint", "Stays when an address changes") },
-          { value: "unspecified", label: t("org.sso.formatUnspecified", "Unspecified"), description: t("org.sso.formatUnspecifiedHint", "Whatever the provider sends") },
+          {
+            value: "persistent",
+            label: t("org.sso.formatPersistent", "Persistent id"),
+            description: t("org.sso.formatPersistentHint", "Stays when an address changes"),
+          },
+          {
+            value: "unspecified",
+            label: t("org.sso.formatUnspecified", "Unspecified"),
+            description: t("org.sso.formatUnspecifiedHint", "Whatever the provider sends"),
+          },
         ]}
       />
       <Input

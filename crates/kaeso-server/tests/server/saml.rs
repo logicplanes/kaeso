@@ -1108,7 +1108,7 @@ async fn an_account_scim_provisioned_binds_at_its_first_saml_sign_in() {
         StatusCode::UNAUTHORIZED
     );
     let r = sign_in(&t.app, &t.idp, "carol@acme.example").await;
-    assert_refused(&r, "deactivated", "a deactivated account doesn't sign in");
+    assert_refused(&r, "no_access", "a deprovisioned member doesn't get back in");
     t.s.cleanup().await;
 }
 

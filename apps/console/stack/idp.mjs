@@ -180,7 +180,8 @@ const SAML_CERTIFICATE = samlCertificate();
 
 // Canonical escaping: text escapes & < > and CR; attribute values escape & < " and TAB, LF, CR.
 const text = (value) => String(value).replace(/[&<>\r]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\r": "&#xD;" })[c]);
-const attr = (value) => String(value).replace(/[&<"\t\n\r]/g, (c) => ({ "&": "&amp;", "<": "&lt;", '"': "&quot;", "\t": "&#x9;", "\n": "&#xA;", "\r": "&#xD;" })[c]);
+const attr = (value) =>
+  String(value).replace(/[&<"\t\n\r]/g, (c) => ({ "&": "&amp;", "<": "&lt;", '"': "&quot;", "\t": "&#x9;", "\n": "&#xA;", "\r": "&#xD;" })[c]);
 const instant = (date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 function samlMetadata() {
@@ -189,7 +190,13 @@ function samlMetadata() {
 
 function samlRequest(params) {
   const xml = inflateRawSync(Buffer.from(params.get("SAMLRequest") ?? "", "base64")).toString("utf8");
-  const value = (name) => new RegExp(` ${name}="([^"]*)"`).exec(xml)?.[1]?.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const value = (name) =>
+    new RegExp(` ${name}="([^"]*)"`)
+      .exec(xml)?.[1]
+      ?.replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
   const audience = /<saml:Issuer>([^<]*)<\/saml:Issuer>/.exec(xml)?.[1]?.replace(/&amp;/g, "&");
   const id = value("ID");
   const acs = value("AssertionConsumerServiceURL");
