@@ -283,7 +283,7 @@ An app can tag a request with the header `kaeso-tags`, a comma-separated list su
 
 ## Feedback scores
 
-An app tells Kaeso how good a reply was with `POST /v1/feedback`, naming the request by the id in its `kaeso-request-id` header:
+An app tells Kaeso how good a reply was with `POST /v1/feedback`, naming the request by the id in its `kaeso-request-id` header. Any key of the project that may call models can score any request of the project, the Playground's and reported ones included. With the OpenAI SDK:
 
 ```bash tab="curl"
 curl https://kaeso.example.com/v1/feedback \
@@ -337,6 +337,49 @@ await client.post("/feedback", {
 });
 ```
 
+With the Anthropic SDK, whose base URL has no `/v1`:
+
+```python tab="Python"
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://kaeso.example.com",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.messages.with_raw_response.create(
+    model="claude-haiku-4-5",
+    max_tokens=200,
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/v1/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://kaeso.example.com",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.messages
+  .create({
+    model: "claude-haiku-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/v1/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
+});
+```
+
 | Field | Value |
 | --- | --- |
 | `request_id` | The request's id, `req_…`. It must be a request of the key's project |
@@ -345,7 +388,11 @@ await client.post("/feedback", {
 | `comment` | Optional. At most 2,000 characters |
 | `user` | Optional. Your own name for the person who gave the score, at most 256 characters |
 
-A request holds one score per name, so sending a name again replaces that score. Kaeso answers with the stored score, and refuses a body it can't take with status 400 and an unknown request with status 404, both in OpenAI's error format. The call isn't a model request: it costs nothing and counts against no limit.
+A request holds one score per name, so sending a name again replaces that score, and sending the same score twice changes nothing. Kaeso answers with the stored score: `request_id`, `name`, `score`, `kind` (`number` or `boolean`) and `updated_at`. The call isn't a model request: it costs nothing and counts against no limit.
+
+Errors come in OpenAI's format. A body Kaeso can't take gets status 400, with the field in `param`. A request that isn't in the key's project gets status 404.
+
+Kaeso finds a request once its reply has ended. On an install with several gateways, a request can take a second longer to reach the log. A 404 for a request from the last 10 minutes therefore carries `x-should-retry: true` and `retry-after: 1`, and the OpenAI and Anthropic SDKs try again by themselves.
 
 The [request log](../console/request-logs.md#score-a-request) shows, filters and exports the scores, and keeps them exactly as long as their request. Anyone who may see the log's metadata sees the scores and the `user` label; comments need the right to see content.
 

@@ -8,6 +8,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { serviceAccountName, usePartyName } from "../keys/party";
 
 const NAME = /^[a-z0-9._:-]{1,64}$/;
 const DEFAULT_NAME = "score";
@@ -19,18 +20,18 @@ export const scoreText = (f: Pick<FeedbackView, "kind" | "score">): string =>
 export const namedScore = (f: Pick<FeedbackView, "kind" | "score" | "name">): string =>
   t("logs.feedback.named", "{name}: {score}", { name: f.name, score: scoreText(f) });
 
-const authorLabel = (kind: string): string =>
-  kind === "key"
-    ? t("logs.feedback.byKey", "Sent by an app")
-    : kind === "service_account"
-      ? t("logs.feedback.byServiceAccount", "Set by a service account")
-      : t("logs.feedback.byMember", "Set by a member");
-
 const logViews = (org: string, project: string) => [["orgs", org, "projects", project, "logs"]];
 
-export function FeedbackSection({ org, project, e }: { org: string; project: string; e: LogEntryView }) {
+export function FeedbackSection({ org, project, e, keyName }: { org: string; project: string; e: LogEntryView; keyName: (id: string) => string }) {
   const rights = useProjectRights(org, project);
   const needs = useNeedsRight(org, project);
+  const partyName = usePartyName(org, project);
+  const author = (f: FeedbackView): string =>
+    f.author_kind === "key"
+      ? t("logs.feedback.byKey", "Sent with the key {name}", { name: keyName(f.author_id) })
+      : f.author_kind === "service_account"
+        ? t("logs.feedback.byMember", "Set by {name}", { name: serviceAccountName(partyName({ kind: "service_account", id: f.author_id })) })
+        : t("logs.feedback.byMember", "Set by {name}", { name: partyName({ kind: "user", id: f.author_id }) });
   const [open, setOpen] = useState(false);
   const canManage = rights.has("logs.feedback.manage");
   const reason = canManage ? undefined : needs("logs.feedback.manage");
@@ -69,8 +70,8 @@ export function FeedbackSection({ org, project, e }: { org: string; project: str
                   {f.comment && <Text tone="secondary">{f.comment}</Text>}
                   <Text variant="small" tone="secondary">
                     {f.user
-                      ? t("logs.feedback.metaUser", "{author}, {when}, for {user}", { author: authorLabel(f.author_kind), when: formatRelative(f.updated_at), user: f.user })
-                      : t("logs.feedback.meta", "{author}, {when}", { author: authorLabel(f.author_kind), when: formatRelative(f.updated_at) })}
+                      ? t("logs.feedback.metaUser", "From {user} · {author} · {when}", { author: author(f), when: formatRelative(f.updated_at), user: f.user })
+                      : t("logs.feedback.meta", "{author} · {when}", { author: author(f), when: formatRelative(f.updated_at) })}
                   </Text>
                 </span>
                 {canManage && (
@@ -95,10 +96,22 @@ export function FeedbackSection({ org, project, e }: { org: string; project: str
   );
 }
 
-type Verdict = "good" | "bad" | "number";
+type Verdict = "yes" | "no" | "number";
 
-function ScoreDialog({ org, project, log, open, onOpenChange }: { org: string; project: string; log: string; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [verdict, setVerdict] = useState<Verdict>("good");
+function ScoreDialog({
+  org,
+  project,
+  log,
+  open,
+  onOpenChange,
+}: {
+  org: string;
+  project: string;
+  log: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [verdict, setVerdict] = useState<Verdict>("yes");
   const [number, setNumber] = useState("");
   const [name, setName] = useState(DEFAULT_NAME);
   const [comment, setComment] = useState("");
@@ -110,7 +123,7 @@ function ScoreDialog({ org, project, log, open, onOpenChange }: { org: string; p
         await api.POST("/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback", {
           params: { path: { org, project, log } },
           body: {
-            score: verdict === "number" ? value : verdict === "good",
+            score: verdict === "number" ? value : verdict === "yes",
             name,
             ...(comment.trim() ? { comment: comment.trim() } : {}),
           },
@@ -132,28 +145,42 @@ function ScoreDialog({ org, project, log, open, onOpenChange }: { org: string; p
       onOpenChange={onOpenChange}
       size="sm"
       title={t("logs.feedback.dialogTitle", "Score this request")}
-      description={t("logs.feedback.dialogHint", "A score with a name the request already has replaces that score.")}
+      description={t("logs.feedback.dialogHint", "Yes counts as 1 and No as 0. A score replaces the request's score of the same name.")}
       onSubmit={() => !blocked && save.mutate()}
       footer={
         <>
           <Dialog.Close>
             <Button>{t("common.cancel", "Cancel")}</Button>
           </Dialog.Close>
-          <Button variant="primary" disabled={!!blocked} {...(blocked ? { disabledReason: blocked } : {})} loading={save.isPending} onClick={() => save.mutate()}>
+          <Button
+            variant="primary"
+            disabled={!!blocked}
+            {...(blocked ? { disabledReason: blocked } : {})}
+            loading={save.isPending}
+            onClick={() => save.mutate()}
+          >
             {t("logs.feedback.save", "Save score")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-16">
+        <Input
+          label={t("common.name", "Name")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="off"
+          maxLength={64}
+          {...(nameError ? { error: nameError } : {})}
+        />
         <Segmented
           aria-label={t("logs.feedback.score", "Score")}
           value={verdict}
           onValueChange={(v) => setVerdict(v as Verdict)}
           fullWidth
           options={[
-            { value: "good", label: t("logs.feedback.good", "Good") },
-            { value: "bad", label: t("logs.feedback.bad", "Bad") },
+            { value: "yes", label: t("logs.feedback.yes", "Yes") },
+            { value: "no", label: t("logs.feedback.no", "No") },
             { value: "number", label: t("logs.feedback.number", "Number") },
           ]}
         />
@@ -167,14 +194,6 @@ function ScoreDialog({ org, project, log, open, onOpenChange }: { org: string; p
             {...(number && numberError ? { error: numberError } : {})}
           />
         )}
-        <Input
-          label={t("common.name", "Name")}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="off"
-          maxLength={64}
-          {...(nameError ? { error: nameError } : {})}
-        />
         <Textarea label={t("logs.feedback.comment", "Comment")} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
       </div>
     </Dialog>

@@ -283,7 +283,7 @@ Gemini 应用则像 `google-genai` 那样调用 `:streamGenerateContent?alt=sse`
 
 ## 反馈评分
 
-应用通过 `POST /v1/feedback` 告诉 Kaeso 一条回复的质量，并用该请求 `kaeso-request-id` 标头中的 ID 指明请求：
+应用通过 `POST /v1/feedback` 告诉 Kaeso 某个回复的质量，并用回复的 `kaeso-request-id` 标头中的 ID 指明请求。项目中任何可以调用模型的密钥都可以为该项目的任何请求评分，包括 Playground 的请求和上报的请求。使用 OpenAI SDK：
 
 ```bash tab="curl"
 curl https://kaeso.example.com/v1/feedback \
@@ -337,17 +337,64 @@ await client.post("/feedback", {
 });
 ```
 
+使用 Anthropic SDK 时，其基础 URL 不带 `/v1`：
+
+```python tab="Python"
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://kaeso.example.com",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.messages.with_raw_response.create(
+    model="claude-haiku-4-5",
+    max_tokens=200,
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/v1/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://kaeso.example.com",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.messages
+  .create({
+    model: "claude-haiku-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/v1/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
+});
+```
+
 | 字段 | 值 |
 | --- | --- |
-| `request_id` | 请求的 ID，`req_…`。它必须是该密钥所属项目的请求 |
+| `request_id` | 请求的 ID，`req_…`。必须是该密钥所属项目中的请求 |
 | `score` | 0 到 1 之间的数字，或 `true`、`false`，分别计为 1 和 0 |
 | `name` | 可选。评分的名称：1 到 64 个小写字母、数字、`.`、`_`、`:` 和 `-`；省略时为 `score` |
 | `comment` | 可选。最多 2,000 个字符 |
-| `user` | 可选。您自己对评分者的称呼，最多 256 个字符 |
+| `user` | 可选。您为给出评分的人起的名称，最多 256 个字符 |
 
-一个请求的每个名称只保留一个评分，再次发送同一名称会替换该评分。Kaeso 返回已保存的评分；无法接受的请求体以状态 400 拒绝，未知的请求以状态 404 拒绝，均使用 OpenAI 的错误格式。该调用不是模型请求：不产生费用，也不计入任何限额。
+每个请求的每个名称只保留一个评分：再次发送同一名称会替换该评分，重复发送相同的评分不会改变任何内容。Kaeso 返回存储的评分：`request_id`、`name`、`score`、`kind`（`number` 或 `boolean`）和 `updated_at`。该调用不是模型请求：不产生费用，也不计入任何限额。
 
-[请求日志](../console/request-logs.md#为请求评分)会显示、筛选和导出评分，并与其请求保留同样长的时间。可以查看日志元数据的人都能看到评分和 `user` 标签；备注需要查看内容的权限。
+错误采用 OpenAI 的格式。Kaeso 无法接受的请求体返回状态 400，并在 `param` 中给出字段。不在该密钥所属项目中的请求返回状态 404。
+
+回复结束后，Kaeso 即可找到该请求。在有多个网关的安装上，请求可能需要多一秒才会进入日志。因此，针对最近 10 分钟内请求的 404 会带有 `x-should-retry: true` 和 `retry-after: 1`，OpenAI 和 Anthropic 的 SDK 会自动重试。
+
+[请求日志](../console/request-logs.md#为请求评分)会显示、筛选和导出评分，并与其请求保留同样长的时间。凡是可以查看日志元数据的人都能看到评分和 `user` 标签；备注需要查看内容的权限。
 
 ## 跨工具调用的推理
 

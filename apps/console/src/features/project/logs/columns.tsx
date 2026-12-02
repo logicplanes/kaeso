@@ -110,7 +110,7 @@ function zoneName(timeZone: string | undefined): string {
   return parts.find((p) => p.type === "timeZoneName")?.value ?? "UTC";
 }
 // Shown only once someone turns them on under the display options.
-const OPTIONAL: readonly ColumnId[] = ["source", "request", "agent", "client", "alias", "formats", "cache", "fallbacks", "upstream"];
+const OPTIONAL: readonly ColumnId[] = ["source", "request", "agent", "client", "alias", "formats", "cache", "fallbacks", "upstream", "feedback"];
 const DEFAULT_COLUMNS: ColumnId[] = COLUMNS.filter((c) => !OPTIONAL.includes(c));
 
 const CACHE_VERDICTS: Record<NonNullable<LogView["response_cache"]>, () => string> = {

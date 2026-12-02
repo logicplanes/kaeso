@@ -10,13 +10,13 @@ const RANGES = new Set(["1h", "7d", "30d"]);
 const text = <K extends string>(name: K, v: unknown): Partial<Record<K, string>> => (typeof v === "string" && v ? ({ [name]: v } as Record<K, string>) : {});
 const bool = (v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : undefined);
 
-// The URL may read an amount as a number; at most the log's 12 decimal places count, and the
-// gateway refuses anything else.
 const score = (v: unknown): number | undefined => {
   const n = typeof v === "number" ? v : typeof v === "string" && v ? Number(v) : NaN;
   return n >= 0 && n <= 1 ? n : undefined;
 };
 
+// The URL may read an amount as a number; at most the log's 12 decimal places count, and the
+// gateway refuses anything else.
 const minCost = (v: unknown): string | undefined => {
   const text = typeof v === "number" ? String(v) : v;
   return typeof text === "string" && /^\d+(\.\d{1,12})?$/.test(text) ? text : undefined;

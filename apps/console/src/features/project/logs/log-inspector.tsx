@@ -696,7 +696,7 @@ function Overview({
           ]}
         />
       </Section>
-      <FeedbackSection org={org} project={project} e={e} />
+      <FeedbackSection org={org} project={project} e={e} keyName={keyName} />
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
           <KeyValue

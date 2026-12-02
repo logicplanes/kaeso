@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { signedIn, without } from "~/test/fixtures";
-import { projectData, projectPath } from "~/test/fixtures/project";
+import { USER, signedIn, without } from "~/test/fixtures";
+import { apiKey, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -24,23 +24,34 @@ const score = (overrides: Partial<FeedbackView> = {}): FeedbackView => ({
 });
 
 describe("request feedback", () => {
-  it("shows a request's scores in the list and in its sheet", async () => {
+  it("shows each score with its comment, who set it and for whom", async () => {
     signedIn();
-    projectData();
-    const feedback = [score({ comment: "Solved it", user: "ada" }), score({ name: "accuracy", score: 0.25, kind: "number", author_kind: "user" })];
+    projectData({ keys: [apiKey()], accounts: [serviceAccount()] });
+    const feedback = [
+      score({ comment: "Solved it", user: "customer-481" }),
+      score({ name: "accuracy", score: 0.25, kind: "number", author_kind: "user", author_id: USER }),
+      score({ name: "toxic", score: 0, kind: "boolean", author_kind: "service_account", author_id: "sa_deploy" }),
+    ];
     logsData({ rows: [logRow({ feedback })], entries: [logEntry({ feedback })] });
     await renderApp(projectPath("logs?log=req_0001"));
 
     const feedbackSection = section(await sheet());
-    expect(feedbackSection).toHaveTextContent("helpful");
-    expect(feedbackSection).toHaveTextContent("Yes");
-    expect(feedbackSection).toHaveTextContent("Solved it");
-    expect(feedbackSection).toHaveTextContent(/Sent by an app, .*, for ada/);
-    expect(feedbackSection).toHaveTextContent("0.25");
-    expect(feedbackSection).toHaveTextContent(/Set by a member/);
+    await waitFor(() => expect(feedbackSection).toHaveTextContent(/helpful\s*Yes\s*Solved it\s*From customer-481 · Sent with the key checkout-web · /));
+    expect(feedbackSection).toHaveTextContent(/accuracy\s*0\.25\s*Set by Ada Okafor \(you\)/);
+    await waitFor(() => expect(feedbackSection).toHaveTextContent(/toxic\s*No\s*Set by ci-deploy \(service account\)/));
   });
 
-  it("sends a good, a bad or a numbered score with its name and comment", async () => {
+  it("shows the scores as a column once it's turned on", async () => {
+    signedIn();
+    projectData();
+    localStorage.setItem("kaeso:logs-columns", JSON.stringify(["time", "status", "feedback"]));
+    logsData({ rows: [logRow({ feedback: [score(), score({ name: "accuracy", score: 0.25, kind: "number" })] })] });
+    await renderApp(projectPath("logs"));
+
+    expect(await screen.findByText("helpful: Yes, accuracy: 0.25")).toBeInTheDocument();
+  });
+
+  it("sends a yes, a no or a numbered score with its name and comment", async () => {
     signedIn();
     projectData();
     logsData({ rows: [logRow()], entries: [logEntry()] });
@@ -51,6 +62,7 @@ describe("request feedback", () => {
     expect(feedbackSection).toHaveTextContent("No scores yet");
     await user.click(within(feedbackSection).getByRole("button", { name: "Score request" }));
     const dialog = await screen.findByRole("dialog", { name: "Score this request" });
+    expect(within(dialog).getByRole("radio", { name: "Yes" })).toBeChecked();
     await user.click(within(dialog).getByRole("radio", { name: "Number" }));
     const save = within(dialog).getByRole("button", { name: "Save score" });
     expect(save).toHaveAttribute("aria-disabled", "true");
@@ -66,6 +78,19 @@ describe("request feedback", () => {
     await waitFor(() => expect(requests("POST", FEEDBACK)).toHaveLength(1));
     expect(requests("POST", FEEDBACK)[0]?.body).toEqual({ score: 0.4, name: "accuracy", comment: "Half right" });
     expect(await screen.findByText("Score saved")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Score this request" })).not.toBeInTheDocument());
+
+    await user.click(within(feedbackSection).getByRole("button", { name: "Score request" }));
+    const again = await screen.findByRole("dialog", { name: "Score this request" });
+    await user.click(within(again).getByRole("radio", { name: "No" }));
+    await user.clear(within(again).getByLabelText("Name"));
+    expect(within(again).getByRole("button", { name: "Save score" })).toHaveAccessibleDescription(
+      "Use 1 to 64 lowercase letters, digits, dots, underscores, colons or hyphens.",
+    );
+    await user.type(within(again).getByLabelText("Name"), "toxic");
+    await user.click(within(again).getByRole("button", { name: "Save score" }));
+    await waitFor(() => expect(requests("POST", FEEDBACK)).toHaveLength(2));
+    expect(requests("POST", FEEDBACK)[1]?.body).toEqual({ score: false, name: "toxic" });
   });
 
   it("removes a score", async () => {
@@ -98,14 +123,32 @@ describe("request feedback", () => {
   it("filters the list by a score's name and range", async () => {
     signedIn();
     projectData();
-    logsData({ rows: [logRow({ feedback: [score()] })] });
-    await renderApp(projectPath("logs?feedback=helpful&max_score=0.5"));
+    logsData({ rows: [logRow({ feedback: [score(), score({ name: "accuracy", score: 0.5, kind: "number" })] })] });
+    const { user, router } = await renderApp(projectPath("logs?feedback=helpful&max_score=0.5&min_score=nope"));
 
-    await screen.findByText("helpful: Yes");
+    const toolbar = await screen.findByRole("toolbar", { name: "Filter requests" });
+    await waitFor(() => expect(within(toolbar).getByRole("group", { name: "Filter: Score at most" })).toHaveTextContent("0.5"));
+    expect(within(toolbar).getByRole("group", { name: "Filter: Feedback" })).toHaveTextContent("helpful");
+    expect(within(toolbar).queryByRole("group", { name: "Filter: Score at least" })).not.toBeInTheDocument();
     await waitFor(() => {
       const query = requests("GET", "orgs/:org/projects/:project/logs").at(-1)?.query;
       expect(query?.get("feedback")).toBe("helpful");
       expect(query?.get("max_score")).toBe("0.5");
+      expect(query?.has("min_score")).toBe(false);
     });
+
+    await user.click(within(toolbar).getByRole("button", { name: "Remove the Feedback filter" }));
+    await user.click(within(toolbar).getByRole("button", { name: "Remove the Score at most filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Feedback" }));
+    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["accuracy", "helpful"]);
+    await user.click(screen.getByRole("menuitemradio", { name: "accuracy" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ feedback: "accuracy" }));
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Score at least" }));
+    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["0", "0.25", "0.5", "0.75", "1"]);
+    await user.click(screen.getByRole("menuitemradio", { name: "0.75" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ feedback: "accuracy", min_score: 0.75 }));
   });
 });

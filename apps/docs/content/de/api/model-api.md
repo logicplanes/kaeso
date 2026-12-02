@@ -283,7 +283,7 @@ Eine App kann eine Anfrage mit dem Header `kaeso-tags` markieren, einer kommaget
 
 ## Feedback-Bewertungen
 
-Eine App teilt Kaeso mit `POST /v1/feedback` mit, wie gut eine Antwort war, und nennt die Anfrage mit der ID aus deren Header `kaeso-request-id`:
+Eine App teilt Kaeso mit `POST /v1/feedback` mit, wie gut eine Antwort war, und nennt die Anfrage mit der ID aus deren Header `kaeso-request-id`. Jeder Schlüssel des Projekts, der Modelle aufrufen darf, kann jede Anfrage des Projekts bewerten, auch die des Playgrounds und gemeldete. Mit dem OpenAI-SDK:
 
 ```bash tab="curl"
 curl https://kaeso.example.com/v1/feedback \
@@ -337,6 +337,49 @@ await client.post("/feedback", {
 });
 ```
 
+Mit dem Anthropic-SDK, dessen Basis-URL kein `/v1` hat:
+
+```python tab="Python"
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://kaeso.example.com",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.messages.with_raw_response.create(
+    model="claude-haiku-4-5",
+    max_tokens=200,
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/v1/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://kaeso.example.com",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.messages
+  .create({
+    model: "claude-haiku-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/v1/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
+});
+```
+
 | Feld | Wert |
 | --- | --- |
 | `request_id` | Die ID der Anfrage, `req_…`. Sie muss eine Anfrage aus dem Projekt des Schlüssels sein |
@@ -345,7 +388,11 @@ await client.post("/feedback", {
 | `comment` | Optional. Höchstens 2.000 Zeichen |
 | `user` | Optional. Ihr eigener Name für die Person, die bewertet hat, höchstens 256 Zeichen |
 
-Eine Anfrage hält eine Bewertung je Name; wer einen Namen erneut sendet, ersetzt diese Bewertung. Kaeso antwortet mit der gespeicherten Bewertung. Einen ungültigen Body lehnt es mit Status 400 ab, eine unbekannte Anfrage mit Status 404, beides in OpenAIs Fehlerformat. Der Aufruf ist keine Modellanfrage: Er kostet nichts und zählt gegen kein Limit.
+Eine Anfrage hält eine Bewertung je Name: Wer einen Namen erneut sendet, ersetzt diese Bewertung, und dieselbe Bewertung zweimal zu senden ändert nichts. Kaeso antwortet mit der gespeicherten Bewertung: `request_id`, `name`, `score`, `kind` (`number` oder `boolean`) und `updated_at`. Der Aufruf ist keine Modellanfrage: Er kostet nichts und zählt gegen kein Limit.
+
+Fehler kommen in OpenAIs Format. Ein Body, den Kaeso nicht annehmen kann, erhält Status 400, mit dem Feld in `param`. Eine Anfrage, die nicht im Projekt des Schlüssels liegt, erhält Status 404.
+
+Kaeso findet eine Anfrage, sobald ihre Antwort beendet ist. Auf einer Installation mit mehreren Gateways kann eine Anfrage eine Sekunde länger brauchen, bis sie im Protokoll steht. Ein 404 für eine Anfrage aus den letzten 10 Minuten trägt deshalb `x-should-retry: true` und `retry-after: 1`, und die SDKs von OpenAI und Anthropic versuchen es von selbst erneut.
 
 Das [Anfrageprotokoll](../console/request-logs.md#eine-anfrage-bewerten) zeigt, filtert und exportiert die Bewertungen und behält sie genau so lange wie ihre Anfrage. Wer die Metadaten des Protokolls sehen darf, sieht die Bewertungen und die Angabe `user`; Kommentare erfordern das Recht, Inhalte zu sehen.
 

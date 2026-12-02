@@ -16,7 +16,7 @@ Open a project's **Request logs** page. It lists requests newest first, from the
 - **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground or **Observed**, the requests that [sources](../sources/index.md) reported), **Reported by** (one source), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount. **Fell back** keeps the requests whose alias route fell back to a later step. Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile. **Tag** keeps the requests an app tagged with `kaeso-tags` ([Model API](../api/model-api.md)), offering the tags of the requests shown; a tag in a request's **Sent by** section sets it too. **Error message** keeps the requests whose error message contains the text you type, in any case. **Client** keeps the requests from one client app, named from the start of the user agent, such as Codex or the OpenAI Python SDK; a request's **Sent by** section names its client and version. **Guardrail** keeps the requests a [guardrail](guardrails.md) allowed, blocked or rewrote; the inspector lists each guardrail's verdict under **Guardrails**, and for built-in rules how many values each kind found. Built-in rules with **Mask in the request log** keep the values they find out of the stored request and reply ([built-in rules](guardrails.md#built-in-rules)).
 - **App format** and **Provider format** narrow it to one route, such as OpenAI Responses to Anthropic Messages. Caching, overhead and errors often differ between routes.
 - **Live** adds new requests as they arrive. Once you have scrolled down, a button says how many are new.
-- The display options choose the columns and the density. Besides the ones shown at first, they offer the request id, user agent, client IP, alias, formats (the app's, and the provider's after an arrow when Kaeso translated), the response cache's answer, the number of fallbacks and the provider's request id. The console remembers the choice.
+- The display options choose the columns and the density. Besides the ones shown at first, they offer the request id, user agent, client IP, alias, formats (the app's, and the provider's after an arrow when Kaeso translated), the response cache's answer, the number of fallbacks, the provider's request id and the [feedback scores](#score-a-request). The console remembers the choice.
 - **Open a request by id** finds the request whose `kaeso-request-id` header your app received.
 
 A request that a source reported, such as one Claude Code sent to Anthropic directly, has the **Observed** tag and names its source where a key would be. Its details say that Kaeso logged and counted it but couldn't route, limit or stop it ([sources](../concepts/sources.md)). Its duration shows a dash when its source sends no timing.
@@ -82,16 +82,16 @@ In a project with the [response cache](response-cache.md) on, **Usage** also say
 
 ## Score a request
 
-A request's **Overview** lists its feedback scores under **Feedback**: each score's name and value, its comment, who set it and when. Apps send scores with [`POST /v1/feedback`](../api/model-api.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
+A request's **Overview** lists its feedback scores under **Feedback**. Each shows its name and value, its comment, and who set it when: the key an app sent it with, or a member or service account. A `true` or `false` score reads **Yes** or **No**. Apps send scores with [`POST /v1/feedback`](../api/model-api.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
 
 1. Open the request and choose **Score request**.
-2. Choose **Good**, **Bad** or **Number**, and for a number enter a value from 0 to 1.
-3. Keep the name `score` or enter another, and add a comment if you want one.
-4. Choose **Save score**.
+2. Keep the name `score` or enter another.
+3. Choose **Yes**, **No** or **Number**, and for a number enter a value from 0 to 1. **Yes** counts as 1 and **No** as 0.
+4. Add a comment if you want one, and choose **Save score**.
 
 A score with a name the request already has replaces that score, and the button next to a score removes it. Both need the right **Score requests**, and the audit log records them.
 
-The column **Feedback** shows the scores in the list. The filter **Feedback** keeps the requests that have a score of one name; **Score at least** and **Score at most** keep those with a score in that range, of that name when both are set. Exports hold the scores too: a `feedback` column of `name=score` pairs in CSV, and a `feedback` list in JSON Lines.
+The display options add a **Feedback** column that lists each request's scores. The filter **Feedback** keeps the requests with a score of that name. **Score at least** and **Score at most** keep the requests with a score in that range; with **Feedback** set, only the score of that name counts. Exports hold the scores too: a `feedback` column of `name=score` pairs in CSV, such as `accuracy=0.8; helpful=1`, and a `feedback` list in JSON Lines.
 
 Scores are deleted with their request, by [retention](#retention) and by [deleting logs](#delete-logs).
 
