@@ -47,7 +47,13 @@ Der Befehl gibt die Ausgaben aus, sobald das Deployment fertig ist. Führen Sie 
 | `sshSourceAddress` | Ein Adressbereich, der SSH erreichen darf; leer hält Port 22 geschlossen |
 | `location` | Die Region; standardmäßig die der Ressourcengruppe |
 
-Die Vorlage enthält kein Geheimnis von Kaeso: Der Installer erzeugt den Hauptschlüssel und die Passwörter auf dem Server. Bewahren Sie eine Kopie von `/opt/kaeso/master-keys` getrennt von Ihren Backups auf; `setupLink` mit `cat /opt/kaeso/master-keys` als Skript gibt sie aus ([Backups und Hauptschlüssel](../backups.md)).
+Die Vorlage enthält kein Geheimnis von Kaeso: Der Installer erzeugt den Hauptschlüssel und die Passwörter auf dem Server. Bewahren Sie eine Kopie von `/opt/kaeso/master-keys` getrennt von Ihren Backups auf ([Backups und Hauptschlüssel](../backups.md)). Lesen Sie sie über SSH, mit Ihrem `adminUsername` und der Ausgabe `fqdn`, und behalten Sie die Ausgabe für sich:
+
+```bash
+ssh kaeso@kaeso.example.com sudo cat /opt/kaeso/master-keys
+```
+
+SSH braucht `sshSourceAddress`. Geben Sie den Schlüssel nie mit `setupLink` oder einem anderen Run Command aus: Azure bewahrt die Ausgabe eines Run Commands auf, deshalb gibt `setupLink` nur den Einrichtungslink aus.
 
 ## Aktualisieren
 

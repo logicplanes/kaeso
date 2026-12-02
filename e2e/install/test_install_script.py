@@ -1014,3 +1014,9 @@ def test_no_shipped_command_prints_a_secret_from_a_container_whose_output_docker
         if "compose run" in line or (one_off and "--log-driver none" not in line):
             logged.append(f"{name}:{number}: {line.strip()[:160]}")
     assert logged == [], "run these with docker compose exec, or docker run --rm --log-driver none:\n" + "\n".join(logged)
+
+
+def test_no_page_prints_the_master_key_through_a_cloud_run_command():
+    retained = re.compile(r"setupLink|SetupLink|setup_link|run-command|RunShellScript|Cloud Shell")
+    found = [f"{name}:{number}" for name, number, line in shipped_commands() if "master-keys" in line and retained.search(line)]
+    assert found == [], "a cloud keeps a run command's output; read the key over SSH instead: " + ", ".join(found)

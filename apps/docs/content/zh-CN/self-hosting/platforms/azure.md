@@ -47,7 +47,13 @@ az deployment group create --resource-group kaeso --template-file deploy/azure/q
 | `sshSourceAddress` | 允许访问 SSH 的地址范围；留空则保持 22 端口关闭 |
 | `location` | 区域；默认为资源组所在区域 |
 
-模板不包含 Kaeso 的任何机密：安装器在服务器上生成主密钥和密码。把 `/opt/kaeso/master-keys` 的副本与备份分开保存；把 `setupLink` 的脚本换成 `cat /opt/kaeso/master-keys` 即可输出它（[备份和主密钥](../backups.md)）。
+模板不包含 Kaeso 的任何机密：安装器在服务器上生成主密钥和密码。把 `/opt/kaeso/master-keys` 的副本与备份分开保存（[备份和主密钥](../backups.md)）。请用您的 `adminUsername` 和输出 `fqdn` 通过 SSH 读取它，并妥善保管输出的内容：
+
+```bash
+ssh kaeso@kaeso.example.com sudo cat /opt/kaeso/master-keys
+```
+
+SSH 需要设置 `sshSourceAddress`。切勿通过 `setupLink` 或其他运行命令输出该密钥：Azure 会保留运行命令的输出，因此 `setupLink` 只输出设置链接。
 
 ## 更新
 

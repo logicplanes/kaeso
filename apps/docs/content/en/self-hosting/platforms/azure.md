@@ -47,7 +47,13 @@ The command prints the outputs once the deployment is complete. Run `setupLink` 
 | `sshSourceAddress` | An address range that may reach SSH; empty keeps port 22 closed |
 | `location` | The region; the resource group's by default |
 
-The template has no secret of Kaeso's: the installer generates the master key and the passwords on the server. Keep a copy of `/opt/kaeso/master-keys` apart from your backups; `setupLink` with `cat /opt/kaeso/master-keys` as its script prints it ([backups and master keys](../backups.md)).
+The template has no secret of Kaeso's: the installer generates the master key and the passwords on the server. Keep a copy of `/opt/kaeso/master-keys` apart from your backups ([backups and master keys](../backups.md)). Read it over SSH, with your `adminUsername` and the `fqdn` output, and keep what it prints to yourself:
+
+```bash
+ssh kaeso@kaeso.example.com sudo cat /opt/kaeso/master-keys
+```
+
+SSH needs `sshSourceAddress`. Never print the key with `setupLink` or another run command: Azure keeps a run command's output, so `setupLink` prints only the setup link.
 
 ## Update
 
