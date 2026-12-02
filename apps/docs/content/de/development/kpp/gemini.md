@@ -196,7 +196,7 @@ Antworten an Gemini-Apps aus anderen Dialekten bekommen `role: "model"`, `index:
 
 `promptTokenCount` enthält die gecachten Prompt-Token, aber nicht die der Tool-Nutzung. Daher gilt `input_tokens = promptTokenCount + toolUsePromptTokenCount − cachedContentTokenCount`, `cache_read_tokens = cachedContentTokenCount`, `output_tokens = candidatesTokenCount + thoughtsTokenCount` und `reasoning_tokens = thoughtsTokenCount` ([Nutzung](cross-format.md#nutzung)). Auch `promptTokensDetails` zählt die gecachten Token mit. Daher sind `input_image_tokens` und `input_audio_tokens` seine `IMAGE`- und `AUDIO`-Zahlen abzüglich derer in `cacheTokensDetails`, und `cache_read_image_tokens` ist die `IMAGE`-Zahl in `cacheTokensDetails`. `Usage::raw` bewahrt das ganze `usageMetadata` auf. Die Nutzung anderer Dialekte wird als `promptTokenCount`, `candidatesTokenCount` und `totalTokenCount` geschrieben, dazu `cachedContentTokenCount` und `thoughtsTokenCount`, wenn sie nicht 0 sind.
 
-Mit einem Pricer in `EncodeCtx` schreibt der Encoder die Kosten der Anfrage als `cost`, `costPartial`, `costCurrency`, `costInCurrency` in `usageMetadata` und in das letzte Usage-Ereignis eines Streams ([Kosten in der Nutzung](cross-format.md#kosten-in-der-nutzung)).
+Mit einem Pricer in `EncodeCtx` schreibt der Encoder die Kosten der Anfrage als `cost`, `costPartial`, `costCurrency`, `costInCurrency` in `usageMetadata` und in das letzte Nutzungsereignis eines Streams ([Kosten in der Nutzung](cross-format.md#kosten-in-der-nutzung)).
 
 ## Token-Zählung
 

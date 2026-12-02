@@ -180,7 +180,7 @@ Schema `Message`.
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | Die Suchen, die Anthropic pro Suche abrechnet; die letzte Nutzung eines Streams zählt jede Suche der Antwort. |
 | das ganze `usage` (mit `server_tool_use`, `service_tier`, `inference_geo`, `iterations` und unbekannten Schlüsseln) | `usage.raw` (an seinen Ursprung gebunden) | Wird für Anthropic-Antworten mit denselben Schlüsseln und Werten wieder geschrieben. |
 
-Mit einem Pricer in `EncodeCtx` schreibt der Encoder die Kosten der Anfrage als `cost`, `cost_partial`, `cost_currency`, `cost_in_currency` in `usage` und in das letzte Usage-Ereignis eines Streams ([Kosten in der Nutzung](cross-format.md#kosten-in-der-nutzung)).
+Mit einem Pricer in `EncodeCtx` schreibt der Encoder die Kosten der Anfrage als `cost`, `cost_partial`, `cost_currency`, `cost_in_currency` in `usage` und in das letzte Nutzungsereignis eines Streams ([Kosten in der Nutzung](cross-format.md#kosten-in-der-nutzung)).
 
 Antworten aus anderen Dialekten (`encode_response`) erhalten `type: "message"`, `role: "assistant"`, `stop_sequence: null` (oder die Sequenz) und `stop_details: null`. Die Nutzung wird aus den typisierten Feldern gebildet: `cache_creation` aus der Aufschlüsselung oder `null`, und `output_tokens_details`, wenn `reasoning_tokens` bekannt ist.
 

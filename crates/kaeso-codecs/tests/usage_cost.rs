@@ -316,8 +316,16 @@ fn running_usage_on_every_chunk_says_the_cost_once_at_the_end() {
             assert!(pass.feed(piece, &mut out).error.is_none());
         }
         assert!(pass.finish(&mut out).error.is_none());
-        assert_eq!(costs(&out), [serde_json::json!(0.005)], "passthrough {options}");
-        assert_eq!(usages(&out).pop().unwrap()["cost"], 0.005, "passthrough {options}");
+        assert_eq!(
+            costs(&out),
+            [serde_json::json!(0.005)],
+            "passthrough {options}"
+        );
+        assert_eq!(
+            usages(&out).pop().unwrap()["cost"],
+            0.005,
+            "passthrough {options}"
+        );
     }
 }
 
@@ -334,7 +342,11 @@ fn a_stream_that_ends_without_its_usage_says_no_cost() {
     ];
     let req = request();
     for (dialect, out) in every_output(&events, &req, &priced()) {
-        assert!(costs(&out).is_empty(), "{dialect:?}: {}", String::from_utf8_lossy(&out));
+        assert!(
+            costs(&out).is_empty(),
+            "{dialect:?}: {}",
+            String::from_utf8_lossy(&out)
+        );
     }
 }
 

@@ -957,5 +957,5 @@
   "errors.resetHourPeriods": "Nur Tages-, Wochen- und Monatsfenster beginnen zu einer Stunde neu.",
   "errors.weekStartPeriod": "Nur Wochenfenster beginnen an einem gewählten Wochentag.",
   "errors.resetDayPeriod": "Nur Monatsfenster beginnen an einem gewählten Tag des Monats neu.",
-  "errors.usageCostArchived": "Das Projekt ist archiviert; seine Einstellung für Kosten in Antworten kann sich nicht ändern."
+  "errors.usageCostArchived": "Das Projekt ist archiviert; seine Kosten in Antworten lassen sich nicht ändern."
 }

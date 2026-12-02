@@ -957,5 +957,5 @@
   "errors.resetHourPeriods": "只有每日、每周和每月窗口可以在指定整点重置。",
   "errors.weekStartPeriod": "只有每周窗口可以从指定的星期开始。",
   "errors.resetDayPeriod": "只有每月窗口可以在指定日期重置。",
-  "errors.usageCostArchived": "项目已归档；无法更改其回复费用设置。"
+  "errors.usageCostArchived": "该项目已归档，其回复中的费用无法更改。"
 }

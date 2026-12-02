@@ -1381,8 +1381,12 @@ impl ResponsesState {
                                 u.web_searches = Some(searches);
                             }
                             priced = self.pricer.as_ref().and_then(|pricer| {
-                                let usage =
-                                    crate::cost::priced_raw(u_raw, Some(&u), pricer, crate::cost::SNAKE)?;
+                                let usage = crate::cost::priced_raw(
+                                    u_raw,
+                                    Some(&u),
+                                    pricer,
+                                    crate::cost::SNAKE,
+                                )?;
                                 crate::cost::with_member(
                                     &frame.data,
                                     &["response", "usage"],
@@ -1788,7 +1792,8 @@ impl AnthropicState {
                     )
                 {
                     priced = self.pricer.as_ref().and_then(|pricer| {
-                        let usage = crate::cost::priced_raw(u_raw, Some(&u), pricer, crate::cost::SNAKE)?;
+                        let usage =
+                            crate::cost::priced_raw(u_raw, Some(&u), pricer, crate::cost::SNAKE)?;
                         crate::cost::with_member(&frame.data, &["usage"], &usage)
                     });
                     self.usage = u;

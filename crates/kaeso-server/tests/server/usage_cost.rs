@@ -11,7 +11,12 @@ use serde_json::{Value, json};
 
 const MODEL: &str = "claude-haiku-4-5";
 const FLASH: &str = "deepseek-flash";
-const SAID_BY_THE_PROVIDER: [&str; 4] = ["cost_partial", "cost_currency", "cost_in_currency", "cost_details"];
+const SAID_BY_THE_PROVIDER: [&str; 4] = [
+    "cost_partial",
+    "cost_currency",
+    "cost_in_currency",
+    "cost_details",
+];
 
 async fn env() -> Env {
     common::v1::env(Some(Arc::new(Capture::default())), None).await
@@ -272,7 +277,14 @@ async fn a_cost_the_provider_wrote_never_reaches_the_app() {
         }
     }
     let key = key_without_costs(&env).await;
-    let r = call(&env, "/v1/messages", Some(&key), true, Some(messages(MODEL, hint))).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&key),
+        true,
+        Some(messages(MODEL, hint)),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert!(!r.text().contains("\"cost"), "{}", r.text());
     let mut body = messages(MODEL, hint);
@@ -286,17 +298,32 @@ async fn a_cost_the_provider_wrote_never_reaches_the_app() {
 async fn a_reply_without_the_providers_usage_says_the_estimate_and_a_stream_no_cost() {
     let (env, _provider) = env_with_chat_provider().await;
     let hint = "Hello there [mock:fixture=without-usage]";
-    let r = call(&env, "/v1/messages", Some(&env.key), true, Some(messages(FLASH, hint))).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages(FLASH, hint)),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert!(env.outcomes().await.last().unwrap().usage_estimated);
     let cost = logged_cost(&env).await;
     assert_eq!(r.json()["usage"]["cost"], cost, "{}", r.text());
     assert_eq!(
-        r.header("kaeso-cost").map(|h| serde_json::from_str::<Value>(h).unwrap()),
+        r.header("kaeso-cost")
+            .map(|h| serde_json::from_str::<Value>(h).unwrap()),
         Some(cost)
     );
     // A Chat reply without usage keeps having none; the header still says the estimate.
-    let r = call(&env, "/v1/chat/completions", Some(&env.key), false, Some(chat(FLASH, hint))).await;
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(chat(FLASH, hint)),
+    )
+    .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert!(r.json().get("usage").is_none(), "{}", r.text());
     assert!(r.header("kaeso-cost").is_some_and(|h| h != "0"));
@@ -325,7 +352,11 @@ async fn a_gemini_stream_says_its_cost_in_its_last_chunk() {
     let events = frames(&s);
     let costs = with_cost(&events);
     assert_eq!(costs.len(), 1, "{}", s.text());
-    assert!(std::ptr::eq(costs[0], events.last().unwrap()), "{}", s.text());
+    assert!(
+        std::ptr::eq(costs[0], events.last().unwrap()),
+        "{}",
+        s.text()
+    );
     assert_eq!(costs[0]["usageMetadata"]["cost"], logged_cost(&env).await);
 }
 

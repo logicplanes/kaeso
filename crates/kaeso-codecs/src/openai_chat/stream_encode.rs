@@ -451,7 +451,10 @@ impl ChatStreamEncoder {
             Some(choices) if !choices.is_empty() => {}
             Some(_) if early && !self.running_usage_asked => {
                 let mut chunk = Vec::new();
-                crate::sse::write_frame_extra(&mut chunk, &serde_json::value::to_raw_value(&frame)?)?;
+                crate::sse::write_frame_extra(
+                    &mut chunk,
+                    &serde_json::value::to_raw_value(&frame)?,
+                )?;
                 self.usage_chunk = Some(chunk);
                 return Ok(Moved::Held);
             }

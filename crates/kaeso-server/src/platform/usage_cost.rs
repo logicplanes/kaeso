@@ -13,7 +13,7 @@ use crate::platform::params::Path;
 use crate::services::response_cache::forget;
 use crate::state::AppState;
 
-const ARCHIVED: &str = "The project is archived; its usage cost setting cannot change.";
+const ARCHIVED: &str = "The project is archived; its cost in replies cannot change.";
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[schema(description = "Whether a project's replies say what each request cost.")]

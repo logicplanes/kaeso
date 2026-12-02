@@ -327,7 +327,7 @@ const messages = (): Rule[] => [
   rule("errors.storedResponsesOffInOrg", () =>
     t("errors.storedResponsesOffInOrg", "The organization doesn't allow stored responses; a project can't turn them on."),
   ),
-  rule("errors.usageCostArchived", () => t("errors.usageCostArchived", "The project is archived; its usage cost setting cannot change.")),
+  rule("errors.usageCostArchived", () => t("errors.usageCostArchived", "The project is archived; its cost in replies cannot change.")),
   rule("errors.storedResponsesArchived", () => t("errors.storedResponsesArchived", "The project is archived; its stored responses setting cannot change.")),
   rule("errors.projectArchivedResponseCache", () => t("errors.projectArchivedResponseCache", "The project is archived; its response cache cannot change.")),
   rule("errors.responseCacheTtlRange", () => t("errors.responseCacheTtlRange", "Must be 60 to 604800 seconds (1 minute to 7 days).")),

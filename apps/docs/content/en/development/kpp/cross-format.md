@@ -239,9 +239,9 @@ A tool call's arguments are a JSON object in every format. Chat Completions and 
 
 ## Cost in usage
 
-`kaeso_kpp::Cost` is what a gateway charged for a request: the amount in US dollars as a decimal string (`Amount`), whether a part had no price (`partial`), and the same amount in another currency (`LocalCost`). It is not a field of `Usage`, because no provider's reply says it: a decoder never fills it, and a `cost` a provider such as OpenRouter writes stays in `usage.raw`.
+`kaeso_codecs::Cost` is what a gateway charged: the US dollar amount as a decimal string (`Amount`), whether a part had no price (`partial`), and the amount in another currency (`LocalCost`). It is not part of KPP's `Usage`, because no provider's reply says it: a decoder never fills it, and a `cost` a provider such as OpenRouter writes stays in `usage.raw`.
 
-An encoder gets the cost from `EncodeCtx::pricer`, a `Pricer` it calls with the reply's final usage. With a pricer, every encoder first removes the cost members a provider wrote, then writes the pricer's cost into the reply's usage, or for a stream into its last usage event, also when it forwards a provider's stream of the same dialect. Without a pricer, usage is written as it came.
+An encoder gets the cost from `EncodeCtx::pricer`, a `Pricer` it calls with the usage the reply ends with. With a pricer, every encoder removes the cost members a provider wrote from every usage object. It writes the pricer's cost into the last one only: the reply's usage or the usage a stream ends with. A provider's stream of the same dialect that it forwards gets it too. Running usage, such as Chat Completions usage before the `finish_reason` or Gemini's on earlier chunks, gets no cost. Without a pricer, usage is written as it came. The amount goes out as a JSON number only with at most 15 significant digits, which a double holds exactly; a longer one is left out.
 
 | Wire | KPP |
 |---|---|
