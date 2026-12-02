@@ -417,7 +417,7 @@
   "project.guardrails.choose": "选择防护规则",
   "project.guardrails.chooseHint": "请求会从上到下依次经过所选的防护规则。",
   "project.guardrails.down": "下移 {name}",
-  "project.guardrails.hint": "组织对此项目聊天请求的检查，按顺序执行。",
+  "project.guardrails.hint": "组织对此项目请求的检查，按顺序执行。",
   "project.guardrails.none": "没有防护规则；请求不经检查直接发送给模型。",
   "project.guardrails.loadFailed": "无法加载防护规则",
   "project.guardrails.position": "第 {n} 条，共 {count} 条",
@@ -448,5 +448,6 @@
   "project.usageCost.hint": "编程工具和 SDK 从回复中读取请求的费用。",
   "project.usageCost.use": "在 usage 对象中写入费用",
   "project.usageCost.onHint": "所有者可查看费用的密钥会收到 usage.cost。",
-  "project.usageCost.offHint": "回复只包含服务商 API 定义的内容。"
+  "project.usageCost.offHint": "回复只包含服务商 API 定义的内容。",
+  "project.guardrails.unchecked": "实时会话、转录、变声和请求中的媒体不经检查直接通过。"
 }

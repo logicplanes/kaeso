@@ -242,6 +242,7 @@
   "errors.guardrails.rulesRequestsOnly": "Built-in rules check requests only; leave out `phases`.",
   "errors.guardrails.sampleTooLong": "`text` takes at most 100000 characters.",
   "errors.guardrails.testNeedsReply": "A test of the `reply` phase needs a `reply`.",
+  "errors.guardrails.testReplyChat": "Only chat replies are checked; test the `reply` phase with `chat`.",
   "errors.guardrails.timeout": "`timeout_ms` must be from 100 to 10000 milliseconds.",
   "errors.guardrails.tooManyPatterns": "`rules.custom` takes at most 20 patterns.",
   "errors.guardrails.twice": "`{id}` is in the list twice.",

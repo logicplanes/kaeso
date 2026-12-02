@@ -29,6 +29,7 @@ mod error_copy;
 mod exchange_rates;
 mod gateway_overhead;
 mod gemini_apps;
+mod guardrail_endpoints;
 mod guardrails;
 mod images;
 mod ingest;

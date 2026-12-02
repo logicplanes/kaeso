@@ -1183,6 +1183,7 @@ const messages = (): Rule[] => [
   rule("errors.guardrails.notOrgGuardrail", (v) => t("errors.guardrails.notOrgGuardrail", "`{id}` is not a guardrail of this organization.", v)),
   rule("errors.guardrails.twice", (v) => t("errors.guardrails.twice", "`{id}` is in the list twice.", v)),
   rule("errors.guardrails.testNeedsReply", () => t("errors.guardrails.testNeedsReply", "A test of the `reply` phase needs a `reply`.")),
+  rule("errors.guardrails.testReplyChat", () => t("errors.guardrails.testReplyChat", "Only chat replies are checked; test the `reply` phase with `chat`.")),
   rule("errors.guardrails.urlOnlyHttp", () => t("errors.guardrails.urlOnlyHttp", "`url` is only for guardrails of kind `http`.")),
   rule("errors.guardrails.rulesOnlyRules", () => t("errors.guardrails.rulesOnlyRules", "`rules` is only for guardrails of kind `rules`.")),
   rule("errors.guardrails.rulesNeeded", () => t("errors.guardrails.rulesNeeded", "Guardrails of kind `rules` need `rules`.")),

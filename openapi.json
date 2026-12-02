@@ -33980,6 +33980,22 @@
         },
         "additionalProperties": false
       },
+      "GuardrailEndpoint": {
+        "type": "string",
+        "description": "What a checked request asks a model for.",
+        "enum": [
+          "chat",
+          "token_count",
+          "embedding",
+          "rerank",
+          "decision",
+          "image",
+          "video",
+          "speech",
+          "sound_effect",
+          "music"
+        ]
+      },
       "GuardrailFailure": {
         "type": "string",
         "description": "Why a guardrail gave no usable answer; its On error setting then\ndecided.",
@@ -34509,6 +34525,10 @@
           "messages"
         ],
         "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/GuardrailEndpoint",
+            "description": "The endpoint the sample is from; `chat` when absent, and always `chat` for the\n`reply` phase."
+          },
           "messages": {
             "type": "array",
             "items": {

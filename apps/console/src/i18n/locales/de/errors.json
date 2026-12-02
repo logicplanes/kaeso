@@ -845,6 +845,7 @@
   "errors.guardrails.replyBlocked": "Die Guardrail `{name}` hat die Antwort des Modells blockiert.",
   "errors.guardrails.replyBlockedBecause": "Die Guardrail `{name}` hat die Antwort des Modells blockiert: {reason}",
   "errors.guardrails.testNeedsReply": "Ein Test der Phase `reply` braucht eine `reply`.",
+  "errors.guardrails.testReplyChat": "Nur Chat-Antworten werden geprüft; testen Sie die Phase `reply` mit `chat`.",
   "errors.guardrails.timeout": "`timeout_ms` muss zwischen 100 und 10000 Millisekunden liegen.",
   "errors.guardrails.twice": "`{id}` steht zweimal in der Liste.",
   "errors.guardrails.unchecked": "Die Guardrail `{name}` konnte diese Anfrage nicht prüfen, deshalb hat Kaeso sie abgelehnt; versuchen Sie es gleich noch einmal.",

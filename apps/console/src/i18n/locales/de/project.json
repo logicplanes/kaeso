@@ -417,7 +417,7 @@
   "project.guardrails.choose": "Guardrails wählen",
   "project.guardrails.chooseHint": "Anfragen durchlaufen die gewählten Guardrails von oben nach unten.",
   "project.guardrails.down": "{name} nach unten",
-  "project.guardrails.hint": "Die Prüfungen der Organisation für Chat-Anfragen des Projekts, der Reihe nach.",
+  "project.guardrails.hint": "Die Prüfungen der Organisation für die Anfragen dieses Projekts, der Reihe nach.",
   "project.guardrails.none": "Keine Guardrails; Anfragen gehen ungeprüft an die Modelle.",
   "project.guardrails.loadFailed": "Die Guardrails konnten nicht geladen werden",
   "project.guardrails.position": "{n} von {count}",
@@ -448,5 +448,6 @@
   "project.usageCost.hint": "Coding-Tools und SDKs lesen die Kosten einer Anfrage aus der Antwort.",
   "project.usageCost.use": "Kosten ins Nutzungsobjekt schreiben",
   "project.usageCost.onHint": "usage.cost für Schlüssel, deren Inhaber Kosten sehen darf.",
-  "project.usageCost.offHint": "Antworten enthalten nur, was die Anbieter-API kennt."
+  "project.usageCost.offHint": "Antworten enthalten nur, was die Anbieter-API kennt.",
+  "project.guardrails.unchecked": "Echtzeit-Sitzungen, Transkriptionen, Stimmwechsel und Medien in Anfragen gehen ungeprüft durch."
 }

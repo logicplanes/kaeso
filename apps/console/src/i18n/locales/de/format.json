@@ -317,5 +317,15 @@
   "format.limitKind.outputTokenRate": "Output-Token-Rate",
   "format.limitKind.cachedTokenRate": "Cache-Token-Rate",
   "format.audit.kind.usageCost": "Kosten in Antworten",
-  "format.audit.action.usageCostProjectUpdate": "Kosten in Antworten eines Projekts ein- oder ausgeschaltet"
+  "format.audit.action.usageCostProjectUpdate": "Kosten in Antworten eines Projekts ein- oder ausgeschaltet",
+  "format.guardrail.endpoint.chat": "Chat",
+  "format.guardrail.endpoint.tokenCount": "Token-Zählung",
+  "format.guardrail.endpoint.embedding": "Embedding",
+  "format.guardrail.endpoint.rerank": "Reranking",
+  "format.guardrail.endpoint.decision": "Entscheidung",
+  "format.guardrail.endpoint.image": "Bild-Prompt",
+  "format.guardrail.endpoint.video": "Video-Prompt",
+  "format.guardrail.endpoint.speech": "Sprache",
+  "format.guardrail.endpoint.soundEffect": "Soundeffekt",
+  "format.guardrail.endpoint.music": "Musik"
 }
