@@ -13,6 +13,7 @@ Jede Installation stellt auf ihrer Domain zwei APIs bereit. Apps rufen Modelle �
 - [Audio-API](audio.md): Sprache erzeugen und Audio transkribieren oder 체bersetzen, mit der Audio-API von OpenAI bei jedem Anbieter, der sie anbietet.
 - [Videos-API](videos.md): Videos mit der Videos API von OpenAI bei jedem Anbieter machen, der Videos macht.
 - [Batches-API](batches.md): Viele Anfragen g체nstiger ausf체hren, mit OpenAIs Batch- und Files-APIs.
+- [Message-Batches-API](message-batches.md): Viele Messages-Anfragen zum halben Preis ausf체hren, mit Anthropics Message-Batches-API.
 - [Decisions-API](decisions.md): Entscheidungsmodellen typisierte Fragen im Entscheidungsformat von OpenAI, TypeSafe oder Gemini stellen.
 - [Rerank-API](rerank.md): Dokumente im Rerank-Format von Cohere danach ordnen, wie gut sie eine Anfrage beantworten.
 - [ElevenLabs-API](elevenlabs.md): Sprache, Kl채nge, Musik und Transkription von ElevenLabs mit den offiziellen SDKs von ElevenLabs aufrufen.

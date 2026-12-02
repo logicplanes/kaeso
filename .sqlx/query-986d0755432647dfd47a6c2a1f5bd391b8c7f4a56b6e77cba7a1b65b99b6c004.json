@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE batches SET accounted_at = $2, settling_until = NULL WHERE id = $1 AND accounted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "986d0755432647dfd47a6c2a1f5bd391b8c7f4a56b6e77cba7a1b65b99b6c004"
+}
