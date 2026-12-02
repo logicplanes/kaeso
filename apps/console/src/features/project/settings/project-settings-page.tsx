@@ -22,7 +22,7 @@ import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
-import { modelLifecycleQuery, projectLogSettingsQuery } from "~/api/queries/project-settings";
+import { modelLifecycleQuery, projectLogSettingsQuery, projectUsageCostQuery } from "~/api/queries/project-settings";
 import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -48,13 +48,15 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
   // down. The page waits for its first answer; it loads beside the project.
   const models = rights.has("models.view");
   const lifecycle = useQuery({ ...modelLifecycleQuery(org, project), enabled: models });
+  // Cost in replies describes its setting only once it's in, the same way.
+  const usageCost = useQuery(projectUsageCostQuery(org, project));
   const p = view.data;
   return (
     <>
       <ProjectHeader org={org} project={project} page={common.settings()} path="settings" />
       <AppFrame.Body padding="page">
         <div className="flex w-full flex-col lg:mx-auto lg:max-w-720">
-          {!p || (models && awaitingFirst(lifecycle)) ? (
+          {!p || awaitingFirst(usageCost) || (models && awaitingFirst(lifecycle)) ? (
             <SettingsLoading rows={4} />
           ) : (
             <>

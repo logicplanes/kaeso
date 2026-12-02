@@ -17,6 +17,18 @@ function setUp({ rights, enabled = true, archived = false }: { rights?: string[]
 }
 
 describe("project cost in replies", () => {
+  it("is drawn with the rest of the page, its row already described, so Archive under it doesn't drop", async () => {
+    setUp();
+    const held: ((s: { enabled: boolean }) => void)[] = [];
+    on("GET", COST, () => new Promise((r) => held.push(r)));
+    await renderApp(projectPath("settings"));
+    await waitFor(() => expect(requests("GET", COST)).toHaveLength(1));
+    expect(screen.queryByRole("heading", { name: "Archive" })).not.toBeInTheDocument();
+    held.splice(0).forEach((r) => r({ enabled: true }));
+    expect(await screen.findByRole("heading", { name: "Archive" })).toBeInTheDocument();
+    expect(screen.getByText("Keys whose owner may view costs get usage.cost.")).toBeInTheDocument();
+  });
+
   it("turns the cost in replies off and on", async () => {
     setUp();
     let current = { enabled: true };
