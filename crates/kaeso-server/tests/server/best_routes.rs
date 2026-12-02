@@ -803,6 +803,9 @@ async fn every_gateway_sees_the_requests_another_one_answered() {
     assert!(samples(0) >= 20, "{branches}");
     assert!(branches[0]["value"].is_u64());
 
+    // The mock answers both within a few milliseconds, and a slow first connection can make
+    // either one look slower; written numbers decide which goes first.
+    measured(&env, "anthropic", "claude-haiku-4-5", 100, 1000, 20.0).await;
     measured(&env, "openai", "gpt-4o", 25, 0, 20.0).await;
     let r = call_app(
         &other,
