@@ -4371,6 +4371,57 @@
         "x-kaeso-access": "right:account.update"
       }
     },
+    "/platform/v1/me/address": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "The address this request came from, as allowed networks see it.",
+        "description": "**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "getMeAddress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallerAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      }
+    },
     "/platform/v1/me/agent-requests/approve": {
       "post": {
         "tags": [
@@ -13940,6 +13991,94 @@
         "x-kaeso-access": "right:platform_keys.view"
       }
     },
+    "/platform/v1/orgs/{org}/platform-keys/{key}/allowed-networks": {
+      "put": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Sets the networks an org platform key may be used from, within the\norganization's; an empty list removes the key's own.",
+        "description": "**Right:** `platform_keys.create` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "operationId": "putOrgsOrgPlatformKeysKeyAllowedNetworks",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgPlatformKeyId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowedNetworks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:platform_keys.create"
+      }
+    },
     "/platform/v1/orgs/{org}/platform-keys/{key}/archive": {
       "post": {
         "tags": [
@@ -15089,6 +15228,94 @@
         "x-kaeso-access": "right:models.manage"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/allowed-networks": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Sets the networks the project's API keys may be used from, within the\norganization's; an empty list leaves the organization's alone.",
+        "description": "**Right:** `security.allowed_networks.project.manage` on the project in the path.",
+        "operationId": "putOrgsOrgProjectsProjectAllowedNetworks",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowedNetworks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:security.allowed_networks.project.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/archive": {
       "post": {
         "tags": [
@@ -16217,6 +16444,102 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/KeyRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/keys/{key}/allowed-networks": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Sets the networks a key may be used from, within the organization's and\nthe project's; an empty list removes the key's own.",
+        "description": "**Right:** `keys.all.manage` on the project in the path.",
+        "operationId": "putOrgsOrgProjectsProjectKeysKeyAllowedNetworks",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ApiKeyId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowedNetworks"
               }
             }
           },
@@ -27069,6 +27392,86 @@
         "x-kaeso-access": "right:members.rights.update"
       }
     },
+    "/platform/v1/orgs/{org}/security/allowed-networks": {
+      "put": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Sets the networks the org's API keys may be used from; an empty list\nallows every address. Console sessions aren't checked.",
+        "description": "**Right:** `security.allowed_networks.manage` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "operationId": "putOrgsOrgSecurityAllowedNetworks",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowedNetworks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:security.allowed_networks.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/security/key-policy": {
       "put": {
         "tags": [
@@ -30215,6 +30618,28 @@
           }
         }
       },
+      "AllowedNetworks": {
+        "type": "object",
+        "description": "The networks API keys may be used from.",
+        "required": [
+          "allowed_networks"
+        ],
+        "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At most 50 IPv4 or IPv6 networks in CIDR notation; a single address counts\nas its own network. An empty list allows every address.",
+            "example": [
+              "203.0.113.0/24",
+              "2001:db8::/32"
+            ],
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": false
+      },
       "ApiKeyId": {
         "type": "string",
         "examples": [
@@ -30452,6 +30877,20 @@
               "type": "string"
             },
             "description": "Model ids the catalogue already had."
+          }
+        }
+      },
+      "CallerAddress": {
+        "type": "object",
+        "description": "The address a request came from.",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The caller's address as Kaeso reads it, behind the trusted proxies; `null`\nwhen it can't be read. API keys are checked against this address.",
+            "example": "203.0.113.7"
           }
         }
       },
@@ -30843,12 +31282,20 @@
               "redacted",
               "state",
               "created_by",
-              "created_at"
+              "created_at",
+              "allowed_networks"
             ],
             "properties": {
               "access": {
                 "$ref": "#/components/schemas/KeyAccess",
                 "description": "What it may call."
+              },
+              "allowed_networks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The networks it may be used from, in CIDR notation, within the\norganization's and the project's; empty for no list of its own."
               },
               "created_at": {
                 "type": "string",
@@ -30957,9 +31404,17 @@
               "redacted",
               "state",
               "created_by",
-              "created_at"
+              "created_at",
+              "allowed_networks"
             ],
             "properties": {
+              "allowed_networks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The networks it may be used from, in CIDR notation, within the\norganization's; empty for no list of its own."
+              },
               "created_at": {
                 "type": "string",
                 "format": "date-time",
@@ -35268,6 +35723,13 @@
                 "$ref": "#/components/schemas/KeyAccess",
                 "description": "What it may call; default `inference`."
               },
+              "allowed_networks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The networks it may be used from, in CIDR notation: at most 50; absent or\nempty for no list of its own."
+              },
               "limits": {
                 "type": [
                   "array",
@@ -35549,12 +36011,20 @@
           "redacted",
           "state",
           "created_by",
-          "created_at"
+          "created_at",
+          "allowed_networks"
         ],
         "properties": {
           "access": {
             "$ref": "#/components/schemas/KeyAccess",
             "description": "What it may call."
+          },
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks it may be used from, in CIDR notation, within the\norganization's and the project's; empty for no list of its own."
           },
           "created_at": {
             "type": "string",
@@ -37859,12 +38329,20 @@
                 "redacted",
                 "state",
                 "created_by",
-                "created_at"
+                "created_at",
+                "allowed_networks"
               ],
               "properties": {
                 "access": {
                   "$ref": "#/components/schemas/KeyAccess",
                   "description": "What it may call."
+                },
+                "allowed_networks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The networks it may be used from, in CIDR notation, within the\norganization's and the project's; empty for no list of its own."
                 },
                 "created_at": {
                   "type": "string",
@@ -39197,9 +39675,17 @@
                 "redacted",
                 "state",
                 "created_by",
-                "created_at"
+                "created_at",
+                "allowed_networks"
               ],
               "properties": {
+                "allowed_networks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The networks it may be used from, in CIDR notation, within the\norganization's; empty for no list of its own."
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time",
@@ -40269,10 +40755,18 @@
                 "org_id",
                 "name",
                 "content_logging",
+                "allowed_networks",
                 "retries",
                 "created_at"
               ],
               "properties": {
+                "allowed_networks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The networks its API keys may be used from, in CIDR notation, within the\norganization's; empty for no list of its own."
+                },
                 "archived_at": {
                   "type": [
                     "string",
@@ -44684,6 +45178,13 @@
               "name"
             ],
             "properties": {
+              "allowed_networks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The networks it may be used from, in CIDR notation: at most 50; absent or\nempty for no list of its own."
+              },
               "name": {
                 "type": "string",
                 "description": "A name to recognise it by.",
@@ -44703,9 +45204,17 @@
           "redacted",
           "state",
           "created_by",
-          "created_at"
+          "created_at",
+          "allowed_networks"
         ],
         "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks it may be used from, in CIDR notation, within the\norganization's; empty for no list of its own."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -45423,10 +45932,18 @@
           "content_retention_days",
           "require_2fa",
           "require_sso",
+          "allowed_networks",
           "currency",
           "created_at"
         ],
         "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks its API keys may be used from, in CIDR notation; empty for\nevery address."
+          },
           "avatar_url": {
             "type": [
               "string",
@@ -47304,10 +47821,18 @@
           "org_id",
           "name",
           "content_logging",
+          "allowed_networks",
           "retries",
           "created_at"
         ],
         "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks its API keys may be used from, in CIDR notation, within the\norganization's; empty for no list of its own."
+          },
           "archived_at": {
             "type": [
               "string",
@@ -49247,10 +49772,18 @@
         "required": [
           "require_2fa",
           "require_sso",
+          "allowed_networks",
           "sso_redirect_url",
           "shared_links"
         ],
         "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks its API keys may be used from, in CIDR notation; empty for\nevery address."
+          },
           "max_key_lifetime_days": {
             "type": [
               "integer",

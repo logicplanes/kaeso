@@ -51,7 +51,7 @@ pub fn parse(entries: &[String]) -> ApiResult<Vec<IpNet>> {
             .ok_or_else(|| {
                 ApiError::invalid(
                     FIELD,
-                    "Every entry of `allowed_networks` must be an IPv4 or IPv6 network such as `203.0.113.0/24`.",
+                    "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.",
                 )
             })?;
         if !nets.contains(&net) {

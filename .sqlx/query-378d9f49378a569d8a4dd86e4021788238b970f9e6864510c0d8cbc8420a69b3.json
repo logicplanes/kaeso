@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_platform_keys SET allowed_networks = $3, updated_at = now() WHERE org_id = $1 AND id = $2 AND archived_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "CidrArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "378d9f49378a569d8a4dd86e4021788238b970f9e6864510c0d8cbc8420a69b3"
+}

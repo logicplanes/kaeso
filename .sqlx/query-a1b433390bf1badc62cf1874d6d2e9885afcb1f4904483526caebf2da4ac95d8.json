@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE organizations SET name = $2, content_logging = $3, metadata_retention_days = $4, content_retention_days = $5, require_2fa = $6, require_sso = $7, max_key_lifetime_days = $8, sso_default_preset = $9, state = $10, deletion_due_at = $11, avatar = $12, sso_default_role_id = $13, currency = $14, limits_time_zone = $15, allowed_networks = $16, updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Bool",
+        "Int4",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "CidrArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1b433390bf1badc62cf1874d6d2e9885afcb1f4904483526caebf2da4ac95d8"
+}
