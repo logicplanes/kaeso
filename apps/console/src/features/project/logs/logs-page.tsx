@@ -21,7 +21,7 @@ import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
 import { CLIENT_IDS, clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
-import { formatDuration, formatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatNumber, formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { DIALECTS, ERROR_KIND_IDS, dialectLabel, errorKindLabel } from "~/format/labels";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -92,6 +92,9 @@ type FilterId =
   | "response_cache"
   | "min_duration_ms"
   | "tag"
+  | "feedback"
+  | "min_score"
+  | "max_score"
   | "error_message"
   | "client"
   | "guardrail_action"
@@ -121,8 +124,14 @@ const FILTER_IDS: FilterId[] = [
   "min_duration_ms",
   "min_cost",
   "tag",
+  "feedback",
+  "min_score",
+  "max_score",
   "guardrail_action",
 ];
+// Scores a request's feedback may reach at least or stay at most, from 0 to 1.
+const SCORES = [0, 0.25, 0.5, 0.75, 1];
+const scoreOf = (v: string | undefined) => (v === undefined || v === "" ? undefined : Number(v));
 const GUARDRAIL_ACTIONS = ["allow", "block", "replace"] as const;
 // Durations a request may take at least, in milliseconds.
 const SLOWER_THAN = [1_000, 5_000, 10_000, 30_000, 60_000];
@@ -133,6 +142,9 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   model: (model) => ({ model }),
   requested_model: (requested_model) => ({ requested_model }),
   tag: (tag) => ({ tag }),
+  feedback: (feedback) => ({ feedback }),
+  min_score: (v) => ({ min_score: scoreOf(v) }),
+  max_score: (v) => ({ max_score: scoreOf(v) }),
   error_message: (error_message) => ({ error_message }),
   client: (client) => ({ client }),
   guardrail_action: (v) => ({ guardrail_action: GUARDRAIL_ACTIONS.find((a) => a === v) }),
@@ -158,6 +170,9 @@ const filterLabel = (id: FilterId): string =>
     model: common.model(),
     requested_model: t("logs.filter.requestedModel", "Requested model"),
     tag: t("logs.filter.tag", "Tag"),
+    feedback: t("logs.filter.feedback", "Feedback"),
+    min_score: t("logs.filter.minScore", "Score at least"),
+    max_score: t("logs.filter.maxScore", "Score at most"),
     error_message: t("logs.filter.errorMessage", "Error message"),
     client: t("logs.filter.client", "Client"),
     guardrail_action: t("logs.filter.guardrail", "Guardrail"),
@@ -194,6 +209,13 @@ function tagChoices(rows: readonly { tags: string[] }[], current: string | undef
   const tags = new Set(rows.flatMap((r) => r.tags));
   if (current) tags.add(current);
   return [...tags].sort().map((tag) => ({ value: tag, label: tag }));
+}
+
+// As with tags: the names of the scores on the requests loaded, and the one in the address.
+function feedbackChoices(rows: readonly { feedback: { name: string }[] }[], current: string | undefined): FilterChipChoice[] {
+  const names = new Set(rows.flatMap((r) => r.feedback.map((f) => f.name)));
+  if (current) names.add(current);
+  return [...names].sort().map((name) => ({ value: name, label: name }));
 }
 
 function requestedNames(models: { provider: string; model_id: string }[], aliases: { name: string }[]): FilterChipChoice[] {
@@ -301,37 +323,41 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   ? requested
                   : id === "tag"
                     ? tagChoices(rows, filters.tag)
-                    : id === "error_message"
-                      ? messageChoices(commonErrors.data ?? [], filters.error_message)
-                      : id === "client"
-                        ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
-                        : id === "guardrail_action"
-                          ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                          : id === "endpoint"
-                            ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                            : id === "min_cost"
-                              ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                              : id === "failed"
-                                ? [
-                                    { value: "true", label: outcomeLabel(true) },
-                                    { value: "false", label: outcomeLabel(false) },
-                                  ]
-                                : id === "response_cache"
-                                  ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                  : id === "min_duration_ms"
-                                    ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                    : id === "stream"
-                                      ? [
-                                          { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                          { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                        ]
-                                      : id === "source_id"
-                                        ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                        : [
-                                            { value: "api", label: "API" },
-                                            { value: "playground", label: t("logs.source.playground", "Playground") },
-                                            { value: "observed", label: t("logs.source.observed", "Observed") },
-                                          ];
+                    : id === "feedback"
+                      ? feedbackChoices(rows, filters.feedback)
+                      : id === "min_score" || id === "max_score"
+                        ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
+                        : id === "error_message"
+                          ? messageChoices(commonErrors.data ?? [], filters.error_message)
+                          : id === "client"
+                            ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
+                            : id === "guardrail_action"
+                              ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                              : id === "endpoint"
+                                ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                : id === "min_cost"
+                                  ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                  : id === "failed"
+                                    ? [
+                                        { value: "true", label: outcomeLabel(true) },
+                                        { value: "false", label: outcomeLabel(false) },
+                                      ]
+                                    : id === "response_cache"
+                                      ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                      : id === "min_duration_ms"
+                                        ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                        : id === "stream"
+                                          ? [
+                                              { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                              { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                            ]
+                                          : id === "source_id"
+                                            ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                            : [
+                                                { value: "api", label: "API" },
+                                                { value: "playground", label: t("logs.source.playground", "Playground") },
+                                                { value: "observed", label: t("logs.source.observed", "Observed") },
+                                              ];
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
@@ -369,7 +395,14 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               : {
                   values: choice(id),
                   searchable:
-                    id === "key" || id === "member" || id === "alias" || id === "endpoint" || id === "requested_model" || id === "tag" || id === "source_id",
+                    id === "key" ||
+                    id === "member" ||
+                    id === "alias" ||
+                    id === "endpoint" ||
+                    id === "requested_model" ||
+                    id === "tag" ||
+                    id === "feedback" ||
+                    id === "source_id",
                   ...(id === "error_message"
                     ? {
                         operator: t("logs.filter.contains", "contains"),

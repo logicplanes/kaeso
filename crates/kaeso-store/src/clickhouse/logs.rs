@@ -172,6 +172,16 @@ pub struct Filter {
     pub guardrail_action: Option<String>,
     /// The source that reported the requests; the nil id for the gateway's own.
     pub source_id: Option<Uuid>,
+    /// Only requests with a feedback score that matches.
+    pub score: Option<ScoreFilter>,
+}
+
+/// A feedback score a request must have: its name, and the range its value lies in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScoreFilter {
+    pub name: Option<String>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
 }
 
 /// User-agent prefixes and the client app each names, compared without case. An entry's
@@ -256,7 +266,7 @@ pub async fn search(
     let mut sql =
         String::from("SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ?");
     let mut q_parts: Vec<Bind> = vec![Bind::Uuid(org), Bind::Uuid(project)];
-    filter_sql(f, &mut sql, &mut q_parts);
+    filter_sql(f, org, project, &mut sql, &mut q_parts);
     if let Some((at, id)) = after {
         sql.push_str(" AND (started_at, request_id) < (fromUnixTimestamp64Milli(?), ?)");
         q_parts.push(Bind::Millis(at));
@@ -278,6 +288,7 @@ enum Bind {
     U16(u16),
     I64(i64),
     Bool(bool),
+    F64(f64),
 }
 
 impl Bind {
@@ -291,11 +302,12 @@ impl Bind {
             Bind::U16(v) => q.bind(v),
             Bind::I64(v) => q.bind(v),
             Bind::Bool(v) => q.bind(v),
+            Bind::F64(v) => q.bind(v),
         }
     }
 }
 
-fn filter_sql(f: &Filter, sql: &mut String, binds: &mut Vec<Bind>) {
+fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mut Vec<Bind>) {
     if let Some(t) = f.from {
         sql.push_str(" AND started_at >= fromUnixTimestamp64Milli(?)");
         binds.push(Bind::Millis(t));
@@ -403,6 +415,36 @@ fn filter_sql(f: &Filter, sql: &mut String, binds: &mut Vec<Bind>) {
         sql.push_str(&format!(" AND {} = ?", CLIENT_SQL.as_str()));
         binds.push(Bind::Str(c.clone()));
     }
+    if let Some(score) = &f.score {
+        sql.push_str(
+            " AND request_id IN (SELECT request_id FROM request_feedback FINAL \
+             WHERE org_id = ? AND project_id = ? AND NOT deleted",
+        );
+        binds.push(Bind::Uuid(org));
+        binds.push(Bind::Uuid(project));
+        // A score has its request's start, so the range keeps the set to the partitions read.
+        if let Some(t) = f.from {
+            sql.push_str(" AND started_at >= fromUnixTimestamp64Milli(?)");
+            binds.push(Bind::Millis(t));
+        }
+        if let Some(t) = f.to {
+            sql.push_str(" AND started_at < fromUnixTimestamp64Milli(?)");
+            binds.push(Bind::Millis(t));
+        }
+        if let Some(n) = &score.name {
+            sql.push_str(" AND name = ?");
+            binds.push(Bind::Str(n.clone()));
+        }
+        if let Some(min) = score.min {
+            sql.push_str(" AND score >= ?");
+            binds.push(Bind::F64(min));
+        }
+        if let Some(max) = score.max {
+            sql.push_str(" AND score <= ?");
+            binds.push(Bind::F64(max));
+        }
+        sql.push(')');
+    }
 }
 
 /// One kind of failure: requests with the same error kind, status, provider and message once
@@ -449,7 +491,7 @@ pub async fn common_errors(
          FROM request_log WHERE org_id = ? AND project_id = ? AND status >= 400",
     );
     let mut binds: Vec<Bind> = vec![Bind::Uuid(org), Bind::Uuid(project)];
-    filter_sql(f, &mut sql, &mut binds);
+    filter_sql(f, org, project, &mut sql, &mut binds);
     let mut pattern = String::from("error_message");
     for (regex, with) in MESSAGE_VARIES {
         pattern = format!("replaceRegexpAll({pattern}, ?, ?)");
@@ -599,6 +641,7 @@ pub async fn shorten_expiry(
             "request_content",
             "tool_calls",
             "tool_call_content",
+            "request_feedback",
         ]
     };
     for table in tables {
@@ -634,6 +677,7 @@ pub async fn delete_range(
             "request_content",
             "tool_calls",
             "tool_call_content",
+            "request_feedback",
         ]
     };
     for table in tables {
@@ -701,6 +745,7 @@ const ORG_TABLES: &[&str] = &[
     "request_content_part",
     "tool_calls",
     "tool_call_content",
+    "request_feedback",
 ];
 
 pub async fn delete_org(ch: &ClickHouse, org: Uuid) -> Result<(), StoreError> {

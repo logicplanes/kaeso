@@ -15,6 +15,7 @@ Kaeso 以一个 Docker Compose 项目的形式运行在您的服务器上。[快
 - [域名和 TLS](domains-and-tls.md)：在自己的域名下提供 Kaeso，或放在已有的代理后面。
 - [电子邮件](email.md)：连接 SMTP 服务器，并了解 Kaeso 发送哪些邮件。
 - [登录和单点登录](sign-in.md)：选择登录方式，并在所有方式都失效时重新登录。
+- [SAML 单点登录](sign-in-saml.md)：通过 SAML 2.0 连接身份提供商，附 Okta、Entra ID 和 Google Workspace 的设置步骤。
 - [升级](upgrades.md)：手动、在控制台中或自动更新到新版本。
 - [备份和主密钥](backups.md)：备份数据库和主密钥，并轮换主密钥。
 - [健康状态和指标](monitoring.md)：检查健康状态、抓取 Prometheus 指标并阅读日志。

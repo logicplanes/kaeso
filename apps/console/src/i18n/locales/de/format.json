@@ -327,5 +327,7 @@
   "format.guardrail.endpoint.video": "Video-Prompt",
   "format.guardrail.endpoint.speech": "Sprache",
   "format.guardrail.endpoint.soundEffect": "Soundeffekt",
-  "format.guardrail.endpoint.music": "Musik"
+  "format.guardrail.endpoint.music": "Musik",
+  "format.audit.action.logsFeedbackSet": "Anfrage bewertet",
+  "format.audit.action.logsFeedbackDelete": "Bewertung einer Anfrage entfernt"
 }

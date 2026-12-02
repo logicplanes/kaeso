@@ -11,5 +11,6 @@ pub mod mock_videos;
 pub mod oauth;
 pub mod oidc;
 pub mod otel;
+pub mod saml;
 pub mod services;
 pub mod webhooks;

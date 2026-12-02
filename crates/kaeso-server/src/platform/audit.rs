@@ -88,6 +88,8 @@ actions! {
         LimitUpdate = "limit.update",
         LogsDelete = "logs.delete",
         LogsExport = "logs.export",
+        LogsFeedbackDelete = "logs.feedback_delete",
+        LogsFeedbackSet = "logs.feedback_set",
         LogsProjectContentLogging = "logs.project_content_logging",
         LogsProjectKeepMedia = "logs.project_keep_media",
         LogsSettingsUpdate = "logs.settings_update",
