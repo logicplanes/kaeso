@@ -45,12 +45,7 @@ describe("ModelCard", () => {
 describe("Announcement", () => {
   it("leads with its title, the kind of news under it and never above, then the summary and actions", () => {
     render(
-      <Announcement
-        eyebrow="New release"
-        title="Kaeso 40.5.0"
-        description="Search on every list."
-        actions={<button type="button">Read what's new</button>}
-      />,
+      <Announcement eyebrow="New release" title="Kaeso 40.5.0" description="Search on every list." actions={<button type="button">Read what's new</button>} />,
     );
     const section = screen.getByRole("heading", { name: "Kaeso 40.5.0", level: 2 }).closest("section") as HTMLElement;
     expect(section).toHaveTextContent("Kaeso 40.5.0New releaseSearch on every list.Read what's new");

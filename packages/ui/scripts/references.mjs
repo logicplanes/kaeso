@@ -50,7 +50,7 @@ const md = [
   ),
   "## Swatches",
   "",
-  "The colour a named thing such as a project keeps everywhere, given out in this order (`swatchColors`).",
+  "The colour a named thing such as a project keeps everywhere, given out in this order (`SWATCHES`, `nearestSwatches`).",
   "",
   ...table(
     ["Variable", "Swatch", "Light", "Dark"],

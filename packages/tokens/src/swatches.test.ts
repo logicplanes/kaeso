@@ -79,6 +79,7 @@ describe("swatches", () => {
   });
 
   it("keep all ten apart for typical vision", () => {
-    for (const [i, a] of swatches.entries()) for (const b of swatches.slice(i + 1)) expect(apart(a, b, [null]), `${a.name} and ${b.name}`).toBeGreaterThanOrEqual(5);
+    for (const [i, a] of swatches.entries())
+      for (const b of swatches.slice(i + 1)) expect(apart(a, b, [null]), `${a.name} and ${b.name}`).toBeGreaterThanOrEqual(5);
   });
 });

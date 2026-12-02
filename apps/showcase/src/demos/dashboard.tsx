@@ -1,5 +1,17 @@
 import { useState } from "react";
-import { Announcement, Button, CellInset, Dashboard, DashboardCell, Delta, Legend, MetricTabs, RankList, Readout, TimeseriesChart } from "@logicplanes/kaeso-ui";
+import {
+  Announcement,
+  Button,
+  CellInset,
+  Dashboard,
+  DashboardCell,
+  Delta,
+  Legend,
+  MetricTabs,
+  RankList,
+  Readout,
+  TimeseriesChart,
+} from "@logicplanes/kaeso-ui";
 import { StateSection } from "~/lib/states";
 
 export const meta = {

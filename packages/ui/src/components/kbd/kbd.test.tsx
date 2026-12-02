@@ -5,7 +5,8 @@ import { hydrateRoot } from "react-dom/client";
 import { Kbd } from "./kbd.js";
 
 const onPlatform = (platform: string) => Object.defineProperty(navigator, "platform", { configurable: true, value: platform });
-const withHints = (platform: string) => Object.defineProperty(navigator, "userAgentData", { configurable: true, value: { platform, mobile: false, brands: [] } });
+const withHints = (platform: string) =>
+  Object.defineProperty(navigator, "userAgentData", { configurable: true, value: { platform, mobile: false, brands: [] } });
 
 afterEach(() => {
   delete (navigator as unknown as Record<string, unknown>).platform;

@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { createElement, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { renderHook, waitFor } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { SWATCHES } from "@logicplanes/kaeso-ui";
-import { projectColors } from "./project-picture";
+import { queryClient } from "~/query";
+import { ORG, project as listed } from "~/test/fixtures";
+import { on, page } from "~/test/network";
+import { projectColors, useProjectColors } from "./project-picture";
+
+vi.mock("./picture-swatch", () => ({ pictureSwatches: (url: string) => Promise.resolve(url.endsWith("/teal") ? [2, 5] : null) }));
 
 const project = (id: string, created_at: string, avatar_url: string | null = null) => ({ id, created_at, avatar_url });
 const a = project("proj_z", "2026-01-01T00:00:00Z");
@@ -37,23 +45,47 @@ describe("projectColors", () => {
   it("gives a project with a picture the free swatch nearest the picture's colour, and its place's swatch until the picture is measured", () => {
     const pictured = project("proj_y", "2026-02-01T00:00:00Z", "/avatars/y");
     expect(projectColors([a, pictured, c]).get("proj_y")).toBe(SWATCHES[1]);
-    const teal = projectColors([a, pictured, c], (url) => (url === "/avatars/y" ? [20, 150, 140] : undefined));
-    expect(teal.get("proj_y")).not.toBe(SWATCHES[1]);
-    expect(teal.get("proj_y")).not.toBe(teal.get("proj_x"));
+    const tealFirst = [2, 5, 9, 0];
+    const teal = projectColors([a, pictured, c], (url) => (url === "/avatars/y" ? tealFirst : undefined));
+    expect(teal.get("proj_y")).toBe(SWATCHES[5]);
     expect(teal.get("proj_z")).toBe(SWATCHES[0]);
     expect(teal.get("proj_x")).toBe(SWATCHES[2]);
-    const orange = projectColors([b, project("proj_w", "2026-01-15T00:00:00Z", "/avatars/w")], () => [234, 88, 12]);
-    expect(orange.get("proj_y")).toBe(SWATCHES[1]);
-    expect(orange.get("proj_w")).not.toBe(SWATCHES[1]);
-    const free = projectColors([b, project("proj_w", "2026-01-15T00:00:00Z", "/avatars/w")], () => [37, 99, 235]);
-    expect(free.get("proj_w")).toBe(SWATCHES[0]);
+    const blueFirst = [0, 8, 6];
+    expect(projectColors([b, project("proj_w", "2026-01-15T00:00:00Z", "/avatars/w")], () => blueFirst).get("proj_w")).toBe(SWATCHES[0]);
   });
 
-  it("keeps a grey picture on its place's swatch", () => {
-    expect(projectColors([a, project("proj_y", "2026-02-01T00:00:00Z", "/avatars/y")], () => [120, 120, 120]).get("proj_y")).toBe(SWATCHES[1]);
+  it("gives two pictures of one colour the two nearest swatches, and the nearest again once every swatch is taken", () => {
+    const twins = [project("proj_p", "2026-01-01T00:00:00Z", "/avatars/p"), project("proj_q", "2026-02-01T00:00:00Z", "/avatars/q")];
+    const colors = projectColors(twins, () => [3, 4]);
+    expect(colors.get("proj_p")).toBe(SWATCHES[3]);
+    expect(colors.get("proj_q")).toBe(SWATCHES[4]);
+    expect(projectColors([...twins, project("proj_r", "2026-03-01T00:00:00Z", "/avatars/r")], () => [3, 4]).get("proj_r")).toBe(SWATCHES[3]);
+  });
+
+  it("keeps a picture whose colour can't be matched on its place's swatch", () => {
+    expect(projectColors([a, project("proj_y", "2026-02-01T00:00:00Z", "/avatars/y")], () => []).get("proj_y")).toBe(SWATCHES[1]);
   });
 
   it("is empty while the projects load", () => {
     expect(projectColors(undefined).size).toBe(0);
+  });
+});
+
+describe("useProjectColors", () => {
+  it("gives a pictured project the free swatch nearest its picture once it is measured, archived projects counted", async () => {
+    on(
+      "GET",
+      "orgs/:org/projects",
+      page([
+        listed({ id: "proj_a", name: "Agents", created_at: "2026-01-01T00:00:00Z", archived_at: "2026-03-01T00:00:00Z" }),
+        listed({ id: "proj_b", name: "Billing", created_at: "2026-02-01T00:00:00Z", avatar_url: "/avatars/teal" }),
+        listed({ id: "proj_c", name: "Checkout", created_at: "2026-03-01T00:00:00Z", avatar_url: "/avatars/gone" }),
+      ]),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(() => useProjectColors(ORG), { wrapper });
+    await waitFor(() => expect(result.current.get("proj_a")).toBe(SWATCHES[0]));
+    await waitFor(() => expect(result.current.get("proj_b")).toBe(SWATCHES[5]));
+    expect(result.current.get("proj_c")).toBe(SWATCHES[2]);
   });
 });

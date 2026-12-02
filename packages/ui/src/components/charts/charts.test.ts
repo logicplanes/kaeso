@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { groupSmall, shareLabel, wholeShares } from "./donut.js";
-import { SWATCHES, VIZ, assignSeries, nearestSwatches, readableTicks, seriesColors, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
+import { VIZ, assignSeries, readableTicks, seriesColors, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
+import { swatches } from "@logicplanes/kaeso-tokens";
+import { SWATCHES } from "../avatar/swatches.js";
+import { nearestSwatches } from "./swatches.js";
 import { scaleLinear } from "d3-scale";
 
 describe("series colors", () => {
@@ -24,9 +27,8 @@ describe("series colors", () => {
     }
     expect(seriesColors(["solo"]).get("solo")).toBe(VIZ[0]);
   });
-  it("names the swatches in the order they are given out, and finds the ones nearest a picture's colour", () => {
-    expect(SWATCHES.slice(0, 2)).toEqual(["var(--k-swatch-1)", "var(--k-swatch-2)"]);
-    expect(SWATCHES).toHaveLength(10);
+  it("names the swatches in the order they are given out, one per token, and finds the ones nearest a picture's colour", () => {
+    expect(SWATCHES).toEqual(swatches.map((_, i) => `var(--k-swatch-${i + 1})`));
     expect(nearestSwatches([37, 99, 235])[0]).toBe(0);
     expect(nearestSwatches([234, 88, 12])[0]).toBe(1);
     expect(nearestSwatches([20, 184, 166])[0]).toBe(2);
