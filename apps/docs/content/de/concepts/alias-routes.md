@@ -4,7 +4,7 @@ description: Leiten Sie jede Anfrage an einen Alias zum passenden Modell, und we
 order: 3
 ---
 
-Ein Alias hält eine Route: die Schritte, die eine Anfrage nimmt, wenn eine App den Alias als `model` sendet. Eine Route kann auf ein anderes Modell ausweichen, wenn eines scheitert, nach dem verzweigen, was die Anfrage verlangt, und den Verkehr nach Gewicht auf Modelle aufteilen.
+Ein Alias hält eine Route: die Schritte, die eine Anfrage nimmt, wenn eine App den Alias als `model` sendet. Eine Route kann auf ein anderes Modell ausweichen, wenn eines scheitert, nach dem verzweigen, was die Anfrage verlangt, den Verkehr nach Gewicht auf Modelle aufteilen und das Modell wählen, das gerade am günstigsten, am schnellsten oder am wenigsten ausgelastet ist.
 
 ```mermaid
 flowchart TD
@@ -20,13 +20,14 @@ flowchart TD
 
 ## Schritte
 
-Eine Route ist ein Baum aus drei Arten von Schritten. Eine Route aus einem Modell ist der Alias, wie er immer war.
+Eine Route ist ein Baum aus vier Arten von Schritten. Eine Route aus einem Modell ist der Alias, wie er immer war.
 
 | Schritt | Was er tut |
 | --- | --- |
 | Modell | Ruft ein Modell aus dem Katalog des Projekts auf. Sein Fallback, ein Schritt beliebiger Art, übernimmt, wenn das Modell aus einem Grund scheitert, den der Schritt nennt |
 | Bedingung | Nimmt `then`, wenn ihre Regeln für die Anfrage gelten, sonst `else`. `all` verlangt jede Regel, `any` eine davon |
 | Aufteilung | Schickt jede Anfrage in einen von 2 bis 8 Zweigen, nach Gewichten von 1 bis 99 Prozent, die zusammen 100 ergeben |
+| Bestes | Schickt jede Anfrage in den besten von 2 bis 8 Zweigen nach `cost`, `latency`, `throughput` oder `least_busy`, dann in den nächstbesten, dann in seinen Fallback |
 
 Eine Route hat höchstens 32 Schritte und ist höchstens 12 Schritte tief. Jedes Modell, das sie nennt, muss beim Speichern im Katalog des Projekts sein.
 
@@ -51,6 +52,74 @@ Eine Aufteilung zieht für jede Anfrage eine Zahl und nimmt den Zweig, dessen Ge
 - `by: request` zieht für jede Anfrage neu, aus ihrer Anfrage-ID.
 - `by: caller` hält jeden Aufrufer auf einem Zweig: den API-Schlüssel, sonst das Mitglied, sonst das Dienstkonto. Nutzen Sie das für A/B-Tests, damit eine App ein Modell sieht. Solange die Aufteilung ihren Platz in der Route behält, verschiebt eine Änderung der Gewichte nur die Aufrufer, deren Zahl eine neue Grenze überschreitet.
 - `by: header` hält jeden Wert des in `header` genannten Headers auf einem Zweig, etwa `x-user-id` mit der ID Ihrer eigenen Nutzer, sodass jeder Ihrer Nutzer hinter einem API-Schlüssel ein Modell sieht. Anfragen ohne den Header werden jedes Mal neu gezogen.
+
+## Bestes
+
+Ein Bestes-Schritt vergleicht seine Zweige nach `by` und versucht den besten zuerst. Ein Zweig zählt mit dem Wert des ersten Modells, das die Anfrage in ihm erreicht.
+
+| `by` | Bester Zweig | Wert |
+| --- | --- | --- |
+| `cost` | Der günstigste für diese Anfrage | Der Eingabepreis des Katalogs für die Eingabe-Token der Anfrage, dazu der Ausgabepreis für ihr Ausgabelimit, wenn sie eines setzt |
+| `latency` | Das schnellste erste Token | Die Zeit bis zum ersten Token neuerer Anfragen, in Millisekunden |
+| `throughput` | Die meiste Ausgabe pro Sekunde | Die Ausgabe-Token pro Sekunde neuerer Anfragen |
+| `least_busy` | Die wenigsten laufenden Anfragen | Die Anfragen, die das Gateway, das die Anfrage annimmt, gerade an das Modell sendet |
+
+`latency` und `throughput` sind Durchschnitte über etwa die letzten fünf Minuten, in denen ältere Anfragen weniger zählen. Kaeso führt sie je Organisation, Anbieter und Modell, aktualisiert sie, wenn eine Anfrage endet, und teilt sie über Valkey zwischen allen Gateways einer Installation. Ein Zweig mit weniger als 20 neueren Anfragen wird nicht verglichen; etwa 5 Prozent der Anfragen versuchen ihn zuerst, damit ein neues Modell gemessen wird. Zweige mit gleichen oder ohne Werte behalten die Reihenfolge der Route.
+
+Scheitert ein Zweig aus einem Grund, den `fall_back_on` des Schritts nennt, versucht die Anfrage den nächstbesten Zweig und nach dem letzten den `fallback` des Schritts. Die Gründe und der Standard sind die eines Modellschritts, und Zweige werden übersprungen wie andere Schritte. Sind die Messwerte nicht lesbar, nimmt der Schritt seine Zweige in der Reihenfolge der Route; eine Anfrage scheitert nie ihretwegen.
+
+Dieser Schritt sendet eine Anfrage mit 1.000 Eingabe-Token an das Modell mit dem niedrigeren Eingabepreis:
+
+```json
+{
+  "type": "best",
+  "by": "cost",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ]
+}
+```
+
+Dieser sendet Anfragen an das Modell, das zuletzt am schnellsten antwortete, und an ein drittes Modell, wenn beide scheitern:
+
+```json
+{
+  "type": "best",
+  "by": "latency",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ],
+  "fallback": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz3" }
+}
+```
+
+Dieser bevorzugt das Modell, das schneller schreibt, etwa für lange Antworten:
+
+```json
+{
+  "type": "best",
+  "by": "throughput",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ]
+}
+```
+
+Dieser verteilt Anfragen auf zwei Modelle danach, woran jedes gerade arbeitet:
+
+```json
+{
+  "type": "best",
+  "by": "least_busy",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ]
+}
+```
 
 ## Fallbacks
 
@@ -87,14 +156,15 @@ Ein Stream gilt als beantwortet, sobald er Ausgabe trägt. Einer, der vorher sch
 
 - `kaeso-model` und `kaeso-provider` nennen den Schritt, der antwortete, oder den, der zuletzt scheiterte.
 - `kaeso-route` nennt jeden Schritt, den die Anfrage erreichte, der Reihe nach mit seinem Pfad in der Route, wie ein Probelauf ihn nennt, mit Modell und Status und, wenn er scheiterte, seiner Dauer in Millisekunden: `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`. Ein Schritt, den der Schlüssel nicht nutzen darf, trägt `skipped` und kein Modell; ein Schritt, der übersprungen wurde, weil er gerade scheiterte, trägt `skipped` und sein Modell ([Antwort-Header](../api/model-api.md#antwort-header)). Ein Schritt, der die Anfrage mehrmals sendete, weil er sein Modell erneut versuchte oder mehr als einen der Schlüssel des Projekts für seinen Anbieter versuchte ([Schlüssel eines Projekts wählen](../console/provider-keys.md#schlüssel-eines-projekts-wählen)), trägt `tries` mit der Zahl seiner Sendungen, etwa `status=200;tries=2`.
-- Das [Anfrageprotokoll](../console/request-logs.md) hält den Alias als angefragtes Modell fest und listet die Schritte, die es zuerst versuchte oder übersprang, jeden mit Status, Fehler und Dauer. Ein Versuch, den ein Schritt wiederholte, steht ebenfalls dort, als erneut versucht markiert, und zählt in seinem Filter nicht als Ausweichen.
+- Ein Bestes-Schritt fügt `kaeso-route` einen eigenen Eintrag hinzu, vor den Schritten, zu denen er führte: wonach er verglich, den Zweig, den er zuerst versuchte, ab 0 gezählt, und den Wert jedes Zweigs: `"route";by=latency;branch=1;b0=812;b1=304`. Latenz steht in Millisekunden, Durchsatz in Token pro Sekunde, Kosten in milliardstel US-Dollar; `explored` kennzeichnet einen Zweig, der zum Messen versucht wurde.
+- Das [Anfrageprotokoll](../console/request-logs.md) hält den Alias als angefragtes Modell fest und listet die Schritte, die es zuerst versuchte oder übersprang, jeden mit Status, Fehler und Dauer, und was jeder Bestes-Schritt wählte, mit dem Wert jedes Zweigs. Ein Versuch, den ein Schritt wiederholte, steht ebenfalls dort, als erneut versucht markiert, und zählt in seinem Filter nicht als Ausweichen.
 - `/v1/models` listet den Alias mit den Angaben seines Hauptmodells: die `then`-Seite von Bedingungen und der schwerste Zweig von Aufteilungen. Darf der Schlüssel dieses Modell nicht nutzen, zeigt der Alias das erste andere Modell, das er nutzen darf.
 - `kaeso_alias_fallbacks_total{provider, reason}` zählt die Schritte, die auswichen oder übersprungen wurden ([Zustand und Metriken](../self-hosting/monitoring.md)).
 - `kaeso_upstream_retries_total{provider, outcome}` zählt die Anfragen, die ein Schritt erneut sendete, danach, ob ein Versuch beantwortet wurde (`answered`) oder jeder fehlschlug (`gave_up`).
 
 ## Eine Route testen
 
-Ein Probelauf schickt eine Anfrage durch eine Route, ohne ein Modell aufzurufen oder etwas zu protokollieren: Er zeigt jede Bedingung mit den Regeln, die zutrafen, die Zahl, die jede Aufteilung zieht, und den Zweig, den sie nimmt, und jedes Modell, das die Anfrage der Reihe nach versuchen würde. Die Route muss nicht gespeichert sein. In der Konsole nutzen Sie den Tab **Testen** des Alias ([Modelle und Aliasse](../console/models-and-aliases.md#eine-route-testen)); per Skript senden Sie die Route und die Merkmale der Anfrage an die Plattform-API:
+Ein Probelauf schickt eine Anfrage durch eine Route, ohne ein Modell aufzurufen oder etwas zu protokollieren: Er zeigt jede Bedingung mit den Regeln, die zutrafen, die Zahl, die jede Aufteilung zieht, und den Zweig, den sie nimmt, die Werte jedes Bestes-Schritts und die Reihenfolge, in der er seine Zweige versucht, und jedes Modell, das die Anfrage der Reihe nach versuchen würde. Die Route muss nicht gespeichert sein. In der Konsole nutzen Sie den Tab **Testen** des Alias ([Modelle und Aliasse](../console/models-and-aliases.md#eine-route-testen)); per Skript senden Sie die Route und die Merkmale der Anfrage an die Plattform-API:
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \

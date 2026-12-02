@@ -4,7 +4,7 @@ description: 把每个指向别名的请求送到合适的模型，并在某个�
 order: 3
 ---
 
-别名带有一条路由：应用把别名作为 `model` 发送时，请求要经过的步骤。路由可以在某个模型失败时回退到另一个模型，根据请求的内容分支，并按权重在多个模型之间分流。
+别名带有一条路由：应用把别名作为 `model` 发送时，请求要经过的步骤。路由可以在某个模型失败时回退到另一个模型，根据请求的内容分支，按权重在多个模型之间分流，并选择当前最便宜、最快或最空闲的模型。
 
 ```mermaid
 flowchart TD
@@ -20,13 +20,14 @@ flowchart TD
 
 ## 步骤
 
-路由是由三类步骤组成的树。只含一个模型的路由，就是别名一直以来的样子。
+路由是由四类步骤组成的树。只含一个模型的路由，就是别名一直以来的样子。
 
 | 步骤 | 作用 |
 | --- | --- |
 | 模型 | 调用项目目录中的一个模型。模型因该步骤列出的原因失败时，由其回退步骤（任意类型）接手 |
 | 条件 | 规则对请求成立时走 `then`，否则走 `else`。`all` 要求每条规则都成立，`any` 只需一条 |
 | 分流 | 把每个请求送进 2 到 8 个分支之一，各分支权重为 1% 到 99%，合计 100% |
+| 最优 | 按 `cost`、`latency`、`throughput` 或 `least_busy` 把每个请求送进 2 到 8 个分支中最优的一个，然后是次优的分支，最后是它的回退 |
 
 一条路由最多有 32 个步骤，最多嵌套 12 层。保存时，路由中的每个模型都必须在项目的目录中。
 
@@ -51,6 +52,74 @@ flowchart TD
 - `by: request` 为每个请求重新抽取，依据其请求 ID。
 - `by: caller` 让每个调用方固定在一个分支上：先看 API 密钥，其次是成员，再次是服务账号。可用于 A/B 测试，让一个应用始终看到同一个模型。只要分流在路由中的位置不变，调整权重只会移动那些抽取值越过新边界的调用方。
 - `by: header` 让 `header` 所指请求头的每个值固定在一个分支上，例如携带您自己用户 ID 的 `x-user-id`，这样同一个 API 密钥背后的每个用户都始终看到同一个模型。没有该请求头的请求每次重新抽取。
+
+## 最优
+
+最优步骤按 `by` 比较各分支，并先尝试最优的分支。分支的数值取请求在该分支中到达的第一个模型的数值。
+
+| `by` | 最优分支 | 数值 |
+| --- | --- | --- |
+| `cost` | 对该请求最便宜 | 目录中的输入价格乘以请求的输入 token；请求设置了输出上限时，再加上该上限按输出价格计算的费用 |
+| `latency` | 首个 token 最快 | 近期请求到首个 token 的时间，单位为毫秒 |
+| `throughput` | 每秒输出最多 | 近期请求每秒的输出 token |
+| `least_busy` | 进行中的请求最少 | 接收该请求的网关正在发往该模型的请求数 |
+
+`latency` 和 `throughput` 是最近约五分钟的平均值，较早的请求权重较低。Kaeso 按组织、提供商和模型保存它们，在请求结束时更新，并通过 Valkey 在安装的所有网关之间共享。近期请求少于 20 个的分支不参与比较；约 5% 的请求会先尝试它，让新模型得到测量。数值相同或没有数值的分支保持路由中的顺序。
+
+分支因步骤的 `fall_back_on` 列出的原因失败时，请求尝试次优的分支，最后一个分支之后是步骤的 `fallback`。原因和默认值与模型步骤相同，分支也像其他步骤一样被跳过。无法读取测量值时，步骤按路由中的顺序走各分支；请求绝不会因此失败。
+
+这个步骤把含 1,000 个输入 token 的请求发往输入价格较低的模型：
+
+```json
+{
+  "type": "best",
+  "by": "cost",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ]
+}
+```
+
+这个步骤把请求发往近期响应最快的模型，两个都失败时发往第三个模型：
+
+```json
+{
+  "type": "best",
+  "by": "latency",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ],
+  "fallback": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz3" }
+}
+```
+
+这个步骤优先选择输出更快的模型，例如用于较长的回复：
+
+```json
+{
+  "type": "best",
+  "by": "throughput",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ]
+}
+```
+
+这个步骤按两个模型各自正在处理的请求数分配请求：
+
+```json
+{
+  "type": "best",
+  "by": "least_busy",
+  "branches": [
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" } },
+    { "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" } }
+  ]
+}
+```
 
 ## 回退
 
@@ -87,14 +156,15 @@ flowchart TD
 
 - `kaeso-model` 和 `kaeso-provider` 给出应答的步骤，或最后失败的步骤。
 - `kaeso-route` 按顺序列出请求到达的每个步骤：它在路由中的路径（与试运行的命名相同）、模型和状态，失败时还有耗时（毫秒）：`"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`。密钥无权使用的步骤带 `skipped`，不带模型；因刚刚失败而被跳过的步骤带 `skipped` 和它的模型（[响应头](../api/model-api.md#响应头)）。因重试模型或尝试了项目在该服务商下多个密钥（见[选择项目使用的密钥](../console/provider-keys.md#选择项目使用的密钥)）而多次发送请求的步骤带有 `tries`，即发送请求的次数，例如 `status=200;tries=2`。
-- [请求日志](../console/request-logs.md)把别名记为请求的模型，并列出先尝试或跳过的步骤，以及每个步骤的状态、错误和耗时。步骤重试的尝试也会列出，标为已重试，且在其筛选中不算作回退。
+- 最优步骤会在 `kaeso-route` 中它所引向的步骤之前加入自己的一项：比较依据、先尝试的分支（从 0 起）和每个分支的数值：`"route";by=latency;branch=1;b0=812;b1=304`。延迟的单位是毫秒，吞吐量是每秒 token，费用是十亿分之一美元；`explored` 表示该分支是为测量而尝试的。
+- [请求日志](../console/request-logs.md)把别名记为请求的模型，并列出先尝试或跳过的步骤，以及每个步骤的状态、错误和耗时，还有每个最优步骤的选择和各分支的数值。步骤重试的尝试也会列出，标为已重试，且在其筛选中不算作回退。
 - `/v1/models` 按主模型的信息列出别名：条件取 `then` 一侧，分流取权重最大的分支。密钥无权使用该模型时，别名显示它可用的第一个其他模型。
 - `kaeso_alias_fallbacks_total{provider, reason}` 统计发生回退或被跳过的步骤（[健康状态和指标](../self-hosting/monitoring.md)）。
 - `kaeso_upstream_retries_total{provider, outcome}` 统计步骤重新发送的请求，按某次尝试得到应答（`answered`）或每次尝试都失败（`gave_up`）区分。
 
 ## 测试路由
 
-试运行让一个请求经过路由，但不调用任何模型，也不记录日志：它显示每个条件及其中成立的规则、每个分流抽到的数字和所走的分支，以及请求会依次尝试的每个模型。路由无需先保存。在控制台中使用别名的**测试**标签页（[模型和别名](../console/models-and-aliases.md#测试路由)）；用脚本时，把路由和请求的特征发送到 Platform API：
+试运行让一个请求经过路由，但不调用任何模型，也不记录日志：它显示每个条件及其中成立的规则、每个分流抽到的数字和所走的分支、每个最优步骤的数值和它尝试各分支的顺序，以及请求会依次尝试的每个模型。路由无需先保存。在控制台中使用别名的**测试**标签页（[模型和别名](../console/models-and-aliases.md#测试路由)）；用脚本时，把路由和请求的特征发送到 Platform API：
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \
