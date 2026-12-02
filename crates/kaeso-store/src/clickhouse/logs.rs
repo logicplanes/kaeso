@@ -84,6 +84,8 @@ pub struct LogRow {
     /// The reasoning effort the request asked its model for, such as `high`; empty when it
     /// named none.
     pub reasoning_effort: String,
+    /// What the `best` steps of the alias's route chose, as JSON; empty without one.
+    pub route_choices: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]

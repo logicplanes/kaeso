@@ -145,6 +145,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "reasoning_effort",
         sql: include_str!("../../migrations/clickhouse/0022_reasoning_effort.sql"),
     },
+    // What each `best` step of an alias's route chose and the numbers it chose by, as JSON;
+    // empty for a route without such a step and for requests logged before.
+    Migration {
+        version: 23,
+        name: "route_choices",
+        sql: include_str!("../../migrations/clickhouse/0023_route_choices.sql"),
+    },
 ];
 
 #[derive(Clone)]

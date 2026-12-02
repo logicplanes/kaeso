@@ -1293,6 +1293,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             credential_id: Uuid::nil(),
             source_id: Uuid::nil(),
             reasoning_effort: String::new(),
+            route_choices: String::new(),
         },
         ContentRow {
             request_id: id,

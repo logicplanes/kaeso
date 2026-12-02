@@ -5,7 +5,7 @@ use kaeso_core::catalogue::resolve::{Catalogue, validate_alias_name};
 use std::collections::BTreeSet;
 
 use kaeso_codecs::HeaderList;
-use kaeso_core::catalogue::route::{self, AppFormat, Feature, Step, Traced};
+use kaeso_core::catalogue::route::{self, AppFormat, BestBy, Feature, Step, Traced};
 use kaeso_core::id::{
     AliasId, ApiKeyId, CatalogueModelId, OrgId, ProjectId, ServiceAccountId, UserId,
 };
@@ -22,6 +22,7 @@ use crate::platform::json::Body;
 use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::services::catalogue as service;
+use crate::services::measurements;
 use crate::state::AppState;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -355,6 +356,10 @@ pub struct TracedRequest {
     #[doc = "The request's input tokens."]
     #[serde(default)]
     pub input_tokens: u64,
+    #[doc = "The request's output limit in tokens, which a `best` step by `cost`\n\
+        counts at each model's output price; none counts no output."]
+    #[serde(default)]
+    pub max_output_tokens: Option<u64>,
     #[doc = "The API key it is sent with."]
     #[serde(default)]
     pub key: Option<ApiKeyId>,
@@ -385,8 +390,8 @@ pub struct TestHeader {
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The steps a request takes through a route, in order.")]
 pub struct RouteTrace {
-    #[doc = "Every condition and split the request passes and every model it would\n\
-        try, in order; each model after the first is tried when the one before\n\
+    #[doc = "Every condition, split and `best` step the request passes and every\n\
+        model it would try, in order; each model after the first is tried when the one before\n\
         it fails."]
     pub steps: Vec<TraceStep>,
 }
@@ -424,6 +429,43 @@ pub enum TraceStep {
         #[doc = "Its draw from 0 to 99, which falls into the branch's share."]
         draw: u8,
     },
+    #[doc = "A `best` step the request passes."]
+    Best {
+        #[doc = "Where the step is in the route."]
+        path: String,
+        #[doc = "What the step compares its branches by."]
+        by: BestBy,
+        #[doc = "The branch it tries first, from 0."]
+        branch: u32,
+        #[doc = "The branches in the order it tries them, each from 0."]
+        order: Vec<u32>,
+        #[doc = "Whether the first branch goes first to be measured: it has too few\n\
+            recent samples to be compared, and a small share of requests tries it."]
+        explored: bool,
+        #[doc = "Whether measurements could be read. Without them the step takes its\n\
+            branches in the route's order."]
+        measured: bool,
+        #[doc = "Every branch in the route's order, with the number it is compared by."]
+        branches: Vec<TraceBranch>,
+    },
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "A branch of a `best` step and the number it is compared by now.")]
+pub struct TraceBranch {
+    #[doc = "The first model the request reaches in the branch, whose number counts."]
+    pub catalogue_model_id: Option<CatalogueModelId>,
+    #[doc = "The number in the unit of the step's `by`: for `latency` milliseconds to\n\
+        the first token, for `throughput` output tokens per 1000 seconds, for\n\
+        `cost` billionths of a US dollar for this request, for `least_busy` the\n\
+        requests in flight at the gateway that answers. None when it isn't known."]
+    #[schema(example = 412)]
+    pub value: Option<u64>,
+    #[doc = "For `latency` and `throughput`: how many recent requests the number\n\
+        averages, older ones counting less. Below 20 the branch isn't compared\n\
+        and gets a small share of requests instead."]
+    #[schema(example = 37)]
+    pub samples: Option<u32>,
 }
 
 #[utoipa::path(
@@ -431,8 +473,9 @@ pub enum TraceStep {
     path = "/orgs/{org}/projects/{project}/aliases/trace",
     summary = "Shows the steps a request would take through a route, without sending it.",
     description = "Checks the route as saving it would, then sends the request's facts\n\
-    through it: the conditions it passes, the branch each split draws and every\n\
-    model it would try in order. Nothing is called or logged.",
+    through it: the conditions it passes, the branch each split draws, what each\n\
+    `best` step chooses by its branches' current numbers and every model it would\n\
+    try in order. Nothing is called or logged.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
     request_body = RouteTraceRequest,
@@ -459,6 +502,26 @@ pub async fn trace(
         .map(|k| k.uuid())
         .or(r.member.map(|m| m.uuid()))
         .or(r.service_account.map(|s| s.uuid()));
+    let models = service::project_models(&state, project).await?;
+    let org = ctx.org()?.id().uuid();
+    let compared = measurements::Compared::of(&state.valkey, org, &req.route, &models.catalogue);
+    let scores = match &compared {
+        Some(c) => {
+            let read = measurements::read(&state.valkey, &c.keys()).await;
+            c.scores(
+                &state,
+                &models.catalogue,
+                &models.providers,
+                measurements::Tokens {
+                    input: r.input_tokens,
+                    output: r.max_output_tokens,
+                },
+                read.as_deref(),
+                state.clock.now(),
+            )
+        }
+        None => route::Scores::default(),
+    };
     let facts = route::Facts {
         alias: req.alias.map(|a| a.uuid()).unwrap_or_default(),
         request: uuid::Uuid::from_u64_pair(r.seed, 0),
@@ -467,6 +530,7 @@ pub async fn trace(
         headers: &headers,
         uses: &r.features,
         input_tokens: r.input_tokens,
+        scores: &scores,
         key: r.key,
         member: r.member,
         service_account: r.service_account,
@@ -477,7 +541,7 @@ pub async fn trace(
         .trace(&facts)
         .into_iter()
         .map(|t| match t {
-            Traced::Model { path, step } => {
+            Traced::Model { path, step, .. } => {
                 attempt += 1;
                 TraceStep::Model {
                     path,
@@ -497,6 +561,26 @@ pub async fn trace(
                 weight,
                 draw,
             },
+            Traced::Best { path, by, ranking } => {
+                let at = |b: &usize| u32::try_from(*b).unwrap_or(u32::MAX);
+                TraceStep::Best {
+                    path,
+                    by,
+                    branch: ranking.order.first().map_or(0, at),
+                    order: ranking.order.iter().map(at).collect(),
+                    explored: ranking.explored,
+                    measured: scores.live,
+                    branches: ranking
+                        .candidates
+                        .iter()
+                        .map(|c| TraceBranch {
+                            catalogue_model_id: c.model,
+                            value: c.value,
+                            samples: c.samples,
+                        })
+                        .collect(),
+                }
+            }
         })
         .collect();
     Ok(Json(RouteTrace { steps }))

@@ -9,6 +9,7 @@ mod authorization;
 mod availability;
 mod avatars;
 mod batches;
+mod best_routes;
 mod caches;
 mod catalogue;
 mod common;

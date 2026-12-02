@@ -12,7 +12,7 @@ use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::catalogue::Entry;
 use kaeso_core::catalogue::resolve::{Access, Alias, ResolveError, Resolved};
-use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
+use kaeso_core::catalogue::route::{self, BestBy, Failure as RouteFailure, Traced};
 use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::id::{
@@ -36,8 +36,8 @@ use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
 };
 use super::hooks::{
-    Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, FellBack, Outcome, Reservation,
-    SHUT_DOWN, Sink, Source,
+    Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
+    Reservation, SHUT_DOWN, Sink, Source,
 };
 use super::input_count::InputCounter;
 use super::listing::project_models;
@@ -48,6 +48,7 @@ use crate::services::continuity;
 use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::log_media::Keep;
+use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::state::AppState;
 
@@ -113,6 +114,10 @@ pub(super) struct Recording {
     step_wait: Option<Duration>,
     // `kaeso-limits` for the attempt that answered, or for the limit that refused it.
     limits: Option<HeaderValue>,
+    // Counts for its model's `least_busy` routes until the request ends.
+    busy: Option<super::in_flight::Busy>,
+    // The alias's route compares by measurements, so the request adds its own when it ends.
+    measures: bool,
 }
 
 impl Recording {
@@ -234,6 +239,7 @@ impl Recording {
         };
         let (sink, state) = (self.sink.clone(), self.state.clone());
         let logging = self.logging.take();
+        let sample = self.measures.then(|| sample_of(&o)).flatten();
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await {
@@ -248,6 +254,15 @@ impl Recording {
             }
             crate::services::guardrails::rules::mask_logged(&mut o);
             sink.finish_charged(&state, o, done).await;
+            if let Some((provider, sample)) = sample {
+                crate::services::measurements::record(
+                    &state.valkey,
+                    &provider,
+                    sample,
+                    state.clock.now(),
+                )
+                .await;
+            }
         });
         (noted, charged)
     }
@@ -298,6 +313,35 @@ impl Drop for Recording {
             drop(self.hand_over(o));
         }
     }
+}
+
+// What a request that a model answered adds to the model's measurements. A stream's tokens
+// arrive after its first one; a whole reply's time is all there is to divide by.
+#[allow(clippy::cast_precision_loss)]
+fn sample_of(o: &Outcome) -> Option<(String, crate::services::measurements::Sample)> {
+    if !(200..300).contains(&o.status) || o.cancelled {
+        return None;
+    }
+    let latency = o.ttfb?;
+    let writing = if o.stream {
+        o.duration.saturating_sub(latency)
+    } else {
+        o.duration
+    };
+    let throughput = o
+        .usage
+        .as_ref()
+        .filter(|u| !o.usage_estimated && u.output_tokens > 0 && !writing.is_zero())
+        .map(|u| u.output_tokens as f64 / writing.as_secs_f64());
+    Some((
+        o.provider_id().to_owned(),
+        crate::services::measurements::Sample {
+            org: o.caller.as_ref()?.org_id,
+            model: o.catalogue_model_id?,
+            latency: Some(latency),
+            throughput,
+        },
+    ))
 }
 
 pub(super) fn shutting_down() -> KppError {
@@ -366,6 +410,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         alias: None,
         line: None,
         fallbacks: Vec::new(),
+        chose: Vec::new(),
         gemini: None,
         image: None,
         transcription: None,
@@ -533,6 +578,8 @@ async fn serve_attached(
         serving: Some(crate::metrics::Serving::start()),
         step_wait: None,
         limits: None,
+        busy: None,
+        measures: false,
     };
     let cut = state.in_flight.cut();
     let done = tokio::select! {
@@ -3292,6 +3339,8 @@ async fn attempt(
                 serving: rec.serving.take(),
                 step_wait: None,
                 limits: None,
+                busy: rec.busy.take(),
+                measures: rec.measures,
             };
             let keepalive = state.config.streams.keepalive_interval;
             let carry = carry.map(|c| continuity::StreamCarry::new(state.clone(), c));
@@ -3729,6 +3778,7 @@ async fn route(
     let caller = sh.caller;
     let listed = header_list(sh.headers);
     let uses = route::features_of(&req);
+    let unmeasured = route::Scores::default();
     let facts = route::Facts {
         alias: alias.id,
         request: rec.outcome().request_id.uuid(),
@@ -3742,20 +3792,47 @@ async fn route(
         input_tokens: estimate::tokens_of_bytes(
             u64::try_from(sh.request_bytes).unwrap_or(u64::MAX),
         ),
+        scores: &unmeasured,
         key: caller.key_id.map(ApiKeyId::from_uuid),
         member: caller.user_id.map(UserId::from_uuid),
         service_account: caller.service_account_id.map(ServiceAccountId::from_uuid),
     };
-    let plan = alias.route.plan(&facts);
+    let catalogue = &sh.models.catalogue;
+    let compared =
+        measurements::Compared::of(&state.valkey, caller.org_id, &alias.route, catalogue);
+    // A route without a `best` step asks about the models this request can reach; one with
+    // such a step reaches them in an order the measurements decide, so it asks about all.
+    let unranked = match &compared {
+        None => Some(alias.route.trace(&facts)),
+        Some(_) => None,
+    };
+    let reached: Vec<CatalogueModelId> = match (&compared, &unranked) {
+        (Some(c), _) => c.models().collect(),
+        (None, Some(traced)) => traced
+            .iter()
+            .filter_map(|t| match t {
+                Traced::Model { step, .. } => Some(step.model),
+                _ => None,
+            })
+            .collect(),
+        (None, None) => Vec::new(),
+    };
     let access = sh
         .models
         .access(caller.key_id, caller.user_id, caller.service_account_id);
+    let tokens = measurements::Tokens {
+        input: facts.input_tokens,
+        output: match &req {
+            Request::Generate(g) => g.sampling.max_output_tokens.map(u64::from),
+            _ => None,
+        },
+    };
     let app_req = Arc::new(req);
     let request_id = rec.outcome().request_id.to_string();
-    let providers: Vec<(String, Uuid)> = plan
+    let providers: Vec<(String, Uuid)> = reached
         .iter()
-        .filter_map(|p| sh.models.catalogue.model(p.step.model))
-        .map(|e| (e.provider.to_string(), e.id))
+        .filter_map(|m| catalogue.model(*m))
+        .map(|e| (e.provider.clone(), e.id))
         .collect();
     let steps: Vec<cooldowns::Step<'_>> = providers
         .iter()
@@ -3765,12 +3842,85 @@ async fn route(
             model: *model,
         })
         .collect();
-    let mut held_steps = state
+    let also = compared
+        .as_ref()
+        .map(measurements::Compared::keys)
+        .unwrap_or_default();
+    let (mut held_steps, read) = state
         .cooldowns
-        .lookup(&state.valkey, &steps, state.clock.now())
+        .lookup_with(&state.valkey, &steps, &also, state.clock.now())
         .await;
+    let scores = compared.as_ref().map(|c| {
+        c.scores(
+            state,
+            catalogue,
+            &sh.models.providers,
+            tokens,
+            read.as_deref(),
+            state.clock.now(),
+        )
+    });
+    let traced = match (unranked, &scores) {
+        (Some(traced), _) => traced,
+        (None, Some(scores)) => alias.route.trace(&route::Facts { scores, ..facts }),
+        (None, None) => alias.route.trace(&facts),
+    };
+    let mut plan: Vec<route::Planned<'_>> = Vec::new();
+    let mut chose: Vec<Chose> = Vec::new();
+    for t in traced {
+        match t {
+            Traced::Model {
+                path,
+                step,
+                falls_on,
+            } => plan.push(route::Planned {
+                step,
+                path,
+                falls_on,
+            }),
+            Traced::Best { path, by, ranking } => chose.push(Chose {
+                path,
+                by,
+                branch: ranking
+                    .order
+                    .first()
+                    .and_then(|b| u32::try_from(*b).ok())
+                    .unwrap_or(0),
+                explored: ranking.explored,
+                branches: ranking
+                    .candidates
+                    .iter()
+                    .map(|c| ChoseBranch {
+                        model: c
+                            .model
+                            .and_then(|m| catalogue.model(m))
+                            .map(|e| format!("{}/{}", e.provider, e.model_id)),
+                        value: c.value,
+                        samples: c.samples,
+                    })
+                    .collect(),
+            }),
+            Traced::Condition { .. } | Traced::Split { .. } => {}
+        }
+    }
+    let counts_busy = compared
+        .as_ref()
+        .is_some_and(|c| c.by.contains(&BestBy::LeastBusy));
+    rec.measures = compared.as_ref().is_some_and(|c| {
+        c.by.iter()
+            .any(|b| matches!(b, BestBy::Latency | BestBy::Throughput))
+    });
+    rec.outcome().chose.clone_from(&chose);
     let mut failed: Vec<FellBack> = Vec::new();
-    let mut walked: Vec<Walked> = Vec::new();
+    let mut walked: Vec<Walked> = chose
+        .into_iter()
+        .map(|best| Walked {
+            path: best.path.clone(),
+            model: None,
+            tried: None,
+            best: Some(best),
+        })
+        .collect();
     let mut last: Option<Failure> = None;
     let mut refused = false;
     for (i, planned) in plan.iter().enumerate() {
@@ -3780,6 +3930,7 @@ async fn route(
                 path: planned.path.clone(),
                 model: None,
                 tried: None,
+                best: None,
             });
             continue;
         };
@@ -3789,6 +3940,7 @@ async fn route(
                 path: planned.path.clone(),
                 model: None,
                 tried: None,
+                best: None,
             });
             continue;
         }
@@ -3801,7 +3953,7 @@ async fn route(
         };
         let now = state.clock.now();
         if let Some(held) = held_steps.held(&at, now)
-            && step.fall_back_on.contains(&held.reason)
+            && planned.falls_on.contains(&held.reason)
             && plan.get(i + 1..).unwrap_or_default().iter().any(|p| {
                 ready(
                     sh,
@@ -3820,6 +3972,7 @@ async fn route(
                 path: planned.path.clone(),
                 model: Some(model.clone()),
                 tried: None,
+                best: None,
             });
             failed.push(FellBack {
                 catalogue_model_id: entry.id,
@@ -3833,6 +3986,9 @@ async fn route(
                 retried: false,
             });
             continue;
+        }
+        if counts_busy {
+            rec.busy = Some(state.in_flight.serve(entry.id));
         }
         let began = Instant::now();
         let named = StepTry {
@@ -3856,6 +4012,7 @@ async fn route(
                         duration_ms: None,
                         tries: sent,
                     }),
+                    best: None,
                 });
                 return Ok(done.with_route(&walked));
             }
@@ -3873,6 +4030,7 @@ async fn route(
                 duration_ms: Some(took),
                 tries: sent,
             }),
+            best: None,
         });
         if let Some((reach, held)) = hold(state, &at, &failure, status).await {
             if failure.stage == Stage::PlanLimit && failure.err.retry_after.is_none() {
@@ -3881,7 +4039,7 @@ async fn route(
             held_steps.add(&at, reach, held);
         }
         let falls = i + 1 < plan.len()
-            && matches!(classify(&failure), Next::Fall(why) if step.fall_back_on.contains(&why));
+            && matches!(classify(&failure), Next::Fall(why) if planned.falls_on.contains(&why));
         if !falls {
             failure.served.route = walked;
             return Err(failure);
@@ -3905,6 +4063,7 @@ async fn route(
             skipped: false,
             retried: false,
         });
+        rec.busy = None;
         let held = std::mem::take(&mut rec.reservation);
         rec.admitted = false;
         state.limits.release(state, &held, &request_id).await;

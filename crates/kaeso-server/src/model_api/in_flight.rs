@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::future::Future;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::Notify;
@@ -18,6 +19,7 @@ pub struct InFlight {
     cut: CancellationToken,
     shards: Box<[CancellationToken]>,
     finishing: Arc<Finishing>,
+    serving: Arc<Serving>,
 }
 
 impl Default for InFlight {
@@ -28,6 +30,7 @@ impl Default for InFlight {
             shards: (0..CUT_SHARDS).map(|_| cut.child_token()).collect(),
             cut,
             finishing: Arc::default(),
+            serving: Arc::default(),
         }
     }
 }
@@ -37,6 +40,36 @@ struct Finishing {
     open: AtomicUsize,
     watchers: AtomicUsize,
     settled: Notify,
+}
+
+// The requests this gateway is sending to each model now, for `least_busy` routes. Only
+// those routes count, so every other request leaves the lock alone.
+#[derive(Debug, Default)]
+struct Serving(Mutex<HashMap<uuid::Uuid, u64>>);
+
+impl Serving {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<uuid::Uuid, u64>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A request a model is serving; it counts until this is dropped.
+#[derive(Debug)]
+pub struct Busy {
+    serving: Arc<Serving>,
+    model: uuid::Uuid,
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        let mut map = self.serving.lock();
+        if let Some(n) = map.get_mut(&self.model) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                map.remove(&self.model);
+            }
+        }
+    }
 }
 
 struct Open(Arc<Finishing>);
@@ -60,6 +93,18 @@ impl Drop for Watching<'_> {
 }
 
 impl InFlight {
+    pub fn serve(&self, model: uuid::Uuid) -> Busy {
+        *self.serving.lock().entry(model).or_default() += 1;
+        Busy {
+            serving: self.serving.clone(),
+            model,
+        }
+    }
+
+    pub fn busy(&self, model: uuid::Uuid) -> u64 {
+        self.serving.lock().get(&model).copied().unwrap_or(0)
+    }
+
     pub fn token(&self) -> TaskTrackerToken {
         self.tracker.token()
     }
@@ -129,6 +174,21 @@ mod tests {
         in_flight.end(Duration::ZERO).await;
         assert!(tokens.iter().all(CancellationToken::is_cancelled));
         assert!(in_flight.cut().is_cancelled());
+    }
+
+    #[test]
+    fn a_model_is_busy_with_each_request_until_it_ends() {
+        let in_flight = InFlight::default();
+        let (a, b) = (uuid::Uuid::from_u128(1), uuid::Uuid::from_u128(2));
+        assert_eq!(in_flight.busy(a), 0);
+        let first = in_flight.serve(a);
+        let second = in_flight.serve(a);
+        let other = in_flight.serve(b);
+        assert_eq!((in_flight.busy(a), in_flight.busy(b)), (2, 1));
+        drop(first);
+        assert_eq!(in_flight.busy(a), 1);
+        drop((second, other));
+        assert_eq!((in_flight.busy(a), in_flight.busy(b)), (0, 0));
     }
 
     #[tokio::test]
