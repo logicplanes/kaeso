@@ -483,6 +483,21 @@ describe("RouteEditorPage", () => {
     expect(name).not.toHaveAccessibleDescription("An alias must not contain spaces, control characters or `/`.");
   });
 
+  it("says under the name which alias it can't be told apart from", async () => {
+    setUp();
+    const clash = "The alias `fast-chat` differs from this name only in case, `_` or `-`; choose another name.";
+    on("PATCH", ONE_ALIAS, apiError(400, "invalid_request", clash, { param: "name" }));
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+
+    await user.click(await screen.findByRole("treeitem", { name: /^Start/ }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Fast_Chat");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(name).toHaveAccessibleDescription(clash));
+    expect(requests("PATCH", ONE_ALIAS).map((r) => r.body)).toEqual([{ name: "Fast_Chat" }]);
+  });
+
   it("keeps a refusal it can't place in a toast", async () => {
     setUp();
     on("PATCH", ONE_ALIAS, apiError(400, "invalid_request", "A route has at most 32 steps.", { param: "route.fallback.fallback" }));

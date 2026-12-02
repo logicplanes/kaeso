@@ -17,11 +17,13 @@ export function DeleteAliasDialog({
 }: {
   org: string;
   project: string;
-  alias: Pick<AliasView, "id" | "name">;
+  alias: Pick<AliasView, "id" | "name"> & Partial<Pick<AliasView, "spelled_like" | "shadows_model">>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (() => void) | undefined;
 }) {
+  const [other, ...rest] = alias.spelled_like ?? [];
+  const more = rest.length > 0;
   const startsWith = (key: readonly unknown[], prefix: readonly unknown[]) => prefix.every((part, i) => key[i] === part);
   const gone = aliasQuery(org, project, alias.id).queryKey;
   const remove = useApiMutation({
@@ -41,7 +43,11 @@ export function DeleteAliasDialog({
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("models.alias.deleteTitle", "Delete the alias {name}?", { name: alias.name })}
-      description={t("models.alias.deleteHint", "Requests that send this name are refused, unless a model has the same name.")}
+      description={
+        other !== undefined && !more && !alias.shadows_model
+          ? t("models.alias.deleteReaches", "Requests for this name then reach `{other}`, which differs only in case, `_` or `-`.", { other })
+          : t("models.alias.deleteHint", "Requests that send this name are refused, unless a model has the same name.")
+      }
       confirmLabel={t("models.alias.delete", "Delete alias")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

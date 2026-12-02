@@ -9,7 +9,9 @@ use rust_decimal_macros::dec;
 use uuid::Uuid;
 
 use super::capability::{effort_levels, model_info, prepare};
-use super::resolve::{Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, Via};
+use super::resolve::{
+    Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, Via, spelling,
+};
 use super::route::Step;
 use super::*;
 use crate::id::CatalogueModelId;
@@ -680,6 +682,136 @@ fn names_resolve_alias_then_prefixed_then_native() {
     assert!(super::resolve::validate_alias_name("fast chat").is_err());
     assert!(super::resolve::validate_alias_name("gpt-4o\u{200B}").is_err());
     assert!(super::resolve::validate_alias_name("chat\u{202E}tset").is_err());
+}
+
+#[test]
+fn display_names_spell_out_as_alias_names() {
+    for (name, spelled) in [
+        ("opus-5.5", "opus-5.5"),
+        ("Opus 5.5", "opus-5.5"),
+        (" opus 5.5 ", "opus-5.5"),
+        ("OPUS_5.5", "opus-5.5"),
+        ("Opus  5.5", "opus-5.5"),
+        ("Opus\t5.5\n", "opus-5.5"),
+        ("Opus\u{00A0}5.5", "opus-5.5"),
+        ("Opus - 5.5", "opus-5.5"),
+        ("opus--5.5", "opus-5.5"),
+        ("opus_-_5.5", "opus-5.5"),
+        ("GPT-5.4 Mini", "gpt-5.4-mini"),
+        ("_fast", "-fast"),
+        ("fast_ ", "fast-"),
+        ("Über Modell", "über-modell"),
+        ("ΟΔΟΣ", "οδος"),
+        ("İzmir", "i\u{307}zmir"),
+        ("openai/GPT 4o", "openai/gpt-4o"),
+        ("", ""),
+        ("   ", ""),
+    ] {
+        assert_eq!(spelling(name), spelled, "{name:?}");
+        assert_eq!(
+            spelling(spelled),
+            spelled,
+            "{spelled:?} spells out as itself"
+        );
+    }
+}
+
+#[test]
+fn a_name_nothing_knows_reaches_the_alias_it_spells() {
+    let opus = entry("anthropic", "claude-opus-5-5");
+    let gpt = entry("openai", "gpt-4o");
+    let catalogue = Catalogue::new(
+        vec![opus.clone(), gpt.clone()],
+        vec![alias("opus-5.5", opus.id), alias("Fast_Chat", gpt.id)],
+    );
+    let r = |n: &str| target(&catalogue, n);
+    for name in [
+        "opus-5.5",
+        "Opus 5.5",
+        " opus 5.5 ",
+        "OPUS_5.5",
+        "Opus  5.5",
+        "opus--5.5",
+    ] {
+        assert_eq!(r(name), Ok((opus.id, None)), "{name:?}");
+    }
+    for name in [
+        "Fast_Chat",
+        "fast chat",
+        "Fast Chat",
+        "fast-chat",
+        "FAST-CHAT",
+    ] {
+        assert_eq!(r(name), Ok((gpt.id, None)), "{name:?}");
+    }
+    for name in ["Opus 5", "opus.5.5", "GPT-4o", "OpenAI/GPT-4o", "opus-5.5x"] {
+        assert_eq!(
+            r(name),
+            Err(ResolveError::NotInCatalogue(name.to_owned())),
+            "{name:?} spells no alias and is no exact model"
+        );
+    }
+}
+
+#[test]
+fn exact_names_come_before_spelled_out_ones() {
+    let gpt = entry("openai", "gpt-4o");
+    let mini = entry("openai", "gpt-4o-mini");
+    let claude = entry("anthropic", "claude-sonnet-4-5");
+    let twins = [entry("openai", "same"), entry("anthropic", "same")];
+    let catalogue = Catalogue::new(
+        vec![
+            gpt.clone(),
+            mini.clone(),
+            claude.clone(),
+            twins[0].clone(),
+            twins[1].clone(),
+        ],
+        vec![
+            alias("GPT_4o", claude.id),
+            alias("Gpt-4o-Mini", claude.id),
+            alias("SAME", claude.id),
+            alias("openai-gpt-4o", claude.id),
+        ],
+    );
+    let r = |n: &str| target(&catalogue, n);
+    assert_eq!(r("gpt-4o"), Ok((gpt.id, Some(Via::Native))));
+    assert_eq!(r("openai/gpt-4o"), Ok((gpt.id, Some(Via::Prefixed))));
+    assert_eq!(r("gpt-4o-mini"), Ok((mini.id, Some(Via::Native))));
+    assert_eq!(r("GPT_4o"), Ok((claude.id, None)));
+    assert_eq!(r("GPT 4o"), Ok((claude.id, None)));
+    assert_eq!(r("gpt 4o mini"), Ok((claude.id, None)));
+    assert!(
+        matches!(r("same"), Err(ResolveError::Ambiguous { .. })),
+        "a model id two providers serve stays ambiguous though an alias spells it"
+    );
+    assert_eq!(r("Same"), Ok((claude.id, None)));
+    assert_eq!(r("OpenAI GPT 4o"), Ok((claude.id, None)));
+}
+
+#[test]
+fn a_spelling_two_aliases_share_reaches_neither() {
+    let opus = entry("anthropic", "claude-opus-5-5");
+    let sonnet = entry("anthropic", "claude-sonnet-4-5");
+    let catalogue = Catalogue::new(
+        vec![opus.clone(), sonnet.clone()],
+        vec![alias("opus-5.5", opus.id), alias("Opus_5.5", sonnet.id)],
+    );
+    let r = |n: &str| target(&catalogue, n);
+    assert_eq!(r("opus-5.5"), Ok((opus.id, None)));
+    assert_eq!(r("Opus_5.5"), Ok((sonnet.id, None)));
+    let err = r("Opus 5.5").unwrap_err();
+    assert_eq!(
+        err,
+        ResolveError::SpelledLikeSeveral {
+            name: "Opus 5.5".into(),
+            aliases: vec!["opus-5.5".into(), "Opus_5.5".into()],
+        }
+    );
+    assert_eq!(
+        err.to_string(),
+        "`Opus 5.5` reads as several aliases: opus-5.5, Opus_5.5"
+    );
 }
 
 #[test]
@@ -2429,7 +2561,23 @@ fn linear_resolve(name: &str, entries: &[Entry], aliases: &[Alias]) -> Result<Fo
     if let Some(alias) = aliases.iter().find(|a| a.name == name) {
         return Ok(Found::Alias(alias.name.clone()));
     }
-    linear_model(name, entries).map(|(e, v)| Found::Model(std::ptr::from_ref(e), v))
+    match linear_model(name, entries) {
+        Err(ResolveError::NotInCatalogue(_)) => {
+            let alike: Vec<&Alias> = aliases
+                .iter()
+                .filter(|a| spelling(&a.name) == spelling(name))
+                .collect();
+            match alike.as_slice() {
+                [] => Err(ResolveError::NotInCatalogue(name.to_owned())),
+                [one] => Ok(Found::Alias(one.name.clone())),
+                many => Err(ResolveError::SpelledLikeSeveral {
+                    name: name.to_owned(),
+                    aliases: many.iter().map(|a| a.name.clone()).collect(),
+                }),
+            }
+        }
+        found => found.map(|(e, v)| Found::Model(std::ptr::from_ref(e), v)),
+    }
 }
 
 fn linear_model<'a>(name: &str, entries: &'a [Entry]) -> Result<(&'a Entry, Via), ResolveError> {
@@ -2468,7 +2616,18 @@ mod indexed {
 
     const PROVIDERS: &[&str] = &["openai", "anthropic", "deepseek", "a-b"];
     const MODELS: &[&str] = &["m1", "m2", "gpt-4o", "x/y", "m1/z", ""];
-    const NAMES: &[&str] = &["fast", "m1", "gpt-4o", "openai/m1", "x/y"];
+    const NAMES: &[&str] = &[
+        "fast",
+        "m1",
+        "gpt-4o",
+        "openai/m1",
+        "x/y",
+        "Fast",
+        "gpt_4o",
+        "GPT 4o",
+        " fast",
+        "M1",
+    ];
 
     fn id(n: u8) -> Uuid {
         Uuid::from_u128(u128::from(n))
