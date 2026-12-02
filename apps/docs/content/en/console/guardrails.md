@@ -63,7 +63,7 @@ The request phase checks every request that carries text:
 | Images and video | The prompt and the negative prompt |
 | Speech and dialogue | The text to speak, each line of a dialogue and the instructions |
 | Sound effects and music | The description |
-| Batches | Each line of a batch file, when the file is uploaded |
+| OpenAI-format batches | Each line of a batch file, when the file is uploaded |
 
 These pass unchecked:
 
@@ -72,6 +72,8 @@ These pass unchecked:
 - Images, audio, video and documents inside a request; a guardrail gets their type and size only.
 - Tool definitions, and embeddings inputs sent as token ids.
 - Requests other than chat that hold no text, such as image variations; no guardrail is asked about them.
+
+A project that uses guardrails runs no [Message Batches](../api/message-batches.md) in Anthropic's format; Kaeso refuses them.
 
 The reply phase checks chat replies only. A reply to any other request passes unchecked.
 

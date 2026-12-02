@@ -63,7 +63,7 @@ Die Anfragephase prüft jede Anfrage, die Text enthält:
 | Bilder und Video | Der Prompt und der negative Prompt |
 | Sprache und Dialog | Der zu sprechende Text, jede Zeile eines Dialogs und die Anweisungen |
 | Soundeffekte und Musik | Die Beschreibung |
-| Batches | Jede Zeile einer Batch-Datei, wenn die Datei hochgeladen wird |
+| Batches im OpenAI-Format | Jede Zeile einer Batch-Datei, wenn die Datei hochgeladen wird |
 
 Ungeprüft gehen durch:
 
@@ -72,6 +72,8 @@ Ungeprüft gehen durch:
 - Bilder, Audio, Video und Dokumente in einer Anfrage; eine Guardrail erhält nur ihren Typ und ihre Größe.
 - Tool-Definitionen und Embedding-Eingaben, die als Token-IDs gesendet werden.
 - Anfragen außer Chat, die keinen Text enthalten, etwa Bildvariationen; zu ihnen wird keine Guardrail gefragt.
+
+Ein Projekt, das Guardrails nutzt, führt keine [Message Batches](../api/message-batches.md) im Format von Anthropic aus; Kaeso lehnt sie ab.
 
 Die Antwortphase prüft nur Chat-Antworten. Die Antwort auf jede andere Anfrage geht ungeprüft durch.
 

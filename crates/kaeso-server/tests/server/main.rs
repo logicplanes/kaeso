@@ -55,6 +55,7 @@ mod mcp_person_connections;
 mod mcp_portal;
 mod mcp_servers_api;
 mod mcp_tools;
+mod message_batches;
 mod metrics_emitted;
 mod model_api;
 mod model_lifecycle;
