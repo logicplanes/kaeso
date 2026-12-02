@@ -77,6 +77,8 @@ pub struct Admission {
     // A transcription, a translation or a voice change is billed by the audio it sends, so a
     // refusal asks for shorter audio rather than fewer output tokens.
     pub sends_audio: bool,
+    // A web search the provider runs sets most of what a request may spend.
+    pub runs_searches: bool,
 }
 
 /// The provider an attempt goes to: its id, which limits name, and its name, which a refusal
@@ -242,6 +244,9 @@ pub struct Outcome {
     pub cancelled: bool,
     pub stream_progress: Option<StreamProgress>,
     pub usage_estimated: bool,
+    /// The web searches the request's reservation held, which it is charged when the provider's
+    /// own count never came.
+    pub searches_held: u64,
     pub content_kept: bool,
     pub media_kept: bool,
     /// A whole reply that isn't a chat reply, such as images or speech, for the request log.

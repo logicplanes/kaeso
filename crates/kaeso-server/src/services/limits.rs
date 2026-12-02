@@ -1018,9 +1018,9 @@ enum Why {
     Over(i64),
     Busy,
     HeldByJobs,
-    // A transcription, a translation or a voice change is made smaller by shorter audio, not by
-    // fewer output tokens.
-    TooLarge { audio: bool },
+    // A transcription, a translation or a voice change is made smaller by shorter audio, and the
+    // spend of a web search by leaving it out, not by fewer output tokens.
+    TooLarge { audio: bool, searches: bool },
 }
 
 // What part of a limit's scope the refused request fell under: its provider when the limit names
@@ -1067,10 +1067,10 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Re
             param: None,
             left: None,
         },
-        Why::TooLarge { audio: false } => Refusal {
+        Why::TooLarge { audio: true, .. } => Refusal {
             status: 429,
             message: format!(
-                "This request could exceed {} {}{scope}; ask for fewer output tokens.",
+                "This request could exceed {} {}{scope}; send shorter audio.",
                 noun(l.subject),
                 l.describe()
             ),
@@ -1079,10 +1079,22 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Re
             param: None,
             left: None,
         },
-        Why::TooLarge { audio: true } => Refusal {
+        Why::TooLarge { searches: true, .. } if l.kind == Kind::SpendBudget => Refusal {
             status: 429,
             message: format!(
-                "This request could exceed {} {}{scope}; send shorter audio.",
+                "This request could exceed {} {}{scope}; send it without a web search.",
+                noun(l.subject),
+                l.describe()
+            ),
+            retry_after: None,
+            retry: Some(kaeso_kpp::Retry::Futile),
+            param: None,
+            left: None,
+        },
+        Why::TooLarge { .. } => Refusal {
+            status: 429,
+            message: format!(
+                "This request could exceed {} {}{scope}; ask for fewer output tokens.",
                 noun(l.subject),
                 l.describe()
             ),
@@ -1154,7 +1166,33 @@ fn until(now: OffsetDateTime, reset: OffsetDateTime) -> Duration {
 
 fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
     let feature = &u.feature;
-    let message = match subject.level() {
+    let message = match (subject.level(), u.cap) {
+        (Level::Org, Some(cap)) => {
+            format!("The organization has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Project, Some(cap)) => {
+            format!("The project has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Member, Some(cap)) => {
+            format!("The member has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Key, Some(cap)) => {
+            format!("This key has a spend budget, so a web search needs `{cap}`.")
+        }
+        (level, None) => unpriced_message(level, feature),
+    };
+    Refusal {
+        status: 403,
+        message,
+        retry_after: None,
+        retry: None,
+        param: Some(u.param),
+        left: None,
+    }
+}
+
+fn unpriced_message(level: Level, feature: &str) -> String {
+    match level {
         Level::Org => format!(
             "The organization has a spend budget that can't price `{feature}`; ask an admin."
         ),
@@ -1167,14 +1205,6 @@ fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
         Level::Key => {
             format!("This key has a spend budget that can't price `{feature}`; ask an admin.")
         }
-    };
-    Refusal {
-        status: 403,
-        message,
-        retry_after: None,
-        retry: None,
-        param: Some(u.param),
-        left: None,
     }
 }
 
@@ -1388,6 +1418,7 @@ impl Limits for ValkeyLimits {
                             i,
                             Why::TooLarge {
                                 audio: a.sends_audio,
+                                searches: a.runs_searches,
                             },
                         );
                     }

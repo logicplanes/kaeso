@@ -80,17 +80,37 @@ Token 预算或速率统计请求的全部 Token，或在**更多选项**中仅�
 
 ## 支出预算无法计价的功能
 
-Kaeso 按 token 为请求计价。有些功能还会按次计费或按更高费率计费，Kaeso 无法统计这部分费用。因此，只要请求适用任何支出预算（无论硬性还是软性），当请求使用以下功能时，Kaeso 都会在请求到达服务商之前以状态码 403 拒绝它：
+Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按服务商报告的网页搜索次数计价。有些功能按次计费或按更高费率计费，而 Kaeso 没有对应的价格或计数。因此，只要请求适用任何支出预算（无论硬性还是软性），当请求使用以下功能时，Kaeso 都会在请求到达服务商之前以状态码 403 拒绝它：
 
-- 由服务商运行的工具，例如 Anthropic 的 `web_search` 或 `code_execution`，或 OpenAI 的 `web_search`、`file_search`、`image_generation`、`code_interpreter` 或 `mcp`，Kaeso 把 OpenAI 的 `web_search` 发给 Claude 时也算在内；
+- 由服务商运行的工具，[Kaeso 能计价的网页搜索](#网页搜索和长上下文)除外：Anthropic 的 `code_execution` 或 `web_fetch`，或 OpenAI 的 `file_search`、`image_generation`、`code_interpreter` 或 `mcp`；
+- 没有限制搜索次数的网页搜索，或发给没有每次搜索价格或没有上下文窗口的模型的网页搜索；
+- Kaeso 发给 Claude 的 OpenAI `web_search`、发给不具备推理能力的模型的 OpenAI `web_search_preview`（OpenAI 按另一种每次搜索价格计费）、由 xAI 运行的网页搜索，以及批处理中的任何网页搜索；
 - `mcp_servers`、`web_search_options`、OpenRouter 的 `plugins` 或 xAI 的 `search_parameters`；
 - `auto`、`default`、`flex`、`on_demand` 或 `standard_only` 以外的 `service_tier`，例如 `priority`；
-- `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费；
+- `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费，而模型的上下文窗口不足 1,000,000 个 token 且没有长上下文价格；
 - 没有输入或输出价格、或价格为零的模型，除非管理员在该模型上手动设置了这个价格。Embeddings 和决策只需要输入价格，决策的输出从不计费。
 
 由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer` 和 `memory`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
 
-要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `web_search_20250305`; ask an admin.”
+要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 如果网页搜索只缺少次数上限，错误消息会改为指出应用需要发送的字段，例如“This key has a spend budget, so a web search needs `max_uses`.”
+
+### 网页搜索和长上下文
+
+当模型有每次搜索的价格，并且请求限制了搜索次数时，网页搜索可以在支出预算下使用。该价格来自目录，或来自在模型上手动设置的按单位价格（[模型和别名](models-and-aliases.md#更改模型的参数)）。
+
+| 请求 | 上限 |
+| --- | --- |
+| Anthropic 的 `web_search` 工具 | 工具上的 `max_uses` |
+| OpenAI Responses 的 `web_search` 工具 | 请求上的 `max_tool_calls` |
+| 发给 OpenAI Responses 的 Anthropic `web_search` 工具 | `max_uses`，以 `max_tool_calls` 发送 |
+
+ChatGPT 账号无法发送次数上限，因此通过它进行的网页搜索仍会被拒绝。如果回复在服务商报告用量之前结束，例如应用中止了流式响应，则按上限允许的全部搜索次数统计。
+
+请求运行期间，会为上限允许的每次搜索预留每次搜索的价格。每次搜索后，服务商会再次调用模型，而每次调用都可能读取整个上下文窗口并计费；如果请求链接了文档，第一次调用也是如此。Claude 的服务端循环每个请求最多调用模型 10 次，即使超出 `max_uses` 的搜索失败后也会继续调用，因此发给 Claude 的请求会预留十个上下文窗口。OpenAI Responses 会忽略超出 `max_tool_calls` 的工具调用，并在每次搜索后多调用一次模型，因此发给 OpenAI 的请求会为每次搜索预留一个窗口，另加一个窗口。每个窗口都按模型最高的输入价格计算，包括其自身价格和长上下文价格。使用 `max_uses: 5` 时，发给 Claude Haiku 4.5（窗口为 200,000 个 token，写入缓存每百万 token 1.25 美元）的请求除输出外，会为十个窗口预留 2.50 美元，为五次搜索预留 0.05 美元。对于窗口为 1,000,000 个 token 的模型（例如 Claude Opus 5.5），仅十个窗口就会预留 50 美元。
+
+请求结束后，预算按服务商报告的搜索次数和它计费的 token 统计。如果硬性预算的总额小于请求预留的额度，Kaeso 会以状态码 429 拒绝该请求，消息会建议去掉网页搜索后再发送。token 预算和速率限制只预留请求估算的输入和输出，因此网页搜索增加的 token 可能使硬性 token 预算超出其额度。
+
+对于上下文窗口已经是 1,000,000 个 token 的模型（例如 Claude Opus 4.6、Claude Sonnet 4.6 及之后的模型），`anthropic-beta` 中的 `context-1m-…` 可以使用，因为 Anthropic 在这些模型上会忽略它。对于窗口更短的模型，当模型有长上下文价格（来自目录或手动设置）时可以使用。此时请求预留其估算的输入，最多 1,000,000 个 token，按模型价格和长上下文价格中最高的计算。
 
 ## 更改限额
 
@@ -120,7 +140,7 @@ Kaeso 会以应用自身的 API 格式对被拒绝的请求返回状态码 429�
 
 转写、翻译或变声请求按上传音频可能的最长时长，以模型每秒、每分钟或每小时音频的最高价格占用；按 token 计价的模型则把上传的大小作为输入，再加上模型的输出上限。未压缩的 WAV 文件的时长恰好等于其采样的时长；其他文件的时长最多为文件头写明的时长与其大小按 4 kbit/s 计算的时长中较长的一个，因此大文件占用的额度不会少于其大小所允许的时长（[音频](../api/audio.md#费用和日志)）。
 
-输入按模型的输入价格和各项缓存价格中最高的一项计算；估算的输入超过某一档的阈值时，按其长上下文价格计算。如果请求要求使用 Anthropic 的 1 小时缓存，其中也包括 1 小时缓存写入价格（[模型和别名](models-and-aliases.md#更改模型的参数)）。
+输入按模型的输入价格和各项缓存价格中最高的一项计算；估算的输入超过某一档的阈值时，按其长上下文价格计算。网页搜索以及窗口较短的模型上的 `context-1m-…` 测试版，按所有这些价格中最高的一项预留（[网页搜索和长上下文](#网页搜索和长上下文)）。如果请求要求使用 Anthropic 的 1 小时缓存，其中也包括 1 小时缓存写入价格（[模型和别名](models-and-aliases.md#更改模型的参数)）。
 
 SpaceX 的上限不包括推理，因此发往 SpaceX 推理模型的请求占用模型自身的输出上限。ChatGPT 账户无法发送输出上限，因此通过它发出的请求同样占用模型自身的输出上限。在预算下，请求至少占用该周期或之前 30 天内平均每个请求的费用。
 

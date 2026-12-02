@@ -137,6 +137,7 @@ mod roles;
 mod route_access;
 mod route_rights;
 mod scim;
+mod session_routes;
 mod setup_email;
 mod shared_links;
 mod sources;

@@ -444,6 +444,7 @@ impl Opening {
                     &eff.model_id,
                 ),
                 sends_audio: false,
+                runs_searches: false,
             };
             let held = state.limits.admit(state, &admission).await.map_err(|r| {
                 let err = crate::model_api::pipeline::limited(r);
