@@ -1,0 +1,832 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+use crate::common;
+
+use axum::http::StatusCode;
+use common::v1::{Env, OPENAI_SECRET};
+use futures::{SinkExt, StreamExt};
+use kaeso_server::model_api::hooks::Outcome;
+use rust_decimal::Decimal;
+use serde_json::{Value, json};
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::{Error as WsError, Message};
+
+const MODEL: &str = "gpt-realtime-2.1";
+const PATH: &str = "/v1/realtime";
+
+type Client =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+fn fixture(rel: &str) -> Value {
+    let path = kaeso_testkit::mock_provider::kpp_fixtures()
+        .join("openai_realtime")
+        .join(rel);
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn projects(env: &Env) -> String {
+    format!("/orgs/{}/projects/{}", env.owner.org_id, env.project)
+}
+
+// The realtime model with small limits, so one response's worst case is a fraction of a cent
+// and a budget test can tell a session's spend from its reservation.
+async fn env() -> (Env, String) {
+    let capture = std::sync::Arc::new(common::v1::Capture::default());
+    let env = common::v1::env(Some(capture), None).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", projects(&env)),
+            json!({
+                "provider": "openai",
+                "model_id": MODEL,
+                "overrides": { "context_limit": 100, "output_limit": 50 },
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let router = env.app.router.clone();
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    (env, format!("ws://{addr}"))
+}
+
+struct Opened {
+    ws: Client,
+    id: String,
+    subprotocol: Option<String>,
+}
+
+async fn open_with(base: &str, path: &str, headers: &[(&str, &str)]) -> Result<Opened, WsError> {
+    let mut req = format!("{base}{path}").into_client_request().unwrap();
+    for (name, value) in headers {
+        req.headers_mut().insert(
+            axum::http::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+            value.parse().unwrap(),
+        );
+    }
+    let (ws, resp) = tokio_tungstenite::connect_async(req).await?;
+    let header = |name: &str| {
+        resp.headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+    };
+    Ok(Opened {
+        ws,
+        id: header("kaeso-request-id").unwrap_or_default(),
+        subprotocol: header("sec-websocket-protocol"),
+    })
+}
+
+async fn open(base: &str, model: &str, key: &str) -> Result<Opened, WsError> {
+    open_with(
+        base,
+        &format!("{PATH}?model={model}"),
+        &[("authorization", &format!("Bearer {key}"))],
+    )
+    .await
+}
+
+fn refusal(err: WsError) -> (u16, Value) {
+    let WsError::Http(resp) = err else {
+        panic!("{err:?}")
+    };
+    let status = resp.status().as_u16();
+    let body = resp.into_body().unwrap_or_default();
+    (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+}
+
+async fn send(ws: &mut Client, v: Value) {
+    ws.send(Message::text(v.to_string())).await.unwrap();
+}
+
+async fn next(ws: &mut Client) -> Value {
+    loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(10), ws.next())
+            .await
+            .expect("an event arrives")
+            .expect("the session is open")
+            .unwrap()
+        {
+            Message::Text(t) => return serde_json::from_str(t.as_str()).unwrap(),
+            Message::Close(frame) => panic!("closed: {frame:?}"),
+            _ => {}
+        }
+    }
+}
+
+async fn until(ws: &mut Client, ty: &str) -> Vec<Value> {
+    let mut got = Vec::new();
+    loop {
+        let event = next(ws).await;
+        let done = event["type"] == ty;
+        got.push(event);
+        if done {
+            return got;
+        }
+    }
+}
+
+async fn until_closed(ws: &mut Client) -> (Vec<Value>, Option<u16>) {
+    let mut got = Vec::new();
+    let mut code = None;
+    while let Some(Ok(msg)) = ws.next().await {
+        match msg {
+            Message::Text(t) => got.push(serde_json::from_str(t.as_str()).unwrap()),
+            Message::Close(frame) => {
+                code = frame.map(|f| u16::from(f.code));
+                break;
+            }
+            _ => {}
+        }
+    }
+    (got, code)
+}
+
+async fn outcome(env: &Env, id: &str) -> Outcome {
+    tokio::time::timeout(std::time::Duration::from_secs(10), env.capture.recorded(id))
+        .await
+        .expect("the session was logged")
+}
+
+fn handshakes(env: &Env) -> Vec<kaeso_testkit::mock_provider::Received> {
+    env.mock
+        .received()
+        .into_iter()
+        .filter(|r| r.method == "GET" && r.path == PATH)
+        .collect()
+}
+
+fn sent_events(env: &Env) -> Vec<Value> {
+    env.mock
+        .received()
+        .into_iter()
+        .filter(|r| r.method == "WS" && r.path == PATH)
+        .map(|r| r.json())
+        .collect()
+}
+
+async fn key_with(env: &Env, body: Value) -> Value {
+    let r = env
+        .app
+        .post(
+            &format!("{}/keys", projects(env)),
+            body,
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    r.body
+}
+
+async fn catalogue_id(env: &Env, model: &str) -> String {
+    let models = env
+        .app
+        .get(&format!("{}/models", projects(env)), &env.owner.cookie)
+        .await;
+    models.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == model)
+        .unwrap_or_else(|| panic!("{model} is in the catalogue"))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+async fn alias(env: &Env, name: &str, route: Value) {
+    let r = env
+        .app
+        .post(
+            &format!("{}/aliases", projects(env)),
+            json!({ "name": name, "route": route }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio_and_cost() {
+    let (env, base) = env().await;
+    let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    assert_eq!(next(&mut ws).await, fixture("server/session-created.json"));
+    send(&mut ws, fixture("client/session-update.json")).await;
+    assert_eq!(next(&mut ws).await["type"], "session.updated");
+    send(&mut ws, fixture("client/conversation-item-create.json")).await;
+    send(&mut ws, fixture("client/input-audio-buffer-append.json")).await;
+    send(&mut ws, fixture("client/input-audio-buffer-commit.json")).await;
+    assert_eq!(
+        next(&mut ws).await["type"],
+        "conversation.item.input_audio_transcription.completed"
+    );
+    send(&mut ws, fixture("client/response-create.json")).await;
+    let turn = until(&mut ws, "response.done").await;
+    assert_eq!(turn.len(), 9);
+    assert_eq!(turn.last().unwrap(), &fixture("server/response-done.json"));
+    ws.close(None).await.unwrap();
+
+    let handshake = handshakes(&env).pop().unwrap();
+    assert_eq!(
+        handshake.header("authorization"),
+        Some(format!("Bearer {OPENAI_SECRET}").as_str())
+    );
+    assert_eq!(handshake.query.as_deref(), Some("model=gpt-realtime-2.1"));
+    let sent = sent_events(&env);
+    assert_eq!(sent.len(), 5);
+    assert_eq!(sent[0], fixture("client/session-update.json"));
+    assert_eq!(sent[4], fixture("client/response-create.json"));
+    assert!(
+        !env.mock
+            .received()
+            .iter()
+            .any(|r| format!("{:?}", r.headers).contains(&env.key)
+                || String::from_utf8_lossy(&r.body).contains(&env.key)),
+        "the Kaeso key never reaches OpenAI"
+    );
+
+    let o = outcome(&env, &id).await;
+    assert_eq!(kaeso_server::services::logs::endpoint(&o), "realtime");
+    assert_eq!(o.status, 101);
+    assert_eq!(o.error_kind, None);
+    assert_eq!(o.requested_model.as_deref(), Some(MODEL));
+    let usage = o.usage.clone().unwrap();
+    assert_eq!(
+        (
+            usage.input_tokens,
+            usage.cache_read_tokens,
+            usage.output_tokens
+        ),
+        (136, 64, 53)
+    );
+    assert_eq!(
+        (usage.input_audio_tokens, usage.output_audio_tokens),
+        (Some(50), Some(40))
+    );
+    let media = o.media.clone().unwrap();
+    assert_eq!(
+        (media.input_ms, media.output_ms),
+        (100, 200),
+        "4800 and 9600 bytes of 24 kHz PCM"
+    );
+    assert!(o.duration > std::time::Duration::ZERO);
+    // 80 text, 6 image and 64 cached tokens in at $4, $4 and $0.40, 50 audio tokens in at $32,
+    // 13 text tokens out at $24 and 40 audio tokens out at $64, per million.
+    assert_eq!(
+        kaeso_server::services::usage::costed(&o).1,
+        "0.0048416".parse::<Decimal>().unwrap()
+    );
+    assert!(o.content_kept);
+    let body: Value = serde_json::from_slice(o.request_body.as_ref().unwrap()).unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "model": MODEL,
+            "transcript": [
+                {"role": "user", "text": "Say hello in one short sentence."},
+                {"role": "user", "text": "Say hello in one short sentence."},
+            ],
+        }),
+        "what was typed and what the audio said, never the audio"
+    );
+    let reply = serde_json::to_string(&o.reply.unwrap()).unwrap();
+    assert!(reply.contains("Hello from the mock."), "{reply}");
+}
+
+#[tokio::test]
+async fn a_project_without_content_logging_keeps_no_transcripts() {
+    let (env, base) = env().await;
+    let r = env
+        .app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{}/logs/settings", projects(&env)),
+            Some(json!({ "content_logging": false })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    send(&mut ws, fixture("client/conversation-item-create.json")).await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    until(&mut ws, "response.done").await;
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert!(!o.content_kept);
+    assert_eq!(o.request_body, None);
+    assert!(o.reply.is_none());
+    assert_eq!(o.usage.unwrap().output_tokens, 53);
+}
+
+#[tokio::test]
+async fn a_browser_sends_its_key_in_a_subprotocol_that_is_never_echoed_or_passed_on() {
+    let (env, base) = env().await;
+    let offered = format!("realtime, openai-insecure-api-key.{}", env.key);
+    let Opened {
+        mut ws,
+        subprotocol,
+        ..
+    } = open_with(
+        &base,
+        &format!("{PATH}?model={MODEL}"),
+        &[("sec-websocket-protocol", &offered)],
+    )
+    .await
+    .unwrap();
+    assert_eq!(subprotocol.as_deref(), Some("realtime"));
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    ws.close(None).await.unwrap();
+    let handshake = handshakes(&env).pop().unwrap();
+    assert_eq!(handshake.header("sec-websocket-protocol"), None);
+    assert_eq!(
+        handshake.header("authorization"),
+        Some(format!("Bearer {OPENAI_SECRET}").as_str())
+    );
+}
+
+#[tokio::test]
+async fn what_kaeso_cannot_open_is_refused_in_openais_format_before_the_upgrade() {
+    let (env, base) = env().await;
+    let bearer = format!("Bearer {}", env.key);
+    let with_model = format!("{PATH}?model={MODEL}");
+    let cases: Vec<(String, Vec<(&str, &str)>, u16, Option<&str>)> = vec![
+        (with_model.clone(), vec![], 401, None),
+        (
+            with_model.clone(),
+            vec![("authorization", "Bearer sk-kso-wrong")],
+            401,
+            None,
+        ),
+        (
+            with_model.clone(),
+            vec![(
+                "sec-websocket-protocol",
+                "realtime, openai-insecure-api-key.sk-kso-wrong",
+            )],
+            401,
+            None,
+        ),
+        (
+            with_model.clone(),
+            vec![(
+                "authorization",
+                "Bearer ek_68af296e8e408191a1120ab6383263c2",
+            )],
+            400,
+            Some("ephemeral client secrets"),
+        ),
+        (
+            with_model.clone(),
+            vec![("authorization", &bearer), ("openai-beta", "realtime=v1")],
+            400,
+            Some("beta"),
+        ),
+        (
+            with_model.clone(),
+            vec![(
+                "sec-websocket-protocol",
+                "realtime, openai-beta.realtime-v1",
+            )],
+            400,
+            Some("beta"),
+        ),
+        (
+            format!("{PATH}?call_id=rtc_u1_9c6574da8b8a41a18da9308f4ad974ce"),
+            vec![("authorization", &bearer)],
+            400,
+            Some("SIP"),
+        ),
+        (
+            PATH.to_owned(),
+            vec![("authorization", &bearer)],
+            400,
+            Some("`model`"),
+        ),
+        (
+            format!("{PATH}?model=gpt-4o"),
+            vec![("authorization", &bearer)],
+            400,
+            Some("not an OpenAI realtime model"),
+        ),
+        (
+            format!("{PATH}?model=claude-haiku-4-5"),
+            vec![("authorization", &bearer)],
+            400,
+            Some("not an OpenAI realtime model"),
+        ),
+        (
+            format!("{PATH}?model=nope"),
+            vec![("authorization", &bearer)],
+            404,
+            Some("does not exist"),
+        ),
+    ];
+    for (path, headers, status, says) in cases {
+        let err = open_with(&base, &path, &headers).await.err().unwrap();
+        let (got, body) = refusal(err);
+        assert_eq!(got, status, "{path} {headers:?}: {body}");
+        let message = body["error"]["message"].as_str().unwrap_or_default();
+        assert!(!message.is_empty(), "{path}: {body}");
+        assert!(body["error"]["type"].is_string(), "{path}: {body}");
+        if let Some(says) = says {
+            assert!(message.contains(says), "{path}: {message}");
+        }
+    }
+    assert!(handshakes(&env).is_empty(), "OpenAI was never asked");
+}
+
+#[tokio::test]
+async fn webrtc_client_secrets_sip_and_translations_are_refused_in_openais_format() {
+    let (env, _) = env().await;
+    for (method, path, status, says) in [
+        ("POST", "/v1/realtime/calls", 400, "WebRTC"),
+        ("POST", "/v1/realtime/client_secrets", 400, "client secrets"),
+        ("POST", "/v1/realtime/sessions", 400, "client secrets"),
+        (
+            "POST",
+            "/v1/realtime/transcription_sessions",
+            400,
+            "client secrets",
+        ),
+        ("POST", "/v1/realtime/calls/rtc_1/accept", 400, "SIP"),
+        ("POST", "/v1/realtime/calls/rtc_1/hangup", 400, "SIP"),
+        ("GET", "/v1/realtime/translations", 400, "translation"),
+        ("GET", "/v1/realtime/unknown", 404, "does not serve"),
+        (
+            "GET",
+            "/v1/realtime?model=gpt-realtime-2.1",
+            400,
+            "WebSocket",
+        ),
+    ] {
+        let req = axum::http::Request::builder()
+            .uri(path)
+            .method(method)
+            .header("authorization", format!("Bearer {}", env.key))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let resp = tower::ServiceExt::oneshot(env.app.router.clone(), req)
+            .await
+            .unwrap();
+        assert_eq!(resp.status().as_u16(), status, "{method} {path}");
+        let body = axum::body::to_bytes(resp.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        let message = body["error"]["message"].as_str().unwrap();
+        assert!(message.contains(says), "{path}: {message}");
+        assert_eq!(body["error"]["type"], "invalid_request_error", "{path}");
+    }
+    assert!(handshakes(&env).is_empty());
+}
+
+#[tokio::test]
+async fn the_model_is_held_to_the_keys_model_access_at_open_and_in_session_update() {
+    let (env, base) = env().await;
+    let gpt = catalogue_id(&env, "gpt-4o").await;
+    let narrow = key_with(&env, json!({ "name": "narrow", "models": [gpt] })).await;
+    let err = open(&base, MODEL, narrow["secret"].as_str().unwrap())
+        .await
+        .err()
+        .unwrap();
+    let (status, body) = refusal(err);
+    assert_eq!(status, 404, "{body}");
+    assert_eq!(
+        body["error"]["message"],
+        "The model `gpt-realtime-2.1` does not exist or this key may not use it."
+    );
+    assert!(handshakes(&env).is_empty());
+
+    let Opened { mut ws, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    for (session, param, says) in [
+        (
+            json!({"type": "realtime", "model": "gpt-4o"}),
+            "session.model",
+            "keeps the model it opened with",
+        ),
+        (
+            json!({"type": "realtime", "model": "nope"}),
+            "session.model",
+            "does not exist or this key may not use it",
+        ),
+        (
+            json!({"type": "transcription"}),
+            "session.type",
+            "transcription-only",
+        ),
+    ] {
+        send(
+            &mut ws,
+            json!({"type": "session.update", "session": session}),
+        )
+        .await;
+        let event = next(&mut ws).await;
+        assert_eq!(event["type"], "error", "{event}");
+        assert_eq!(event["error"]["type"], "invalid_request_error");
+        assert_eq!(event["error"]["param"], param);
+        assert!(
+            event["error"]["message"].as_str().unwrap().contains(says),
+            "{event}"
+        );
+    }
+    assert!(sent_events(&env).is_empty(), "none of them reached OpenAI");
+    send(
+        &mut ws,
+        json!({"type": "session.update", "session": {"type": "realtime", "model": format!("openai/{MODEL}")}}),
+    )
+    .await;
+    assert_eq!(next(&mut ws).await["type"], "session.updated");
+    assert_eq!(
+        sent_events(&env)[0]["session"]["model"],
+        MODEL,
+        "OpenAI gets its own name for the model"
+    );
+    ws.close(None).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_alias_chooses_its_model_before_the_socket_opens_and_keeps_it() {
+    let (env, base) = env().await;
+    let realtime = catalogue_id(&env, MODEL).await;
+    let claude = catalogue_id(&env, "claude-haiku-4-5").await;
+    alias(&env, "voice", json!({ "type": "model", "model": realtime })).await;
+    alias(
+        &env,
+        "voice-second",
+        json!({
+            "type": "model",
+            "model": claude,
+            "fall_back_on": ["unsupported"],
+            "fallback": { "type": "model", "model": realtime },
+        }),
+    )
+    .await;
+    alias(
+        &env,
+        "voice-stuck",
+        json!({
+            "type": "model",
+            "model": claude,
+            "fall_back_on": ["limited"],
+            "fallback": { "type": "model", "model": realtime },
+        }),
+    )
+    .await;
+
+    let Opened { mut ws, id, .. } = open(&base, "voice", &env.key).await.unwrap();
+    next(&mut ws).await;
+    send(
+        &mut ws,
+        json!({"type": "session.update", "session": {"type": "realtime", "model": "voice"}}),
+    )
+    .await;
+    assert_eq!(next(&mut ws).await["type"], "session.updated");
+    ws.close(None).await.unwrap();
+    assert_eq!(
+        handshakes(&env).pop().unwrap().query.as_deref(),
+        Some("model=gpt-realtime-2.1")
+    );
+    assert_eq!(sent_events(&env)[0]["session"]["model"], MODEL);
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.requested_model.as_deref(), Some("voice"));
+    assert_eq!(o.model_id.as_deref(), Some(MODEL));
+    assert!(o.fallbacks.is_empty());
+
+    let Opened { mut ws, id, .. } = open(&base, "voice-second", &env.key).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.model_id.as_deref(), Some(MODEL));
+    assert_eq!(o.fallbacks.len(), 1);
+    assert_eq!(o.fallbacks[0].model, "anthropic/claude-haiku-4-5");
+
+    let before = handshakes(&env).len();
+    let err = open(&base, "voice-stuck", &env.key).await.err().unwrap();
+    let (status, body) = refusal(err);
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(handshakes(&env).len(), before);
+}
+
+#[tokio::test]
+async fn a_session_that_runs_out_of_budget_gets_an_error_event_and_is_closed() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "budgeted" })).await;
+    let limit = |amount: &str| json!({ "level": "key", "key": key["id"], "kind": "spend_budget", "period": "day", "amount": amount, "hard": true });
+    let limits = format!("{}/limits", projects(&env));
+    let r = env
+        .app
+        .post(&limits, limit("0.007"), Some(&env.owner.cookie))
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let budgeted = key["secret"].as_str().unwrap();
+
+    // One response of this model may cost $0.0064, which the budget has room for; each
+    // response of the mock costs $0.0048416, so the second one uses the budget up.
+    let Opened { mut ws, id, .. } = open(&base, MODEL, budgeted).await.unwrap();
+    next(&mut ws).await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    until(&mut ws, "response.done").await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    let last = got.last().unwrap();
+    assert_eq!(last["type"], "error", "{last}");
+    assert_eq!(last["error"]["type"], "insufficient_quota");
+    assert_eq!(last["error"]["code"], "insufficient_quota");
+    assert!(
+        last["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("budget"),
+        "{last}"
+    );
+    assert_eq!(
+        got[got.len() - 2]["type"],
+        "response.done",
+        "the response that used the budget up still arrives"
+    );
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.error_kind.as_deref(), Some("rate_limited"));
+    assert_eq!(
+        kaeso_server::services::usage::costed(&o).1,
+        "0.0096832".parse::<Decimal>().unwrap(),
+        "both responses are billed"
+    );
+
+    // A budget with less room than one response may cost opens no session.
+    let small = key_with(&env, json!({ "name": "small" })).await;
+    let r = env
+        .app
+        .post(
+            &limits,
+            json!({ "level": "key", "key": small["id"], "kind": "spend_budget", "period": "day", "amount": "0.001", "hard": true }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let before = handshakes(&env).len();
+    let err = open(&base, MODEL, small["secret"].as_str().unwrap())
+        .await
+        .err()
+        .unwrap();
+    let (status, body) = refusal(err);
+    assert_eq!(status, 429, "{body}");
+    assert_eq!(handshakes(&env).len(), before);
+}
+
+#[tokio::test]
+async fn a_session_counts_against_the_keys_request_rate() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "rated" })).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/limits", projects(&env)),
+            json!({ "level": "key", "key": key["id"], "kind": "request_rate", "period": "minute", "amount": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let rated = key["secret"].as_str().unwrap();
+    let Opened { mut ws, .. } = open(&base, MODEL, rated).await.unwrap();
+    next(&mut ws).await;
+    ws.close(None).await.unwrap();
+    until_closed(&mut ws).await;
+    let (status, body) = refusal(open(&base, MODEL, rated).await.err().unwrap());
+    assert_eq!(status, 429, "{body}");
+    assert_eq!(body["error"]["type"], "rate_limit_error");
+}
+
+#[tokio::test]
+async fn openais_error_events_reach_the_app_without_key_fragments() {
+    let (env, base) = env().await;
+    let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    send(
+        &mut ws,
+        json!({"type": "conversation.item.create", "item": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "[mock:error]"}]}}),
+    )
+    .await;
+    let event = next(&mut ws).await;
+    let sent = fixture("server/error-key.json");
+    assert_eq!(event["type"], "error");
+    assert_eq!(event["event_id"], sent["event_id"]);
+    assert_eq!(event["error"]["code"], "invalid_api_key");
+    let text = event.to_string();
+    assert!(!text.contains("sk-proj"), "{text}");
+    assert!(!text.contains("0000"), "{text}");
+    assert!(
+        sent.to_string().contains("sk-proj"),
+        "the mock did quote a key"
+    );
+
+    // The session stays open after an error event, as OpenAI's does.
+    send(
+        &mut ws,
+        json!({"type": "response.create", "response": {"instructions": "[mock:failed]"}}),
+    )
+    .await;
+    let failed = next(&mut ws).await;
+    assert_eq!(failed["response"]["status"], "failed");
+
+    send(
+        &mut ws,
+        json!({"type": "response.cancel", "event_id": "[mock:close]"}),
+    )
+    .await;
+    let (_, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1011));
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.status, 101);
+    assert_eq!(o.error_kind.as_deref(), Some("provider_error"));
+    let message = o.error_message.unwrap();
+    assert!(message.contains("1011"), "{message}");
+    assert!(!message.contains(OPENAI_SECRET));
+}
+
+#[tokio::test]
+async fn text_that_is_no_event_closes_the_session_from_either_side() {
+    let (env, base) = env().await;
+    let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    ws.send(Message::text("not json")).await.unwrap();
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    assert_eq!(got[0]["type"], "error");
+    assert_eq!(got[0]["error"]["type"], "invalid_request_error");
+    assert_eq!(
+        outcome(&env, &id).await.error_kind.as_deref(),
+        Some("invalid_request")
+    );
+
+    let Opened { mut ws, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    ws.send(Message::binary(vec![0u8; 8])).await.unwrap();
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    assert!(
+        got[0]["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("binary")
+    );
+
+    let Opened { mut ws, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    send(
+        &mut ws,
+        json!({"type": "response.cancel", "event_id": "[mock:garbage]"}),
+    )
+    .await;
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1011));
+    assert_eq!(got[0]["error"]["type"], "server_error");
+    assert!(sent_events(&env).iter().all(|e| e["type"].is_string()));
+}
+
+#[tokio::test]
+async fn an_event_over_the_size_limit_is_refused_and_never_reaches_openai() {
+    let (env, base) = env().await;
+    let limit = kaeso_codecs::openai_realtime::MAX_EVENT_BYTES;
+    let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    let frame = r#"{"type":"input_audio_buffer.append","audio":""}"#.len();
+    let fits = format!(
+        r#"{{"type":"input_audio_buffer.append","audio":"{}"}}"#,
+        "A".repeat(limit - frame)
+    );
+    assert_eq!(fits.len(), limit);
+    ws.send(Message::text(fits)).await.unwrap();
+    let over = format!(
+        r#"{{"type":"input_audio_buffer.append","audio":"{}"}}"#,
+        "A".repeat(limit - frame + 1)
+    );
+    ws.send(Message::text(over)).await.unwrap();
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    assert_eq!(got[0]["type"], "error");
+    assert_eq!(
+        got[0]["error"]["message"],
+        "An event may be at most 16 MiB; send audio in smaller pieces."
+    );
+    let sent = sent_events(&env);
+    assert_eq!(
+        sent,
+        vec![json!({"bytes": limit})],
+        "only the one that fits"
+    );
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.error_kind.as_deref(), Some("request_too_large"));
+    assert!(o.media.unwrap().input_ms > 0);
+}

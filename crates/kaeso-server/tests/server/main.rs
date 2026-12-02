@@ -62,6 +62,7 @@ mod native_dialects;
 mod notification_dispatch;
 mod notification_settings;
 mod oidc;
+mod openai_realtime;
 mod operations;
 mod org_deletion;
 mod org_limits;

@@ -561,6 +561,7 @@ pub const ENDPOINTS: &[&str] = &[
     "models:generateContent",
     "models:streamGenerateContent",
     "music",
+    "realtime",
     "rerank",
     "responses",
     "responses/input_tokens",
@@ -605,6 +606,9 @@ pub fn endpoint(o: &Outcome) -> &'static str {
             Api::SpeechToText => "speech-to-text/realtime",
             _ => "text-to-speech/stream-input",
         };
+    }
+    if o.openai_realtime {
+        return "realtime";
     }
     if let Some(operation) = o.elevenlabs {
         use kaeso_codecs::elevenlabs::ElevenLabsOperation as Op;

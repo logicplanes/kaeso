@@ -167,6 +167,7 @@ Any format reaches any generation model in the project's catalogue, so a Gemini 
 | `POST /v1/images/generations`, `POST /v1/images/edits`, `POST /v1/images/variations` | OpenAI Images ([Images API](images.md)) |
 | `POST /v1/audio/speech` | OpenAI Speech ([Audio API](audio.md)) |
 | `POST /v1/audio/transcriptions`, `POST /v1/audio/translations` | OpenAI Transcriptions ([Audio API](audio.md)) |
+| `GET /v1/realtime`, a WebSocket | OpenAI Realtime ([realtime sessions](#realtime-sessions)) |
 | `POST /v1/videos`, `GET /v1/videos`, `GET /v1/videos/{video_id}`, `DELETE /v1/videos/{video_id}`, `GET /v1/videos/{video_id}/content`, `POST /v1/videos/{video_id}/remix` | OpenAI Videos ([Videos API](videos.md)) |
 | `POST /v1/files`, `GET /v1/files/{file_id}`, `DELETE /v1/files/{file_id}`, `GET /v1/files/{file_id}/content`, `POST /v1/batches`, `GET /v1/batches`, `GET /v1/batches/{batch_id}`, `POST /v1/batches/{batch_id}/cancel` | OpenAI Batch and Files ([Batches API](batches.md)) |
 | `POST /v1/decisions` | OpenAI Decisions, or Gemini Decisions with Gemini's key ([Decisions API](decisions.md)) |
@@ -269,6 +270,54 @@ A Gemini app calls `:streamGenerateContent?alt=sse` instead, as `google-genai` d
 - **Keepalives.** After 15 seconds without output, Kaeso writes a keepalive that the SDKs ignore: an SSE comment line in the OpenAI formats, a `ping` event in the Anthropic format, and a blank line in the Gemini format, because `google-genai` reads every other line as JSON. `KAESO_STREAMS_KEEPALIVE_INTERVAL` changes the interval or turns these off ([streams to apps](../self-hosting/configuration.md#streams-to-apps)). Kaeso also writes one, whatever the interval, while the provider streams something the app's format can't show, such as Claude's thinking for an OpenAI Chat app, once 1,024 bytes of it have built up.
 - **Failures.** Kaeso starts the stream at the provider's first output, or when the first keepalive is due. When the provider's stream fails before that, the app gets the error with its status, such as 429, as for a request that isn't streamed. A stream can't change its status once it has started: when the provider fails later, or ends the stream before the reply is complete, the stream ends with an error event in the app's format.
 - **Disconnects.** When the app disconnects before the stream's last event, Kaeso stops the provider's request at once and charges what was used. A stream whose last event reached the app counts as finished, even when the app disconnects right after it.
+
+## Realtime sessions
+
+Kaeso serves OpenAI's Realtime API over WebSocket, `GET /v1/realtime?model=…`, for OpenAI's realtime models such as `gpt-realtime-2.1`. The OpenAI SDKs' realtime clients work against Kaeso as they are:
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(base_url="https://kaeso.example.com/v1", api_key=os.environ["KAESO_API_KEY"])
+
+with client.realtime.connect(model="gpt-realtime-2.1") as connection:
+    connection.session.update(session={"type": "realtime", "output_modalities": ["text"]})
+    connection.conversation.item.create(
+        item={
+            "type": "message",
+            "role": "user",
+            "content": [{"type": "input_text", "text": "Say hello in one short sentence."}],
+        }
+    )
+    connection.response.create()
+    for event in connection:
+        if event.type == "response.output_text.delta":
+            print(event.delta, end="")
+        elif event.type == "response.done":
+            break
+```
+
+- **Key.** Send the Kaeso key as `Authorization: Bearer`. A browser, whose WebSocket can't set headers, sends it in the `openai-insecure-api-key.<key>` subprotocol next to `realtime`; Kaeso answers with `realtime` and never passes the key on. Kaeso opens OpenAI's socket with the project's OpenAI key, which never reaches the app.
+- **Model.** Name the model in `model`; a socket without one gets 400. The name goes through the project's catalogue and the key's model access, like any request. An alias works: its route chooses a model and falls back while the session opens, and the model whose socket opens serves the whole session. A `session.update` may name only that model or the name the session opened with; any other gets an `error` event and isn't sent.
+- **Limits.** A session counts as one request against the key's request rates. When it opens, Kaeso reserves one response at its worst: a full context window and the model's output limit at the audio prices. A budget with less room refuses the session with 429. Kaeso checks the hard spend budgets after every response and every 30 seconds, sends an `error` event with `insufficient_quota` when one runs out, and closes the session. A session ends after it is idle for `upstream.stream_idle_timeout`, after one hour, or when Kaeso restarts.
+- **Events.** Events pass between the app and OpenAI as they are written. Kaeso reads every event, in both directions, as a JSON object with a `type` of at most 16 MiB; one that isn't ends the session. Binary messages are refused.
+- **Errors.** What Kaeso refuses before the socket opens comes back over HTTP in OpenAI's error format. Later, Kaeso sends an `error` event, `{"type": "error", "error": {"type", "code", "message", "param"}}`, and closes with 1008 for what the app can fix and 1011 otherwise. OpenAI's own `error` events reach the app with key fragments masked.
+- **Logs and costs.** The [request log](../console/request-logs.md) shows a session as one `realtime` request with its tokens, the seconds of audio sent and received, its duration and its cost. The cost is the sum of every `response.done`'s usage at KPMR's prices: text, audio and cached tokens in, text and audio tokens out. With content logging on, the entry keeps the text the app sent and the transcripts OpenAI made, never audio.
+
+> [!NOTE]
+> OpenAI bills input audio transcription (`audio.input.transcription`) at the transcription model's price, outside `response.done`. Kaeso passes that usage on but doesn't add it to the session's cost.
+
+Kaeso doesn't serve these parts of the Realtime API and answers them with an OpenAI-format 400:
+
+| Not served | How an app asks for it |
+| --- | --- |
+| WebRTC | `POST /v1/realtime/calls` |
+| Ephemeral client secrets | `POST /v1/realtime/client_secrets`, `/v1/realtime/sessions`, `/v1/realtime/transcription_sessions`, or an `ek_…` secret as the key |
+| SIP | `/v1/realtime/calls/{call_id}/accept`, `reject`, `refer` and `hangup`, or `call_id` in the socket's address |
+| Transcription-only sessions | `session.update` with `"type": "transcription"`, answered with an `error` event |
+| Translation sessions | `/v1/realtime/translations` |
+| The beta interface | `OpenAI-Beta: realtime=v1` or the `openai-beta.realtime-v1` subprotocol |
 
 ## Keeping content out of the log
 

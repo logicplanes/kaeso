@@ -371,6 +371,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         transcription: None,
         elevenlabs: None,
         realtime: None,
+        openai_realtime: false,
         media: None,
         video: None,
         generation: None,

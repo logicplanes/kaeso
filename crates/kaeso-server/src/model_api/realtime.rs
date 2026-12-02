@@ -35,9 +35,9 @@ const D: DialectId = DialectId::ElevenLabs;
 // over 15 seconds of 16 kHz PCM, and a text message is far smaller.
 const MAX_MESSAGE: usize = 1 << 20;
 // The reservation a session holds lives this long, and so may the session.
-const MAX_SESSION: Duration = Duration::from_secs(60 * 60);
-const BUDGET_CHECKS: Duration = Duration::from_secs(30);
-const CLOSING: Duration = Duration::from_secs(5);
+pub(super) const MAX_SESSION: Duration = Duration::from_secs(60 * 60);
+pub(super) const BUDGET_CHECKS: Duration = Duration::from_secs(30);
+pub(super) const CLOSING: Duration = Duration::from_secs(5);
 
 fn refuse(err: &KppError) -> Response {
     respond(D, err, &Served::default())
@@ -431,7 +431,7 @@ async fn close_with(client: &mut WebSocket, api: RealtimeApi, err: &KppError, pa
     .await;
 }
 
-enum Wrote {
+pub(super) enum Wrote {
     Done,
     Broke,
     Stalled,
@@ -439,7 +439,10 @@ enum Wrote {
 
 // A peer that stops reading leaves a write pending for good, and the session's limits, its
 // end and its log entry all wait behind that write.
-async fn wrote<E>(patience: Duration, write: impl Future<Output = Result<(), E>>) -> Wrote {
+pub(super) async fn wrote<E>(
+    patience: Duration,
+    write: impl Future<Output = Result<(), E>>,
+) -> Wrote {
     match tokio::time::timeout(patience, write).await {
         Ok(Ok(())) => Wrote::Done,
         Ok(Err(_)) => Wrote::Broke,
@@ -472,7 +475,7 @@ fn scrub_provider_text(text: &str) -> Option<String> {
 }
 
 // A close frame's reason is at most 123 bytes (RFC 6455, section 5.5).
-fn short_reason(message: &str) -> String {
+pub(super) fn short_reason(message: &str) -> String {
     let mut out = String::new();
     for c in message.chars() {
         if out.len() + c.len_utf8() > 123 {

@@ -13,6 +13,7 @@ mod links;
 pub mod listing;
 mod media;
 pub mod memory;
+mod openai_realtime;
 pub mod pipeline;
 mod realtime;
 mod stored_responses;
@@ -361,6 +362,11 @@ pub fn router() -> Router<AppState> {
         .route("/v1/images/generations", post(image_generations))
         .route("/v1/images/edits", post(image_edits))
         .route("/v1/images/variations", post(image_variations))
+        .route("/v1/realtime", get(openai_realtime::socket))
+        .route(
+            "/v1/realtime/{*rest}",
+            axum::routing::any(openai_realtime::not_served),
+        )
         .route("/v1/audio/speech", post(audio_speech))
         .route("/v1/audio/transcriptions", post(audio_transcriptions))
         .route("/v1/audio/translations", post(audio_translations))

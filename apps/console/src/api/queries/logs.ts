@@ -67,6 +67,7 @@ export const ENDPOINTS: readonly LoggedEndpoint[] = [
   "models:generateContent",
   "models:streamGenerateContent",
   "music",
+  "realtime",
   "rerank",
   "responses",
   "responses/input_tokens",

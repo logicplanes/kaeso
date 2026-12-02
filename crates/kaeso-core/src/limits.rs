@@ -1181,6 +1181,29 @@ impl WorstCase {
         }
     }
 
+    /// One response of a realtime session: a full context window at the dearest input price
+    /// and output up to the model's limit at the dearest output price. A session makes many
+    /// responses, so it is checked against its budgets again after each one.
+    pub fn of_realtime_response(prices: &Fields) -> WorstCase {
+        let context = prices.context_limit;
+        let output = prices
+            .output_limit
+            .or(context)
+            .map(|o| context.map_or(o, |c| o.min(c)));
+        let usage = kaeso_kpp::Usage::new(context.unwrap_or(0), output.unwrap_or(0));
+        let dearest = |a: Option<Decimal>, b: Option<Decimal>| [a, b].into_iter().flatten().max();
+        let mut priced = prices.clone();
+        priced.input_price = dearest(prices.input_price, prices.input_audio_price);
+        priced.output_price = dearest(prices.output_price, prices.output_audio_price);
+        WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
+            tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
+            nano_usd: crate::cost::nano_usd(crate::cost::cost(&usage, &priced)),
+            bounded: context.is_some() && output.is_some(),
+            requests: 1,
+        }
+    }
+
     pub const FREE: WorstCase = WorstCase {
         output: 0,
         tokens: 0,
@@ -1874,6 +1897,45 @@ mod tests {
         file.extend(boxed(b"moov", &boxed(b"mvhd", &mvhd)));
         file.extend(boxed(b"mdat", &vec![0u8; media]));
         file
+    }
+
+    #[test]
+    fn a_realtime_response_reserves_a_full_context_and_its_output_at_the_audio_prices() {
+        let prices = Fields {
+            context_limit: Some(100),
+            output_limit: Some(50),
+            input_price: Some(dec!(4)),
+            output_price: Some(dec!(24)),
+            cache_read_price: Some(dec!(0.4)),
+            input_audio_price: Some(dec!(32)),
+            output_audio_price: Some(dec!(64)),
+            ..Fields::default()
+        };
+        assert_eq!(
+            WorstCase::of_realtime_response(&prices),
+            WorstCase {
+                tokens: 150,
+                output: 50,
+                nano_usd: 6_400_000,
+                bounded: true,
+                requests: 1,
+            },
+            "100 tokens at $32 and 50 at $64, per million"
+        );
+        let text_only = Fields {
+            input_audio_price: None,
+            output_audio_price: None,
+            output_limit: None,
+            ..prices.clone()
+        };
+        let worst = WorstCase::of_realtime_response(&text_only);
+        assert_eq!((worst.output, worst.nano_usd), (100, 2_800_000));
+        let open_ended = Fields {
+            context_limit: None,
+            output_limit: None,
+            ..prices
+        };
+        assert!(!WorstCase::of_realtime_response(&open_ended).bounded);
     }
 
     fn by_length(per: &str, usd: Decimal) -> Fields {

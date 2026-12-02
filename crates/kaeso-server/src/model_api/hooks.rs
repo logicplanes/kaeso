@@ -260,6 +260,8 @@ pub struct Outcome {
     pub elevenlabs: Option<kaeso_codecs::elevenlabs::ElevenLabsOperation>,
     /// The ElevenLabs socket a realtime session ran on.
     pub realtime: Option<kaeso_codecs::elevenlabs::realtime::RealtimeApi>,
+    /// Whether the request was a session of OpenAI's Realtime API.
+    pub openai_realtime: bool,
     pub media: Option<kaeso_core::cost::MediaUnits>,
     pub video: Option<VideoCall>,
     pub generation: Option<GenerationCall>,

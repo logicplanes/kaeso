@@ -159,3 +159,137 @@ async fn serve(mut ws: WebSocket, ctx: Ctx, path: String) {
         }
     }
 }
+
+fn openai_fixture(ctx: &Ctx, rel: &str) -> String {
+    let path = ctx.fixtures().join("openai_realtime").join(rel);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+async fn send_fixture(ws: &mut WebSocket, ctx: &Ctx, rel: &str) -> bool {
+    let event: Value = serde_json::from_str(&openai_fixture(ctx, rel))
+        .unwrap_or_else(|e| panic!("openai_realtime/{rel}: {e}"));
+    send(ws, event).await
+}
+
+/// OpenAI's Realtime API socket, `GET /v1/realtime?model=…`, replaying the `openai_realtime`
+/// fixtures: `session.created` when it opens, `session.updated` for a `session.update`, the
+/// transcript of the app's audio for `input_audio_buffer.commit`, and for `response.create` the
+/// events of `turns/audio.jsonl`, or of `turns/text.jsonl` when the response asks for text only.
+/// A key named `refuse` is refused at the handshake. An event holding `[mock:error]` gets an
+/// `error` event that quotes a key, `[mock:failed]` a failed `response.done`, `[mock:garbage]`
+/// text that is no event, and `[mock:close]` a close with code 1011.
+pub(crate) async fn openai_socket(
+    State(ctx): State<Ctx>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    let path = uri.path().to_owned();
+    record(&ctx, "GET", &path, uri.query(), &headers, "");
+    let key = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or_default();
+    if key.is_empty() || key == "refuse" {
+        return (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"error": {
+                "message": format!("Incorrect API key provided: {key}."),
+                "type": "invalid_request_error",
+                "param": null,
+                "code": "invalid_api_key",
+            }})),
+        )
+            .into_response();
+    }
+    upgrade
+        .max_message_size(32 << 20)
+        .max_frame_size(32 << 20)
+        .on_upgrade(move |ws| serve_openai(ws, ctx, path))
+}
+
+async fn serve_openai(mut ws: WebSocket, ctx: Ctx, path: String) {
+    if !send_fixture(&mut ws, &ctx, "server/session-created.json").await {
+        return;
+    }
+    while let Some(Ok(msg)) = ws.recv().await {
+        let Message::Text(text) = msg else {
+            if matches!(msg, Message::Close(_)) {
+                return;
+            }
+            continue;
+        };
+        let text = text.as_str();
+        // Audio is recorded by its size only, so a test's large events don't fill the list.
+        if text.len() > 4096 {
+            record(
+                &ctx,
+                "WS",
+                &path,
+                None,
+                &HeaderMap::new(),
+                &json!({"bytes": text.len()}).to_string(),
+            );
+        } else {
+            record(&ctx, "WS", &path, None, &HeaderMap::new(), text);
+        }
+        if text.contains("[mock:close]") {
+            close(&mut ws, 1011, "The mock closes this session.").await;
+            return;
+        }
+        if text.contains("[mock:garbage]") {
+            if ws.send(Message::Text("not an event".into())).await.is_err() {
+                return;
+            }
+            continue;
+        }
+        let special = if text.contains("[mock:error]") {
+            Some("server/error-key.json")
+        } else if text.contains("[mock:failed]") {
+            Some("server/response-done-failed.json")
+        } else {
+            None
+        };
+        if let Some(rel) = special {
+            if !send_fixture(&mut ws, &ctx, rel).await {
+                return;
+            }
+            continue;
+        }
+        let v: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+        let sent = match v["type"].as_str() {
+            Some("session.update") => {
+                send_fixture(&mut ws, &ctx, "server/session-updated.json").await
+            }
+            Some("input_audio_buffer.commit") => {
+                send_fixture(
+                    &mut ws,
+                    &ctx,
+                    "server/input-audio-transcription-completed.json",
+                )
+                .await
+            }
+            Some("response.create") => {
+                let text_only = v["response"]["output_modalities"] == json!(["text"]);
+                let turn = if text_only {
+                    "turns/text.jsonl"
+                } else {
+                    "turns/audio.jsonl"
+                };
+                let mut sent = true;
+                for line in openai_fixture(&ctx, turn).lines() {
+                    sent = ws.send(Message::Text(line.to_owned().into())).await.is_ok();
+                    if !sent {
+                        break;
+                    }
+                }
+                sent
+            }
+            _ => true,
+        };
+        if !sent {
+            return;
+        }
+    }
+}

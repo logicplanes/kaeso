@@ -1289,6 +1289,7 @@ mod tests {
             transcription: None,
             elevenlabs: None,
             realtime: None,
+            openai_realtime: false,
             media: None,
             video: None,
             generation: None,
