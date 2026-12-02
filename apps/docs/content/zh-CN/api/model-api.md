@@ -298,12 +298,13 @@ with client.realtime.connect(model="gpt-realtime-2.1") as connection:
             break
 ```
 
-- **密钥。** 以 `Authorization: Bearer` 发送 Kaeso 密钥。浏览器的 WebSocket 无法设置请求头，因此在 `realtime` 之外用子协议 `openai-insecure-api-key.<密钥>` 发送；Kaeso 以 `realtime` 应答，绝不转发该密钥。Kaeso 用项目的 OpenAI 密钥打开 OpenAI 的 Socket，这个密钥绝不会到达应用。
-- **模型。** 在 `model` 中指定模型；没有模型的 Socket 返回 400。与其他请求一样，模型名经过项目的目录和密钥的模型访问权限。别名可以使用：其路由在会话打开期间选择模型并回退，Socket 打开成功的那个模型服务整个会话。`session.update` 只能指定该模型或打开会话时使用的名称；其他名称会收到 `error` 事件，且不会被发送。
-- **限制。** 一个会话按一次请求计入密钥的请求速率。打开时，Kaeso 按最坏情况预留一次响应：完整的上下文窗口加模型的输出上限，按音频价格计算。余量不足的预算以 429 拒绝会话。Kaeso 在每次响应之后以及每 30 秒检查一次硬性支出预算，预算用尽时发送带 `insufficient_quota` 的 `error` 事件并关闭会话。会话在空闲达到 `upstream.stream_idle_timeout`、满一小时或 Kaeso 重启时结束。
+- **密钥。** 以 `Authorization: Bearer` 发送 Kaeso 密钥。浏览器的 WebSocket 无法设置请求头，因此在 `realtime` 之外用子协议 `openai-insecure-api-key.<密钥>` 发送；Kaeso 以 `realtime` 应答，绝不转发该密钥。Kaeso 用项目的 OpenAI API 密钥打开 OpenAI 的 Socket，这个密钥绝不会到达应用。ChatGPT 账户无法打开会话，因此项目需要一个 OpenAI 的 API 密钥。
+- **模型。** 在 `model` 中指定模型；没有模型的 Socket 返回 400。与其他请求一样，模型名经过项目的目录和密钥的模型访问权限。别名可以使用：其路由在会话打开期间选择模型并回退，Socket 打开成功的那个模型服务整个会话。`session.update` 只能指定该模型或打开会话时使用的名称。其他名称会收到 `error` 事件，不会被发送，会话继续进行。
+- **限制。** 一个会话按一次请求计入密钥的请求速率，别名回退时也是如此。打开时，Kaeso 按最坏情况预留一次响应：模型的输出上限加上下文窗口的其余部分，按音频价格计算。项目设置了更低的上限时，按 KPMR 的上限计算，因为 OpenAI 不受项目上限约束。余量不足的预算以 429 拒绝会话。
+- **运行期间。** 每次响应之后以及每 30 秒，Kaeso 把会话已用的量计入当天的用量和它的预算。同一预算下的其他请求和会话会立即看到。硬性支出预算用尽时，Kaeso 发送带 `insufficient_quota` 的 `error` 事件并关闭会话。会话的密钥被停用、删除或过期时，Kaeso 也会关闭会话。会话在空闲达到 `upstream.stream_idle_timeout`、满一小时或 Kaeso 重启时结束。
 - **事件。** 事件按原样在应用和 OpenAI 之间传递。Kaeso 在两个方向上都把每个事件读作带 `type` 的 JSON 对象，最大 16 MiB；不符合的事件会结束会话。二进制消息会被拒绝。
-- **错误。** Socket 打开之前被 Kaeso 拒绝的请求，通过 HTTP 以 OpenAI 的错误格式返回。之后，Kaeso 发送 `error` 事件 `{"type": "error", "error": {"type", "code", "message", "param"}}`，对应用可以修复的问题以 1008 关闭，其他情况以 1011 关闭。OpenAI 自己的 `error` 事件到达应用时，其中的密钥片段已被遮盖。
-- **日志和费用。** [请求日志](../console/request-logs.md)把一个会话显示为一条 `realtime` 请求，包含其令牌数、发送和接收的音频秒数、时长和费用。费用是每个 `response.done` 的用量按 KPMR 价格计算的总和：输入的文本、音频和缓存令牌，输出的文本和音频令牌。开启内容日志时，条目保留应用发送的文本和 OpenAI 生成的转写文本，绝不保留音频。
+- **错误。** Socket 打开之前被 Kaeso 拒绝的请求，通过 HTTP 以 OpenAI 的错误格式返回。之后，Kaeso 发送 `error` 事件 `{"type": "error", "error": {"type", "code", "message", "param", "event_id"}}`，其 `event_id` 指明它所回应的应用事件。会话因此结束时，对应用可以修复的问题以 1008 关闭，其他情况以 1011 关闭。OpenAI 自己的 `error` 事件到达应用时，其中的密钥片段已被遮盖。
+- **日志和费用。** [请求日志](../console/request-logs.md)把一个会话显示为一条 `realtime` 请求，包含其令牌数、发送和接收的音频秒数、时长和费用。费用是每个 `response.done` 的用量按 KPMR 价格计算的总和：输入的文本、音频和缓存令牌，输出的文本和音频令牌。开启内容日志时，条目保留会话的指令、应用发送的文本和 OpenAI 生成的转写文本，绝不保留音频。最后一次响应作为条目的回复。与其他请求一样，`kaeso-log-content: off` 让会话的内容不进入日志。
 
 > [!NOTE]
 > OpenAI 按转写模型的价格对输入音频转写（`audio.input.transcription`）计费，不计入 `response.done`。Kaeso 会转发这部分用量，但不把它计入会话费用。

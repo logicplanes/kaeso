@@ -258,10 +258,10 @@ pub struct Outcome {
     pub image: Option<kaeso_kpp::ImageOperation>,
     pub transcription: Option<kaeso_kpp::TranscriptionOperation>,
     pub elevenlabs: Option<kaeso_codecs::elevenlabs::ElevenLabsOperation>,
-    /// The ElevenLabs socket a realtime session ran on.
-    pub realtime: Option<kaeso_codecs::elevenlabs::realtime::RealtimeApi>,
-    /// Whether the request was a session of OpenAI's Realtime API.
-    pub openai_realtime: bool,
+    /// The socket a realtime session ran on.
+    pub realtime: Option<Realtime>,
+    /// What a realtime session added to usage and its limits' counters while it ran.
+    pub settled: Option<Settled>,
     pub media: Option<kaeso_core::cost::MediaUnits>,
     pub video: Option<VideoCall>,
     pub generation: Option<GenerationCall>,
@@ -281,6 +281,67 @@ pub struct Outcome {
     pub reasoning_effort: Option<String>,
     /// The request is already noted for sources that report it too, so it isn't noted again.
     pub sources_noted: bool,
+}
+
+/// The socket a realtime session ran on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Realtime {
+    ElevenLabs(kaeso_codecs::elevenlabs::realtime::RealtimeApi),
+    OpenAi,
+}
+
+/// Usage a realtime session already added to its day's usage and to its limits' counters while
+/// it ran, so that other requests under the same budgets saw it; the session's own entry adds
+/// only the rest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Settled {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub reasoning_tokens: u64,
+    pub cost: rust_decimal::Decimal,
+}
+
+impl Settled {
+    pub fn of(usage: &Usage, cost: rust_decimal::Decimal) -> Settled {
+        Settled {
+            input_tokens: usage.input_tokens,
+            output_tokens: usage.output_tokens,
+            cache_read_tokens: usage.cache_read_tokens,
+            cache_write_tokens: usage.cache_write_tokens,
+            reasoning_tokens: usage.reasoning_tokens.unwrap_or(0),
+            cost,
+        }
+    }
+
+    /// What is left of `self` once `part` is taken out.
+    #[must_use]
+    pub fn less(self, part: Settled) -> Settled {
+        Settled {
+            input_tokens: self.input_tokens.saturating_sub(part.input_tokens),
+            output_tokens: self.output_tokens.saturating_sub(part.output_tokens),
+            cache_read_tokens: self
+                .cache_read_tokens
+                .saturating_sub(part.cache_read_tokens),
+            cache_write_tokens: self
+                .cache_write_tokens
+                .saturating_sub(part.cache_write_tokens),
+            reasoning_tokens: self.reasoning_tokens.saturating_sub(part.reasoning_tokens),
+            cost: (self.cost - part.cost).max(rust_decimal::Decimal::ZERO),
+        }
+    }
+
+    pub fn tokens(&self) -> u64 {
+        self.input_tokens
+            .saturating_add(self.output_tokens)
+            .saturating_add(self.cache_read_tokens)
+            .saturating_add(self.cache_write_tokens)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tokens() == 0 && self.reasoning_tokens == 0 && self.cost.is_zero()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

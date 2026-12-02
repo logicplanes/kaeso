@@ -64,6 +64,7 @@ fn session_update_names_its_type_model_and_formats() {
             model: Some("gpt-realtime-2.1".into()),
             input_format: Some(AudioFormat::Pcm { rate: 24_000 }),
             output_format: Some(AudioFormat::Pcm { rate: 24_000 }),
+            instructions: Some("You are a concise assistant.".into()),
         }
     );
     let renamed = u.with_model("gpt-realtime-2.1-2026-01-01");
@@ -85,6 +86,18 @@ fn session_update_names_its_type_model_and_formats() {
     assert_eq!(u.session.output_format, Some(AudioFormat::Pcma));
     let text = u.encode();
     assert_eq!(u.with_model("other").encode(), text);
+    let ClientEvent::SessionUpdate(u) =
+        read_client_event(r#"{"type":"session.update","session":{"model":null}}"#).unwrap()
+    else {
+        panic!("not a session.update");
+    };
+    assert_eq!(u.session.model, None);
+    let written = u.encode();
+    assert_eq!(
+        u.with_model("other").encode(),
+        written,
+        "a model that is no name stays as written"
+    );
 
     let ClientEvent::SessionUpdate(u) =
         read_client_event(&fixture("client", "session-update-transcription")).unwrap()
@@ -391,7 +404,7 @@ fn unserved_parts_are_named_by_their_path_and_refused_with_a_reason() {
 fn a_closing_error_is_an_error_event() {
     let err = KppError::new(ErrorKind::RateLimited, "The budget is used up.")
         .with_retry(kaeso_kpp::Retry::AfterReset);
-    let (event, close) = error_event(&err, "event_kaeso_1");
+    let (event, close) = error_event(&err, "event_kaeso_1", None);
     assert_eq!(close, 1008);
     assert_eq!(
         serde_json::from_str::<Value>(&event).unwrap(),
@@ -413,10 +426,30 @@ fn a_closing_error_is_an_error_event() {
     };
     assert_eq!(read.code.as_deref(), Some("insufficient_quota"));
     let err = KppError::invalid_request("Name a model.").with_param("model");
-    let (event, close) = error_event(&err, "e");
+    let (event, close) = error_event(&err, "e", Some("event_client_001"));
     assert_eq!(close, 1008);
     let event: Value = serde_json::from_str(&event).unwrap();
     assert_eq!(event["error"]["param"], "model");
     assert_eq!(event["error"]["code"], Value::Null);
-    assert_eq!(error_event(&KppError::provider("down"), "e").1, 1011);
+    assert_eq!(
+        event["error"]["event_id"], "event_client_001",
+        "the error names the app's event it answers"
+    );
+    assert_eq!(error_event(&KppError::provider("down"), "e", None).1, 1011);
+}
+
+#[test]
+fn an_events_own_id_is_read_for_the_error_about_it() {
+    assert_eq!(
+        event_id(&fixture("client", "session-update")).as_deref(),
+        Some("event_client_001")
+    );
+    for text in [
+        r#"{"type":"response.create"}"#,
+        r#"{"type":"response.create","event_id":""}"#,
+        r#"{"type":"response.create","event_id":7}"#,
+        "not json",
+    ] {
+        assert_eq!(event_id(text), None, "{text}");
+    }
 }

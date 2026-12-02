@@ -474,6 +474,45 @@ async fn explicit_defaults_and_later_system_items_never_reach_the_plan_route() {
 }
 
 #[tokio::test]
+async fn a_plan_opens_no_realtime_session() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let p = plan().await;
+    p.app
+        .post(
+            &format!("{}/models", p.base()),
+            json!({ "provider": "openai", "model_id": "gpt-realtime-2.1" }),
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let router = p.app.router.clone();
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    let mut req = format!("ws://{addr}/v1/realtime?model=gpt-realtime-2.1")
+        .into_client_request()
+        .unwrap();
+    req.headers_mut().insert(
+        "authorization",
+        format!("Bearer {}", p.key).parse().unwrap(),
+    );
+    let Err(tokio_tungstenite::tungstenite::Error::Http(resp)) =
+        tokio_tungstenite::connect_async(req).await
+    else {
+        panic!("a plan opened a realtime session");
+    };
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body: Value = serde_json::from_slice(&resp.into_body().unwrap_or_default()).unwrap();
+    assert_eq!(
+        body["error"]["message"],
+        "A ChatGPT account can't open realtime sessions. Use an API key for OpenAI in this project instead."
+    );
+    assert!(p.sent().is_empty());
+    assert!(p.api.received().is_empty());
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
 async fn embeddings_and_token_counts_need_an_api_key() {
     let p = plan().await;
     let r = p

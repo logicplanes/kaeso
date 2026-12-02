@@ -22,7 +22,7 @@ order: 8
 
 | 事件 | 读取为 | Kaeso 取用的内容 |
 | --- | --- | --- |
-| `session.update` | `ClientEvent::SessionUpdate` | `session.type`、`session.model`、`session.audio.input.format`、`session.audio.output.format`；`with_model` 写入服务商对该模型的名称，`encode` 写出事件，其他字段保持原样 |
+| `session.update` | `ClientEvent::SessionUpdate` | `session.type`、`session.model`、`session.instructions`、`session.audio.input.format`、`session.audio.output.format`；事件指定了模型时，`with_model` 写入服务商对该模型的名称，`encode` 写出事件，其他字段保持原样 |
 | `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`、为数字时的 `response.max_output_tokens`、`response.output_modalities` |
 | `input_audio_buffer.append` | `ClientEvent::AudioAppend` | `audio` 解码后的字节数，用于日志中的音频秒数 |
 | `conversation.item.create` | `ClientEvent::ItemCreate` | 消息条目各内容部分的 `text` 和 `transcript` 及其 `role`，用于保留内容的日志 |
@@ -66,7 +66,8 @@ order: 8
 | `read_subprotocols` | 读取 `Sec-WebSocket-Protocol`：`openai-insecure-api-key.` 之后的密钥、是否提供了 `realtime`，以及 `openai-beta.` 是否请求 Beta 接口 |
 | `is_client_secret` | 区分临时客户端密钥 `ek_…` 与普通密钥 |
 | `Unserved::from_path`、`error` | 指出 `/v1/realtime/` 下的路径属于 API 的哪一部分（WebRTC、客户端密钥、SIP、翻译），并给出对应的 `Unsupported` 错误，也用于仅转写的会话和 Beta 接口 |
-| `error_event` | 按 SDK 的 `RealtimeErrorEvent` 形式写出会话关闭时的 `error` 事件，并给出关闭代码：应用可以修复的问题为 1008，其他为 1011 |
+| `event_id` | 读取应用为其事件设置的 `event_id` |
+| `error_event` | 按 SDK 的 `RealtimeErrorEvent` 形式写出 `error` 事件，其 `error.event_id` 指明它所回应的应用事件；会话因此结束时给出关闭代码：应用可以修复的问题为 1008，其他为 1011 |
 
 ## Azure OpenAI
 

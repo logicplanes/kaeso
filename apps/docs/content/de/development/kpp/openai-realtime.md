@@ -22,7 +22,7 @@ Schlagen Sie nach, wie Kaeso die Ereignisse der Realtime-API von OpenAI liest, w
 
 | Ereignis | Gelesen als | Was Kaeso entnimmt |
 | --- | --- | --- |
-| `session.update` | `ClientEvent::SessionUpdate` | `session.type`, `session.model`, `session.audio.input.format`, `session.audio.output.format`; `with_model` schreibt den Namen des Anbieters für das Modell, und `encode` schreibt das Ereignis mit jedem anderen Feld, wie es war |
+| `session.update` | `ClientEvent::SessionUpdate` | `session.type`, `session.model`, `session.instructions`, `session.audio.input.format`, `session.audio.output.format`; `with_model` schreibt den Namen des Anbieters für ein Modell, das das Ereignis nennt, und `encode` schreibt das Ereignis mit jedem anderen Feld, wie es war |
 | `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`, `response.max_output_tokens`, wenn es eine Zahl ist, `response.output_modalities` |
 | `input_audio_buffer.append` | `ClientEvent::AudioAppend` | Die Bytes von `audio` nach dem Dekodieren, für die Audiosekunden im Protokoll |
 | `conversation.item.create` | `ClientEvent::ItemCreate` | `text` und `transcript` der Inhaltsteile eines Nachrichten-Items mit ihrer `role`, für ein Protokoll, das Inhalte behält |
@@ -66,7 +66,8 @@ Text-Tokens sind, was von jeder Zahl übrig bleibt. KPMR führt für ein Echtzei
 | `read_subprotocols` | Liest `Sec-WebSocket-Protocol`: den Schlüssel hinter `openai-insecure-api-key.`, ob `realtime` angeboten wird und ob `openai-beta.` nach der Beta-Schnittstelle fragt |
 | `is_client_secret` | Unterscheidet ein kurzlebiges Client-Secret, `ek_…`, von einem Schlüssel |
 | `Unserved::from_path`, `error` | Benennt den Teil der API, zu dem ein Pfad unter `/v1/realtime/` gehört (WebRTC, Client-Secrets, SIP, Übersetzungen), und gibt den Fehler `Unsupported` dafür, für reine Transkriptionssitzungen und für die Beta-Schnittstelle |
-| `error_event` | Schreibt das `error`-Ereignis, mit dem eine Sitzung schließt, in der Form von `RealtimeErrorEvent` aus dem SDK, und den Close-Code: 1008 bei dem, was die App beheben kann, sonst 1011 |
+| `event_id` | Liest die `event_id`, die eine App ihrem Ereignis gab |
+| `error_event` | Schreibt ein `error`-Ereignis in der Form von `RealtimeErrorEvent` aus dem SDK, dessen `error.event_id` das Ereignis der App nennt, auf das es antwortet, und den Close-Code für eine Sitzung, die damit endet: 1008 bei dem, was die App beheben kann, sonst 1011 |
 
 ## Azure OpenAI
 

@@ -33,24 +33,52 @@ fn projects(env: &Env) -> String {
     format!("/orgs/{}/projects/{}", env.owner.org_id, env.project)
 }
 
-// The realtime model with small limits, so one response's worst case is a fraction of a cent
-// and a budget test can tell a session's spend from its reservation.
+// A realtime model KPMR doesn't list, with the realtime model's prices and small limits, so one
+// response's worst case is a fraction of a cent and a budget test can tell a session's spend
+// from its reservation.
+const SMALL: &str = "gpt-realtime-small";
+
+fn unlisted(model: &str) -> Value {
+    json!({
+        "provider": "openai",
+        "model_id": model,
+        "custom": true,
+        "overrides": {
+            "input_modalities": ["text", "audio"],
+            "output_modalities": ["text", "audio"],
+            "context_limit": 100,
+            "output_limit": 50,
+            "input_price": "4",
+            "output_price": "24",
+            "cache_read_price": "0.4",
+            "input_audio_price": "32",
+            "output_audio_price": "64",
+        },
+    })
+}
+
 async fn env() -> (Env, String) {
     let capture = std::sync::Arc::new(common::v1::Capture::default());
-    let env = common::v1::env(Some(capture), None).await;
-    let r = env
-        .app
-        .post(
-            &format!("{}/models", projects(&env)),
-            json!({
-                "provider": "openai",
-                "model_id": MODEL,
-                "overrides": { "context_limit": 100, "output_limit": 50 },
-            }),
-            Some(&env.owner.cookie),
-        )
-        .await;
-    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    serve(common::v1::env(Some(capture), None).await).await
+}
+
+async fn serve(env: Env) -> (Env, String) {
+    for model in [
+        json!({ "provider": "openai", "model_id": MODEL }),
+        unlisted(SMALL),
+        unlisted("gpt-realtime-refused"),
+        unlisted("gpt-realtime-busy"),
+    ] {
+        let r = env
+            .app
+            .post(
+                &format!("{}/models", projects(&env)),
+                model,
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    }
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let router = env.app.router.clone();
@@ -286,20 +314,66 @@ async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio
         "0.0048416".parse::<Decimal>().unwrap()
     );
     assert!(o.content_kept);
+    // What was typed and what the audio said, as an OpenAI Responses request the console shows
+    // as a conversation; never the audio.
     let body: Value = serde_json::from_slice(o.request_body.as_ref().unwrap()).unwrap();
-    assert_eq!(
-        body,
-        json!({
-            "model": MODEL,
-            "transcript": [
-                {"role": "user", "text": "Say hello in one short sentence."},
-                {"role": "user", "text": "Say hello in one short sentence."},
-            ],
-        }),
-        "what was typed and what the audio said, never the audio"
-    );
-    let reply = serde_json::to_string(&o.reply.unwrap()).unwrap();
+    assert_eq!(body["model"], MODEL);
+    let said = body.to_string();
+    assert!(said.contains("You are a concise assistant."), "{said}");
+    let input = body["input"].as_array().unwrap();
+    assert_eq!(input.len(), 2, "{said}");
+    for item in input {
+        assert_eq!(item["role"], "user", "{said}");
+        assert!(
+            item.to_string()
+                .contains("Say hello in one short sentence.")
+        );
+    }
+    assert!(!said.contains("AAAA"), "no audio in the log: {said}");
+    let reply = o.reply.unwrap();
+    assert_eq!(reply.id, "resp_001");
+    let reply = serde_json::to_string(&reply).unwrap();
     assert!(reply.contains("Hello from the mock."), "{reply}");
+}
+
+#[tokio::test]
+async fn kaeso_log_content_off_keeps_a_sessions_words_out_of_the_log() {
+    let (env, base) = env().await;
+    let bearer = format!("Bearer {}", env.key);
+    let path = format!("{PATH}?model={MODEL}");
+    let Opened { mut ws, id, .. } = open_with(
+        &base,
+        &path,
+        &[("authorization", &bearer), ("kaeso-log-content", "off")],
+    )
+    .await
+    .unwrap();
+    next(&mut ws).await;
+    send(&mut ws, fixture("client/conversation-item-create.json")).await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    until(&mut ws, "response.done").await;
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert!(!o.content_kept);
+    assert_eq!(o.request_body, None);
+    assert!(o.reply.is_none());
+    assert_eq!(o.usage.unwrap().output_tokens, 53);
+
+    let err = open_with(
+        &base,
+        &path,
+        &[("authorization", &bearer), ("kaeso-log-content", "on")],
+    )
+    .await
+    .err()
+    .unwrap();
+    let (status, body) = refusal(err);
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["error"]["param"], "kaeso-log-content");
+    assert!(
+        handshakes(&env).len() == 1,
+        "OpenAI never heard of the refused one"
+    );
 }
 
 #[tokio::test]
@@ -529,13 +603,18 @@ async fn the_model_is_held_to_the_keys_model_access_at_open_and_in_session_updat
     ] {
         send(
             &mut ws,
-            json!({"type": "session.update", "session": session}),
+            json!({"type": "session.update", "event_id": format!("event_{param}"), "session": session}),
         )
         .await;
         let event = next(&mut ws).await;
         assert_eq!(event["type"], "error", "{event}");
         assert_eq!(event["error"]["type"], "invalid_request_error");
         assert_eq!(event["error"]["param"], param);
+        assert_eq!(
+            event["error"]["event_id"],
+            format!("event_{param}"),
+            "the error names the event it answers"
+        );
         assert!(
             event["error"]["message"].as_str().unwrap().contains(says),
             "{event}"
@@ -632,9 +711,10 @@ async fn a_session_that_runs_out_of_budget_gets_an_error_event_and_is_closed() {
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     let budgeted = key["secret"].as_str().unwrap();
 
-    // One response of this model may cost $0.0064, which the budget has room for; each
-    // response of the mock costs $0.0048416, so the second one uses the budget up.
-    let Opened { mut ws, id, .. } = open(&base, MODEL, budgeted).await.unwrap();
+    // One response of this model may cost $0.0048 (50 tokens in at $32 and 50 out at $64 per
+    // million), which the budget has room for; each response of the mock costs $0.0048416, so
+    // the second one uses the budget up.
+    let Opened { mut ws, id, .. } = open(&base, SMALL, budgeted).await.unwrap();
     next(&mut ws).await;
     send(&mut ws, fixture("client/response-create-bare.json")).await;
     until(&mut ws, "response.done").await;
@@ -677,13 +757,147 @@ async fn a_session_that_runs_out_of_budget_gets_an_error_event_and_is_closed() {
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     let before = handshakes(&env).len();
-    let err = open(&base, MODEL, small["secret"].as_str().unwrap())
+    let err = open(&base, SMALL, small["secret"].as_str().unwrap())
         .await
         .err()
         .unwrap();
     let (status, body) = refusal(err);
     assert_eq!(status, 429, "{body}");
     assert_eq!(handshakes(&env).len(), before);
+
+    // A project that lowers a model's limits doesn't lower what a session reserves: OpenAI
+    // isn't held to them, so KPMR's limits count.
+    let listed = catalogue_id(&env, MODEL).await;
+    env.app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{}/models/{listed}", projects(&env)),
+            Some(json!({ "overrides": { "context_limit": 100, "output_limit": 50 } })),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let roomy = key_with(&env, json!({ "name": "roomy" })).await;
+    let r = env
+        .app
+        .post(
+            &limits,
+            json!({ "level": "key", "key": roomy["id"], "kind": "spend_budget", "period": "day", "amount": "1", "hard": true }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let err = open(&base, MODEL, roomy["secret"].as_str().unwrap())
+        .await
+        .err()
+        .unwrap();
+    let (status, body) = refusal(err);
+    assert_eq!(
+        status, 429,
+        "a response may cost $5.12 at KPMR's limits: {body}"
+    );
+    assert_eq!(handshakes(&env).len(), before);
+}
+
+// Two sessions under one budget each see what the other has spent, not only their own spend.
+#[tokio::test]
+async fn sessions_under_one_budget_see_each_others_spend_while_they_run() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "shared" })).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/limits", projects(&env)),
+            json!({ "level": "key", "key": key["id"], "kind": "spend_budget", "period": "day", "amount": "0.012", "hard": true }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let secret = key["secret"].as_str().unwrap();
+    let Opened {
+        ws: mut a,
+        id: a_id,
+        ..
+    } = open(&base, SMALL, secret).await.unwrap();
+    let Opened { ws: mut b, .. } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut a).await;
+    next(&mut b).await;
+    send(&mut a, fixture("client/response-create-bare.json")).await;
+    until(&mut a, "response.done").await;
+    send(&mut b, fixture("client/response-create-bare.json")).await;
+    until(&mut b, "response.done").await;
+    // $0.0096832 spent by the two together; A's second response passes $0.012.
+    send(&mut a, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut a).await;
+    assert_eq!(code, Some(1008));
+    assert_eq!(got.last().unwrap()["error"]["code"], "insufficient_quota");
+    assert_eq!(
+        outcome(&env, &a_id).await.error_kind.as_deref(),
+        Some("rate_limited")
+    );
+    send(&mut b, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut b).await;
+    assert_eq!(code, Some(1008));
+    assert_eq!(got.last().unwrap()["error"]["code"], "insufficient_quota");
+}
+
+// A session's usage reaches the day's usage and its budgets as it runs; its log entry adds only
+// the rest, so nothing counts twice, also once the counters are rebuilt from the database.
+#[tokio::test]
+async fn a_sessions_usage_counts_once_in_its_budgets_and_the_days_usage() {
+    let capture = std::sync::Arc::new(common::v1::Capture::default());
+    let (env, base) = serve(common::v1::env_charged(capture).await).await;
+    let key = key_with(&env, json!({ "name": "counted" })).await;
+    let mut ids = Vec::new();
+    for (kind, amount) in [("spend_budget", "100"), ("token_budget", "1000000")] {
+        let r = env
+            .app
+            .post(
+                &format!("{}/limits", projects(&env)),
+                json!({ "level": "key", "key": key["id"], "kind": kind, "period": "day", "amount": amount }),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+        ids.push(r.body["id"].as_str().unwrap().to_owned());
+    }
+    let Opened { mut ws, id, .. } = open(&base, SMALL, key["secret"].as_str().unwrap())
+        .await
+        .unwrap();
+    next(&mut ws).await;
+    for _ in 0..2 {
+        send(&mut ws, fixture("client/response-create-bare.json")).await;
+        until(&mut ws, "response.done").await;
+    }
+    // Both responses are in the budgets while the session is still open.
+    crate::limits::used(&env, &ids[0], "0.0096832").await;
+    crate::limits::used(&env, &ids[1], "506").await;
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.settled.unwrap().tokens(), 506);
+    env.app.state.in_flight.settled().await;
+    crate::limits::used(&env, &ids[0], "0.0096832").await;
+    crate::limits::used(&env, &ids[1], "506").await;
+
+    kaeso_server::services::usage::flush(&env.app.state)
+        .await
+        .unwrap();
+    let (requests, input, output, cost): (i64, i64, i64, Decimal) = sqlx::query_as(
+        "SELECT sum(requests)::bigint, sum(input_tokens)::bigint, sum(output_tokens)::bigint, sum(cost) FROM usage_daily WHERE model_id = $1",
+    )
+    .bind(SMALL)
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(
+        (requests, input, output),
+        (1, 272, 106),
+        "one request, both responses"
+    );
+    assert_eq!(cost, "0.0096832".parse::<Decimal>().unwrap());
+    crate::limits::lose_valkey(&env).await;
+    crate::limits::used(&env, &ids[0], "0.0096832").await;
+    crate::limits::used(&env, &ids[1], "506").await;
 }
 
 #[tokio::test]
@@ -707,6 +921,103 @@ async fn a_session_counts_against_the_keys_request_rate() {
     let (status, body) = refusal(open(&base, MODEL, rated).await.err().unwrap());
     assert_eq!(status, 429, "{body}");
     assert_eq!(body["error"]["type"], "rate_limit_error");
+}
+
+// A route that falls back after OpenAI refused its first model's socket is still one request
+// to the key's request rate, as any request that falls back is.
+#[tokio::test]
+async fn a_route_falls_back_after_a_refused_socket_within_one_request_of_the_rate() {
+    let (env, base) = env().await;
+    let refused = catalogue_id(&env, "gpt-realtime-refused").await;
+    let realtime = catalogue_id(&env, MODEL).await;
+    alias(
+        &env,
+        "voice-fallback",
+        json!({
+            "type": "model",
+            "model": refused,
+            "fall_back_on": ["rejected"],
+            "fallback": { "type": "model", "model": realtime },
+        }),
+    )
+    .await;
+    let key = key_with(&env, json!({ "name": "rated" })).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/limits", projects(&env)),
+            json!({ "level": "key", "key": key["id"], "kind": "request_rate", "period": "minute", "amount": 1 }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let rated = key["secret"].as_str().unwrap();
+    let Opened { mut ws, id, .. } = open(&base, "voice-fallback", rated).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.model_id.as_deref(), Some(MODEL));
+    assert_eq!(o.fallbacks.len(), 1);
+    assert_eq!(o.fallbacks[0].status, 400);
+    assert!(
+        o.fallbacks[0]
+            .error_message
+            .contains("refused to open a session"),
+        "{:?}",
+        o.fallbacks[0]
+    );
+    let (status, _) = refusal(open(&base, MODEL, rated).await.err().unwrap());
+    assert_eq!(status, 429, "the session counted once");
+
+    // OpenAI's own limit on sessions comes back as a 429 that says so.
+    let (status, body) = refusal(
+        open(&base, "gpt-realtime-busy", &env.key)
+            .await
+            .err()
+            .unwrap(),
+    );
+    assert_eq!(status, 429, "{body}");
+    assert_eq!(
+        body["error"]["message"],
+        "OpenAI is limiting this project's realtime sessions; try again shortly."
+    );
+}
+
+// A key disabled while its session runs stops the session at its next check.
+#[tokio::test]
+async fn a_key_disabled_during_a_session_ends_it() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "short-lived" })).await;
+    let Opened { mut ws, id, .. } = open(&base, MODEL, key["secret"].as_str().unwrap())
+        .await
+        .unwrap();
+    next(&mut ws).await;
+    let r = env
+        .app
+        .post(
+            &format!(
+                "{}/keys/{}/disable",
+                projects(&env),
+                key["id"].as_str().unwrap()
+            ),
+            json!({}),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.body["state"], "disabled", "{:?}", r.body);
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    let last = got.last().unwrap();
+    assert_eq!(last["type"], "error", "{last}");
+    assert_eq!(last["error"]["type"], "invalid_request_error", "{last}");
+    assert_eq!(
+        got[got.len() - 2]["type"],
+        "response.done",
+        "the response already asked for still arrives"
+    );
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.error_kind.as_deref(), Some("authentication"));
 }
 
 #[tokio::test]

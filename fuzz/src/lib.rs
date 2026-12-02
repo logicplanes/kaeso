@@ -581,7 +581,8 @@ pub fn openai_realtime(data: &[u8]) {
             }
             Ok(_) => {}
             Err(e) => {
-                let (written, close) = rt::error_event(&e, "event_fuzz");
+                let caused_by = rt::event_id(event);
+                let (written, close) = rt::error_event(&e, "event_fuzz", caused_by.as_deref());
                 assert!(close == 1008 || close == 1011);
                 assert!(matches!(
                     rt::read_server_event(&written),

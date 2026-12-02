@@ -175,7 +175,8 @@ async fn send_fixture(ws: &mut WebSocket, ctx: &Ctx, rel: &str) -> bool {
 /// fixtures: `session.created` when it opens, `session.updated` for a `session.update`, the
 /// transcript of the app's audio for `input_audio_buffer.commit`, and for `response.create` the
 /// events of `turns/audio.jsonl`, or of `turns/text.jsonl` when the response asks for text only.
-/// A key named `refuse` is refused at the handshake. An event holding `[mock:error]` gets an
+/// A key named `refuse` is refused at the handshake, a model whose name holds `refused` with 400
+/// and one holding `busy` with 429. An event holding `[mock:error]` gets an
 /// `error` event that quotes a key, `[mock:failed]` a failed `response.done`, `[mock:garbage]`
 /// text that is no event, and `[mock:close]` a close with code 1011.
 pub(crate) async fn openai_socket(
@@ -202,6 +203,27 @@ pub(crate) async fn openai_socket(
             }})),
         )
             .into_response();
+    }
+    let model = uri
+        .query()
+        .and_then(|q| q.split('&').find_map(|p| p.strip_prefix("model=")))
+        .unwrap_or_default();
+    for (word, status) in [
+        ("refused", StatusCode::BAD_REQUEST),
+        ("busy", StatusCode::TOO_MANY_REQUESTS),
+    ] {
+        if model.contains(word) {
+            return (
+                status,
+                axum::Json(json!({"error": {
+                    "message": format!("The mock does not open `{model}`."),
+                    "type": "invalid_request_error",
+                    "param": "model",
+                    "code": null,
+                }})),
+            )
+                .into_response();
+        }
     }
     upgrade
         .max_message_size(32 << 20)

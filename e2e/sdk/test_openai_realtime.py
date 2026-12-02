@@ -78,9 +78,15 @@ def test_a_model_that_is_not_a_realtime_model_is_refused(oa):
     assert b'"invalid_request_error"' in e.value.response.body
 
 
-def test_a_changed_model_ends_the_session_with_an_error_event(oa):
+def test_a_changed_model_gets_an_error_event_and_the_session_goes_on(oa):
     with oa.realtime.connect(model=MODEL) as connection:
         assert connection.recv().type == "session.created"
-        connection.session.update(session={"type": "realtime", "model": "gpt-4o"})
+        connection.session.update(
+            session={"type": "realtime", "model": "gpt-4o"}, event_id="event_change_model"
+        )
         event = connection.recv()
-    assert event.type == "error" and event.error.type == "invalid_request_error"
+        assert event.type == "error" and event.error.type == "invalid_request_error"
+        assert event.error.param == "session.model"
+        assert event.error.event_id == "event_change_model"
+        connection.session.update(session={"type": "realtime", "output_modalities": ["text"]})
+        assert connection.recv().type == "session.updated"

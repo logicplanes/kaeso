@@ -22,7 +22,7 @@ Look up how Kaeso reads the events of OpenAI's Realtime API, as apps send them a
 
 | Event | Read as | What Kaeso takes |
 | --- | --- | --- |
-| `session.update` | `ClientEvent::SessionUpdate` | `session.type`, `session.model`, `session.audio.input.format`, `session.audio.output.format`; `with_model` writes the provider's name for the model, and `encode` writes the event with every other field as it was |
+| `session.update` | `ClientEvent::SessionUpdate` | `session.type`, `session.model`, `session.instructions`, `session.audio.input.format`, `session.audio.output.format`; `with_model` writes the provider's name for a model the event names, and `encode` writes the event with every other field as it was |
 | `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`, `response.max_output_tokens` when it is a number, `response.output_modalities` |
 | `input_audio_buffer.append` | `ClientEvent::AudioAppend` | The bytes of `audio` once decoded, for the seconds of audio in the log |
 | `conversation.item.create` | `ClientEvent::ItemCreate` | The `text` and `transcript` of a message item's content parts with their `role`, for a log that keeps content |
@@ -66,7 +66,8 @@ Text tokens are what remains of each count. KPMR lists one cache-read price for 
 | `read_subprotocols` | Reads `Sec-WebSocket-Protocol`: the key behind `openai-insecure-api-key.`, whether `realtime` is offered, and whether `openai-beta.` asks for the beta interface |
 | `is_client_secret` | Tells an ephemeral client secret, `ek_…`, from a key |
 | `Unserved::from_path`, `error` | Names the part of the API a path under `/v1/realtime/` belongs to (WebRTC, client secrets, SIP, translations) and gives the `Unsupported` error for it, for transcription-only sessions and for the beta interface |
-| `error_event` | Writes the `error` event a session closes with, in the shape of the SDK's `RealtimeErrorEvent`, and the close code: 1008 for what the app can fix, 1011 otherwise |
+| `event_id` | Reads the `event_id` an app gave its event |
+| `error_event` | Writes an `error` event in the shape of the SDK's `RealtimeErrorEvent`, whose `error.event_id` names the app's event it answers, and the close code for a session that ends with it: 1008 for what the app can fix, 1011 otherwise |
 
 ## Azure OpenAI
 

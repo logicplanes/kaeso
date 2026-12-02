@@ -242,6 +242,8 @@ pub struct Session {
     pub input_format: Option<AudioFormat>,
     /// `session.audio.output.format`.
     pub output_format: Option<AudioFormat>,
+    /// `session.instructions`.
+    pub instructions: Option<String>,
 }
 
 impl Session {
@@ -260,6 +262,7 @@ impl Session {
             model: field("model").map(str::to_owned),
             input_format: format("input"),
             output_format: format("output"),
+            instructions: field("instructions").map(str::to_owned),
         }
     }
 }
@@ -275,13 +278,14 @@ pub struct SessionUpdate {
 
 impl SessionUpdate {
     /// The event with `session.model` set to the name the provider knows the model by, for an
-    /// event that names a model.
+    /// event that names a model; any other `session.model`, such as `null`, stays as written.
     #[must_use]
     pub fn with_model(mut self, model: &str) -> SessionUpdate {
         if let Some(slot) = self
             .event
             .get_mut("session")
             .and_then(|s| s.get_mut("model"))
+            .filter(|m| m.is_string())
         {
             *slot = Value::from(model);
             self.session.model = Some(model.to_owned());
@@ -395,6 +399,21 @@ pub enum ServerEvent {
 struct Head<'a> {
     #[serde(borrow, rename = "type")]
     ty: Option<Cow<'a, str>>,
+}
+
+#[derive(Deserialize)]
+struct Named<'a> {
+    #[serde(borrow, default)]
+    event_id: Option<Cow<'a, str>>,
+}
+
+/// The `event_id` an app gave its event, which an `error` event about it names.
+pub fn event_id(text: &str) -> Option<String> {
+    serde_json::from_str::<Named<'_>>(text)
+        .ok()?
+        .event_id
+        .filter(|id| !id.is_empty())
+        .map(Cow::into_owned)
 }
 
 fn bad(detail: &str) -> KppError {
@@ -598,10 +617,11 @@ pub fn read_server_event(text: &str) -> Result<ServerEvent, KppError> {
     })
 }
 
-/// The `error` event a socket sends before it closes on `err`, and the close code that follows
-/// it: 1008 for what the app can fix, 1011 for Kaeso's or the provider's own failures (RFC 6455,
-/// section 7.4.1). `event_id` is the id the event carries, which every server event has.
-pub fn error_event(err: &KppError, event_id: &str) -> (String, u16) {
+/// The `error` event about `err`, and the close code that follows it when the socket closes:
+/// 1008 for what the app can fix, 1011 for Kaeso's or the provider's own failures (RFC 6455,
+/// section 7.4.1). `event_id` is the id the event carries, which every server event has, and
+/// `caused_by` the `event_id` of the app's event it answers, when that event had one.
+pub fn error_event(err: &KppError, event_id: &str, caused_by: Option<&str>) -> (String, u16) {
     let close = match err.kind {
         ErrorKind::InvalidRequest
         | ErrorKind::Unsupported { .. }
@@ -623,7 +643,10 @@ pub fn error_event(err: &KppError, event_id: &str) -> (String, u16) {
         "param".into(),
         err.param.clone().map_or(Value::Null, Value::from),
     );
-    error.insert("event_id".into(), Value::Null);
+    error.insert(
+        "event_id".into(),
+        caused_by.map_or(Value::Null, Value::from),
+    );
     let event = json!({"type": "error", "event_id": event_id, "error": error});
     (event.to_string(), close)
 }
