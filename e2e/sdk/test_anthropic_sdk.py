@@ -1,4 +1,5 @@
 import base64
+import time
 
 import anthropic
 import pytest
@@ -188,3 +189,44 @@ def test_readable_thinking_from_openai_for_an_anthropic_app(an, mock):
     thinking = [b for b in message.content if b.type == "thinking"]
     assert thinking and "Multiplying 17 by 24" in thinking[0].thinking
     assert thinking[0].signature.startswith("kpp:reasoning:v1:")
+
+
+def test_message_batches(an, mock, install):
+    batch = an.messages.batches.create(
+        requests=[
+            {
+                "custom_id": f"e2e-batch-{n}",
+                "params": {"model": "claude-haiku-4-5", "max_tokens": 100, "messages": user(text)},
+            }
+            for n, text in enumerate(["Say blue.", "Say green."])
+        ]
+    )
+    assert batch.id.startswith("msgbatch_") and batch.processing_status == "in_progress"
+    sent = mock.last()
+    assert sent["path"] == "/v1/messages/batches"
+    assert sent["headers"]["x-api-key"].startswith("sk-ant-test")
+
+    for _ in range(20):
+        batch = an.messages.batches.retrieve(batch.id)
+        if batch.processing_status == "ended":
+            break
+    assert batch.processing_status == "ended"
+    assert batch.request_counts.succeeded == 2
+    assert batch.results_url == f"{install.url}/v1/messages/batches/{batch.id}/results"
+
+    results = {r.custom_id: r.result for r in an.messages.batches.results(batch.id)}
+    assert sorted(results) == ["e2e-batch-0", "e2e-batch-1"]
+    assert all(r.type == "succeeded" and r.message.usage.output_tokens > 0 for r in results.values())
+    assert batch.id in [b.id for b in an.messages.batches.list(limit=5).data]
+
+    def logged() -> list:
+        rows = install.http.get(f"{install.base}/logs", params={"limit": 100})
+        assert rows.status_code == 200, rows.text
+        return [r for r in rows.json()["data"] if (r.get("upstream_request_id") or "").startswith("e2e-batch-")]
+
+    deadline = time.monotonic() + 30
+    while len(logged()) < 2 and time.monotonic() < deadline:
+        time.sleep(0.2)
+    rows = logged()
+    assert len(rows) == 2, "each result is its own request in the request log"
+    assert all(r["status"] == 200 and r["model"] == "claude-haiku-4-5" and float(r["cost"]) > 0 for r in rows)
