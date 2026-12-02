@@ -3,6 +3,7 @@ mod account_security;
 mod accounts;
 mod agents;
 mod alias_routes;
+mod alias_spellings;
 mod audio;
 mod auth;
 mod authorization;
