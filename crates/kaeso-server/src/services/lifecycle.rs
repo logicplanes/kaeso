@@ -252,7 +252,7 @@ pub async fn apply(
         }
         let mut route = alias.route.clone();
         route.replace(from, to);
-        if catalogue::update_alias(&mut *tx, project, alias.id, &alias.name, &route)
+        if catalogue::update_alias(&mut *tx, project, alias.id, None, Some(&route))
             .await?
             .is_none()
         {
