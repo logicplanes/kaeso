@@ -328,7 +328,7 @@ const commands = {
     // Straight into the file: the document is larger than the 1 MiB execFileSync buffers.
     const openapi = openSync(join(root, "openapi.json"), "w");
     try {
-      run("cargo", ["run", "-q", "-p", "kaeso", "--", "openapi"], { stdio: ["ignore", openapi, "inherit"] });
+      run("cargo", ["run", "-q", "-p", "kaeso-gateway", "--", "openapi"], { stdio: ["ignore", openapi, "inherit"] });
     } finally {
       closeSync(openapi);
     }

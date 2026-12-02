@@ -71,7 +71,7 @@ Caddy konnte kein Zertifikat für `KAESO_DOMAIN` beziehen, meist wegen DNS oder 
 Der Einrichtungslink funktioniert einmal, 24 Stunden lang, und nur, solange die Installation keine Benutzer hat. Geben Sie einen neuen aus:
 
 ```bash
-docker compose exec gateway kaeso setup-link
+docker compose exec gateway kaeso-gateway setup-link
 ```
 
 Ist Kaeso schon eingerichtet, sagt der Befehl das. Die Einrichtungsseite meldet dasselbe, mit einem Link zur Anmeldung. Melden Sie sich stattdessen unter Ihrer Domain an.
@@ -81,7 +81,7 @@ Ist Kaeso schon eingerichtet, sagt der Befehl das. Die Einrichtungsseite meldet 
 Das Gateway erreicht den SMTP-Server nicht, oder der Server lehnt die E-Mail ab.
 
 1. Wählen Sie **Test-E-Mail senden** unter **Instanz** › **System**.
-2. Lesen Sie die Antwort des SMTP-Servers im Protokoll des Gateways. Ohne Konsole sendet `docker compose exec gateway kaeso mail test you@example.com` eine und gibt die Antwort aus.
+2. Lesen Sie die Antwort des SMTP-Servers im Protokoll des Gateways. Ohne Konsole sendet `docker compose exec gateway kaeso-gateway mail test you@example.com` eine und gibt die Antwort aus.
 3. Prüfen Sie `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS` und die Zugangsdaten in der `.env`, und ob der Server von `KAESO_SMTP_FROM` senden darf.
 
 Mit `KAESO_MAIL_TRANSPORT=log` protokolliert das Gateway E-Mails nur und sendet sie nie ([E-Mail](email.md)).
@@ -133,7 +133,7 @@ Anfragen funktionieren wieder, sobald die Datenbank zurück ist, ohne Neustart. 
 Ein Instanz-Admin setzt ihn unter **Instanz** › **Benutzer** zurück, im Sheet der Person, mit **Zwei-Faktor zurücksetzen**. Ohne einen Instanz-Admin, der sich anmelden kann, setzen Sie ihn auf dem Server zurück:
 
 ```bash
-docker compose exec gateway kaeso user reset-2fa owner@example.com
+docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
 In beiden Fällen entfernt Kaeso Authenticator und Wiederherstellungscodes, beendet die Sitzungen der Person und sendet ihr eine E-Mail. Wo Zwei-Faktor-Authentifizierung verlangt ist, richtet sie sie bei der nächsten Anmeldung neu ein.
@@ -146,7 +146,7 @@ Kaeso meldet dann keines der beiden über diese Adresse an, schickt keinem einen
 
 ## Niemand kann sich über Single Sign-on anmelden
 
-Auf einer Installation ohne Passwörter lässt ein defekter Identitätsanbieter keinen Weg hinein. Schalten Sie Passwörter nicht wieder ein: Finden Sie die Adresse eines Instanz-Admins mit `kaeso user list --instance-admins` und geben Sie einen einmaligen Anmeldelink für ihn aus, wie [Wieder hineinkommen](sign-in.md#wieder-hineinkommen) zeigt.
+Auf einer Installation ohne Passwörter lässt ein defekter Identitätsanbieter keinen Weg hinein. Schalten Sie Passwörter nicht wieder ein: Finden Sie die Adresse eines Instanz-Admins mit `kaeso-gateway user list --instance-admins` und geben Sie einen einmaligen Anmeldelink für ihn aus, wie [Wieder hineinkommen](sign-in.md#wieder-hineinkommen) zeigt.
 
 ## Jemand meldet eine Anfrage-ID
 

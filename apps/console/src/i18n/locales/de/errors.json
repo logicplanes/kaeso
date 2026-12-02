@@ -366,7 +366,7 @@
   "errors.serviceAccountKeysPath": "Dienstkonten erhalten Schlüssel über service-accounts/{account}/keys.",
   "errors.sessionEnded": "Die Sitzung ist abgelaufen; bitte erneut anmelden.",
   "errors.setUpSsoFirst": "Vor dem Verlangen von SSO eine SSO-Verbindung einrichten.",
-  "errors.setupLinkInvalid": "Der Einrichtungslink ist ungültig oder abgelaufen; mit `kaeso setup-link` einen neuen erzeugen.",
+  "errors.setupLinkInvalid": "Der Einrichtungslink ist ungültig oder abgelaufen; mit `kaeso-gateway setup-link` einen neuen erzeugen.",
   "errors.setupPasswordOff": "Die Anmeldung per Passwort ist in dieser Installation ausgeschaltet; `password` weglassen.",
   "errors.signInExpired": "Die Anmeldung ist abgelaufen; E-Mail und Passwort erneut eingeben.",
   "errors.signInFirst": "Bitte zuerst anmelden.",

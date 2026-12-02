@@ -66,7 +66,7 @@ order: 1
 _kaeso-verify.acme.example  TXT  "kaeso-verify=Qm9ZtX3c8L1aV7pK2rN5wE0yH4uJ6sD9fG1bC3xT8eA"
 ```
 
-DNS 更改可能需要一些时间才能生效，可稍后再次选择**验证**。公共邮箱域名（例如 `gmail.com`）无法添加，其他组织已验证的域名也无法添加。对于公共 DNS 无法解析的域名，运维人员可在服务器上运行 `kaeso sso verify-domain acme.example` 进行验证。
+DNS 更改可能需要一些时间才能生效，可稍后再次选择**验证**。公共邮箱域名（例如 `gmail.com`）无法添加，其他组织已验证的域名也无法添加。对于公共 DNS 无法解析的域名，运维人员可在服务器上运行 `kaeso-gateway sso verify-domain acme.example` 进行验证。
 
 **编辑单点登录**可更改连接。只要颁发者和客户端 ID 不变，客户端密钥留空即保留已存储的值。更换颁发者或客户端 ID 会结束先前身份提供商登录的会话，以及在这些会话中批准的智能体和门户客户端。**断开连接**会移除连接并结束由它登录的会话及其智能体和门户客户端，成员将重新使用密码或登录链接登录。
 

@@ -55,7 +55,7 @@ AWS 和 Google Cloud 上的托管堆栈不是一键部署：您需要选择区�
 | --- | --- |
 | 主密钥 | `docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate`，保存在平台的密钥存储和密码管理器中；Coolify 和 Dokploy 会生成它，由您复制到密码管理器（[备份和主密钥](../backups.md)） |
 | 电子邮件 | 一个 SMTP 服务器；`KAESO_MAIL_TRANSPORT=log` 只用于试用（[电子邮件](../email.md)） |
-| 第一个用户 | `KAESO_SETUP_EMAIL`：在第一个用户创建之前，网关每次启动都会把一次性设置链接发送到该地址，因为网关镜像没有 shell 可运行 `kaeso setup-link`；在 Coolify、Dokploy 和 CapRover 上，也可以在服务器上用 `docker exec` 运行它（[配置](../configuration.md#设置)） |
+| 第一个用户 | `KAESO_SETUP_EMAIL`：在第一个用户创建之前，网关每次启动都会把一次性设置链接发送到该地址，因为网关镜像没有 shell 可运行 `kaeso-gateway setup-link`；在 Coolify、Dokploy 和 CapRover 上，也可以在服务器上用 `docker exec` 运行它（[配置](../configuration.md#设置)） |
 | 请求日志 | 在 `KAESO_CLICKHOUSE_URL` 中填入外部 ClickHouse，例如 ClickHouse Cloud；不填则请求日志关闭，用量、限额和预算照常工作；Coolify、Dokploy 和 CapRover 在 Kaeso 旁边运行 ClickHouse（[选择请求日志的保存方式](../installation.md#选择请求日志的保存方式)） |
 | 公开地址 | `KAESO_PUBLIC_URL`，用户和应用使用的 `https` 地址 |
 

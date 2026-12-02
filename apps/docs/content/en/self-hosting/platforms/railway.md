@@ -40,7 +40,7 @@ The edge reads the client's address from `X-Real-IP`, which Railway's proxy over
 5. For your own domain, add it to `kaeso-edge` under **Settings**, set `KAESO_PUBLIC_URL` on `kaeso-gateway` to `https://` and that domain, and redeploy the gateway.
 
 > [!NOTE]
-> The gateway image has no shell, so `railway ssh` can't run `kaeso setup-link` in it. If the setup email doesn't arrive, the gateway's logs name the SMTP error. Correct the SMTP variables and redeploy `kaeso-gateway`: it sends a new link at every start while no user exists.
+> The gateway image has no shell, so `railway ssh` can't run `kaeso-gateway setup-link` in it. If the setup email doesn't arrive, the gateway's logs name the SMTP error. Correct the SMTP variables and redeploy `kaeso-gateway`: it sends a new link at every start while no user exists.
 
 ## Deploy with the CLI
 
@@ -85,7 +85,7 @@ A release changes the image tags. For a project from the button, change the tag 
 
 The file follows Railway's TypeScript authoring reference, read on 2026-11-06: `defineRailway`, `project`, `service`, `image`, `postgres`, `redis`, service environments from `db.env` and `cache.env`, shared variables through `ctx.shared`, and `${{service.RAILWAY_PRIVATE_DOMAIN}}` for the private addresses. Railway marks the feature as experimental, so its API can still change.
 
-On 2026-11-09, the file was applied to an empty Railway project, and the template was deployed into another one, both with the eighth release candidate. In both, the five services came online, the edge served the console and the APIs on the Railway domain, and the first user was set up and signed in. The first run found that the gateway and the console failed Railway's health checks without `PORT`; the file and the template now set it. The test used a placeholder SMTP server, so the setup link came from `kaeso setup-link` through an SSH tunnel instead of email. Email delivery, a streaming reply and an update weren't tested on Railway.
+On 2026-11-09, the file was applied to an empty Railway project, and the template was deployed into another one, both with the eighth release candidate. In both, the five services came online, the edge served the console and the APIs on the Railway domain, and the first user was set up and signed in. The first run found that the gateway and the console failed Railway's health checks without `PORT`; the file and the template now set it. The test used a placeholder SMTP server, so the setup link came from `kaeso-gateway setup-link` through an SSH tunnel instead of email. Email delivery, a streaming reply and an update weren't tested on Railway.
 
 The edge's client-address settings pass the template check, but they haven't been retested on a live Railway deployment.
 
