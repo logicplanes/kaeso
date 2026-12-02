@@ -416,6 +416,7 @@ async fn an_sso_domain_signs_in_through_one_organization() {
     }
     let connection = |org_id| oidc::Connection {
         org_id,
+        protocol: oidc::OIDC.to_owned(),
         issuer: "https://idp.example.com".into(),
         client_id: "kaeso".into(),
         secret_ciphertext: vec![1],
