@@ -244,9 +244,9 @@ pub struct EgressCtx {
     pub kind: RequestKind,
     pub stream: StreamMode,
     pub provider: Option<String>,
-    /// The family of the model the request goes to, as the model catalogue names it; the reply's
-    /// reasoning carries it in its [`Origin`], which decides where that reasoning may be
-    /// replayed ([`crate::cross::reasoning_replayable`]).
+    /// The family of the model the request goes to, as the model catalogue names it. It is part
+    /// of [`EgressCtx::target`], and [`crate::dispatch`] stamps it on the reasoning of the reply,
+    /// which decides where that reasoning may be replayed ([`crate::cross::reasoning_replayable`]).
     pub family: Option<String>,
     pub(crate) tool_ids: IndexMap<String, String>,
     pub(crate) tool_names: IndexMap<String, String>,
@@ -510,10 +510,18 @@ impl EgressCtx {
     }
 
     pub fn origin(&self, dialect: DialectId) -> Origin {
-        let mut origin = Origin::new(dialect);
-        origin.provider.clone_from(&self.provider);
-        origin.family.clone_from(&self.family);
-        origin
+        match &self.provider {
+            Some(p) => Origin::new(dialect).with_provider(p.clone()),
+            None => Origin::new(dialect),
+        }
+    }
+
+    /// The model the request goes to, as replayed reasoning must match it: [`EgressCtx::origin`]
+    /// with the model's family.
+    pub fn target(&self, dialect: DialectId) -> Origin {
+        let mut target = self.origin(dialect);
+        target.family.clone_from(&self.family);
+        target
     }
 
     pub fn original_tool_id<'a>(&'a self, sent: &'a str) -> &'a str {

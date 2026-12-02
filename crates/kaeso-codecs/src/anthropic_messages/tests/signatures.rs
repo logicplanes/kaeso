@@ -1,9 +1,23 @@
-use super::streams::{accumulate, decode_stream_chunked, encode_stream};
+use super::streams::{accumulate, encode_stream};
 use super::*;
 use crate::continuity::{REASONING_BLOB_PREFIX, unwrap_reasoning};
 use crate::openai_responses::OpenAiResponses;
 use crate::test_support::assert_sse_eq;
-use kaeso_kpp::{BlockHeader, BlockStart, Delta, Opaque, ReasoningHeader, StreamEvent};
+use kaeso_kpp::{BlockHeader, BlockStart, Delta, Opaque, ReasoningHeader, Reply, StreamEvent};
+
+fn decode_stream_chunked(bytes: &[u8], size: usize, ctx: &EgressCtx) -> Vec<StreamEvent> {
+    let mut dec = crate::dispatch::stream_decoder(A, ctx).unwrap();
+    let mut events = Vec::new();
+    if size == 0 {
+        events.extend(dec.feed(bytes));
+    } else {
+        for chunk in bytes.chunks(size) {
+            events.extend(dec.feed(chunk));
+        }
+    }
+    events.extend(dec.finish());
+    events
+}
 
 fn provider_file(path: &str) -> Vec<u8> {
     std::fs::read(crate::test_support::fixtures_dir().join(path))
@@ -17,7 +31,7 @@ fn ctx_for(provider: &str, family: &str, stream: StreamMode) -> EgressCtx {
 }
 
 fn reply_for_app(body: &[u8], ctx: &EgressCtx) -> Value {
-    let reply = AnthropicMessages::decode_response(200, &HeaderList::new(), body, ctx).unwrap();
+    let reply = crate::dispatch::decode_response(A, 200, &HeaderList::new(), body, ctx).unwrap();
     let out = AnthropicMessages::encode_response(
         &reply,
         &EncodeCtx::new(RequestKind::Generate, StreamMode::Off),
@@ -99,6 +113,35 @@ fn deepseek_thinking_reaches_an_anthropic_app_sealed_and_goes_back_only_to_deeps
             json!([original["content"][1]])
         );
     }
+}
+
+#[test]
+fn only_reasoning_records_the_model_family_so_logged_replies_stay_as_they_were() {
+    let fixture =
+        provider_file("anthropic_messages/providers/deepseek/responses/thinking-cache-hit.json");
+    let ctx = ctx_for("deepseek", "deepseek-pro", StreamMode::Off);
+    let Reply::Generate(r) =
+        crate::dispatch::decode_response(A, 200, &HeaderList::new(), &fixture, &ctx).unwrap()
+    else {
+        panic!("not a generation");
+    };
+    let family = |o: Option<&Origin>| o.and_then(|o| o.family.clone());
+    let Block::Reasoning(thinking) = &r.blocks[0] else {
+        panic!("{:?}", r.blocks[0]);
+    };
+    assert_eq!(
+        family(thinking.origin.as_ref()).as_deref(),
+        Some("deepseek-pro")
+    );
+    assert_eq!(
+        thinking.opaque[0].origin.family.as_deref(),
+        Some("deepseek-pro")
+    );
+    assert_eq!(
+        family(r.blocks[1].extras().and_then(|e| e.origin.as_ref())),
+        None
+    );
+    assert_eq!(family(r.extras.origin.as_ref()), None);
 }
 
 #[test]
@@ -272,7 +315,7 @@ fn grok_reasoning_a_grok_build_tui_turns_into_thinking_never_reaches_claude() {
         "openai_responses/providers/xai/streams/recorded-reasoning-summary-stream.sse",
     );
     let xai = ctx_for("xai", "grok", StreamMode::on(true));
-    let mut dec = OpenAiResponses::stream_decoder(&xai);
+    let mut dec = crate::dispatch::stream_decoder(DialectId::OpenAiResponses, &xai).unwrap();
     let mut events = dec.feed(&stream);
     events.extend(dec.finish());
     let mut enc = OpenAiResponses::stream_encoder(&EncodeCtx::new(

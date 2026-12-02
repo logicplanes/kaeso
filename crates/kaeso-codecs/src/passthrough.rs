@@ -80,7 +80,7 @@ pub fn for_stream(
     if !egress.tool_names.is_empty() || !egress.tool_ids.is_empty() {
         return None;
     }
-    if crate::cross::sealed_reasoning(&egress.origin(dialect)) {
+    if crate::cross::sealed_reasoning(&egress.target(dialect)) {
         return None;
     }
     match dialect {

@@ -32,7 +32,8 @@ fn ctx(provider: &str, family: Option<&str>, stream: StreamMode) -> EgressCtx {
 }
 
 fn shown(body: &Value, ctx: &EgressCtx) -> Value {
-    let reply = OpenAiResponses::decode_response(
+    let reply = crate::dispatch::decode_response(
+        R,
         200,
         &HeaderList::new(),
         &serde_json::to_vec(body).unwrap(),
@@ -120,7 +121,7 @@ fn a_stream_from_a_provider_other_than_openai_seals_its_encrypted_content() {
     let name = "openai_responses/providers/xai/streams/recorded-reasoning-summary-stream.sse";
     let fixture = std::fs::read(crate::test_support::fixtures_dir().join(name)).unwrap();
     let run = |ctx: &EgressCtx| -> Vec<u8> {
-        let mut dec = OpenAiResponses::stream_decoder(ctx);
+        let mut dec = crate::dispatch::stream_decoder(R, ctx).unwrap();
         let mut events = dec.feed(&fixture);
         events.extend(dec.finish());
         let mut enc = OpenAiResponses::stream_encoder(&EncodeCtx::new(
