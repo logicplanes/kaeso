@@ -4,6 +4,7 @@ import { formatLocale } from "@logicplanes/kaeso-ui/format";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
 import { change, METRICS, metricTotal, type MetricId } from "./metrics";
@@ -95,7 +96,11 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
       title={title}
       actions={
         <Button size="sm" variant="ghost" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
-          {r.count > TOP ? t("kaeso.overview.showAllCount", "Show all {count}", { count: r.count }) : t("kaeso.overview.showAll", "Show all")}
+          {r.loading
+            ? tRich("kaeso.overview.showAllCount", "Show all {count}", { count: <Skeleton shape="word" className="w-16" /> })
+            : r.count > TOP
+              ? t("kaeso.overview.showAllCount", "Show all {count}", { count: r.count })
+              : t("kaeso.overview.showAll", "Show all")}
         </Button>
       }
     >

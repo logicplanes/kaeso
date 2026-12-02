@@ -13,6 +13,7 @@ import {
   Select,
   SettingsGroup,
   SettingsRow,
+  Skeleton,
   Status,
   Text,
   Tooltip,
@@ -52,7 +53,7 @@ export function InstanceUpdatesPage() {
     <InstancePage
       title={t("instance.updates.title", "Updates")}
       description={t("instance.updates.hint", "The Kaeso version this install runs, and how it moves to new releases.")}
-      actions={u && <StarOnGitHub stars={u.github_stars} />}
+      actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}
     >
       {updates.isError && !u ? (
         <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
@@ -71,11 +72,18 @@ export function InstanceUpdatesPage() {
   );
 }
 
-function StarOnGitHub({ stars }: { stars: number | null | undefined }) {
+// In the header from the first frame, its count's place held while the status loads, so the header's height never changes.
+function StarOnGitHub({ stars, loading }: { stars: number | null | undefined; loading: boolean }) {
   const count = starsText(stars);
   return (
     <Button size="sm" variant="ghost" href={REPOSITORY} target="_blank" rel="noopener noreferrer" trailingIcon={icons.externalLink}>
       {t("instance.updates.star", "Star on GitHub")}
+      {loading && (
+        <>
+          {" "}
+          <Skeleton shape="word" className="w-24" />
+        </>
+      )}
       {count && (
         <>
           {" "}

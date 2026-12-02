@@ -188,7 +188,8 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
   const quiet = useDeferredValue(table);
   const t = useUiText();
   const failed = !!state.error;
-  const blank = !!state.empty;
+  // Only a chart that finished loading empty drops View as table: while it loads, the legend's line keeps its height.
+  const blank = !!state.empty && !state.loading;
   const showTable = asTable && !!table && !failed && !blank;
   const toTable = t("chartFrame.viewAsTable", "View as table");
   const toChart = t("chartFrame.viewAsChart", "View as chart");

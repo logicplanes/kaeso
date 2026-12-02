@@ -48,8 +48,12 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const owner = search.owner;
   const scope = search.scope ?? "active";
   const keys = useQuery(allKeysQuery(org, project, keyFilter({ owner, archived: scope !== "active" })));
-  const members = useQuery({ ...projectMembersQuery(org, project), enabled: rights.has("project.members.view") });
-  const accounts = useQuery({ ...serviceAccountsQuery(org, project), enabled: rights.has("service_accounts.view") });
+  const seesMembers = rights.has("project.members.view");
+  const seesAccounts = rights.has("service_accounts.view");
+  const members = useQuery({ ...projectMembersQuery(org, project), enabled: seesMembers });
+  const accounts = useQuery({ ...serviceAccountsQuery(org, project), enabled: seesAccounts });
+  // The owner filter takes its place from the first frame, so the sort and the search beside it never move when the lists arrive.
+  const ownersLoading = (seesMembers && members.isPending) || (seesAccounts && accounts.isPending);
   const partyLabel = usePartyLabel(org, project);
   const canCreate = rights.has("keys.own.create");
 
@@ -137,11 +141,12 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
       <AppFrame.Body padding="list">
         {!bare && (
           <FilterRow>
-            {ownerOptions.length > 0 && (
+            {(ownersLoading || ownerOptions.length > 0) && (
               <div className="w-200">
                 <Combobox
                   aria-label={t("keys.whose", "Whose keys")}
                   size="sm"
+                  loading={ownersLoading}
                   placeholder={t("keys.everyones", "Everyone's keys")}
                   options={ownerOptions}
                   value={owner ?? null}

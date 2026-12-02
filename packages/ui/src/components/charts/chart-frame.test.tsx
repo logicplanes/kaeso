@@ -34,6 +34,23 @@ describe("ChartFrame", () => {
   });
 });
 
+describe("ChartFrame while it loads", () => {
+  it("keeps View as table while the chart loads with nothing to draw yet, so the line under the plot never folds away and back", () => {
+    const { rerender } = render(
+      <ChartFrame label="Requests per day" height={200} table={table} legend={<Legend items={items} />} state={{ loading: true, empty: true }}>
+        <svg />
+      </ChartFrame>,
+    );
+    expect(screen.getByRole("button", { name: "View as table" })).toBeInTheDocument();
+    rerender(
+      <ChartFrame label="Requests per day" height={200} table={table} legend={<Legend items={items} />} state={{ empty: true }}>
+        <svg />
+      </ChartFrame>,
+    );
+    expect(screen.queryByRole("button", { name: "View as table" })).toBeNull();
+  });
+});
+
 describe("ChartFrame states", () => {
   it("gives screen readers no data table for a chart that couldn't load", () => {
     const { container, rerender } = render(

@@ -117,6 +117,7 @@ export function LogInspector({
 }) {
   const entry = useQuery({ ...logEntryQuery(org, project, logId ?? ""), enabled: !!logId });
   const modelName = useModelName(org, project);
+  const rights = useProjectRights(org, project);
   const e = entry.data;
   return (
     <Sheet
@@ -141,6 +142,11 @@ export function LogInspector({
             {e.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
             <OpenInPlayground org={org} project={project} e={e} />
           </span>
+        ) : rights.has("logs.content.view") && rights.has("playground.use") ? (
+          // Its place held while the request loads: on a phone the actions take a line of their own under the title.
+          <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
+            {t("logs.inspector.openInPlayground", "Open in Playground")}
+          </Button>
         ) : undefined
       }
     >

@@ -266,6 +266,17 @@ describe("Donut and ShareBar", () => {
     rerender(<ShareBar aria-label="Spend by project" slices={[]} legend={false} />);
     expect(container.querySelector("ul")).toBeNull();
   });
+
+  it("holds the bar's and its legend's room while the parts load, one entry per part it usually shows", () => {
+    const { container, rerender } = render(<ShareBar aria-label="Requests by model" slices={[]} loading entries={6} />);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden");
+    expect(container.querySelectorAll("li")).toHaveLength(6);
+    for (const entry of container.querySelectorAll("li")) expect(entry).toHaveClass("h-28");
+    rerender(<ShareBar aria-label="Requests by model" slices={slices} />);
+    expect(screen.getByRole("img", { name: /^Requests by model: / })).toBeInTheDocument();
+    for (const entry of container.querySelectorAll("li > span")) expect(entry).toHaveClass("h-28");
+  });
 });
 
 describe("chart helpers", () => {

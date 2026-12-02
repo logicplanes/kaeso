@@ -7,6 +7,7 @@ import { englishText, useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import { ChartFrame, Legend, Swatch, seriesColors, useTweened, type ChartState } from "./core.js";
 import { Text } from "../text/text.js";
+import { Skeleton } from "../skeleton/skeleton.js";
 import { edgeColor } from "./marks.js";
 
 export interface Slice {
@@ -221,12 +222,15 @@ export const ShareBar = forwardRef<
     slices: Slice[];
     formatValue?: ((v: number) => string) | undefined;
     legend?: boolean | undefined;
+    loading?: boolean | undefined;
+    entries?: number | undefined;
     "aria-label": string;
     className?: string | undefined;
   }
->(function ShareBar({ slices, formatValue: chosenFormat, legend = true, className, "aria-label": ariaLabel }, ref) {
+>(function ShareBar({ slices, formatValue: chosenFormat, legend = true, loading, entries = 4, className, "aria-label": ariaLabel }, ref) {
   const t = useUiText();
   const f = useFormatters();
+  if (loading) return <ShareBarLoading ref={ref} legend={legend} entries={entries} className={className} />;
   const formatValue = chosenFormat ?? f.formatNumber;
   const sum = slices.reduce((a, s) => a + s.value, 0) || 1;
   const palette = seriesColors(slices.map((s) => s.id));
@@ -279,3 +283,29 @@ export const ShareBar = forwardRef<
   );
 });
 ShareBar.displayName = "ShareBar";
+
+// Label widths of a typical legend entry, so the loading legend wraps onto as many lines as the one that replaces it.
+const ENTRY_WIDTHS = ["w-120", "w-96", "w-140", "w-112", "w-80", "w-160"];
+
+const ShareBarLoading = forwardRef<HTMLDivElement, { legend: boolean; entries: number; className?: string | undefined }>(function ShareBarLoading(
+  { legend, entries, className },
+  ref,
+) {
+  return (
+    <div ref={ref} aria-hidden className={cn("flex flex-col gap-12", className)}>
+      <Skeleton className="h-8 w-full rounded-pill" />
+      {legend && (
+        <ul className="flex flex-wrap items-center gap-x-16 gap-y-4">
+          {Array.from({ length: entries }, (_, i) => (
+            <li key={i} className="inline-flex h-28 items-center gap-8">
+              <Skeleton className="size-10 rounded-bar" />
+              <Skeleton shape="line" className={ENTRY_WIDTHS[i % ENTRY_WIDTHS.length]} />
+              <Skeleton shape="line" className="w-24" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+});
+ShareBarLoading.displayName = "ShareBarLoading";

@@ -23,14 +23,11 @@ import { safeNext } from "~/auth/next";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
 import type { Busy } from "./sign-in-steps";
+import { loadSignUpLine, loadedSignUpLine } from "./sign-up-line-load";
 
 type Steps = typeof import("./sign-in-steps");
 let steps: Steps | undefined;
 const loadSteps = () => import("./sign-in-steps").then((m) => (steps = m));
-
-type SignUpLine = typeof import("./sign-up-line").SignUpLine;
-let signUpLine: SignUpLine | undefined;
-const loadSignUpLine = () => import("./sign-up-line").then((m) => (signUpLine = m.SignUpLine));
 
 type Step =
   | { kind: "email" }
@@ -56,7 +53,7 @@ export function SignInPage({
   usePageTitle(t("signIn.title", "Sign in"));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [SignUp, setSignUp] = useState(() => signUpLine);
+  const [SignUp, setSignUp] = useState(loadedSignUpLine);
   useEffect(() => {
     if (!SignUp)
       loadSignUpLine().then(

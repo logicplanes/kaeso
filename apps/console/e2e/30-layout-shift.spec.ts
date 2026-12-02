@@ -1,0 +1,165 @@
+import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
+import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
+
+test.describe.configure({ mode: "serial" });
+test.use({ reducedMotion: "no-preference" });
+
+// The largest burst of shifts nobody asked for (web.dev's CLS: gaps under 1 s, at most 5 s), per page and width.
+const MOST = 0.01;
+
+const WIDTHS = {
+  desktop: { viewport: { width: 1440, height: 900 } },
+  phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+};
+
+// In-page code is a string: the e2e tsconfig has no DOM types.
+const OBSERVE = `(() => {
+  const shifts = (window.kaesoShifts = []);
+  const describe = (node) => {
+    const el = node && node.nodeType === 1 ? node : node && node.parentElement;
+    if (!el) return "?";
+    const text = (el.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 60);
+    return "<" + el.tagName.toLowerCase() + (el.getAttribute("aria-label") ? ' aria-label="' + el.getAttribute("aria-label") + '"' : "") + ">" + (text ? ' "' + text + '"' : "");
+  };
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      if (e.hadRecentInput) continue;
+      shifts.push({
+        t: Math.round(e.startTime),
+        value: e.value,
+        sources: (e.sources || []).map((s) => describe(s.node) + " moved " + Math.round(s.currentRect.y - s.previousRect.y) + "px down, " + Math.round(s.currentRect.x - s.previousRect.x) + "px right"),
+      });
+    }
+  }).observe({ type: "layout-shift", buffered: true });
+})()`;
+
+type Shift = { t: number; value: number; sources: string[] };
+
+function largestBurst(shifts: Shift[]): { value: number; shifts: Shift[] } {
+  let best = { value: 0, shifts: [] as Shift[] };
+  let window: Shift[] = [];
+  for (const s of shifts) {
+    const first = window[0];
+    const last = window[window.length - 1];
+    window = first && last && s.t - last.t < 1000 && s.t - first.t < 5000 ? [...window, s] : [s];
+    const value = window.reduce((a, x) => a + x.value, 0);
+    if (value > best.value) best = { value, shifts: window };
+  }
+  return best;
+}
+
+function pathHash(url: string): number {
+  let h = 0;
+  for (const c of new URL(url).pathname) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+// A slow connection: every Platform API answer comes 300 to 1,500 ms late, in an order the request's path decides, and the
+// fonts after the first frame; the CPU runs four times slower.
+async function slowly(context: BrowserContext, page: Page): Promise<void> {
+  await context.route("**/platform/v1/**", async (route) => {
+    await new Promise((done) => setTimeout(done, 300 + (pathHash(route.request().url()) % 7) * 200));
+    await route.continue();
+  });
+  await context.route(/\.woff2(\?|$)/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+}
+
+let cookies: Cookie[] = [];
+let paths: Record<string, string> = {};
+
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto("/sign-in");
+    const origin = new URL(page.url()).origin;
+    const headers = { origin };
+    expect((await page.request.post("/platform/v1/auth/password", { headers, data: { email: OWNER.email, password: NEW_PASSWORD } })).ok()).toBe(true);
+    const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string }[] };
+    const org = memberships.data[0]?.org_id ?? "";
+    const project = await firstProjectOf(page, org);
+    const api = `/platform/v1/orgs/${org}`;
+    // Each CI part runs on a stack of its own, so this spec brings the provider key, model and requests its pages show.
+    const credentials = (await (await page.request.get(`${api}/credentials`)).json()) as { data: { provider: string }[] };
+    if (!credentials.data.some((c) => c.provider === "openai"))
+      expect((await page.request.post(`${api}/credentials`, { headers, data: { provider: "openai", name: "Mock", secret: "sk-proj-mock-0000000000000000openai" } })).ok()).toBe(true);
+    const models = (await (await page.request.get(`${api}/projects/${project}/models`)).json()) as { data: { model_id: string }[] };
+    if (!models.data.some((m) => m.model_id === "gpt-5.4-mini"))
+      expect((await page.request.post(`${api}/projects/${project}/models`, { headers, data: { provider: "openai", model_id: "gpt-5.4-mini" } })).ok()).toBe(true);
+    const created = await page.request.post(`${api}/projects/${project}/keys`, { headers, data: { name: "layout-shift", access: "inference" } });
+    expect(created.ok()).toBe(true);
+    const { secret } = (await created.json()) as { secret: string };
+    for (const content of ["One", "Two", "Three [mock:error=server-error]"])
+      await page.request.post("/v1/chat/completions", {
+        headers: { authorization: `Bearer ${secret}` },
+        data: { model: "gpt-5.4-mini", messages: [{ role: "user", content }] },
+      });
+    const p = `/orgs/${org}/projects/${project}`;
+    paths = {
+      "organization overview": `/orgs/${org}`,
+      "project overview": p,
+      analytics: `${p}/analytics`,
+      "request logs": `${p}/logs`,
+      "API keys": `${p}/keys`,
+      models: `${p}/models`,
+      "model aliases": `${p}/models?tab=aliases`,
+      limits: `${p}/limits`,
+      tools: `${p}/tools`,
+      "project members": `${p}/members`,
+      "organization members": `/settings/orgs/${org}/members`,
+      providers: `/orgs/${org}/providers`,
+    };
+    cookies = await context.cookies();
+  } finally {
+    await context.close();
+  }
+});
+
+// Waits until no request is open and nothing on the page says it is still busy.
+async function settled(page: Page): Promise<void> {
+  let open = 0;
+  page.on("request", () => open++);
+  page.on("requestfinished", () => open--);
+  page.on("requestfailed", () => open--);
+  await expect.poll(async () => open <= 0 && (await page.locator("[aria-busy=true]").count()) === 0, { timeout: 30_000, intervals: [500] }).toBe(true);
+}
+
+async function measure(browser: Browser, width: keyof typeof WIDTHS, path: string, signedIn = true): Promise<{ value: number; shifts: Shift[] }> {
+  const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "no-preference" });
+  try {
+    if (signedIn) await context.addCookies(cookies);
+    await context.addInitScript(OBSERVE);
+    const page = await context.newPage();
+    await slowly(context, page);
+    const watching = settled(page);
+    await page.goto(path);
+    await watching;
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    const shifts = (await page.evaluate("window.kaesoShifts")) as Shift[];
+    return largestBurst(shifts);
+  } finally {
+    await context.close();
+  }
+}
+
+const report = (burst: { value: number; shifts: Shift[] }) =>
+  burst.shifts.map((s) => `${s.value.toFixed(4)} at ${s.t} ms: ${s.sources.join("; ")}`).join("\n");
+
+for (const width of ["desktop", "phone"] as const) {
+  test(`pages hold still while they load slowly on a ${width}`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const failures: string[] = [];
+    const signIn = await measure(browser, width, "/sign-in", false);
+    if (signIn.value >= MOST) failures.push(`sign-in: ${signIn.value.toFixed(4)}\n${report(signIn)}`);
+    for (const [name, path] of Object.entries(paths)) {
+      const burst = await measure(browser, width, path);
+      if (burst.value >= MOST) failures.push(`${name}: ${burst.value.toFixed(4)}\n${report(burst)}`);
+    }
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  });
+}
