@@ -20,7 +20,7 @@ Then run `/mcp` in Claude Code and choose `kaeso` to sign in. Your browser opens
 
 Each client below signs in with OAuth on its own. It finds Kaeso's sign-in from the server's first answer, registers itself and opens your browser, so you never copy a key.
 
-**Account** › **Agents** in the console shows your install's MCP address next to the marks of Claude, Cursor and GitHub Copilot. Each opens the steps for that client, with your install's address filled in: **Add to Claude** and the Claude Code command and plugin, **Add to Cursor**, and **Add to VS Code** for GitHub Copilot.
+**Account** › **Agents** in the console shows your install's MCP address next to the marks of Claude, Grok Build (formerly Cursor) and GitHub Copilot. Each opens the steps for that client, with your install's address filled in: **Add to Claude** and the Claude Code command and plugin, **Add to Grok Build**, and **Add to VS Code** for GitHub Copilot.
 
 ### Claude Code
 
@@ -63,9 +63,9 @@ Then sign in from a terminal:
 codex mcp login kaeso
 ```
 
-### Cursor
+### Grok Build
 
-Add the server to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project:
+Grok Build keeps Cursor's paths: add the server to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project. The Grok Build TUI reads both files too:
 
 ```json
 {
@@ -77,7 +77,7 @@ Add the server to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` fo
 }
 ```
 
-Cursor lists the server in its MCP settings and asks you to sign in there. You can also install **Kaeso** from the Cursor Marketplace, which asks for your install's address as `KAESO_URL`.
+Grok Build lists the server in its MCP settings and asks you to sign in there. You can also install **Kaeso** from the Grok Build Marketplace, which asks for your install's address as `KAESO_URL`.
 
 ### VS Code and GitHub Copilot
 

@@ -61,7 +61,7 @@ Every reply, stream and error named `recorded-…` below is a live recording mad
 | Difference | How KPP carries it | Source |
 |---|---|---|
 | `message.reasoning` and `delta.reasoning` carry the thinking, and Cerebras takes `reasoning` back on assistant messages | a reasoning block through the `chat` profile's `reasoning_fields(["reasoning"])`; thinking from apps in other formats goes back as `reasoning` | reference; live: `recorded-reasoning-sent-back` |
-| a `reasoning_content` on an assistant message gets 400, and Grok CLI replays its reasoning there | the `chat` profile sends a Chat app's replayed `reasoning_content` as `reasoning` (`replay_reasoning_as_read()`) | live: `errors/recorded-reasoning-content-sent-back` |
+| a `reasoning_content` on an assistant message gets 400, and the Grok Build TUI (formerly Grok CLI) replays its reasoning there | the `chat` profile sends a Chat app's replayed `reasoning_content` as `reasoning` (`replay_reasoning_as_read()`) | live: `errors/recorded-reasoning-content-sent-back` |
 | `time_info` (`queue_time`, `prompt_time`, `completion_time`, `total_time`, `created`) on replies and on the finish chunk; `choices[].reasoning_logprobs`; `system_fingerprint` | extras, round-trip | reference; live |
 | `completion_tokens_details.accepted_prediction_tokens` and `rejected_prediction_tokens`, `prompt_tokens_details.image_tokens` | `raw` usage; the cached and reasoning tokens are typed | live |
 | streams send `usage` and `time_info` on the finish chunk, whether or not `include_usage` is set, and never a chunk with `choices: []` | the typed usage comes from the finish chunk | live: `streams/recorded-stream`, `streams/recorded-stream-usage` |
