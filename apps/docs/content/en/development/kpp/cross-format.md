@@ -237,7 +237,7 @@ A tool call's arguments are a JSON object in every format. Chat Completions and 
 
 A message can say nothing: `null` or `""` as its content, an empty text part, or `content: []` from Chat Completions. OpenAI's schema wants at least one part (`minItems: 1`), and OpenAI refuses `[]`. Grok Build (formerly Cursor) still replays a turn with only tool calls as `content: []`.
 
-- **`[]` from Chat Completions.** On an assistant message it is no content, as `null` is. On any other message it is one empty text block, as `""` is. Form `content: "array-empty"` gives Chat providers `[]` back.
+- **`[]` from Chat Completions.** On an assistant message it is no content, as `null` is. On any other message it is one empty text block, as `""` is. Chat providers get `null` or `""` instead, since OpenAI refuses `[]`. A provider whose profile has `with_empty_content_arrays()` gets `[]` back.
 - **A message with nothing in it.** An assistant message without content, tool calls, a legacy `function_call`, a refusal, audio or replayed reasoning is refused as for `null` ("Message N has no content.").
 - **Empty text.** Anthropic, Bedrock and Gemini get none where they refuse it, and no message left empty by that ([Anthropic](anthropic-messages.md#requests-from-other-dialects), [Bedrock](bedrock-converse.md#request), [Gemini](gemini.md#requests-from-other-dialects)).
 

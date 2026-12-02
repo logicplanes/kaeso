@@ -60,7 +60,10 @@ pub use profile::{
 };
 
 pub(crate) use convert::{PartContext, part_form};
-pub(crate) use request::{decode_openrouter_reasoning_fields, is_reasoning_object, message_form};
+pub(crate) use request::{
+    decode_openrouter_reasoning_fields, has_empty_arrays, is_reasoning_object, message_form,
+    spell_out_empty_arrays,
+};
 
 /// Whether this Chat Completions request configured reasoning through OpenRouter's `reasoning`
 /// object rather than OpenAI's `reasoning_effort` field.

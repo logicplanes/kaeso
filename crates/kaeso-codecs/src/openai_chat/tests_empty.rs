@@ -30,7 +30,14 @@ fn fixture(name: &str) -> (Value, Request) {
 }
 
 fn sent(target: DialectId, req: &Request) -> Result<(Value, Vec<String>), KppError> {
-    let mut ctx = EgressCtx::new(req);
+    sent_with(target, req, EgressCtx::new(req))
+}
+
+fn sent_with(
+    target: DialectId,
+    req: &Request,
+    mut ctx: EgressCtx,
+) -> Result<(Value, Vec<String>), KppError> {
     dispatch::check(target, req, &ctx)?;
     let out = dispatch::encode_request(target, req, &mut ctx)?;
     Ok((serde_json::from_slice(&out.body).unwrap(), ctx.left_out))
@@ -192,10 +199,32 @@ fn every_empty_spelling_reaches_every_format_without_what_it_refuses() {
 }
 
 #[test]
-fn a_chat_provider_gets_every_empty_spelling_back_as_sent() {
+fn a_chat_provider_gets_the_empty_content_openai_documents() {
     for name in ["cursor-empty-content-replay", "empty-content-arrays"] {
         let (original, req) = fixture(name);
         let (body, left_out) = sent(C, &req).unwrap();
+        assert!(left_out.is_empty(), "{name}: {left_out:?}");
+        let mut expected = original["messages"].clone();
+        for m in expected.as_array_mut().unwrap() {
+            if m["content"] == json!([]) {
+                m["content"] = if m["role"] == "assistant" {
+                    json!(null)
+                } else {
+                    json!("")
+                };
+            }
+        }
+        assert_eq!(body["messages"], expected, "{name}");
+    }
+}
+
+#[test]
+fn a_chat_provider_that_takes_empty_arrays_gets_them_as_sent() {
+    let profile = super::ChatProfile::OPENAI.with_empty_content_arrays();
+    for name in ["cursor-empty-content-replay", "empty-content-arrays"] {
+        let (original, req) = fixture(name);
+        let ctx = EgressCtx::new(&req).with_chat_profile(profile);
+        let (body, left_out) = sent_with(C, &req, ctx).unwrap();
         assert!(left_out.is_empty(), "{name}: {left_out:?}");
         assert_eq!(body["messages"], original["messages"], "{name}");
     }

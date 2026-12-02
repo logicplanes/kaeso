@@ -237,7 +237,7 @@ Die Argumente eines Tool-Aufrufs sind in jedem Format ein JSON-Objekt. Chat Comp
 
 Eine Nachricht kann nichts sagen: `null` oder `""` als Inhalt, ein leerer Textteil oder `content: []` aus Chat Completions. Das Schema von OpenAI verlangt mindestens einen Teil (`minItems: 1`), und OpenAI lehnt `[]` ab. Grok Build (früher Cursor) schickt eine Runde, die nur Tool-Aufrufe enthält, trotzdem mit `content: []` zurück.
 
-- **`[]` aus Chat Completions.** Auf einer Assistentennachricht ist es kein Inhalt, wie `null`. Auf jeder anderen Nachricht ist es ein leerer Textblock, wie `""`. Form `content: "array-empty"` gibt Chat-Anbietern `[]` zurück.
+- **`[]` aus Chat Completions.** Auf einer Assistentennachricht ist es kein Inhalt, wie `null`. Auf jeder anderen Nachricht ist es ein leerer Textblock, wie `""`. Chat-Anbieter bekommen stattdessen `null` oder `""`, da OpenAI `[]` ablehnt. Ein Anbieter mit `with_empty_content_arrays()` im Profil bekommt `[]` zurück.
 - **Eine Nachricht ohne alles.** Eine Assistentennachricht ohne Inhalt, Tool-Aufrufe, veraltetes `function_call`, Verweigerung, Audio oder zurückgeschicktes Reasoning wird abgelehnt wie bei `null` ("Message N has no content.").
 - **Leerer Text.** Anthropic, Bedrock und Gemini bekommen keinen dort, wo sie ihn ablehnen, und keine Nachricht, die dadurch leer bleibt ([Anthropic](anthropic-messages.md#anfragen-aus-anderen-dialekten), [Bedrock](bedrock-converse.md#anfrage), [Gemini](gemini.md#anfragen-aus-anderen-dialekten)).
 

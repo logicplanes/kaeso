@@ -237,7 +237,7 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 
 一条消息可以什么都不说：内容为 `null` 或 `""`、一个空文本部分，或来自 Chat Completions 的 `content: []`。OpenAI 的 schema 要求至少一个部分（`minItems: 1`），OpenAI 也拒绝 `[]`。Grok Build（原 Cursor）仍会把只有工具调用的轮次以 `content: []` 发回。
 
-- **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。形式标记 `content: "array-empty"` 让 Chat 提供商收到 `[]`。
+- **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。Chat 提供商改为收到 `null` 或 `""`，因为 OpenAI 拒绝 `[]`。配置文件带有 `with_empty_content_arrays()` 的提供商收到原样的 `[]`。
 - **什么都没有的消息。** 没有内容、工具调用、旧版 `function_call`、拒绝、音频或回传推理的助手消息会像 `null` 一样被拒绝（"Message N has no content."）。
 - **空文本。** Anthropic、Bedrock 和 Gemini 在它们拒绝空文本的位置不会收到空文本，也不会收到因此变空的消息（[Anthropic](anthropic-messages.md#来自其他方言的请求)、[Bedrock](bedrock-converse.md#请求)、[Gemini](gemini.md#来自其他方言的请求)）。
 
