@@ -345,6 +345,22 @@ fn a_signature_that_covers_another_element_than_the_one_read_is_refused() {
         answer.assertion_id
     ));
     refused(&twins, "duplicate ID");
+    library_refuses(&twins, "duplicate ID");
+    // The unsigned response takes the signed assertion's ID after signing, so the assertion's
+    // digest still matches; the reference must still resolve to neither.
+    let response_twin = answer.response(&assertion).replacen(
+        &format!("ID=\"{}\"", answer.response_id),
+        &format!("ID=\"{}\"", answer.assertion_id),
+        1,
+    );
+    assert_eq!(
+        response_twin
+            .matches(&format!("ID=\"{}\"", answer.assertion_id))
+            .count(),
+        2
+    );
+    refused(&response_twin, "Response and Assertion share an ID");
+    library_refuses(&response_twin, "Response and Assertion share an ID");
 }
 
 #[test]
