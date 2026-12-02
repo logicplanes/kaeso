@@ -411,7 +411,7 @@ impl Opening {
         if reservation.is_some() {
             // A later step goes on under the first step's reservation, as any request that falls
             // back does, but a budget of its own model must still have room for it.
-            crate::services::limits::session_within_budgets(
+            crate::services::limits::spend_fits(
                 state,
                 caller,
                 (entry.id, &eff.model_id, &serving),

@@ -599,6 +599,12 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
     let (Some(caller), Some(entry)) = (session.caller.clone(), session.catalogue_model_id) else {
         return;
     };
+    let target = limits::Target::new(
+        entry,
+        session.model_id.as_deref().unwrap_or_default(),
+        session.provider_id(),
+    );
+    engine::build_missing(state, &caller, target, at).await;
     let finishing = state.charging.finishing().await;
     state.usage.add(row(session, &caller, part, at));
     let charge = Charge {
@@ -611,11 +617,6 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
         succeeded: false,
         requests: 0,
     };
-    let target = limits::Target::new(
-        entry,
-        session.model_id.as_deref().unwrap_or_default(),
-        session.provider_id(),
-    );
     let charged = engine::charge(
         state,
         &caller,

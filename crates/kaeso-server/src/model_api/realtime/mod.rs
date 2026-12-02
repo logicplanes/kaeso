@@ -285,15 +285,8 @@ impl Running {
     // counters of the budget periods it was used in, so requests and other sessions under the
     // same budgets see it; then every hard spend budget is read again as it now stands.
     async fn settle(&mut self, used: &(Usage, Option<MediaUnits>)) -> Result<(), KppError> {
+        let now = self.add_usage(used).await;
         let o = &self.opened;
-        let now = o.state.clock.now();
-        let cost = kaeso_core::cost::cost_with_media(&used.0, &o.eff.fields, used.1.as_ref());
-        let total = Settled::of(&used.0, cost);
-        let part = total.less(self.settled);
-        if !part.is_empty() {
-            crate::services::usage::settle(&o.state, &o.entry, part, now).await;
-            self.settled = total;
-        }
         crate::services::limits::session_within_budgets(
             &o.state,
             &o.caller,
@@ -307,6 +300,19 @@ impl Running {
         )
         .await
         .map_err(super::pipeline::limited)
+    }
+
+    async fn add_usage(&mut self, used: &(Usage, Option<MediaUnits>)) -> time::OffsetDateTime {
+        let o = &self.opened;
+        let now = o.state.clock.now();
+        let cost = kaeso_core::cost::cost_with_media(&used.0, &o.eff.fields, used.1.as_ref());
+        let total = Settled::of(&used.0, cost);
+        let part = total.less(self.settled);
+        if !part.is_empty() {
+            crate::services::usage::settle(&o.state, &o.entry, part, now).await;
+            self.settled = total;
+        }
+        now
     }
 
     // A key disabled, deleted or expired while its session runs ends the session.
@@ -489,6 +495,9 @@ async fn run<R: Relay>(
             }
         }
     }
+    // The rest of the session's usage counts in the periods it ended in; its log entry then
+    // counts the request in the period its admission reserved it in.
+    session.add_usage(&relay.used()).await;
     let Running { opened, settled } = session;
     let Opened {
         state,
@@ -512,8 +521,6 @@ async fn run<R: Relay>(
     }
     let mut out = entry;
     out.duration = started.elapsed();
-    // The rest of the session's usage, and the request, count in the periods it ended in.
-    out.budget_at = Some(state.clock.now());
     if let End::Failed(e) = end {
         let clean = super::pipeline::without_key_fragments(e);
         out.error_kind = Some(clean.kind.as_str().to_owned());
