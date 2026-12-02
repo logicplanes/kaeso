@@ -55,20 +55,24 @@ Eine Aufteilung zieht für jede Anfrage eine Zahl und nimmt den Zweig, dessen Ge
 
 ## Bestes
 
-Ein Bestes-Schritt vergleicht seine Zweige nach `by` und versucht den besten zuerst. Ein Zweig zählt mit dem Wert des ersten Modells, das die Anfrage in ihm erreicht.
+Ein Bestes-Schritt vergleicht seine Zweige nach `by` und versucht den besten zuerst, dann den nächstbesten. Ein Zweig zählt mit dem Wert des ersten Modells, das die Anfrage in ihm erreicht.
 
 | `by` | Bester Zweig | Wert |
 | --- | --- | --- |
-| `cost` | Der günstigste für diese Anfrage | Der Eingabepreis des Katalogs für die Eingabe-Token der Anfrage, dazu der Ausgabepreis für ihr Ausgabelimit, wenn sie eines setzt |
-| `latency` | Das schnellste erste Token | Die Zeit bis zum ersten Token neuerer Anfragen, in Millisekunden |
-| `throughput` | Die meiste Ausgabe pro Sekunde | Die Ausgabe-Token pro Sekunde neuerer Anfragen |
+| `cost` | Der günstigste für diese Anfrage | Die Preise des Katalogs für die Eingabe-Token der Anfrage und für die Ausgabe, die die Modelle der Route zuletzt schrieben, höchstens für das Ausgabelimit der Anfrage |
+| `latency` | Die schnellste Antwort | Bei einer gestreamten Anfrage die Zeit bis zu ihrem ersten Token, bei einer anderen die Zeit bis zu ihrer ganzen Antwort, in Millisekunden |
+| `throughput` | Die meiste Ausgabe pro Sekunde | Ausgabe-Token pro Sekunde: bei einem Stream ab seinem ersten Token, bei einer anderen Anfrage über ihre ganze Antwort |
 | `least_busy` | Die wenigsten laufenden Anfragen | Die Anfragen, die das Gateway, das die Anfrage annimmt, gerade an das Modell sendet |
 
-`latency` und `throughput` sind Durchschnitte über etwa die letzten fünf Minuten, in denen ältere Anfragen weniger zählen. Kaeso führt sie je Organisation, Anbieter und Modell, aktualisiert sie, wenn eine Anfrage endet, und teilt sie über Valkey zwischen allen Gateways einer Installation. Ein Zweig mit weniger als 20 neueren Anfragen wird nicht verglichen; etwa 5 Prozent der Anfragen versuchen ihn zuerst, damit ein neues Modell gemessen wird. Zweige mit gleichen oder ohne Werte behalten die Reihenfolge der Route.
+`latency`, `throughput` und die Ausgabe, die `cost` zählt, sind Durchschnitte über etwa die letzten zehn Minuten, in denen ältere Anfragen weniger zählen. Kaeso führt sie je Organisation, Anbieter und Modell und teilt sie über Valkey zwischen allen Gateways einer Installation. Jede Anfrage an ein Modell, das eine Route seines Projekts vergleicht, trägt zu ihnen bei, auch Anfragen, die das Modell direkt nennen. Jede wird ab dem Senden des Versuchs gemessen, der antwortete, sodass ein zuvor gescheiterter Schritt nicht zählt. Gestreamte und andere Anfragen werden getrennt gemessen, da sie auf Verschiedenes warten.
 
-Scheitert ein Zweig aus einem Grund, den `fall_back_on` des Schritts nennt, versucht die Anfrage den nächstbesten Zweig und nach dem letzten den `fallback` des Schritts. Die Gründe und der Standard sind die eines Modellschritts, und Zweige werden übersprungen wie andere Schritte. Sind die Messwerte nicht lesbar, nimmt der Schritt seine Zweige in der Reihenfolge der Route; eine Anfrage scheitert nie ihretwegen.
+Ein Zweig mit weniger als 5 neueren Anfragen wird nicht verglichen; etwa 5 Prozent der Anfragen versuchen ihn zuerst, damit ein neues Modell gemessen wird. Bei wenigen Anfragen pro Minute behält ein Schritt daher meist die Reihenfolge der Route. Bis eines der Modelle der Route geantwortet hat, zählt `cost` nur die Eingabe. Zweige mit gleichen oder ohne Werte behalten die Reihenfolge der Route.
 
-Dieser Schritt sendet eine Anfrage mit 1.000 Eingabe-Token an das Modell mit dem niedrigeren Eingabepreis:
+`least_busy` zählt die Anfragen jedes Gateways für sich, aus jeder Route und aus Anfragen, die das Modell nennen. Bei mehreren Gateways hinter einem Load Balancer, der Anfragen gleichmäßig verteilt, folgt die Zahl jedes Gateways der der Installation.
+
+Scheitert ein Zweig aus einem Grund, den `fall_back_on` des Schritts nennt, versucht die Anfrage den nächstbesten Zweig und nach dem letzten den `fallback` des Schritts. Ein Modell in einem Zweig versucht zuerst seinen eigenen Fallback, für die Gründe, die dieser nennt; ein Fehler, den er nicht übernimmt, geht trotzdem zum nächsten Zweig. Ein Zweig über einem [Limit oder Budget](../console/limits-and-budgets.md) seines Anbieters oder Modells scheitert als `limited`, bevor etwas gesendet wird. Ein Zweig, dessen Modell der Schlüssel nicht nutzen darf, kommt zuletzt und zeigt keinen Wert. Sind die Messwerte nicht lesbar, nimmt der Schritt seine Zweige in der Reihenfolge der Route; eine Anfrage scheitert nie ihretwegen.
+
+Dieser Schritt sendet jede Anfrage an das Modell, das für sie am wenigsten kostet:
 
 ```json
 {
@@ -156,15 +160,15 @@ Ein Stream gilt als beantwortet, sobald er Ausgabe trägt. Einer, der vorher sch
 
 - `kaeso-model` und `kaeso-provider` nennen den Schritt, der antwortete, oder den, der zuletzt scheiterte.
 - `kaeso-route` nennt jeden Schritt, den die Anfrage erreichte, der Reihe nach mit seinem Pfad in der Route, wie ein Probelauf ihn nennt, mit Modell und Status und, wenn er scheiterte, seiner Dauer in Millisekunden: `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`. Ein Schritt, den der Schlüssel nicht nutzen darf, trägt `skipped` und kein Modell; ein Schritt, der übersprungen wurde, weil er gerade scheiterte, trägt `skipped` und sein Modell ([Antwort-Header](../api/model-api.md#antwort-header)). Ein Schritt, der die Anfrage mehrmals sendete, weil er sein Modell erneut versuchte oder mehr als einen der Schlüssel des Projekts für seinen Anbieter versuchte ([Schlüssel eines Projekts wählen](../console/provider-keys.md#schlüssel-eines-projekts-wählen)), trägt `tries` mit der Zahl seiner Sendungen, etwa `status=200;tries=2`.
-- Ein Bestes-Schritt fügt `kaeso-route` einen eigenen Eintrag hinzu, vor den Schritten, zu denen er führte: wonach er verglich, den Zweig, den er zuerst versuchte, ab 0 gezählt, und den Wert jedes Zweigs: `"route";by=latency;branch=1;b0=812;b1=304`. Latenz steht in Millisekunden, Durchsatz in Token pro Sekunde, Kosten in milliardstel US-Dollar; `explored` kennzeichnet einen Zweig, der zum Messen versucht wurde.
+- Ein Bestes-Schritt, den die Anfrage erreicht, fügt `kaeso-route` einen eigenen Eintrag hinzu, vor den Schritten, zu denen er führte: wonach er verglich, den Zweig, den er zuerst versuchte, ab 0 gezählt, und den Wert jedes Zweigs: `"route";by=latency;branch=1;b0=812;b1=304`. Latenz steht in Millisekunden, Durchsatz in Token pro Sekunde, Kosten in milliardstel US-Dollar; `explored` kennzeichnet einen Zweig, der zum Messen versucht wurde. Ein Zweig, den der Schlüssel nicht nutzen darf, hat keinen Wert, und ebenso kein Zweig eines `cost`-Schritts für einen Schlüssel, dessen Inhaber die Kosten des Projekts nicht sehen darf.
 - Das [Anfrageprotokoll](../console/request-logs.md) hält den Alias als angefragtes Modell fest und listet die Schritte, die es zuerst versuchte oder übersprang, jeden mit Status, Fehler und Dauer, und was jeder Bestes-Schritt wählte, mit dem Wert jedes Zweigs. Ein Versuch, den ein Schritt wiederholte, steht ebenfalls dort, als erneut versucht markiert, und zählt in seinem Filter nicht als Ausweichen.
-- `/v1/models` listet den Alias mit den Angaben seines Hauptmodells: die `then`-Seite von Bedingungen und der schwerste Zweig von Aufteilungen. Darf der Schlüssel dieses Modell nicht nutzen, zeigt der Alias das erste andere Modell, das er nutzen darf.
+- `/v1/models` listet den Alias mit den Angaben seines Hauptmodells: die `then`-Seite von Bedingungen, der schwerste Zweig von Aufteilungen und der erste Zweig von Bestes-Schritten. Darf der Schlüssel dieses Modell nicht nutzen, zeigt der Alias das erste andere Modell, das er nutzen darf.
 - `kaeso_alias_fallbacks_total{provider, reason}` zählt die Schritte, die auswichen oder übersprungen wurden ([Zustand und Metriken](../self-hosting/monitoring.md)).
 - `kaeso_upstream_retries_total{provider, outcome}` zählt die Anfragen, die ein Schritt erneut sendete, danach, ob ein Versuch beantwortet wurde (`answered`) oder jeder fehlschlug (`gave_up`).
 
 ## Eine Route testen
 
-Ein Probelauf schickt eine Anfrage durch eine Route, ohne ein Modell aufzurufen oder etwas zu protokollieren: Er zeigt jede Bedingung mit den Regeln, die zutrafen, die Zahl, die jede Aufteilung zieht, und den Zweig, den sie nimmt, die Werte jedes Bestes-Schritts und die Reihenfolge, in der er seine Zweige versucht, und jedes Modell, das die Anfrage der Reihe nach versuchen würde. Die Route muss nicht gespeichert sein. In der Konsole nutzen Sie den Tab **Testen** des Alias ([Modelle und Aliasse](../console/models-and-aliases.md#eine-route-testen)); per Skript senden Sie die Route und die Merkmale der Anfrage an die Plattform-API:
+Ein Probelauf schickt eine Anfrage durch eine Route, ohne ein Modell aufzurufen oder etwas zu protokollieren: Er zeigt jede Bedingung mit den Regeln, die zutrafen, die Zahl, die jede Aufteilung zieht, und den Zweig, den sie nimmt, die Werte jedes Bestes-Schritts und die Reihenfolge, in der er seine Zweige versucht, und jedes Modell, das die Anfrage der Reihe nach versuchen würde. Seine `rankings` enthalten die Werte jedes Bestes-Schritts, auch derer, die die Anfrage nicht erreicht. Die Route muss nicht gespeichert sein. In der Konsole nutzen Sie den Tab **Testen** des Alias ([Modelle und Aliasse](../console/models-and-aliases.md#eine-route-testen)); per Skript senden Sie die Route und die Merkmale der Anfrage an die Plattform-API:
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \

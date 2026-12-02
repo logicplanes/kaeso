@@ -55,20 +55,24 @@ A split draws a number for each request and takes the branch its weight covers:
 
 ## Best
 
-A best step compares its branches by `by` and tries the best one first. A branch counts with the number of the first model the request reaches in it.
+A best step compares its branches by `by` and tries the best one first, then the next best. A branch counts with the number of the first model the request reaches in it.
 
 | `by` | Best branch | Number |
 | --- | --- | --- |
-| `cost` | The cheapest for this request | The catalogue's input price for the request's input tokens, plus the output price for its output limit when it sets one |
-| `latency` | The fastest first token | The time to the first token of recent requests, in milliseconds |
-| `throughput` | The most output per second | The output tokens per second of recent requests |
-| `least_busy` | The fewest requests in flight | The requests the gateway that takes the request is sending to the model |
+| `cost` | The cheapest for this request | The catalogue's prices for the request's input tokens and for the output the route's models wrote lately, at most the request's output limit |
+| `latency` | The soonest answer | For a streamed request the time to its first token, for another the time to its whole reply, in milliseconds |
+| `throughput` | The most output per second | Output tokens per second: of a stream from its first token, of another request over its whole reply |
+| `least_busy` | The fewest requests in flight | The requests the gateway that takes the request is sending to the model now |
 
-`latency` and `throughput` are averages over about the last five minutes, in which older requests count less. Kaeso keeps them per organization, provider and model, updates them when a request ends, and shares them between every gateway of an install through Valkey. A branch with fewer than 20 recent requests isn't compared; about 5 percent of requests try it first, so a new model gets measured. Branches with equal numbers, or none, keep the route's order.
+`latency`, `throughput` and the output that `cost` counts are averages over about the last ten minutes, in which older requests count less. Kaeso keeps them per organization, provider and model, and shares them between every gateway of an install through Valkey. Every request to a model that a route of its project compares adds to them, also requests that name the model directly. Each is timed from when Kaeso sent the try that answered, so a step that failed before it doesn't count. Streamed requests and others are measured apart, since they wait for different things.
 
-When a branch fails for a reason the step's `fall_back_on` lists, the request tries the next-best branch, and after the last one the step's `fallback`. The reasons and the default are those of a model step, and branches are skipped as other steps are. When the measurements can't be read, the step takes its branches in the route's order; a request never fails because of them.
+A branch with fewer than 5 recent requests isn't compared; about 5 percent of requests try it first, so a new model gets measured. At a few requests a minute, a step therefore mostly keeps the route's order. Until one of the route's models has answered, `cost` counts the input alone. Branches with equal numbers, or none, keep the route's order.
 
-This step sends a request with 1,000 input tokens to the model with the lower input price:
+`least_busy` counts the requests of each gateway on its own, from every route and from requests that name the model. With several gateways behind a load balancer that spreads requests evenly, each one's count follows the install's.
+
+When a branch fails for a reason the step's `fall_back_on` lists, the request tries the next-best branch, and after the last one the step's `fallback`. A model in a branch tries its own fallback first for the reasons that one lists; a failure it doesn't take still moves on to the next branch. A branch over a [limit or budget](../console/limits-and-budgets.md) of its provider or model fails as `limited` before anything is sent. A branch whose model the key may not use goes last and shows no number. When the measurements can't be read, the step takes its branches in the route's order; a request never fails because of them.
+
+This step sends each request to the model that costs least for it:
 
 ```json
 {
@@ -156,15 +160,15 @@ A stream counts as answered once it carries output. One that fails before, such 
 
 - `kaeso-model` and `kaeso-provider` name the step that answered, or the one that failed last.
 - `kaeso-route` names every step the request reached, in order, by its path in the route as a trace names it, with its model and status, and its time in milliseconds when it failed: `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`. A step the key may not use carries `skipped` and no model; a step skipped because it failed moments ago carries `skipped` and its model ([response headers](../api/model-api.md#response-headers)). A step that sent the request more than once, because it tried its model again or tried more than one of the project's keys of its provider ([choose which key a project uses](../console/provider-keys.md#choose-which-key-a-project-uses)), carries `tries` with how many times it sent the request, such as `status=200;tries=2`.
-- A best step adds its own entry to `kaeso-route`, before the steps it led to, with what it compared by, the branch it tried first from 0, and each branch's number: `"route";by=latency;branch=1;b0=812;b1=304`. Latency is in milliseconds, throughput in tokens per second, cost in billionths of a US dollar; `explored` marks a branch tried to be measured.
+- A best step the request reaches adds its own entry to `kaeso-route`, before the steps it led to, with what it compared by, the branch it tried first from 0, and each branch's number: `"route";by=latency;branch=1;b0=812;b1=304`. Latency is in milliseconds, throughput in tokens per second, cost in billionths of a US dollar; `explored` marks a branch tried to be measured. A branch the key may not use has no number, and neither has any branch of a `cost` step for a key whose owner may not see the project's costs.
 - The [request log](../console/request-logs.md) keeps the alias as the requested model and lists the steps it tried or skipped first, each with its status, error and time, and what every best step chose with each branch's number. A try a step made again is listed too, marked as tried again, and doesn't count as a fallback in its filter.
-- `/v1/models` lists the alias with the details of its main model: the `then` side of conditions and the heaviest branch of splits. When the key may not use that model, the alias shows the first other model it may use.
+- `/v1/models` lists the alias with the details of its main model: the `then` side of conditions, the heaviest branch of splits and the first branch of best steps. When the key may not use that model, the alias shows the first other model it may use.
 - `kaeso_alias_fallbacks_total{provider, reason}` counts the steps that fell back or were skipped ([health and metrics](../self-hosting/monitoring.md)).
 - `kaeso_upstream_retries_total{provider, outcome}` counts the requests a step sent again, by whether a try was answered (`answered`) or every try failed (`gave_up`).
 
 ## Test a route
 
-A trace sends a request through a route without calling a model or logging anything: it shows each condition with the rules that held, the number each split draws and the branch it takes, each best step's numbers and the order it tries its branches in, and every model the request would try, in order. The route needn't be saved. In the console, use the alias's **Test** tab ([models and aliases](../console/models-and-aliases.md#test-a-route)); from a script, send the route and the request's facts to the Platform API:
+A trace sends a request through a route without calling a model or logging anything: it shows each condition with the rules that held, the number each split draws and the branch it takes, each best step's numbers and the order it tries its branches in, and every model the request would try, in order. Its `rankings` hold every best step's numbers, also those the request doesn't reach. The route needn't be saved. In the console, use the alias's **Test** tab ([models and aliases](../console/models-and-aliases.md#test-a-route)); from a script, send the route and the request's facts to the Platform API:
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \
