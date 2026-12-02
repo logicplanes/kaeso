@@ -20,7 +20,7 @@ claude mcp add --transport http kaeso https://kaeso.example.com/mcp
 
 下面每种客户端都会自行通过 OAuth 登录。它从服务器的第一个响应中找到 Kaeso 的登录方式，完成注册并打开您的浏览器，您无需复制任何密钥。
 
-控制台中的**账户** › **智能体**会在您实例的 MCP 地址旁显示 Claude、Cursor 和 GitHub Copilot 的标志。点击任一标志即可打开该客户端的步骤，并已填好您实例的地址：**添加到 Claude** 以及 Claude Code 的命令和插件、**添加到 Cursor**，以及用于 GitHub Copilot 的**添加到 VS Code**。
+控制台中的**账户** › **智能体**会在您实例的 MCP 地址旁显示 Claude、Grok Build（原 Cursor）和 GitHub Copilot 的标志。点击任一标志即可打开该客户端的步骤，并已填好您实例的地址：**添加到 Claude** 以及 Claude Code 的命令和插件、**添加到 Grok Build**，以及用于 GitHub Copilot 的**添加到 VS Code**。
 
 ### Claude Code
 
@@ -63,9 +63,9 @@ url = "https://kaeso.example.com/mcp"
 codex mcp login kaeso
 ```
 
-### Cursor
+### Grok Build
 
-在项目的 `.cursor/mcp.json` 中添加服务器，或在 `~/.cursor/mcp.json` 中添加以用于所有项目：
+Grok Build 沿用 Cursor 的路径：在项目的 `.cursor/mcp.json` 中添加服务器，或在 `~/.cursor/mcp.json` 中添加以用于所有项目。Grok Build TUI 也会读取这两个文件：
 
 ```json
 {
@@ -77,7 +77,7 @@ codex mcp login kaeso
 }
 ```
 
-Cursor 会在其 MCP 设置中列出该服务器，并在那里请您登录。您也可以从 Cursor Marketplace 安装 **Kaeso**，它会以 `KAESO_URL` 询问您实例的地址。
+Grok Build 会在其 MCP 设置中列出该服务器，并在那里请您登录。您也可以从 Grok Build Marketplace 安装 **Kaeso**，它会以 `KAESO_URL` 询问您实例的地址。
 
 ### VS Code 和 GitHub Copilot
 
