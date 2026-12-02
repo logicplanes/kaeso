@@ -91,7 +91,7 @@ A request's **Overview** lists its feedback scores under **Feedback**. Each show
 
 A score with a name the request already has replaces that score, and the button next to a score removes it. Both need the right **Score requests**, and the audit log records them.
 
-The display options add a **Feedback** column that lists each request's scores. The filter **Feedback** keeps the requests with a score of that name. **Score at least** and **Score at most** keep the requests with a score in that range; with **Feedback** set, only the score of that name counts. Exports hold the scores too: a `feedback` column of `name=score` pairs in CSV, such as `accuracy=0.8; helpful=1`, and a `feedback` list in JSON Lines.
+The display options add a **Feedback** column that lists each request's scores. The filter **Feedback** keeps the requests with a score of that name. **Score at least** and **Score at most** keep the requests with a score in that range; with **Feedback** set, only the score of that name counts. Exports hold the scores too: a `feedback` column of `name=score` pairs in CSV, such as `accuracy=0.8, helpful=1`, and a `feedback` list in JSON Lines.
 
 Scores are deleted with their request, by [retention](#retention) and by [deleting logs](#delete-logs).
 

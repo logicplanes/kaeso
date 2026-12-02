@@ -91,7 +91,7 @@ Die **Übersicht** einer Anfrage listet unter **Feedback** ihre Feedback-Bewertu
 
 Eine Bewertung mit einem Namen, den die Anfrage schon hat, ersetzt diese Bewertung, und die Schaltfläche neben einer Bewertung entfernt sie. Beides erfordert das Recht **Anfragen bewerten**, und das Audit-Protokoll hält beides fest.
 
-Die Anzeigeoptionen fügen eine Spalte **Feedback** hinzu, die die Bewertungen jeder Anfrage auflistet. Der Filter **Feedback** behält die Anfragen mit einer Bewertung dieses Namens. **Bewertung mindestens** und **Bewertung höchstens** behalten die Anfragen mit einer Bewertung in diesem Bereich; ist **Feedback** gesetzt, zählt nur die Bewertung dieses Namens. Auch Exporte enthalten die Bewertungen: in CSV eine Spalte `feedback` mit Paaren `name=score` wie `accuracy=0.8; helpful=1`, in JSON Lines eine Liste `feedback`.
+Die Anzeigeoptionen fügen eine Spalte **Feedback** hinzu, die die Bewertungen jeder Anfrage auflistet. Der Filter **Feedback** behält die Anfragen mit einer Bewertung dieses Namens. **Bewertung mindestens** und **Bewertung höchstens** behalten die Anfragen mit einer Bewertung in diesem Bereich; ist **Feedback** gesetzt, zählt nur die Bewertung dieses Namens. Auch Exporte enthalten die Bewertungen: in CSV eine Spalte `feedback` mit Paaren `name=score` wie `accuracy=0.8, helpful=1`, in JSON Lines eine Liste `feedback`.
 
 Bewertungen werden mit ihrer Anfrage gelöscht, durch die [Aufbewahrung](#aufbewahrung) und beim [Löschen von Protokollen](#protokolle-löschen).
 

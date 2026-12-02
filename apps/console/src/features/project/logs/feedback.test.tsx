@@ -87,21 +87,28 @@ describe("request feedback", () => {
     expect(within(again).getByRole("button", { name: "Save score" })).toHaveAccessibleDescription(
       "Use 1 to 64 lowercase letters, digits, dots, underscores, colons or hyphens.",
     );
-    await user.type(within(again).getByLabelText("Name"), "toxic");
-    await user.click(within(again).getByRole("button", { name: "Save score" }));
+    await user.type(within(again).getByLabelText("Name"), "{Enter}");
+    expect(requests("POST", FEEDBACK)).toHaveLength(1);
+    await user.type(within(again).getByLabelText("Name"), "toxic{Enter}");
     await waitFor(() => expect(requests("POST", FEEDBACK)).toHaveLength(2));
     expect(requests("POST", FEEDBACK)[1]?.body).toEqual({ score: false, name: "toxic" });
   });
 
-  it("removes a score", async () => {
+  it("removes a score, showing only that one as busy meanwhile", async () => {
     signedIn();
     projectData();
-    const feedback = [score()];
+    const feedback = [score(), score({ name: "accuracy", score: 0.5, kind: "number" })];
     logsData({ rows: [logRow({ feedback })], entries: [logEntry({ feedback })] });
-    on("DELETE", `${FEEDBACK}/:name`, {});
+    let release = () => {};
+    const removed = new Promise<object>((resolve) => (release = () => resolve({})));
+    on("DELETE", `${FEEDBACK}/:name`, () => removed);
     const { user } = await renderApp(projectPath("logs?log=req_0001"));
 
-    await user.click(within(section(await sheet())).getByRole("button", { name: "Remove the score helpful" }));
+    const feedbackSection = section(await sheet());
+    await user.click(within(feedbackSection).getByRole("button", { name: "Remove the score helpful" }));
+    await waitFor(() => expect(within(feedbackSection).getByRole("button", { name: "Remove the score helpful" })).toHaveAttribute("aria-busy", "true"));
+    expect(within(feedbackSection).getByRole("button", { name: "Remove the score accuracy" })).not.toHaveAttribute("aria-busy");
+    release();
     await waitFor(() => expect(requests("DELETE", `${FEEDBACK}/:name`)).toHaveLength(1));
     expect(requests("DELETE", `${FEEDBACK}/:name`)[0]?.params.name).toBe("helpful");
     expect(await screen.findByText("Score removed")).toBeInTheDocument();

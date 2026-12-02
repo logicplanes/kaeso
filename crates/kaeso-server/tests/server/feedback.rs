@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use crate::common;
 
@@ -331,17 +331,17 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
         ids(&env, "?feedback=helpful").await,
         [bad.clone(), good.clone()]
     );
-    assert_eq!(ids(&env, "?feedback=accuracy").await, [good.clone()]);
+    assert_eq!(ids(&env, "?feedback=accuracy").await, [good.as_str()]);
     assert_eq!(
         ids(&env, "?feedback=helpful&min_score=0.5").await,
-        [good.clone()]
+        [good.as_str()]
     );
     assert_eq!(
         ids(&env, "?feedback=helpful&max_score=0.5").await,
-        [bad.clone()]
+        [bad.as_str()]
     );
-    assert_eq!(ids(&env, "?max_score=0").await, [bad.clone()]);
-    assert_eq!(ids(&env, "?min_score=0.8").await, [good.clone()]);
+    assert_eq!(ids(&env, "?max_score=0").await, [bad.as_str()]);
+    assert_eq!(ids(&env, "?min_score=0.8").await, [good.as_str()]);
     assert!(ids(&env, "?feedback=unused").await.is_empty());
     let started = |id: &str| {
         let entry = &listed["data"]
@@ -362,7 +362,7 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
             )
         )
         .await,
-        [bad.clone()],
+        [bad.as_str()],
         "a score counts only inside the range its request started in"
     );
     for (query, param) in [
@@ -387,7 +387,7 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
             .ends_with(",reasoning_effort,feedback")
     );
     let of = |id: &str| csv.lines().find(|l| l.contains(id)).unwrap().to_owned();
-    assert!(of(&good).ends_with(",\"accuracy=0.9; helpful=1\""), "{csv}");
+    assert!(of(&good).ends_with(",\"accuracy=0.9, helpful=1\""), "{csv}");
     assert!(of(&bad).ends_with(",\"helpful=0\""), "{csv}");
     assert!(of(&unscored).ends_with(",\"\""), "{csv}");
 
