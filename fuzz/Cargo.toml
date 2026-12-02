@@ -44,6 +44,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "decode_openai_realtime"
+path = "fuzz_targets/decode_openai_realtime.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "decode_openai_responses"
 path = "fuzz_targets/decode_openai_responses.rs"
 test = false

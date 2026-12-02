@@ -63,6 +63,7 @@ jobs:
             decode_openai_decisions,
             decode_openai_embeddings,
             decode_openai_images,
+            decode_openai_realtime,
             decode_openai_responses,
             decode_openai_speech,
             decode_openai_transcriptions,
