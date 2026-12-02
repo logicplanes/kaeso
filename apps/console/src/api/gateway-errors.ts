@@ -841,6 +841,24 @@ const messages = (): Rule[] => [
     limit: "limit",
   }),
   rule(
+    "errors.mayExceedSearch.org",
+    (v) => t("errors.mayExceedSearch.org", "This request could exceed the organization's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.project",
+    (v) => t("errors.mayExceedSearch.project", "This request could exceed the project's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.member",
+    (v) => t("errors.mayExceedSearch.member", "This request could exceed the member's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule("errors.mayExceedSearch.key", (v) => t("errors.mayExceedSearch.key", "This request could exceed this key's {limit}; send it without a web search.", v), {
+    limit: "limit",
+  }),
+  rule(
     "errors.nearlyUsedUp.member",
     (v) => t("errors.nearlyUsedUp.member", "The member's {limit} is nearly used up by requests in progress; retry in a moment.", v),
     { limit: "limit" },
@@ -914,6 +932,10 @@ const messages = (): Rule[] => [
     t("errors.unpricedFeature.member", "The member has a spend budget that can't price `{feature}`; ask an admin.", v),
   ),
   rule("errors.unpricedFeature.key", (v) => t("errors.unpricedFeature.key", "This key has a spend budget that can't price `{feature}`; ask an admin.", v)),
+  rule("errors.uncappedSearch.org", (v) => t("errors.uncappedSearch.org", "The organization has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.project", (v) => t("errors.uncappedSearch.project", "The project has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.member", (v) => t("errors.uncappedSearch.member", "The member has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.key", (v) => t("errors.uncappedSearch.key", "This key has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.hardBudgetsUnavailable", () =>
     t("errors.hardBudgetsUnavailable", "Kaeso cannot check this project's hard budgets right now; try again shortly."),
   ),
