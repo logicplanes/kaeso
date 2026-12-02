@@ -4,7 +4,7 @@ import { myMembership, providers as providerList, signedIn, whoAmI, without } fr
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, externalSource, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { errorGroup, listPage, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { logColumns } from "./columns";
 
@@ -433,14 +433,54 @@ describe("LogsPage", () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ error_message: "Rate limit reached for gpt", error_kind: "rate_limited" }));
   });
 
-  it("shows no most common errors without failures to count, and says when they couldn't load", async () => {
+  it("keeps the room of three common errors and opens the rest on request, so the table under them never moves", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ status: 429 })],
+      errors: [1, 2, 3, 4, 5].map((n) => errorGroup({ example: `Upstream failure ${n}`, count: 10 - n })),
+    });
+    const { user, router } = await renderApp(projectPath("logs?failed=true"));
+    const list = await screen.findByRole("grid", { name: "Most common errors" });
+    await waitFor(() => expect(within(list).getAllByRole("row")).toHaveLength(3));
+    // The box's height comes from an invisible list of three rows shaped like these, whatever the answer holds.
+    const room = [...document.querySelectorAll(".invisible[aria-hidden]")].find((e) => e.querySelector("[role=grid]"));
+    expect(room?.querySelectorAll("[role=row]")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Show all 5" }));
+    expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(5);
+    await user.click(screen.getByRole("button", { name: "Show the most common" }));
+    expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(3);
+
+    // Opened, then a filter that leaves two: they go back into their room, with nothing more to show.
+    await user.click(screen.getByRole("button", { name: "Show all 5" }));
+    on("GET", "orgs/:org/projects/:project/logs/errors", page([errorGroup(), errorGroup({ example: "Upstream failure 9" })]));
+    await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 429 } } as never);
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(2));
+    expect(screen.getByRole("grid", { name: "Most common errors" }).closest(".absolute")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
+  });
+
+  it("stands three rows of the same shape in for the most common errors while they load", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/logs/errors", () => new Promise(() => {}));
+    await renderApp(projectPath("logs?failed=true"));
+    const list = await screen.findByRole("grid", { name: "Most common errors" });
+    expect(list).toHaveAttribute("aria-busy", "true");
+    expect(within(list).getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
+  });
+
+  it("says in the list's room when there are no failures to group, and when they couldn't load", async () => {
     signedIn();
     projectData();
     logsData({ rows: [logRow()] });
     const { router } = await renderApp(projectPath("logs?failed=true"));
     await screen.findByRole("grid", { name: "Requests" });
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/logs/errors")).toHaveLength(1));
-    expect(screen.queryByText("Most common errors")).not.toBeInTheDocument();
+    expect(await screen.findByText("No failures to group.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
     on("GET", "orgs/:org/projects/:project/logs/errors", apiError(503, "unavailable", "The request log is unavailable."));
     await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 500 } } as never);
     expect(await screen.findByText("The most common errors couldn't load.")).toBeInTheDocument();

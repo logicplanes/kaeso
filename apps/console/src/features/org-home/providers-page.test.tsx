@@ -29,6 +29,21 @@ async function openMenu(user: UserEvent, name: string) {
 }
 
 describe("organization providers", () => {
+  it("counts both tabs from the page's first frame, however late the keys arrive", async () => {
+    signedIn();
+    on("GET", "orgs/:org/custom-providers", { data: [] });
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", CREDENTIALS, () => late);
+    const drawn = renderApp(PATH);
+    await waitFor(() => expect(requests("GET", CREDENTIALS)).toHaveLength(1));
+    expect(screen.queryByRole("tab", { name: /Provider keys/ })).not.toBeInTheDocument();
+    answer({ data: [production, staging] });
+    await drawn;
+    expect(await screen.findByRole("tab", { name: /Provider keys/ })).toHaveTextContent(/2$/);
+    expect(screen.getByRole("tab", { name: /Custom providers/ })).toHaveTextContent(/0$/);
+  });
+
   it("lists each provider's keys, who added them, the projects they serve and when they were used", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com" } })]));

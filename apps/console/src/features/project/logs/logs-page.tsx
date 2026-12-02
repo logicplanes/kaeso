@@ -547,6 +547,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         org={org}
         project={project}
         logId={log}
+        summary={rows.find((r) => r.id === log)}
         keyName={keyName}
         onClose={() => setSearch({ log: undefined })}
         onFilter={(filter) => setSearch(filter)}
