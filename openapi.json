@@ -13996,8 +13996,8 @@
         "tags": [
           "orgs"
         ],
-        "summary": "Sets the networks an org platform key may be used from, within the\norganization's; an empty list removes the key's own.",
-        "description": "**Right:** `platform_keys.create` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "summary": "Sets the networks an org platform key may be used from, within the\norganization's; an empty list removes the key's own. Only with a console session.",
+        "description": "The caller must hold every right of the admin role, as for creating a platform key: a list decides where a key that acts as an admin works.\n\n**Right:** `platform_keys.create` on the organization in the path; a console session only.",
         "operationId": "putOrgsOrgPlatformKeysKeyAllowedNetworks",
         "parameters": [
           {
@@ -14068,12 +14068,6 @@
         "security": [
           {
             "session": []
-          },
-          {
-            "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:platform_keys.create"
@@ -15233,8 +15227,8 @@
         "tags": [
           "projects"
         ],
-        "summary": "Sets the networks the project's API keys may be used from, within the\norganization's; an empty list leaves the organization's alone.",
-        "description": "**Right:** `security.allowed_networks.project.manage` on the project in the path.",
+        "summary": "Sets the networks the project's API keys may be used from, within the\norganization's; an empty list leaves the organization's alone. Only with a console session.",
+        "description": "**Right:** `security.allowed_networks.project.manage` on the project in the path; a console session only.",
         "operationId": "putOrgsOrgProjectsProjectAllowedNetworks",
         "parameters": [
           {
@@ -15305,12 +15299,6 @@
         "security": [
           {
             "session": []
-          },
-          {
-            "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:security.allowed_networks.project.manage"
@@ -27397,8 +27385,8 @@
         "tags": [
           "orgs"
         ],
-        "summary": "Sets the networks the org's API keys may be used from; an empty list\nallows every address. Console sessions aren't checked.",
-        "description": "**Right:** `security.allowed_networks.manage` on the organization in the path.",
+        "summary": "Sets the networks the org's API keys may be used from; an empty list\nallows every address. Only with a console session.",
+        "description": "Every API key and platform key of the organization works only from these networks, and the lists of its projects and keys can only narrow them. Console sessions, portal sign-ins and agents aren't checked, so the list can't lock a person out.\n\n**Right:** `security.allowed_networks.manage` on the organization in the path; a console session only.",
         "operationId": "putOrgsOrgSecurityAllowedNetworks",
         "parameters": [
           {
@@ -27461,12 +27449,6 @@
         "security": [
           {
             "session": []
-          },
-          {
-            "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:security.allowed_networks.manage"
@@ -30630,7 +30612,7 @@
             "items": {
               "type": "string"
             },
-            "description": "At most 50 IPv4 or IPv6 networks in CIDR notation; a single address counts\nas its own network. An empty list allows every address.",
+            "description": "At most 50 IPv4 or IPv6 networks in CIDR notation; a single address counts\nas its own network. An empty list removes this list; the lists above it still apply.",
             "example": [
               "203.0.113.0/24",
               "2001:db8::/32"

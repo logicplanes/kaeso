@@ -473,7 +473,7 @@
             "name": "Set allowed networks",
             "description": "Set the networks the organization's API keys may be used from.",
             "sensitive": false,
-            "recent_sign_in": false,
+            "recent_sign_in": true,
             "cloud_only": false,
             "owner_only": false,
             "needs": ["org.view"]
@@ -888,7 +888,7 @@
             "name": "Set allowed networks",
             "description": "Set the networks the project's API keys may be used from.",
             "sensitive": false,
-            "recent_sign_in": false,
+            "recent_sign_in": true,
             "cloud_only": false,
             "owner_only": false,
             "needs": ["project.view"]
