@@ -120,6 +120,7 @@ async fn clickhouse_migrations_create_the_log_tables_once() {
             "kaeso_migrations",
             "request_content",
             "request_content_part",
+            "request_feedback",
             "request_log",
             "tool_call_content",
             "tool_calls"
@@ -415,6 +416,7 @@ async fn an_sso_domain_signs_in_through_one_organization() {
     }
     let connection = |org_id| oidc::Connection {
         org_id,
+        protocol: oidc::OIDC.to_owned(),
         issuer: "https://idp.example.com".into(),
         client_id: "kaeso".into(),
         secret_ciphertext: vec![1],

@@ -14,6 +14,7 @@ use kaeso_core::id::{
 use kaeso_core::rights::ProjectRight;
 use kaeso_kpp::DialectId;
 use kaeso_store::clickhouse::ClickHouse;
+use kaeso_store::clickhouse::feedback::{self as feedback_store, FeedbackRow};
 use kaeso_store::clickhouse::logs::{self as ch, Filter, LogRow};
 use kaeso_store::pg::{instance, log_jobs, orgs, projects};
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,7 @@ use super::pagination::{List, PageParams};
 use crate::platform::audit::Action;
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
+use crate::services::feedback;
 use crate::services::logs::forget;
 use crate::state::AppState;
 
@@ -706,6 +708,14 @@ pub struct LogFilter {
     pub client: Option<String>,
     #[doc = "Only requests a guardrail allowed, blocked or rewrote."]
     pub guardrail_action: Option<crate::services::guardrails::Action>,
+    #[doc = "Only requests with a feedback score of this name; with `min_score` or\n\
+        `max_score`, only when that score lies in the range."]
+    #[param(example = "helpful")]
+    pub feedback: Option<String>,
+    #[doc = "Only requests with a feedback score of at least this value, from 0 to 1."]
+    pub min_score: Option<f64>,
+    #[doc = "Only requests with a feedback score of at most this value, from 0 to 1."]
+    pub max_score: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -870,7 +880,37 @@ impl LogFilter {
             client: self.client.as_deref().map(client_filter).transpose()?,
             guardrail_action: self.guardrail_action.map(|a| a.as_str().to_owned()),
             source_id: self.source_id.map(|s| s.uuid()).or(key_source),
+            score: self.score_filter()?,
         })
+    }
+
+    fn score_filter(&self) -> ApiResult<Option<ch::ScoreFilter>> {
+        if self.feedback.is_none() && self.min_score.is_none() && self.max_score.is_none() {
+            return Ok(None);
+        }
+        if let Some(name) = &self.feedback
+            && !feedback::valid_name(name)
+        {
+            return Err(ApiError::invalid(
+                "feedback",
+                feedback::Invalid::Name
+                    .message()
+                    .replace("`name`", "`feedback`"),
+            ));
+        }
+        for (param, value) in [("min_score", self.min_score), ("max_score", self.max_score)] {
+            if value.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
+                return Err(ApiError::invalid(
+                    param,
+                    format!("`{param}` must be a number from 0 to 1."),
+                ));
+            }
+        }
+        Ok(Some(ch::ScoreFilter {
+            name: self.feedback.clone(),
+            min: self.min_score,
+            max: self.max_score,
+        }))
     }
 }
 
@@ -1028,6 +1068,8 @@ pub struct LogView {
         when the request named none, and for requests logged before Kaeso recorded it."]
     #[schema(example = "high")]
     pub reasoning_effort: Option<String>,
+    #[doc = "The request's feedback scores, by name."]
+    pub feedback: Vec<FeedbackView>,
     #[doc = "Streamed."]
     pub stream: bool,
     #[doc = "The request's status: the HTTP status sent to the app; for a stream\n\
@@ -1341,6 +1383,81 @@ pub struct StreamProgressView {
     pub processing_us: Option<u32>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+#[schema(description = "A feedback score of a request.")]
+pub struct FeedbackView {
+    #[doc = "The score's name; a request has one score of each name."]
+    #[schema(example = "helpful")]
+    pub name: String,
+    #[doc = "The score from 0 to 1; `true` is 1 and `false` is 0."]
+    #[schema(example = 1.0)]
+    pub score: f64,
+    #[doc = "How the score was sent: `number` or `boolean`."]
+    #[schema(example = "boolean")]
+    pub kind: String,
+    #[doc = "The comment sent with the score; `null` without one, and for callers\n\
+        without `logs.content.view`."]
+    pub comment: Option<String>,
+    #[doc = "The app's own name for the person who gave the score; `null` without one."]
+    #[schema(example = "user-4821")]
+    pub user: Option<String>,
+    #[doc = "Who sent the score: an API key (`key`), a member (`user`) or a service\n\
+        account (`service_account`)."]
+    #[schema(example = "key")]
+    pub author_kind: String,
+    #[doc = "The id of that key, member or service account."]
+    #[schema(example = "key_01m7h88803ep3sk3rt84ynzy2c")]
+    pub author_id: String,
+    #[doc = "When the score was last set."]
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+fn feedback_view(r: &FeedbackRow, comments: bool) -> FeedbackView {
+    let none = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+    let author_id = match r.author_kind.as_str() {
+        "key" => ApiKeyId::from_uuid(r.author_id).to_string(),
+        "user" => UserId::from_uuid(r.author_id).to_string(),
+        _ => ServiceAccountId::from_uuid(r.author_id).to_string(),
+    };
+    FeedbackView {
+        name: r.name.clone(),
+        score: r.score,
+        kind: r.kind.clone(),
+        comment: none(&r.comment).filter(|_| comments),
+        user: none(&r.end_user),
+        author_kind: r.author_kind.clone(),
+        author_id,
+        updated_at: r.updated_at,
+    }
+}
+
+/// The scores of these requests, each with the uuid of the request it belongs to.
+async fn feedback_of(
+    clickhouse: &ClickHouse,
+    org: Uuid,
+    project: Uuid,
+    requests: &[Uuid],
+    comments: bool,
+) -> Result<Vec<(Uuid, FeedbackView)>, kaeso_store::StoreError> {
+    Ok(
+        feedback_store::of_requests(clickhouse, org, project, requests)
+            .await?
+            .iter()
+            .map(|r| (r.request_id, feedback_view(r, comments)))
+            .collect(),
+    )
+}
+
+fn scored(mut v: LogView, request: Uuid, scores: &[(Uuid, FeedbackView)]) -> LogView {
+    v.feedback = scores
+        .iter()
+        .filter(|(id, _)| *id == request)
+        .map(|(_, f)| f.clone())
+        .collect();
+    v
+}
+
 fn converted(mut v: LogView, money: &Money) -> LogView {
     if v.cost_known
         && let Ok(cost) = v.cost.parse::<rust_decimal::Decimal>()
@@ -1359,6 +1476,7 @@ fn view(r: &LogRow) -> LogView {
     };
     let none = |s: &str| (!s.is_empty()).then(|| s.to_owned());
     LogView {
+        feedback: Vec::new(),
         id: RequestId::from_uuid(r.request_id).to_string(),
         started_at: r.started_at,
         duration_ms: (r.source != "observed" || r.duration_ms > 0).then_some(r.duration_ms),
@@ -1464,9 +1582,11 @@ pub async fn list(
 ) -> ApiResult<Json<List<LogView>>> {
     let money = Money::of(&state, &ctx.org()?.org.currency);
     let page = page.page_by(decode_cursor)?;
-    let p = &ctx.project()?.project;
+    let scope = ctx.project()?;
+    let p = &scope.project;
+    let clickhouse = log_store(&state)?;
     let rows = ch::search(
-        log_store(&state)?,
+        clickhouse,
         p.org_id,
         p.id,
         &f.filter(&money)?,
@@ -1475,8 +1595,13 @@ pub async fn list(
     )
     .await
     .map_err(unavailable)?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.request_id).collect();
+    let comments = scope.rights.contains(ProjectRight::LogsContentView);
+    let scores = feedback_of(clickhouse, p.org_id, p.id, &ids, comments)
+        .await
+        .map_err(unavailable)?;
     Ok(Json(List::from_page(&page, rows, encode_cursor, |r| {
-        converted(view(&r), &money)
+        scored(converted(view(&r), &money), r.request_id, &scores)
     })))
 }
 
@@ -1644,8 +1769,12 @@ pub async fn get(
     } else {
         None
     };
+    let comments = scope.rights.contains(ProjectRight::LogsContentView);
+    let scores = feedback_of(clickhouse, p.org_id, p.id, &[row.request_id], comments)
+        .await
+        .map_err(unavailable)?;
     Ok(Json(LogEntryView {
-        log: converted(view(&row), &money),
+        log: scored(converted(view(&row), &money), row.request_id, &scores),
         content,
     }))
 }
@@ -1659,7 +1788,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -1795,6 +1924,13 @@ fn csv_line(v: &LogView, money: &Money) -> String {
                 .join("; "),
         ),
         Text(v.reasoning_effort.clone().unwrap_or_default()),
+        Text(
+            v.feedback
+                .iter()
+                .map(|f| format!("{}={}", f.name, f.score))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
     ])
     .collect::<Vec<_>>();
     let mut line = cells
@@ -1821,6 +1957,7 @@ struct ExportState {
     filter: Filter,
     after: Option<(OffsetDateTime, Uuid)>,
     content: bool,
+    comments: bool,
     csv: bool,
     money: Money,
     done: bool,
@@ -1895,8 +2032,13 @@ async fn next_chunk(s: &mut ExportState) -> Option<Result<Bytes, std::io::Error>
     } else {
         Vec::new()
     };
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.request_id).collect();
+    let scores = match feedback_of(&s.clickhouse, s.org, s.project, &ids, s.comments).await {
+        Ok(f) => f,
+        Err(e) => return Some(Err(export_failed(s, &e))),
+    };
     for r in &rows {
-        let v = converted(view(r), &s.money);
+        let v = scored(converted(view(r), &s.money), r.request_id, &scores);
         if s.csv {
             out.push_str(&csv_line(&v, &s.money));
         } else {
@@ -1976,6 +2118,7 @@ pub async fn export(
         filter,
         after: None,
         content,
+        comments: scope.rights.contains(ProjectRight::LogsContentView),
         csv,
         money,
         done: false,
@@ -2015,6 +2158,154 @@ pub async fn export(
         resp.headers_mut().insert(header::CONTENT_DISPOSITION, v);
     }
     Ok(resp)
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "A feedback score to give a request.")]
+pub struct FeedbackSet {
+    #[doc = "The score: a number from 0 to 1, or `true` or `false`."]
+    pub score: feedback::Score,
+    #[doc = "The score's name: 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`;\n\
+        `score` when left out. A request's earlier score of this name is replaced."]
+    #[schema(example = "helpful")]
+    pub name: Option<String>,
+    #[doc = "A comment of at most 2000 characters."]
+    pub comment: Option<String>,
+    #[doc = "Your own name for the person who gave the score, at most 256 characters."]
+    #[schema(example = "user-4821")]
+    pub user: Option<String>,
+}
+
+const FEEDBACK_ARCHIVED: &str = "The project is archived; its requests cannot be scored.";
+
+fn author(ctx: &Ctx) -> ApiResult<feedback::Author> {
+    if let Some(account) = ctx.acting_service_account() {
+        return Ok(feedback::Author::ServiceAccount(account));
+    }
+    ctx.acting_user()
+        .map(|u| feedback::Author::User(u.uuid()))
+        .ok_or_else(|| {
+            ApiError::PermissionDenied("Scoring a request needs a member or a project key.".into())
+        })
+}
+
+async fn scored_request(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<feedback::Scored> {
+    let id: RequestId = id.parse().map_err(|_| ApiError::not_found("log entry"))?;
+    let p = &ctx.project()?.project;
+    feedback::request(state, log_store(state)?, p.org_id, p.id, id.uuid())
+        .await
+        .map_err(unavailable)?
+        .ok_or_else(|| ApiError::not_found("log entry"))
+}
+
+#[utoipa::path(
+    get,
+    path = "/orgs/{org}/projects/{project}/logs/{log}/feedback",
+    summary = "A request's feedback scores, by name.",
+    description = "The scores apps sent to `POST /v1/feedback` and members gave in the\n\
+    console. Comments are left out for callers without `logs.content.view`.",
+    tag = "logs",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("log" = RequestId, Path)),
+    responses((status = 200, body = List<FeedbackView>))
+)]
+pub async fn list_feedback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id)): Path<(String, String, String)>,
+) -> ApiResult<Json<List<FeedbackView>>> {
+    let of = scored_request(&state, &ctx, &id).await?;
+    let comments = ctx
+        .project()?
+        .rights
+        .contains(ProjectRight::LogsContentView);
+    let scores = feedback_of(
+        log_store(&state)?,
+        of.org_id,
+        of.project_id,
+        &[of.request_id],
+        comments,
+    )
+    .await
+    .map_err(unavailable)?;
+    Ok(Json(List::complete(
+        scores.into_iter().map(|(_, f)| f).collect(),
+    )))
+}
+
+#[utoipa::path(
+    post,
+    path = "/orgs/{org}/projects/{project}/logs/{log}/feedback",
+    summary = "Gives a request a feedback score, replacing its score of the same name.",
+    description = "A request has one score of each name, so a second score with a name\n\
+    replaces the first. The score is kept as long as the request's log entry.",
+    tag = "logs",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("log" = RequestId, Path)),
+    request_body = FeedbackSet,
+    responses((status = 200, body = FeedbackView))
+)]
+pub async fn set_feedback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id)): Path<(String, String, String)>,
+    JsonBody(req): JsonBody<FeedbackSet>,
+) -> ApiResult<Json<FeedbackView>> {
+    super::projects::ensure_active(&ctx, FEEDBACK_ARCHIVED)?;
+    let given = feedback::check(req.score, req.name, req.comment, req.user)
+        .map_err(|e| ApiError::invalid(e.param(), e.message()))?;
+    let author = author(&ctx)?;
+    let of = scored_request(&state, &ctx, &id).await?;
+    let row = feedback::set(&state, log_store(&state)?, &of, &given, author)
+        .await
+        .map_err(unavailable)?;
+    ctx.audit(Some(ctx.org()?.id()), Action::LogsFeedbackSet)
+        .target("project", ProjectId::from_uuid(of.project_id))
+        .after(serde_json::json!({
+            "request_id": RequestId::from_uuid(of.request_id),
+            "name": row.name,
+            "score": row.score,
+        }))
+        .write(&mut *state.pg.acquire().await?)
+        .await?;
+    Ok(Json(feedback_view(&row, true)))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/orgs/{org}/projects/{project}/logs/{log}/feedback/{name}",
+    summary = "Removes a request's feedback score of this name.",
+    tag = "logs",
+    params(
+        ("org" = OrgId, Path),
+        ("project" = ProjectId, Path),
+        ("log" = RequestId, Path),
+        ("name" = String, Path, description = "The score's name.", example = "helpful"),
+    ),
+    responses((status = 204))
+)]
+pub async fn delete_feedback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id, name)): Path<(String, String, String, String)>,
+) -> ApiResult<StatusCode> {
+    super::projects::ensure_active(&ctx, FEEDBACK_ARCHIVED)?;
+    let author = author(&ctx)?;
+    let of = scored_request(&state, &ctx, &id).await?;
+    let removed = feedback::remove(&state, log_store(&state)?, &of, &name, author)
+        .await
+        .map_err(unavailable)?;
+    if !removed {
+        return Err(ApiError::not_found("feedback score"));
+    }
+    ctx.audit(Some(ctx.org()?.id()), Action::LogsFeedbackDelete)
+        .target("project", ProjectId::from_uuid(of.project_id))
+        .before(serde_json::json!({
+            "request_id": RequestId::from_uuid(of.request_id),
+            "name": name,
+        }))
+        .write(&mut *state.pg.acquire().await?)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

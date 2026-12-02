@@ -57,6 +57,7 @@ import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
+import { FeedbackSection } from "./feedback";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
 import { toast } from "~/shell/toast";
@@ -717,6 +718,7 @@ function Overview({
           ]}
         />
       </Section>
+      <FeedbackSection org={org} project={project} e={e} keyName={keyName} />
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
           <KeyValue

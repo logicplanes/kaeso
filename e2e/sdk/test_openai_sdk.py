@@ -161,3 +161,25 @@ def test_models(oa):
     assert m.owned_by == "anthropic" and m.created > 0
     with pytest.raises(openai.NotFoundError):
         oa.models.retrieve("gpt-9")
+
+
+def test_feedback_scores_a_request(oa, install):
+    raw = oa.chat.completions.with_raw_response.create(model="claude-haiku-4-5", messages=user("Hello"))
+    request_id = raw.headers["kaeso-request-id"]
+    first = oa.post("/feedback", body={"request_id": request_id, "name": "helpful", "score": True}, cast_to=object)
+    assert first["object"] == "feedback" and first["request_id"] == request_id and first["score"] == 1
+    oa.post(
+        "/feedback",
+        body={"request_id": request_id, "name": "helpful", "score": 0.25, "comment": "Half right", "user": "ada"},
+        cast_to=object,
+    )
+    scores = install.http.get(f"{install.base}/logs/{request_id}/feedback").json()["data"]
+    assert [(s["name"], s["score"], s["kind"], s["comment"], s["user"]) for s in scores] == [
+        ("helpful", 0.25, "number", "Half right", "ada")
+    ]
+    with pytest.raises(openai.BadRequestError) as refused:
+        oa.post("/feedback", body={"request_id": request_id, "score": 2}, cast_to=object)
+    assert refused.value.param == "score"
+    with pytest.raises(openai.NotFoundError) as unknown:
+        oa.post("/feedback", body={"request_id": "req_01m7h88803ep3sk3rt84ynzy2c", "score": 1}, cast_to=object)
+    assert unknown.value.param == "request_id"

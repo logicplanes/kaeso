@@ -39,6 +39,22 @@ import { SsoGroups } from "./sso-groups-section";
 import { SharedLinksPolicy } from "./shared-links-policy";
 import { useOrgGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
+import {
+  IdpInitiatedSwitch,
+  ProtocolChoice,
+  SamlAddresses,
+  SamlAttributes,
+  SamlMetadata,
+  SamlRegister,
+  SamlRows,
+  attributesReason,
+  isSaml,
+  metadataReason,
+  protocolName,
+  samlBody,
+  samlDraft,
+  type Protocol,
+} from "./sso-saml";
 
 const INVITE_ONLY = "invite-only";
 const looksLikeDomain = (s: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
@@ -92,7 +108,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
     <Section
       spacing="settings"
       title={t("org.sso.title", "Single sign-on")}
-      description={t("org.sso.description", "Members sign in through your identity provider (OpenID Connect).")}
+      description={t("org.sso.description", "Members sign in through your identity provider, over OpenID Connect or SAML.")}
     >
       <SettingsGroup>
         {!sso ? (
@@ -114,7 +130,12 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
         ) : (
           <>
             <SettingsRow
-              title={t("org.sso.provider", "Identity provider")}
+              title={
+                <span className="flex min-w-0 items-center gap-8">
+                  <span className="truncate">{t("org.sso.provider", "Identity provider")}</span>
+                  <Badge>{protocolName(sso.protocol)}</Badge>
+                </span>
+              }
               description={sso.issuer}
               control={
                 <div className="flex gap-8">
@@ -138,7 +159,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                 </div>
               }
             />
-            <SettingsRow title={t("org.sso.clientId", "Client id")} control={<Code>{sso.client_id}</Code>} />
+            {isSaml(sso) ? <SamlRows saml={sso.saml} /> : <SettingsRow title={t("org.sso.clientId", "Client id")} control={<Code>{sso.client_id}</Code>} />}
             <SettingsRow
               title={t("org.sso.domains", "Email domains")}
               description={t("org.sso.domainsHint", "Verified domains' addresses sign in through the provider.")}
@@ -187,14 +208,16 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                   : t("org.sso.inviteOnlyHint", "Only invited people can join through the provider.")
               }
             />
-            <SettingsRow
-              title={t("org.sso.addresses", "Email addresses")}
-              description={
-                sso.require_email_verified
-                  ? t("org.sso.addressesVerified", "Only addresses the provider marks verified sign in.")
-                  : t("org.sso.addressesAny", "The provider's unverified addresses sign in too.")
-              }
-            />
+            {!isSaml(sso) && (
+              <SettingsRow
+                title={t("org.sso.addresses", "Email addresses")}
+                description={
+                  sso.require_email_verified
+                    ? t("org.sso.addressesVerified", "Only addresses the provider marks verified sign in.")
+                    : t("org.sso.addressesAny", "The provider's unverified addresses sign in too.")
+                }
+              />
+            )}
             {sso.confirms_sign_in === false && (
               <SettingsRow
                 title={t("org.sso.recentSignIn", "Recent sign-in")}
@@ -206,16 +229,22 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
               />
             )}
             <SettingsRow title={t("org.sso.button", "Sign-in button")} description={buttonSentence(sso)} />
-            <SettingsRow
-              title={t("org.sso.redirectUrl", "Redirect URL")}
-              description={t("org.sso.registerRedirect", "Register it at the provider as the sign-in callback.")}
-              control={<CopyButton display="inline" value={sso.redirect_url} label={t("org.sso.copyRedirect", "Copy redirect URL")} />}
-            />
-            <SettingsRow
-              title={t("org.sso.keyId", "Key id")}
-              description={t("org.sso.keyIdHint", "The master key that encrypts the client secret.")}
-              control={<Code>{sso.key_id}</Code>}
-            />
+            {isSaml(sso) ? (
+              <SamlAddresses acsUrl={security.saml_acs_url} entityId={security.saml_entity_id} />
+            ) : (
+              <>
+                <SettingsRow
+                  title={t("org.sso.redirectUrl", "Redirect URL")}
+                  description={t("org.sso.registerRedirect", "Register it at the provider as the sign-in callback.")}
+                  control={<CopyButton display="inline" value={sso.redirect_url} label={t("org.sso.copyRedirect", "Copy redirect URL")} />}
+                />
+                <SettingsRow
+                  title={t("org.sso.keyId", "Key id")}
+                  description={t("org.sso.keyIdHint", "The master key that encrypts the client secret.")}
+                  control={<Code>{sso.key_id}</Code>}
+                />
+              </>
+            )}
           </>
         )}
       </SettingsGroup>
@@ -225,6 +254,8 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
           current={sso ?? null}
           defaultRole={security.sso_default_role?.id ?? null}
           redirectUrl={security.sso_redirect_url}
+          acsUrl={security.saml_acs_url}
+          entityId={security.saml_entity_id}
           onClose={() => setEditing(false)}
         />
       )}
@@ -280,16 +311,25 @@ function SsoDialog({
   current,
   defaultRole,
   redirectUrl,
+  acsUrl,
+  entityId,
   onClose,
 }: {
   org: string;
   current: SsoView | null;
   defaultRole: string | null;
   redirectUrl: string;
+  acsUrl: string;
+  entityId: string;
   onClose: () => void;
 }) {
-  const [issuer, setIssuer] = useState(current?.issuer ?? "");
-  const [clientId, setClientId] = useState(current?.client_id ?? "");
+  const stored: Protocol | null = current ? (isSaml(current) ? "saml" : "oidc") : null;
+  const [protocol, setProtocol] = useState<Protocol>(stored ?? "oidc");
+  const [saml, setSaml] = useState(() => samlDraft(isSaml(current) ? current.saml : null));
+  const oidcCurrent = stored === "oidc" ? current : null;
+  const oidcStored = oidcCurrent !== null;
+  const [issuer, setIssuer] = useState(oidcCurrent?.issuer ?? "");
+  const [clientId, setClientId] = useState(oidcCurrent?.client_id ?? "");
   const [secret, setSecret] = useState("");
   const [domains, setDomains] = useState<string[]>(current?.domains.map((d) => d.domain) ?? []);
   const [role, setRole] = useState(defaultRole ?? INVITE_ONLY);
@@ -306,14 +346,19 @@ function SsoDialog({
         await api.PUT("/platform/v1/orgs/{org}/security/sso", {
           params: { path: { org } },
           body: {
-            issuer: issuer.trim(),
-            client_id: clientId.trim(),
+            protocol,
             domains,
             default_role: role === INVITE_ONLY ? null : role,
             name: buttonName.trim(),
             auto_redirect: autoRedirect,
-            require_email_verified: requireVerified,
-            ...(secret ? { client_secret: secret } : {}),
+            ...(protocol === "saml"
+              ? { saml: samlBody(saml) }
+              : {
+                  issuer: issuer.trim(),
+                  client_id: clientId.trim(),
+                  require_email_verified: requireVerified,
+                  ...(secret ? { client_secret: secret } : {}),
+                }),
           },
         }),
       ),
@@ -346,9 +391,95 @@ function SsoDialog({
       : undefined;
   const clientReason = !clientId.trim()
     ? t("org.sso.enterClientId", "Enter the client id")
-    : !secret && (!current || current.issuer !== issuer.trim().replace(/\/+$/, "") || current.client_id !== clientId.trim())
+    : !secret && (!oidcCurrent || oidcCurrent.issuer !== issuer.trim().replace(/\/+$/, "") || oidcCurrent.client_id !== clientId.trim())
       ? t("org.sso.enterSecret", "Enter the client secret")
       : undefined;
+  const samlStored = stored === "saml";
+  const blocked = protocol === "saml" ? (metadataReason(saml, samlStored) ?? attributesReason(saml)) : (providerReason ?? clientReason);
+  const switching = stored !== null && stored !== protocol;
+  const switchHint = t("org.sso.switchHint", "Saving replaces the connection and ends the sessions it signed in.");
+  const oidcSteps = [
+    {
+      id: "issuer",
+      title: t("org.sso.issuerStep", "Where is your identity provider?"),
+      description: switching
+        ? switchHint
+        : t("org.sso.issuerStepHint", "Create an OpenID Connect app at your provider with this redirect URL, then enter its issuer URL."),
+      blockedReason: providerReason,
+      content: (
+        <div className="flex flex-col gap-16">
+          <ProtocolChoice value={protocol} onChange={setProtocol} />
+          <Field label={t("org.sso.redirectUrl", "Redirect URL")}>
+            <CopyButton display="inline" value={redirectUrl} label={t("org.sso.copyRedirect", "Copy redirect URL")} />
+          </Field>
+          <Input
+            label={t("org.sso.issuerUrl", "Issuer URL")}
+            placeholder={t("org.sso.issuerExample", "https://login.example.com")}
+            value={issuer}
+            onChange={(e) => setIssuer(e.target.value)}
+            autoFocus
+          />
+        </div>
+      ),
+    },
+    {
+      id: "client",
+      title: t("org.sso.clientStep", "Which app signs people in?"),
+      description: oidcStored
+        ? t("org.sso.clientStepEditHint", "The app's client id; an empty secret keeps the stored one for the same issuer and app.")
+        : t("org.sso.clientStepHint", "The app's client id and secret."),
+      blockedReason: clientReason,
+      content: (
+        <div className="flex flex-col gap-12">
+          <Input
+            aria-label={t("org.sso.clientId", "Client id")}
+            placeholder={t("org.sso.clientId", "Client id")}
+            value={clientId}
+            onChange={(e) => setClientId(e.target.value)}
+          />
+          <Input
+            secret
+            aria-label={t("org.sso.clientSecret", "Client secret")}
+            placeholder={t("org.sso.clientSecret", "Client secret")}
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+      ),
+    },
+  ];
+  const samlSteps = [
+    {
+      id: "issuer",
+      title: t("org.sso.issuerStep", "Where is your identity provider?"),
+      description: switching
+        ? switchHint
+        : t("org.sso.samlRegisterStepHint", "Create a SAML app at your provider with these two addresses, then copy its metadata."),
+      content: (
+        <div className="flex flex-col gap-16">
+          <ProtocolChoice value={protocol} onChange={setProtocol} />
+          <SamlRegister acsUrl={acsUrl} entityId={entityId} />
+        </div>
+      ),
+    },
+    {
+      id: "saml-metadata",
+      title: t("org.sso.samlMetadataStep", "Where is the provider's metadata?"),
+      description: samlStored
+        ? t("org.sso.samlMetadataStepEditHint", "Leave it empty to keep the stored metadata; an address is read again on save.")
+        : t("org.sso.samlMetadataStepHint", "From an address, Kaeso follows certificate changes; pasted XML stays as it is."),
+      blockedReason: metadataReason(saml, samlStored),
+      content: <SamlMetadata draft={saml} onChange={setSaml} />,
+    },
+    {
+      id: "saml-attributes",
+      title: t("org.sso.samlAttributesStep", "Which values name the person?"),
+      description: t("org.sso.samlAttributesStepHint", "The name id links the account; the address comes from it unless you name an attribute."),
+      blockedReason: attributesReason(saml),
+      content: <SamlAttributes draft={saml} onChange={setSaml} />,
+    },
+  ];
   return (
     <StepDialog
       open
@@ -356,54 +487,9 @@ function SsoDialog({
       title={current ? t("org.sso.edit", "Edit single sign-on") : t("org.sso.connect", "Connect an identity provider")}
       submitLabel={current ? common.save() : t("org.sso.connectShort", "Connect")}
       submitting={save.isPending}
-      onSubmit={() => !providerReason && !clientReason && domains.length > 0 && save.mutate()}
+      onSubmit={() => !blocked && domains.length > 0 && save.mutate()}
       steps={[
-        {
-          id: "issuer",
-          title: t("org.sso.issuerStep", "Where is your identity provider?"),
-          description: t("org.sso.issuerStepHint", "Create an OpenID Connect app at your provider with this redirect URL, then enter its issuer URL."),
-          blockedReason: providerReason,
-          content: (
-            <div className="flex flex-col gap-16">
-              <Field label={t("org.sso.redirectUrl", "Redirect URL")}>
-                <CopyButton display="inline" value={redirectUrl} label={t("org.sso.copyRedirect", "Copy redirect URL")} />
-              </Field>
-              <Input
-                label={t("org.sso.issuerUrl", "Issuer URL")}
-                placeholder={t("org.sso.issuerExample", "https://login.example.com")}
-                value={issuer}
-                onChange={(e) => setIssuer(e.target.value)}
-                autoFocus
-              />
-            </div>
-          ),
-        },
-        {
-          id: "client",
-          title: t("org.sso.clientStep", "Which app signs people in?"),
-          description: current
-            ? t("org.sso.clientStepEditHint", "The app's client id; an empty secret keeps the stored one for the same issuer and app.")
-            : t("org.sso.clientStepHint", "The app's client id and secret."),
-          blockedReason: clientReason,
-          content: (
-            <div className="flex flex-col gap-12">
-              <Input
-                aria-label={t("org.sso.clientId", "Client id")}
-                placeholder={t("org.sso.clientId", "Client id")}
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-              />
-              <Input
-                secret
-                aria-label={t("org.sso.clientSecret", "Client secret")}
-                placeholder={t("org.sso.clientSecret", "Client secret")}
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
-          ),
-        },
+        ...(protocol === "saml" ? samlSteps : oidcSteps),
         {
           id: "domains",
           title: t("org.sso.domainsStep", "Which email domains sign in with it?"),
@@ -464,15 +550,19 @@ function SsoDialog({
                 checked={autoRedirect}
                 onCheckedChange={setAutoRedirect}
               />
-              <Switch
-                label={t("org.sso.requireVerified", "Require verified addresses")}
-                description={t(
-                  "org.sso.requireVerifiedHint",
-                  "Refuses tokens that don't mark the address as verified; turn off only for a provider that never does.",
-                )}
-                checked={requireVerified}
-                onCheckedChange={setRequireVerified}
-              />
+              {protocol === "saml" ? (
+                <IdpInitiatedSwitch draft={saml} onChange={setSaml} />
+              ) : (
+                <Switch
+                  label={t("org.sso.requireVerified", "Require verified addresses")}
+                  description={t(
+                    "org.sso.requireVerifiedHint",
+                    "Refuses tokens that don't mark the address as verified; turn off only for a provider that never does.",
+                  )}
+                  checked={requireVerified}
+                  onCheckedChange={setRequireVerified}
+                />
+              )}
             </div>
           ),
         },

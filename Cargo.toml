@@ -70,6 +70,8 @@ secrecy = { version = "0.10", features = ["serde"] }
 totp-rs = { version = "6", default-features = false, features = ["std", "otpauth"] }
 openidconnect = { version = "4", default-features = false, features = ["timing-resistant-secret-traits"] }
 rsa = { version = "0.9", features = ["pem"] }
+x509-cert = { version = "0.3", default-features = false, features = ["std", "hazmat"] }
+xml-sec = { version = "0.7", default-features = false, features = ["std", "xmldsig", "c14n", "rustcrypto", "xml-backend-roxmltree"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "getrandom", "std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 

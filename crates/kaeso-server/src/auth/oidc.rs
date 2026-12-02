@@ -316,6 +316,7 @@ impl Provider {
             issued_at,
             claims: payload(&id_token.to_string()),
             access_token: SecretString::from(response.access_token().secret().clone()),
+            signed_by: None,
         })
     }
 }
@@ -343,6 +344,9 @@ pub struct Identity {
     /// Every claim of the ID token, once its signature, issuer, audience and nonce are checked.
     pub claims: serde_json::Value,
     pub access_token: SecretString,
+    /// The SHA-256 fingerprint of the SAML certificate that verified the answer; `None` for
+    /// OpenID Connect.
+    pub signed_by: Option<String>,
 }
 
 /// What an ID token says about a groups claim.
@@ -415,6 +419,7 @@ mod tests {
             issued_at: None,
             claims,
             access_token: SecretString::from("token"),
+            signed_by: None,
         }
     }
 
