@@ -4150,7 +4150,10 @@ async fn route(
 }
 
 // What a `best` step chose, naming only the models the caller may use.
-fn chose(ranked: &route::Ranked, catalogue: &kaeso_core::catalogue::resolve::Catalogue) -> Chose {
+pub(super) fn chose(
+    ranked: &route::Ranked,
+    catalogue: &kaeso_core::catalogue::resolve::Catalogue,
+) -> Chose {
     Chose {
         path: ranked.path.clone(),
         by: ranked.by,

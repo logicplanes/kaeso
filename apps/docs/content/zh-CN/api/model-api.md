@@ -303,7 +303,7 @@ with client.realtime.connect(model="gpt-realtime-2.1") as connection:
 ```
 
 - **密钥。** 以 `Authorization: Bearer` 发送 Kaeso 密钥。浏览器的 WebSocket 无法设置请求头，因此在 `realtime` 之外用子协议 `openai-insecure-api-key.<密钥>` 发送；Kaeso 以 `realtime` 应答，绝不转发该密钥。Kaeso 用项目的 OpenAI API 密钥打开 OpenAI 的 Socket，这个密钥绝不会到达应用。ChatGPT 账户无法打开会话，因此项目需要一个 OpenAI 的 API 密钥。
-- **模型。** 在 `model` 中指定模型；没有模型的 Socket 返回 400。与其他请求一样，模型名经过项目的目录和密钥的模型访问权限。别名可以使用：其路由在会话打开期间选择模型并回退，Socket 打开成功的那个模型服务整个会话。`session.update` 只能指定该模型或打开会话时使用的名称。其他名称会收到 `error` 事件，不会被发送，会话继续进行。
+- **模型。** 在 `model` 中指定模型；没有模型的 Socket 返回 400。与其他请求一样，模型名经过项目的目录和密钥的模型访问权限。别名可以使用：其路由在会话打开期间选择模型并回退，Socket 打开成功的那个模型服务整个会话。会话不参与测量，因此[最优步骤](../concepts/alias-routes.md#最优)按路由中的顺序走各分支。`session.update` 只能指定该模型或打开会话时使用的名称。其他名称会收到 `error` 事件，不会被发送，会话继续进行。
 - **限制。** 一个会话按一次请求计入密钥的请求速率，别名回退时也是如此。打开时，Kaeso 按最坏情况预留一次响应：模型的输出上限加上下文窗口的其余部分，按音频价格计算。项目设置了更低的上限时，按 KPMR 的上限计算，因为 OpenAI 不受项目上限约束。余量不足的预算以 429 拒绝会话。
 - **运行期间。** 每次响应之后以及每 30 秒，Kaeso 把会话已用的量计入当天的用量和它的预算。同一预算下的其他请求和会话会立即看到。硬性支出预算用尽时，Kaeso 发送带 `insufficient_quota` 的 `error` 事件并关闭会话。会话的密钥被停用、删除或过期时，Kaeso 也会关闭会话。会话在空闲达到 `upstream.stream_idle_timeout`、满一小时或 Kaeso 重启时结束。
 - **事件。** 事件按原样在应用和 OpenAI 之间传递。Kaeso 在两个方向上都把每个事件读作带 `type` 的 JSON 对象，最大 16 MiB；不符合的事件会结束会话。二进制消息会被拒绝。

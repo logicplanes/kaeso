@@ -704,6 +704,58 @@ async fn an_alias_chooses_its_model_before_the_socket_opens_and_keeps_it() {
     assert_eq!(handshakes(&env).len(), before);
 }
 
+// Sessions aren't measured, so a `best` step takes its branches in the route's order, and its
+// own `fall_back_on` decides whether a failed branch moves on to the next.
+#[tokio::test]
+async fn a_best_step_takes_its_branches_in_the_routes_order_and_falls_back_as_it_says() {
+    let (env, base) = env().await;
+    let realtime = catalogue_id(&env, MODEL).await;
+    let claude = catalogue_id(&env, "claude-haiku-4-5").await;
+    let best = |fall_back_on: Value| {
+        json!({
+            "type": "best",
+            "by": "latency",
+            "branches": [
+                { "step": { "type": "model", "model": claude } },
+                { "step": { "type": "model", "model": realtime } },
+            ],
+            "fall_back_on": fall_back_on,
+        })
+    };
+    alias(&env, "voice-best", best(json!(["unsupported"]))).await;
+    alias(&env, "voice-best-stuck", best(json!(["limited"]))).await;
+
+    let Opened { mut ws, id, .. } = open(&base, "voice-best", &env.key).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.model_id.as_deref(), Some(MODEL));
+    assert_eq!(o.fallbacks.len(), 1);
+    assert_eq!(o.fallbacks[0].model, "anthropic/claude-haiku-4-5");
+    assert_eq!(o.fallbacks[0].path, "route.branches.0.step");
+    assert_eq!(o.chose.len(), 1, "{:?}", o.chose);
+    assert_eq!(o.chose[0].path, "route");
+    assert_eq!(o.chose[0].branch, 0);
+    assert_eq!(
+        o.chose[0].branches[1].model.as_deref(),
+        Some(format!("openai/{MODEL}").as_str())
+    );
+    assert!(o.chose[0].branches.iter().all(|b| b.value.is_none()));
+
+    let before = handshakes(&env).len();
+    let err = open(&base, "voice-best-stuck", &env.key)
+        .await
+        .err()
+        .unwrap();
+    let (status, body) = refusal(err);
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(
+        handshakes(&env).len(),
+        before,
+        "the next branch was never dialed"
+    );
+}
+
 #[tokio::test]
 async fn a_session_that_runs_out_of_budget_gets_an_error_event_and_is_closed() {
     let (env, base) = env().await;

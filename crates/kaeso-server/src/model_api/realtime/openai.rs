@@ -178,11 +178,25 @@ struct Opening {
     started_at: OffsetDateTime,
 }
 
-/// One model a session may open with, and when an alias's route goes on to the next.
+/// One model a session may open with, and where an alias's route goes on to after it fails.
 struct Step<'a> {
-    entry: &'a Entry,
-    path: String,
-    fall_back_on: Option<&'a BTreeSet<RouteFailure>>,
+    /// None for a model the key may not use, which the route passes over.
+    entry: Option<&'a Entry>,
+    planned: Option<route::Planned<'a>>,
+}
+
+impl Step<'_> {
+    fn path(&self) -> String {
+        self.planned
+            .as_ref()
+            .map(|p| p.path.clone())
+            .unwrap_or_default()
+    }
+
+    /// The index of the step a failure for `why` moves on to; none when it ends the route.
+    fn next(&self, why: Option<RouteFailure>) -> Option<usize> {
+        self.planned.as_ref()?.next(why?)
+    }
 }
 
 /// Why one step didn't open, and whether its route may fall back.
@@ -224,15 +238,26 @@ impl Opening {
         let mut alias_name = None;
         let steps: Vec<Step<'_>> = match models.catalogue.resolve(&self.model) {
             Ok(Resolved::Model(entry, _)) if access.allows(entry.id) => vec![Step {
-                entry,
-                path: String::new(),
-                fall_back_on: None,
+                entry: Some(entry),
+                planned: None,
             }],
             // A route chooses its model here, once: every step that fails before OpenAI's socket
             // is open may fall back, and the model that opens serves the whole session.
             Ok(Resolved::Alias(alias)) => {
                 alias_name = Some(alias.name.clone());
                 let uses = BTreeSet::new();
+                // Measurements describe requests, not sessions: a `best` step takes its
+                // branches in the route's order, as when they can't be read, with those the key
+                // may not use last.
+                let unmeasured = route::Scores {
+                    unusable: alias
+                        .route
+                        .models()
+                        .into_iter()
+                        .filter(|m| !access.allows(m.uuid()))
+                        .collect(),
+                    ..route::Scores::default()
+                };
                 let facts = route::Facts {
                     alias: alias.id,
                     request: self.request_id.uuid(),
@@ -244,6 +269,7 @@ impl Opening {
                     headers: &self.routing_headers,
                     uses: &uses,
                     input_tokens: 0,
+                    scores: &unmeasured,
                     key: caller.key_id.map(ApiKeyId::from_uuid),
                     member: caller.user_id.map(UserId::from_uuid),
                     service_account: caller.service_account_id.map(ServiceAccountId::from_uuid),
@@ -252,16 +278,12 @@ impl Opening {
                     .route
                     .plan(&facts)
                     .into_iter()
-                    .filter_map(|planned| {
-                        let entry = models
+                    .map(|planned| Step {
+                        entry: models
                             .catalogue
                             .model(planned.step.model)
-                            .filter(|e| access.allows(e.id))?;
-                        Some(Step {
-                            entry,
-                            path: planned.path,
-                            fall_back_on: Some(&planned.step.fall_back_on),
-                        })
+                            .filter(|e| access.allows(e.id)),
+                        planned: Some(planned),
                     })
                     .collect()
             }
@@ -276,7 +298,7 @@ impl Opening {
             }
             _ => Vec::new(),
         };
-        if steps.is_empty() {
+        if steps.iter().all(|s| s.entry.is_none()) {
             return Err(no_such_model(&self.model));
         }
         // Like any request, a session is admitted once, by the first step that gets as far,
@@ -285,33 +307,39 @@ impl Opening {
         let mut fallbacks = Vec::new();
         let mut opened = None;
         let mut last = None;
-        let count = steps.len();
-        for (i, step) in steps.iter().enumerate() {
+        let mut chose = Vec::new();
+        // As the pipeline walks a route: a model the key may not use is passed over, and a
+        // failure moves on to the step its route names for it, such as a `best` step's next
+        // branch.
+        let mut i = 0;
+        while let Some(step) = steps.get(i) {
+            for ranked in step.planned.iter().flat_map(|p| &p.passed) {
+                chose.push(crate::model_api::pipeline::chose(ranked, &models.catalogue));
+            }
+            let Some(entry) = step.entry else {
+                i += 1;
+                continue;
+            };
             let began = tokio::time::Instant::now();
             match self
-                .open_step(&key, &caller, &models, step.entry, &mut reservation)
+                .open_step(&key, &caller, &models, entry, &mut reservation)
                 .await
             {
                 Ok(found) => {
-                    opened = Some((step.entry, found));
+                    opened = Some((entry, found));
                     break;
                 }
                 Err(closed) => {
-                    let falls = i + 1 < count
-                        && closed
-                            .falls
-                            .zip(step.fall_back_on)
-                            .is_some_and(|(why, on)| on.contains(&why));
-                    if !falls {
+                    let Some(to) = step.next(closed.falls).filter(|to| *to < steps.len()) else {
                         last = Some(closed.err);
                         break;
-                    }
+                    };
                     let said =
                         crate::model_api::pipeline::without_key_fragments(closed.err.clone());
                     fallbacks.push(FellBack {
-                        catalogue_model_id: step.entry.id,
-                        path: step.path.clone(),
-                        model: format!("{}/{}", step.entry.provider, step.entry.model_id),
+                        catalogue_model_id: entry.id,
+                        path: step.path(),
+                        model: format!("{}/{}", entry.provider, entry.model_id),
                         status: said.status.unwrap_or(500),
                         error_kind: said.kind.as_str().to_owned(),
                         error_message: said.message,
@@ -320,6 +348,7 @@ impl Opening {
                         retried: false,
                     });
                     last = Some(closed.err);
+                    i = to;
                 }
             }
         }
@@ -338,6 +367,7 @@ impl Opening {
         outcome.alias = alias_name;
         outcome.credential_id = Some(credential_id);
         outcome.fallbacks = fallbacks;
+        outcome.chose = chose;
         let relay = Talking {
             opened_as: self.model.clone(),
             catalogue_model_id: entry.id,
