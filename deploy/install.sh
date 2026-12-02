@@ -723,11 +723,18 @@ open_link() {
   fi
 }
 
-# Through the image's entrypoint, which names the gateway's command in every release --version may install.
+# exec, not a one-off container: what a container prints goes to Docker's logging driver, and the
+# link signs up the first admin. Releases before kaeso-gateway, which --version may install, call it kaeso.
 print_setup_link() {
   log="$(mktemp)"
+  binary=kaeso-gateway
   status=0
-  setup="$(docker compose run --rm --no-deps -T gateway setup-link </dev/null 2>"$log")" || status=$?
+  setup="$(docker compose exec -T gateway "$binary" setup-link </dev/null 2>"$log")" || status=$?
+  if [ "$status" -eq 126 ] || [ "$status" -eq 127 ] || { [ "$status" -ne 0 ] && grep -q 'executable file not found' "$log"; }; then
+    binary=kaeso
+    status=0
+    setup="$(docker compose exec -T gateway "$binary" setup-link </dev/null 2>"$log")" || status=$?
+  fi
   link="$(printf '%s\n' "$setup" | grep -m1 -oE 'https?://[^[:space:]]*/setup#token=[^[:space:]]+' || true)"
   if [ -n "$link" ]; then
     say "Kaeso is running. Open this link to create the first user:"
@@ -736,7 +743,7 @@ print_setup_link() {
     open_link "$link"
   elif [ "$status" -ne 0 ]; then
     tail -n 5 "$log" >&2
-    say "Kaeso is running at $(address), but the installer couldn't print the setup link. Print it in $here with: docker compose run --rm gateway setup-link"
+    say "Kaeso is running at $(address), but the installer couldn't print the setup link. Print it in $here with: docker compose exec gateway $binary setup-link"
   else
     say "Kaeso is running at $(address). Sign in there."
   fi

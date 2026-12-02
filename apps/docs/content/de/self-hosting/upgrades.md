@@ -64,7 +64,7 @@ Sein alter Name `kaeso` führt weiter denselben Befehl aus, mindestens bis einsc
 
 - **Nichts zu ändern** für Kaesos `compose.yaml`, das Helm-Chart, die Plattformvorlagen und den Updater, auch wenn ein Update zum vorherigen Release zurückkehrt.
 - **Eigene Skripte**, Cronjobs, Runbooks und Health-Checks, die `kaeso` im Container des Gateways ausführen, funktionieren weiter. Stellen Sie sie auf `kaeso-gateway` um, bevor der alte Name wegfällt.
-- **Ein älteres Release** hat nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten, oder `docker compose run --rm gateway <Befehl>`, das mit jedem Release funktioniert.
+- **Ein älteres Release** hat nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten.
 
 ## Upgrade auf 0.7.0
 

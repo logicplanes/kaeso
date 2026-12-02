@@ -64,7 +64,7 @@ docker compose exec gateway kaeso-gateway setup-link
 
 - **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。
 - **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
-- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称，或使用适用于所有版本的 `docker compose run --rm gateway <命令>`。
+- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称。
 
 ## 升级到 0.7.0
 

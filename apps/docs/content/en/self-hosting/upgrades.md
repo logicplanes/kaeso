@@ -64,7 +64,7 @@ Its old name, `kaeso`, still runs the same command, at least through the 0.8 rel
 
 - **Nothing to change** for Kaeso's `compose.yaml`, the Helm chart, the platform templates and the updater, also when an update goes back to the previous release.
 - **Your own scripts**, cron jobs, runbooks and health checks that run `kaeso` in the gateway's container keep working. Change them to `kaeso-gateway` before the old name goes.
-- **An older release** has only `kaeso`. Use that name in the commands these pages show, or `docker compose run --rm gateway <command>`, which works with every release.
+- **An older release** has only `kaeso`. Use that name in the commands these pages show.
 
 ## Upgrading to 0.7.0
 

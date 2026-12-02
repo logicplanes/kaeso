@@ -404,29 +404,34 @@ def test_the_setup_link_opens_in_the_browser_on_this_computer(setting, opened, t
         assert "It's open in your browser." in out
 
 
+NOT_FOUND = 'echo \'OCI runtime exec failed: exec failed: unable to start container process: exec: "kaeso-gateway": executable file not found in $PATH: unknown\' >&2; return 126'
+LINK = 'echo "https://kaeso.example.com/setup#token=stp_1"; echo; echo "The link works once, for 24 hours."'
 SETUP_ANSWERS = {
-    "link": ('echo "https://kaeso.example.com/setup#token=stp_1"; echo; echo "The link works once, for 24 hours."', 0),
-    "set up": ('echo "Kaeso is already set up: a user exists. Sign in instead."', 0),
-    "failed": ('echo "Error: cannot connect to PostgreSQL" >&2', 1),
+    "link": ({"kaeso-gateway": LINK}, ["kaeso-gateway"]),
+    "set up": ({"kaeso-gateway": 'echo "Kaeso is already set up: a user exists. Sign in instead."'}, ["kaeso-gateway"]),
+    "failed": ({"kaeso-gateway": 'echo "Error: cannot connect to PostgreSQL" >&2; return 1'}, ["kaeso-gateway"]),
+    "older release": ({"kaeso-gateway": NOT_FOUND, "kaeso": LINK}, ["kaeso-gateway", "kaeso"]),
 }
 
 
 @pytest.mark.parametrize("answer", SETUP_ANSWERS, ids=list(SETUP_ANSWERS))
-def test_the_setup_link_comes_through_the_images_entrypoint_and_a_failure_is_shown(answer, tmp_path):
+def test_the_setup_link_comes_from_the_running_gateway_under_either_name_and_a_failure_is_shown(answer, tmp_path):
     (tmp_path / ".env").write_text("KAESO_PUBLIC_URL=https://kaeso.example.com\n")
-    body, code = SETUP_ANSWERS[answer]
-    fake = f'docker() {{ echo "$*" >>"{tmp_path}/calls"; {body}; return {code}; }}'
-    result = run_part(f'{fake}; here="{tmp_path}"; open_browser=no; print_setup_link', tmp_path)
+    bodies, tried = SETUP_ANSWERS[answer]
+    cases = "".join(f'    {name}) {body} ;;\n' for name, body in bodies.items())
+    fake = f'docker() {{ echo "$*" >>"{tmp_path}/calls"; case "$5" in\n{cases}  esac; }}'
+    result = run_part(f'{fake}\nhere="{tmp_path}"; open_browser=no; print_setup_link', tmp_path)
     assert result.returncode == 0, result.stderr
-    assert (tmp_path / "calls").read_text() == "compose run --rm --no-deps -T gateway setup-link\n", "no command name, so any release's image answers"
-    if answer == "link":
+    calls = [f"compose exec -T gateway {name} setup-link" for name in tried]
+    assert (tmp_path / "calls").read_text().splitlines() == calls, "exec in the running gateway, never a one-off container whose output Docker logs"
+    if answer in ("link", "older release"):
         assert "Open this link to create the first user:" in result.stdout
         assert "https://kaeso.example.com/setup#token=stp_1\n\nThe link works once" in result.stdout
     elif answer == "set up":
         assert "Kaeso is running at https://kaeso.example.com. Sign in there." in result.stdout
     else:
         assert "Error: cannot connect to PostgreSQL" in result.stderr
-        assert f"couldn't print the setup link. Print it in {tmp_path} with: docker compose run --rm gateway setup-link" in result.stdout
+        assert f"couldn't print the setup link. Print it in {tmp_path} with: docker compose exec gateway kaeso-gateway setup-link" in result.stdout
         assert "Sign in there" not in result.stdout
 
 
@@ -865,7 +870,7 @@ case "$*" in
     fi
     echo "The configuration is valid." ;;
   "compose up "*) sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
-  "compose run --rm --no-deps -T gateway setup-link") exit 1 ;;
+  "compose exec -T gateway kaeso-gateway setup-link") exit 1 ;;
   *) echo "unexpected: docker $*" >&2; exit 99 ;;
 esac''',
     )
