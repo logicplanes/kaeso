@@ -245,10 +245,12 @@ describe("route inspector", () => {
     expect(await within(p).findByText("812 ms over 37 requests")).toBeInTheDocument();
     expect(within(p).getByText("304 ms over 52 requests")).toBeInTheDocument();
     expect(within(p).getByText("A branch with under 5 recent requests gets a small share of requests so it is measured.")).toBeInTheDocument();
+    expect(within(p).getByText("For requests that aren't streamed, as set on the Test tab.")).toBeInTheDocument();
     await choose(user, within(p).getByRole("combobox", { name: "Choose by" }), "Lowest cost");
     expect(await step(/Lowest cost/)).toBeInTheDocument();
     expect(await within(panel()).findByText("$0.003")).toBeInTheDocument();
     expect(within(panel()).getByText("$0.001")).toBeInTheDocument();
+    expect(within(panel()).getByText("For a request of 1,000 input tokens, as set on the Test tab, and the output these models usually write.")).toBeInTheDocument();
     await user.click(within(panel()).getByRole("button", { name: "Add branch" }));
     await user.click(within(panel()).getByRole("button", { name: "Remove branch 3" }));
     await user.click(within(panel()).getByRole("checkbox", { name: /A rate limit or budget is reached/ }));

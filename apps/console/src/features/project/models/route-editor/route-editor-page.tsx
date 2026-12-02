@@ -396,6 +396,7 @@ function Editor({
     problems,
     numbers,
     numbersShown: testable,
+    numbersFor: { tokens: request.tokens, streamed: request.features.includes("streaming") },
     errors: stepErrors,
     stepName: (s) => stepName(s, { models, names }),
     onChange: change,

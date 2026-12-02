@@ -597,5 +597,8 @@
   "models.route.sent.bestBranch": "Versucht Zweig {n}",
   "models.route.branchShort": "Zweig {n}",
   "models.alias.byBest": "Wählt das beste von {count, plural, one {# Modell} other {# Modellen}}",
-  "models.alias.byMixed": "Leitet über mehrere Schritte an {count, plural, one {# Modell} other {# Modelle}}"
+  "models.alias.byMixed": "Leitet über mehrere Schritte an {count, plural, one {# Modell} other {# Modelle}}",
+  "models.route.best.forCost": "Für eine Anfrage mit {count} Eingabe-Token, wie auf dem Tab Testen eingestellt, und der Ausgabe, die diese Modelle üblicherweise schreiben.",
+  "models.route.best.forStreamed": "Für gestreamte Anfragen, wie auf dem Tab Testen eingestellt.",
+  "models.route.best.forWhole": "Für Anfragen ohne Streaming, wie auf dem Tab Testen eingestellt."
 }
