@@ -301,6 +301,9 @@ pub struct Settled {
     pub cache_write_tokens: u64,
     pub reasoning_tokens: u64,
     pub cost: rust_decimal::Decimal,
+    /// Characters spoken and milliseconds of audio heard or spoken, for usage by day.
+    pub characters: u64,
+    pub audio_ms: u64,
 }
 
 impl Settled {
@@ -312,6 +315,21 @@ impl Settled {
             cache_write_tokens: usage.cache_write_tokens,
             reasoning_tokens: usage.reasoning_tokens.unwrap_or(0),
             cost,
+            characters: 0,
+            audio_ms: 0,
+        }
+    }
+
+    /// A session's usage so far, with the characters and audio it measured.
+    pub fn of_session(
+        usage: &Usage,
+        media: Option<&kaeso_core::cost::MediaUnits>,
+        cost: rust_decimal::Decimal,
+    ) -> Settled {
+        Settled {
+            characters: media.map_or(0, |m| m.characters),
+            audio_ms: media.map_or(0, |m| m.input_ms.saturating_add(m.output_ms)),
+            ..Settled::of(usage, cost)
         }
     }
 
@@ -329,6 +347,8 @@ impl Settled {
                 .saturating_sub(part.cache_write_tokens),
             reasoning_tokens: self.reasoning_tokens.saturating_sub(part.reasoning_tokens),
             cost: (self.cost - part.cost).max(rust_decimal::Decimal::ZERO),
+            characters: self.characters.saturating_sub(part.characters),
+            audio_ms: self.audio_ms.saturating_sub(part.audio_ms),
         }
     }
 
@@ -340,7 +360,11 @@ impl Settled {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tokens() == 0 && self.reasoning_tokens == 0 && self.cost.is_zero()
+        self.tokens() == 0
+            && self.reasoning_tokens == 0
+            && self.cost.is_zero()
+            && self.characters == 0
+            && self.audio_ms == 0
     }
 }
 

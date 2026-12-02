@@ -587,7 +587,11 @@ fn row(outcome: &Outcome, caller: &Caller, part: Settled, at: OffsetDateTime) ->
         cache_write_tokens: i(part.cache_write_tokens),
         reasoning_tokens: i(part.reasoning_tokens),
         cost: part.cost,
-        media: MediaSums::default(),
+        media: MediaSums {
+            characters: i(part.characters),
+            audio_ms: i(part.audio_ms),
+            ..MediaSums::default()
+        },
     }
 }
 
@@ -640,11 +644,15 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     let (usage, c) = costed(outcome);
     let settled = outcome.settled.unwrap_or_default();
     let rest = Settled::of(&usage, c).less(settled);
+    // What a realtime session settled while it ran is already in the usage of its days.
+    let mut media = media_sums(outcome);
+    media.characters = media.characters.saturating_sub(i(settled.characters));
+    media.audio_ms = media.audio_ms.saturating_sub(i(settled.audio_ms));
     let finishing = state.charging.finishing().await;
     state.usage.add(UsageRow {
         requests: i64::from(!completes_job(outcome)),
         errors: i64::from(outcome.is_error() && !completes_job(outcome)),
-        media: media_sums(outcome),
+        media,
         ..row(
             outcome,
             &caller,

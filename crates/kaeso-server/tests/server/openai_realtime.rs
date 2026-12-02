@@ -1059,17 +1059,17 @@ async fn a_sessions_usage_counts_once_in_its_budgets_and_the_days_usage() {
     kaeso_server::services::usage::flush(&env.app.state)
         .await
         .unwrap();
-    let (requests, input, output, cost): (i64, i64, i64, Decimal) = sqlx::query_as(
-        "SELECT sum(requests)::bigint, sum(input_tokens)::bigint, sum(output_tokens)::bigint, sum(cost) FROM usage_daily WHERE model_id = $1",
+    let (requests, input, output, audio, cost): (i64, i64, i64, i64, Decimal) = sqlx::query_as(
+        "SELECT sum(requests)::bigint, sum(input_tokens)::bigint, sum(output_tokens)::bigint, sum(audio_ms)::bigint, sum(cost) FROM usage_daily WHERE model_id = $1",
     )
     .bind(SMALL)
     .fetch_one(&env.app.state.pg)
     .await
     .unwrap();
     assert_eq!(
-        (requests, input, output),
-        (1, 272, 106),
-        "one request, both responses"
+        (requests, input, output, audio),
+        (1, 272, 106, 400),
+        "one request, both responses and their 200 ms of audio each"
     );
     assert_eq!(cost, "0.0096832".parse::<Decimal>().unwrap());
     crate::limits::lose_valkey(&env).await;

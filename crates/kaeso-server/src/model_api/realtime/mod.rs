@@ -306,7 +306,7 @@ impl Running {
         let o = &self.opened;
         let now = o.state.clock.now();
         let cost = kaeso_core::cost::cost_with_media(&used.0, &o.eff.fields, used.1.as_ref());
-        let total = Settled::of(&used.0, cost);
+        let total = Settled::of_session(&used.0, used.1.as_ref(), cost);
         let part = total.less(self.settled);
         if !part.is_empty() {
             crate::services::usage::settle(&o.state, &o.entry, part, now).await;

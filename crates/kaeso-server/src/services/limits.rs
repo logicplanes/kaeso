@@ -390,9 +390,13 @@ for i = 1, limits do
   elseif t == 4 then
     release(holds, req)
     if redis.call('HEXISTS', key, 'a') == 1 then
+      -- The window the charge lands in: a charge dated before the latest hour, such as a job
+      -- billed later or a realtime session's request, doesn't count the hours after it.
       local before = 0
+      local last = tonumber(hour)
       for _, f in ipairs(redis.call('HKEYS', key)) do
-        if string.sub(f, 1, 1) == 'b' and tonumber(string.sub(f, 2)) >= from then
+        local h = string.sub(f, 1, 1) == 'b' and tonumber(string.sub(f, 2))
+        if h and h >= from and h <= last then
           before = before + tonumber(redis.call('HGET', key, f))
         end
       end
