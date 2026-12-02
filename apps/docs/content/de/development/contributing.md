@@ -37,7 +37,7 @@ Entfernen Sie API-Schlüssel, Anbieter-Schlüssel, Sitzungscookies und personenb
 Schreiben Sie nach einer Änderung an der Platform API `openapi.json` neu und committen Sie die Datei mit der Änderung:
 
 ```bash
-cargo run -q -p kaeso -- openapi > openapi.json
+cargo run -q -p kaeso-gateway -- openapi > openapi.json
 ```
 
 Eine Änderung an Rechten, Rollen oder Einstellungen ändert einen [Referenz-Snapshot](testing.md#snapshots-und-referenzen). Prüfen Sie seinen Diff und aktualisieren Sie die Seite, zu der er gehört.

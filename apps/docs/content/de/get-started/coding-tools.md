@@ -63,6 +63,50 @@ codex
 
 Codex sendet bei jedem Zug Teile, die nur OpenAI kennt. Kaeso übersetzt sie für andere Modelle: Es macht aus den Tool-Gruppen und MCP-Tools von Codex einfache Tools und aus seiner Websuche die eigene Websuche des Modells. Ein Thread kann das Modell wechseln: Der Verlauf der Tools eines GPT-Modells bleibt erhalten.
 
+Codex kennt nur seinen eigenen Katalog von OpenAI-Modellen. Für jedes andere Modell warnt es, dass die Metadaten des Modells fehlen, und lässt `apply_patch` weg, sein Tool zum Bearbeiten. Das Modell bearbeitet Dateien dann über Shell-Befehle. Damit das Modell `apply_patch` bekommt, beschreiben Sie es in einer eigenen Katalogdatei und nennen die Datei in `~/.codex/config.toml` ([Konfigurationsreferenz von Codex](https://learn.chatgpt.com/docs/config-file/config-reference)):
+
+```toml
+model_catalog_json = "/home/you/.codex/kaeso-models.json"
+```
+
+Die Datei ersetzt den Katalog von Codex. Führen Sie darum jedes Modell auf, das Sie nutzen, jedes in dieser Form:
+
+```json
+{
+  "models": [
+    {
+      "slug": "claude-sonnet-5-5",
+      "display_name": "claude-sonnet-5-5",
+      "description": "Claude Sonnet 5.5 through Kaeso",
+      "default_reasoning_level": "medium",
+      "supported_reasoning_levels": [
+        { "effort": "low", "description": "low" },
+        { "effort": "medium", "description": "medium" },
+        { "effort": "high", "description": "high" }
+      ],
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 0,
+      "base_instructions": "",
+      "supports_reasoning_summaries": true,
+      "default_reasoning_summary": "auto",
+      "support_verbosity": false,
+      "apply_patch_tool_type": "freeform",
+      "truncation_policy": { "mode": "bytes", "limit": 10000 },
+      "context_window": 200000,
+      "max_context_window": 200000,
+      "effective_context_window_percent": 95,
+      "supports_parallel_tool_calls": true,
+      "experimental_supported_tools": [],
+      "input_modalities": ["text", "image"]
+    }
+  ]
+}
+```
+
+Codex sendet `apply_patch` dann als Freiform-Tool. Kaeso gibt es dem Modell als Funktions-Tool und reicht die Aufrufe des Modells als Freiform-Aufrufe an Codex zurück ([Freiform-Tools](../development/kpp/cross-format.md#freiform-tools)).
+
 Modelle ohne Websuche, etwa Mistral, bekommen die Anfrage ohne sie. Claude und Grok suchen nur live, während der Standard von Codex, `web_search = "cached"`, OpenAIs Cache von Seiten verlangt. Mit diesem Standard bekommen auch sie keine Websuche. Setzen Sie `web_search = "live"`, damit sie suchen können.
 
 > [!NOTE]

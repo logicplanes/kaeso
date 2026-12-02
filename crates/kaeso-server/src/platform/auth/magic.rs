@@ -117,7 +117,7 @@ pub struct VerifyRequest {
     path = "/auth/magic-link/verify",
     summary = "Signs in with a sign-in link. The link works once. With TOTP set up,\n\
     answers with a challenge for `auth/totp` instead of a session.",
-    description = "A link from `kaeso user sign-in-link` works even while sign-in links by \
+    description = "A link from `kaeso-gateway user sign-in-link` works even while sign-in links by \
     email are turned off, and for an account whose managing org requires SSO.",
     tag = "auth",
     request_body = VerifyRequest,

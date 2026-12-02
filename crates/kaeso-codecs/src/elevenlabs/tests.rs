@@ -318,6 +318,23 @@ fn errors_round_trip_in_elevenlabs_shape_and_kaesos_own_take_it() {
         .kind,
         ErrorKind::Billing
     );
+    let (_, refused) = fixtures(DIR, "errors", "json")
+        .into_iter()
+        .find(|(name, _)| name.contains("bad-prompt"))
+        .unwrap();
+    assert_eq!(
+        ElevenLabs::decode_error(400, &HeaderList::new(), &refused).kind,
+        ErrorKind::ContentFiltered
+    );
+    let filtered = ElevenLabs::encode_error(&kaeso_kpp::KppError::new(
+        ErrorKind::ContentFiltered,
+        "The guardrail `PII` blocked this request.",
+    ));
+    let v: Value = serde_json::from_slice(&filtered.body).unwrap();
+    assert_eq!(
+        (filtered.status, &v["detail"]["type"], &v["detail"]["code"]),
+        (400, &json!("validation_error"), &json!("bad_prompt"))
+    );
 }
 
 #[test]

@@ -80,17 +80,37 @@ A budget alerts at up to 10 percentages of its amount, by default at 50, 80 and 
 
 ## Features a spend budget can't price
 
-Kaeso prices a request by its tokens. Some features also bill per call or at a higher rate, and Kaeso can't count that. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:
+Kaeso prices a request by its tokens, and by the web searches its provider reports when the model has a price per search. Some features bill per call or at a higher rate that Kaeso has no price or no count for. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:
 
-- a tool the provider runs, such as Anthropic's `web_search` or `code_execution`, or OpenAI's `web_search`, `file_search`, `image_generation`, `code_interpreter` or `mcp`, also when Kaeso sends OpenAI's `web_search` to Claude;
+- a tool the provider runs, other than a [web search it can price](#web-searches-and-long-context): Anthropic's `code_execution` or `web_fetch`, or OpenAI's `file_search`, `image_generation`, `code_interpreter` or `mcp`;
+- a web search without a cap on its searches, or to a model without a price per search or a context window;
+- OpenAI's `web_search` when Kaeso sends it to Claude, OpenAI's `web_search_preview` on a model without reasoning, which OpenAI bills at another price per search, a web search xAI runs, and any web search in a batch;
 - `mcp_servers`, `web_search_options`, OpenRouter's `plugins` or xAI's `search_parameters`;
 - a `service_tier` other than `auto`, `default`, `flex`, `on_demand` or `standard_only`, such as `priority`;
-- the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate;
+- the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate, for a model with a context window under 1,000,000 tokens and no long-context prices;
 - a model without an input or output price, or with a price of zero, unless an admin set that price on the model by hand. Embeddings and decisions need only an input price, and a decision's output is never billed.
 
 Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer` and `memory`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
 
-To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `web_search_20250305`; ask an admin."
+To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search that lacks only its cap names the field to send instead, such as "This key has a spend budget, so a web search needs `max_uses`."
+
+### Web searches and long context
+
+A web search passes under a spend budget when the model has a price per search and the request caps its searches. The price comes from the catalogue or from the model's prices per unit, set by hand ([models and aliases](models-and-aliases.md#change-a-models-values)).
+
+| Request | Cap |
+| --- | --- |
+| Anthropic's `web_search` tool | `max_uses` on the tool |
+| OpenAI Responses' `web_search` tool | `max_tool_calls` on the request |
+| Anthropic's `web_search` tool sent to OpenAI Responses | `max_uses`, sent as `max_tool_calls` |
+
+A ChatGPT account can't send a cap, so a web search through one stays refused. A reply that ends before the provider reports its usage, such as a stream the app stops, counts every search the cap allowed.
+
+While the request runs, it holds the price per search for every search the cap allows. After a search the provider calls the model again, and each call can read and bill the whole context window, the first one too when the request links to a document. Claude's server-side loop calls the model up to 10 times a request, also after a search past `max_uses` fails, so a request to Claude holds ten context windows. OpenAI Responses ignores tool calls past `max_tool_calls` and calls the model once more after each search, so a request to OpenAI holds one window for each search and one more. Every window counts at the model's highest input price, of its own and its long-context prices. With `max_uses: 5`, a request to Claude Haiku 4.5, with a window of 200,000 tokens and $1.25 a million to write the cache, holds $2.50 for ten windows and $0.05 for five searches, besides its output. On a model with a window of 1,000,000 tokens, such as Claude Opus 5.5, the ten windows alone hold $50.
+
+Afterwards the budget counts the searches the provider reported and the tokens it billed. A hard budget whose whole amount is less than the request holds refuses it with status 429, and the message asks to send it without a web search. Token budgets and rates hold only the request's estimated input and its output, so the tokens a web search adds can take a hard token budget past its amount.
+
+The `anthropic-beta` `context-1m-…` passes for a model whose context window is already 1,000,000 tokens, such as Claude Opus 4.6, Claude Sonnet 4.6 and later models, because Anthropic ignores it there. For a model with a shorter window, it passes when the model has long-context prices, from the catalogue or set by hand. The request then holds its estimated input up to 1,000,000 tokens, at the highest of the model's and its long-context prices.
 
 ## Change a limit
 
@@ -118,7 +138,7 @@ A video or an image generation holds it from its start until it is billed or has
 
 A transcription, a translation or a voice change holds the longest its uploaded audio can last, at the model's highest price per second, minute or hour of audio; a model priced by the token holds the upload's size as input and the model's output limit. An uncompressed WAV file lasts exactly as long as its samples; any other file lasts at most as long as its headers state or as its size allows at 4 kbit/s, whichever is longer, so a large upload holds more than its header may claim ([audio](../api/audio.md#costs-and-logs)).
 
-The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](models-and-aliases.md#change-a-models-values)).
+The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. A web search, and the `context-1m-…` beta on a shorter window, hold the highest of all of them ([web searches and long context](#web-searches-and-long-context)). When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](models-and-aliases.md#change-a-models-values)).
 
 SpaceX's limit leaves reasoning out, so a request to a SpaceX reasoning model holds the model's own output limit. A ChatGPT account can't send an output limit, so a request through one holds the model's own too. Under a budget, a request holds at least what an average request cost in the period, or in the 30 days before.
 

@@ -19,7 +19,7 @@ Sie brauchen `guardrails.view`, um **Organisationseinstellungen** › **Guardrai
 
 Eine Adresse in einem privaten Netz funktioniert nur, wenn die Installation ihr Netz in `guardrails.allowed_networks` erlaubt ([Konfiguration](../self-hosting/configuration.md#guardrails)). Einfaches `http` funktioniert nur in diesen Netzen, und Kaeso folgt nie einer Weiterleitung.
 
-Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **Löschen**. **Neues Secret** ersetzt das Signatur-Secret sofort. **Testen** sendet einen Beispiel-Prompt, oder einen Prompt und eine Antwort, so wie eine Anfrage es täte, und zeigt das Urteil; vom Beispiel wird nichts gespeichert.
+Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **Löschen**. **Neues Secret** ersetzt das Signatur-Secret sofort. **Testen** sendet einen Beispiel-Prompt für den Endpunkt, den Sie wählen, oder einen Prompt und eine Antwort, so wie eine Anfrage es täte, und zeigt das Urteil; vom Beispiel wird nichts gespeichert.
 
 ## Die Projekte wählen
 
@@ -40,22 +40,48 @@ Eingebaute Regeln finden Secrets und personenbezogene Daten in einer Anfrage, oh
 | Kartennummern | 13 bis 19 Ziffern, auch mit Leerzeichen oder Bindestrichen, deren Luhn-Prüfung stimmt, als `[CARD_1]` |
 | IP-Adressen | IPv4- und IPv6-Adressen, als `[IP_1]` |
 
-Derselbe Wert erhält innerhalb einer Anfrage immer denselben Platzhalter, sodass das Modell zwei Personen weiterhin unterscheiden kann. Überschneiden sich die Werte zweier Detektoren, lehnt einer, der blockiert, die Anfrage trotzdem ab, und einer, der maskiert, maskiert seinen Wert auch in einem Wert, den ein anderer nur zählt. Die Regeln lesen den Text des Systemprompts und der Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen; Medien und Tool-Definitionen bleiben, wie sie sind.
+Derselbe Wert erhält innerhalb einer Anfrage immer denselben Platzhalter, sodass das Modell zwei Personen weiterhin unterscheiden kann. Überschneiden sich die Werte zweier Detektoren, lehnt einer, der blockiert, die Anfrage trotzdem ab, und einer, der maskiert, maskiert seinen Wert auch in einem Wert, den ein anderer nur zählt. In einer Unterhaltung lesen die Regeln den Text des Systemprompts und der Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen; Medien und Tool-Definitionen bleiben, wie sie sind. In anderen Anfragen lesen sie jeden Text, den [die Anfrage](#die-anfrage) aufführt; ein maskierter Wert erreicht das Modell dort als sein Platzhalter, sodass Sprachausgabe den Platzhalter spricht und ein Embedding für ihn steht.
 
 Fügen Sie bis zu 20 eigene Muster hinzu: einen Namen aus Kleinbuchstaben, Ziffern und `_` und einen regulären Ausdruck von höchstens 500 Zeichen in der Syntax von Rusts `regex`-Crate, die in linearer Zeit zur Textlänge sucht. Ein Treffer von `order_id` wird zu `[ORDER_ID_1]`.
 
 - **Im Anfrageprotokoll maskieren** speichert Platzhalter im [Anfrageprotokoll](request-logs.md), auch für Werte, die die Regeln nur zählen. Die Anfrage geht dann unverändert hinaus, während das Protokoll keinen Wert behält.
-- **In der Antwort wiederherstellen** setzt die ursprünglichen Werte wieder ein, wo die Antwort des Modells ihre Platzhalter nennt, bevor die Antwort die App erreicht. In einem Stream hält Kaeso höchstens die Länge eines Platzhalters zurück, sodass auch einer gefunden wird, der auf zwei Teile verteilt ist. Streams erhalten ihren Text wiederhergestellt, ganze Antworten auch die Argumente ihrer Tool-Aufrufe.
+- **In der Antwort wiederherstellen** setzt die ursprünglichen Werte wieder ein, wo die Antwort des Modells ihre Platzhalter nennt, bevor die Antwort die App erreicht. In einem Stream hält Kaeso höchstens die Länge eines Platzhalters zurück, sodass auch einer gefunden wird, der auf zwei Teile verteilt ist. Streams erhalten ihren Text wiederhergestellt, ganze Antworten auch die Argumente ihrer Tool-Aufrufe. In Antworten ohne Text, etwa Vektoren, Bewertungen, Bildern, Audio und Video, und in der Ausgabe eines Batches wird nichts wiederhergestellt.
 
 **Regeln testen** prüft einen Beispieltext, bevor Sie die Regeln speichern; Kaeso speichert davon nichts. Namen, Postanschriften und andere frei formulierte personenbezogene Daten brauchen ein Sprachmodell: Nutzen Sie dafür [einen eigenen Dienst](#eine-guardrail-hinzufügen). Der Inspektor zeigt, wie viele Werte jede Art fand, nie die Werte, und `kaeso_masked_values_total{detector, action}` zählt sie.
 
 ## Was Kaeso prüft
 
-Guardrails prüfen Chat-Anfragen: OpenAI Chat Completions und Responses, Anthropic Messages, Gemini und den Playground. Embeddings, Reranking, Entscheidungen, Bilder, Audio, Video, Echtzeit-Sitzungen und Token-Zählungen gehen ungeprüft durch. Ein Projekt, das Guardrails nutzt, führt keine [Message Batches](../api/message-batches.md) aus: Die Anfragen und Antworten eines Batches kommen nicht einzeln vorbei, daher lehnt Kaeso sie ab.
+Die Anfragephase prüft jede Anfrage, die Text enthält:
 
-Die Anfragephase läuft einmal pro Anfrage: nachdem Kaeso sie gelesen hat und weiß, dass der Aufrufer das Modell nutzen darf, und vor dem [Antwort-Cache](response-cache.md) und dem ersten Schritt einer [Alias-Route](../concepts/alias-routes.md). Eine blockierte Anfrage wird nie aus dem Cache beantwortet, und jeder Schritt einer Route erhält den geprüften Text.
+| Anfrage | Text, den Kaeso prüft |
+| --- | --- |
+| Chat: OpenAI Chat Completions und Responses, Anthropic Messages, Gemini und der Playground | Der Systemprompt, die Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen |
+| Token-Zählungen | Dasselbe wie bei einer Chat-Anfrage |
+| Embeddings | Jede Texteingabe; eine Eingabe aus Token-IDs geht ungelesen durch |
+| Reranking | Die Abfrage und jedes Dokument |
+| Entscheidungen | Die Eingabe sowie die Anweisungen und Beschreibungen jeder Frage |
+| Bilder und Video | Der Prompt und der negative Prompt |
+| Sprache und Dialog | Der zu sprechende Text, jede Zeile eines Dialogs und die Anweisungen |
+| Soundeffekte und Musik | Die Beschreibung |
+| Batches im OpenAI-Format | Jede Zeile einer Batch-Datei, wenn die Datei hochgeladen wird |
+
+Ungeprüft gehen durch:
+
+- Echtzeit-Sitzungen.
+- Transkriptionen, Übersetzungen von Audio und Stimmwechsel.
+- Bilder, Audio, Video und Dokumente in einer Anfrage; eine Guardrail erhält nur ihren Typ und ihre Größe.
+- Tool-Definitionen und Embedding-Eingaben, die als Token-IDs gesendet werden.
+- Anfragen außer Chat, die keinen Text enthalten, etwa Bildvariationen; zu ihnen wird keine Guardrail gefragt.
+
+Ein Projekt, das Guardrails nutzt, führt keine [Message Batches](../api/message-batches.md) im Format von Anthropic aus; Kaeso lehnt sie ab.
+
+Die Antwortphase prüft nur Chat-Antworten. Die Antwort auf jede andere Anfrage geht ungeprüft durch.
+
+Die Anfragephase läuft einmal pro Anfrage: nachdem Kaeso sie gelesen hat und weiß, dass der Aufrufer das Modell nutzen darf, und vor dem [Antwort-Cache](response-cache.md) und dem ersten Schritt einer [Alias-Route](../concepts/alias-routes.md). Eine blockierte Anfrage wird nie aus dem Cache beantwortet, der Cache bildet seinen Schlüssel aus dem Text, den die Guardrails hinterlassen, und jeder Schritt einer Route erhält den geprüften Text.
 
 Ein Aufrufer über einer seiner Anfrageraten wird abgelehnt, bevor Kaeso die Guardrail fragt. Eine blockierte Anfrage erreicht keinen Anbieter und kostet nichts, zählt aber als Anfrage im Protokoll und für die Anfrageraten.
+
+Die Zeilen einer Batch-Datei werden geprüft, wenn Sie die Datei hochladen, bevor sie an den Anbieter geht. Kaeso prüft zuerst, ob jede Zeile wohlgeformt ist, sodass eine fehlerhafte Datei abgelehnt wird, bevor eine Guardrail gefragt wird; dann fragt es die Guardrails nach je 16 Zeilen auf einmal. Eine blockierte Zeile lehnt die ganze Datei ab, nennt die erste solche Zeile und zählt gegen die Anfrageraten. Eine Zeile, die eine Guardrail umschreibt, wird aus der geprüften Anfrage neu geschrieben; die anderen gehen hinaus, wie Sie sie geschrieben haben. Eine Guardrail, die Sie später hinzufügen, prüft bereits hochgeladene Dateien nicht.
 
 Die Antwortphase läuft auf einer ganzen Antwort, bevor Kaeso sie für die App schreibt, auch auf einer Antwort aus dem Antwort-Cache. Eine gestreamte Antwort wird nur geprüft, wenn die Guardrail Streams zurückhält: Kaeso liest dann den ganzen Stream des Anbieters, prüft ihn und streamt ihn an die App, sodass die App länger auf das erste Token wartet.
 
@@ -67,6 +93,7 @@ Kaeso sendet JSON an die Adresse der Guardrail:
 {
   "id": "req_01KA2Z8M3C0Y6V1W9T4H5J7Q2E.request",
   "phase": "request",
+  "endpoint": "chat",
   "request_id": "req_01KA2Z8M3C0Y6V1W9T4H5J7Q2E",
   "organization": "org_01K9ZB2M7VQ6CG3N8R4T5W1X2Y",
   "project": "proj_01K9ZB3D1F8H2J4K6M8N0P2Q4R",
@@ -90,8 +117,19 @@ Kaeso sendet JSON an die Adresse der Guardrail:
 ```
 
 - `phase` ist `request` oder `reply`. Eine Prüfung der Antwort fügt `reply` hinzu, eine `assistant`-Nachricht mit den Teilen der Antwort.
-- `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground` oder `test`; ein Test nennt kein Projekt.
+- `endpoint` sagt, worum die Anfrage bittet: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` oder `music`. Ein Dienst, der vor diesem Feld geschrieben wurde, sieht dieselben Nachrichten und Teile wie zuvor.
+- `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground`, `batch` oder `test`; ein Test nennt kein Projekt und das Format, in dem die meisten Apps seinen Endpunkt ansprechen.
 - Ein Teil ist `text`, `refusal`, `tool_call` (mit `id`, `name` und `arguments` als JSON-Text), `tool_result` (mit `call_id`, `is_error` und eigenem `content`), `json`, `reasoning` oder `other`. Bilder, Audio, Video und Dokumente sind `image`, `audio`, `video` und `document` mit ihrem `media_type` und ihrer `size` in Bytes, nie mit ihren Bytes.
+
+Auch andere Anfragen als Chat kommen als Nachrichten an:
+
+| `endpoint` | `messages` |
+| --- | --- |
+| `embedding` | Eine `user`-Nachricht mit einem `text`-Teil pro Eingabe; eine Eingabe aus Token-IDs ist `other` |
+| `rerank` | Eine `user`-Nachricht mit der Abfrage, dann eine `user`-Nachricht mit einem `text`-Teil pro Dokument |
+| `decision` | Die Eingabe als `user`-Nachricht mit einem `text`- oder `json`-Teil, oder ihre eigenen Nachrichten; dann eine `system`-Nachricht pro Frage mit ihren Anweisungen und Beschreibungen |
+| `image`, `video` | Eine `user`-Nachricht mit dem Prompt und, wenn es einen gibt, dem negativen Prompt |
+| `speech`, `sound_effect`, `music` | Die Anweisungen als `system`-Nachricht, wenn es welche gibt, dann eine `user`-Nachricht mit dem Text und jeder Zeile eines Dialogs |
 
 ## Die Antwort
 
@@ -134,11 +172,11 @@ Kaeso signiert jede Anfrage wie eine Zustellung nach [Standard Webhooks](https:/
 
 ## Was Apps sehen
 
-Eine blockierte Anfrage erhält 400 im eigenen Format der App, mit der Fehlerart für Inhaltsfilter. Die Meldung nennt die Guardrail und fügt ihren Grund an, etwa „The guardrail `PII check` blocked this request: Customer data can't go to a model.“ Eine blockierte Antwort sagt stattdessen „blocked the model's reply“. Kaeso fällt nicht auf einen anderen Schritt einer Route zurück, da jeder Schritt dieselbe Anfrage erhielte.
+Eine blockierte Anfrage erhält 400 im eigenen Format der App, mit der Fehlerart für Inhaltsfilter; Coheres Rerank-Format schreibt sie wie Cohere als 498 und das Format von ElevenLabs als `bad_prompt`. Die Meldung nennt die Guardrail und fügt ihren Grund an, etwa „The guardrail `PII check` blocked this request: Customer data can't go to a model.“ Eine blockierte Antwort sagt stattdessen „blocked the model's reply“. Kaeso fällt nicht auf einen anderen Schritt einer Route zurück, da jeder Schritt dieselbe Anfrage erhielte.
 
 Scheitert eine Guardrail, die bei Fehlern ablehnt, erhält die App 503, in den OpenAI-Formaten 500: „The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly.“
 
-Jede geprüfte Antwort trägt `kaeso-guardrails`, eine Structured-Field-Liste mit einem Eintrag pro Guardrail: ihrem Namen, `phase`, `action`, `category`, `failure` und `dur` in Millisekunden.
+Jede geprüfte Antwort trägt `kaeso-guardrails`, eine Structured-Field-Liste mit einem Eintrag pro Guardrail: ihrem Namen, `phase`, `action`, `category`, `failure` und `dur` in Millisekunden. Das Hochladen einer Batch-Datei trägt sie nicht, da sie viele Zeilen haben kann.
 
 ```http
 kaeso-guardrails: "PII check";phase=request;action=replace;category="pii";dur=18

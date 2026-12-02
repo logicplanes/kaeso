@@ -1,13 +1,45 @@
 use kaeso_codecs::cross::{HOSTED_SEARCH_TYPES, leaves_out_tool};
 use kaeso_codecs::openai_responses::{ResponsesProfile, WebSearchTool};
-use kaeso_kpp::{DialectId, Extras, Request, ToolDef};
+use kaeso_kpp::{DialectId, Extras, GenerateRequest, Request, ToolDef};
 use serde_json::Value;
+
+use crate::catalogue::Fields;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unpriced {
     pub param: &'static str,
     pub feature: String,
+    // The field that caps the searches of a web search Kaeso could price, when only it is
+    // missing: the app can send it, where an admin is needed for anything else.
+    pub cap: Option<&'static str>,
 }
+
+impl Unpriced {
+    pub fn new(param: &'static str, feature: String) -> Unpriced {
+        Unpriced {
+            param,
+            feature,
+            cap: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProviderRun {
+    pub searches: u64,
+    // The times the provider may call the model for the request, each reading up to the whole
+    // context window; a request without searches is one call.
+    pub calls: u64,
+    pub long_context: bool,
+}
+
+// The context window Anthropic's `context-1m-…` beta opens, whatever the catalogue lists.
+pub const LONG_CONTEXT_TOKENS: u64 = 1_000_000;
+
+// Anthropic's server-side loop samples the model up to 10 times a request, also after a search
+// past `max_uses` fails, before it pauses the turn:
+// https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#pause_turn
+const ANTHROPIC_LOOP_CALLS: u64 = 10;
 
 const PRICED_TIERS: &[&str] = &["auto", "default", "flex", "on_demand", "standard_only"];
 
@@ -33,22 +65,52 @@ const SERVICE_TIER: &str = "service_tier";
 
 const BETA_HEADER: &str = "anthropic-beta";
 
-const UNPRICED_BETAS: &[&str] = &["context-1m-"];
+const LONG_CONTEXT_BETAS: &[&str] = &["context-1m-"];
+
+const ANTHROPIC_SEARCH: &str = "web_search_";
+
+const PREVIEW_SEARCH: &str = "web_search_preview";
+
+const MAX_USES: &str = "max_uses";
+
+const MAX_TOOL_CALLS: &str = "max_tool_calls";
 
 const SHOWN: usize = 40;
+
+pub fn provider_run(
+    request: &Request,
+    egress: DialectId,
+    responses: ResponsesProfile,
+    prices: &Fields,
+) -> Result<ProviderRun, Unpriced> {
+    let Request::Generate(g) = request else {
+        return Ok(ProviderRun::default());
+    };
+    let mut run = ProviderRun::default();
+    for tool in &g.tools {
+        match provider_tool(tool, g, egress, responses, prices) {
+            Tool::Client => {}
+            Tool::Searches(n) => run.searches = run.searches.saturating_add(n),
+            Tool::Unpriced(u) => return Err(u),
+        }
+    }
+    run.calls = match (run.searches, egress) {
+        (0, _) => 1,
+        (_, DialectId::AnthropicMessages) => ANTHROPIC_LOOP_CALLS,
+        // OpenAI ignores a tool call past `max_tool_calls`, so the model reads the context
+        // again only after each search that ran.
+        (n, _) => n.saturating_add(1),
+    };
+    run.long_context = request_field(&g.extras, egress, prices)?;
+    Ok(run)
+}
 
 pub fn unpriced(
     request: &Request,
     egress: DialectId,
     responses: ResponsesProfile,
 ) -> Option<Unpriced> {
-    let Request::Generate(g) = request else {
-        return None;
-    };
-    g.tools
-        .iter()
-        .find_map(|t| provider_tool(t, egress, responses))
-        .or_else(|| request_field(&g.extras, egress))
+    provider_run(request, egress, responses, &Fields::default()).err()
 }
 
 fn shown(text: &str) -> String {
@@ -64,13 +126,57 @@ fn client_tool(ty: &str) -> bool {
     CLIENT_TOOLS.contains(&ty) || CLIENT_TOOL_VERSIONS.iter().any(|v| ty.starts_with(v))
 }
 
-fn provider_tool(
-    tool: &ToolDef,
+enum Tool {
+    Client,
+    Searches(u64),
+    Unpriced(Unpriced),
+}
+
+fn positive(v: Option<&Value>) -> Option<u64> {
+    v.and_then(Value::as_u64).filter(|n| *n > 0)
+}
+
+// The field that caps the searches of the tool as `egress` receives it, and its value. Claude's
+// `max_uses` stays on its tool and becomes `max_tool_calls` at OpenAI Responses, which caps the
+// calls of every hosted tool. Nothing caps the searches of OpenAI's tool sent to Claude, nor
+// those xAI runs.
+fn search_cap(
+    raw: Option<&Value>,
+    from_anthropic: bool,
+    g: &GenerateRequest,
     egress: DialectId,
     responses: ResponsesProfile,
-) -> Option<Unpriced> {
-    let ToolDef::Unknown(item) = tool else {
+) -> Option<(&'static str, &'static str, Option<u64>)> {
+    if egress == DialectId::OpenAiResponses && responses.web_search == WebSearchTool::Xai {
         return None;
+    }
+    if from_anthropic {
+        return Some((
+            "tools",
+            MAX_USES,
+            positive(raw.and_then(|v| v.get(MAX_USES))),
+        ));
+    }
+    if egress != DialectId::OpenAiResponses || !g.extras.is_from(DialectId::OpenAiResponses) {
+        return None;
+    }
+    let cap = g
+        .extras
+        .fields
+        .get(MAX_TOOL_CALLS)
+        .and_then(|raw| raw.to_value().ok());
+    Some((MAX_TOOL_CALLS, MAX_TOOL_CALLS, positive(cap.as_ref())))
+}
+
+fn provider_tool(
+    tool: &ToolDef,
+    g: &GenerateRequest,
+    egress: DialectId,
+    responses: ResponsesProfile,
+    prices: &Fields,
+) -> Tool {
+    let ToolDef::Unknown(item) = tool else {
+        return Tool::Client;
     };
     let raw = item.raw.to_value().ok();
     let ty = raw
@@ -93,23 +199,51 @@ fn provider_tool(
             cached_only,
         )
     {
-        return None;
+        return Tool::Client;
     }
+    let claudes_search =
+        item.origin.is(DialectId::AnthropicMessages) && ty.starts_with(ANTHROPIC_SEARCH);
     let mapped_search = (hosted_search && egress == DialectId::AnthropicMessages)
-        || (item.origin.is(DialectId::AnthropicMessages)
-            && egress == DialectId::OpenAiResponses
-            && ty.starts_with("web_search_"));
+        || (claudes_search && egress == DialectId::OpenAiResponses);
     if !item.origin.is(egress) && !mapped_search {
-        return None;
+        return Tool::Client;
     }
-    (!client_tool(ty)).then(|| Unpriced {
-        param: "tools",
-        feature: if ty.is_empty() {
-            "tools".to_owned()
-        } else {
-            shown(ty)
-        },
-    })
+    if client_tool(ty) {
+        return Tool::Client;
+    }
+    let unpriced =
+        |param: &'static str, feature: String| Tool::Unpriced(Unpriced::new(param, feature));
+    let by_type = || {
+        unpriced(
+            "tools",
+            if ty.is_empty() {
+                "tools".to_owned()
+            } else {
+                shown(ty)
+            },
+        )
+    };
+    // OpenAI bills `web_search_preview` on a model without reasoning at another price per call,
+    // which the catalogue doesn't carry: https://developers.openai.com/api/docs/pricing
+    let other_price =
+        hosted_search && ty.starts_with(PREVIEW_SEARCH) && prices.reasoning != Some(true);
+    // The searches' results are input of every model call the provider makes for the request,
+    // which only the context window bounds.
+    let priced = crate::cost::search_price(prices).is_some()
+        && prices.context_limit.is_some()
+        && !other_price;
+    if !(hosted_search || claudes_search) || !priced {
+        return by_type();
+    }
+    match search_cap(raw.as_ref(), claudes_search, g, egress, responses) {
+        Some((_, _, Some(n))) => Tool::Searches(n),
+        Some((param, field, None)) => Tool::Unpriced(Unpriced {
+            param,
+            feature: shown(ty),
+            cap: Some(field),
+        }),
+        None => by_type(),
+    }
 }
 
 fn is_unset(v: &Value) -> bool {
@@ -121,9 +255,9 @@ fn is_unset(v: &Value) -> bool {
     }
 }
 
-fn request_field(extras: &Extras, egress: DialectId) -> Option<Unpriced> {
+fn request_field(extras: &Extras, egress: DialectId, prices: &Fields) -> Result<bool, Unpriced> {
     if !extras.is_from(egress) {
-        return None;
+        return Ok(false);
     }
     let tier = extras
         .fields
@@ -133,16 +267,13 @@ fn request_field(extras: &Extras, egress: DialectId) -> Option<Unpriced> {
         None | Some(Value::Null) => {}
         Some(Value::String(t)) if PRICED_TIERS.contains(&t.as_str()) => {}
         Some(Value::String(t)) => {
-            return Some(Unpriced {
-                param: SERVICE_TIER,
-                feature: shown(&format!("{SERVICE_TIER}: {t}")),
-            });
+            return Err(Unpriced::new(
+                SERVICE_TIER,
+                shown(&format!("{SERVICE_TIER}: {t}")),
+            ));
         }
         Some(_) => {
-            return Some(Unpriced {
-                param: SERVICE_TIER,
-                feature: SERVICE_TIER.to_owned(),
-            });
+            return Err(Unpriced::new(SERVICE_TIER, SERVICE_TIER.to_owned()));
         }
     }
     for field in PROVIDER_RUN_FIELDS {
@@ -152,13 +283,10 @@ fn request_field(extras: &Extras, egress: DialectId) -> Option<Unpriced> {
             .and_then(|raw| raw.to_value().ok())
             .is_some_and(|v| !is_unset(&v));
         if set {
-            return Some(Unpriced {
-                param: field,
-                feature: (*field).to_owned(),
-            });
+            return Err(Unpriced::new(field, (*field).to_owned()));
         }
     }
-    extras
+    let long_context = extras
         .headers()
         .filter(|(name, _)| *name == BETA_HEADER)
         .flat_map(|(_, value)| {
@@ -167,11 +295,28 @@ fn request_field(extras: &Extras, egress: DialectId) -> Option<Unpriced> {
                 .map(|b| b.trim().to_owned())
                 .collect::<Vec<_>>()
         })
-        .find(|beta| UNPRICED_BETAS.iter().any(|p| beta.starts_with(p)))
-        .map(|beta| Unpriced {
-            param: BETA_HEADER,
-            feature: shown(&format!("{BETA_HEADER}: {beta}")),
-        })
+        .find(|beta| LONG_CONTEXT_BETAS.iter().any(|p| beta.starts_with(p)));
+    let Some(beta) = long_context else {
+        return Ok(false);
+    };
+    // Anthropic ignores the beta for a model whose window is already a million tokens, at the
+    // prices the catalogue lists for it:
+    // https://platform.claude.com/docs/en/build-with-claude/context-windows
+    if prices
+        .context_limit
+        .is_some_and(|c| c >= LONG_CONTEXT_TOKENS)
+    {
+        return Ok(false);
+    }
+    let tiered = prices.price_tiers.as_ref().is_some_and(|t| !t.is_empty());
+    if tiered {
+        Ok(true)
+    } else {
+        Err(Unpriced::new(
+            BETA_HEADER,
+            shown(&format!("{BETA_HEADER}: {beta}")),
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -199,9 +344,14 @@ mod tests {
     }
 
     fn found(param: &'static str, feature: &str) -> Option<Unpriced> {
+        Some(Unpriced::new(param, feature.to_owned()))
+    }
+
+    fn uncapped(param: &'static str, feature: &str, cap: &'static str) -> Option<Unpriced> {
         Some(Unpriced {
             param,
             feature: feature.to_owned(),
+            cap: Some(cap),
         })
     }
 
@@ -546,5 +696,260 @@ mod tests {
         let u = of(DialectId::AnthropicMessages, body).unwrap();
         assert_eq!(u.feature.chars().count(), SHOWN);
         assert!(u.feature.ends_with('…'));
+    }
+
+    fn search_priced() -> Fields {
+        Fields {
+            context_limit: Some(200_000),
+            unit_prices: Some(vec![crate::catalogue::UnitPrice {
+                per: "search".into(),
+                of: "input".into(),
+                usd: rust_decimal::Decimal::new(1, 2),
+                ..crate::catalogue::UnitPrice::default()
+            }]),
+            ..Fields::default()
+        }
+    }
+
+    fn run_of(
+        dialect: DialectId,
+        egress: DialectId,
+        body: &Value,
+        prices: &Fields,
+    ) -> Result<ProviderRun, Unpriced> {
+        provider_run(
+            &decoded(dialect, body, &[]),
+            egress,
+            ResponsesProfile::OPENAI,
+            prices,
+        )
+    }
+
+    fn searches(n: u64, calls: u64) -> Result<ProviderRun, Unpriced> {
+        Ok(ProviderRun {
+            searches: n,
+            calls,
+            long_context: false,
+        })
+    }
+
+    #[test]
+    fn a_capped_web_search_passes_with_a_price_per_search_and_is_refused_without() {
+        let a = DialectId::AnthropicMessages;
+        let r = DialectId::OpenAiResponses;
+        let priced = search_priced();
+        let claude = fixture("anthropic_messages/requests/web-search-server-tool.json");
+        let openai = fixture("openai_responses/requests/web-search.json");
+        assert_eq!(
+            run_of(a, a, &claude, &priced),
+            searches(5, 10),
+            "Claude's loop calls the model up to ten times, whatever `max_uses` says"
+        );
+        assert_eq!(
+            run_of(r, r, &openai, &priced),
+            searches(2, 3),
+            "OpenAI calls the model once more after each search"
+        );
+        assert_eq!(
+            run_of(a, r, &claude, &priced),
+            searches(5, 6),
+            "Claude's cap reaches OpenAI as `max_tool_calls`"
+        );
+        let mut plain = claude.clone();
+        plain.as_object_mut().unwrap().remove("tools");
+        assert_eq!(run_of(a, a, &plain, &priced), searches(0, 1));
+        for (dialect, body, ty) in [
+            (a, &claude, "web_search_20250305"),
+            (r, &openai, "web_search"),
+        ] {
+            assert_eq!(
+                run_of(dialect, dialect, body, &Fields::default()).err(),
+                found("tools", ty),
+                "no price per search"
+            );
+            let windowless = Fields {
+                context_limit: None,
+                ..search_priced()
+            };
+            assert_eq!(
+                run_of(dialect, dialect, body, &windowless).err(),
+                found("tools", ty),
+                "no context window bounds what the searches add"
+            );
+        }
+        assert_eq!(
+            run_of(r, a, &openai, &priced).err(),
+            found("tools", "web_search"),
+            "nothing caps OpenAI's search sent to Claude"
+        );
+        let xai = ResponsesProfile::compatible("SpaceX").xai_web_search();
+        assert_eq!(
+            provider_run(&decoded(a, &claude, &[]), r, xai, &priced).err(),
+            found("tools", "web_search_20250305")
+        );
+    }
+
+    #[test]
+    fn openais_preview_search_passes_only_for_a_reasoning_model() {
+        let r = DialectId::OpenAiResponses;
+        let mut body = fixture("openai_responses/requests/web-search.json");
+        for ty in ["web_search_preview", "web_search_preview_2025_03_11"] {
+            body["tools"] = json!([{ "type": ty }]);
+            let reasoning = Fields {
+                reasoning: Some(true),
+                ..search_priced()
+            };
+            assert_eq!(run_of(r, r, &body, &reasoning), searches(2, 3), "{ty}");
+            for other in [Some(false), None] {
+                let plain = Fields {
+                    reasoning: other,
+                    ..search_priced()
+                };
+                assert_eq!(
+                    run_of(r, r, &body, &plain).err(),
+                    found("tools", ty),
+                    "{ty} at another price per call"
+                );
+            }
+        }
+        body["tools"] = json!([{ "type": "web_search" }]);
+        assert_eq!(
+            run_of(r, r, &body, &search_priced()),
+            searches(2, 3),
+            "`web_search` costs the catalogue's price on every model"
+        );
+    }
+
+    #[test]
+    fn a_web_search_without_a_cap_is_refused_and_names_the_field_to_send() {
+        let a = DialectId::AnthropicMessages;
+        let r = DialectId::OpenAiResponses;
+        let priced = search_priced();
+        let mut claude = fixture("anthropic_messages/requests/web-search-server-tool.json");
+        claude["tools"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("max_uses");
+        assert_eq!(
+            run_of(a, a, &claude, &priced).err(),
+            uncapped("tools", "web_search_20250305", "max_uses")
+        );
+        claude["tools"][0]["max_uses"] = json!(0);
+        assert_eq!(
+            run_of(a, a, &claude, &priced).err(),
+            uncapped("tools", "web_search_20250305", "max_uses"),
+            "a cap of zero caps nothing Anthropic accepts"
+        );
+        let mut openai = fixture("openai_responses/requests/web-search.json");
+        openai.as_object_mut().unwrap().remove("max_tool_calls");
+        assert_eq!(
+            run_of(r, r, &openai, &priced).err(),
+            uncapped("max_tool_calls", "web_search", "max_tool_calls")
+        );
+        assert_eq!(
+            run_of(r, r, &openai, &Fields::default()).err(),
+            found("tools", "web_search"),
+            "without a price per search the cap wouldn't let it pass"
+        );
+    }
+
+    #[test]
+    fn a_priced_search_beside_an_unpriced_tool_or_field_is_still_refused() {
+        let a = DialectId::AnthropicMessages;
+        let priced = search_priced();
+        let mut body = fixture("anthropic_messages/requests/web-search-server-tool.json");
+        body["tools"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "type": "code_execution_20250825", "name": "code_execution" }));
+        assert_eq!(
+            run_of(a, a, &body, &priced).err(),
+            found("tools", "code_execution_20250825")
+        );
+        let mut tier = fixture("openai_responses/requests/web-search.json");
+        tier["service_tier"] = json!("priority");
+        let r = DialectId::OpenAiResponses;
+        assert_eq!(
+            run_of(r, r, &tier, &priced).err(),
+            found("service_tier", "service_tier: priority")
+        );
+    }
+
+    #[test]
+    fn the_long_context_beta_passes_for_a_model_with_long_context_prices() {
+        let a = DialectId::AnthropicMessages;
+        let body = json!({
+            "model": "claude-sonnet-4-5",
+            "max_tokens": 64,
+            "messages": [{ "role": "user", "content": "Hi" }],
+        });
+        let request = decoded(a, &body, &[("anthropic-beta", "context-1m-2025-08-07")]);
+        let tiered = Fields {
+            price_tiers: Some(vec![crate::catalogue::PriceTier {
+                context_above: 200_000,
+                input_price: Some(rust_decimal::Decimal::from(6)),
+                ..crate::catalogue::PriceTier::default()
+            }]),
+            ..Fields::default()
+        };
+        assert_eq!(
+            provider_run(&request, a, ResponsesProfile::OPENAI, &tiered),
+            Ok(ProviderRun {
+                searches: 0,
+                calls: 1,
+                long_context: true
+            })
+        );
+        let output_only = Fields {
+            price_tiers: Some(vec![crate::catalogue::PriceTier {
+                context_above: 200_000,
+                output_price: Some(rust_decimal::Decimal::from(20)),
+                ..crate::catalogue::PriceTier::default()
+            }]),
+            ..Fields::default()
+        };
+        assert!(
+            provider_run(&request, a, ResponsesProfile::OPENAI, &output_only).is_ok(),
+            "a tier that changes only the output price keeps the model's input price"
+        );
+        assert_eq!(
+            provider_run(&request, a, ResponsesProfile::OPENAI, &search_priced()).err(),
+            found("anthropic-beta", "anthropic-beta: context-1m-2025-08-07"),
+            "a window of 200,000 tokens without long-context prices"
+        );
+    }
+
+    #[test]
+    fn the_long_context_beta_changes_nothing_for_a_model_whose_window_is_a_million_tokens() {
+        let a = DialectId::AnthropicMessages;
+        let body = json!({
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 64,
+            "messages": [{ "role": "user", "content": "Hi" }],
+        });
+        let request = decoded(a, &body, &[("anthropic-beta", "context-1m-2025-08-07")]);
+        for window in [LONG_CONTEXT_TOKENS, 1_050_000] {
+            let flat = Fields {
+                context_limit: Some(window),
+                ..Fields::default()
+            };
+            assert_eq!(
+                provider_run(&request, a, ResponsesProfile::OPENAI, &flat),
+                Ok(ProviderRun {
+                    searches: 0,
+                    calls: 1,
+                    long_context: false
+                }),
+                "{window}"
+            );
+        }
+        let short = Fields {
+            context_limit: Some(LONG_CONTEXT_TOKENS - 1),
+            ..Fields::default()
+        };
+        assert_eq!(
+            provider_run(&request, a, ResponsesProfile::OPENAI, &short).err(),
+            found("anthropic-beta", "anthropic-beta: context-1m-2025-08-07")
+        );
     }
 }

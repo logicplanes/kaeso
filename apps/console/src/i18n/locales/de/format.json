@@ -315,5 +315,15 @@
   "format.limitKind.cachedTokenBudget": "Cache-Token-Budget",
   "format.limitKind.inputTokenRate": "Input-Token-Rate",
   "format.limitKind.outputTokenRate": "Output-Token-Rate",
-  "format.limitKind.cachedTokenRate": "Cache-Token-Rate"
+  "format.limitKind.cachedTokenRate": "Cache-Token-Rate",
+  "format.guardrail.endpoint.chat": "Chat",
+  "format.guardrail.endpoint.tokenCount": "Token-Zählung",
+  "format.guardrail.endpoint.embedding": "Embedding",
+  "format.guardrail.endpoint.rerank": "Reranking",
+  "format.guardrail.endpoint.decision": "Entscheidung",
+  "format.guardrail.endpoint.image": "Bild-Prompt",
+  "format.guardrail.endpoint.video": "Video-Prompt",
+  "format.guardrail.endpoint.speech": "Sprache",
+  "format.guardrail.endpoint.soundEffect": "Soundeffekt",
+  "format.guardrail.endpoint.music": "Musik"
 }

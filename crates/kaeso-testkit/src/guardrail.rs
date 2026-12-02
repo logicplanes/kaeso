@@ -29,7 +29,8 @@ struct Inner {
 /// A guardrail for tests. `/check` blocks any text with `forbidden`, replaces `secret` with
 /// `[REDACTED]` and allows the rest; `?block=` and `?replace=` choose other words. `/slow`
 /// answers after three seconds, `/fail` with 500, `/moved` with a redirect to `/check` and
-/// `/nonsense` with JSON that is no verdict.
+/// `/nonsense` with JSON that is no verdict, and `/misshapen` with a `replace` of one message
+/// that has one text part more than it was sent.
 pub struct MockGuardrail {
     pub addr: SocketAddr,
     inner: Arc<Inner>,
@@ -50,6 +51,7 @@ impl MockGuardrail {
             .route("/fail", post(fail))
             .route("/moved", post(moved))
             .route("/nonsense", post(nonsense))
+            .route("/misshapen", post(misshapen))
             .with_state(inner.clone());
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
@@ -200,4 +202,21 @@ async fn nonsense(
 ) -> Json<Value> {
     remember(&inner, "/nonsense", &headers, &raw);
     Json(json!({"verdict": "fine"}))
+}
+
+async fn misshapen(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> Json<Value> {
+    let body = remember(&inner, "/misshapen", &headers, &raw);
+    let mut messages = body.get("messages").cloned().unwrap_or(Value::Null);
+    if let Some(parts) = messages
+        .get_mut(0)
+        .and_then(|m| m.get_mut("content"))
+        .and_then(Value::as_array_mut)
+    {
+        parts.push(json!({ "type": "text", "text": "one more" }));
+    }
+    Json(json!({ "action": "replace", "messages": messages }))
 }

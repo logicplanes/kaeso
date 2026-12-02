@@ -59,7 +59,7 @@ An OpenAI app gets ElevenLabs' words without its `spacing` and `audio_event` ent
 
 ## Errors
 
-ElevenLabs answers `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`; older endpoints `{"detail": {"status", "message"}}`, validation `{"detail": [{"loc", "msg"}]}`. Kaeso reads all three, maps `type` and `code` to the error kind (`insufficient_credits` and `payment_required` to billing, `rate_limit_error` to rate limited) and writes its own errors to ElevenLabs apps in the documented shape. ElevenLabs' own errors pass on as they came, with their status.
+ElevenLabs answers `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`; older endpoints `{"detail": {"status", "message"}}`, validation `{"detail": [{"loc", "msg"}]}`. Kaeso reads all three, maps `type` and `code` to the error kind (`insufficient_credits` and `payment_required` to billing, `rate_limit_error` to rate limited, and `bad_prompt` and `bad_composition_plan`, the [music guide](https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music)'s refused prompts, to content filtered) and writes its own errors to ElevenLabs apps in the documented shape. A request Kaeso refuses for its content, such as one a guardrail blocks, is 400 with the type `validation_error` and the code `bad_prompt`. ElevenLabs' own errors pass on as they came, with their status.
 
 ## Image generations
 
