@@ -304,6 +304,7 @@ impl Opening {
                 &eff.model_id,
             ),
             sends_audio: kind == RequestKind::Transcription,
+            runs_searches: false,
         };
         let reservation = state
             .limits
