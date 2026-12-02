@@ -429,14 +429,23 @@ fn a_value_masked_as_a_json_number_goes_back_into_json_as_a_number() {
         r#"{"card":4111111111111111,"note":"card 4111111111111111"}"#
     );
     assert_eq!(r.restore("card [CARD_1]"), "card 4111111111111111");
-    let both = restoring(
+    let texted = restoring(
         r#"{"card":4111111111111111}"#,
         "and as text 4111111111111111",
     );
     assert_eq!(
+        texted.restore_json(r#"{"card":"[CARD_1]"}"#),
+        r#"{"card":4111111111111111}"#,
+        "plain text elsewhere doesn't make the number a string"
+    );
+    let both = restoring(
+        r#"{"card":4111111111111111,"copy":"4111111111111111"}"#,
+        "nothing",
+    );
+    assert_eq!(
         both.restore_json(r#"{"card":"[CARD_1]"}"#),
         r#"{"card":"4111111111111111"}"#,
-        "a value the request also wrote as text stays a string"
+        "a value the request also had as a whole JSON string stays a string"
     );
     let mut merged = Restorer::default();
     merged.extend(&r);
@@ -485,5 +494,31 @@ fn a_match_inside_a_json_number_or_literal_quotes_the_whole_token() {
     assert_eq!(
         mask_json_text(r#"{"price":42.50,"currency":"USD"}"#, &pairs),
         r#"{"price":"[PRICE_1].50","currency":"USD"}"#
+    );
+}
+
+#[test]
+fn whole_and_partial_numbers_go_back_as_the_numbers_they_were() {
+    let mut r = Rules {
+        custom: vec![CustomRule {
+            name: "price".to_owned(),
+            pattern: r"\b42\b".to_owned(),
+            action: RuleAction::Mask,
+        }],
+        ..Rules::default()
+    };
+    r.restore = true;
+    let scanner = r.compile().unwrap();
+    let mut m = scanner.masker();
+    let sent = m.json(r#"{"quantity":42,"price":42.50}"#).unwrap();
+    assert_eq!(sent, r#"{"quantity":"[PRICE_1]","price":"[PRICE_1].50"}"#);
+    let restorer = m.restorer().unwrap();
+    assert_eq!(
+        restorer.restore_json(&sent),
+        r#"{"quantity":42,"price":42.50}"#
+    );
+    assert_eq!(
+        restorer.restore_json(r#"{"note":"[PRICE_1] items at [PRICE_1].50"}"#),
+        r#"{"note":"42 items at 42.50"}"#
     );
 }

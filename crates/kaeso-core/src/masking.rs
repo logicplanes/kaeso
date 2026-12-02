@@ -508,8 +508,8 @@ impl Scanner {
             blocked: None,
             masked: Vec::new(),
             logged: Vec::new(),
-            bare: BTreeSet::new(),
-            quoted: BTreeSet::new(),
+            tokens: BTreeMap::new(),
+            ambiguous: BTreeSet::new(),
         }
     }
 }
@@ -534,9 +534,10 @@ pub struct Masker<'s> {
     pub blocked: Option<String>,
     masked: Vec<(String, String)>,
     logged: Vec<(String, String)>,
-    // Masked values found outside a JSON string, and those found inside one or in plain text.
-    bare: BTreeSet<String>,
-    quoted: BTreeSet<String>,
+    // Each JSON number or literal a masked value lay in, as the string it became and the
+    // token it was; and the strings that were also a whole JSON string, so can't go back bare.
+    tokens: BTreeMap<String, String>,
+    ambiguous: BTreeSet<String>,
 }
 
 impl Masker<'_> {
@@ -616,16 +617,18 @@ impl Masker<'_> {
         if spots.is_empty() {
             return None;
         }
-        let (out, whole) = splice(text, json, &spots);
-        for (spot, whole) in spots.iter().zip(whole) {
-            let value = text
-                .get(spot.start..spot.end)
-                .unwrap_or_default()
-                .to_owned();
-            if whole {
-                self.bare.insert(value);
-            } else {
-                self.quoted.insert(value);
+        let (out, kept) = splice(text, json, &spots);
+        for k in kept {
+            match k {
+                Kept::Token { masked, original } => {
+                    if self.tokens.get(&masked).is_some_and(|o| *o != original) {
+                        self.ambiguous.insert(masked.clone());
+                    }
+                    self.tokens.entry(masked).or_insert(original);
+                }
+                Kept::String(masked) => {
+                    self.ambiguous.insert(masked);
+                }
             }
         }
         Some(out)
@@ -639,8 +642,13 @@ impl Masker<'_> {
     /// What puts the masked values back into a reply, when the rules ask for it.
     pub fn restorer(&self) -> Option<Restorer> {
         (self.scanner.restore && !self.masked.is_empty()).then(|| {
-            let bare: Vec<&String> = self.bare.difference(&self.quoted).collect();
-            Restorer::new(&self.masked, &bare)
+            let tokens = self
+                .tokens
+                .iter()
+                .filter(|(masked, _)| !self.ambiguous.contains(*masked))
+                .map(|(m, o)| (m.clone(), o.clone()))
+                .collect();
+            Restorer::new(&self.masked, tokens)
         })
     }
 }
@@ -685,15 +693,22 @@ fn in_bare_token(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'.' | b'+' | b'-')
 }
 
+enum Kept {
+    // A number or literal that became a string.
+    Token { masked: String, original: String },
+    // A whole JSON string that became this one.
+    String(String),
+}
+
 // Writes `text` with each spot, in rising order, replaced. In JSON text a spot outside a string
 // lies in a number or literal; that whole token becomes one string, such as `42.50` with `42`
-// masked becoming `"[PRICE_1].50"`, so the text stays JSON. Says for each spot whether it was a
-// whole token by itself.
-fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<bool>) {
+// masked becoming `"[PRICE_1].50"`, so the text stays JSON. Says what each such token was, and
+// which whole strings were masked, so a reply can get the token back.
+fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<Kept>) {
     let bytes = text.as_bytes();
     let mut quoted = json.then(|| Quoted::new(text));
     let mut out = String::with_capacity(text.len());
-    let mut whole = vec![false; spots.len()];
+    let mut kept = Vec::new();
     let mut at = 0;
     let mut i = 0;
     while let Some(s) = spots.get(i) {
@@ -702,6 +717,10 @@ fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<bool>) {
             continue;
         }
         if !quoted.as_mut().is_some_and(|q| !q.inside(s.start)) {
+            let quote = |at: Option<usize>| at.and_then(|i| bytes.get(i)) == Some(&b'"');
+            if json && quote(s.start.checked_sub(1)) && quote(Some(s.end)) {
+                kept.push(Kept::String(s.with.clone()));
+            }
             out.push_str(text.get(at..s.start).unwrap_or_default());
             out.push_str(&s.with);
             at = s.end;
@@ -727,9 +746,10 @@ fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<bool>) {
             j += 1;
         }
         token.push_str(text.get(k..to).unwrap_or_default());
-        if let Some(w) = whole.get_mut(i) {
-            *w = j == i + 1 && from == s.start && to == s.end;
-        }
+        kept.push(Kept::Token {
+            masked: token.clone(),
+            original: text.get(from..to).unwrap_or_default().to_owned(),
+        });
         out.push_str(text.get(at..from).unwrap_or_default());
         out.push('"');
         out.push_str(&token);
@@ -738,7 +758,7 @@ fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<bool>) {
         i = j;
     }
     out.push_str(text.get(at..).unwrap_or_default());
-    (out, whole)
+    (out, kept)
 }
 
 /// Puts masked values back where a text names their placeholders.
@@ -746,38 +766,32 @@ fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<bool>) {
 pub struct Restorer {
     pairs: Vec<(String, String)>,
     longest: usize,
-    // Placeholders of values the request held only outside a JSON string, such as a card number
-    // written as a JSON number: in JSON text they go back without the placeholder's quotes.
-    bare: BTreeSet<String>,
+    // JSON numbers and literals masked as strings, such as `"[CARD_1]"` for a card number
+    // written as a number: in JSON text the string goes back as the token it was.
+    tokens: Vec<(String, String)>,
 }
 
 impl Restorer {
-    fn new(masked: &[(String, String)], bare: &[&String]) -> Restorer {
+    fn new(masked: &[(String, String)], tokens: Vec<(String, String)>) -> Restorer {
         let pairs: Vec<(String, String)> =
             masked.iter().map(|(v, p)| (p.clone(), v.clone())).collect();
         let longest = pairs.iter().map(|(p, _)| p.len()).max().unwrap_or(0);
-        let bare = masked
-            .iter()
-            .filter(|(v, _)| bare.contains(&v))
-            .map(|(_, p)| p.clone())
-            .collect();
         Restorer {
             pairs,
             longest,
-            bare,
+            tokens,
         }
     }
 
-    /// Restores a JSON text, such as a tool call's arguments: a value the request wrote as a
-    /// bare JSON value, such as a number, goes back bare where the text quotes its placeholder.
+    /// Restores a JSON text, such as a tool call's arguments: a string that is exactly what a
+    /// number or literal of the request became, such as `"[PRICE_1].50"`, goes back as that
+    /// number or literal.
     pub fn restore_json(&self, text: &str) -> String {
         let mut out = text.to_owned();
-        for (p, v) in &self.pairs {
-            if self.bare.contains(p) {
-                let quoted = format!("\"{p}\"");
-                if out.contains(quoted.as_str()) {
-                    out = out.replace(quoted.as_str(), v);
-                }
+        for (masked, original) in &self.tokens {
+            let quoted = format!("\"{masked}\"");
+            if out.contains(quoted.as_str()) {
+                out = out.replace(quoted.as_str(), original);
             }
         }
         self.restore(&out)
@@ -800,7 +814,11 @@ impl Restorer {
                 self.pairs.push(pair.clone());
             }
         }
-        self.bare.extend(other.bare.iter().cloned());
+        for token in &other.tokens {
+            if !self.tokens.contains(token) {
+                self.tokens.push(token.clone());
+            }
+        }
         self.longest = self.longest.max(other.longest);
     }
 
