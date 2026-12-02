@@ -277,6 +277,21 @@ describe("Donut and ShareBar", () => {
     expect(screen.getByRole("img", { name: /^Requests by model: / })).toBeInTheDocument();
     for (const entry of container.querySelectorAll("li > span")) expect(entry).toHaveClass("h-28");
   });
+
+  it("keeps the rows of the most entries it shows, loading or not, however many parts there are", () => {
+    const rows = (c: HTMLElement) => (c.querySelector("ul") as HTMLElement).style.gridTemplateRows;
+    const { container, rerender } = render(<ShareBar aria-label="Requests by model" slices={[]} loading entries={6} />);
+    expect(rows(container)).toBe("repeat(3, var(--spacing-28))");
+    expect(container.querySelector("ul")).toHaveClass("grid-cols-2");
+    rerender(<ShareBar aria-label="Requests by model" slices={slices.slice(0, 1)} entries={6} />);
+    expect(rows(container)).toBe("repeat(3, var(--spacing-28))");
+    const legend = screen.getByRole("list", { name: "Legend" });
+    expect(within(legend).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(legend).getByText("Checkout assistant")).toHaveClass("truncate");
+    expect(within(legend).getByText("100%")).toHaveClass("tabular");
+    rerender(<ShareBar aria-label="Requests by model" slices={slices} entries={1} />);
+    expect(rows(container)).toBe("repeat(1, var(--spacing-28))");
+  });
 });
 
 describe("chart helpers", () => {

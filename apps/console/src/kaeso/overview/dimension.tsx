@@ -405,11 +405,11 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
                 slices={shareSlices((e) => e.cost)}
                 formatValue={(v) => o.money.period(v.toFixed(6))}
               />
-              {unpricedNote && (
-                <Text as="p" variant="caption" tone="tertiary" className="mt-12">
-                  {unpricedNote}
-                </Text>
-              )}
+              {/* The note's line stays, empty while the numbers load or when every request has a price, so the cell keeps its
+                  height whatever the answer says. */}
+              <Text as="p" variant="caption" tone="tertiary" className="mt-12" {...(unpricedNote ? {} : { "aria-hidden": true })}>
+                {unpricedNote ?? "\u00a0"}
+              </Text>
             </CellInset>
           </DashboardCell>
         )}
