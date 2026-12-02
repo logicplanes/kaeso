@@ -26,7 +26,7 @@ Fly.io 没有适用于多应用项目的部署按钮，因此用 Fly 的命令�
 1. 把主密钥生成到 `KAESO_MASTER_KEYS` 中，并把 `echo` 输出的内容复制到密码管理器：
 
    ```bash
-   export KAESO_MASTER_KEYS=$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)
+   export KAESO_MASTER_KEYS=$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)
    echo $KAESO_MASTER_KEYS
    ```
 

@@ -36,7 +36,7 @@ The console's development server passes `/platform`, `/v1`, `/mcp`, `/oauth`, `/
 | `mail` | Mailpit, which catches every email the gateway sends | `http://127.0.0.1:58025`, SMTP on `127.0.0.1:51025` |
 | `provider` | A mock of the OpenAI, Anthropic, xAI and Together AI APIs, so you need no provider key | Inside the stack only |
 | `mcp` | A mock MCP server with X-like tools: `http://mcp:8080/mcp` speaks every version, `/modern/mcp` only `2026-07-28` and `/legacy/mcp` only the versions with `initialize` | Inside the stack only |
-| `idp` | A mock OpenID Connect provider for single sign-on | `http://idp.localhost:18091` |
+| `idp` | A mock identity provider for single sign-on, over OpenID Connect and SAML (metadata at `/saml/metadata`) | `http://idp.localhost:18091` |
 | `releases` | Mock Kaeso releases and a mock updater for **Instance** › **Updates** | `http://127.0.0.1:18092` |
 | `accounts` | A mock of ChatGPT sign-in at `auth.openai.com` and of Grok sign-in and the xAI API at `auth.x.ai` and `api.x.ai` inside the stack, with a test certificate the gateway trusts | `http://127.0.0.1:18093` |
 | `master-key` | Writes the gateway's master key into a volume before the gateway starts | |

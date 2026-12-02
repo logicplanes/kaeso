@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO org_saml (org_id, sso_url, certificates, metadata_url, metadata_read_at, metadata_checked_at, name_id_format, email_attribute, name_attribute, groups_attribute, idp_initiated) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (org_id) DO UPDATE SET sso_url = $2, certificates = $3, metadata_url = $4, metadata_read_at = $5, metadata_checked_at = $6, name_id_format = $7, email_attribute = $8, name_attribute = $9, groups_attribute = $10, idp_initiated = $11",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "84f2adff00ccdde5bad2218cfc33f93f58d59b78e78e8d33ad0e7c0eda2e3f41"
+}

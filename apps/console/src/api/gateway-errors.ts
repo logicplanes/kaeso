@@ -3,7 +3,7 @@ import { locale, t } from "~/i18n";
 import english from "~/i18n/locales/en/errors.json";
 
 type Values = Record<string, string>;
-type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "toolChoice" | "timeoutStage" | "wait";
+type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "codeOr" | "toolChoice" | "timeoutStage" | "wait";
 
 type ErrorKey = keyof typeof english;
 
@@ -263,6 +263,18 @@ const messages = (): Rule[] => [
   rule("errors.dnsUnreadable", () => t("errors.dnsUnreadable", "The domain's DNS records couldn't be read; try again shortly.")),
   rule("errors.ssoRequiredStopFirst", () => t("errors.ssoRequiredStopFirst", "SSO is required in this organization; stop requiring it first.")),
   rule("errors.setUpSsoFirst", () => t("errors.setUpSsoFirst", "Set up an SSO connection before requiring SSO.")),
+  rule("errors.ssoProtocol", () => t("errors.ssoProtocol", "`protocol` is `oidc` or `saml`.")),
+  rule("errors.samlOnlyWithSaml", () => t("errors.samlOnlyWithSaml", "Send `saml` only with the protocol `saml`.")),
+  rule("errors.samlRequired", () => t("errors.samlRequired", "`saml` is required for a SAML connection.")),
+  rule("errors.samlNoOidcFields", () => t("errors.samlNoOidcFields", "A SAML connection takes no `issuer`, `client_id` or `client_secret`.")),
+  rule("errors.samlMetadataOne", () => t("errors.samlMetadataOne", "Send either `metadata_url` or `metadata_xml`, not both.")),
+  rule("errors.samlMetadataNeeded", () => t("errors.samlMetadataNeeded", "Send `metadata_url` or `metadata_xml` for a new SAML connection.")),
+  rule("errors.samlMetadataHttps", () => t("errors.samlMetadataHttps", "`metadata_url` must be an https URL.")),
+  rule("errors.samlMetadataUnusable", () => t("errors.samlMetadataUnusable", "The identity provider's SAML metadata can't be used.")),
+  rule("errors.samlSignedRequests", () => t("errors.samlSignedRequests", "The identity provider wants signed sign-in requests, which Kaeso doesn't send.")),
+  rule("errors.samlSignInHttps", () => t("errors.samlSignInHttps", "The identity provider's sign-in address must be an https URL.")),
+  rule("errors.samlNameIdFormat", () => t("errors.samlNameIdFormat", "`name_id_format` is `email`, `persistent` or `unspecified`.")),
+  rule("errors.samlAttributeLength", (v) => t("errors.samlAttributeLength", "`{field}` is at most 200 characters.", v)),
   rule("errors.keyLifetimeRange", () => t("errors.keyLifetimeRange", "Use 1 to 3650 days, or null for no limit.")),
   rule("errors.alreadyHasAccount", (v) => t("errors.alreadyHasAccount", "{email} already has an account.", v)),
   rule("errors.cannotDeactivateSelf", () => t("errors.cannotDeactivateSelf", "You cannot deactivate your own account here.")),
@@ -319,6 +331,25 @@ const messages = (): Rule[] => [
   rule("errors.fromOnOrBeforeTo", () => t("errors.fromOnOrBeforeTo", "`from` must be on or before `to`.")),
   rule("errors.logsUnavailable", () => t("errors.logsUnavailable", "Request logs are unavailable right now; try again shortly.")),
   rule("errors.logsOff", () => t("errors.logsOff", "Request logs are off on this install.")),
+  rule("errors.scoreRange", (v) => t("errors.scoreRange", "`{param}` must be a number from 0 to 1.", v)),
+  rule("errors.scoreValue", () => t("errors.scoreValue", "`score` must be a number from 0 to 1, `true` or `false`.")),
+  rule("errors.scoreName", (v) => t("errors.scoreName", "`{param}` must be 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`.", v)),
+  rule("errors.scoreComment", () => t("errors.scoreComment", "`comment` must be a string of at most 2000 characters.")),
+  rule("errors.scoreUser", () => t("errors.scoreUser", "`user` must be a string of at most 256 characters.")),
+  rule("errors.feedbackArchived", () => t("errors.feedbackArchived", "The project is archived; its requests cannot be scored.")),
+  rule("errors.feedbackAuthor", () => t("errors.feedbackAuthor", "Scoring a request needs a member or a project key.")),
+  rule("errors.modelApi.feedbackUnavailable", () => t("errors.modelApi.feedbackUnavailable", "Kaeso cannot record feedback right now. Try again shortly.")),
+  rule("errors.modelApi.feedbackFields", () =>
+    t("errors.modelApi.feedbackFields", "The feedback takes only `request_id`, `score`, `name`, `comment` and `user`."),
+  ),
+  rule("errors.modelApi.feedbackRequestId", () =>
+    t("errors.modelApi.feedbackRequestId", "`request_id` must be a request id, `req_…`, from a reply's `kaeso-request-id` header."),
+  ),
+  rule("errors.modelApi.feedbackNotYet", (v) =>
+    t("errors.modelApi.feedbackNotYet", "Request `{id}` isn't in the request log of this key's project yet; send the score once its reply has ended.", v),
+  ),
+  rule("errors.modelApi.feedbackNoRequest", (v) => t("errors.modelApi.feedbackNoRequest", "Request `{id}` isn't in the request log of this key's project.", v)),
+  rule("errors.modelApi.feedbackLogsOff", () => t("errors.modelApi.feedbackLogsOff", "Request logs are off on this install, so there is no request to score.")),
   rule("errors.daysRangeInstall", (v) => t("errors.daysRangeInstall", "Must be 1 to {max} days on this install.", v)),
   rule("errors.orgContentLoggingOff", () => t("errors.orgContentLoggingOff", "The org has content logging off; a project cannot switch it on.")),
   rule("errors.orgKeepMediaOff", () => t("errors.orgKeepMediaOff", "The org doesn't keep media; a project cannot switch it on.")),
@@ -724,8 +755,33 @@ const messages = (): Rule[] => [
   rule("errors.aliasLength", () => t("errors.aliasLength", "An alias must be 1 to 200 characters.")),
   rule("errors.aliasCharacters", () => t("errors.aliasCharacters", "An alias must not contain spaces, control characters or `/`.")),
   rule("errors.aliasTaken", (v) => t("errors.aliasTaken", "The alias `{name}` exists in this project.", v)),
+  rule("errors.aliasSpelledLike", (v) =>
+    t("errors.aliasSpelledLike", "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name.", v),
+  ),
   rule("errors.aliasOnlyWithRoute", () => t("errors.aliasOnlyWithRoute", "Send `alias` only with `route`.")),
   rule("errors.routeModel", () => t("errors.routeModel", "This model is not in the project's catalogue.")),
+  rule("errors.routeSteps", () => t("errors.routeSteps", "A route has at most 32 steps.")),
+  rule("errors.routeDepth", () => t("errors.routeDepth", "A route is at most 12 steps deep.")),
+  rule("errors.routeTimeout", () => t("errors.routeTimeout", "A timeout is 1 to 3600 seconds.")),
+  rule("errors.routeRetries", () => t("errors.routeRetries", "A step tries its model again at most 3 times.")),
+  rule("errors.routeFallBackOn", () => t("errors.routeFallBackOn", "Choose when this step falls back, or remove its fallback.")),
+  rule("errors.routeRules", () => t("errors.routeRules", "A condition has 1 to 10 rules.")),
+  rule("errors.routeSplitHeader", () => t("errors.routeSplitHeader", "Name the header this split reads.")),
+  rule("errors.routeSplitHeaderOnly", () => t("errors.routeSplitHeaderOnly", "Only a split by header reads a header; remove `header`.")),
+  rule("errors.routeSplitBranches", () => t("errors.routeSplitBranches", "A split has 2 to 8 branches.")),
+  rule("errors.routeWeight", () => t("errors.routeWeight", "A branch's weight is 1 to 99 percent.")),
+  rule("errors.routeWeights", () => t("errors.routeWeights", "A split's weights add up to 100 percent.")),
+  rule("errors.routeBestBranches", () => t("errors.routeBestBranches", "A `best` step has 2 to 8 branches.")),
+  rule("errors.routeBestFallBackOn", () => t("errors.routeBestFallBackOn", "Choose when this step moves on to its next branch.")),
+  rule("errors.routeHeaderValueOnly", () => t("errors.routeHeaderValueOnly", "This rule only checks whether the header is sent; remove its value.")),
+  rule("errors.routeHeaderValue", () => t("errors.routeHeaderValue", "Give the header's value, up to 200 characters.")),
+  rule("errors.routeFormats", () => t("errors.routeFormats", "Choose each format once, at least one.")),
+  rule("errors.routeTokens", () => t("errors.routeTokens", "Tokens are 1 to 10,000,000.")),
+  rule("errors.routeTestHeaders", () => t("errors.routeTestHeaders", "Send up to 20 headers.")),
+  rule("errors.routeTestHeaderValue", () => t("errors.routeTestHeaderValue", "A header's value is up to 200 characters.")),
+  rule("errors.routeHeaderName", () => t("errors.routeHeaderName", "A header name is a lowercase HTTP token of up to 100 characters.")),
+  rule("errors.routeSecretHeader", () => t("errors.routeSecretHeader", "Routes can't read this header, since it carries credentials.")),
+  rule("errors.routeIds", () => t("errors.routeIds", "List 1 to 100 entries, each once.")),
   rule("errors.aliasModelsRemoved", (v) => t("errors.aliasModelsRemoved", "The alias `{alias}` has no model left for this request; ask a project admin.", v)),
   rule("errors.modelIdForm", () => t("errors.modelIdForm", "A model id has 1 to 200 characters and no spaces.")),
   rule("errors.modelIdDots", () => t("errors.modelIdDots", "`model_id` can't be `.` or `..`, or have either between slashes.")),
@@ -1182,6 +1238,7 @@ const messages = (): Rule[] => [
   rule("errors.guardrails.notOrgGuardrail", (v) => t("errors.guardrails.notOrgGuardrail", "`{id}` is not a guardrail of this organization.", v)),
   rule("errors.guardrails.twice", (v) => t("errors.guardrails.twice", "`{id}` is in the list twice.", v)),
   rule("errors.guardrails.testNeedsReply", () => t("errors.guardrails.testNeedsReply", "A test of the `reply` phase needs a `reply`.")),
+  rule("errors.guardrails.testReplyChat", () => t("errors.guardrails.testReplyChat", "Only chat replies are checked; test the `reply` phase with `chat`.")),
   rule("errors.guardrails.urlOnlyHttp", () => t("errors.guardrails.urlOnlyHttp", "`url` is only for guardrails of kind `http`.")),
   rule("errors.guardrails.rulesOnlyRules", () => t("errors.guardrails.rulesOnlyRules", "`rules` is only for guardrails of kind `rules`.")),
   rule("errors.guardrails.rulesNeeded", () => t("errors.guardrails.rulesNeeded", "Guardrails of kind `rules` need `rules`.")),
@@ -1226,6 +1283,11 @@ const messages = (): Rule[] => [
   ),
   rule("errors.notFound.modelLine", () => t("errors.notFound.modelLine", "No such model line, or you cannot see it.")),
   rule("errors.modelApi.noSuchModel", (v) => t("errors.modelApi.noSuchModel", "The model `{model}` does not exist or this key may not use it.", v)),
+  rule(
+    "errors.modelApi.spelledLike",
+    (v) => t("errors.modelApi.spelledLike", "The model `{model}` does not exist or this key may not use it; it could mean {aliases}.", v),
+    { aliases: "codeOr" },
+  ),
   rule("errors.modelApi.noRoute", (v) => t("errors.modelApi.noRoute", "Kaeso does not serve `{path}`.", v)),
   rule("errors.modelApi.method", (v) => t("errors.modelApi.method", "`{path}` does not accept `{method}` requests.", v)),
   rule("errors.modelApi.restarting", () => t("errors.modelApi.restarting", "Kaeso is restarting and ended this request. Send it again.")),
@@ -1537,11 +1599,16 @@ const compiled = () =>
 
 const codeSpans = /^`[^`]+`( `[^`]+`)*$/;
 
+// The list is joined around placeholders, so the space between Chinese words and a code span
+// never lands inside a span that starts or ends with a Chinese character.
 function codeSpanList(value: string, type: "conjunction" | "disjunction"): string | undefined {
   const parts = value.split(", ");
   if (!parts.every((p) => codeSpans.test(p))) return undefined;
-  const joined = new Intl.ListFormat(locale(), { type }).format(parts);
-  return joined.replace(/([\u4e00-\u9fff])`/g, "$1 `").replace(/`([\u4e00-\u9fff])/g, "` $1");
+  const joined = new Intl.ListFormat(locale(), { type }).format(parts.map((_, i) => `\u{E000}${i}\u{E001}`));
+  return joined
+    .replace(/([\u4e00-\u9fff])\u{E000}/gu, "$1 \u{E000}")
+    .replace(/\u{E001}([\u4e00-\u9fff])/gu, "\u{E001} $1")
+    .replace(/\u{E000}(\d+)\u{E001}/gu, (_, i: string) => parts[Number(i)] ?? "");
 }
 
 const converters: Record<Convert, (value: string) => string | undefined> = {
@@ -1553,6 +1620,7 @@ const converters: Record<Convert, (value: string) => string | undefined> = {
   },
   codeList: (value) => codeSpanList(value, "conjunction"),
   codeChoice: (value) => codeSpanList(value, "disjunction"),
+  codeOr: (value) => codeSpanList(value.replace(/ or (`[^`]+`)$/, ", $1"), "disjunction"),
   toolChoice: (value) => apply(compiled().toolChoices, value) ?? (codeSpans.test(value) ? value : undefined),
   timeoutStage: (value) => apply(compiled().timeoutStages, value),
   number: (value) => (/^\d+(\.\d+)?$/.test(value) ? formatNumber(Number(value), { maximumFractionDigits: 9 }) : value),

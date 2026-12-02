@@ -10,4 +10,9 @@ describe("copyName", () => {
     expect(copyName(long, new Set())).toMatch(/a-copy$/);
     expect(copyName(long, new Set([`${"a".repeat(195)}-copy`]))).toBe(`${"a".repeat(193)}-copy-2`);
   });
+
+  it("skips a name another alias has in another spelling, which the gateway refuses", () => {
+    expect(copyName("fast", new Set(["Fast_Copy"]))).toBe("fast-copy-2");
+    expect(copyName("fast", new Set(["FAST-COPY", "fast__copy-2"]))).toBe("fast-copy-3");
+  });
 });

@@ -1293,6 +1293,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             credential_id: Uuid::nil(),
             source_id: Uuid::nil(),
             reasoning_effort: String::new(),
+            route_choices: String::new(),
         },
         ContentRow {
             request_id: id,
@@ -1392,14 +1393,14 @@ async fn exports_stream_large_ranges_in_both_formats() {
     assert!(text.starts_with("id,started_at,"));
     assert!(
         text.lines().next().unwrap().ends_with(
-            ",source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort"
+            ",source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback"
         ),
         "{text}"
     );
     assert_eq!(text.lines().count(), 2501);
     assert!(
         text.lines().skip(1).all(|l| l.ends_with(
-            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\""
+            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\",\"\""
         )),
         "the overhead, the breakpoints, the upload and the response cache are exported, and a stream's processing time is empty for other requests"
     );
@@ -1856,7 +1857,7 @@ async fn no_query_reaches_another_orgs_logs() {
 async fn requests_never_wait_for_clickhouse_and_drops_are_counted() {
     let env = env(&[
         ("KAESO_CLICKHOUSE_URL", "http://127.0.0.1:1"),
-        ("KAESO_LOGS_BUFFER_SIZE", "2KiB"),
+        ("KAESO_LOGS_BUFFER_SIZE", "3KiB"),
     ])
     .await;
     for _ in 0..10 {
@@ -3094,7 +3095,7 @@ async fn kaeso_tags_label_a_request_in_the_log_its_filter_and_its_export() {
         text.lines()
             .nth(1)
             .unwrap()
-            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\""),
+            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\",\"\""),
         "{text}"
     );
 }

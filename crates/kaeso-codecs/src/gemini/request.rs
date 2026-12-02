@@ -555,7 +555,7 @@ fn decode_generation(
 }
 
 pub(crate) fn check(req: &Request, ctx: &EgressCtx) -> Result<(), KppError> {
-    let target = ctx.origin(D);
+    let target = ctx.target(D);
     check_foreign(req, &target)?;
     let (Request::Generate(r) | Request::CountTokens(r)) = req else {
         return Err(KppError::unsupported_by(
@@ -672,7 +672,7 @@ pub(crate) fn encode(req: &Request, ctx: &mut EgressCtx) -> Result<EncodedReques
         return Err(KppError::unsupported_by("request", D, ""));
     };
     let path = ctx.gemini_profile.path(&r.model, action)?;
-    let target = ctx.origin(D);
+    let target = ctx.target(D);
     let body = if action == GeminiAction::CountTokens {
         let own = r.extras.is_from(D);
         let wrapped = if own {

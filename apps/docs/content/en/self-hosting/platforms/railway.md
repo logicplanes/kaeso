@@ -47,7 +47,8 @@ The edge reads the client's address from `X-Real-IP`, which Railway's proxy over
 1. Generate a master key, and keep it in a password manager:
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. Install the Railway CLI, sign in and create an empty project:

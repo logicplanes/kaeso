@@ -54,11 +54,12 @@ echo KAESO_MAIL_TRANSPORT=log >> .env
 
 ### Create the master key
 
-The master key encrypts the provider keys that Kaeso stores. Generate one into `master-keys`, which Compose hands to the gateway as a Docker secret:
+The master key encrypts the provider keys that Kaeso stores. Generate one into `master-keys`, which Compose hands to the gateway as a Docker secret. `--log-driver none` keeps the key out of Docker's container logs, and `umask 077` creates the file readable only by you:
 
 ```bash
-docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} \
-  master-key generate > master-keys
+(umask 077 && docker run --rm --log-driver none \
+  ghcr.io/logicplanes/kaeso-gateway:{{version}} \
+  master-key generate > master-keys)
 sudo chown 65532:65532 master-keys && sudo chmod 0400 master-keys
 ```
 
@@ -193,6 +194,8 @@ docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
 The command's old name, `kaeso`, still works for now ([the gateway's command](upgrades.md#the-gateways-command-is-kaeso-gateway)).
+
+`setup-link`, `user sign-in-link` and `master-key generate` print secrets. Run them with `docker compose exec`, whose output Docker doesn't log, or in a one-off container with `docker run --rm --log-driver none`.
 
 | Command | Does |
 | --- | --- |

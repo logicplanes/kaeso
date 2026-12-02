@@ -59,7 +59,7 @@ OpenAI 应用收到的 ElevenLabs 词不含其 `spacing` 和 `audio_event` 条�
 
 ## 错误
 
-ElevenLabs 返回 `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`；较早的端点返回 `{"detail": {"status", "message"}}`，校验错误返回 `{"detail": [{"loc", "msg"}]}`。Kaeso 读取这三种结构，把 `type` 和 `code` 映射为错误类型（`insufficient_credits` 和 `payment_required` 映射为计费，`rate_limit_error` 映射为速率限制），并以文档规定的结构向 ElevenLabs 应用写出自己的错误。ElevenLabs 自己的错误连同其状态码按原样传递。
+ElevenLabs 返回 `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`；较早的端点返回 `{"detail": {"status", "message"}}`，校验错误返回 `{"detail": [{"loc", "msg"}]}`。Kaeso 读取这三种结构，把 `type` 和 `code` 映射为错误类型（`insufficient_credits` 和 `payment_required` 映射为计费，`rate_limit_error` 映射为速率限制，[音乐指南](https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music)中被拒绝提示词的 `bad_prompt` 和 `bad_composition_plan` 映射为内容过滤），并以文档规定的结构向 ElevenLabs 应用写出自己的错误。Kaeso 因内容而拒绝的请求（例如被防护规则拦截的请求）返回 400，类型为 `validation_error`，代码为 `bad_prompt`。ElevenLabs 自己的错误连同其状态码按原样传递。
 
 ## 图片生成
 

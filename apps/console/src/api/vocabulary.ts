@@ -266,6 +266,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.logsContentView.description", "See request and response bodies in the logs."),
   ],
   "logs.export": () => [t("rights.logsExport.name", "Export logs"), t("rights.logsExport.description", "Export the project's request logs.")],
+  "logs.feedback.manage": () => [
+    t("rights.logsFeedbackManage.name", "Score requests"),
+    t("rights.logsFeedbackManage.description", "Give a logged request feedback scores and remove them."),
+  ],
   "logs.content.manage": () => [
     t("rights.logsContentManage.name", "Switch content logging"),
     t("rights.logsContentManage.description", "Switch content logging and kept media on or off for this project."),

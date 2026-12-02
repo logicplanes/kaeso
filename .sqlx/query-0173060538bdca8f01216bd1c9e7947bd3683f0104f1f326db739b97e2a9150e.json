@@ -1,0 +1,148 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT org_id, sso_url, certificates, metadata_url, metadata_read_at, metadata_checked_at, name_id_format, email_attribute, name_attribute, groups_attribute, idp_initiated FROM org_saml WHERE org_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "org_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "org_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sso_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "sso_url"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "certificates",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "certificates"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "metadata_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "metadata_url"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "metadata_read_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "metadata_read_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "metadata_checked_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "metadata_checked_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "name_id_format",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "name_id_format"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "email_attribute",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "email_attribute"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "name_attribute",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "name_attribute"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "groups_attribute",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "groups_attribute"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "idp_initiated",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "idp_initiated"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0173060538bdca8f01216bd1c9e7947bd3683f0104f1f326db739b97e2a9150e"
+}

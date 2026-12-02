@@ -389,6 +389,8 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           <CellInset>
             <ShareBar
               aria-label={t("kaeso.analytics.requestShare", "Share of requests")}
+              loading={loading}
+              entries={SHARES + 1}
               slices={shareSlices((e) => e.requests)}
               formatValue={(v) => formatNumber(v)}
             />
@@ -399,14 +401,16 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             <CellInset>
               <ShareBar
                 aria-label={t("kaeso.analytics.costShareTitle", "Share of cost")}
+                loading={loading}
+                entries={SHARES + 1}
                 slices={shareSlices((e) => e.cost)}
                 formatValue={(v) => o.money.period(v.toFixed(6))}
               />
-              {unpricedNote && (
-                <Text as="p" variant="caption" tone="tertiary" className="mt-12">
-                  {unpricedNote}
-                </Text>
-              )}
+              {/* The note's line stays, empty while the numbers load or when every request has a price, so the cell keeps its
+                  height whatever the answer says. */}
+              <Text as="p" variant="caption" tone="tertiary" className="mt-12" {...(unpricedNote ? {} : { "aria-hidden": true })}>
+                {unpricedNote ?? "\u00a0"}
+              </Text>
             </CellInset>
           </DashboardCell>
         )}

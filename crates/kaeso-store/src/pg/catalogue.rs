@@ -498,6 +498,33 @@ pub async fn insert_alias(
     Ok(r.rows_affected() == 1)
 }
 
+// Holds the project's alias names for the rest of the transaction: names that differ only in
+// case, `_` or `-` are refused by the gateway, which no constraint can check for it.
+pub async fn lock_alias_names(db: impl PgExecutor<'_>, project_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('alias_names:' || $1::uuid::text, 0))",
+        project_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn alias_names(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+) -> Result<Vec<(Uuid, String)>, StoreError> {
+    Ok(sqlx::query!(
+        "SELECT id, name FROM aliases WHERE project_id = $1 ORDER BY name",
+        project_id
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(|r| (r.id, r.name))
+    .collect())
+}
+
 pub async fn list_aliases(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
@@ -533,19 +560,21 @@ pub async fn get_alias(
     .transpose()
 }
 
+// Writes only what changes: a name or route read earlier could undo another change made since.
 pub async fn update_alias(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     id: Uuid,
-    name: &str,
-    route: &Step,
+    name: Option<&str>,
+    route: Option<&Step>,
 ) -> Result<Option<bool>, StoreError> {
     let r = sqlx::query!(
-        "UPDATE aliases SET name = $3, route = $4, updated_at = now() WHERE project_id = $1 AND id = $2",
+        "UPDATE aliases SET name = COALESCE($3, name), route = COALESCE($4, route), updated_at = now() \
+         WHERE project_id = $1 AND id = $2",
         project_id,
         id,
         name,
-        route_json(route)?
+        route.map(route_json).transpose()?
     )
     .execute(db)
     .await;

@@ -1,11 +1,11 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use kaeso_core::catalogue::resolve::{Catalogue, validate_alias_name};
-use std::collections::BTreeSet;
+use kaeso_core::catalogue::resolve::{Catalogue, spelling, validate_alias_name};
+use std::collections::{BTreeSet, HashMap};
 
 use kaeso_codecs::HeaderList;
-use kaeso_core::catalogue::route::{self, AppFormat, Feature, Step, Traced};
+use kaeso_core::catalogue::route::{self, AppFormat, BestBy, Feature, Step, Traced};
 use kaeso_core::id::{
     AliasId, ApiKeyId, CatalogueModelId, OrgId, ProjectId, ServiceAccountId, UserId,
 };
@@ -22,6 +22,7 @@ use crate::platform::json::Body;
 use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::services::catalogue as service;
+use crate::services::measurements;
 use crate::state::AppState;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -40,6 +41,11 @@ pub struct AliasView {
     #[doc = "Whether the name is also a real model's name, which the alias hides\n\
         in this project."]
     pub shadows_model: bool,
+    #[doc = "The project's other aliases whose names differ from this one only in\n\
+        case, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\n\
+        for `opus-5.5`, reaches neither this alias nor them; exact names still do.\n\
+        Creating or renaming refuses such names, so this lists pairs saved before."]
+    pub spelled_like: Vec<String>,
     #[doc = "Created."]
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
@@ -63,7 +69,15 @@ async fn views(
     state: &AppState,
     project: uuid::Uuid,
     rows: Vec<AliasRow>,
+    names: &[(uuid::Uuid, String)],
 ) -> ApiResult<Vec<AliasView>> {
+    let mut by_spelling: HashMap<String, Vec<(uuid::Uuid, &str)>> = HashMap::new();
+    for (id, name) in names {
+        by_spelling
+            .entry(spelling(name))
+            .or_default()
+            .push((*id, name));
+    }
     let entries = catalogue::list(&state.pg, project).await?;
     let domain = Catalogue::new(
         entries
@@ -78,6 +92,13 @@ async fn views(
         .map(|a| AliasView {
             id: AliasId::from_uuid(a.id),
             shadows_model: domain.shadows(&a.name, &loaded.snapshot),
+            spelled_like: by_spelling
+                .get(&spelling(&a.name))
+                .into_iter()
+                .flatten()
+                .filter(|(id, _)| *id != a.id)
+                .map(|(_, name)| (*name).to_owned())
+                .collect(),
             models: a
                 .route
                 .models_in_order()
@@ -99,7 +120,8 @@ async fn views(
 
 async fn one(state: &AppState, row: AliasRow) -> ApiResult<AliasView> {
     let project = row.project_id;
-    views(state, project, vec![row])
+    let names = catalogue::alias_names(&state.pg, project).await?;
+    views(state, project, vec![row], &names)
         .await?
         .pop()
         .ok_or_else(|| ApiError::not_found("alias"))
@@ -122,6 +144,34 @@ pub(super) async fn check_route(
 
 fn check_name(name: &str) -> ApiResult<()> {
     validate_alias_name(name).map_err(|m| ApiError::invalid("name", format!("An alias {m}.")))
+}
+
+// Apps that send display names (`Opus 5.5`) would reach neither of two names that spell alike. A
+// name already held is left alone: it is this alias's own, or the unique constraint's 409.
+async fn check_spelling(
+    db: &mut sqlx::PgConnection,
+    project: uuid::Uuid,
+    name: &str,
+    own: Option<uuid::Uuid>,
+) -> ApiResult<()> {
+    catalogue::lock_alias_names(&mut *db, project).await?;
+    let spelled = spelling(name);
+    let names = catalogue::alias_names(&mut *db, project).await?;
+    if names.iter().any(|(_, existing)| existing == name) {
+        return Ok(());
+    }
+    match names
+        .into_iter()
+        .find(|(id, other)| Some(*id) != own && spelling(other) == spelled)
+    {
+        Some((_, other)) => Err(ApiError::invalid(
+            "name",
+            format!(
+                "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name."
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 fn audited(name: &str, route: &Step) -> serde_json::Value {
@@ -164,6 +214,7 @@ pub async fn create(
     check_route(&state, project.id, &req.route).await?;
     let id = AliasId::new();
     let mut tx = state.pg.begin().await?;
+    check_spelling(&mut tx, project.id, &req.name, None).await?;
     if !catalogue::insert_alias(
         &mut *tx,
         id.uuid(),
@@ -207,7 +258,10 @@ pub async fn list(
 ) -> ApiResult<Json<List<AliasView>>> {
     let project = ctx.project()?.project.id;
     let rows = catalogue::list_aliases(&state.pg, project).await?;
-    Ok(Json(List::complete(views(&state, project, rows).await?)))
+    let names: Vec<(uuid::Uuid, String)> = rows.iter().map(|r| (r.id, r.name.clone())).collect();
+    Ok(Json(List::complete(
+        views(&state, project, rows, &names).await?,
+    )))
 }
 
 async fn alias_row(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<AliasRow> {
@@ -263,17 +317,27 @@ pub async fn update(
 ) -> ApiResult<Json<AliasView>> {
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let row = alias_row(&state, &ctx, &id).await?;
-    let name = req.name.clone().unwrap_or_else(|| row.name.clone());
-    check_name(&name)?;
-    let route = match req.route {
-        Some(route) => {
-            check_route(&state, row.project_id, &route).await?;
-            route
-        }
-        None => row.route.clone(),
-    };
+    if let Some(name) = &req.name {
+        check_name(name)?;
+    }
+    if let Some(route) = &req.route {
+        check_route(&state, row.project_id, route).await?;
+    }
     let mut tx = state.pg.begin().await?;
-    match catalogue::update_alias(&mut *tx, row.project_id, row.id, &name, &route).await? {
+    if let Some(name) = &req.name {
+        check_spelling(&mut tx, row.project_id, name, Some(row.id)).await?;
+    }
+    let name = req.name.clone().unwrap_or_else(|| row.name.clone());
+    let route = req.route.clone().unwrap_or_else(|| row.route.clone());
+    match catalogue::update_alias(
+        &mut *tx,
+        row.project_id,
+        row.id,
+        req.name.as_deref(),
+        req.route.as_ref(),
+    )
+    .await?
+    {
         None => {
             return Err(ApiError::Conflict(format!(
                 "The alias `{name}` exists in this project."
@@ -355,6 +419,11 @@ pub struct TracedRequest {
     #[doc = "The request's input tokens."]
     #[serde(default)]
     pub input_tokens: u64,
+    #[doc = "The request's output limit in tokens. A `best` step by `cost` counts\n\
+        the output the route's models wrote for recent requests, but no more than\n\
+        this."]
+    #[serde(default)]
+    pub max_output_tokens: Option<u64>,
     #[doc = "The API key it is sent with."]
     #[serde(default)]
     pub key: Option<ApiKeyId>,
@@ -385,10 +454,33 @@ pub struct TestHeader {
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The steps a request takes through a route, in order.")]
 pub struct RouteTrace {
-    #[doc = "Every condition and split the request passes and every model it would\n\
-        try, in order; each model after the first is tried when the one before\n\
-        it fails."]
+    #[doc = "Every condition, split and `best` step the request passes and every\n\
+        model it would try, in order; each model after the first is tried when one\n\
+        before it fails for a reason its step or a `best` step around it moves on\n\
+        for."]
     pub steps: Vec<TraceStep>,
+    #[doc = "Every `best` step of the route with its branches' numbers for this\n\
+        request, also the ones it doesn't reach, such as behind a condition."]
+    pub rankings: Vec<TraceRanking>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "A `best` step of a route and how it ranks its branches for a request.")]
+pub struct TraceRanking {
+    #[doc = "Where the step is in the route."]
+    pub path: String,
+    #[doc = "What the step compares its branches by."]
+    pub by: BestBy,
+    #[doc = "The branches in the order it tries them, each from 0."]
+    pub order: Vec<u32>,
+    #[doc = "Whether the first branch goes first to be measured: it has too few\n\
+        recent samples to be compared, and a small share of requests tries it."]
+    pub explored: bool,
+    #[doc = "Whether measurements could be read. Without them the step takes its\n\
+        branches in the route's order."]
+    pub measured: bool,
+    #[doc = "Every branch in the route's order, with the number it is compared by."]
+    pub branches: Vec<TraceBranch>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -424,6 +516,44 @@ pub enum TraceStep {
         #[doc = "Its draw from 0 to 99, which falls into the branch's share."]
         draw: u8,
     },
+    #[doc = "A `best` step the request passes."]
+    Best {
+        #[doc = "Where the step is in the route."]
+        path: String,
+        #[doc = "What the step compares its branches by."]
+        by: BestBy,
+        #[doc = "The branch it tries first, from 0."]
+        branch: u32,
+        #[doc = "The branches in the order it tries them, each from 0."]
+        order: Vec<u32>,
+        #[doc = "Whether the first branch goes first to be measured: it has too few\n\
+            recent samples to be compared, and a small share of requests tries it."]
+        explored: bool,
+        #[doc = "Whether measurements could be read. Without them the step takes its\n\
+            branches in the route's order."]
+        measured: bool,
+        #[doc = "Every branch in the route's order, with the number it is compared by."]
+        branches: Vec<TraceBranch>,
+    },
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "A branch of a `best` step and the number it is compared by now.")]
+pub struct TraceBranch {
+    #[doc = "The first model the request reaches in the branch, whose number counts."]
+    pub catalogue_model_id: Option<CatalogueModelId>,
+    #[doc = "The number in the unit of the step's `by`: for `latency` milliseconds to\n\
+        the first token of a streamed request, or to the whole reply of another, for\n\
+        `throughput` output tokens per 1000 seconds, for `cost` billionths of a US\n\
+        dollar for this request, for `least_busy` the requests in flight at the\n\
+        gateway that answers. None when it isn't known."]
+    #[schema(example = 412)]
+    pub value: Option<u64>,
+    #[doc = "For `latency` and `throughput`: how many recent requests the number\n\
+        averages, older ones counting less. Below 5 the branch isn't compared and\n\
+        gets a small share of requests instead."]
+    #[schema(example = 37)]
+    pub samples: Option<u32>,
 }
 
 #[utoipa::path(
@@ -431,8 +561,9 @@ pub enum TraceStep {
     path = "/orgs/{org}/projects/{project}/aliases/trace",
     summary = "Shows the steps a request would take through a route, without sending it.",
     description = "Checks the route as saving it would, then sends the request's facts\n\
-    through it: the conditions it passes, the branch each split draws and every\n\
-    model it would try in order. Nothing is called or logged.",
+    through it: the conditions it passes, the branch each split draws, what each\n\
+    `best` step chooses by its branches' current numbers and every model it would\n\
+    try in order. Nothing is called or logged.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
     request_body = RouteTraceRequest,
@@ -459,6 +590,34 @@ pub async fn trace(
         .map(|k| k.uuid())
         .or(r.member.map(|m| m.uuid()))
         .or(r.service_account.map(|s| s.uuid()));
+    let models = service::project_models(&state, project).await?;
+    let org = ctx.org()?.id().uuid();
+    let named = r.key.is_some() || r.member.is_some() || r.service_account.is_some();
+    let access = models.access(
+        r.key.map(|k| k.uuid()),
+        r.member.map(|m| m.uuid()),
+        r.service_account.map(|s| s.uuid()),
+    );
+    let compared = measurements::Compared::of(&state.valkey, org, &req.route, &models.catalogue);
+    let scores = match &compared {
+        Some(c) => {
+            let read = measurements::read(&state.valkey, &c.keys()).await;
+            c.scores(
+                &state,
+                &models.catalogue,
+                &models.providers,
+                measurements::Ask {
+                    input: r.input_tokens,
+                    cap: r.max_output_tokens,
+                    streamed: r.features.contains(&Feature::Streaming),
+                },
+                read.as_deref(),
+                state.clock.now(),
+                &|m| !named || access.allows(m.uuid()),
+            )
+        }
+        None => route::Scores::default(),
+    };
     let facts = route::Facts {
         alias: req.alias.map(|a| a.uuid()).unwrap_or_default(),
         request: uuid::Uuid::from_u64_pair(r.seed, 0),
@@ -467,6 +626,7 @@ pub async fn trace(
         headers: &headers,
         uses: &r.features,
         input_tokens: r.input_tokens,
+        scores: &scores,
         key: r.key,
         member: r.member,
         service_account: r.service_account,
@@ -477,7 +637,7 @@ pub async fn trace(
         .trace(&facts)
         .into_iter()
         .map(|t| match t {
-            Traced::Model { path, step } => {
+            Traced::Model { path, step, .. } => {
                 attempt += 1;
                 TraceStep::Model {
                     path,
@@ -497,7 +657,45 @@ pub async fn trace(
                 weight,
                 draw,
             },
+            Traced::Best { path, by, ranking } => {
+                let r = ranked(path, by, &ranking, scores.live);
+                TraceStep::Best {
+                    branch: r.order.first().copied().unwrap_or(0),
+                    path: r.path,
+                    by: r.by,
+                    order: r.order,
+                    explored: r.explored,
+                    measured: r.measured,
+                    branches: r.branches,
+                }
+            }
         })
         .collect();
-    Ok(Json(RouteTrace { steps }))
+    let rankings = req
+        .route
+        .rankings(&facts)
+        .into_iter()
+        .map(|r| ranked(r.path, r.by, &r.ranking, scores.live))
+        .collect();
+    Ok(Json(RouteTrace { steps, rankings }))
+}
+
+fn ranked(path: String, by: BestBy, ranking: &route::Ranking, measured: bool) -> TraceRanking {
+    let at = |b: &usize| u32::try_from(*b).unwrap_or(u32::MAX);
+    TraceRanking {
+        path,
+        by,
+        order: ranking.order.iter().map(at).collect(),
+        explored: ranking.explored,
+        measured,
+        branches: ranking
+            .candidates
+            .iter()
+            .map(|c| TraceBranch {
+                catalogue_model_id: c.model,
+                value: c.value,
+                samples: c.samples,
+            })
+            .collect(),
+    }
 }

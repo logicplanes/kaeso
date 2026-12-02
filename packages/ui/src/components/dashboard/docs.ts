@@ -49,7 +49,7 @@ export const docs = {
   },
   Readout: {
     description:
-      "A cell's number on its text edge: the value and an optional unit word, then a line with its change or a quiet note. The line is always there at `md`, so readouts side by side start their content at the same height.",
+      "A cell's number on its text edge: the value and an optional unit word, then a line with its change or a quiet note. The line is always there, empty or loading too, so readouts side by side start their content at the same height and a note that arrives with the data moves nothing.",
     props: {
       change: "The change against the previous period, written as text by `Delta`.",
       detail: 'A quiet note after the change: "0.7% of requests".',
@@ -73,7 +73,7 @@ export const docs = {
       loading: "While the rows load: `rows` lines of their shape.",
       onOpen: "Called with a row's id when it is chosen; without it, rows are plain text. Rows that open something grow to 44px on a touch screen.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
-      rows: "How many lines the loading state shows.",
+      rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) an empty or short list keeps that room, so nothing under it moves.",
     },
   },
   ModelCard: {

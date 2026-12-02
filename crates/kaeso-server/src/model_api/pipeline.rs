@@ -11,7 +11,7 @@ use kaeso_codecs::continuity::Unresolved;
 use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::catalogue::Entry;
-use kaeso_core::catalogue::resolve::{Access, Alias, ResolveError, Resolved};
+use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
@@ -36,8 +36,8 @@ use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
 };
 use super::hooks::{
-    Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, FellBack, Outcome, Reservation,
-    SHUT_DOWN, Sink, Source,
+    Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
+    Reservation, SHUT_DOWN, Sink, Source,
 };
 use super::input_count::InputCounter;
 use super::listing::project_models;
@@ -48,6 +48,7 @@ use crate::services::continuity;
 use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::log_media::Keep;
+use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::state::AppState;
 
@@ -113,6 +114,13 @@ pub(super) struct Recording {
     step_wait: Option<Duration>,
     // `kaeso-limits` for the attempt that answered, or for the limit that refused it.
     limits: Option<HeaderValue>,
+    // The attempt's request counts as one its model is serving until the request ends.
+    busy: Option<super::in_flight::Busy>,
+    // A route compares the attempt's model by its measurements, so its answer adds to them.
+    measuring: Option<measurements::Measuring>,
+    // When the attempt saw its stream's first output, or had its whole reply.
+    first_output: Option<Instant>,
+    replied: Option<Instant>,
 }
 
 impl Recording {
@@ -163,11 +171,29 @@ impl Recording {
     // attempt that failed before sending waited for no provider. Cooldowns only hold a step for
     // later requests and never wait, so no other wait of a step is the provider's.
     fn attempt_failed(&mut self, at: Instant) {
+        self.busy = None;
+        self.measuring = None;
         if let Some(sent) = self.sent_at.take() {
             self.waited = self
                 .waited
                 .saturating_add(at.saturating_duration_since(sent));
         }
+    }
+
+    // What a request a model answered adds to the model's measurements; a request it didn't
+    // answer, or one the app left, adds nothing.
+    fn sample(&self, o: &Outcome) -> Option<measurements::Sample> {
+        if !(200..300).contains(&o.status) || o.cancelled {
+            return None;
+        }
+        let timing = measurements::Timing {
+            sent: self.sent_at?,
+            first_output: self.first_output,
+            replied: self.replied,
+            ended: Instant::now(),
+        };
+        let usage = o.usage.as_ref().filter(|_| !o.usage_estimated);
+        Some(measurements::Sample::of(o.stream, timing, usage))
     }
 
     fn timing(&mut self) -> HeaderValue {
@@ -234,6 +260,10 @@ impl Recording {
         };
         let (sink, state) = (self.sink.clone(), self.state.clone());
         let logging = self.logging.take();
+        let sample = self.measuring.take().and_then(|at| {
+            let sample = self.sample(&o)?;
+            Some((at, sample))
+        });
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await {
@@ -248,6 +278,9 @@ impl Recording {
             }
             crate::services::guardrails::rules::mask_logged(&mut o);
             sink.finish_charged(&state, o, done).await;
+            if let Some((at, sample)) = sample {
+                measurements::record(&state.valkey, &at, sample, state.clock.now()).await;
+            }
         });
         (noted, charged)
     }
@@ -367,6 +400,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         alias: None,
         line: None,
         fallbacks: Vec::new(),
+        chose: Vec::new(),
         gemini: None,
         image: None,
         transcription: None,
@@ -534,6 +568,10 @@ async fn serve_attached(
         serving: Some(crate::metrics::Serving::start()),
         step_wait: None,
         limits: None,
+        busy: None,
+        measuring: None,
+        first_output: None,
+        replied: None,
     };
     let cut = state.in_flight.cut();
     let done = tokio::select! {
@@ -1133,6 +1171,39 @@ fn no_such_model(model: &str) -> KppError {
     .with_param("model")
 }
 
+pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
+    alias.route.models().iter().any(|m| access.allows(m.uuid()))
+}
+
+// Only aliases with a model the key may use are named, as `/v1/models` lists only those.
+pub(super) fn spelled_like(
+    model: &str,
+    aliases: &[String],
+    catalogue: &Catalogue,
+    access: &Access<'_>,
+) -> KppError {
+    let mut usable: Vec<&str> = aliases
+        .iter()
+        .filter(|name| catalogue.alias(name).is_some_and(|a| usable(a, access)))
+        .map(String::as_str)
+        .collect();
+    usable.sort_unstable();
+    let spans: Vec<String> = usable.iter().map(|a| format!("`{a}`")).collect();
+    let named = match spans.split_last() {
+        None => return no_such_model(model),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+    };
+    error(
+        ErrorKind::NotFound,
+        404,
+        format!(
+            "The model `{model}` does not exist or this key may not use it; it could mean {named}."
+        ),
+    )
+    .with_param("model")
+}
+
 fn answers_busy() -> KppError {
     error(
         ErrorKind::Overloaded,
@@ -1487,6 +1558,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                     error(ErrorKind::InvalidRequest, 400, e.to_string()).with_param("model"),
                     Stage::AmbiguousModel(name.clone()),
                 ),
+                ResolveError::SpelledLikeSeveral { name, aliases } => Failure::new(
+                    spelled_like(
+                        name,
+                        aliases,
+                        &models.catalogue,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnknownModel(name.clone()),
+                ),
             })?,
     };
     if let Resolved::Model(entry, _) = &target
@@ -1530,6 +1610,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         &mut req,
     ))
     .await?;
+    // Speech is priced by its characters, which the guardrails may have changed.
+    if let (Some(_), Request::Speech(r)) = (&guards, &req) {
+        rec.outcome().media = Some(super::media::units_of_speech(r));
+    }
     let sh = Shared {
         ingress,
         kind,
@@ -1588,8 +1672,9 @@ async fn preload(state: &AppState, org: Uuid, project: Uuid) {
 }
 
 // The request phase: the project's guardrails see the decoded request once, before the response
-// cache and the first step, so a blocked prompt is never answered and every step of an alias
-// gets the checked request. Only chat requests are checked.
+// cache and the first step, so a blocked prompt is never answered, the cache keys on the checked
+// text and every step of an alias gets the checked request. A request without text for them, a
+// transcription or a voice change, passes unchecked.
 async fn guard_request(
     state: &AppState,
     rec: &mut Recording,
@@ -1597,7 +1682,7 @@ async fn guard_request(
     (source, ingress, request_bytes): (Source, DialectId, usize),
     req: &mut Request,
 ) -> Result<Option<Guards>, Failure> {
-    let Request::Generate(g) = req else {
+    let Some(endpoint) = crate::services::guardrails::endpoints::Endpoint::of(req) else {
         return Ok(None);
     };
     let armed = crate::services::guardrails::of_project(state, caller.project_id)
@@ -1622,15 +1707,16 @@ async fn guard_request(
         service_account: caller
             .service_account_id
             .map(|s| ServiceAccountId::from_uuid(s).to_string()),
-        model: g.model.clone(),
+        model: req.model().to_owned(),
         format: ingress.as_str(),
         source: source.as_str(),
+        endpoint,
         request_bytes,
     };
     let mut runs = Vec::new();
     let mut masks = crate::services::guardrails::Masks::default();
     let checked = Box::pin(crate::services::guardrails::check_request(
-        state, &armed, &ctx, g, &mut runs, &mut masks,
+        state, &armed, &ctx, req, &mut runs, &mut masks,
     ))
     .await;
     rec.outcome().guardrails = runs;
@@ -1825,6 +1911,10 @@ fn sent_effort(req: &Request) -> Option<String> {
 fn begin_attempt(rec: &mut Recording) {
     rec.sent_input = None;
     rec.sent_at = None;
+    rec.busy = None;
+    rec.measuring = None;
+    rec.first_output = None;
+    rec.replied = None;
     rec.keep_in_cache = None;
     let o = rec.outcome();
     o.egress = None;
@@ -2643,13 +2733,16 @@ async fn attempt(
         if response_cache::directive(headers).only_if_cached {
             return Err(fail(Stage::NotCached)(not_cached()));
         }
-        let ectx = egress_ctx(
+        let mut ectx = egress_ctx(
             &app_req,
             &eff.provider,
             plan.dialect,
             &eff.model_id,
             ModelFlags::of(&plan),
         );
+        if let Some(family) = &eff.family {
+            ectx = ectx.with_family(family.clone());
+        }
         let mut generate = g.clone();
         // Anthropic's format needs an output limit, and OpenAI Responses refuses one below 16.
         generate.sampling.max_output_tokens.get_or_insert(16);
@@ -2738,6 +2831,9 @@ async fn attempt(
         &eff.model_id,
         ModelFlags::of(&plan),
     );
+    if let Some(family) = &eff.family {
+        ectx = ectx.with_family(family.clone());
+    }
     if let Some(videos) = eff.provider.videos(&eff.model_id) {
         ectx = ectx.with_videos_profile(videos.profile);
     }
@@ -2946,6 +3042,15 @@ async fn attempt(
     let sent_at = Instant::now();
     rec.sent_at = Some(sent_at);
     rec.outcome().overhead = Some(rec.own_time(sent_at));
+    rec.busy = Some(state.in_flight.serve(measurements::busy_key(
+        caller.org_id,
+        &entry.provider,
+        entry.called(),
+    )));
+    rec.measuring = models
+        .catalogue
+        .measured(entry)
+        .then(|| measurements::Measuring::of(caller.org_id, entry));
     let gathers = streams_upstream && !stream && kind == RequestKind::Generate;
     let deadline = tokio::time::Instant::now() + timeouts.request;
     let late = |_: tokio::time::error::Elapsed| {
@@ -3019,6 +3124,9 @@ async fn attempt(
         held.keep(kept);
     }
     rec.outcome().ttfb = Some(sent_at.elapsed());
+    if matches!(resp.body, ResponseBody::Full(_)) {
+        rec.replied = Some(Instant::now());
+    }
     rec.outcome().upstream_request_id = resp
         .headers
         .get("request-id")
@@ -3087,6 +3195,7 @@ async fn attempt(
         asked: sent_req.map(|req| (app_req, req)),
         platform: platform.clone(),
         flags: ModelFlags::of(&plan),
+        family: eff.family.clone(),
         timeouts,
         sent_bytes,
     };
@@ -3118,6 +3227,7 @@ async fn attempt(
                 }
                 stream::Gathered::Broken(err) => fail(Stage::Reply)(err),
             })?;
+            rec.replied = Some(Instant::now());
             let (mut reply, read) = reply;
             if let Err(e) =
                 Box::pin(guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
@@ -3216,6 +3326,8 @@ async fn attempt(
                         }
                     }
                 };
+                // Output came, or Kaeso stopped waiting for it at the keepalive interval.
+                rec.first_output = Some(Instant::now());
                 if let Some(mut err) = peek_err {
                     redact_key_fragments(&mut err);
                     count_upstream_error(err.kind.as_str(), provider);
@@ -3300,6 +3412,10 @@ async fn attempt(
                 serving: rec.serving.take(),
                 step_wait: None,
                 limits: None,
+                busy: rec.busy.take(),
+                measuring: rec.measuring.take(),
+                first_output: rec.first_output,
+                replied: None,
             };
             let keepalive = state.config.streams.keepalive_interval;
             let carry = carry.map(|c| continuity::StreamCarry::new(state.clone(), c));
@@ -3578,23 +3694,43 @@ async fn attempt(
     }
 }
 
-fn ready(
+// Whether a request that moves on to `from` reaches a model it can try now. It passes models
+// as the route does: unknown ones and ones the caller may not use are passed, a held one is
+// left by its exit for the reason it is held, and a held one without such an exit would be
+// tried, so the request stops there.
+fn reaches_ready(
+    plan: &[route::Planned<'_>],
+    from: usize,
     sh: &Shared<'_>,
     access: &Access<'_>,
     held: &cooldowns::Lookup,
     project: Uuid,
-    model: CatalogueModelId,
     now: OffsetDateTime,
 ) -> bool {
-    sh.models.catalogue.model(model).is_some_and(|entry| {
-        let provider = entry.provider.to_string();
+    let mut i = from;
+    while let Some(p) = plan.get(i) {
+        let Some(entry) = sh.models.catalogue.model(p.step.model) else {
+            i += 1;
+            continue;
+        };
+        if !access.allows(entry.id) {
+            i += 1;
+            continue;
+        }
         let at = cooldowns::Step {
             project,
-            provider: &provider,
+            provider: &entry.provider,
             model: entry.id,
         };
-        access.allows(entry.id) && held.held(&at, now).is_none()
-    })
+        match held.held(&at, now) {
+            None => return true,
+            Some(h) => match p.next(h.reason) {
+                Some(to) if to > i => i = to,
+                _ => return false,
+            },
+        }
+    }
+    false
 }
 
 async fn hold(
@@ -3737,6 +3873,7 @@ async fn route(
     let caller = sh.caller;
     let listed = header_list(sh.headers);
     let uses = route::features_of(&req);
+    let unmeasured = route::Scores::default();
     let facts = route::Facts {
         alias: alias.id,
         request: rec.outcome().request_id.uuid(),
@@ -3750,20 +3887,45 @@ async fn route(
         input_tokens: estimate::tokens_of_bytes(
             u64::try_from(sh.request_bytes).unwrap_or(u64::MAX),
         ),
+        scores: &unmeasured,
         key: caller.key_id.map(ApiKeyId::from_uuid),
         member: caller.user_id.map(UserId::from_uuid),
         service_account: caller.service_account_id.map(ServiceAccountId::from_uuid),
     };
-    let plan = alias.route.plan(&facts);
+    let catalogue = &sh.models.catalogue;
     let access = sh
         .models
         .access(caller.key_id, caller.user_id, caller.service_account_id);
+    let compared =
+        measurements::Compared::of(&state.valkey, caller.org_id, &alias.route, catalogue);
+    // A route without a `best` step asks about the models this request can reach; one with
+    // such a step reaches them in an order the numbers decide, so it asks about all.
+    let unranked = match &compared {
+        None => Some(alias.route.plan(&facts)),
+        Some(_) => None,
+    };
+    let reached: Vec<CatalogueModelId> = match (&compared, &unranked) {
+        (Some(c), _) => c.models().collect(),
+        (None, Some(plan)) => plan.iter().map(|p| p.step.model).collect(),
+        (None, None) => Vec::new(),
+    };
+    let ask = match &req {
+        Request::Generate(g) => measurements::Ask {
+            input: estimate::input_tokens(g).unwrap_or(facts.input_tokens),
+            cap: g.sampling.max_output_tokens.map(u64::from),
+            streamed: uses.contains(&route::Feature::Streaming),
+        },
+        _ => measurements::Ask {
+            input: facts.input_tokens,
+            ..measurements::Ask::default()
+        },
+    };
     let app_req = Arc::new(req);
     let request_id = rec.outcome().request_id.to_string();
-    let providers: Vec<(String, Uuid)> = plan
+    let providers: Vec<(String, Uuid)> = reached
         .iter()
-        .filter_map(|p| sh.models.catalogue.model(p.step.model))
-        .map(|e| (e.provider.to_string(), e.id))
+        .filter_map(|m| catalogue.model(*m))
+        .map(|e| (e.provider.clone(), e.id))
         .collect();
     let steps: Vec<cooldowns::Step<'_>> = providers
         .iter()
@@ -3773,22 +3935,64 @@ async fn route(
             model: *model,
         })
         .collect();
-    let mut held_steps = state
+    let also = compared
+        .as_ref()
+        .map(measurements::Compared::keys)
+        .unwrap_or_default();
+    let (mut held_steps, read) = state
         .cooldowns
-        .lookup(&state.valkey, &steps, state.clock.now())
+        .lookup_with(&state.valkey, &steps, &also, state.clock.now())
         .await;
+    let scores = compared.as_ref().map(|c| {
+        c.scores(
+            state,
+            catalogue,
+            &sh.models.providers,
+            ask,
+            read.as_deref(),
+            state.clock.now(),
+            &|m| access.allows(m.uuid()),
+        )
+    });
+    let plan = match (unranked, &scores) {
+        (Some(plan), _) => plan,
+        (None, Some(scores)) => alias.route.plan(&route::Facts { scores, ..facts }),
+        (None, None) => alias.route.plan(&facts),
+    };
+    let shows_cost = {
+        let o = rec.outcome();
+        o.chose.clear();
+        o.sees_cost || o.source == Source::Playground
+    };
     let mut failed: Vec<FellBack> = Vec::new();
     let mut walked: Vec<Walked> = Vec::new();
     let mut last: Option<Failure> = None;
     let mut refused = false;
-    for (i, planned) in plan.iter().enumerate() {
+    let mut i = 0;
+    while let Some(planned) = plan.get(i) {
+        for ranked in &planned.passed {
+            let chose = chose(ranked, catalogue);
+            walked.push(Walked {
+                path: chose.path.clone(),
+                model: None,
+                tried: None,
+                best: Some(if shows_cost {
+                    chose.clone()
+                } else {
+                    chose.clone().without_costs()
+                }),
+            });
+            rec.outcome().chose.push(chose);
+        }
         let step = planned.step;
-        let Some(entry) = sh.models.catalogue.model(step.model) else {
+        let Some(entry) = catalogue.model(step.model) else {
             walked.push(Walked {
                 path: planned.path.clone(),
                 model: None,
                 tried: None,
+                best: None,
             });
+            i += 1;
             continue;
         };
         if !access.allows(entry.id) {
@@ -3797,7 +4001,9 @@ async fn route(
                 path: planned.path.clone(),
                 model: None,
                 tried: None,
+                best: None,
             });
+            i += 1;
             continue;
         }
         let model = format!("{}/{}", entry.provider, entry.model_id);
@@ -3809,17 +4015,8 @@ async fn route(
         };
         let now = state.clock.now();
         if let Some(held) = held_steps.held(&at, now)
-            && step.fall_back_on.contains(&held.reason)
-            && plan.get(i + 1..).unwrap_or_default().iter().any(|p| {
-                ready(
-                    sh,
-                    &access,
-                    &held_steps,
-                    caller.project_id,
-                    p.step.model,
-                    now,
-                )
-            })
+            && let Some(to) = planned.next(held.reason)
+            && reaches_ready(&plan, to, sh, &access, &held_steps, caller.project_id, now)
         {
             tracing::debug!(alias = %alias.name, %model, reason = held.reason.as_str(), "an alias step failed moments ago; skipping it");
             metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => provider_id.clone(), "reason" => held.reason.as_str())
@@ -3828,6 +4025,7 @@ async fn route(
                 path: planned.path.clone(),
                 model: Some(model.clone()),
                 tried: None,
+                best: None,
             });
             failed.push(FellBack {
                 catalogue_model_id: entry.id,
@@ -3840,6 +4038,7 @@ async fn route(
                 skipped: true,
                 retried: false,
             });
+            i = to;
             continue;
         }
         let began = Instant::now();
@@ -3864,6 +4063,7 @@ async fn route(
                         duration_ms: None,
                         tries: sent,
                     }),
+                    best: None,
                 });
                 return Ok(done.with_route(&walked));
             }
@@ -3881,6 +4081,7 @@ async fn route(
                 duration_ms: Some(took),
                 tries: sent,
             }),
+            best: None,
         });
         if let Some((reach, held)) = hold(state, &at, &failure, status).await {
             if failure.stage == Stage::PlanLimit && failure.err.retry_after.is_none() {
@@ -3888,15 +4089,13 @@ async fn route(
             }
             held_steps.add(&at, reach, held);
         }
-        let falls = i + 1 < plan.len()
-            && matches!(classify(&failure), Next::Fall(why) if step.fall_back_on.contains(&why));
-        if !falls {
+        let (why, next) = match classify(&failure) {
+            Next::Fall(why) => (why.as_str(), planned.next(why)),
+            Next::Stop => ("stop", None),
+        };
+        let Some(to) = next else {
             failure.served.route = walked;
             return Err(failure);
-        }
-        let why = match classify(&failure) {
-            Next::Fall(why) => why.as_str(),
-            Next::Stop => "stop",
         };
         let said = failure.logged();
         tracing::info!(alias = %alias.name, %model, status, reason = why, error = %said.message, "an alias step failed; falling back");
@@ -3917,6 +4116,7 @@ async fn route(
         rec.admitted = false;
         state.limits.release(state, &held, &request_id).await;
         last = Some(failure);
+        i = to;
     }
     match last {
         Some(mut failure) => {
@@ -3925,11 +4125,15 @@ async fn route(
             failure.served.route = walked;
             Err(failure)
         }
+        // The name the app sent, never the alias's own: a key that may use none of its models
+        // could otherwise learn an alias's name from a display name such as `Opus 5.5`.
         None if refused => {
-            let mut f = Failure::new(
-                no_such_model(&alias.name),
-                Stage::ModelAccess(alias.name.clone()),
-            );
+            let asked = rec
+                .outcome()
+                .requested_model
+                .clone()
+                .unwrap_or_else(|| alias.name.clone());
+            let mut f = Failure::new(no_such_model(&asked), Stage::ModelAccess(asked));
             f.served.route = walked;
             Err(f)
         }
@@ -3941,6 +4145,35 @@ async fn route(
             f.served.route = walked;
             Err(f)
         }
+    }
+}
+
+// What a `best` step chose, naming only the models the caller may use.
+fn chose(ranked: &route::Ranked, catalogue: &kaeso_core::catalogue::resolve::Catalogue) -> Chose {
+    Chose {
+        path: ranked.path.clone(),
+        by: ranked.by,
+        branch: ranked
+            .ranking
+            .order
+            .first()
+            .and_then(|b| u32::try_from(*b).ok())
+            .unwrap_or(0),
+        explored: ranked.ranking.explored,
+        branches: ranked
+            .ranking
+            .candidates
+            .iter()
+            .map(|c| ChoseBranch {
+                model: c
+                    .model
+                    .filter(|_| c.usable)
+                    .and_then(|m| catalogue.model(m))
+                    .map(|e| format!("{}/{}", e.provider, e.model_id)),
+                value: c.value,
+                samples: c.samples,
+            })
+            .collect(),
     }
 }
 

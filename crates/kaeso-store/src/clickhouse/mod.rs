@@ -1,3 +1,4 @@
+pub mod feedback;
 pub mod logs;
 pub mod parts;
 pub mod tool_calls;
@@ -144,6 +145,18 @@ const MIGRATIONS: &[Migration] = &[
         version: 22,
         name: "reasoning_effort",
         sql: include_str!("../../migrations/clickhouse/0022_reasoning_effort.sql"),
+    },
+    Migration {
+        version: 23,
+        name: "request_feedback",
+        sql: include_str!("../../migrations/clickhouse/0023_request_feedback.sql"),
+    },
+    // What each `best` step of an alias's route chose and the numbers it chose by, as JSON;
+    // empty for a route without such a step and for requests logged before.
+    Migration {
+        version: 24,
+        name: "route_choices",
+        sql: include_str!("../../migrations/clickhouse/0024_route_choices.sql"),
     },
 ];
 
@@ -297,7 +310,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 42);
+        assert_eq!(all.len(), 44);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

@@ -192,6 +192,29 @@ impl Buffer {
         self.gauges(self.len());
     }
 
+    /// A request whose log entry is still waiting to be written.
+    pub fn waiting(
+        &self,
+        org: uuid::Uuid,
+        project: uuid::Uuid,
+        request: uuid::Uuid,
+    ) -> Option<crate::services::feedback::Scored> {
+        self.shards.iter().find_map(|q| {
+            q.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .filter_map(|e| e.log.as_deref())
+                .find(|l| l.request_id == request && l.org_id == org && l.project_id == project)
+                .map(|l| crate::services::feedback::Scored {
+                    request_id: l.request_id,
+                    org_id: l.org_id,
+                    project_id: l.project_id,
+                    started_at: l.started_at,
+                    expires_at: l.expires_at,
+                })
+        })
+    }
+
     pub fn len(&self) -> usize {
         self.rows.load(Ordering::Relaxed)
     }
@@ -983,6 +1006,11 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         cost_basis: cost_basis(o).to_owned(),
         source_id: o.source_id.unwrap_or_default(),
         reasoning_effort: o.reasoning_effort.clone().unwrap_or_default(),
+        route_choices: if o.chose.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&o.chose).unwrap_or_default()
+        },
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1193,6 +1221,8 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.egress_dialect,
         &log.provider,
         &log.guardrails,
+        &log.fallbacks,
+        &log.route_choices,
     ]
     .iter()
     .map(|s| s.len() as u64)

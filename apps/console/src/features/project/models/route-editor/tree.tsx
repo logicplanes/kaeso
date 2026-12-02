@@ -6,7 +6,7 @@ import type { CatalogueModelView } from "~/api/generated/types";
 import { modelName } from "~/format/models";
 import { t } from "~/i18n";
 import { edgeId, type DraftStep, type Problem } from "./draft";
-import { conditionSubtitle, conditionTitle, kindLabel, problemLabel, splitSubtitle, splitTitle, weightLabel, type Names } from "./labels";
+import { bestTitle, conditionSubtitle, conditionTitle, kindLabel, problemLabel, splitSubtitle, splitTitle, weightLabel, type Names } from "./labels";
 
 export const START = "start";
 
@@ -34,12 +34,14 @@ export function stepName(step: DraftStep, input: Pick<TreeInput, "models" | "nam
     if (m) return modelName(m);
     return step.model ? t("models.route.removedModel", "Removed model") : t("models.route.noModel", "No model yet");
   }
+  if (step.type === "best") return bestTitle(step);
   return step.type === "condition" ? conditionTitle(step, input.names) : splitTitle(step);
 }
 
 export function glyph(step: DraftStep, models: TreeInput["models"], providerName: (id: string) => string): ReactNode {
   if (step.type === "condition") return <Icon icon={icons.condition} size="sm" />;
   if (step.type === "split") return <Icon icon={icons.split} size="sm" />;
+  if (step.type === "best") return <Icon icon={icons.limit} size="sm" />;
   const m = step.model ? models.get(step.model) : undefined;
   return m ? <ProviderBadge provider={m.provider} name={providerName(m.provider)} model={m.model_id} size="sm" /> : <Icon icon={icons.model} size="sm" />;
 }
@@ -110,6 +112,37 @@ function node(step: DraftStep, input: TreeInput): FlowCanvasNode {
         node: node(step[side], input),
         insertLabel: t("models.route.insertBefore", "Insert a step before {name}", { name: stepName(step[side], input) }),
       })),
+    };
+  }
+  if (step.type === "best") {
+    const fallback: FlowCanvasEdge = {
+      id: edgeId({ kind: "fallback", of: step.id }),
+      label: t("models.route.fallback", "Fallback"),
+      variant: "fallback",
+      addLabel: t("models.route.addFallback", "Add a fallback to {name}", { name }),
+      ...(step.fallback
+        ? {
+            ...into(step.fallback, input),
+            node: node(step.fallback, input),
+            insertLabel: t("models.route.insertBefore", "Insert a step before {name}", { name: stepName(step.fallback, input) }),
+          }
+        : {}),
+    };
+    return {
+      ...base,
+      kind: kindLabel.best(),
+      leading: glyph(step, input.models, input.providerName),
+      subtitle: splitSubtitle(step),
+      children: [
+        ...step.branches.map((b, index) => ({
+          id: edgeId({ kind: "branch", of: step.id, index }),
+          label: t("models.route.branchShort", "Branch {n}", { n: formatNumber(index + 1) }),
+          ...into(b.step, input),
+          node: node(b.step, input),
+          insertLabel: t("models.route.insertBefore", "Insert a step before {name}", { name: stepName(b.step, input) }),
+        })),
+        fallback,
+      ],
     };
   }
   return {

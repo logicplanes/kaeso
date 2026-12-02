@@ -1,6 +1,6 @@
 use kaeso_kpp::{
-    Block, CountTokensResponse, Extras, KppError, Origin, RawUsage, Reply, Response, StopReason,
-    Usage,
+    Block, CountTokensResponse, Extras, KppError, OpaqueKind, Origin, RawUsage, Reply, Response,
+    StopReason, Usage,
 };
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -536,7 +536,12 @@ pub(super) fn output_items(
         i += 1;
         match block {
             Block::ToolCall(c) => {
-                let id = generated_id("fc", &resp.id, index32);
+                let prefix = if namespaces.is_freeform(&c.name) {
+                    "ctc"
+                } else {
+                    "fc"
+                };
+                let id = generated_id(prefix, &resp.id, index32);
                 let mut node = namespaces.call_item(
                     &c.id,
                     &c.name,
@@ -553,6 +558,17 @@ pub(super) fn output_items(
                     ReplyPolicy::Keep => {
                         let mut node = reasoning_node(r, &target, Some(&id));
                         apply(&r.extras, DIALECT, "", &[], &mut node);
+                        items.push(node);
+                    }
+                    ReplyPolicy::Seal => {
+                        let mut node = reasoning_node(r, &target, Some(&id));
+                        apply(&r.extras, DIALECT, "", &[], &mut node);
+                        if r.opaque_of(OpaqueKind::OpenAiEncryptedReasoning).is_some() {
+                            node.insert(
+                                "encrypted_content",
+                                Node::str(crate::continuity::wrap_reasoning(r)),
+                            );
+                        }
                         items.push(node);
                     }
                     ReplyPolicy::Carry => items.push(reasoning_item(

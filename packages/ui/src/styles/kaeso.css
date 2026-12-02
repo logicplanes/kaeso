@@ -136,7 +136,7 @@
 }
 
 @utility transition-arrive {
-  transition-property: margin, opacity;
+  transition-property: opacity;
   transition-duration: var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-standard);
 }

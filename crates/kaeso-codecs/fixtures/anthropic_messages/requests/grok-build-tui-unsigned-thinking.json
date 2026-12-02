@@ -1,0 +1,101 @@
+{
+  "model": "claude-haiku-5-5",
+  "max_tokens": 64000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You are a coding agent working in the user's repository."
+    }
+  ],
+  "tools": [
+    {
+      "name": "run_terminal_command",
+      "description": "Run a shell command in the workspace.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    }
+  ],
+  "stream": true,
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized"
+  },
+  "output_config": {
+    "effort": "medium"
+  },
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "List the files in the docs folder."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The user wants a listing, so I run ls on the docs folder.",
+          "signature": ""
+        },
+        {
+          "type": "tool_use",
+          "id": "call_00_0000000000000000000000AA",
+          "name": "run_terminal_command",
+          "input": {
+            "command": "ls docs",
+            "description": "List the docs folder"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_00_0000000000000000000000AA",
+          "content": "index.md\nsetup.md"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "Two files; I report them.",
+          "signature": ""
+        },
+        {
+          "type": "text",
+          "text": "`docs` holds `index.md` and `setup.md`."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Thanks. What does setup.md cover?"
+        }
+      ]
+    }
+  ]
+}

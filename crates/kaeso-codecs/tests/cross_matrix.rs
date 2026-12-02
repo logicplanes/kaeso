@@ -78,6 +78,21 @@ const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
         "agent messages become messages",
     ),
     (
+        "codex-freeform-apply-patch",
+        DialectId::AnthropicMessages,
+        "custom and local shell calls become tool calls",
+    ),
+    (
+        "codex-freeform-apply-patch",
+        DialectId::OpenAiChat,
+        "custom and local shell calls become tool calls",
+    ),
+    (
+        "codex-freeform-apply-patch",
+        DialectId::Gemini,
+        "custom and local shell calls become tool calls",
+    ),
+    (
         "providers/xai/codex-multi-agent-root",
         DialectId::Gemini,
         "agent messages become messages",

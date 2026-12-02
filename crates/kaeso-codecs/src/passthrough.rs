@@ -80,6 +80,9 @@ pub fn for_stream(
     if !egress.tool_names.is_empty() || !egress.tool_ids.is_empty() {
         return None;
     }
+    if crate::cross::sealed_reasoning(&egress.target(dialect)) {
+        return None;
+    }
     match dialect {
         DialectId::OpenAiChat => {
             if egress.chat_profile.reply.reasoning == ReplyReasoning::ThinkingParts {
@@ -106,8 +109,8 @@ pub fn for_stream(
             if crate::openai_responses::response::excludes_reasoning(encode.request.as_deref()) {
                 return None;
             }
-            if !crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
-                .is_empty()
+            if crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
+                .renames_calls(egress.responses_profile.custom_tools)
             {
                 return None;
             }
@@ -1841,6 +1844,26 @@ mod tests {
 
     fn fixture(rel: &str) -> Vec<u8> {
         std::fs::read(format!("{}/fixtures/{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    #[test]
+    fn streams_whose_reasoning_is_sealed_are_not_passed_through() {
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let passes = |dialect, provider: &str, family: Option<&str>| {
+            let mut ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true))
+                .with_provider(provider);
+            if let Some(f) = family {
+                ectx = ectx.with_family(f);
+            }
+            for_stream(dialect, &ectx, &enc).is_some()
+        };
+        let (a, r) = (DialectId::AnthropicMessages, DialectId::OpenAiResponses);
+        assert!(!passes(a, "deepseek", Some("deepseek-flash")));
+        assert!(!passes(r, "xai", Some("grok")));
+        assert!(passes(a, "anthropic", Some("claude-opus")));
+        assert!(passes(a, "deepseek", None));
+        assert!(passes(r, "openai", Some("gpt-luna")));
+        assert!(passes(r, "xai", None));
     }
 
     fn feed_chunked(

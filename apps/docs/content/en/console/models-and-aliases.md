@@ -93,11 +93,11 @@ Choose **Remove from catalogue** in a model's sheet. Kaeso refuses requests for 
 
 An alias is the project's own name for a model, such as `fast`. Apps send it as the model, and its route picks the model that answers, so you change models without touching the apps.
 
-On the **Aliases** tab, choose **Create alias**. The route editor fills the page: name the alias, then pick a shape under **Start from** (one model, a fallback chain, a route by a header, long prompts to another model, or an A/B test), or choose the first step's model and add fallbacks, conditions and splits with **+** ([alias routes](../concepts/alias-routes.md)). A name has 1 to 200 characters, without spaces or `/`. An alias wins over a model with the same name, and the list marks it **Shadows a model**.
+On the **Aliases** tab, choose **Create alias**. The route editor fills the page: name the alias, then pick a shape under **Start from** (one model, a fallback chain, a route by a header, long prompts to another model, an A/B test, the cheapest model or the fastest model), or choose the first step's model and add fallbacks, conditions, splits and best steps with **+** ([alias routes](../concepts/alias-routes.md)). A name has 1 to 200 characters, without spaces or `/`, and may not differ from another alias's only in case, `_` or `-` ([names as apps show them](#names-as-apps-show-them)). An alias wins over a model with the same name, and the list marks it **Shadows a model**.
 
 To start from an existing alias, choose **Duplicate** in its row's menu or in the route editor's header. The editor opens with its route, unsaved, under the first free name such as `fast-copy`; saving creates a second alias and leaves the first as it was.
 
-Conditions and splits branch downward, their branches side by side; a model's fallbacks hang under it on a dashed line, in the order they are tried, so the route stays as narrow as its widest row of steps. A step's menu, from its **⋯** or with Shift F10, puts a step before it, moves a model to be tried earlier or later, swaps a condition's **Then** and **Else**, or removes it. ⌘Z undoes, ⌘⇧Z redoes and ⌘S saves. A model step's panel sets its timeout and **Try again**: how many times it tries its model again after a short-lived failure, or **The project's setting**.
+Conditions and splits branch downward, their branches side by side; a model's fallbacks hang under it on a dashed line, in the order they are tried, so the route stays as narrow as its widest row of steps. A step's menu, from its **⋯** or with Shift F10, puts a step before it, moves a model to be tried earlier or later, swaps a condition's **Then** and **Else**, or removes it. ⌘Z undoes, ⌘⇧Z redoes and ⌘S saves. A model step's panel sets its timeout and **Try again**: how many times it tries its model again after a short-lived failure, or **The project's setting**. A best step's panel sets what it compares its branches by and shows each branch's current number, read anew every 15 seconds.
 
 Requests take the route once you choose **Save**. Before that, **Changes** shows what saving would change, the saved alias against the draft, line by line. **Audit log** is the [audit log](organizations-and-projects.md#read-the-audit-log) of this alias alone: who created, changed or deleted it, and when, filtered by actor and days. Choose an entry to see the alias before and after; **Restore this version** puts that route back in the editor, and it takes effect once you save it. **See its requests** opens the [request log](request-logs.md) filtered to this alias, for someone who may read it.
 
@@ -114,10 +114,19 @@ Kaeso looks up the model a request names in this order:
 1. An alias of the project: `fast`.
 2. A provider and a model: `anthropic/claude-haiku-4-5`.
 3. A model id: `claude-haiku-4-5`.
+4. An alias's name as an app shows it: `Opus 5.5` for the alias `opus-5.5`.
 
 If two providers have a model with the same id, use the `provider/model` form. Kaeso splits it at the first `/`, so a model id that contains `/` keeps it: `togetherai/Qwen/Qwen3.5-9B` names Together AI's `Qwen/Qwen3.5-9B`.
 
 A model id can contain `/`, such as OpenRouter's `anthropic/claude-sonnet-4.5` or Groq's `openai/gpt-oss-20b`. Kaeso looks for a provider and a model before a model id, so a name that starts with another provider's id goes to that provider. In a project with OpenRouter's `openai/gpt-4o` and OpenAI's `gpt-4o`, `openai/gpt-4o` calls OpenAI. Put the provider in front to be sure: `openrouter/openai/gpt-4o` always calls OpenRouter's model, and `groq/openai/gpt-oss-20b` always calls Groq's.
+
+### Names as apps show them
+
+Some apps send a model's display name instead of its id. In Grok Build (formerly Cursor), for example, a custom model named `Opus 5.5` with Kaeso as its OpenAI base URL sends `"model": "Opus 5.5"`. When no alias, `provider/model` or model id has a name exactly, Kaeso spells the name out and looks among the aliases again. It trims the name, lowercases it, and reads each run of spaces, `_` and `-` as one `-`, so `Opus 5.5`, `opus 5.5` and `OPUS_5.5` all reach the alias `opus-5.5`.
+
+Only aliases are found this way; a model id needs its exact name. The [request log](request-logs.md) shows the name the app sent as the requested model and `opus-5.5` as the alias, and `/v1/models` lists the alias as `opus-5.5`.
+
+Two aliases whose names differ only in case, `_` or `-` would share a spelling, so Kaeso refuses a new or renamed alias whose spelling another alias has. Pairs saved before that keep working by their exact names, and the list marks them **Name clash**. A request that spells their shared name gets 404 with both names; rename one of them, and its old name then reaches the other.
 
 ## Next steps
 

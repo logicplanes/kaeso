@@ -20,7 +20,7 @@ order: 6
 1. 打开 [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2Fquick-server.json/createUIFormUri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2FcreateUiDefinition.json) 并登录。门户从包含最新版本的 `prod` 分支读取模板。
 2. 选择订阅、新的资源组和区域，并填写[参数](#参数)。
 3. 创建部署，等待它完成，大约需要五分钟。
-4. 在部署的 **Outputs** 下复制 `setupLink`，在 [Azure Cloud Shell](https://shell.azure.com) 中或用 Azure CLI 运行。它无需 SSH 即可输出一次性设置链接；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。
+4. 在部署的 **Outputs** 下复制 `setupLink`，在 [Azure Cloud Shell](https://shell.azure.com) 中或用 Azure CLI 运行。它无需 SSH 即可输出一次性设置链接，安装脚本不会把该链接写入扩展的输出；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。
 5. 使用自己的域名时，把它的 CNAME 记录指向 `fqdn` 输出，或把 A 记录指向 `publicIp`。Caddy 会一直重试，直到名称可以解析，然后获取证书。
 
 ## 用 Azure CLI 部署
@@ -47,7 +47,13 @@ az deployment group create --resource-group kaeso --template-file deploy/azure/q
 | `sshSourceAddress` | 允许访问 SSH 的地址范围；留空则保持 22 端口关闭 |
 | `location` | 区域；默认为资源组所在区域 |
 
-模板不包含 Kaeso 的任何机密：安装器在服务器上生成主密钥和密码。把 `/opt/kaeso/master-keys` 的副本与备份分开保存；把 `setupLink` 的脚本换成 `cat /opt/kaeso/master-keys` 即可输出它（[备份和主密钥](../backups.md)）。
+模板不包含 Kaeso 的任何机密：安装器在服务器上生成主密钥和密码。把 `/opt/kaeso/master-keys` 的副本与备份分开保存（[备份和主密钥](../backups.md)）。请用您的 `adminUsername` 和输出 `fqdn` 通过 SSH 读取它，并妥善保管输出的内容：
+
+```bash
+ssh kaeso@kaeso.example.com sudo cat /opt/kaeso/master-keys
+```
+
+SSH 需要设置 `sshSourceAddress`。切勿通过 `setupLink` 或其他运行命令输出该密钥：Azure 会保留运行命令的输出，因此 `setupLink` 只输出设置链接。
 
 ## 更新
 
