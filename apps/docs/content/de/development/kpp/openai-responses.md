@@ -168,7 +168,7 @@ Eine Antwort aus einem anderen Dialekt wird als vollständiges `Response`-Objekt
 - Reasoning eines anderen Dialekts wird zu einem Reasoning-Item mit der ID `rs_kaeso_…` ([Reasoning-Blobs](reasoning.md#reasoning-blobs)). Sein Reasoning-Text ist ein `summary_text`, gefolgt von seinen Zusammenfassungen, und `encrypted_content` ist ein Reasoning-Blob des ursprünglichen Blocks. Der Blob wird gesendet, egal ob die App ihn in `include` angefordert hat. Kaeso speichert nichts, und die Agent-Schleifen der SDKs schicken Ausgabe-Items so zurück, wie sie sie bekommen haben.
 - Antwortdaten, die dieser Dialekt nicht darstellen kann, werden weggelassen ([Antworten](cross-format.md#antworten)): fremde `Unknown`-Blöcke, fremde Zitate und Extras, Bilder, Dokumente und Tool-Ergebnisse.
 - Websuchen von Anthropic werden zu `web_search_call`-Items ([Antworten von Suchen](cross-format.md#weggelassene-tools)), und Aufrufe umbenannter Namespace-Tools bekommen ihren `namespace` zurück ([Tool-Namespaces](cross-format.md#tool-namespaces)). Aufrufe von Freiform-Tools, die als Funktionen gesendet wurden, werden zu `custom_tool_call`-Items ([Freiform-Tools](cross-format.md#freiform-tools)).
-- Nachrichten-, Funktionsaufruf- und Websuche-Items bekommen die IDs `msg_kaeso_…`, `fc_kaeso_…` und `ws_kaeso_…`. Anfragen erkennen diese von Kaeso erfundenen IDs und senden sie nie an einen Anbieter.
+- Nachrichten-, Funktionsaufruf-, Freiform-Tool-Aufruf- und Websuche-Items bekommen die IDs `msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…` und `ws_kaeso_…`. Anfragen erkennen diese von Kaeso erfundenen IDs und senden sie nie an einen Anbieter.
 
 ## Zählung der Eingabe-Token: `TokenCountsResource`
 
@@ -230,7 +230,7 @@ Das Kodieren von KPP-Events aus einem anderen Dialekt erzeugt die vollständige 
 - `reasoning_summary_*`-Part-Events um Zusammenfassungen herum, und `content_part.*` und `reasoning_text.*` um Reasoning-Text herum;
 - dann `response.completed`, oder `response.incomplete` bei `MaxTokens` und `ContentFilter`, mit allen Ausgabe-Items und der Nutzung.
 
-`sequence_number` zählt ab 0. Item-IDs werden erzeugt (`msg_kaeso_…`, `fc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` aus der Antwort-ID und dem Ausgabeindex). `obfuscation` wird nie erzeugt. Ein Stream ohne `ResponseStart` bekommt einen, mit der ID `resp_kaeso_<created_at>` aus `EncodeCtx::created_at`.
+`sequence_number` zählt ab 0. Item-IDs werden erzeugt (`msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` aus der Antwort-ID und dem Ausgabeindex). `obfuscation` wird nie erzeugt. Ein Stream ohne `ResponseStart` bekommt einen, mit der ID `resp_kaeso_<created_at>` aus `EncodeCtx::created_at`.
 
 Blöcke, die bei `ResponseStop` noch offen sind, werden zuerst geschlossen. Nach `ResponseStop` oder `Error` lehnt der Encoder weitere Lebenszyklus-Events ab. Fremde Fehler werden zu einem `error`-Event, mit dem `code` aus der Fehlerart (siehe [Fehler](#fehler-errorresponse)).
 

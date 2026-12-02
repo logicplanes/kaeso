@@ -1807,3 +1807,89 @@ fn parallel_freeform_and_function_calls_stay_one_turn() {
         "{sent}"
     );
 }
+
+#[test]
+fn a_freeform_call_with_its_arguments_only_in_the_finished_item_ends_its_input() {
+    let app = Arc::new(decode(&codex("codex-freeform-apply-patch")));
+    let mut ctx = xai(&app);
+    send(R, &app, &mut ctx).unwrap();
+    let args = r#"{\"city\":\"Boston\",\"unit\":\"celsius\"}"#;
+    let input = serde_json::to_string(&json!({ "input": "hello" })).unwrap();
+    let input = serde_json::to_string(&input).unwrap();
+    let sse = String::from_utf8(fixture(
+        R,
+        "providers/xai/streams/recorded-function-call-stream.sse",
+    ))
+    .unwrap()
+    .split("\n\n")
+    .filter(|e| !e.contains("response.function_call_arguments."))
+    .map(|e| format!("{e}\n\n"))
+    .collect::<String>()
+    .replace("get_weather", "apply_patch")
+    .replace(&format!("\"{args}\""), &input);
+    assert!(sse.contains(r#"{\"input\":\"hello\"}"#), "{sse}");
+    let events = stream_events(R, sse.as_bytes(), &app, &ctx);
+    let input_events: Vec<Value> = events
+        .iter()
+        .filter(|e| {
+            e["type"]
+                .as_str()
+                .unwrap()
+                .starts_with("response.custom_tool_call_input")
+        })
+        .map(|e| json!({"type": e["type"], "delta": e["delta"], "input": e["input"]}))
+        .collect();
+    assert_eq!(
+        input_events,
+        vec![
+            json!({"type": "response.custom_tool_call_input.delta", "delta": "hello", "input": null}),
+            json!({"type": "response.custom_tool_call_input.done", "delta": null, "input": "hello"}),
+        ]
+    );
+}
+
+#[test]
+fn a_replayed_freeform_call_reaches_responses_providers_without_kaesos_item_id() {
+    let app = Arc::new(decode(&codex("codex-freeform-apply-patch")));
+    let mut ctx = EgressCtx::new(&app).with_provider("anthropic");
+    send(A, &app, &mut ctx).unwrap();
+    let mut reply: Value =
+        serde_json::from_slice(&fixture(A, "responses/tools-single.json")).unwrap();
+    for b in reply["content"].as_array_mut().unwrap() {
+        if b["type"] == "tool_use" {
+            b["name"] = json!("apply_patch");
+            b["input"] = json!({ "input": PATCH });
+        }
+    }
+    let items = reply_items(A, &serde_json::to_vec(&reply).unwrap(), &app, &ctx);
+    let call = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["type"] == "custom_tool_call")
+        .unwrap()
+        .clone();
+    assert!(
+        call["id"].as_str().unwrap().starts_with("ctc_kaeso_"),
+        "{call}"
+    );
+    let mut body = codex("codex-freeform-apply-patch");
+    body["input"] = json!([
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix the greeting."}]},
+        call.clone(),
+        {"type": "custom_tool_call_output", "call_id": call["call_id"], "output": "Success."},
+    ]);
+    let req = decode(&body);
+    for (who, mut ctx) in [("OpenAI", openai(&req)), ("SpaceX", xai(&req))] {
+        let sent = send(R, &req, &mut ctx).unwrap();
+        let mut want = call.clone();
+        want.as_object_mut().unwrap().remove("id");
+        let replayed: Vec<&Value> = sent["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["type"] == "custom_tool_call")
+            .collect();
+        assert_eq!(replayed, [&want], "{who}");
+    }
+}

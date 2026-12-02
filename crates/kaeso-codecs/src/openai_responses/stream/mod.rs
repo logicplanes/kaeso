@@ -704,9 +704,11 @@ impl Engine {
                                 .with("delta", Node::str(&input)),
                         )?;
                     }
+                    // Not the function call's `@done`: a provider that sent its arguments only in
+                    // the finished item marks that scope skipped, and this event has no original.
                     self.emit(
                         em,
-                        &sc(prefix, "@done"),
+                        &sc(prefix, "@custom_done"),
                         ev("response.custom_tool_call_input.done")
                             .with("item_id", Node::str(&id))
                             .with("output_index", int(output_index))

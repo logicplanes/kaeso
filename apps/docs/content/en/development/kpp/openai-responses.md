@@ -168,7 +168,7 @@ A reply from another dialect is written as a complete `Response` object:
 - Reasoning of another dialect becomes a reasoning item with the id `rs_kaeso_…` ([reasoning blobs](reasoning.md#reasoning-blobs)). Its reasoning text is one `summary_text`, followed by its summaries, and `encrypted_content` is a reasoning blob of the original block. The blob is sent whether or not the app asked for it in `include`. Kaeso stores nothing, and the SDK agent loops send output items back as received.
 - Reply data this dialect can't show is left out ([replies](cross-format.md#replies)): foreign `Unknown` blocks, foreign citations and extras, images, documents and tool results.
 - Anthropic web searches become `web_search_call` items ([search replies](cross-format.md#tools-left-out)), and calls of flattened namespace tools get their `namespace` back ([tool namespaces](cross-format.md#tool-namespaces)). Calls of freeform tools sent as functions become `custom_tool_call` items ([freeform tools](cross-format.md#freeform-tools)).
-- Message, function call and web search items get the ids `msg_kaeso_…`, `fc_kaeso_…` and `ws_kaeso_…`. Requests recognise these Kaeso-invented ids and never send them to a provider.
+- Message, function call, freeform tool call and web search items get the ids `msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…` and `ws_kaeso_…`. Requests recognise these Kaeso-invented ids and never send them to a provider.
 
 ## Input token count: `TokenCountsResource`
 
@@ -230,7 +230,7 @@ Encoding KPP events from another dialect produces the full canonical sequence:
 - `reasoning_summary_*` part events around summaries, and `content_part.*` and `reasoning_text.*` around reasoning text;
 - then `response.completed`, or `response.incomplete` for `MaxTokens` and `ContentFilter`, with every output item and the usage.
 
-`sequence_number` counts from 0. Item ids are generated (`msg_kaeso_…`, `fc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` from the response id and output index). `obfuscation` is never generated. A stream without `ResponseStart` gets one, with the id `resp_kaeso_<created_at>` from `EncodeCtx::created_at`.
+`sequence_number` counts from 0. Item ids are generated (`msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` from the response id and output index). `obfuscation` is never generated. A stream without `ResponseStart` gets one, with the id `resp_kaeso_<created_at>` from `EncodeCtx::created_at`.
 
 Blocks still open at `ResponseStop` are closed first. After `ResponseStop` or `Error` the encoder refuses further lifecycle events. Foreign errors become an `error` event, with the `code` from the error kind (see [errors](#errors-errorresponse)).
 

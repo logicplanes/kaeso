@@ -133,25 +133,26 @@ pub(crate) fn for_target<'a>(
         DialectId::AnthropicMessages => {
             web_search::for_anthropic(&mut draft)?;
             web_search::for_claude(&mut draft);
-            // After the search mapping, which decides whether the provider gets a server tool.
+            freeform::as_functions(&mut draft, target)?;
+            // After the search mapping, which decides whether the provider gets a server tool, and
+            // the freeform tools, which become the function tools a forced choice names.
             if ctx.messages_profile.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
             history::agent_messages(&mut draft, "Anthropic")?;
             history::as_function_calls(&mut draft)?;
-            freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
             crate::anthropic_messages::apply_profile(&mut draft, &ctx.messages_profile)?;
         }
         DialectId::OpenAiChat => {
             web_search::for_chat(&mut draft)?;
+            freeform::as_functions(&mut draft, target)?;
             if ctx.chat_profile.request.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
             history::agent_messages(&mut draft, ctx.chat_profile.provider)?;
             history::as_function_calls(&mut draft)?;
-            freeform::as_functions(&mut draft, target)?;
             if ctx.chat_profile.request.leading_system_only {
                 fold_later_system(&mut draft, target)?;
             } else {
