@@ -726,7 +726,7 @@ fn a_best_step_reads_with_its_defaults_and_refuses_what_it_cannot_take() {
     let e = refused(best("cost", &[1]));
     assert_eq!(
         (e.param.as_str(), e.message.as_str()),
-        ("route.branches", "A best step has 2 to 8 branches.")
+        ("route.branches", "A `best` step has 2 to 8 branches.")
     );
     assert_eq!(
         refused(best("cost", &[1, 2, 3, 4, 5, 6, 7, 8, 10])).param,
@@ -915,24 +915,214 @@ fn a_best_step_moves_on_for_its_own_reasons_and_ends_with_its_fallback() {
     }));
     let w = World::new();
     let plan = step.plan(&w.facts());
-    let seen: Vec<(&str, Vec<Failure>)> = plan
-        .iter()
-        .map(|p| (p.path.as_str(), p.falls_on.iter().copied().collect()))
-        .collect();
-    let own: Vec<Failure> = default_fall_back_on().into_iter().collect();
+    let paths: Vec<&str> = plan.iter().map(|p| p.path.as_str()).collect();
     assert_eq!(
-        seen,
+        paths,
         [
-            ("route.branches.0.step", own.clone()),
-            ("route.branches.0.step.fallback", vec![Failure::Rejected]),
-            ("route.branches.1.step", vec![Failure::Rejected]),
-            ("route.fallback", own),
+            "route.branches.0.step",
+            "route.branches.0.step.fallback",
+            "route.branches.1.step",
+            "route.fallback",
         ]
     );
+    let next = |at: usize, why: Failure| plan[at].next(why);
+    assert_eq!(next(0, Failure::Unavailable), Some(1), "its own fallback");
+    assert_eq!(
+        next(0, Failure::Rejected),
+        Some(2),
+        "its fallback doesn't take it, the step does: the next branch"
+    );
+    assert_eq!(next(1, Failure::Rejected), Some(2));
+    assert_eq!(next(1, Failure::Unavailable), None);
+    assert_eq!(next(2, Failure::Rejected), Some(3));
+    assert_eq!(next(2, Failure::Limited), None);
+    assert!(plan[3].exits.is_empty());
+    assert_eq!(plan[0].passed.len(), 1);
+    assert_eq!(plan[0].passed[0].path, "route");
+    assert!(plan[1..].iter().all(|p| p.passed.is_empty()));
     assert_eq!(step.primary(), Some(id(1)));
     assert_eq!(step.compares_by(), [BestBy::Cost]);
     assert_eq!(step.paths_of(id(3)), ["route.branches.1.step".to_owned()]);
     let mut moved = step.clone();
     assert_eq!(moved.replace(id(4), id(5)), 1);
     assert!(moved.uses(id(5)));
+}
+
+#[test]
+fn a_failure_leaves_a_nested_best_step_for_the_next_branch_around_it() {
+    let step = route(json!({
+        "type": "best", "by": "cost", "fall_back_on": ["unavailable", "rejected"],
+        "branches": [
+            { "step": {
+                "type": "best", "by": "cost", "fall_back_on": ["unavailable"],
+                "branches": [
+                    { "step": { "type": "model", "model": m(1) } },
+                    { "step": { "type": "model", "model": m(2) } },
+                ],
+            } },
+            { "step": {
+                "type": "best", "by": "latency",
+                "branches": [
+                    { "step": { "type": "model", "model": m(3) } },
+                    { "step": { "type": "model", "model": m(4) } },
+                ],
+            } },
+        ],
+    }));
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, cost) in [(1, 50), (2, 10), (3, 5), (4, 1)] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                cost: Some(cost),
+                ..Numbers::default()
+            },
+        );
+    }
+    let plan = step.plan(&w.facts());
+    let models: Vec<CatalogueModelId> = plan.iter().map(|p| p.step.model).collect();
+    assert_eq!(
+        models,
+        [id(3), id(4), id(2), id(1)],
+        "the outer step ranks each branch by the model it reaches first"
+    );
+    let passed: Vec<Vec<&str>> = plan
+        .iter()
+        .map(|p| p.passed.iter().map(|r| r.path.as_str()).collect())
+        .collect();
+    assert_eq!(
+        passed,
+        [
+            vec!["route", "route.branches.1.step"],
+            vec![],
+            vec!["route.branches.0.step"],
+            vec![],
+        ]
+    );
+    assert_eq!(plan[0].next(Failure::Unsupported), Some(1));
+    assert_eq!(
+        plan[0].next(Failure::Rejected),
+        Some(2),
+        "the inner step doesn't take it, the outer one does"
+    );
+    assert_eq!(plan[1].next(Failure::Rejected), Some(2));
+    assert_eq!(plan[2].next(Failure::Unavailable), Some(3));
+    assert_eq!(plan[2].next(Failure::Rejected), None, "no branch is left");
+    assert_eq!(plan[3].next(Failure::Unavailable), None);
+
+    let mut deep = json!({ "type": "model", "model": m(1) });
+    for n in 2..13u128 {
+        deep = json!({ "type": "best", "by": "cost", "branches": [
+            { "step": deep },
+            { "step": { "type": "model", "model": m(n) } },
+        ]});
+    }
+    let deep = route(deep);
+    assert!(deep.validate(&|_| true).is_ok());
+    let mut w = World::new();
+    for n in 1..13u128 {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                cost: Some(u64::try_from(n).unwrap()),
+                ..Numbers::default()
+            },
+        );
+    }
+    assert_eq!(first(&deep, &w), id(1));
+    assert_eq!(deep.plan(&w.facts()).len(), 12);
+}
+
+#[test]
+fn a_branch_the_caller_may_not_use_carries_no_number_and_goes_last() {
+    let mut w = World::new();
+    w.scores.live = true;
+    for (n, latency) in [(1, 900), (2, 100), (3, 500)] {
+        w.scores.models.insert(
+            id(n),
+            Numbers {
+                latency: measured(latency, MIN_SAMPLES),
+                cost: Some(latency),
+                ..Numbers::default()
+            },
+        );
+    }
+    w.scores.unusable.insert(id(2));
+    w.scores.models.insert(id(4), Numbers::default());
+    let step = best("latency", &[1, 2, 3, 4]);
+    for n in 0..2_000u128 {
+        w.request = Uuid::from_u128(n);
+        let Traced::Best { ranking, .. } = &step.trace(&w.facts())[0] else {
+            panic!("not a best step")
+        };
+        assert_ne!(ranking.order[0], 1, "never explored");
+        assert_eq!(ranking.order[3], 1);
+        assert_eq!(
+            (ranking.candidates[1].value, ranking.candidates[1].usable),
+            (None, false)
+        );
+    }
+    assert_eq!(models(&best("cost", &[1, 2, 3]), &w), [id(3), id(1), id(2)]);
+}
+
+#[test]
+fn every_best_step_is_ranked_for_a_request_even_where_it_does_not_go() {
+    let step = route(json!({
+        "type": "condition", "match": "all",
+        "rules": [{ "field": "header", "name": "x-plan", "op": "equals", "value": "paid" }],
+        "then": {
+            "type": "best", "by": "cost",
+            "branches": [
+                { "step": { "type": "model", "model": m(1) } },
+                { "step": { "type": "model", "model": m(2) } },
+            ],
+        },
+        "else": {
+            "type": "model", "model": m(3),
+            "fallback": {
+                "type": "best", "by": "least_busy",
+                "branches": [
+                    { "step": { "type": "model", "model": m(4) } },
+                    { "step": { "type": "model", "model": m(5) } },
+                ],
+            },
+        },
+    }));
+    let mut w = World::new();
+    w.scores.models.insert(
+        id(2),
+        Numbers {
+            cost: Some(1),
+            ..Numbers::default()
+        },
+    );
+    w.scores.models.insert(
+        id(1),
+        Numbers {
+            cost: Some(9),
+            ..Numbers::default()
+        },
+    );
+    let ranked = step.rankings(&w.facts());
+    let seen: Vec<(&str, BestBy, Vec<usize>)> = ranked
+        .iter()
+        .map(|r| (r.path.as_str(), r.by, r.ranking.order.clone()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("route.then", BestBy::Cost, vec![1, 0]),
+            ("route.else.fallback", BestBy::LeastBusy, vec![0, 1]),
+        ]
+    );
+    let reached: Vec<String> = step
+        .trace(&w.facts())
+        .into_iter()
+        .filter_map(|t| match t {
+            Traced::Best { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reached, ["route.else.fallback"]);
 }

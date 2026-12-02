@@ -14,7 +14,7 @@ pub const MAX_RULES: usize = 10;
 pub const MIN_BRANCHES: usize = 2;
 pub const MAX_BRANCHES: usize = 8;
 /// The recent samples a branch needs before a `best` step ranks it by its measurements.
-pub const MIN_SAMPLES: u32 = 20;
+pub const MIN_SAMPLES: u32 = 5;
 /// The share of requests, in percent, a `best` step sends to a branch it can't rank yet.
 pub const EXPLORE_PERCENT: u8 = 5;
 pub const MAX_IDS: usize = 100;
@@ -468,11 +468,12 @@ pub struct Branch {
 )]
 #[cfg_attr(feature = "openapi", schema(as = RouteBestStep))]
 pub struct BestStep {
-    #[doc = "What makes a branch the best: `latency` (the lowest recent time to first\n\
-        token), `throughput` (the most recent output tokens per second), `cost`\n\
-        (the cheapest for this request at catalogue prices) or `least_busy` (the\n\
-        fewest requests in flight). A branch counts with the first model the\n\
-        request reaches in it."]
+    #[doc = "What makes a branch the best: `latency` (the soonest recent answers: the\n\
+        first token of streamed requests, the whole reply of others), `throughput`\n\
+        (the most recent output tokens per second), `cost` (the cheapest for this\n\
+        request at catalogue prices, counting the output the route's models wrote\n\
+        lately) or `least_busy` (the fewest requests in flight at the gateway). A\n\
+        branch counts with the first model the request reaches in it."]
     pub by: BestBy,
     #[doc = "The branches, 2 to 8. Without measurements they are tried in this order."]
     pub branches: Vec<BestBranch>,
@@ -554,13 +555,8 @@ pub struct Scores {
     /// Whether the measurements could be read; a branch is only explored when they can.
     pub live: bool,
     pub models: BTreeMap<CatalogueModelId, Numbers>,
-}
-
-impl Scores {
-    pub const NONE: &'static Scores = &Scores {
-        live: false,
-        models: BTreeMap::new(),
-    };
+    /// Models the caller may not use: their branches carry no number and go last.
+    pub unusable: BTreeSet<CatalogueModelId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -568,6 +564,7 @@ pub struct Candidate {
     pub branch: usize,
     /// The first model the request reaches in the branch.
     pub model: Option<CatalogueModelId>,
+    pub usable: bool,
     /// What the branch is ranked by, in the unit of the step's `by`; none when unknown.
     pub value: Option<u64>,
     pub samples: Option<u32>,
@@ -741,7 +738,11 @@ impl Step {
             }
             Step::Best(b) => {
                 if b.branches.len() < MIN_BRANCHES || b.branches.len() > MAX_BRANCHES {
-                    return Err(refuse(path, "branches", "A best step has 2 to 8 branches."));
+                    return Err(refuse(
+                        path,
+                        "branches",
+                        "A `best` step has 2 to 8 branches.",
+                    ));
                 }
                 if b.fall_back_on.is_empty() {
                     return Err(refuse(
@@ -938,52 +939,114 @@ impl Step {
     }
 
     pub fn plan<'r>(&'r self, facts: &Facts<'_>) -> Vec<Planned<'r>> {
-        self.trace(facts)
-            .into_iter()
-            .filter_map(|t| match t {
-                Traced::Model {
-                    path,
+        let traced = self.trace(facts);
+        let mut models_before = Vec::with_capacity(traced.len() + 1);
+        let mut models = 0;
+        for t in &traced {
+            models_before.push(models);
+            models += usize::from(matches!(t, Traced::Model { .. }));
+        }
+        models_before.push(models);
+        let mut out = Vec::with_capacity(models);
+        let mut passed = Vec::new();
+        for t in traced {
+            match t {
+                Traced::Model { path, step, exits } => out.push(Planned {
                     step,
-                    falls_on,
-                } => Some(Planned {
-                    step,
                     path,
-                    falls_on,
+                    exits: exits
+                        .into_iter()
+                        .filter_map(|e| {
+                            let to = *models_before.get(e.to)?;
+                            (to < models).then_some(Exit { on: e.on, to })
+                        })
+                        .collect(),
+                    passed: std::mem::take(&mut passed),
                 }),
-                Traced::Condition { .. } | Traced::Split { .. } | Traced::Best { .. } => None,
-            })
-            .collect()
+                Traced::Best { path, by, ranking } => passed.push(Ranked { path, by, ranking }),
+                Traced::Condition { .. } | Traced::Split { .. } => {}
+            }
+        }
+        out
     }
 
     pub fn trace<'r>(&'r self, facts: &Facts<'_>) -> Vec<Traced<'r>> {
         let mut out = Vec::new();
-        self.walk("route".to_owned(), facts, None, &mut out);
+        self.walk("route".to_owned(), facts, &[], &mut out);
         out
     }
 
-    // `after` holds the failures that move a request on from this step's last model, when a
-    // `best` step around it has another branch or a fallback to try.
+    /// Every `best` step of the route ranked for the request, also those it doesn't reach.
+    pub fn rankings(&self, facts: &Facts<'_>) -> Vec<Ranked> {
+        let mut out = Vec::new();
+        self.collect_rankings("route", facts, &mut out);
+        out
+    }
+
+    fn collect_rankings(&self, path: &str, facts: &Facts<'_>, out: &mut Vec<Ranked>) {
+        match self {
+            Step::Model(m) => {
+                if let Some(next) = &m.fallback {
+                    next.collect_rankings(&format!("{path}.fallback"), facts, out);
+                }
+            }
+            Step::Condition(c) => {
+                c.then.collect_rankings(&format!("{path}.then"), facts, out);
+                c.otherwise
+                    .collect_rankings(&format!("{path}.else"), facts, out);
+            }
+            Step::Split(s) => {
+                for (i, b) in s.branches.iter().enumerate() {
+                    b.step
+                        .collect_rankings(&format!("{path}.branches.{i}.step"), facts, out);
+                }
+            }
+            Step::Best(b) => {
+                out.push(Ranked {
+                    path: path.to_owned(),
+                    by: b.by,
+                    ranking: b.rank(path, facts),
+                });
+                for (i, branch) in b.branches.iter().enumerate() {
+                    branch
+                        .step
+                        .collect_rankings(&format!("{path}.branches.{i}.step"), facts, out);
+                }
+                if let Some(next) = &b.fallback {
+                    next.collect_rankings(&format!("{path}.fallback"), facts, out);
+                }
+            }
+        }
+    }
+
+    // `exits` are where a failure moves on to once it leaves this step, nearest first: the next
+    // branch of each `best` step around it that has one. A model's own fallback comes before
+    // them, so a failure its fallback doesn't take can still move to the next branch.
     fn walk<'r>(
         &'r self,
         path: String,
         facts: &Facts<'_>,
-        after: Option<&'r BTreeSet<Failure>>,
+        exits: &[Exit<'r>],
         out: &mut Vec<Traced<'r>>,
     ) {
         match self {
             Step::Model(m) => {
                 let next = format!("{path}.fallback");
-                let falls_on = match &m.fallback {
-                    Some(_) => &m.fall_back_on,
-                    None => after.unwrap_or(&m.fall_back_on),
-                };
+                let mut own = Vec::with_capacity(exits.len() + 1);
+                if m.fallback.is_some() {
+                    own.push(Exit {
+                        on: &m.fall_back_on,
+                        to: out.len() + 1,
+                    });
+                }
+                own.extend_from_slice(exits);
                 out.push(Traced::Model {
                     path,
                     step: m,
-                    falls_on,
+                    exits: own,
                 });
                 if let Some(fallback) = &m.fallback {
-                    fallback.walk(next, facts, after, out);
+                    fallback.walk(next, facts, exits, out);
                 }
             }
             Step::Condition(c) => {
@@ -998,7 +1061,7 @@ impl Step {
                     (format!("{path}.else"), &c.otherwise)
                 };
                 out.push(Traced::Condition { path, rules, holds });
-                step.walk(next, facts, after, out);
+                step.walk(next, facts, exits, out);
             }
             Step::Split(s) => {
                 let draw = s.draw(&path, facts);
@@ -1011,7 +1074,7 @@ impl Step {
                         weight: b.weight,
                         draw,
                     });
-                    b.step.walk(next, facts, after, out);
+                    b.step.walk(next, facts, exits, out);
                 }
             }
             Step::Best(b) => {
@@ -1028,28 +1091,63 @@ impl Step {
                     let Some(branch) = b.branches.get(*i) else {
                         continue;
                     };
-                    let more = at + 1 < order.len() || b.fallback.is_some();
-                    let then = if more { Some(&b.fall_back_on) } else { after };
-                    branch
-                        .step
-                        .walk(format!("{branches}.branches.{i}.step"), facts, then, out);
+                    let path = format!("{branches}.branches.{i}.step");
+                    if at + 1 == order.len() && b.fallback.is_none() {
+                        branch.step.walk(path, facts, exits, out);
+                        continue;
+                    }
+                    let start = out.len();
+                    let mut inner = Vec::with_capacity(exits.len() + 1);
+                    inner.push(Exit {
+                        on: &b.fall_back_on,
+                        to: PENDING,
+                    });
+                    inner.extend_from_slice(exits);
+                    branch.step.walk(path, facts, &inner, out);
+                    let next = out.len();
+                    for t in out.iter_mut().skip(start) {
+                        if let Traced::Model { exits, .. } = t {
+                            for e in exits.iter_mut() {
+                                if e.to == PENDING && std::ptr::eq(e.on, &b.fall_back_on) {
+                                    e.to = next;
+                                }
+                            }
+                        }
+                    }
                 }
                 if let Some(next) = &b.fallback {
-                    next.walk(fallback, facts, after, out);
+                    next.walk(fallback, facts, exits, out);
                 }
             }
         }
     }
 
-    fn first_model(&self, path: String, facts: &Facts<'_>) -> Option<CatalogueModelId> {
-        let mut reached = Vec::new();
-        self.walk(path, facts, None, &mut reached);
-        reached.into_iter().find_map(|t| match t {
-            Traced::Model { step, .. } => Some(step.model),
-            _ => None,
-        })
+    // The model a request reaches first in this step, without walking the branches it would
+    // only reach after a failure: a `best` step ranks every branch by its first model.
+    fn first(&self, path: &str, facts: &Facts<'_>) -> Option<CatalogueModelId> {
+        match self {
+            Step::Model(m) => Some(m.model),
+            Step::Condition(c) if c.holds(facts) => c.then.first(&format!("{path}.then"), facts),
+            Step::Condition(c) => c.otherwise.first(&format!("{path}.else"), facts),
+            Step::Split(s) => {
+                let i = s.pick(path, facts);
+                s.branches
+                    .get(i)?
+                    .step
+                    .first(&format!("{path}.branches.{i}.step"), facts)
+            }
+            Step::Best(b) => {
+                let i = *b.rank(path, facts).order.first()?;
+                b.branches
+                    .get(i)?
+                    .step
+                    .first(&format!("{path}.branches.{i}.step"), facts)
+            }
+        }
     }
 }
+
+const PENDING: usize = usize::MAX;
 
 impl BestStep {
     pub fn rank(&self, path: &str, facts: &Facts<'_>) -> Ranking {
@@ -1060,8 +1158,11 @@ impl BestStep {
             .map(|(branch, b)| {
                 let model = b
                     .step
-                    .first_model(format!("{path}.branches.{branch}.step"), facts);
-                let numbers = model.and_then(|m| facts.scores.models.get(&m));
+                    .first(&format!("{path}.branches.{branch}.step"), facts);
+                let usable = model.is_some_and(|m| !facts.scores.unusable.contains(&m));
+                let numbers = model
+                    .filter(|_| usable)
+                    .and_then(|m| facts.scores.models.get(&m));
                 let (value, samples) = match (self.by, numbers) {
                     (BestBy::Cost, Some(n)) => (n.cost, None),
                     (BestBy::LeastBusy, Some(n)) => (n.in_flight, None),
@@ -1072,6 +1173,7 @@ impl BestStep {
                 Candidate {
                     branch,
                     model,
+                    usable,
                     value,
                     samples,
                 }
@@ -1086,13 +1188,20 @@ impl BestStep {
             _ => c.value.unwrap_or(u64::MAX),
         });
         let mut order: Vec<usize> = known.iter().map(|c| c.branch).collect();
-        order.extend(candidates.iter().filter(|c| !ranked(c)).map(|c| c.branch));
+        order.extend(
+            candidates
+                .iter()
+                .filter(|c| !ranked(c) && c.usable)
+                .map(|c| c.branch),
+        );
+        // A branch the caller may not use goes last, where the request skips it.
+        order.extend(candidates.iter().filter(|c| !c.usable).map(|c| c.branch));
         let mut explored = false;
         if self.by.sampled() && facts.scores.live {
             let first = order.first().copied();
             let unmeasured: Vec<usize> = candidates
                 .iter()
-                .filter(|c| !ranked(c) && c.model.is_some() && Some(c.branch) != first)
+                .filter(|c| !ranked(c) && c.usable && Some(c.branch) != first)
                 .map(|c| c.branch)
                 .collect();
             let draw = self.draw(path, facts);
@@ -1317,13 +1426,22 @@ fn member(op: SetOp, found: bool) -> bool {
     }
 }
 
+/// Where a request moves on to when the model it tried fails for a reason in `on`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Exit<'r> {
+    pub on: &'r BTreeSet<Failure>,
+    /// In a trace, the index of the entry it moves on to; in a plan, of the model.
+    pub to: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Traced<'r> {
     Model {
         path: String,
         step: &'r ModelStep,
-        /// The failures that move the request on to the next model it would try.
-        falls_on: &'r BTreeSet<Failure>,
+        /// Nearest first: the model's own fallback, then the next branch of each `best` step
+        /// around it.
+        exits: Vec<Exit<'r>>,
     },
     Condition {
         path: String,
@@ -1347,7 +1465,26 @@ pub enum Traced<'r> {
 pub struct Planned<'r> {
     pub step: &'r ModelStep,
     pub path: String,
-    pub falls_on: &'r BTreeSet<Failure>,
+    pub exits: Vec<Exit<'r>>,
+    /// The `best` steps a request passes between the model before this one and this one.
+    pub passed: Vec<Ranked>,
+}
+
+impl Planned<'_> {
+    /// The index of the model a failure for `why` moves on to; none when it ends the route.
+    pub fn next(&self, why: Failure) -> Option<usize> {
+        self.exits
+            .iter()
+            .find(|e| e.on.contains(&why))
+            .map(|e| e.to)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ranked {
+    pub path: String,
+    pub by: BestBy,
+    pub ranking: Ranking,
 }
 
 #[derive(Clone, Copy, Debug)]

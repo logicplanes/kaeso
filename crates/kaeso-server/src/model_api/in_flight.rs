@@ -42,14 +42,20 @@ struct Finishing {
     settled: Notify,
 }
 
-// The requests this gateway is sending to each model now, for `least_busy` routes. Only
-// those routes count, so every other request leaves the lock alone.
+// The requests this gateway is sending to each model now, for `least_busy` routes. Every
+// request counts, so the counts are split by key to keep requests off each other's lock.
 #[derive(Debug, Default)]
-struct Serving(Mutex<HashMap<uuid::Uuid, u64>>);
+struct Serving([Mutex<HashMap<u64, u64>>; 16]);
 
 impl Serving {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<uuid::Uuid, u64>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self, key: u64) -> std::sync::MutexGuard<'_, HashMap<u64, u64>> {
+        let [first, ..] = &self.0;
+        let at = usize::try_from(key % 16).unwrap_or(0);
+        self.0
+            .get(at)
+            .unwrap_or(first)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -57,16 +63,16 @@ impl Serving {
 #[derive(Debug)]
 pub struct Busy {
     serving: Arc<Serving>,
-    model: uuid::Uuid,
+    key: u64,
 }
 
 impl Drop for Busy {
     fn drop(&mut self) {
-        let mut map = self.serving.lock();
-        if let Some(n) = map.get_mut(&self.model) {
+        let mut map = self.serving.lock(self.key);
+        if let Some(n) = map.get_mut(&self.key) {
             *n = n.saturating_sub(1);
             if *n == 0 {
-                map.remove(&self.model);
+                map.remove(&self.key);
             }
         }
     }
@@ -93,16 +99,16 @@ impl Drop for Watching<'_> {
 }
 
 impl InFlight {
-    pub fn serve(&self, model: uuid::Uuid) -> Busy {
-        *self.serving.lock().entry(model).or_default() += 1;
+    pub fn serve(&self, key: u64) -> Busy {
+        *self.serving.lock(key).entry(key).or_default() += 1;
         Busy {
             serving: self.serving.clone(),
-            model,
+            key,
         }
     }
 
-    pub fn busy(&self, model: uuid::Uuid) -> u64 {
-        self.serving.lock().get(&model).copied().unwrap_or(0)
+    pub fn busy(&self, key: u64) -> u64 {
+        self.serving.lock(key).get(&key).copied().unwrap_or(0)
     }
 
     pub fn token(&self) -> TaskTrackerToken {
@@ -179,7 +185,7 @@ mod tests {
     #[test]
     fn a_model_is_busy_with_each_request_until_it_ends() {
         let in_flight = InFlight::default();
-        let (a, b) = (uuid::Uuid::from_u128(1), uuid::Uuid::from_u128(2));
+        let (a, b) = (1, 17);
         assert_eq!(in_flight.busy(a), 0);
         let first = in_flight.serve(a);
         let second = in_flight.serve(a);

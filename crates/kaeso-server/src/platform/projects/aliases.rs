@@ -356,8 +356,9 @@ pub struct TracedRequest {
     #[doc = "The request's input tokens."]
     #[serde(default)]
     pub input_tokens: u64,
-    #[doc = "The request's output limit in tokens, which a `best` step by `cost`\n\
-        counts at each model's output price; none counts no output."]
+    #[doc = "The request's output limit in tokens. A `best` step by `cost` counts\n\
+        the output the route's models wrote for recent requests, but no more than\n\
+        this."]
     #[serde(default)]
     pub max_output_tokens: Option<u64>,
     #[doc = "The API key it is sent with."]
@@ -391,9 +392,32 @@ pub struct TestHeader {
 #[schema(description = "The steps a request takes through a route, in order.")]
 pub struct RouteTrace {
     #[doc = "Every condition, split and `best` step the request passes and every\n\
-        model it would try, in order; each model after the first is tried when the one before\n\
-        it fails."]
+        model it would try, in order; each model after the first is tried when one\n\
+        before it fails for a reason its step or a `best` step around it moves on\n\
+        for."]
     pub steps: Vec<TraceStep>,
+    #[doc = "Every `best` step of the route with its branches' numbers for this\n\
+        request, also the ones it doesn't reach, such as behind a condition."]
+    pub rankings: Vec<TraceRanking>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "A `best` step of a route and how it ranks its branches for a request.")]
+pub struct TraceRanking {
+    #[doc = "Where the step is in the route."]
+    pub path: String,
+    #[doc = "What the step compares its branches by."]
+    pub by: BestBy,
+    #[doc = "The branches in the order it tries them, each from 0."]
+    pub order: Vec<u32>,
+    #[doc = "Whether the first branch goes first to be measured: it has too few\n\
+        recent samples to be compared, and a small share of requests tries it."]
+    pub explored: bool,
+    #[doc = "Whether measurements could be read. Without them the step takes its\n\
+        branches in the route's order."]
+    pub measured: bool,
+    #[doc = "Every branch in the route's order, with the number it is compared by."]
+    pub branches: Vec<TraceBranch>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -456,14 +480,15 @@ pub struct TraceBranch {
     #[doc = "The first model the request reaches in the branch, whose number counts."]
     pub catalogue_model_id: Option<CatalogueModelId>,
     #[doc = "The number in the unit of the step's `by`: for `latency` milliseconds to\n\
-        the first token, for `throughput` output tokens per 1000 seconds, for\n\
-        `cost` billionths of a US dollar for this request, for `least_busy` the\n\
-        requests in flight at the gateway that answers. None when it isn't known."]
+        the first token of a streamed request, or to the whole reply of another, for\n\
+        `throughput` output tokens per 1000 seconds, for `cost` billionths of a US\n\
+        dollar for this request, for `least_busy` the requests in flight at the\n\
+        gateway that answers. None when it isn't known."]
     #[schema(example = 412)]
     pub value: Option<u64>,
     #[doc = "For `latency` and `throughput`: how many recent requests the number\n\
-        averages, older ones counting less. Below 20 the branch isn't compared\n\
-        and gets a small share of requests instead."]
+        averages, older ones counting less. Below 5 the branch isn't compared and\n\
+        gets a small share of requests instead."]
     #[schema(example = 37)]
     pub samples: Option<u32>,
 }
@@ -512,12 +537,14 @@ pub async fn trace(
                 &state,
                 &models.catalogue,
                 &models.providers,
-                measurements::Tokens {
+                measurements::Ask {
                     input: r.input_tokens,
-                    output: r.max_output_tokens,
+                    cap: r.max_output_tokens,
+                    streamed: r.features.contains(&Feature::Streaming),
                 },
                 read.as_deref(),
                 state.clock.now(),
+                &|_| true,
             )
         }
         None => route::Scores::default(),
@@ -562,26 +589,44 @@ pub async fn trace(
                 draw,
             },
             Traced::Best { path, by, ranking } => {
-                let at = |b: &usize| u32::try_from(*b).unwrap_or(u32::MAX);
+                let r = ranked(path, by, &ranking, scores.live);
                 TraceStep::Best {
-                    path,
-                    by,
-                    branch: ranking.order.first().map_or(0, at),
-                    order: ranking.order.iter().map(at).collect(),
-                    explored: ranking.explored,
-                    measured: scores.live,
-                    branches: ranking
-                        .candidates
-                        .iter()
-                        .map(|c| TraceBranch {
-                            catalogue_model_id: c.model,
-                            value: c.value,
-                            samples: c.samples,
-                        })
-                        .collect(),
+                    branch: r.order.first().copied().unwrap_or(0),
+                    path: r.path,
+                    by: r.by,
+                    order: r.order,
+                    explored: r.explored,
+                    measured: r.measured,
+                    branches: r.branches,
                 }
             }
         })
         .collect();
-    Ok(Json(RouteTrace { steps }))
+    let rankings = req
+        .route
+        .rankings(&facts)
+        .into_iter()
+        .map(|r| ranked(r.path, r.by, &r.ranking, scores.live))
+        .collect();
+    Ok(Json(RouteTrace { steps, rankings }))
+}
+
+fn ranked(path: String, by: BestBy, ranking: &route::Ranking, measured: bool) -> TraceRanking {
+    let at = |b: &usize| u32::try_from(*b).unwrap_or(u32::MAX);
+    TraceRanking {
+        path,
+        by,
+        order: ranking.order.iter().map(at).collect(),
+        explored: ranking.explored,
+        measured,
+        branches: ranking
+            .candidates
+            .iter()
+            .map(|c| TraceBranch {
+                catalogue_model_id: c.model,
+                value: c.value,
+                samples: c.samples,
+            })
+            .collect(),
+    }
 }

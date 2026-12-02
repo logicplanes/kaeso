@@ -1198,6 +1198,8 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.egress_dialect,
         &log.provider,
         &log.guardrails,
+        &log.fallbacks,
+        &log.route_choices,
     ]
     .iter()
     .map(|s| s.len() as u64)

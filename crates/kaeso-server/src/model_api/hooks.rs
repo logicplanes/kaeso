@@ -314,6 +314,18 @@ pub struct Chose {
     pub branches: Vec<ChoseBranch>,
 }
 
+impl Chose {
+    /// For a caller who may not see the project's costs: a `cost` step's numbers are prices.
+    pub fn without_costs(mut self) -> Chose {
+        if self.by == kaeso_core::catalogue::route::BestBy::Cost {
+            for b in &mut self.branches {
+                b.value = None;
+            }
+        }
+        self
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChoseBranch {
     /// The first model the request reaches in the branch, as `provider/model`.

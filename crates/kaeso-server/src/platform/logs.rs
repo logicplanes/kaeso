@@ -1253,13 +1253,15 @@ pub struct RouteChoiceView {
     description = "A branch a `best` step compared, with its number when the request arrived."
 )]
 pub struct RouteChoiceBranchView {
-    #[doc = "The first model the request reached in the branch, as `provider/model`."]
+    #[doc = "The first model the request reaches in the branch, as `provider/model`;\n\
+        `null` when the key may not use it."]
     #[schema(example = "openai/gpt-5")]
     pub model: Option<String>,
     #[doc = "The number in the unit of `by`: for `latency` milliseconds to the first\n\
-        token, for `throughput` output tokens per 1000 seconds, for `cost`\n\
-        billionths of a US dollar, for `least_busy` requests in flight. `null`\n\
-        when it wasn't known."]
+        token of a streamed request or to the whole reply of another, for\n\
+        `throughput` output tokens per 1000 seconds, for `cost` billionths of a US\n\
+        dollar, for `least_busy` requests in flight. `null` when it wasn't known or\n\
+        the key may not use the branch's model."]
     #[schema(example = 412)]
     pub value: Option<u64>,
     #[doc = "For `latency` and `throughput`: how many recent requests the number\n\

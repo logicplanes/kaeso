@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -50,6 +50,7 @@ pub struct Catalogue {
     by_target: HashMap<Uuid, Vec<usize>>,
     by_provider: HashMap<String, HashMap<String, usize>>,
     by_model: HashMap<String, Vec<usize>>,
+    measured: HashSet<Uuid>,
 }
 
 impl Catalogue {
@@ -68,10 +69,19 @@ impl Catalogue {
         }
         let mut by_alias = HashMap::with_capacity(aliases.len());
         let mut by_target: HashMap<Uuid, Vec<usize>> = HashMap::with_capacity(aliases.len());
+        let mut measured = HashSet::new();
         for (i, a) in aliases.iter().enumerate() {
             by_alias.entry(a.name.clone()).or_insert(i);
+            let measures = a
+                .route
+                .compares_by()
+                .iter()
+                .any(|b| *b != super::route::BestBy::LeastBusy);
             for model in a.route.models() {
                 by_target.entry(model.uuid()).or_default().push(i);
+                if measures {
+                    measured.insert(model.uuid());
+                }
             }
         }
         Catalogue {
@@ -82,7 +92,14 @@ impl Catalogue {
             by_target,
             by_provider,
             by_model,
+            measured,
         }
+    }
+
+    /// Whether a route compares this model by its measurements, so every request it answers adds
+    /// to them, also those that name it directly.
+    pub fn measured(&self, id: Uuid) -> bool {
+        self.measured.contains(&id)
     }
 
     pub fn entries(&self) -> &[Entry] {
