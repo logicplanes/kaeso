@@ -123,6 +123,27 @@ qwen --auth-type openai -m claude-sonnet-5-5
 
 模型的键是它在 Kaeso 项目中的名称。`mediaInput: "assets"` 让 OpenCode 以 System One 资源的形式发送图片，这是 Kaeso 读取的形式；Kaeso 会把图片放到模型服务商要求的位置。
 
+## 设置 Grok Build TUI
+
+Grok Build TUI（`grok`）支持 Anthropic Messages、OpenAI Responses 和 Chat Completions，每个服务商使用其中一种（参见 [Grok Build 设置](https://docs.grok.com/build/settings)）。在 `~/.grok/config.toml` 中把 Kaeso 添加为服务商，并为你要使用的每个项目模型添加一个模型：
+
+```toml
+[model_providers.kaeso]
+base_url = "https://kaeso.example.com/v1"
+api_backend = "messages"
+env_key = "KAESO_API_KEY"
+
+[model.claude-sonnet]
+model = "claude-sonnet-5-5"
+model_provider = "kaeso"
+
+[models]
+default = "claude-sonnet"
+session_summary = "claude-sonnet"
+```
+
+每种 `api_backend` 的基础 URL 都相同。Kaeso 会在它们之间转换，所以 `messages` 适用于所有模型；如果你希望 GPT 和 Grok 模型使用它们自己的格式，再添加一个使用 `responses` 的服务商。也请设置 `session_summary`：否则 TUI 会用它自己的 Grok 模型生成会话标题，而你的项目中没有该模型。
+
 ## 设置其他工具
 
 任何可以设置 OpenAI 或 Anthropic 基础 URL 的工具，都可以用同样的方式接入：
@@ -137,8 +158,11 @@ qwen --auth-type openai -m claude-sonnet-5-5
 | 工具 | 需要设置的内容 |
 | --- | --- |
 | [Crush](https://github.com/charmbracelet/crush#custom-providers) | 一个服务商，`type: "openai-compat"` 加 `base_url: "https://kaeso.example.com/v1"`，或 `type: "anthropic"` 加 `https://kaeso.example.com`。为每个模型设置 `context_window` 和 `default_max_tokens`。 |
-| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com`，不带 `/v1`：Goose 会自己加上 `v1/chat/completions`。使用 Anthropic Messages 时改用 `ANTHROPIC_HOST`。 |
-| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` 加 `OPENAI_API_BASE=https://kaeso.example.com/v1`，或 `--model anthropic/<model>` 加 `ANTHROPIC_API_BASE=https://kaeso.example.com`。对 Aider 不认识的模型加上 `--no-show-model-warnings`。它的 token 数是自己的估算。 |
+| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com`，不带 `/v1`：Goose 会自己加上 `v1/chat/completions`。使用 Anthropic Messages 时改用 `ANTHROPIC_HOST`。要用另一个模型继续会话，请给 `goose run --resume` 传入 `--provider` 和 `--model`；否则会话保留原来的模型。 |
+| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` 加 `OPENAI_API_BASE=https://kaeso.example.com/v1`，或 `--model anthropic/<model>` 加 `ANTHROPIC_API_BASE=https://kaeso.example.com`。对 Aider 不认识的模型加上 `--no-show-model-warnings`。它的 token 数是自己的估算。把对话切换到 Claude 模型之前，请运行 `/clear`：Aider 会把 DeepSeek 等模型的可读推理作为文本发回，Claude 可能会拒绝这样的对话。 |
+| [Cline](https://docs.cline.bot/cline-cli/overview) | `cline auth -p openai -b https://kaeso.example.com/v1 -m <model>`。Cline 只为其 OpenAI 兼容服务商接受基础 URL，所以 Claude 模型也通过 Chat Completions 调用。 |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-llm-models) | `COPILOT_PROVIDER_BASE_URL=https://kaeso.example.com/v1`、`COPILOT_PROVIDER_API_KEY` 和 `COPILOT_MODEL`。使用 Anthropic Messages 时设置 `COPILOT_PROVIDER_TYPE=anthropic` 并使用 `https://kaeso.example.com`；使用 OpenAI Responses 时设置 `COPILOT_PROVIDER_WIRE_API=responses`。`COPILOT_OFFLINE=true` 会跳过 GitHub 登录。 |
+| [Kilo Code](https://kilo.ai/docs) | 在 `~/.config/kilo/kilo.json` 中添加一个服务商：`npm: "@ai-sdk/openai-compatible"` 和 `options.baseURL: "https://kaeso.example.com/v1"`，或使用相同基础 URL 的 `@ai-sdk/anthropic`。 |
 | [Continue](https://docs.continue.dev/customize/model-providers/top-level/openai) | 一个模型，`provider: openai` 加 `apiBase: https://kaeso.example.com/v1`，或 `provider: anthropic` 加 `apiBase: https://kaeso.example.com/v1/`。 |
 | [Open WebUI](https://docs.openwebui.com/reference/env-configuration) | `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` 和 `OPENAI_API_KEY`。若要通过 Kaeso 进行文档搜索，设置 `RAG_EMBEDDING_ENGINE=openai`、`RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1`（它不沿用聊天连接的地址）、`RAG_OPENAI_API_KEY`，并在 `RAG_EMBEDDING_MODEL` 中填写项目的一个嵌入模型。 |
 
