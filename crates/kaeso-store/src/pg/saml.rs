@@ -73,10 +73,7 @@ pub async fn checked_before(
 }
 
 /// Locks the settings row for a metadata refresh, so an admin's save waits or wins.
-pub async fn lock(
-    db: impl PgExecutor<'_>,
-    org_id: Uuid,
-) -> Result<Option<Settings>, StoreError> {
+pub async fn lock(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Option<Settings>, StoreError> {
     Ok(sqlx::query_as!(
         Settings,
         "SELECT org_id, sso_url, certificates, metadata_url, metadata_read_at, metadata_checked_at, \

@@ -77,9 +77,10 @@ pub async fn refresh(
     let now = state.clock.now();
     let mut tx = state.pg.begin().await?;
     let connection = oidc::lock_pointer(&mut *tx, org.uuid()).await?;
-    let Some(locked) = store::lock(&mut *tx, org.uuid()).await?.filter(|s| {
-        due(s) && s.metadata_url.as_deref() == Some(address.as_str())
-    }) else {
+    let Some(locked) = store::lock(&mut *tx, org.uuid())
+        .await?
+        .filter(|s| due(s) && s.metadata_url.as_deref() == Some(address.as_str()))
+    else {
         return Ok(Refreshed::Skipped);
     };
     let Some(connection) = connection.filter(|c| c.protocol == oidc::SAML) else {

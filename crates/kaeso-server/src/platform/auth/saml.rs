@@ -10,8 +10,8 @@ use kaeso_store::pg::{oidc, saml as store};
 use time::Duration;
 
 use super::oidc::{
-    Back, Begun, Flow, binding_cookie, binding_from, expired, finish, incomplete, redirect, refused,
-    take_flow,
+    Back, Begun, Flow, binding_cookie, binding_from, expired, finish, incomplete, redirect,
+    refused, take_flow,
 };
 use crate::auth::saml::{self, Certificate, Expected, NameIdFormat, Request, SamlError};
 use crate::platform::access::Ctx;
@@ -441,7 +441,12 @@ async fn finished(
     (back, outcome)
 }
 
-async fn sign_in(state: &AppState, ctx: &Ctx, org: OrgId, answered: Answered) -> ApiResult<Response> {
+async fn sign_in(
+    state: &AppState,
+    ctx: &Ctx,
+    org: OrgId,
+    answered: Answered,
+) -> ApiResult<Response> {
     let connection = oidc::get(&state.pg, org.uuid())
         .await?
         .filter(|c| c.protocol == oidc::SAML && c.issuer == answered.issuer)
@@ -452,7 +457,10 @@ async fn sign_in(state: &AppState, ctx: &Ctx, org: OrgId, answered: Answered) ->
             .transpose()
     };
     let link_user = user(&answered.link_user)?;
-    let confirm = match (user(&answered.confirm_user)?, answered.confirm_session.as_deref()) {
+    let confirm = match (
+        user(&answered.confirm_user)?,
+        answered.confirm_session.as_deref(),
+    ) {
         (Some(u), Some(s)) => Some((u, s.parse::<SessionId>().map_err(|_| expired())?)),
         _ => None,
     };

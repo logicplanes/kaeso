@@ -278,7 +278,13 @@ pub struct Answer {
 
 impl Answer {
     /// A valid answer for `email` to the service provider `sp_entity_id` at `acs_url`.
-    pub fn new(idp_entity_id: &str, sp_entity_id: &str, acs_url: &str, email: &str, now: i64) -> Answer {
+    pub fn new(
+        idp_entity_id: &str,
+        sp_entity_id: &str,
+        acs_url: &str,
+        email: &str,
+        now: i64,
+    ) -> Answer {
         let unique = uuid::Uuid::now_v7().simple().to_string();
         Answer {
             response_id: format!("_r{unique}"),
@@ -318,7 +324,10 @@ impl Answer {
                     .iter()
                     .map(|v| format!("<saml:AttributeValue>{}</saml:AttributeValue>", escape(v)))
                     .collect();
-                format!("<saml:Attribute Name=\"{}\">{values}</saml:Attribute>", escape(name))
+                format!(
+                    "<saml:Attribute Name=\"{}\">{values}</saml:Attribute>",
+                    escape(name)
+                )
             })
             .collect();
         let audience = self
@@ -683,9 +692,17 @@ impl Inner {
     }
 
     fn content(&self, asked: &Asked, email: &str, name: &str, now: i64, tamper: &Tamper) -> Answer {
-        let mut answer = Answer::new(&self.entity_id(), &asked.audience, &asked.acs_url, email, now);
+        let mut answer = Answer::new(
+            &self.entity_id(),
+            &asked.audience,
+            &asked.acs_url,
+            email,
+            now,
+        );
         answer.in_response_to = asked.request_id.clone();
-        answer.attributes.push(("displayName".to_owned(), vec![name.to_owned()]));
+        answer
+            .attributes
+            .push(("displayName".to_owned(), vec![name.to_owned()]));
         if let Some(groups) = self.groups.lock().ok().and_then(|g| g.get(email).cloned()) {
             answer.attributes.push(("groups".to_owned(), groups));
         }

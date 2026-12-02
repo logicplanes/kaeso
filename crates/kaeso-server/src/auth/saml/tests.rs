@@ -2,7 +2,6 @@
 
 use std::sync::OnceLock;
 
-
 use kaeso_testkit::saml::{
     Answer, Methods, PERSISTENT_FORMAT, Signed, Signer, TRANSIENT_FORMAT, sign_hmac,
 };
@@ -96,7 +95,10 @@ fn child_assertion<'a, 'i>(root: Node<'a, 'i>) -> Option<Node<'a, 'i>> {
 #[track_caller]
 fn library_refuses(xml: &str, why: &str) {
     let refused = signature_alone(xml, &certificates(&[signer()]), child_assertion);
-    assert!(refused.is_err(), "{why}: the library alone accepted it\n{xml}");
+    assert!(
+        refused.is_err(),
+        "{why}: the library alone accepted it\n{xml}"
+    );
 }
 
 #[test]
@@ -106,12 +108,17 @@ fn a_signed_assertion_is_read() {
         "groups".to_owned(),
         vec!["admins".to_owned(), "staff".to_owned()],
     ));
-    answer.attributes.push(("displayName".to_owned(), vec!["Ada Lovelace".to_owned()]));
+    answer
+        .attributes
+        .push(("displayName".to_owned(), vec!["Ada Lovelace".to_owned()]));
     let verified = accepted(&signed(&answer, Signed::Assertion));
     assert_eq!(verified.assertion_id, answer.assertion_id);
     assert_eq!(verified.certificate, certificates(&[signer()])[0].sha256);
     assert_eq!(verified.name_id, ADA);
-    assert_eq!(verified.name_id_format.as_deref(), Some(kaeso_testkit::saml::EMAIL_FORMAT));
+    assert_eq!(
+        verified.name_id_format.as_deref(),
+        Some(kaeso_testkit::saml::EMAIL_FORMAT)
+    );
     assert_eq!(verified.email(None).unwrap(), ADA);
     assert_eq!(verified.email(Some("email")).unwrap(), ADA);
     assert_eq!(verified.attribute("displayName"), Some("Ada Lovelace"));
@@ -162,7 +169,10 @@ fn a_persistent_name_id_takes_the_address_from_the_attribute() {
     assert_eq!(verified.name_id, "00u1a2b3c4");
     assert_eq!(verified.email(Some("email")).unwrap(), ADA);
     assert!(matches!(verified.email(None), Err(SamlError::NoEmail)));
-    assert!(matches!(verified.email(Some("mail")), Err(SamlError::NoEmail)));
+    assert!(matches!(
+        verified.email(Some("mail")),
+        Err(SamlError::NoEmail)
+    ));
 }
 
 #[test]
@@ -174,7 +184,10 @@ fn a_transient_or_structured_name_id_is_refused() {
 
     let mut nested = answer();
     nested.name_id = format!("{ADA}<saml:Extra>x</saml:Extra>");
-    refused(&signed(&nested, Signed::Assertion), "an element in the name id");
+    refused(
+        &signed(&nested, Signed::Assertion),
+        "an element in the name id",
+    );
 
     let mut empty = answer();
     empty.name_id = "  ".to_owned();
@@ -185,7 +198,10 @@ fn a_transient_or_structured_name_id_is_refused() {
 fn an_unsigned_or_altered_answer_is_refused() {
     refused(&signed(&answer(), Signed::Nothing), "unsigned");
     for how in [Signed::Assertion, Signed::Response, Signed::Both] {
-        let xml = signed(&answer(), how).replace(&format!(">{ADA}</saml:NameID>"), &format!(">{EVE}</saml:NameID>"));
+        let xml = signed(&answer(), how).replace(
+            &format!(">{ADA}</saml:NameID>"),
+            &format!(">{EVE}</saml:NameID>"),
+        );
         assert!(
             matches!(refused(&xml, "altered"), SamlError::Signature(_)),
             "{how:?}"
@@ -220,7 +236,10 @@ fn a_signed_response_with_an_unsigned_answer_part_changed_is_refused_when_both_a
         &response_signature,
         &response_signature.replacen("<ds:SignatureValue>", "<ds:SignatureValue>AAAA", 1),
     );
-    assert!(matches!(refused(&broken, "one bad signature"), SamlError::Signature(_)));
+    assert!(matches!(
+        refused(&broken, "one bad signature"),
+        SamlError::Signature(_)
+    ));
 }
 
 // Signature wrapping, the eight forms of Somorovsky et al., "On Breaking SAML" (USENIX Security
@@ -250,7 +269,10 @@ fn xsw1_and_xsw2_a_forged_response_around_the_signed_one_are_refused() {
     let xsw1 = forged.response(&format!("{}{inside}", evil("_forged-assertion")));
     refused(&xsw1, "XSW1");
     library_refuses(&xsw1, "XSW1");
-    let xsw2 = forged.response(&format!("{}{unsigned}{signature}", evil("_forged-assertion")));
+    let xsw2 = forged.response(&format!(
+        "{}{unsigned}{signature}",
+        evil("_forged-assertion")
+    ));
     refused(&xsw2, "XSW2");
     library_refuses(&xsw2, "XSW2");
 }
@@ -277,17 +299,14 @@ fn xsw5_to_xsw8_a_signature_moved_onto_a_forged_assertion_is_refused() {
     let (answer, assertion) = original();
     let (signature, unsigned) = cut_signature(&assertion);
     let forged_with = |id: &str, signature: &str| {
-        evil(id).replacen(
-            "</saml:Issuer>",
-            &format!("</saml:Issuer>{signature}"),
-            1,
-        )
+        evil(id).replacen("</saml:Issuer>", &format!("</saml:Issuer>{signature}"), 1)
     };
     for id in [answer.assertion_id.clone(), "_forged".to_owned()] {
         let xsw5 = answer.response(&format!("{}{unsigned}", forged_with(&id, &signature)));
         refused(&xsw5, "XSW5");
         library_refuses(&xsw5, "XSW5");
-        let in_signature = signature.replace("</ds:Signature>", &format!("{unsigned}</ds:Signature>"));
+        let in_signature =
+            signature.replace("</ds:Signature>", &format!("{unsigned}</ds:Signature>"));
         let xsw6 = answer.response(&forged_with(&id, &in_signature));
         refused(&xsw6, "XSW6");
         library_refuses(&xsw6, "XSW6");
@@ -321,7 +340,10 @@ fn a_signature_that_covers_another_element_than_the_one_read_is_refused() {
     refused(&hidden, "hidden in a foreign element");
     library_refuses(&hidden, "hidden in a foreign element");
     // Two elements with one ID: the reference must not resolve to either.
-    let twins = answer.response(&format!("{assertion}<saml:Advice ID=\"{}\"/>", answer.assertion_id));
+    let twins = answer.response(&format!(
+        "{assertion}<saml:Advice ID=\"{}\"/>",
+        answer.assertion_id
+    ));
     refused(&twins, "duplicate ID");
     let response_twin = {
         let mut same = self::answer();
@@ -335,12 +357,11 @@ fn a_signature_that_covers_another_element_than_the_one_read_is_refused() {
 fn a_signature_anywhere_else_is_refused() {
     let (answer, assertion) = original();
     let (signature, unsigned) = cut_signature(&assertion);
-    let in_subject = unsigned.replacen(
-        "<saml:Subject>",
-        &format!("<saml:Subject>{signature}"),
-        1,
+    let in_subject = unsigned.replacen("<saml:Subject>", &format!("<saml:Subject>{signature}"), 1);
+    refused(
+        &answer.response(&in_subject),
+        "a signature inside the Subject",
     );
-    refused(&answer.response(&in_subject), "a signature inside the Subject");
     let extra = answer.response(&format!(
         "{assertion}<samlp:Extensions>{signature}</samlp:Extensions>"
     ));
@@ -354,7 +375,10 @@ fn a_second_assertion_anywhere_is_refused() {
     refused(&second, "two assertions");
     let in_advice = answer.response(&assertion.replacen(
         "<saml:AttributeStatement>",
-        &format!("<saml:Advice>{}</saml:Advice><saml:AttributeStatement>", evil("_advice")),
+        &format!(
+            "<saml:Advice>{}</saml:Advice><saml:AttributeStatement>",
+            evil("_advice")
+        ),
         1,
     ));
     refused(&in_advice, "an assertion in Advice");
@@ -368,7 +392,10 @@ fn a_second_assertion_anywhere_is_refused() {
 fn a_comment_inside_the_name_id_doesnt_cut_it_short() {
     let mut answer = answer();
     answer.name_id = "ada@acme.example.evil.example".to_owned();
-    answer.attributes = vec![("email".to_owned(), vec!["ada@acme.example.evil.example".to_owned()])];
+    answer.attributes = vec![(
+        "email".to_owned(),
+        vec!["ada@acme.example.evil.example".to_owned()],
+    )];
     let xml = signed(&answer, Signed::Assertion);
     // Exclusive canonicalization leaves comments out, so the signature still verifies; the
     // address must still be read whole.
@@ -384,8 +411,14 @@ fn a_comment_inside_the_name_id_doesnt_cut_it_short() {
     assert_ne!(injected, xml);
     let verified = accepted(&injected);
     assert_eq!(verified.name_id, "ada@acme.example.evil.example");
-    assert_eq!(verified.email(None).unwrap(), "ada@acme.example.evil.example");
-    assert_eq!(verified.email(Some("email")).unwrap(), "ada@acme.example.evil.example");
+    assert_eq!(
+        verified.email(None).unwrap(),
+        "ada@acme.example.evil.example"
+    );
+    assert_eq!(
+        verified.email(Some("email")).unwrap(),
+        "ada@acme.example.evil.example"
+    );
 }
 
 #[test]
@@ -400,8 +433,14 @@ fn a_signature_with_comments_covers_them() {
         },
     ));
     assert_eq!(accepted(&xml).name_id, ADA);
-    let injected = xml.replace(&format!(">{ADA}</saml:NameID>"), ">ada@acme<!---->.example</saml:NameID>");
-    assert!(matches!(refused(&injected, "comment added"), SamlError::Signature(_)));
+    let injected = xml.replace(
+        &format!(">{ADA}</saml:NameID>"),
+        ">ada@acme<!---->.example</saml:NameID>",
+    );
+    assert!(matches!(
+        refused(&injected, "comment added"),
+        SamlError::Signature(_)
+    ));
 }
 
 #[test]
@@ -414,9 +453,16 @@ fn entities_and_doctypes_are_refused_before_parsing() {
         "<!DOCTYPE r [<!ENTITY % p SYSTEM \"https://idp.example.com/x.dtd\"> %p;]>",
     ] {
         let attack = format!("<?xml version=\"1.0\"?>{doctype}{xml}");
-        assert!(matches!(refused(&attack, doctype), SamlError::Answer(_)), "{doctype}");
-        let metadata = format!("{doctype}<md:EntityDescriptor xmlns:md=\"{METADATA}\" entityID=\"x\"/>");
-        assert!(matches!(parse_idp_metadata(&metadata), Err(SamlError::Metadata(_))));
+        assert!(
+            matches!(refused(&attack, doctype), SamlError::Answer(_)),
+            "{doctype}"
+        );
+        let metadata =
+            format!("{doctype}<md:EntityDescriptor xmlns:md=\"{METADATA}\" entityID=\"x\"/>");
+        assert!(matches!(
+            parse_idp_metadata(&metadata),
+            Err(SamlError::Metadata(_))
+        ));
     }
 }
 
@@ -489,12 +535,20 @@ fn audience_recipient_destination_and_issuer_must_be_present_and_right() {
     type Change = fn(&mut Answer);
     let cases: [(&str, Change); 10] = [
         ("no audience", |a| a.audience = None),
-        ("another audience", |a| a.audience = Some("https://other.example/sp".into())),
+        ("another audience", |a| {
+            a.audience = Some("https://other.example/sp".into())
+        }),
         ("no recipient", |a| a.recipient = None),
-        ("another recipient", |a| a.recipient = Some("https://other.example/acs".into())),
+        ("another recipient", |a| {
+            a.recipient = Some("https://other.example/acs".into())
+        }),
         ("no destination", |a| a.destination = None),
-        ("another destination", |a| a.destination = Some("https://other.example/acs".into())),
-        ("another issuer", |a| a.issuer = "https://other-idp.example/metadata".into()),
+        ("another destination", |a| {
+            a.destination = Some("https://other.example/acs".into())
+        }),
+        ("another issuer", |a| {
+            a.issuer = "https://other-idp.example/metadata".into()
+        }),
         ("another Response issuer", |a| {
             a.response_issuer = Some("https://other-idp.example/metadata".into());
         }),
@@ -524,8 +578,13 @@ fn one_bearer_confirmation_that_passes_is_enough() {
          <saml:SubjectConfirmationData NotOnOrAfter=\"{until}\" Recipient=\"https://other.example/acs\" \
          InResponseTo=\"{REQUEST}\"/></saml:SubjectConfirmation>"
     );
-    let first = answer.assertion().replacen("</saml:NameID>", &format!("</saml:NameID>{other}"), 1);
-    let last = answer.assertion().replacen("</saml:Subject>", &format!("{other}</saml:Subject>"), 1);
+    let first = answer
+        .assertion()
+        .replacen("</saml:NameID>", &format!("</saml:NameID>{other}"), 1);
+    let last =
+        answer
+            .assertion()
+            .replacen("</saml:Subject>", &format!("{other}</saml:Subject>"), 1);
     for assertion in [first, last] {
         let xml = answer.response(&signer().sign(&assertion, &answer.assertion_id));
         assert_eq!(accepted(&xml).name_id, ADA);
@@ -562,8 +621,12 @@ fn time_limits_allow_a_minute_of_clock_skew() {
     let at = |seconds: i64| NOW.unix_timestamp() + seconds;
     type Change = fn(&mut Answer, i64);
     let fine: [(&str, Change); 4] = [
-        ("expired 30 s ago", |a, now| a.confirmation_until = Some(now - 30)),
-        ("conditions expired 30 s ago", |a, now| a.not_on_or_after = Some(now - 30)),
+        ("expired 30 s ago", |a, now| {
+            a.confirmation_until = Some(now - 30)
+        }),
+        ("conditions expired 30 s ago", |a, now| {
+            a.not_on_or_after = Some(now - 30)
+        }),
         ("valid in 30 s", |a, now| a.not_before = Some(now + 30)),
         ("issued 5 min ago", |a, now| a.issued_at = Some(now - 300)),
     ];
@@ -573,10 +636,16 @@ fn time_limits_allow_a_minute_of_clock_skew() {
         assert!(check(&signed(&answer, Signed::Assertion)).is_ok(), "{why}");
     }
     let late: [(&str, Change); 6] = [
-        ("expired 61 s ago", |a, now| a.confirmation_until = Some(now - 61)),
-        ("conditions expired 61 s ago", |a, now| a.not_on_or_after = Some(now - 61)),
+        ("expired 61 s ago", |a, now| {
+            a.confirmation_until = Some(now - 61)
+        }),
+        ("conditions expired 61 s ago", |a, now| {
+            a.not_on_or_after = Some(now - 61)
+        }),
         ("valid in 2 min", |a, now| a.not_before = Some(now + 120)),
-        ("issued 6 min 1 s ago", |a, now| a.issued_at = Some(now - 361)),
+        ("issued 6 min 1 s ago", |a, now| {
+            a.issued_at = Some(now - 361)
+        }),
         ("issued in 2 min", |a, now| a.issued_at = Some(now + 120)),
         ("no IssueInstant", |a, _| a.issued_at = None),
     ];
@@ -589,13 +658,20 @@ fn time_limits_allow_a_minute_of_clock_skew() {
     long_lived.not_on_or_after = Some(at(86_400));
     long_lived.confirmation_until = Some(at(86_400));
     let verified = accepted(&signed(&long_lived, Signed::Assertion));
-    assert_eq!(verified.expires_at, NOW + MAX_AGE, "kept no longer than it is accepted");
+    assert_eq!(
+        verified.expires_at,
+        NOW + MAX_AGE,
+        "kept no longer than it is accepted"
+    );
 }
 
 #[test]
 fn only_saml_two_is_read() {
     let xml = signed(&answer(), Signed::Assertion);
-    refused(&xml.replacen("Version=\"2.0\"", "Version=\"1.1\"", 1), "Response 1.1");
+    refused(
+        &xml.replacen("Version=\"2.0\"", "Version=\"1.1\"", 1),
+        "Response 1.1",
+    );
     let assertion_version = xml.rfind("Version=\"2.0\"").unwrap();
     let mut older = xml.clone();
     older.replace_range(assertion_version..assertion_version + 13, "Version=\"1.1\"");
@@ -653,16 +729,33 @@ fn metadata_gives_the_entity_id_the_redirect_address_and_the_signing_certificate
 #[test]
 fn unusable_metadata_is_refused() {
     let one = key(signer().certificate(), None);
-    let five: String = (0..5).map(|_| key(Signer::ecdsa().certificate(), None)).collect();
+    let five: String = (0..5)
+        .map(|_| key(Signer::ecdsa().certificate(), None))
+        .collect();
     let cases = [
         ("no certificate", idp_metadata("", "")),
-        ("only an encryption certificate", idp_metadata(&key(signer().certificate(), Some("encryption")), "")),
+        (
+            "only an encryption certificate",
+            idp_metadata(&key(signer().certificate(), Some("encryption")), ""),
+        ),
         ("five certificates", idp_metadata(&five, "")),
-        ("not a certificate", idp_metadata(&key("bm90IGEgY2VydGlmaWNhdGU=", None), "")),
+        (
+            "not a certificate",
+            idp_metadata(&key("bm90IGEgY2VydGlmaWNhdGU=", None), ""),
+        ),
         ("not base64", idp_metadata(&key("***", None), "")),
-        ("no redirect binding", idp_metadata(&one, "").replace(REDIRECT_BINDING, POST_BINDING)),
-        ("no entity id", idp_metadata(&one, "").replace(&format!(" entityID=\"{IDP}\""), "")),
-        ("no identity provider", idp_metadata(&one, "").replace("IDPSSODescriptor", "SPSSODescriptor")),
+        (
+            "no redirect binding",
+            idp_metadata(&one, "").replace(REDIRECT_BINDING, POST_BINDING),
+        ),
+        (
+            "no entity id",
+            idp_metadata(&one, "").replace(&format!(" entityID=\"{IDP}\""), ""),
+        ),
+        (
+            "no identity provider",
+            idp_metadata(&one, "").replace("IDPSSODescriptor", "SPSSODescriptor"),
+        ),
         ("another root", "<html/>".to_owned()),
         (
             "two identity providers",

@@ -486,7 +486,11 @@ async fn a_certificate_change_is_read_from_the_metadata_address_when_a_signature
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
     assert_refused(&r, "answer_unverified", "still a key nobody lists");
     assert_eq!(t.idp.metadata_reads(), reads + 2);
-    assert_eq!(sso_updates(&t.app).await.len(), updates.len(), "nothing changed");
+    assert_eq!(
+        sso_updates(&t.app).await.len(),
+        updates.len(),
+        "nothing changed"
+    );
     t.s.cleanup().await;
 }
 
@@ -497,17 +501,26 @@ async fn the_job_reads_the_metadata_address_every_six_hours() {
     t.idp.rotate();
     let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
     assert!(ran.idle, "{}", ran.summary);
-    t.app.clock.advance(time::Duration::hours(6) + time::Duration::minutes(1));
+    t.app
+        .clock
+        .advance(time::Duration::hours(6) + time::Duration::minutes(1));
     let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
     assert_eq!(ran.summary, "1 read, 1 changed, 0 failed");
     assert_eq!(certificates(&t.app, &t.owner).await.len(), 2);
     let reads = t.idp.metadata_reads();
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
     assert_eq!(location(&r), format!("{ORIGIN}/"));
-    assert_eq!(t.idp.metadata_reads(), reads, "the new certificate was there already");
+    assert_eq!(
+        t.idp.metadata_reads(),
+        reads,
+        "the new certificate was there already"
+    );
     let view = t
         .app
-        .get(&format!("/orgs/{}/security", t.owner.org_id), &t.owner.cookie)
+        .get(
+            &format!("/orgs/{}/security", t.owner.org_id),
+            &t.owner.cookie,
+        )
         .await;
     let read_at = view.body["sso"]["saml"]["metadata_read_at"].clone();
     assert!(read_at.is_string());
@@ -524,20 +537,25 @@ async fn the_job_reads_the_metadata_address_every_six_hours() {
     assert_eq!(certificates(&t.app, &t.owner).await.len(), 2);
     let view = t
         .app
-        .get(&format!("/orgs/{}/security", t.owner.org_id), &t.owner.cookie)
+        .get(
+            &format!("/orgs/{}/security", t.owner.org_id),
+            &t.owner.cookie,
+        )
         .await;
     assert_eq!(view.body["sso"]["saml"]["metadata_read_at"], read_at);
     let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
-    assert!(ran.idle, "a failed read waits its turn too: {}", ran.summary);
+    assert!(
+        ran.idle,
+        "a failed read waits its turn too: {}",
+        ran.summary
+    );
     t.s.cleanup().await;
 }
 
 #[tokio::test]
 async fn pasted_metadata_is_pasted_again_while_the_provider_lists_both_certificates() {
     let t = setup().await;
-    let paste = |xml: String| {
-        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_xml": xml } })
-    };
+    let paste = |xml: String| json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_xml": xml } });
     let r = save(&t.app, &t.owner, paste(t.idp.metadata_xml())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert_eq!(r.body["sso"]["saml"]["metadata_url"], Value::Null);
@@ -546,8 +564,16 @@ async fn pasted_metadata_is_pasted_again_while_the_provider_lists_both_certifica
     t.idp.rotate();
     let reads = t.idp.metadata_reads();
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
-    assert_refused(&r, "answer_unverified", "the new certificate isn't stored yet");
-    assert_eq!(t.idp.metadata_reads(), reads, "pasted metadata has no address");
+    assert_refused(
+        &r,
+        "answer_unverified",
+        "the new certificate isn't stored yet",
+    );
+    assert_eq!(
+        t.idp.metadata_reads(),
+        reads,
+        "pasted metadata has no address"
+    );
 
     let r = save(&t.app, &t.owner, paste(t.idp.metadata_xml())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
@@ -788,10 +814,9 @@ async fn connect_for(app: &App, owner: &Owner, idp: &MockSamlIdp, domain: &str) 
     )
     .await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-    let verified =
-        kaeso_server::services::sso::operator_verify_domain(&app.state, domain, None)
-            .await
-            .unwrap();
+    let verified = kaeso_server::services::sso::operator_verify_domain(&app.state, domain, None)
+        .await
+        .unwrap();
     assert_eq!(
         verified,
         kaeso_server::services::sso::OperatorVerify::Verified(owner.org_id.parse().unwrap()),
@@ -852,7 +877,10 @@ async fn an_account_links_to_saml_confirms_with_a_forced_sign_in_and_administers
     let who = app.get("/auth/session", &sso).await;
     assert_eq!(who.body["user"]["email"], "owner@example.com");
     assert_eq!(who.body["session"]["sso_org"], owner.org_id.as_str());
-    assert_eq!(who.body["can_administer_instance"], false, "no org is chosen");
+    assert_eq!(
+        who.body["can_administer_instance"], false,
+        "no org is chosen"
+    );
     assert_eq!(
         kaeso_server::services::notifications::dispatch::notifying(
             &app.state,
@@ -874,7 +902,9 @@ async fn an_account_links_to_saml_confirms_with_a_forced_sign_in_and_administers
 
     app.clock.advance(time::Duration::minutes(16));
     assert_eq!(
-        add_provider_key(&app, &owner.org_id, &sso).await.error_type(),
+        add_provider_key(&app, &owner.org_id, &sso)
+            .await
+            .error_type(),
         "recent_sign_in_required"
     );
     let confirm = |cookie: String| {
@@ -913,12 +943,11 @@ async fn an_account_links_to_saml_confirms_with_a_forced_sign_in_and_administers
     let confirmed = r.cookie().expect("a new session");
     let added = add_provider_key(&app, &owner.org_id, &confirmed).await;
     assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
-    let audited: Value = sqlx::query_scalar(
-        "SELECT after FROM audit_events WHERE action = 'user.sign_in_confirm'",
-    )
-    .fetch_one(&app.state.pg)
-    .await
-    .unwrap();
+    let audited: Value =
+        sqlx::query_scalar("SELECT after FROM audit_events WHERE action = 'user.sign_in_confirm'")
+            .fetch_one(&app.state.pg)
+            .await
+            .unwrap();
     assert_eq!(audited["method"], "saml");
     s.cleanup().await;
 }
@@ -938,7 +967,10 @@ async fn switching_from_openid_connect_to_saml_ends_the_old_sessions_and_keeps_t
         .await
         .cookie()
         .unwrap();
-    assert_eq!(app.get("/auth/session", &alice).await.status, StatusCode::OK);
+    assert_eq!(
+        app.get("/auth/session", &alice).await.status,
+        StatusCode::OK
+    );
 
     let idp = MockSamlIdp::start().await;
     let r = save(
@@ -1083,22 +1115,19 @@ async fn an_account_scim_provisioned_binds_at_its_first_saml_sign_in() {
 #[tokio::test]
 async fn a_temporary_name_id_signs_nobody_in() {
     let t = setup().await;
-    t.idp.set_name_id(Some((
-        kaeso_testkit::saml::TRANSIENT_FORMAT,
-        "_5a1f0c9e",
-    )));
+    t.idp
+        .set_name_id(Some((kaeso_testkit::saml::TRANSIENT_FORMAT, "_5a1f0c9e")));
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
     assert_refused(&r, "answer_unverified", "a transient name id");
-    t.idp.set_name_id(Some((
-        kaeso_testkit::saml::PERSISTENT_FORMAT,
-        "00u-ada",
-    )));
+    t.idp
+        .set_name_id(Some((kaeso_testkit::saml::PERSISTENT_FORMAT, "00u-ada")));
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
     assert!(r.cookie().is_some(), "{}", location(&r));
-    let subject: String = sqlx::query_scalar("SELECT subject FROM sso_identities WHERE subject IS NOT NULL")
-        .fetch_one(&t.app.state.pg)
-        .await
-        .unwrap();
+    let subject: String =
+        sqlx::query_scalar("SELECT subject FROM sso_identities WHERE subject IS NOT NULL")
+            .fetch_one(&t.app.state.pg)
+            .await
+            .unwrap();
     assert_eq!(subject, "00u-ada", "the persistent id links the account");
     t.s.cleanup().await;
 }
@@ -1115,26 +1144,40 @@ async fn an_answer_posted_from_another_site_never_replaces_another_accounts_sess
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     let acs = format!("{ORIGIN}/platform/v1/auth/saml/{}/acs", t.owner.org_id);
     let audience = format!("{ORIGIN}/platform/v1/auth/saml/{}/metadata", t.owner.org_id);
-    let posted = t.idp.unsolicited(&acs, &audience, "mallory@acme.example", "Mallory", now(&t.app));
+    let posted = t.idp.unsolicited(
+        &acs,
+        &audience,
+        "mallory@acme.example",
+        "Mallory",
+        now(&t.app),
+    );
 
     let handed = post_only(&t.app, &posted, None).await;
     assert_eq!(handed.status, StatusCode::SEE_OTHER);
-    assert!(handed.cookie().is_none(), "the cross-site POST sets no session");
+    assert!(
+        handed.cookie().is_none(),
+        "the cross-site POST sets no session"
+    );
     let finish = finish_of(&handed).expect("a hand-over to the same-site finish");
     let binding = handed.set_cookie(COOKIE).unwrap();
 
     let elsewhere = follow(&t.app, &finish, None, None).await;
-    assert_refused(&elsewhere, "expired", "the hand-over works only in the browser that posted");
+    assert_refused(
+        &elsewhere,
+        "expired",
+        "the hand-over works only in the browser that posted",
+    );
     let r = follow(&t.app, &finish, Some(&binding), Some(&t.owner.cookie)).await;
     assert_refused(&r, "signed_in_as_other", "the browser's own session stays");
     let who = t.app.get("/auth/session", &t.owner.cookie).await;
     assert_eq!(who.body["user"]["email"], "owner@example.com");
     let r = follow(&t.app, &finish, Some(&binding), None).await;
     assert_refused(&r, "expired", "a hand-over is taken once");
-    let mallory: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE email = 'mallory@acme.example'")
-        .fetch_one(&t.app.state.pg)
-        .await
-        .unwrap();
+    let mallory: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM users WHERE email = 'mallory@acme.example'")
+            .fetch_one(&t.app.state.pg)
+            .await
+            .unwrap();
     assert_eq!(mallory, 0, "nobody was created");
     t.s.cleanup().await;
 }
@@ -1147,16 +1190,17 @@ async fn a_certificate_removed_while_an_answer_is_in_flight_signs_nobody_in() {
     let r = save(&t.app, &t.owner, paste).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     let flow = start(&t.app, "ada@acme.example").await;
-    let posted = t.idp.answer(&flow.url, "ada@acme.example", "Ada", now(&t.app));
+    let posted = t
+        .idp
+        .answer(&flow.url, "ada@acme.example", "Ada", now(&t.app));
     let handed = post_only(&t.app, &posted, Some(&flow.binding)).await;
     let finish = finish_of(&handed).expect("verified with the new certificate");
     let binding = handed.set_cookie(COOKIE).unwrap();
 
-    let only_old = t.idp.metadata_xml().replacen(
-        &t.idp.certificates()[1],
-        &t.idp.certificates()[0],
-        1,
-    );
+    let only_old =
+        t.idp
+            .metadata_xml()
+            .replacen(&t.idp.certificates()[1], &t.idp.certificates()[0], 1);
     let r = save(
         &t.app,
         &t.owner,
@@ -1164,7 +1208,13 @@ async fn a_certificate_removed_while_an_answer_is_in_flight_signs_nobody_in() {
     )
     .await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-    assert_eq!(r.body["sso"]["saml"]["certificates"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        r.body["sso"]["saml"]["certificates"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     let r = follow(&t.app, &finish, Some(&binding), None).await;
     assert_refused(&r, "expired", "the certificate that verified it is gone");
     t.s.cleanup().await;
@@ -1184,7 +1234,10 @@ async fn a_saml_connection_holds_no_secret_for_the_master_key() {
         .unwrap();
     let view = t
         .app
-        .get(&format!("/orgs/{}/security", t.owner.org_id), &t.owner.cookie)
+        .get(
+            &format!("/orgs/{}/security", t.owner.org_id),
+            &t.owner.cookie,
+        )
         .await;
     assert_eq!(
         view.body["sso"]["redirect_url"], view.body["saml_acs_url"],

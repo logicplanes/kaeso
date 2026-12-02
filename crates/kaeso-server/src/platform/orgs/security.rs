@@ -460,60 +460,63 @@ async fn saml_target(
         .metadata_xml
         .as_deref()
         .filter(|x| !x.trim().is_empty());
-    let (issuer, sso_url, certificates, metadata_url, (read_at, checked_at)) = match (metadata_url, metadata_xml, &stored)
-    {
-        (Some(_), Some(_), _) => {
-            return Err(ApiError::invalid(
-                "saml.metadata_xml",
-                "Send either `metadata_url` or `metadata_xml`, not both.",
-            ));
-        }
-        (Some(url), None, _) => {
-            let parsed = url::Url::parse(url)
-                .ok()
-                .filter(|u| matches!(u.scheme(), "https" | "http"))
-                .ok_or_else(|| {
-                    ApiError::invalid("saml.metadata_url", "`metadata_url` must be an https URL.")
-                })?;
-            let metadata = crate::auth::saml::fetch_idp_metadata(
-                state.config.auth.oidc_allow_private_networks,
-                parsed.as_str(),
-            )
-            .await
-            .map_err(|e| unusable("saml.metadata_url", e))?;
-            (
-                metadata.entity_id,
-                metadata.sso_url,
-                metadata.certificates,
-                Some(parsed.to_string()),
-                (Some(state.clock.now()), Some(state.clock.now())),
-            )
-        }
-        (None, Some(xml), _) => {
-            let metadata = crate::auth::saml::parse_idp_metadata(xml)
-                .map_err(|e| unusable("saml.metadata_xml", e))?;
-            (
-                metadata.entity_id,
-                metadata.sso_url,
-                metadata.certificates,
-                None,
-                (None, None),
-            )
-        }
-        (None, None, Some((connection, settings))) => (
-            connection.issuer.clone(),
-            settings.sso_url.clone(),
-            crate::platform::auth::saml::certificates(settings)?,
-            settings.metadata_url.clone(),
-            (settings.metadata_read_at, settings.metadata_checked_at),
-        ),
-        (None, None, None) => {
-            return Err(ApiError::invalid(
-                "saml.metadata_url",
-                "Send `metadata_url` or `metadata_xml` for a new SAML connection.",
-            ));
-        }
-    };
+    let (issuer, sso_url, certificates, metadata_url, (read_at, checked_at)) =
+        match (metadata_url, metadata_xml, &stored) {
+            (Some(_), Some(_), _) => {
+                return Err(ApiError::invalid(
+                    "saml.metadata_xml",
+                    "Send either `metadata_url` or `metadata_xml`, not both.",
+                ));
+            }
+            (Some(url), None, _) => {
+                let parsed = url::Url::parse(url)
+                    .ok()
+                    .filter(|u| matches!(u.scheme(), "https" | "http"))
+                    .ok_or_else(|| {
+                        ApiError::invalid(
+                            "saml.metadata_url",
+                            "`metadata_url` must be an https URL.",
+                        )
+                    })?;
+                let metadata = crate::auth::saml::fetch_idp_metadata(
+                    state.config.auth.oidc_allow_private_networks,
+                    parsed.as_str(),
+                )
+                .await
+                .map_err(|e| unusable("saml.metadata_url", e))?;
+                (
+                    metadata.entity_id,
+                    metadata.sso_url,
+                    metadata.certificates,
+                    Some(parsed.to_string()),
+                    (Some(state.clock.now()), Some(state.clock.now())),
+                )
+            }
+            (None, Some(xml), _) => {
+                let metadata = crate::auth::saml::parse_idp_metadata(xml)
+                    .map_err(|e| unusable("saml.metadata_xml", e))?;
+                (
+                    metadata.entity_id,
+                    metadata.sso_url,
+                    metadata.certificates,
+                    None,
+                    (None, None),
+                )
+            }
+            (None, None, Some((connection, settings))) => (
+                connection.issuer.clone(),
+                settings.sso_url.clone(),
+                crate::platform::auth::saml::certificates(settings)?,
+                settings.metadata_url.clone(),
+                (settings.metadata_read_at, settings.metadata_checked_at),
+            ),
+            (None, None, None) => {
+                return Err(ApiError::invalid(
+                    "saml.metadata_url",
+                    "Send `metadata_url` or `metadata_xml` for a new SAML connection.",
+                ));
+            }
+        };
     if !crate::services::saml_metadata::sign_in_page_allowed(
         state,
         metadata_url.as_deref(),
