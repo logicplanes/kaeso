@@ -276,16 +276,14 @@ describe("guardrails", () => {
     expect(await within(dialog).findByText("Answered with an error (500)")).toBeInTheDocument();
     expect(within(dialog).getByText("No verdict")).toBeInTheDocument();
     expect(requests("POST", `${ONE}/test`).map((r) => r.body)).toEqual([
-      { phase: "request", endpoint: "chat", messages: [{ role: "user", content: [{ type: "text", text: "Mail ada@example.com" }] }] },
+      { phase: "request", messages: [{ role: "user", content: [{ type: "text", text: "Mail ada@example.com" }] }] },
       {
         phase: "reply",
-        endpoint: "chat",
         messages: [{ role: "user", content: [{ type: "text", text: "Mail ada@example.com" }] }],
         reply: { role: "assistant", content: [{ type: "text", text: "ada@example.com" }] },
       },
       {
         phase: "reply",
-        endpoint: "chat",
         messages: [{ role: "user", content: [{ type: "text", text: "Mail ada@example.com" }] }],
         reply: { role: "assistant", content: [{ type: "text", text: "ada@example.com" }] },
       },

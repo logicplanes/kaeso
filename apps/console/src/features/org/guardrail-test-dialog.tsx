@@ -54,6 +54,7 @@ export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; 
   const [endpoint, setEndpoint] = useState<GuardrailEndpoint>("chat");
   const [prompt, setPrompt] = useState("");
   const [reply, setReply] = useState("");
+  const asked = phase === "reply" ? "chat" : endpoint;
   const run = useApiMutation({
     mutationFn: async () =>
       data(
@@ -61,8 +62,10 @@ export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; 
           params: { path: { org, guardrail: guardrail.id } },
           body: {
             phase,
-            endpoint: phase === "reply" ? "chat" : endpoint,
-            messages: sample(phase === "reply" ? "chat" : endpoint, prompt),
+            // `chat` is the default; leaving it out keeps tests working against a gateway that
+            // doesn't know the field yet, as during an update.
+            ...(asked === "chat" ? {} : { endpoint: asked }),
+            messages: sample(asked, prompt),
             ...(phase === "reply" ? { reply: said("assistant", reply) } : {}),
           },
         }),
