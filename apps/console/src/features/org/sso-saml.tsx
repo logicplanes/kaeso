@@ -39,9 +39,7 @@ function CertificateRow({ cert, spare, now }: { cert: SamlCertificate; spare: bo
     <SettingsRow
       title={
         <span className="flex min-w-0 items-center gap-8">
-          <Text mono truncate>
-            {fingerprint(cert.sha256)}
-          </Text>
+          <CopyButton display="inline" value={fingerprint(cert.sha256)} label={t("org.sso.copyFingerprint", "Copy SHA-256 fingerprint")} />
           {badge}
         </span>
       }
@@ -52,7 +50,6 @@ function CertificateRow({ cert, spare, now }: { cert: SamlCertificate; spare: bo
             ? t("org.sso.certExpiredOn", "Expired on {date}.", { date: formatDate(cert.not_after) })
             : t("org.sso.certExpiresOn", "Expires on {date}.", { date: formatDate(cert.not_after) })
       }
-      control={<CopyButton display="inline" value={fingerprint(cert.sha256)} label={t("org.sso.copyFingerprint", "Copy SHA-256 fingerprint")} />}
     />
   );
 }

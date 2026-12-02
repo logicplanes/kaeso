@@ -594,8 +594,9 @@ describe("SAML single sign-on", () => {
       }),
     );
     await renderApp(PATH);
-    expect(await screen.findByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
+    expect(await screen.findByText("https://sts.northwind.test/tenant")).toBeInTheDocument();
     expect(screen.getByText("SAML 2.0")).toBeInTheDocument();
+    expect(screen.getByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
     expect(screen.getByText("https://login.northwind.test/saml/sso")).toBeInTheDocument();
     expect(screen.getByText(/^Read from its address every six hours; last /)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy metadata URL" })).toBeInTheDocument();
@@ -711,6 +712,7 @@ describe("SAML single sign-on", () => {
     await user.click(launcher);
     await user.click(within(dialog).getByRole("button", { name: "Connect" }));
     expect(await notifications().findByText("Identity provider connected")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Connect an identity provider" })).not.toBeInTheDocument());
     expect(requests("PUT", "orgs/:org/security/sso").map((r) => r.body)).toEqual([
       {
         protocol: "saml",

@@ -150,7 +150,7 @@ export function saml(overrides: Partial<SamlView> = {}): SamlView {
 export function samlSso(overrides: Partial<SsoView> = {}): SsoView {
   return sso({
     protocol: "saml",
-    issuer: "https://login.northwind.test/saml/metadata",
+    issuer: "https://sts.northwind.test/tenant",
     client_id: "",
     key_id: "",
     saml: saml(),
