@@ -30,6 +30,10 @@ pub struct RequestProfile {
     pub top_k: bool,
     pub cache_key: bool,
     pub message_bookkeeping: bool,
+    /// Whether the provider takes an empty part array, `content: []`, as a Chat app wrote it.
+    /// OpenAI refuses one, so without this the provider gets `null` on an assistant message and
+    /// `""` on any other.
+    pub empty_content_arrays: bool,
     pub greedy_top_p: bool,
     pub stop_list: bool,
     pub partial_prefill: bool,
@@ -157,6 +161,7 @@ impl RequestProfile {
         top_k: false,
         cache_key: true,
         message_bookkeeping: false,
+        empty_content_arrays: false,
         greedy_top_p: false,
         stop_list: false,
         partial_prefill: false,
@@ -273,6 +278,12 @@ impl ChatProfile {
     #[must_use]
     pub const fn with_message_bookkeeping(mut self) -> Self {
         self.request.message_bookkeeping = true;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_empty_content_arrays(mut self) -> Self {
+        self.request.empty_content_arrays = true;
         self
     }
 

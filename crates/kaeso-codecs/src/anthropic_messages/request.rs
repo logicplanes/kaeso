@@ -772,21 +772,32 @@ fn cache_hints(r: &GenerateRequest) -> usize {
     tools + count(&r.system) + r.messages.iter().map(|m| count(&m.blocks)).sum::<usize>()
 }
 
-fn clear_hints_on_empty_text(blocks: &mut [Block]) {
-    for b in blocks {
+// Anthropic refuses `cache_control` on empty text, which is dropped; the text before it ends the
+// same prefix: https://github.com/anthropics/claude-code/issues/54013
+fn move_hints_off_empty_text(blocks: &mut [Block]) {
+    let mut before: Option<&mut kaeso_kpp::TextBlock> = None;
+    for b in blocks.iter_mut() {
         match b {
-            Block::Text(t) if t.text.is_empty() => t.cache = None,
-            Block::ToolResult(t) => clear_hints_on_empty_text(&mut t.content),
-            _ => {}
+            Block::Text(t) if t.text.is_empty() => {
+                if let (Some(hint), Some(text)) = (t.cache.take(), before.take()) {
+                    text.cache.get_or_insert(hint);
+                }
+            }
+            Block::Text(t) => before = Some(t),
+            Block::ToolResult(t) => {
+                move_hints_off_empty_text(&mut t.content);
+                before = None;
+            }
+            _ => before = None,
         }
     }
 }
 
 fn app_hints_for_anthropic(r: &GenerateRequest) -> GenerateRequest {
     let mut r = r.clone();
-    clear_hints_on_empty_text(&mut r.system);
+    move_hints_off_empty_text(&mut r.system);
     for m in &mut r.messages {
-        clear_hints_on_empty_text(&mut m.blocks);
+        move_hints_off_empty_text(&mut m.blocks);
     }
     let mut surplus = cache_hints(&r).saturating_sub(MAX_BREAKPOINTS);
     let long = cross::openai_cache_outlives_five_minutes(&r.extras);
