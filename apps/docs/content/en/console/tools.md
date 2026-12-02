@@ -25,7 +25,7 @@ The **Servers** tab lists the servers the project uses, with their connection, t
 
 The **Connect** tab, or **Connect a client** in the header, shows the portal address, such as `https://kaeso.example.com/mcp/proj_…`, with a copy button.
 
-1. Choose the client: Claude, ChatGPT, Cursor or GitHub Copilot. The dialog shows that client's steps with the address filled in.
+1. Choose the client: Claude, ChatGPT, Grok Build (formerly Cursor) or GitHub Copilot. The dialog shows that client's steps with the address filled in.
 2. Add the address in the client. The client opens your browser, where you sign in to Kaeso.
 3. Check what the client asks for, then choose **Connect**. The consent page names each server with how many of its tools the client can call, opens to the tools' names, and lists the servers where you still need to connect your own account.
 
