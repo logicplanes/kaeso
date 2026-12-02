@@ -690,6 +690,82 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "grok-build-image-attachment": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small TypeScript project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "source": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            },
+            {
+              "text": "<image_files>\nThe following image was attached: square.png\n</image_files>",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "grok-cli-model-id": {
     "body": {
       "max_tokens": 4096,

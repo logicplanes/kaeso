@@ -546,6 +546,59 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "grok-build-image-attachment": {
+    "body": {
+      "input": [
+        {
+          "content": "<user_info>The workspace is a small TypeScript project.</user_info>",
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+              "type": "input_image"
+            },
+            {
+              "text": "<image_files>\nThe following image was attached: square.png\n</image_files>",
+              "type": "input_text"
+            },
+            {
+              "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>",
+              "type": "input_text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a coding assistant working in the user's workspace.",
+      "model": "claude-sonnet-5-5",
+      "safety_identifier": "00000000-0000-4000-8000-000000000000",
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Read a file from the workspace.",
+          "name": "read_file",
+          "parameters": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
   "grok-cli-model-id": {
     "body": {
       "input": [

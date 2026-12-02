@@ -86,6 +86,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `eager_input_streaming` | tool，来自 `anthropic_messages` | 只决定 Claude 是否在写出工具参数的同时流式发送它们（细粒度工具流式传输）；参数本身相同，其他格式照常流式传输。 | Claude Code 会在会话期间连接上的 MCP 服务器的工具上发送它；`anthropic_messages/requests/claude-code-inline-tools.json` |
 | `display`（`thinking.display`） | reasoning，来自 `anthropic_messages` | 只控制是否返回思考文本（`summarized` 或 `omitted`）。发往 OpenAI Responses 时改为 `reasoning.summary: "auto"`，除非其值为 `omitted`（[可读推理与摘要](reasoning.md#可读推理与摘要)）。 | `anthropic_messages/requests/thinking-display-omitted.json`、`thinking-adaptive-effort.json` |
 | `image_url.detail` | image，来自 `openai_chat` | 图像分辨率提示（`low`、`high`、`auto`）：它改变的是图像的 Token 成本，而不是提问内容。它以 `detail` 到达 OpenAI Responses；没有该字段的目标会自行选择分辨率。 | `openai_chat/requests/image-base64-detail.json` |
+| `image_url.dimensions` | image，来自 `openai_chat` | Grok Build（原 Cursor）在这里记录附加图片的尺寸，例如 `{"width": 0, "height": 0}`。模型看到的是图片本身。 | `openai_chat/requests/grok-build-image-attachment.json` |
 | `file.filename` | document，来自 `openai_chat` | OpenAI 要求随内联 `file_data` 一起提供的文件名。属于元数据，不是指令。 | `openai_chat/requests/file-pdf-data.json` |
 | `prompt_cache_key` | request，来自 `openai_chat` | 把请求路由到某个提示缓存。会传给同样按它路由的 OpenAI Responses，发往其他目标时丢弃（[缓存提示](#缓存提示)）。 | `openai_chat/requests/all-params-sdk.json` |
 | `prompt_cache_key` | request，来自 `openai_responses` | 把请求路由到某个提示缓存。会传给 Chat Completions，发往其他目标时丢弃（[缓存提示](#缓存提示)）。配置带有 `without_cache_key()` 的 Chat Completions 服务商（例如 Groq）不会收到它，并在 `kaeso-left-out` 中注明（[服务商配置](openai-chat-providers.md#服务商配置)）。 | `openai_responses/requests/sampling-and-ids.json` |
@@ -107,6 +108,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `text.verbosity` | request，来自 `openai_responses` | `low` 或 `high`（`medium` 是形式标记）。这是输出长度提示（[字段类别](index.md#字段类别)）：配置接受 `verbosity` 的 Chat Completions 目标会在该字段收到它（[服务商配置](openai-chat-providers.md#服务商配置)）；Anthropic 和其他 Chat Completions 目标没有对应字段，因此会省略它，并在 `kaeso-left-out` 中注明。 | Codex 对 GPT 模型发送 `low`，线程切换模型时仍保留它；`openai_responses/requests/multi-turn-roles.json` |
 | `output_config` | message（`role: "system"`），来自 `anthropic_messages` | `{}`，或只有与请求的 `output_config.effort` 相同的 `effort`。重复请求的推理强度不会改变任何内容。 | Claude Code 2.1.296 会在对话中间的系统消息里重复请求的推理强度；同一个 fixture |
 | `prompt_cache_retention`、`prompt_cache_options` | request，来自 `openai_chat` 和 `openai_responses` | 仅限发往 Anthropic，用于设置缓存保留多久（[缓存提示](#缓存提示)）；其他所有目标仍会拒绝它们。 | `openai_chat/requests/prompt-cache-breakpoint.json`、`openai_responses/requests/item-reference-breakpoint.json` |
+| `providerOptions` | image，来自 `openai_chat` | 仅限 `{"cursor": …}`：Grok Build 在这里为自己的后端记录附加图片的媒体类型，data URL 中也带有该类型。其他任何选项仍为 `Unsupported`。 | `openai_chat/requests/grok-build-image-attachment.json` |
 
 ## 工具命名空间
 

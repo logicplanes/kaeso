@@ -647,6 +647,67 @@ expression: outcomes
     },
     "path": "/v1beta/models/gpt-6-astra:generateContent"
   },
+  "grok-build-image-attachment": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "<user_info>The workspace is a small TypeScript project.</user_info>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "inlineData": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+                "mimeType": "image/png"
+              }
+            },
+            {
+              "text": "<image_files>\nThe following image was attached: square.png\n</image_files>"
+            },
+            {
+              "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding assistant working in the user's workspace."
+          }
+        ]
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Read a file from the workspace.",
+              "name": "read_file",
+              "parametersJsonSchema": {
+                "properties": {
+                  "path": {
+                    "description": "The file to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
+  },
   "grok-cli-model-id": {
     "body": {
       "contents": [
