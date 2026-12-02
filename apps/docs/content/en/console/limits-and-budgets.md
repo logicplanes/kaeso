@@ -108,7 +108,7 @@ A ChatGPT account can't send a cap, so a web search through one stays refused. A
 
 While the request runs, it holds the price per search for every search the cap allows. The provider may call the model again after each search and bill the whole context again. So the request also holds one context window of input per search, and one more, at the model's highest input price. With `max_uses: 5`, a model with a window of 200,000 tokens holds 1,200,000 input tokens and five searches. Afterwards the budget counts the searches the provider reported and the tokens it billed. A provider that calls the model more often than once per search can bill more input than the request held.
 
-The `anthropic-beta` `context-1m-…` passes when the model has long-context prices, from the catalogue or set by hand. The request then holds its estimated input up to 1,000,000 tokens, at the long-context prices once it is longer than their threshold.
+The `anthropic-beta` `context-1m-…` passes when the model has long-context prices, from the catalogue or set by hand. The request then holds its estimated input up to 1,000,000 tokens, at the highest of the model's and its long-context prices.
 
 ## Change a limit
 
