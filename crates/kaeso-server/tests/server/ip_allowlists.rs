@@ -10,6 +10,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use common::App;
 use common::v1::{Capture, Env, messages};
+use kaeso_testkit::webhooks::MockReceiver;
 use serde_json::{Value, json};
 
 const PROXY: &str = "127.0.0.1";
@@ -133,7 +134,11 @@ async fn set(env: &Env, path: &str, networks: &[&str]) -> Value {
 }
 
 async fn env() -> Env {
-    common::v1::env(Some(Arc::new(Capture::default())), None).await
+    common::v1::env(
+        Some(Arc::new(Capture::default())),
+        Some(&[("KAESO_WEBHOOKS_ALLOWED_NETWORKS", "127.0.0.0/8")]),
+    )
+    .await
 }
 
 fn refused_from(a: &Answer, address: &str) {
@@ -910,8 +915,17 @@ async fn lists_are_validated_and_audited() {
 }
 
 #[tokio::test]
-async fn the_organizations_security_admins_hear_about_a_changed_list() {
+async fn the_organizations_security_admins_and_webhooks_hear_about_a_changed_list() {
     let env = env().await;
+    let receiver = MockReceiver::start().await;
+    env.app
+        .post(
+            &format!("/orgs/{}/webhooks", env.owner.org_id),
+            json!({ "name": "Security", "url": receiver.url, "kinds": ["org_security"] }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
     let (grace, _) = common::join_first_project(
         &env.app,
         &env.owner,
@@ -943,4 +957,21 @@ async fn the_organizations_security_admins_hear_about_a_changed_list() {
         "{}",
         mail.text
     );
+    for _ in 0..200 {
+        kaeso_server::services::webhooks::run(env.app.state.clone())
+            .await
+            .unwrap();
+        if !receiver.got().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let event = receiver
+        .got()
+        .iter()
+        .map(|got| got.json())
+        .find(|e| e["type"] == "organization.security_changed")
+        .expect("a security webhook");
+    assert_eq!(event["data"]["change"], "allowed_networks");
+    assert_eq!(event["data"]["by"], "Grace Hopper");
 }
