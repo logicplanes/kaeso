@@ -237,6 +237,18 @@ A tool call's arguments are a JSON object in every format. Chat Completions and 
 
 `Usage::input_tokens` excludes cache reads and cache writes, which are fields of their own. This matches the prices in the KPMR catalogue, so a cost is the sum of each count times its price. The provider's raw usage object is always kept.
 
+## Cost in usage
+
+`kaeso_kpp::Cost` is what a gateway charged for a request: the amount in US dollars as a decimal string (`Amount`), whether a part had no price (`partial`), and the same amount in another currency (`LocalCost`). It is not a field of `Usage`, because no provider's reply says it: a decoder never fills it, and a `cost` a provider such as OpenRouter writes stays in `usage.raw`.
+
+An encoder gets the cost from `EncodeCtx::pricer`, a `Pricer` it calls with the reply's final usage. With a pricer, every encoder first removes the cost members a provider wrote, then writes the pricer's cost into the reply's usage, or for a stream into its last usage event, also when it forwards a provider's stream of the same dialect. Without a pricer, usage is written as it came.
+
+| Wire | KPP |
+|---|---|
+| `cost` | `Cost::usd`, as a JSON number, following OpenRouter's [usage accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting) |
+| `cost_partial` (Gemini: `costPartial`) | `Cost::partial`; written only when `true` |
+| `cost_currency`, `cost_in_currency` (Gemini: `costCurrency`, `costInCurrency`) | `Cost::local`; written only when set |
+
 ## System messages
 
 A system message after the start of a conversation is kept as a `Role::System` message.

@@ -49,6 +49,7 @@ pub mod tool_access;
 pub mod totp;
 pub mod updates;
 pub mod usage;
+pub mod usage_cost;
 pub mod users;
 pub mod videos;
 pub mod webhooks;

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT o.response_cache AS org_allows, p.response_cache AS enabled, p.response_cache_ttl_seconds AS ttl_seconds, p.response_cache_generation AS generation, (o.stored_responses AND p.stored_responses) AS \"stores_responses!\" FROM projects p JOIN organizations o ON o.id = p.org_id WHERE p.id = $1",
+  "query": "SELECT o.response_cache AS org_allows, p.response_cache AS enabled, p.response_cache_ttl_seconds AS ttl_seconds, p.response_cache_generation AS generation, (o.stored_responses AND p.stored_responses) AS \"stores_responses!\", p.usage_cost, o.currency FROM projects p JOIN organizations o ON o.id = p.org_id WHERE p.id = $1",
   "describe": {
     "columns": [
       {
@@ -52,6 +52,28 @@
         "name": "stores_responses!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "usage_cost",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "usage_cost"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "currency",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "currency"
+          }
+        }
       }
     ],
     "parameters": {
@@ -64,8 +86,10 @@
       false,
       false,
       false,
-      null
+      null,
+      false,
+      false
     ]
   },
-  "hash": "26607e9cc2a346b4695c8464148da3013532d3ed701302dd6170e7a779932c95"
+  "hash": "875e11a6a95e8e8501da333bcdbf8924378f73276ecc8c9e2afab578a0d435fe"
 }

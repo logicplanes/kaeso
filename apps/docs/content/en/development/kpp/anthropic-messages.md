@@ -180,6 +180,8 @@ Schema `Message`.
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | The searches Anthropic bills per search; a stream's last usage counts every search of the reply. |
 | the whole `usage` (with `server_tool_use`, `service_tier`, `inference_geo`, `iterations` and unknown keys) | `usage.raw` (bound to its origin) | Written again with the same keys and values for Anthropic replies. |
 
+With a pricer in `EncodeCtx`, the encoder writes the request's cost into `usage` as `cost`, `cost_partial`, `cost_currency`, `cost_in_currency`, and into a stream's last usage event ([cost in usage](cross-format.md#cost-in-usage)).
+
 Replies from other dialects (`encode_response`) get `type: "message"`, `role: "assistant"`, `stop_sequence: null` (or the sequence) and `stop_details: null`. Usage is built from the typed fields: `cache_creation` from the breakdown or `null`, and `output_tokens_details` when `reasoning_tokens` is known.
 
 - **Stop reasons.** `ContentFilter` becomes `refusal`, because Anthropic has no content-filter stop reason. `Other(s)` becomes `s` when it is a documented Anthropic value; otherwise `length`, `max_output_tokens` and `max_completion_tokens` become `max_tokens`, `function_call` and `tool_calls` become `tool_use`, `content_filter` becomes `refusal`, and anything else becomes `end_turn`. Own `Other` values are written as received.

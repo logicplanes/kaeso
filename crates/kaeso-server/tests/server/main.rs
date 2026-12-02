@@ -148,6 +148,7 @@ mod tool_arguments;
 mod tool_call_logs;
 mod updates;
 mod usage;
+mod usage_cost;
 mod usage_estimates;
 mod videos;
 mod webhooks;

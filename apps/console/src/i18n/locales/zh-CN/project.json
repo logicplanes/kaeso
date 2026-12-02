@@ -441,5 +441,12 @@
   "project.lifecycle.moveOff": "别名保留该模型；请您自行切换。",
   "project.lifecycle.serve": "用替代模型应答已停用的模型",
   "project.lifecycle.serveOn": "指定已停用模型的应用会得到替代模型的应答。",
-  "project.lifecycle.serveOff": "对已停用模型的请求会以 410 失败。"
+  "project.lifecycle.serveOff": "对已停用模型的请求会以 410 失败。",
+  "project.usageCost.on": "已开启回复中的费用",
+  "project.usageCost.off": "已关闭回复中的费用",
+  "project.usageCost.title": "回复中的费用",
+  "project.usageCost.hint": "编程工具和 SDK 从回复中读取请求的费用。",
+  "project.usageCost.use": "在 usage 对象中写入费用",
+  "project.usageCost.onHint": "所有者可查看费用的密钥会收到 usage.cost。",
+  "project.usageCost.offHint": "回复只包含服务商 API 定义的内容。"
 }

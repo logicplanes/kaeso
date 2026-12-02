@@ -9,7 +9,9 @@ use serde_json::value::RawValue;
 /// Says what a reply cost once its final usage is known, for [`crate::EncodeCtx::with_pricer`]
 /// and [`crate::StreamPassthrough::price`]. `None` writes no cost.
 #[derive(Clone)]
-pub struct Pricer(Arc<dyn Fn(&Usage) -> Option<Cost> + Send + Sync>);
+pub struct Pricer(Arc<Price>);
+
+type Price = dyn Fn(&Usage) -> Option<Cost> + Send + Sync;
 
 impl Pricer {
     pub fn new(price: impl Fn(&Usage) -> Option<Cost> + Send + Sync + 'static) -> Self {
@@ -94,11 +96,31 @@ impl CostKeys {
     }
 }
 
-// The wire's `cost` is a JSON number, as OpenRouter writes it. A decimal of up to 15 significant
-// digits comes back out of a double as it went in (IEEE 754), which the gateway's rounding keeps.
+// The wire's `cost` is a JSON number, as OpenRouter writes it, and `serde_json::Value` holds a
+// fraction only as a double. A decimal of up to 15 significant digits is written from a double
+// exactly as it was read (IEEE 754), so the amount is refused beyond that instead of rounded.
+const EXACT_DIGITS: usize = 15;
+
 fn number(amount: &Amount) -> Option<Value> {
-    let float: f64 = amount.as_str().parse().ok()?;
-    serde_json::Number::from_f64(float).map(Value::Number)
+    let text = amount.as_str();
+    let significant = text
+        .trim_start_matches(['0', '.'])
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .count();
+    if significant > EXACT_DIGITS {
+        return None;
+    }
+    let whole = text.split('.').next().filter(|_| {
+        text.split_once('.')
+            .is_none_or(|(_, fraction)| fraction.bytes().all(|b| b == b'0'))
+    });
+    match whole {
+        Some(whole) => whole.parse::<u64>().ok().map(Value::from),
+        None => serde_json::from_str::<serde_json::Number>(text)
+            .ok()
+            .map(Value::Number),
+    }
 }
 
 /// The usage object as the app gets it: without a pricer as it is, with one without the

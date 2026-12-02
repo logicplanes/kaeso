@@ -189,3 +189,23 @@ fn an_amount_is_a_plain_decimal() {
         assert!(Amount::parse(bad).is_none(), "{bad}");
     }
 }
+
+#[test]
+fn a_cost_is_written_as_the_number_it_is_or_not_at_all() {
+    let cost = |amount: &str| {
+        let pricer = Pricer::fixed(Some(Cost::new(Amount::parse(amount).unwrap())));
+        let body = reply(DialectId::OpenAiChat, "json-object.json", Some(pricer));
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["usage"]
+            .get("cost")
+            .map(ToString::to_string)
+    };
+    for (amount, written) in [
+        ("0", "0"),
+        ("2.0", "2"),
+        ("0.000000315", "3.15e-7"),
+        ("123.123456789012", "123.123456789012"),
+    ] {
+        assert_eq!(cost(amount).as_deref(), Some(written), "{amount}");
+    }
+    assert_eq!(cost("1234.1234567890123"), None);
+}

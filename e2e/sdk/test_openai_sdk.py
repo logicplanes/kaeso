@@ -161,3 +161,49 @@ def test_models(oa):
     assert m.owned_by == "anthropic" and m.created > 0
     with pytest.raises(openai.NotFoundError):
         oa.models.retrieve("gpt-9")
+
+
+def test_usage_says_the_cost(oa):
+    for model in ("gpt-4o", "claude-haiku-4-5"):
+        raw = oa.chat.completions.with_raw_response.create(
+            model=model, messages=[{"role": "user", "content": "Hello"}]
+        )
+        chat = raw.parse()
+        assert chat.usage.total_tokens > 0, model
+        assert chat.usage.cost > 0, model
+        assert float(raw.headers["kaeso-cost"]) == chat.usage.cost, model
+        assert chat.usage.model_extra.keys() == {"cost"}, model
+
+        r = oa.responses.create(model=model, input="Hello")
+        assert r.usage.total_tokens > 0 and r.usage.cost > 0, model
+
+        chunks = list(
+            oa.chat.completions.create(
+                model=model,
+                messages=[{"role": "user", "content": "Hello"}],
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+        )
+        costs = [c.usage.cost for c in chunks if c.usage is not None]
+        assert len(costs) == 1 and costs[0] > 0, model
+
+        with oa.responses.stream(model=model, input="Hello") as s:
+            final = s.get_final_response()
+        assert final.usage.cost > 0, model
+
+
+def test_a_project_turns_the_cost_in_usage_off(oa, install):
+    def turn(enabled: bool):
+        r = install.http.patch(f"{install.base}/usage-cost", json={"enabled": enabled})
+        assert r.status_code == 200, r.text
+
+    turn(False)
+    try:
+        raw = oa.chat.completions.with_raw_response.create(
+            model="gpt-4o", messages=[{"role": "user", "content": "Hello"}]
+        )
+        assert not raw.parse().usage.model_extra
+        assert float(raw.headers["kaeso-cost"]) > 0
+    finally:
+        turn(True)

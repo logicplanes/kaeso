@@ -186,7 +186,7 @@ fn streams_accumulate_to_their_paired_responses() {
         assert_eq!(accumulate(&out), expected, "{name}");
         n += 1;
     }
-    assert_eq!(n, 10);
+    assert_eq!(n, 11);
 }
 
 #[test]

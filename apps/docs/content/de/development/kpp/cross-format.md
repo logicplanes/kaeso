@@ -237,6 +237,18 @@ Die Argumente eines Tool-Aufrufs sind in jedem Format ein JSON-Objekt. Chat Comp
 
 `Usage::input_tokens` schließt Cache-Lesevorgänge und Cache-Schreibvorgänge aus, die eigene Felder sind. Das entspricht den Preisen im KPMR-Katalog, sodass sich die Kosten als Summe aus jeder Anzahl mal ihrem Preis ergeben. Das rohe Nutzungsobjekt des Anbieters bleibt immer erhalten.
 
+## Kosten in der Nutzung
+
+`kaeso_kpp::Cost` ist, was ein Gateway für eine Anfrage berechnet hat: der Betrag in US-Dollar als Dezimalzeichenkette (`Amount`), ob ein Teil keinen Preis hatte (`partial`), und derselbe Betrag in einer anderen Währung (`LocalCost`). Es ist kein Feld von `Usage`, weil keine Antwort eines Anbieters es nennt: Ein Decoder füllt es nie, und ein `cost`, das ein Anbieter wie OpenRouter schreibt, bleibt in `usage.raw`.
+
+Ein Encoder erhält die Kosten aus `EncodeCtx::pricer`, einem `Pricer`, den er mit der endgültigen Nutzung der Antwort aufruft. Mit einem Pricer entfernt jeder Encoder zuerst die Kostenfelder, die ein Anbieter geschrieben hat, und schreibt dann die Kosten des Pricers in die Nutzung der Antwort oder bei einem Stream in dessen letztes Usage-Ereignis, auch wenn er den Stream eines Anbieters im selben Dialekt weiterreicht. Ohne Pricer wird die Nutzung so geschrieben, wie sie kam.
+
+| Wire | KPP |
+|---|---|
+| `cost` | `Cost::usd`, als JSON-Zahl, nach OpenRouters [Usage Accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting) |
+| `cost_partial` (Gemini: `costPartial`) | `Cost::partial`; nur geschrieben, wenn `true` |
+| `cost_currency`, `cost_in_currency` (Gemini: `costCurrency`, `costInCurrency`) | `Cost::local`; nur geschrieben, wenn gesetzt |
+
 ## Systemnachrichten
 
 Eine Systemnachricht nach dem Beginn einer Unterhaltung bleibt als `Role::System`-Nachricht erhalten.

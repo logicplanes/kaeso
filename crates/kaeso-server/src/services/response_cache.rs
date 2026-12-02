@@ -127,7 +127,7 @@ impl Shared {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Cached {
     org_allows: bool,
     enabled: bool,
@@ -135,6 +135,10 @@ pub struct Cached {
     generation: i64,
     #[serde(default)]
     stores_responses: bool,
+    #[serde(default)]
+    usage_cost: bool,
+    #[serde(default)]
+    currency: String,
 }
 
 impl From<CacheSettings> for Cached {
@@ -145,6 +149,8 @@ impl From<CacheSettings> for Cached {
             ttl_seconds: s.ttl_seconds,
             generation: s.generation,
             stores_responses: s.stores_responses,
+            usage_cost: s.usage_cost,
+            currency: s.currency,
         }
     }
 }
@@ -173,6 +179,15 @@ pub async fn stores_responses(state: &AppState, project: Uuid) -> bool {
         .is_some_and(|c| c.stores_responses)
 }
 
+/// The currency the project's organization counts in, when the project's replies say their cost
+/// in the usage object.
+pub async fn usage_cost_currency(state: &AppState, project: Uuid) -> Option<String> {
+    settings(state, project)
+        .await
+        .filter(|c| c.usage_cost)
+        .map(|c| c.currency)
+}
+
 async fn settings(state: &AppState, project: Uuid) -> Option<Cached> {
     let pg = state.pg.clone();
     let found = state
@@ -185,7 +200,7 @@ async fn settings(state: &AppState, project: Uuid) -> Option<Cached> {
         })
         .await;
     match found {
-        Ok(c) => c.map(|c| *c),
+        Ok(c) => c.map(|c| (*c).clone()),
         Err(e) => {
             tracing::warn!(error = %e, "cannot load the project's response settings; the request skips the cache and keeps no response");
             None

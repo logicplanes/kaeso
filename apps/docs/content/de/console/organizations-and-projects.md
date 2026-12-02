@@ -173,6 +173,7 @@ Die Seite **Einstellungen** eines Projekts enthält diese Einstellungen:
 | Antwort-Cache | Ob wiederholte identische Anfragen eine gespeicherte Antwort bekommen, und wie lange ([Antwort-Cache](response-cache.md#cache-einschalten)) |
 | Guardrails | Die Guardrails der Organisation, die die Anfragen dieses Projekts der Reihe nach durchlaufen ([Guardrails](guardrails.md#die-projekte-wählen)) |
 | Beim Anbieter gespeicherte Antworten erlauben | Ob Responses-Apps den Anbieter ihre Antworten aufbewahren lassen und fortsetzen dürfen ([Gespeicherte Antworten](#gespeicherte-antworten)). Lässt sich nicht einschalten, solange die Organisation es nicht erlaubt |
+| Kosten in Antworten | Ob das Usage-Objekt einer Antwort die Kosten der Anfrage nennt ([Kosten in Antworten](../api/model-api.md#kosten-in-antworten)). Aus für Apps, die Felder ablehnen, die die API ihres Anbieters nicht definiert |
 | Modellabschaltung | Ob Aliasse am Abschalttag eines Modells zu seinem Ersatz wechseln und ob Anfragen an ein abgeschaltetes Modell den Ersatz bekommen ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)) |
 | Projekt archivieren | Archiviert das Projekt mit seinen Schlüsseln und Dienstkonten endgültig. Seine Schlüssel hören sofort auf zu funktionieren |
 

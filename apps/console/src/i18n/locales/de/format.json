@@ -315,5 +315,7 @@
   "format.limitKind.cachedTokenBudget": "Cache-Token-Budget",
   "format.limitKind.inputTokenRate": "Input-Token-Rate",
   "format.limitKind.outputTokenRate": "Output-Token-Rate",
-  "format.limitKind.cachedTokenRate": "Cache-Token-Rate"
+  "format.limitKind.cachedTokenRate": "Cache-Token-Rate",
+  "format.audit.kind.usageCost": "Kosten in Antworten",
+  "format.audit.action.usageCostProjectUpdate": "Kosten in Antworten eines Projekts ein- oder ausgeschaltet"
 }

@@ -288,6 +288,20 @@ Chat Completions 没有存放模型推理内容的字段，Gemini 格式也没�
 
 项目可以用已存储的回复应答重复的相同请求（[响应缓存](../console/response-cache.md)）。发送 `Cache-Control: no-cache` 可重新询问服务商并存储新回复，发送 `Cache-Control: no-store` 可让该请求跳过缓存，发送 `Cache-Control: max-age=60` 只接受最近一分钟内存储的回复，发送 `Cache-Control: only-if-cached` 则从缓存应答或返回 504，从不调用服务商。
 
+## 回复中的费用
+
+回复的用量对象会写明请求的费用，因此编程工具、SDK 和评测工具显示的是 Kaeso 实际收取的金额，而不是自行按令牌计价。Chat Completions 和 Responses 以 `usage.cost` 携带，与 OpenRouter 相同；Messages API 写在 `usage` 中，Gemini API 写在 `usageMetadata` 中。流式回复在最后一个用量事件中携带：`stream_options.include_usage` 请求的 Chat Completions 数据块、`response.completed`、`message_delta` 或 Gemini 的最后一个数据块。
+
+| 成员 | 值 |
+| --- | --- |
+| `cost` | 以美元计的金额，为数字，与请求日志条目一致；响应缓存命中时为 `0` |
+| `cost_partial` | 请求的某一部分没有价格、`cost` 因而低于全部费用时为 `true`；否则不出现 |
+| `cost_currency`、`cost_in_currency` | 组织的货币以及按当日汇率折算的金额，仅在货币不是美元时出现（见[货币](../concepts/currencies.md)） |
+
+Gemini API 将后三个写作 `costPartial`、`costCurrency` 和 `costInCurrency`。模型完全没有价格时，以及视频任务或图片生成开始时，没有 `cost`。
+
+操练场以及所有者在项目中拥有 `costs.view` 的密钥会收到这些成员；其他密钥不会收到。OpenRouter 等服务商写入自身用量的费用不会到达应用。如果项目的应用拒绝服务商 API 未定义的成员，可在项目设置中用**回复中的费用**将其关闭（见[项目设置](../console/organizations-and-projects.md#更改项目设置)）；`kaeso-cost` 响应头和请求日志保持不变。
+
 ## 响应头
 
 | 响应头 | 值 |

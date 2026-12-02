@@ -593,6 +593,24 @@ async fn serve_attached(
 /// replies carry it, and model API replies whose key's owner may see the project's costs.
 pub const COST_HEADER: &str = "kaeso-cost";
 
+// The cost a reply's usage object says: the provider's own figure never reaches an app, and
+// Kaeso's goes to whoever may see the project's costs, unless the project turned it off.
+async fn usage_pricer(state: &AppState, outcome: &Outcome, cached: bool) -> kaeso_codecs::Pricer {
+    use crate::services::exchange_rates::Money;
+    let sees = outcome.source == super::hooks::Source::Playground || outcome.sees_cost;
+    let Some(caller) = outcome.caller.as_ref().filter(|_| sees) else {
+        return kaeso_codecs::Pricer::fixed(None);
+    };
+    let Some(currency) = response_cache::usage_cost_currency(state, caller.project_id).await else {
+        return kaeso_codecs::Pricer::fixed(None);
+    };
+    let local = Some(Money::of(state, &currency)).filter(|m| !m.is_usd());
+    match crate::services::usage::ShownCost::of(outcome, cached, local) {
+        Some(shown) => kaeso_codecs::Pricer::new(move |usage| shown.cost(usage)),
+        None => kaeso_codecs::Pricer::fixed(None),
+    }
+}
+
 fn cost_header(outcome: &Outcome, resp: &mut Response) {
     let value = if crate::services::usage::cost_known(outcome) {
         crate::services::usage::costed(outcome)
@@ -2849,9 +2867,11 @@ async fn attempt(
             if let Some(g) = sh.guards {
                 g.restore(&mut stored.reply);
             }
-            let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req)).with_created_at(
-                u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
-            );
+            let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
+                .with_created_at(
+                    u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
+                )
+                .with_pricer(usage_pricer(state, rec.outcome(), true).await);
             return replay(state, rec, stored, &encode_ctx, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply));
@@ -3046,8 +3066,9 @@ async fn attempt(
     {
         media.characters = billed;
     }
-    let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
-        .with_created_at(u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0));
+    let mut encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
+        .with_created_at(u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0))
+        .with_pricer(usage_pricer(state, rec.outcome(), false).await);
     let status = resp.status;
     let success = (200..300).contains(&status);
     let learnt = |availability: Availability| Answer {
@@ -3131,6 +3152,7 @@ async fn attempt(
             {
                 r.usage = usage.clone();
             }
+            encode_ctx.pricer = Some(usage_pricer(state, rec.outcome(), false).await);
             let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
             keep_and_answer(state, rec, reply, out, carry, &served)
                 .await

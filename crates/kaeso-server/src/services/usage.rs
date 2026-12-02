@@ -508,6 +508,79 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
     (usage, c)
 }
 
+/// What a reply's usage object says its request cost, from the prices and units the request log
+/// counts with, for a usage the reply's encoder hands in.
+#[derive(Clone, Debug)]
+pub struct ShownCost {
+    cached: bool,
+    prices: Option<kaeso_core::catalogue::Fields>,
+    observed: Option<Decimal>,
+    media: Option<cost::MediaUnits>,
+    local: Option<crate::services::exchange_rates::Money>,
+}
+
+// A JSON number holds 15 significant digits for every reader; no price is finer than this.
+const SHOWN_DECIMALS: u32 = 12;
+// What a JSON number keeps exactly, the codecs' limit for `cost`.
+const SHOWN_DIGITS: u32 = 15;
+
+impl ShownCost {
+    /// `local` is the organization's currency when it is not the dollar.
+    pub fn of(
+        outcome: &Outcome,
+        cached: bool,
+        local: Option<crate::services::exchange_rates::Money>,
+    ) -> Option<ShownCost> {
+        (!billed_when_done(outcome)).then(|| ShownCost {
+            cached,
+            prices: outcome.prices.clone(),
+            observed: outcome.observed_cost,
+            media: outcome.media.clone(),
+            local,
+        })
+    }
+
+    // The amount, and whether a part of the request had no price.
+    fn usd(&self, usage: &Usage) -> Option<(Decimal, bool)> {
+        if self.cached {
+            return Some((Decimal::ZERO, false));
+        }
+        let media = self.media.as_ref();
+        let unmeasured = media.is_some_and(|m| m.input_length_unknown && m.input_ms == 0)
+            && usage.input_tokens == 0
+            && usage.output_tokens == 0;
+        match (&self.prices, self.observed) {
+            (Some(prices), _) => Some((
+                cost::cost_with_media(usage, prices, media),
+                unmeasured || !cost::is_priced(usage, Some(prices), media),
+            )),
+            (None, Some(observed)) => Some((observed, unmeasured)),
+            (None, None) => (!unmeasured && cost::is_priced(usage, None, media))
+                .then_some((Decimal::ZERO, false)),
+        }
+    }
+
+    pub fn cost(&self, usage: &Usage) -> Option<kaeso_kpp::Cost> {
+        let amount = |d: Decimal| {
+            let shown = d.round_dp(SHOWN_DECIMALS);
+            let shown = shown.round_sf(SHOWN_DIGITS).unwrap_or(shown);
+            kaeso_kpp::Amount::parse(&shown.normalize().to_string())
+        };
+        let (usd, partial) = self.usd(usage)?;
+        // Nothing of the request had a price: unknown, as the `kaeso-cost` header says.
+        if partial && usd.is_zero() {
+            return None;
+        }
+        let mut shown = kaeso_kpp::Cost::new(amount(usd)?).partial(partial);
+        if let Some(money) = &self.local
+            && let Some(local) = money.now(usd).and_then(amount)
+        {
+            shown = shown.with_local(kaeso_kpp::LocalCost::new(money.code.clone(), local));
+        }
+        Some(shown)
+    }
+}
+
 // Uploaded audio whose length neither the provider nor the file says is charged to limits at
 // the longest it can last, as its hold was; its logged cost stays unknown, but the provider
 // bills all of it.
@@ -1033,6 +1106,38 @@ mod tests {
             ..Default::default()
         });
         o
+    }
+
+    #[test]
+    fn a_shown_cost_without_a_price_for_a_part_is_partial_and_without_any_is_absent() {
+        let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+        o.status = 200;
+        o.prices = Some(kaeso_core::catalogue::Fields {
+            input_price: Some(Decimal::from(2)),
+            output_price: Some(Decimal::from(4)),
+            ..Default::default()
+        });
+        let mut usage = Usage::default();
+        usage.input_tokens = 1_000;
+        usage.output_tokens = 500;
+        let shown =
+            |o: &Outcome, usage: &Usage| ShownCost::of(o, false, None).and_then(|s| s.cost(usage));
+        let whole = shown(&o, &usage).unwrap();
+        assert_eq!((whole.usd.as_str(), whole.partial), ("0.004", false));
+        assert!(whole.local.is_none());
+
+        usage.web_searches = Some(2);
+        let part = shown(&o, &usage).unwrap();
+        assert_eq!((part.usd.as_str(), part.partial), ("0.004", true));
+
+        o.prices = Some(Default::default());
+        assert!(shown(&o, &usage).is_none());
+        o.prices = None;
+        assert!(shown(&o, &usage).is_none());
+        let hit = ShownCost::of(&o, true, None)
+            .and_then(|s| s.cost(&usage))
+            .unwrap();
+        assert_eq!((hit.usd.as_str(), hit.partial), ("0", false));
     }
 
     #[test]

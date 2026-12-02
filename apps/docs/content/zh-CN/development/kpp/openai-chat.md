@@ -196,6 +196,8 @@ KPP 字段遵循[用量](cross-format.md#用量)中的约定。
 
 来自其他方言时：`prompt_tokens = input + cache_read + cache_write`，`prompt_tokens_details.cached_tokens = cache_read`，`cache_write_tokens` 不为零时也一并写入，KPP 有推理计数时再写入 `completion_tokens_details.reasoning_tokens`。
 
+`EncodeCtx` 中有 pricer 时，编码器把请求的费用以 `cost`、`cost_partial`、`cost_currency`、`cost_in_currency` 写入 `usage`，流式回复则写入最后一个用量事件（见[用量中的费用](cross-format.md#用量中的费用)）。
+
 ## 流：`CreateChatCompletionStreamResponse`
 
 裸的 `data:` 帧，每帧一个 JSON chunk，以 `data: [DONE]` 结束。

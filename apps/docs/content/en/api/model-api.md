@@ -288,6 +288,20 @@ Chat Completions has no field for a model's reasoning, and the Gemini format has
 
 A project can answer a repeated identical request from a stored reply ([response cache](../console/response-cache.md)). Send `Cache-Control: no-cache` to ask the provider again and store the new reply, `Cache-Control: no-store` to skip the cache for that request, `Cache-Control: max-age=60` to take only a reply stored in the last minute, or `Cache-Control: only-if-cached` to answer from the cache or with 504, never calling the provider.
 
+## Cost in replies
+
+A reply's usage object says what the request cost, so coding tools, SDKs and evaluation tools show what Kaeso charged instead of pricing the tokens themselves. Chat Completions and Responses carry it as `usage.cost`, as OpenRouter does, the Messages API in `usage` and Gemini's API in `usageMetadata`. A stream carries it in its last usage event: the Chat Completions chunk that `stream_options.include_usage` asks for, `response.completed`, `message_delta`, or Gemini's last chunk.
+
+| Member | Value |
+| --- | --- |
+| `cost` | The amount in USD as a number, as the request log entry says it; `0` for a response cache hit |
+| `cost_partial` | `true` when a part of the request had no price, so `cost` is less than the whole cost; absent otherwise |
+| `cost_currency`, `cost_in_currency` | The organization's currency and the amount in it at today's rate, when the currency isn't USD ([currencies](../concepts/currencies.md)) |
+
+Gemini's API spells the last three `costPartial`, `costCurrency` and `costInCurrency`. There is no `cost` when the model has no price at all, and on the start of a video job or an image generation.
+
+The playground and keys whose owner holds `costs.view` in the project get these members; other keys get none. A cost that a provider such as OpenRouter wrote into its own usage never reaches the app. A project whose apps refuse members their provider's API doesn't define turns them off with **Cost in replies** in its settings ([project settings](../console/organizations-and-projects.md#change-project-settings)); the `kaeso-cost` header and the request log stay.
+
 ## Response headers
 
 | Header | Value |
