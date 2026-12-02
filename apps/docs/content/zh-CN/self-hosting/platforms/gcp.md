@@ -22,7 +22,7 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 | `domain` | Kaeso 应答的域名；未给出 `dns_zone` 时，把它的 A 记录指向输出 `public_ip` |
 | `kaeso_version` | 要安装的版本；留空则安装最新的稳定版本 |
 | `machine_type`、`disk_size_gb` | 默认 `e2-medium` 和 40 GB（[系统要求](../requirements.md)） |
-| `ssh_source_ranges` | 谁可以访问 SSH，`kaeso setup-link` 和手动升级需要它 |
+| `ssh_source_ranges` | 谁可以访问 SSH，`kaeso-gateway setup-link` 和手动升级需要它 |
 | `dns_zone` | 域名所在的 Cloud DNS 托管区，用于创建记录 |
 
 实例启动且证书签发后，运行输出 `setup_link` 打印一次性设置链接。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。

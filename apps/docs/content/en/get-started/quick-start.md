@@ -35,7 +35,7 @@ Run the installer again in the install's folder to start Kaeso again; it keeps t
 The setup link the installer printed creates the first user. It works once, within 24 hours. To print a new link, which retires the old one, run this in the `kaeso` folder:
 
 ```bash
-docker compose exec gateway kaeso setup-link
+docker compose exec gateway kaeso-gateway setup-link
 ```
 
 Open the link and enter your name, your email, a password of 12 to 128 characters and a name for your organization. Then choose **Set up Kaeso**. You are now an instance admin and the owner of the first organization, and Kaeso opens its **Overview**. The organization has no projects yet.

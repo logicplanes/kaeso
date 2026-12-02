@@ -70,7 +70,7 @@ Keep copies of `.env` and `master-keys` apart from the database backups ([backup
 4. While the install has no users, the gateway logs that it isn't set up yet. It never logs the setup link, because anyone who reads the log could take the install over with it. With `KAESO_SETUP_EMAIL` set, it emails the link to that address instead ([configuration](configuration.md#settings)).
 5. Once the gateway and the console are healthy, Caddy starts and gets the certificate in the background.
 
-`kaeso setup-link` prints the setup link, which creates the first user. That user becomes an instance admin and the owner of the first organization. Everyone else joins by invitation, or signs up where the instance allows it ([instance administration](../console/instance-administration.md)).
+`kaeso-gateway setup-link` prints the setup link, which creates the first user. That user becomes an instance admin and the owner of the first organization. Everyone else joins by invitation, or signs up where the instance allows it ([instance administration](../console/instance-administration.md)).
 
 ## Isolation
 
