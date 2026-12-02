@@ -446,7 +446,7 @@
   "project.usageCost.off": "Kosten in Antworten ausgeschaltet",
   "project.usageCost.title": "Kosten in Antworten",
   "project.usageCost.hint": "Coding-Tools und SDKs lesen die Kosten einer Anfrage aus der Antwort.",
-  "project.usageCost.use": "Kosten in das usage-Objekt schreiben",
+  "project.usageCost.use": "Kosten ins Nutzungsobjekt schreiben",
   "project.usageCost.onHint": "usage.cost für Schlüssel, deren Inhaber Kosten sehen darf.",
   "project.usageCost.offHint": "Antworten enthalten nur, was die Anbieter-API kennt."
 }
