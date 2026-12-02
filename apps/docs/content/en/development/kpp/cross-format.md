@@ -233,6 +233,14 @@ A tool call's arguments are a JSON object in every format. Chat Completions and 
 - **Other values in the conversation, for Anthropic.** `tool_use.input` must be an object, and Anthropic refuses the whole request when one in its history isn't. A call from another format whose arguments are something else therefore becomes an object: text that is not JSON, such as arguments cut off by an output limit, becomes `{"input": "<the text>"}`, as a [freeform tool's input](#codex-tool-history) does; an array, a number or a boolean becomes `{"input": <the value>}`; and `null` becomes `{}`. The model sees what it wrote and the tool result that followed. Each such call is named in `kaeso-adapted` as `tool call` and its id, such as `tool call call_abc`. Chat Completions and Responses providers get the arguments as sent. An Anthropic app's own `tool_use` with an `input` that is not an object stays `Unsupported`.
 - **Replies.** A reply to an Anthropic app with a tool call whose arguments are not an object is refused, because the app would run the tool with arguments the model never wrote ([Anthropic replies](anthropic-messages.md#replies)).
 
+## Empty content
+
+A message can say nothing: `null` or `""` as its content, an empty text part, or `content: []` from Chat Completions. OpenAI's schema wants at least one part (`minItems: 1`), and OpenAI refuses `[]`. Grok Build (formerly Cursor) still replays a turn with only tool calls as `content: []`.
+
+- **`[]` from Chat Completions.** On an assistant message it is no content, as `null` is. On any other message it is one empty text block, as `""` is. Form `content: "array-empty"` gives Chat providers `[]` back.
+- **A message with nothing in it.** An assistant message without content, tool calls, a legacy `function_call`, a refusal, audio or replayed reasoning is refused as for `null` ("Message N has no content.").
+- **Empty text.** Anthropic, Bedrock and Gemini get none where they refuse it, and no message left empty by that ([Anthropic](anthropic-messages.md#requests-from-other-dialects), [Bedrock](bedrock-converse.md#request), [Gemini](gemini.md#requests-from-other-dialects)).
+
 ## Usage
 
 `Usage::input_tokens` excludes cache reads and cache writes, which are fields of their own. This matches the prices in the KPMR catalogue, so a cost is the sum of each count times its price. The provider's raw usage object is always kept.

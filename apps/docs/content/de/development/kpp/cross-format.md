@@ -233,6 +233,14 @@ Die Argumente eines Tool-Aufrufs sind in jedem Format ein JSON-Objekt. Chat Comp
 - **Andere Werte im Gespräch, für Anthropic.** `tool_use.input` muss ein Objekt sein, und Anthropic lehnt die ganze Anfrage ab, wenn eines im Verlauf keines ist. Ein Aufruf aus einem anderen Format, dessen Argumente etwas anderes sind, wird deshalb zu einem Objekt: Text, der kein JSON ist, etwa von einem Ausgabelimit abgeschnittene Argumente, wird zu `{"input": "<der Text>"}`, wie die [Eingabe eines Freiform-Tools](#tool-verlauf-von-codex); ein Array, eine Zahl oder ein Wahrheitswert wird zu `{"input": <der Wert>}`; und `null` wird zu `{}`. Das Modell sieht, was es geschrieben hat, und das Tool-Ergebnis danach. Jeder solche Aufruf wird in `kaeso-adapted` als `tool call` mit seiner ID genannt, etwa `tool call call_abc`. Anbieter von Chat Completions und Responses bekommen die Argumente wie gesendet. Ein eigenes `tool_use` einer Anthropic-App mit einem `input`, das kein Objekt ist, bleibt `Unsupported`.
 - **Antworten.** Eine Antwort an eine Anthropic-App mit einem Tool-Aufruf, dessen Argumente kein Objekt sind, wird abgelehnt, weil die App das Tool mit Argumenten ausführen würde, die das Modell nie geschrieben hat ([Antworten bei Anthropic](anthropic-messages.md#antworten)).
 
+## Leerer Inhalt
+
+Eine Nachricht kann nichts sagen: `null` oder `""` als Inhalt, ein leerer Textteil oder `content: []` aus Chat Completions. Das Schema von OpenAI verlangt mindestens einen Teil (`minItems: 1`), und OpenAI lehnt `[]` ab. Grok Build (früher Cursor) schickt eine Runde, die nur Tool-Aufrufe enthält, trotzdem mit `content: []` zurück.
+
+- **`[]` aus Chat Completions.** Auf einer Assistentennachricht ist es kein Inhalt, wie `null`. Auf jeder anderen Nachricht ist es ein leerer Textblock, wie `""`. Form `content: "array-empty"` gibt Chat-Anbietern `[]` zurück.
+- **Eine Nachricht ohne alles.** Eine Assistentennachricht ohne Inhalt, Tool-Aufrufe, veraltetes `function_call`, Verweigerung, Audio oder zurückgeschicktes Reasoning wird abgelehnt wie bei `null` ("Message N has no content.").
+- **Leerer Text.** Anthropic, Bedrock und Gemini bekommen keinen dort, wo sie ihn ablehnen, und keine Nachricht, die dadurch leer bleibt ([Anthropic](anthropic-messages.md#anfragen-aus-anderen-dialekten), [Bedrock](bedrock-converse.md#anfrage), [Gemini](gemini.md#anfragen-aus-anderen-dialekten)).
+
 ## Nutzung
 
 `Usage::input_tokens` schließt Cache-Lesevorgänge und Cache-Schreibvorgänge aus, die eigene Felder sind. Das entspricht den Preisen im KPMR-Katalog, sodass sich die Kosten als Summe aus jeder Anzahl mal ihrem Preis ergeben. Das rohe Nutzungsobjekt des Anbieters bleibt immer erhalten.
