@@ -56,7 +56,16 @@ async function open(route: RouteStep) {
 
 const panel = () => screen.getByRole("complementary", { name: "Step settings" });
 const savedRoute = () => (requests("PATCH", ONE_ALIAS).at(-1)?.body as { route: RouteStep }).route;
-const KIND = "^(?:Model|Condition|Split|Start)";
+const KIND = "^(?:Model|Condition|Split|Best|Start)";
+const TRACE = "orgs/:org/projects/:project/aliases/trace";
+
+const bestRoute: RouteStep = {
+  type: "best",
+  by: "latency",
+  branches: [{ step: modelRoute("cm_sonnet") }, { step: modelRoute("cm_haiku") }],
+  fallback: null,
+  fall_back_on: ["unavailable", "limited", "unsupported"],
+};
 const step = (name: RegExp) => screen.findByRole("treeitem", { name: new RegExp(`${KIND}.*${name.source}`) });
 
 async function choose(user: Awaited<ReturnType<typeof open>>["user"], control: HTMLElement, option: RegExp | string) {
@@ -201,6 +210,50 @@ describe("route inspector", () => {
     await user.click(within(panel()).getByRole("button", { name: "Remove" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove, keep the 33% branch" }));
     await waitFor(() => expect(screen.queryByRole("treeitem", { name: /^Split/ })).not.toBeInTheDocument());
+  });
+
+  it("chooses what a best step compares by, shows each branch's number, and adds branches and a fallback", async () => {
+    on("POST", TRACE, ({ body }: { body: { route: { by: string } } }) => ({
+      steps: [
+        {
+          type: "best",
+          path: "route",
+          by: body.route.by,
+          branch: 1,
+          order: [1, 0],
+          explored: false,
+          measured: true,
+          branches:
+            body.route.by === "latency"
+              ? [
+                  { catalogue_model_id: "cm_sonnet", value: 812, samples: 37 },
+                  { catalogue_model_id: "cm_haiku", value: 304, samples: 52 },
+                ]
+              : [
+                  { catalogue_model_id: "cm_sonnet", value: 3_000_000, samples: null },
+                  { catalogue_model_id: "cm_haiku", value: 1_000_000, samples: null },
+                ],
+        },
+        { type: "model", path: "route.branches.1.step", catalogue_model_id: "cm_haiku", attempt: 1 },
+      ],
+    }));
+    const { user } = await open(bestRoute);
+    await user.click(await step(/Fastest first token/));
+    const p = panel();
+    expect(await within(p).findByText("812 ms over 37 requests")).toBeInTheDocument();
+    expect(within(p).getByText("304 ms over 52 requests")).toBeInTheDocument();
+    expect(within(p).getByText("A branch with under 20 recent requests gets a small share of requests so it is measured.")).toBeInTheDocument();
+    await choose(user, within(p).getByRole("combobox", { name: "Choose by" }), "Lowest cost");
+    expect(await step(/Lowest cost/)).toBeInTheDocument();
+    expect(await within(panel()).findByText("$0.003")).toBeInTheDocument();
+    expect(within(panel()).getByText("$0.001")).toBeInTheDocument();
+    await user.click(within(panel()).getByRole("button", { name: "Add branch" }));
+    await user.click(within(panel()).getByRole("button", { name: "Remove branch 3" }));
+    await user.click(within(panel()).getByRole("checkbox", { name: /A rate limit or budget is reached/ }));
+    await user.click(within(panel()).getByRole("button", { name: "Add a fallback model" }));
+    await user.click(await step(/Lowest cost/));
+    await user.click(within(panel()).getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("menuitem", { name: "Remove, keep Claude Haiku 4.5" })).toBeInTheDocument();
   });
 
   it("sets a step's timeout and warns about a fallback it never reaches", async () => {

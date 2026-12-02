@@ -328,6 +328,37 @@ describe("route drafts", () => {
     expect(problems(empty, () => true).size).toBe(3);
   });
 
+  it("read, edit and write a best step with its branches and fallback", () => {
+    const route: RouteStep = {
+      type: "best",
+      by: "latency",
+      branches: [{ step: model("a") }, { step: model("b") }, { step: model("c") }],
+      fallback: model("d"),
+      fall_back_on: ["unavailable", "limited"],
+    };
+    const root = fromRoute(route);
+    expect(toRoute(root)).toEqual(route);
+    expect([...walk(root)].map((w) => w.path)).toEqual(["route", "route.branches.0.step", "route.branches.1.step", "route.branches.2.step", "route.fallback"]);
+    expect(modelsOf(root)).toEqual(["a", "b", "c", "d"]);
+    const second = idAt(root, "route.branches.1.step");
+    expect(parentEdge(root, second)).toEqual({ kind: "branch", of: root.id, index: 1 });
+    expect(parentEdge(root, idAt(root, "route.fallback"))).toEqual({ kind: "fallback", of: root.id });
+    expect(removals(root, second)).toContainEqual({ kind: "branch" });
+    expect(toRoute(remove(root, second, { kind: "branch" }))).toMatchObject({ branches: [{ step: { model: "a" } }, { step: { model: "c" } }] });
+    const kept = removals(root, root.id).find((r) => r.kind === "keepBranch");
+    expect(kept && toRoute(remove(root, root.id, kept))).toMatchObject({ type: "model", model: "a" });
+    const none = fromRoute({ ...route, fall_back_on: [] });
+    expect([...problems(none, () => true).values()].flat()).toEqual([{ kind: "fallBackOn" }]);
+    const added = add(fromRoute(model("a")), { kind: "root" }, "best", true);
+    expect(toRoute(added.root)).toMatchObject({ type: "best", by: "cost", branches: [{ step: { model: "a" } }, { step: { model: "" } }], fallback: null });
+    expect(toRoute(template("cheapest", ["a", "b"]))).toMatchObject({
+      type: "best",
+      by: "cost",
+      branches: [{ step: { model: "a" } }, { step: { model: "b" } }],
+    });
+    expect(toRoute(template("fastest", ["a", "b"]))).toMatchObject({ type: "best", by: "latency" });
+  });
+
   it("place a traced request's steps on the draft and number its tries", () => {
     const root = fromRoute(branchy);
     const at = (path: string) => idAt(root, path);

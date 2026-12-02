@@ -107,6 +107,18 @@ describe("AliasesTab", () => {
           route: { type: "condition", match: "any", rules: [{ field: "feature", op: "used", value: "images" }], then: split, else: modelRoute("cm_sonnet") },
           models: models3,
         }),
+        alias({
+          id: "al_best",
+          name: "best",
+          route: { type: "best", by: "cost", branches: [{ step: modelRoute("cm_sonnet") }, { step: modelRoute("cm_haiku") }], fallback: modelRoute("cm_gone") },
+          models: models3,
+        }),
+        alias({
+          id: "al_both",
+          name: "both",
+          route: { type: "best", by: "latency", branches: [{ step: split }, { step: modelRoute("cm_sonnet") }] },
+          models: models3,
+        }),
         alias({ id: "al_chain", name: "chain", route: modelRoute("cm_gone", modelRoute("cm_sonnet")), models: models3.slice(0, 2) }),
       ],
     });
@@ -114,6 +126,8 @@ describe("AliasesTab", () => {
 
     expect(await screen.findByRole("gridcell", { name: /^ab/ })).toHaveTextContent("Splits requests across 3 models");
     expect(screen.getByRole("gridcell", { name: /^mixed/ })).toHaveTextContent("Routes to 3 models by conditions and splits");
+    expect(screen.getByRole("gridcell", { name: /^best/ })).toHaveTextContent("Picks the best of 3 models");
+    expect(screen.getByRole("gridcell", { name: /^both/ })).toHaveTextContent("Routes to 3 models by several steps");
     expect(screen.getByRole("gridcell", { name: /^chain/ })).toHaveTextContent("Removed model → Claude Sonnet 4.5");
   });
 

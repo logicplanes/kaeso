@@ -16,6 +16,26 @@ describe("parseRoute", () => {
     ]);
   });
 
+  it("leaves out what a best step chose and keeps the models it tried", () => {
+    expect(
+      parseRoute(
+        '"route";by=throughput;branch=1;explored;b0=42.500;b1=0.007, "route.branches.1.step";model="openai/gpt-5";status=503;dur=12, "route.branches.0.step";model="anthropic/claude-sonnet-4-5";status=200',
+      ),
+    ).toEqual([
+      { path: "route.branches.1.step", model: "openai/gpt-5", status: 503, ms: 12 },
+      { path: "route.branches.0.step", model: "anthropic/claude-sonnet-4-5", status: 200, ms: null },
+    ]);
+    const root = fromRoute({
+      type: "best",
+      by: "latency",
+      branches: [{ step: modelRoute("cm_sonnet") }, { step: modelRoute("cm_haiku") }],
+      fallback: modelRoute("cm_sonnet"),
+      fall_back_on: ["unavailable"],
+    });
+    const steps = passed(root, parseRoute('"route";by=latency;branch=1;b1=300, "route.branches.1.step";status=503, "route.fallback";status=200'));
+    expect(steps.map((p) => (p.kind === "decision" ? p.taken : p.path))).toEqual(["branches.1.step", "route.branches.1.step", "route.fallback"]);
+  });
+
   it("is empty without the header and stops at what it can't read", () => {
     expect(parseRoute(null)).toEqual([]);
     expect(parseRoute("")).toEqual([]);

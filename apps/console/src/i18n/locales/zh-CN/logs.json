@@ -346,5 +346,9 @@
   "logs.inspector.guardrails": "防护规则",
   "logs.inspector.guardrailFound": "找到：{what}",
   "logs.inspector.line": "模型系列",
-  "logs.tools.observed": "由来源上报"
+  "logs.tools.observed": "由来源上报",
+  "logs.inspector.routeChose": "路由的选择",
+  "logs.inspector.choseToMeasure": "{by}：分支 {n}，为测量而尝试",
+  "logs.inspector.choseBranch": "{by}：分支 {n}",
+  "logs.inspector.choseNumber": "分支 {n}，{model}：{number}"
 }

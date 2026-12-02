@@ -20,13 +20,14 @@ import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { retriesLabel } from "../../settings/retries-section";
 import { ModelPicker, type ModelPickerOption, type ModelPickerProvider } from "@logicplanes/kaeso-ui/playground";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
-import type { RouteFailure, RouteFeature, RouteFormat, RouteRule } from "~/api/generated/types";
+import type { RouteFailure, RouteFeature, RouteFormat, RouteRule, TraceStep } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import {
+  BEST_BY,
   FAILURES,
   MAX_BRANCHES,
   MAX_RULES,
@@ -38,6 +39,8 @@ import {
   shareEvenly,
   freshId,
   removals,
+  type BestBy,
+  type DraftBest,
   type DraftCondition,
   type DraftModel,
   type DraftRule,
@@ -47,7 +50,21 @@ import {
   type Removal,
   type Template,
 } from "./draft";
-import { failureHint, failureLabel, featureLabel, fieldLabel, headerHint, kindLabel, problemLabel, templateHint, templateLabel, weightLabel } from "./labels";
+import {
+  bestNumber,
+  byHint,
+  byLabel,
+  failureHint,
+  failureLabel,
+  featureLabel,
+  fieldLabel,
+  headerHint,
+  kindLabel,
+  problemLabel,
+  templateHint,
+  templateLabel,
+  weightLabel,
+} from "./labels";
 
 export type FieldErrors = ReadonlyMap<string, { field: string; message: string }>;
 
@@ -60,11 +77,14 @@ export type InspectorContext = {
   providers: ModelPickerProvider[];
   problems: ReadonlyMap<string, Problem[]>;
   errors: FieldErrors;
+  numbers: ReadonlyMap<string, BestNumbers>;
   stepName: (step: DraftStep) => string;
   onChange: (id: string, change: (step: DraftStep) => DraftStep, coalesce?: string) => void;
   onRemove: (id: string, how: Removal) => void;
   onAddFallback: (id: string) => void;
 };
+
+export type BestNumbers = Extract<TraceStep, { type: "best" }>;
 
 const HEADER_EXAMPLE = "x-plan";
 const SPLIT_HEADER_EXAMPLE = "x-user-id";
@@ -112,7 +132,9 @@ function RemoveMenu({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
       case "keep":
         return how.edge === "then" ? t("models.route.keepThen", "Remove, keep Then") : t("models.route.keepElse", "Remove, keep Else");
       case "keepBranch":
-        return t("models.route.keepBranch", "Remove, keep the {weight} branch", { weight: weightLabel(how.branch.weight) });
+        return "weight" in how.branch
+          ? t("models.route.keepBranch", "Remove, keep the {weight} branch", { weight: weightLabel(how.branch.weight) })
+          : t("models.route.keepBranchNamed", "Remove, keep {name}", { name: ctx.stepName(how.branch.step) });
     }
   };
   const [only] = ways;
@@ -550,6 +572,89 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
           {total !== 100 && (
             <Button variant="secondary" onClick={() => set((s) => ({ ...s, branches: shareEvenly(s.branches) }))}>
               {t("models.route.evenOut", "Share evenly")}
+            </Button>
+          )}
+        </div>
+      )}
+    </FlowWorkspace.Panel>
+  );
+}
+
+export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBest }) {
+  const set = (change: (s: DraftBest) => DraftBest) => update(ctx, step, change);
+  const numbers = ctx.numbers.get(step.id);
+  const current = numbers?.by === step.by ? numbers : undefined;
+  return (
+    <FlowWorkspace.Panel
+      title={kindLabel.best()}
+      description={t("models.route.bestHint", "Sends each request down the branch that is best right now.")}
+      actions={<RemoveMenu ctx={ctx} step={step} />}
+    >
+      <StepProblems ctx={ctx} id={step.id} />
+      <Select
+        label={t("models.route.bestBy", "Choose by")}
+        description={byHint[step.by]()}
+        disabled={ctx.readOnly}
+        value={step.by}
+        onValueChange={(v: string) => set((s) => ({ ...s, by: BEST_BY.find((b: BestBy) => b === v) ?? s.by }))}
+        options={BEST_BY.map((by) => ({ value: by, label: byLabel[by]() }))}
+      />
+      {current && !current.measured && (step.by === "latency" || step.by === "throughput") && (
+        <Banner tone="warning">{t("models.route.best.unmeasured", "Measurements can't be read now; requests take the branches in order.")}</Banner>
+      )}
+      <KeyValue
+        items={step.branches.map((b, i) => ({
+          label: t("models.route.branchN", "Branch {n}: {name}", { n: formatNumber(i + 1), name: ctx.stepName(b.step) }),
+          value: (
+            <span className="flex items-center gap-8">
+              <Text variant="small">
+                {current?.branches[i] ? bestNumber(step.by, current.branches[i]) : t("models.route.best.afterSave", "Shown once the route is valid")}
+              </Text>
+              {!ctx.readOnly && step.branches.length > 2 && (
+                <Button
+                  size="sm"
+                  icon={icons.close}
+                  variant="ghost"
+                  aria-label={t("models.route.removeBranchN", "Remove branch {n}", { n: formatNumber(i + 1) })}
+                  onClick={() => ctx.onRemove(b.step.id, { kind: "branch" })}
+                />
+              )}
+            </span>
+          ),
+        }))}
+      />
+      {(step.by === "latency" || step.by === "throughput") && (
+        <Text variant="small" tone="secondary">
+          {t("models.route.best.exploreHint", "A branch with under 20 recent requests gets a small share of requests so it is measured.")}
+        </Text>
+      )}
+      <CheckboxGroup
+        aria-label={t("models.route.nextBranchWhen", "Tries the next branch when")}
+        value={step.fall_back_on}
+        disabled={ctx.readOnly}
+        onValueChange={(v) => set((s) => ({ ...s, fall_back_on: FAILURES.filter((f) => v.includes(f)) }))}
+      >
+        <Text variant="small" weight="medium">
+          {t("models.route.nextBranchWhen", "Tries the next branch when")}
+        </Text>
+        {FAILURES.map((f: RouteFailure) => (
+          <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
+        ))}
+      </CheckboxGroup>
+      {!ctx.readOnly && (
+        <div className="flex flex-wrap gap-8">
+          {step.branches.length < MAX_BRANCHES && (
+            <Button
+              variant="secondary"
+              leadingIcon={icons.add}
+              onClick={() => set((s) => ({ ...s, branches: [...s.branches, { id: freshId("b"), step: emptyModel() }] }))}
+            >
+              {t("models.route.addBranch", "Add branch")}
+            </Button>
+          )}
+          {!step.fallback && (
+            <Button variant="secondary" leadingIcon={icons.add} onClick={() => ctx.onAddFallback(step.id)}>
+              {t("models.route.addFallbackModel", "Add a fallback model")}
             </Button>
           )}
         </div>

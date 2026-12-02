@@ -13,7 +13,7 @@ import { metricsOf } from "../../playground/metrics";
 import { replyView } from "../../playground/responses";
 import { freshId, fromRoute, headerProblem, traced, walk, type DraftStep, type Trace } from "./draft";
 import { passed, type Passed, type Sent } from "./send";
-import { conditionTitle, featureLabel, headerHint, splitTitle, weightLabel, type Names } from "./labels";
+import { bestNumber, bestTitle, byLabel, conditionTitle, featureLabel, headerHint, splitTitle, weightLabel, type Names } from "./labels";
 import { glyph } from "./tree";
 
 export type TestHeader = { id: string; name: string; value: string };
@@ -144,6 +144,47 @@ export function useTrace({
   return { trace, error: query.error, loading: query.isPending && enabled };
 }
 
+const NUMBERS_EVERY_MS = 15_000;
+
+export function useBestNumbers({
+  org,
+  project,
+  alias,
+  route,
+  root,
+  request,
+  enabled,
+}: {
+  org: string;
+  project: string;
+  alias: string | undefined;
+  route: RouteStep;
+  root: DraftStep;
+  request: TestRequest;
+  enabled: boolean;
+}): ReadonlyMap<string, Extract<TraceStep, { type: "best" }>> {
+  const compares = useMemo(() => [...walk(root)].some(({ step }) => step.type === "best"), [root]);
+  const sent = body(route, alias, request, undefined);
+  const query = useQuery({
+    queryKey: ["orgs", org, "projects", project, "aliases", "numbers", sent],
+    queryFn: async () => data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/aliases/trace", { params: { path: { org, project } }, body: sent })),
+    enabled: enabled && compares,
+    placeholderData: keepPreviousData,
+    refetchInterval: NUMBERS_EVERY_MS,
+    retry: false,
+    meta: { quiet: true },
+  });
+  return useMemo(() => {
+    const byPath = new Map([...walk(root)].map(({ step, path }) => [path, step.id]));
+    const out = new Map<string, Extract<TraceStep, { type: "best" }>>();
+    for (const at of query.data && enabled ? query.data.steps : []) {
+      const id = byPath.get(at.path);
+      if (at.type === "best" && id) out.set(id, at);
+    }
+    return out;
+  }, [query.data, root, enabled]);
+}
+
 function outcome(at: TraceStep): string {
   switch (at.type) {
     case "condition": {
@@ -160,6 +201,13 @@ function outcome(at: TraceStep): string {
         n: formatNumber(at.branch + 1),
         weight: weightLabel(at.weight),
       });
+    case "best": {
+      const values = { n: formatNumber(at.branch + 1), by: byLabel[at.by](), number: bestNumber(at.by, at.branches[at.branch] ?? {}) };
+      if (at.explored) return t("models.route.trace.explores", "Tries branch {n} first so it is measured: {number}", values);
+      if (at.branches.every((b) => b.value === null || b.value === undefined))
+        return t("models.route.trace.inOrder", "No numbers to compare; takes the branches in order", values);
+      return t("models.route.trace.best", "{by}: branch {n} first, {number}", values);
+    }
     case "model":
       return at.attempt === 1
         ? t("models.route.trace.first", "Try 1; tried first")
@@ -173,7 +221,11 @@ function outcome(at: TraceStep): string {
 function taken(p: Extract<Passed, { kind: "decision" }>, headers: readonly { name: string; value: string }[]): string {
   if (p.step.type === "condition") return p.taken.startsWith("then") ? t("models.route.sent.then", "Takes Then") : t("models.route.sent.else", "Takes Else");
   const index = Number(p.taken.split(".")[1]);
-  const weight = p.step.branches.reduce((w, b, i) => (i === index ? b.weight : w), 0);
+  if (p.step.type === "best")
+    return p.taken.startsWith("fallback")
+      ? t("models.route.sent.bestFallback", "No branch answered; takes the fallback")
+      : t("models.route.sent.bestBranch", "Tries branch {n}", { n: formatNumber(index + 1) });
+  const weight = p.step.branches[index]?.weight ?? 0;
   const values = { n: formatNumber(index + 1), weight: weightLabel(weight) };
   const header = p.step.header.trim();
   if (p.step.by === "caller")
@@ -359,7 +411,14 @@ export function TestPanel({
   providerName: (id: string) => string;
   stepName: (step: DraftStep) => string;
 }) {
-  const title = (step: DraftStep) => (step.type === "condition" ? conditionTitle(step, names) : step.type === "split" ? splitTitle(step) : stepName(step));
+  const title = (step: DraftStep) =>
+    step.type === "condition"
+      ? conditionTitle(step, names)
+      : step.type === "split"
+        ? splitTitle(step)
+        : step.type === "best"
+          ? bestTitle(step)
+          : stepName(step);
   const sending = mode === "send";
   return (
     <FlowWorkspace.Panel

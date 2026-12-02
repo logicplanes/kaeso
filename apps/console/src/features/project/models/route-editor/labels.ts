@@ -1,15 +1,57 @@
 import type { RouteFailure, RouteFeature, RouteRule } from "~/api/generated/types";
-import { formatNumber } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { dialectLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
-import type { DraftCondition, DraftSplit, Move, Problem, Template } from "./draft";
+import type { BestBy, DraftBest, DraftCondition, DraftSplit, Move, Problem, Template } from "./draft";
 
 export const kindLabel = {
   start: () => t("models.route.kind.start", "Start"),
   model: () => t("models.route.kind.model", "Model"),
   condition: () => t("models.route.kind.condition", "Condition"),
   split: () => t("models.route.kind.split", "Split"),
+  best: () => t("models.route.kind.best", "Best"),
 };
+
+export const byLabel: Record<BestBy, () => string> = {
+  cost: () => t("models.route.best.cost", "Lowest cost"),
+  latency: () => t("models.route.best.latency", "Fastest first token"),
+  throughput: () => t("models.route.best.throughput", "Most tokens per second"),
+  least_busy: () => t("models.route.best.leastBusy", "Least busy"),
+};
+
+export const byHint: Record<BestBy, () => string> = {
+  cost: () => t("models.route.bestHint.cost", "The branch whose model is cheapest for the request, by its prices and input tokens."),
+  latency: () => t("models.route.bestHint.latency", "The branch whose model answered with a first token fastest over the last five minutes."),
+  throughput: () => t("models.route.bestHint.throughput", "The branch whose model wrote the most output tokens per second over the last five minutes."),
+  least_busy: () => t("models.route.bestHint.leastBusy", "The branch whose model has the fewest requests in flight on this gateway."),
+};
+
+const NANO_USD = 1_000_000_000;
+const PER_THOUSAND = 1000;
+const COST_DIGITS = 6;
+
+export function bestValue(by: BestBy, value: number | null | undefined): string {
+  if (value === null || value === undefined) return t("models.route.best.noNumber", "No number yet");
+  switch (by) {
+    case "cost":
+      return new Intl.NumberFormat(locale(), { style: "currency", currency: "USD", maximumFractionDigits: COST_DIGITS }).format(value / NANO_USD);
+    case "latency":
+      return formatDuration(value);
+    case "throughput":
+      return t("models.route.best.tokensPerSecond", "{count} tokens/s", { count: formatNumber(Math.round(value / PER_THOUSAND)) });
+    case "least_busy":
+      return t("models.route.best.inFlight", "{count} in flight", { count: formatNumber(value) });
+  }
+}
+
+export function bestNumber(by: BestBy, branch: { value?: number | null; samples?: number | null }): string {
+  const value = bestValue(by, branch.value);
+  return branch.samples === null || branch.samples === undefined || branch.value === null || branch.value === undefined
+    ? value
+    : t("models.route.best.withSamples", "{value} over {count, plural, one {# request} other {# requests}}", { value, count: branch.samples });
+}
+
+export const bestTitle = (step: DraftBest) => byLabel[step.by]();
 
 export const failureLabel: Record<RouteFailure, () => string> = {
   unavailable: () => t("models.route.failure.unavailable", "The provider is unavailable"),
@@ -131,7 +173,7 @@ export function splitTitle(step: DraftSplit): string {
   }
 }
 
-export function splitSubtitle(step: DraftSplit): string {
+export function splitSubtitle(step: DraftSplit | DraftBest): string {
   return t("models.route.branches", "{count} branches", { count: formatNumber(step.branches.length) });
 }
 
@@ -176,6 +218,8 @@ export const templateLabel: Record<Template, () => string> = {
   header: () => t("models.route.template.header", "By a header"),
   long: () => t("models.route.template.long", "Long prompts elsewhere"),
   ab: () => t("models.route.template.ab", "An A/B test"),
+  cheapest: () => t("models.route.template.cheapest", "The cheapest model"),
+  fastest: () => t("models.route.template.fastest", "The fastest model"),
 };
 
 export const templateHint: Record<Template, () => string> = {
@@ -184,6 +228,8 @@ export const templateHint: Record<Template, () => string> = {
   header: () => t("models.route.templateHint.header", "Requests with x-plan: enterprise get their own models."),
   long: () => t("models.route.templateHint.long", "Requests of 100,000 input tokens or more go to another model."),
   ab: () => t("models.route.templateHint.ab", "Callers split 50/50 between two models, each staying on one."),
+  cheapest: () => t("models.route.templateHint.cheapest", "Each request goes to the model that costs least for it."),
+  fastest: () => t("models.route.templateHint.fastest", "Each request goes to the model that answers fastest right now."),
 };
 
 export const moveLabel: Record<Move, () => string> = {

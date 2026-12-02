@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { RouteRule, RouteStep } from "~/api/generated/types";
 import { fromRoute, type DraftCondition, type DraftSplit, type Problem } from "./draft";
 import {
+  bestNumber,
+  bestValue,
+  byHint,
+  byLabel,
   conditionSubtitle,
   conditionTitle,
   failureHint,
@@ -27,6 +31,23 @@ const names = {
 };
 
 const model: RouteStep = { type: "model", model: "m1", fallback: null, fall_back_on: ["unavailable"], timeout_seconds: null };
+
+describe("best step labels", () => {
+  it("write each number in its unit, with how many requests it averages", () => {
+    expect(bestValue("cost", 1_200_000)).toBe("$0.0012");
+    expect(bestValue("latency", 812)).toBe("812 ms");
+    expect(bestValue("throughput", 42_500)).toBe("43 tokens/s");
+    expect(bestValue("least_busy", 3)).toBe("3 in flight");
+    expect(bestValue("latency", null)).toBe("No number yet");
+    expect(bestNumber("latency", { value: 812, samples: 37 })).toBe("812 ms over 37 requests");
+    expect(bestNumber("latency", { value: 812, samples: 1 })).toBe("812 ms over 1 request");
+    expect(bestNumber("cost", { value: 1_200_000 })).toBe("$0.0012");
+    expect(bestNumber("throughput", { value: null, samples: 0 })).toBe("No number yet");
+    expect(Object.values(byLabel).map((l) => l())).toEqual(["Lowest cost", "Fastest first token", "Most tokens per second", "Least busy"]);
+    expect(Object.values(byHint).every((h) => h().endsWith("."))).toBe(true);
+    expect(kindLabel.best()).toBe("Best");
+  });
+});
 
 describe("route labels", () => {
   it("say every rule as a sentence", () => {
@@ -102,7 +123,7 @@ describe("route labels", () => {
   });
 
   it("name kinds, failures, features and fields", () => {
-    expect(Object.values(kindLabel).map((f) => f())).toEqual(["Start", "Model", "Condition", "Split"]);
+    expect(Object.values(kindLabel).map((f) => f())).toEqual(["Start", "Model", "Condition", "Split", "Best"]);
     expect(Object.values(failureLabel).every((f) => f().length > 0)).toBe(true);
     expect(Object.values(failureHint).every((f) => f().endsWith("."))).toBe(true);
     expect(Object.values(featureLabel).map((f) => f())).toEqual(["Images", "PDFs", "Tools", "Reasoning", "A JSON schema", "Streaming"]);
@@ -110,7 +131,15 @@ describe("route labels", () => {
   });
 
   it("name every template and every move", () => {
-    expect(Object.values(templateLabel).map((f) => f())).toEqual(["One model", "A fallback chain", "By a header", "Long prompts elsewhere", "An A/B test"]);
+    expect(Object.values(templateLabel).map((f) => f())).toEqual([
+      "One model",
+      "A fallback chain",
+      "By a header",
+      "Long prompts elsewhere",
+      "An A/B test",
+      "The cheapest model",
+      "The fastest model",
+    ]);
     expect(Object.values(templateHint).every((f) => f().endsWith("."))).toBe(true);
     expect(Object.values(moveLabel).map((f) => f())).toEqual(["Try earlier", "Try later"]);
     expect(headerHint({ kind: "headerName" })).toBe("Enter a lowercase header name, such as x-user-id.");

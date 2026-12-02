@@ -346,5 +346,9 @@
   "logs.inspector.guardrails": "Guardrails",
   "logs.inspector.guardrailFound": "Gefunden: {what}",
   "logs.inspector.line": "Modelllinie",
-  "logs.tools.observed": "Von einer Quelle gemeldet"
+  "logs.tools.observed": "Von einer Quelle gemeldet",
+  "logs.inspector.routeChose": "Route wählte",
+  "logs.inspector.choseToMeasure": "{by}: Zweig {n}, zum Messen versucht",
+  "logs.inspector.choseBranch": "{by}: Zweig {n}",
+  "logs.inspector.choseNumber": "Zweig {n}, {model}: {number}"
 }

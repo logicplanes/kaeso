@@ -51,19 +51,19 @@ import {
   type Template,
 } from "./draft";
 import { useHistory } from "./history";
-import { AliasPanel, ConditionPanel, ModelPanel, SplitPanel, type FieldErrors, type InspectorContext } from "./inspector";
+import { AliasPanel, BestPanel, ConditionPanel, ModelPanel, SplitPanel, type FieldErrors, type InspectorContext } from "./inspector";
 import { moveLabel, type Names } from "./labels";
 import { RouteChangesDialog, RouteJsonDialog } from "./route-json";
 import { pathIds, toneOf, useRouteSend, type Walked } from "./send";
-import { TestPanel, asSent, firstRequest, sentHeaders, useTrace, type TestMode, type TestRequest } from "./test-panel";
+import { TestPanel, asSent, firstRequest, sentHeaders, useBestNumbers, useTrace, type TestMode, type TestRequest } from "./test-panel";
 import { START, canvasTree, stepName, type Outcome } from "./tree";
 import { AliasAuditLog, type Version } from "./audit";
 
 type Doc = { name: string; root: DraftStep };
 type Tab = "editor" | "test" | "audit";
 
-const KIND_ICON = { model: icons.model, condition: icons.condition, split: icons.split } as const;
-const KINDS = ["model", "condition", "split"] as const;
+const KIND_ICON = { model: icons.model, condition: icons.condition, split: icons.split, best: icons.limit } as const;
+const KINDS = ["model", "condition", "split", "best"] as const;
 type Saved = { id: string; name: string; route: RouteStep };
 
 function outcome(w: Walked): Outcome {
@@ -251,6 +251,7 @@ function Editor({
     keys: keys.data,
     enabled: testing && testable,
   });
+  const numbers = useBestNumbers({ org, project, alias: saved?.id, route, root: doc.root, request, enabled: testable });
   const trace = testing && testable ? test.trace : undefined;
   const result = sending && sender.sent?.walked && sameRoute(sender.sent.route, route) ? sender.sent.walked : null;
   const sendBlock = !rights.has("playground.use")
@@ -393,6 +394,7 @@ function Editor({
     options,
     providers: pickerProviders,
     problems,
+    numbers,
     errors: stepErrors,
     stepName: (s) => stepName(s, { models, names }),
     onChange: change,
@@ -406,12 +408,16 @@ function Editor({
         ? t("models.route.insertModel", "Try a model first")
         : kind === "condition"
           ? t("models.route.insertCondition", "Branch on a condition")
-          : t("models.route.insertSplit", "Split the traffic")
+          : kind === "split"
+            ? t("models.route.insertSplit", "Split the traffic")
+            : t("models.route.insertBest", "Choose the best model")
       : kind === "model"
         ? t("models.route.addModel", "Fall back to a model")
         : kind === "condition"
           ? t("models.route.addCondition", "Fall back by a condition")
-          : t("models.route.addSplit", "Fall back to a split");
+          : kind === "split"
+            ? t("models.route.addSplit", "Fall back to a split")
+            : t("models.route.addBest", "Fall back to the best model");
 
   const addMenu = (slot: { edge: string; insert: boolean }) => (
     <>
@@ -503,6 +509,8 @@ function Editor({
     <ConditionPanel key={selectedStep.id} ctx={ctx} step={selectedStep} />
   ) : selectedStep?.type === "split" ? (
     <SplitPanel key={selectedStep.id} ctx={ctx} step={selectedStep} />
+  ) : selectedStep?.type === "best" ? (
+    <BestPanel key={selectedStep.id} ctx={ctx} step={selectedStep} />
   ) : (
     <AliasPanel
       name={doc.name}

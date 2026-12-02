@@ -14757,7 +14757,7 @@
           "models"
         ],
         "summary": "Shows the steps a request would take through a route, without sending it.",
-        "description": "Checks the route as saving it would, then sends the request's facts\nthrough it: the conditions it passes, the branch each split draws and every\nmodel it would try in order. Nothing is called or logged.\n\n**Right:** `models.view` on the project in the path.",
+        "description": "Checks the route as saving it would, then sends the request's facts\nthrough it: the conditions it passes, the branch each split draws, what each\n`best` step chooses by its branches' current numbers and every model it would\ntry in order. Nothing is called or logged.\n\n**Right:** `models.view` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectAliasesTrace",
         "parameters": [
           {
@@ -38295,6 +38295,7 @@
                 "upstream_request_id",
                 "has_content",
                 "fallbacks",
+                "route_choices",
                 "tags",
                 "guardrails"
               ],
@@ -38518,6 +38519,13 @@
                       "type": "null"
                     }
                   ]
+                },
+                "route_choices": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RouteChoiceView"
+                  },
+                  "description": "What each `best` step of the alias's route chose for the request, in the\norder it passed them; empty for a route without one."
                 },
                 "source": {
                   "type": "string",
@@ -41930,6 +41938,7 @@
           "upstream_request_id",
           "has_content",
           "fallbacks",
+          "route_choices",
           "tags",
           "guardrails"
         ],
@@ -42153,6 +42162,13 @@
                 "type": "null"
               }
             ]
+          },
+          "route_choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteChoiceView"
+            },
+            "description": "What each `best` step of the alias's route chose for the request, in the\norder it passed them; empty for a route without one."
           },
           "source": {
             "type": "string",
@@ -48333,6 +48349,71 @@
           }
         }
       },
+      "RouteBestBranch": {
+        "type": "object",
+        "description": "A branch of a `best` step.",
+        "required": [
+          "step"
+        ],
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/RouteStep",
+            "description": "The step for the requests this branch wins."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteBestBy": {
+        "type": "string",
+        "description": "What a `best` step compares its branches by.",
+        "enum": [
+          "latency",
+          "throughput",
+          "cost",
+          "least_busy"
+        ]
+      },
+      "RouteBestStep": {
+        "type": "object",
+        "description": "Takes the branch that is best for the request right now, then the\nnext best when it fails, then `fallback`.",
+        "required": [
+          "by",
+          "branches"
+        ],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteBestBranch"
+            },
+            "description": "The branches, 2 to 8. Without measurements they are tried in this order."
+          },
+          "by": {
+            "$ref": "#/components/schemas/RouteBestBy",
+            "description": "What makes a branch the best: `latency` (the lowest recent time to first\ntoken), `throughput` (the most recent output tokens per second), `cost`\n(the cheapest for this request at catalogue prices) or `least_busy` (the\nfewest requests in flight). A branch counts with the first model the\nrequest reaches in it."
+          },
+          "fall_back_on": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteFailure"
+            },
+            "description": "The failures that move on to the next best branch, and after the last\none to `fallback`. Defaults to `unavailable`, `limited` and `unsupported`.",
+            "uniqueItems": true
+          },
+          "fallback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RouteStep",
+                "description": "The step that takes over when every branch failed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "RouteBranch": {
         "type": "object",
         "description": "A branch of a split.",
@@ -48354,6 +48435,79 @@
           }
         },
         "additionalProperties": false
+      },
+      "RouteChoiceBranchView": {
+        "type": "object",
+        "description": "A branch a `best` step compared, with its number when the request arrived.",
+        "properties": {
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first model the request reached in the branch, as `provider/model`.",
+            "example": "openai/gpt-5"
+          },
+          "samples": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `latency` and `throughput`: how many recent requests the number\naveraged.",
+            "example": 37,
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The number in the unit of `by`: for `latency` milliseconds to the first\ntoken, for `throughput` output tokens per 1000 seconds, for `cost`\nbillionths of a US dollar, for `least_busy` requests in flight. `null`\nwhen it wasn't known.",
+            "example": 412,
+            "minimum": 0
+          }
+        }
+      },
+      "RouteChoiceView": {
+        "type": "object",
+        "description": "What a `best` step of an alias's route chose for a request, and by which numbers.",
+        "required": [
+          "path",
+          "by",
+          "branch",
+          "explored",
+          "branches"
+        ],
+        "properties": {
+          "branch": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The branch the request tried first, from 0.",
+            "minimum": 0
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteChoiceBranchView"
+            },
+            "description": "Every branch in the route's order."
+          },
+          "by": {
+            "$ref": "#/components/schemas/RouteBestBy",
+            "description": "What the step compared its branches by."
+          },
+          "explored": {
+            "type": "boolean",
+            "description": "The branch went first to be measured, not for its numbers."
+          },
+          "path": {
+            "type": "string",
+            "description": "Where the step is in the route, as in a trace.",
+            "example": "route"
+          }
+        }
       },
       "RouteCmpOp": {
         "type": "string",
@@ -48944,9 +49098,32 @@
               }
             ],
             "description": "Sends each request down one branch, chosen by weight."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RouteBestStep",
+                "description": "Takes the branch that is best right now by latency, throughput, cost or load."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "best"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "Takes the branch that is best right now by latency, throughput, cost or load."
           }
         ],
-        "description": "A step of an alias's route: call a model, branch on a condition, or\nsplit requests by weight."
+        "description": "A step of an alias's route: call a model, branch on a condition,\nsplit requests by weight, or take the branch that is best by a measurement."
       },
       "RouteTokensRule": {
         "type": "object",
@@ -48982,7 +49159,7 @@
             "items": {
               "$ref": "#/components/schemas/TraceStep"
             },
-            "description": "Every condition and split the request passes and every model it would\ntry, in order; each model after the first is tried when the one before\nit fails."
+            "description": "Every condition, split and `best` step the request passes and every\nmodel it would try, in order; each model after the first is tried when the one before\nit fails."
           }
         }
       },
@@ -52073,6 +52250,43 @@
           }
         }
       },
+      "TraceBranch": {
+        "type": "object",
+        "description": "A branch of a `best` step and the number it is compared by now.",
+        "properties": {
+          "catalogue_model_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueModelId",
+                "description": "The first model the request reaches in the branch, whose number counts."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "samples": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `latency` and `throughput`: how many recent requests the number\naverages, older ones counting less. Below 20 the branch isn't compared\nand gets a small share of requests instead.",
+            "example": 37,
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The number in the unit of the step's `by`: for `latency` milliseconds to\nthe first token, for `throughput` output tokens per 1000 seconds, for\n`cost` billionths of a US dollar for this request, for `least_busy` the\nrequests in flight at the gateway that answers. None when it isn't known.",
+            "example": 412,
+            "minimum": 0
+          }
+        }
+      },
       "TraceStep": {
         "oneOf": [
           {
@@ -52180,6 +52394,66 @@
                 "minimum": 0
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "A `best` step the request passes.",
+            "required": [
+              "path",
+              "by",
+              "branch",
+              "order",
+              "explored",
+              "measured",
+              "branches",
+              "type"
+            ],
+            "properties": {
+              "branch": {
+                "type": "integer",
+                "format": "int32",
+                "description": "The branch it tries first, from 0.",
+                "minimum": 0
+              },
+              "branches": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TraceBranch"
+                },
+                "description": "Every branch in the route's order, with the number it is compared by."
+              },
+              "by": {
+                "$ref": "#/components/schemas/RouteBestBy",
+                "description": "What the step compares its branches by."
+              },
+              "explored": {
+                "type": "boolean",
+                "description": "Whether the first branch goes first to be measured: it has too few\nrecent samples to be compared, and a small share of requests tries it."
+              },
+              "measured": {
+                "type": "boolean",
+                "description": "Whether measurements could be read. Without them the step takes its\nbranches in the route's order."
+              },
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "The branches in the order it tries them, each from 0."
+              },
+              "path": {
+                "type": "string",
+                "description": "Where the step is in the route."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "best"
+                ]
+              }
+            }
           }
         ],
         "description": "A step a traced request passes."
@@ -52230,6 +52504,15 @@
                 "type": "null"
               }
             ]
+          },
+          "max_output_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The request's output limit in tokens, which a `best` step by `cost`\ncounts at each model's output price; none counts no output.",
+            "minimum": 0
           },
           "member": {
             "oneOf": [
