@@ -968,7 +968,7 @@
           "auth"
         ],
         "summary": "Signs the browser in with a SAML answer `auth/saml/{org}/acs` verified. On\nsuccess the session cookie is set and the browser goes to the console; on failure to the\nsign-in page with an error code in `#sso_error=`.",
-        "description": "The answer works once, within a minute, and only in the browser that posted it to `auth/saml/{org}/acs`. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
+        "description": "The answer travels in the cookie `auth/saml/{org}/acs` set, so it works once, within a minute, and only in the browser that posted it. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
         "operationId": "getAuthSamlOrgFinish",
         "parameters": [
           {
@@ -977,15 +977,6 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/OrgId"
-            }
-          },
-          {
-            "name": "answer",
-            "in": "query",
-            "description": "The one-time answer from `auth/saml/{org}/acs`.",
-            "required": false,
-            "schema": {
-              "type": "string"
             }
           }
         ],
