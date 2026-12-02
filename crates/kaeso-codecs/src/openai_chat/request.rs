@@ -871,7 +871,7 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         Some(StringOr::String(text)) => {
             blocks.push(text_block(text, origin));
         }
-        // No content, as `null` is: Cursor replays a call-only turn as `content: []`.
+        // No content, as `null` is: Grok Build replays a call-only turn as `content: []`.
         Some(StringOr::List(parts)) if parts.is_empty() => {
             extras
                 .form
