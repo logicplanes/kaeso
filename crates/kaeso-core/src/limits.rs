@@ -903,9 +903,9 @@ impl WorstCase {
     }
 
     /// As [`WorstCase::continuing`] for a request the provider may run further model calls
-    /// for: each call after the first reads up to the whole context window again, and every
-    /// search the cap allows costs its price. Only spend grows: token limits hold the request's
-    /// own input and output, so a token rate doesn't refuse every search as too large.
+    /// for: each call reads up to the whole context window, and every search the cap allows
+    /// costs its price. Only spend grows: token limits hold the request's own input and output,
+    /// so a token rate doesn't refuse every search as too large.
     pub fn running(
         request: &kaeso_kpp::Request,
         body_bytes: usize,
@@ -924,10 +924,15 @@ impl WorstCase {
         if run.searches == 0 && !run.long_context {
             return worst;
         }
-        let later_calls = run.calls.saturating_sub(1);
-        let reread = match prices.context_limit {
-            _ if run.searches == 0 => 0,
-            Some(window) => window.saturating_mul(later_calls),
+        // The size estimate may fall short of the tokens the provider counts, and a long
+        // prompt crosses a long-context threshold by then. A search's first call isn't bounded
+        // by it either: a document the request links to is read there, so every call holds
+        // the whole window.
+        let input = match prices.context_limit {
+            _ if run.searches == 0 => {
+                u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0)
+            }
+            Some(window) => window.saturating_mul(run.calls.max(1)),
             None => {
                 return WorstCase {
                     bounded: false,
@@ -935,12 +940,9 @@ impl WorstCase {
                 };
             }
         };
-        // The size estimate may fall short of the tokens the provider counts, and a long
-        // prompt crosses a long-context threshold by then; so may any call after a search.
-        let input = u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0);
         let output = u64::try_from(worst.output).unwrap_or(0);
         let cost = crate::cost::cost(
-            &kaeso_kpp::Usage::new(input.saturating_add(reread), output),
+            &kaeso_kpp::Usage::new(input, output),
             &dearest(request, &prices),
         )
         .checked_add(crate::cost::searches_cost(run.searches, &prices))
@@ -1915,22 +1917,38 @@ mod tests {
         assert_eq!(
             worst.nano_usd,
             crate::cost::nano_usd(
-                dec!(1001000) * dec!(1.25) / dec!(1000000)
+                dec!(1200000) * dec!(1.25) / dec!(1000000)
                     + dec!(1000) * dec!(5) / dec!(1000000)
                     + dec!(0.05)
             ),
-            "the request's own 1,000 tokens and five windows at the cache write price, the \
-             output once, five searches"
+            "six windows at the cache write price, the output once, five searches"
         );
         assert_eq!(
             (worst.tokens, worst.output, worst.bounded),
             (plain.tokens, plain.output, true),
             "token limits hold what they held"
         );
+        let tiny = WorstCase::running(
+            &request,
+            40,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 5,
+                calls: 6,
+                long_context: false,
+            },
+        );
+        assert_eq!(
+            tiny.nano_usd, worst.nano_usd,
+            "a document the request links to can fill the first call's window, however small \
+             the body"
+        );
         assert_eq!(
             run(5, 10, &prices).nano_usd,
-            crate::cost::nano_usd(dec!(1801000) * dec!(1.25) / dec!(1000000) + dec!(0.055)),
-            "Claude's loop of ten calls reads nine more windows"
+            crate::cost::nano_usd(dec!(2000000) * dec!(1.25) / dec!(1000000) + dec!(0.055)),
+            "Claude's loop of ten calls reads ten windows"
         );
         prices.price_tiers = Some(vec![crate::catalogue::PriceTier {
             context_above: 100_000,
@@ -1940,7 +1958,7 @@ mod tests {
         }]);
         assert_eq!(
             run(5, 6, &prices).nano_usd,
-            crate::cost::nano_usd(dec!(2.002) + dec!(0.01) + dec!(0.05)),
+            crate::cost::nano_usd(dec!(2.4) + dec!(0.01) + dec!(0.05)),
             "a window is longer than the tier's threshold, so all of it pays the tier"
         );
         let asks = {
@@ -1969,7 +1987,7 @@ mod tests {
         );
         assert_eq!(
             one_hour.nano_usd,
-            crate::cost::nano_usd(dec!(4.004) + dec!(0.01) + dec!(0.05)),
+            crate::cost::nano_usd(dec!(4.8) + dec!(0.01) + dec!(0.05)),
             "a one-hour cache write costs twice the tier's input price"
         );
         prices.context_limit = None;

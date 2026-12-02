@@ -2848,12 +2848,11 @@ async fn a_spend_budget_counts_the_searches_openai_responses_ran() {
     used(&env, lim["id"].as_str().unwrap(), "0.0283525").await;
 }
 
-// What a search to Claude Haiku 4.5 holds: its own input, nine more windows of 200,000 tokens
-// for Claude's loop of ten calls, all at the cache write price of $1.25 a million, its output
-// limit at $5 a million and $0.01 a search.
+// What a search to Claude Haiku 4.5 holds: a window of 200,000 tokens for each of the ten calls
+// of Claude's loop at the cache write price of $1.25 a million, its output limit at $5 a
+// million and $0.01 a search.
 fn search_hold(b: &Billed) -> rust_decimal::Decimal {
-    let bytes = serde_json::to_vec(&b.body).unwrap().len() as u64;
-    let input = kaeso_core::estimate::tokens_of_bytes(bytes) + 9 * 200_000;
+    let input: u64 = 10 * 200_000;
     let output = b.body["max_tokens"].as_u64().unwrap();
     let searches = b.body["tools"][0]["max_uses"].as_u64().unwrap();
     (rust_decimal::Decimal::from(input) * rust_decimal::Decimal::new(125, 2)
