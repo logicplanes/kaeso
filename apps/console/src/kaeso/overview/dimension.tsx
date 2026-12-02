@@ -293,9 +293,10 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           ),
         ]
       : []),
-    // Media is there from the first frame, a dash for rows without any, rather than arriving with the first row that has some.
+    // Media is there from the first frame, a dash for rows without any, rather than arriving with the first row that has some;
+    // it's the first to give way when the table is short of room, so it never hides a metric.
     col.custom(
-      { id: "media", header: t("kaeso.usage.media.header", "Media"), size: 180, minWidth: 120, priority: 3 },
+      { id: "media", header: t("kaeso.usage.media.header", "Media"), size: 180, minWidth: 120, priority: 6 },
       (e: Entity) => mediaSummary(e.row.media),
       (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
     ),

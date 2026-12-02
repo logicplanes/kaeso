@@ -21,9 +21,10 @@ describe("media usage", () => {
 
   it("keeps a cost column the room of its second line, and sizes columns for the widest values they usually hold", () => {
     expect(costWidth(96, false)).toBe(120);
-    expect(costWidth(88, true)).toBe(106);
+    // A phone keeps the column's width, so a 320px screen still has the requests beside it.
+    expect(costWidth(88, true)).toBe(88);
     expect(costWidth(140, false)).toBe(140);
-    expect([widest.count(), widest.tokens(), widest.percent(), widest.money(usd)]).toEqual(["9,999,999", "999.9M", "100%", "$99,999.99"]);
+    expect([widest.count(), widest.tokens(), widest.percent(), widest.money(usd)]).toEqual(["9,999,999", "999.9M", "100%", "$9,999.99"]);
   });
 
   it("shows a cost no price covers as unknown, and counts the unknown requests beside a known cost", async () => {

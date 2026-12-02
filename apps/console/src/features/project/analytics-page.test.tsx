@@ -138,6 +138,32 @@ describe("AnalyticsPage", () => {
     expect(await within(await breakdown()).findByRole("columnheader", { name: "Key" })).toBeInTheDocument();
   });
 
+  it("keeps the requests on a 320px phone beside a cost, in the breakdown and the Models view", async () => {
+    onPhone(288);
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({
+      day: [usageRow({ key: "2026-10-13", requests: 30, cost: "2.5" })],
+      model: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 30, cost: "2.5", unpriced: 3 })],
+    });
+    const { router } = await renderApp(projectPath(`analytics?${PERIOD}`));
+    const table = await breakdown();
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Day", "Requests", "Cost"]);
+    await router.navigate({ href: projectPath(`analytics/models?${PERIOD}`) });
+    const models = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(bodyRows(models)[0]).toHaveTextContent("30"));
+    expect(
+      within(models)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Models", "Requests", "Cost"]);
+  });
+
   it("keeps the requests on a 360px phone beside a cost with a second line", async () => {
     onPhone(312);
     signedIn();
@@ -837,6 +863,29 @@ describe("the analytics views", () => {
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("129,9 Tsd."));
     const header = within(table).getAllByRole("row")[0] as HTMLElement;
     expect(header.style.gridTemplateColumns).toBe("minmax(220px, 1fr) 96px 96px 88px 120px 104px 112px 128px 120px 112px 180px");
+  });
+
+  it("lets Media give way first when the Models view is short of room, so it never hides a metric", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      width: 1300,
+      height: 0,
+      top: 0,
+      left: 0,
+      right: 1300,
+      bottom: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({ model: [usageRow({ key: "anthropic/claude-sonnet-4-5", input_tokens: 129_400, output_tokens: 500 })] });
+    await renderApp(projectPath(`analytics/models?${PERIOD}`), { locale: "de" });
+
+    const table = await screen.findByRole("grid", { name: "Modelle im Zeitraum" });
+    await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("129,9 Tsd."));
+    const header = within(table).getAllByRole("row")[0] as HTMLElement;
+    expect(header.style.gridTemplateColumns).toBe("minmax(220px, 1fr) 96px 96px 88px 120px 104px 112px 128px 120px 112px");
   });
 
   it("keeps the period and the breakdown's grouping when it moves between views", async () => {
