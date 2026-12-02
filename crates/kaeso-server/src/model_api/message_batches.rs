@@ -673,17 +673,8 @@ impl Lines {
                 .buf
                 .get(self.scanned..)
                 .and_then(|rest| rest.iter().position(|b| *b == b'\n'));
-            if let Some(at) = found {
-                let mut line = self.buf.split_to(self.scanned + at + 1).freeze();
-                self.scanned = 0;
-                line.truncate(line.len().saturating_sub(1));
-                if line.iter().all(u8::is_ascii_whitespace) {
-                    continue;
-                }
-                return Some(Ok(line));
-            }
-            self.scanned = self.buf.len();
-            if self.buf.len() > self.max {
+            let end = found.map_or(self.buf.len(), |at| self.scanned + at);
+            if end > self.max {
                 self.fail();
                 tracing::warn!(
                     max = self.max,
@@ -691,6 +682,16 @@ impl Lines {
                 );
                 return Some(Err(unreadable()));
             }
+            if found.is_some() {
+                let mut line = self.buf.split_to(end + 1).freeze();
+                self.scanned = 0;
+                line.truncate(end);
+                if line.iter().all(u8::is_ascii_whitespace) {
+                    continue;
+                }
+                return Some(Ok(line));
+            }
+            self.scanned = self.buf.len();
             if self.ended {
                 self.scanned = 0;
                 let line = self.buf.split().freeze();
