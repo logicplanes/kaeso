@@ -18,15 +18,15 @@ PostgreSQL 或 Valkey 无法访问时，`/readyz` 返回 503 和 `not_ready`。C
 两个端点都在网关的端口 8080 上。Caddy 只把 `/v1/`、`/v1beta/`、`/v2/`、`/platform/`、`/mcp`、`/mcp/`、`/oauth/`、`/ingest/` 和 `/.well-known/oauth-` 转发到这里，所以在您的域名上，这两个路径会到达控制台。网关容器的健康检查调用 `/healthz`，`docker compose ps` 会显示结果。在服务器上读取 `/readyz`：
 
 ```bash
-docker compose exec gateway kaeso healthcheck --ready
+docker compose exec gateway kaeso-gateway healthcheck --ready
 ```
 
-网关镜像中没有 shell，也没有 `curl`，因此通过在容器内运行命令来探测的平台使用 `kaeso healthcheck`：
+网关镜像中没有 shell，也没有 `curl`，因此通过在容器内运行命令来探测的平台使用 `kaeso-gateway healthcheck`：
 
 | 命令 | 请求 | 退出码为 0 的情况 | 适用于 |
 | --- | --- | --- | --- |
-| `kaeso healthcheck` | `/healthz` | 进程有响应时 | 存活检查（会重启容器）：数据库故障不应导致所有网关重启 |
-| `kaeso healthcheck --ready` | `/readyz`，并打印其响应 | `ready` 和 `degraded` 时，`not_ready` 时不是 | 就绪检查：让流量避开无法连接 PostgreSQL 或 Valkey 的网关 |
+| `kaeso-gateway healthcheck` | `/healthz` | 进程有响应时 | 存活检查（会重启容器）：数据库故障不应导致所有网关重启 |
+| `kaeso-gateway healthcheck --ready` | `/readyz`，并打印其响应 | `ready` 和 `degraded` 时，`not_ready` 时不是 | 就绪检查：让流量避开无法连接 PostgreSQL 或 Valkey 的网关 |
 
 ## 指标
 
@@ -74,7 +74,7 @@ services:
 | `kaeso_valkey_failures_total{operation}`、`kaeso_limits_fail_open_total{reason}` | Valkey 出现问题。在此期间，硬性预算以 503 拒绝请求，其他限额则不经检查直接放行 |
 | `kaeso_job_runs_total{job, outcome}` | 后台任务的 `outcome="failed"`。`job="kpmr_sync"` 是与 [KPMR](../kpmr/index.md) 的同步 |
 | `kaeso_kpmr_fetched_timestamp_seconds` | KPMR 发布当前所用模型数据的时间，或内置快照的生成时间，与**实例** › **系统**中显示的相同。只有 KPMR 发布新数据时它才会变化，因此主要在关闭 `kpmr.sync` 时需要关注其时长 |
-| `kaeso_kpmr_last_attempt_timestamp_seconds`、`kaeso_kpmr_last_attempt_failed` | 网关上次尝试获取 KPMR 数据的时间；该次尝试失败时为 1，成功后为 0。同步未到期的运行不算尝试。如需得知同步失败，可在 `kaeso_kpmr_last_attempt_failed == 1` 持续数小时时告警；有多个网关时请对它们取 `max()`。`kaeso kpmr sync` 会立即重试，并打印失败原因 |
+| `kaeso_kpmr_last_attempt_timestamp_seconds`、`kaeso_kpmr_last_attempt_failed` | 网关上次尝试获取 KPMR 数据的时间；该次尝试失败时为 1，成功后为 0。同步未到期的运行不算尝试。如需得知同步失败，可在 `kaeso_kpmr_last_attempt_failed == 1` 持续数小时时告警；有多个网关时请对它们取 `max()`。`kaeso-gateway kpmr sync` 会立即重试，并打印失败原因 |
 | `kaeso_auth_failures_total{method, reason}` | 登录或密钥失败突增。`reason="throttled"` 统计被 [API 密钥限流](configuration.md#api-密钥限流)拒绝的请求 |
 | `kaeso_key_failure_blocks_total` | 任何增长：有地址在猜测 API 密钥 |
 | `kaeso_emails_total{kind, outcome}` | `outcome="failed"` 或 `dropped`：检查[邮件](email.md)设置 |

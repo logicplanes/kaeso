@@ -35,7 +35,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain kaeso.example.com
 安装脚本输出的设置链接用于创建第一个用户。链接只能使用一次，须在 24 小时内使用。要输出新链接并让旧链接失效，请在 `kaeso` 文件夹中运行：
 
 ```bash
-docker compose exec gateway kaeso setup-link
+docker compose exec gateway kaeso-gateway setup-link
 ```
 
 打开链接，输入您的姓名、电子邮件、一个 12 到 128 个字符的密码和组织名称，然后选择**设置 Kaeso**。完成后，您就是实例管理员和第一个组织的所有者，Kaeso 会打开该组织的**概览**。该组织中还没有项目。

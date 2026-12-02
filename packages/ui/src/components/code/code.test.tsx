@@ -19,17 +19,17 @@ describe("Code", () => {
   it("lets long code break with the sentence around it, each line keeping its fill", () => {
     render(
       <p>
-        Run <Code flow="text">docker compose exec gateway kaeso openapi</Code> to print it.
+        Run <Code flow="text">docker compose exec gateway kaeso-gateway openapi</Code> to print it.
       </p>,
     );
-    const code = screen.getByText("docker compose exec gateway kaeso openapi");
+    const code = screen.getByText("docker compose exec gateway kaeso-gateway openapi");
     expect(code).toHaveClass("inline", "box-decoration-clone", "rounded-code");
     expect(code).not.toHaveClass("inline-block");
   });
 
   it("breaks long code in a table cell with its text and ends square, so no padding hangs past the cell", () => {
-    render(<Code flow="cell">docker compose exec gateway kaeso openapi</Code>);
-    const code = screen.getByText("docker compose exec gateway kaeso openapi");
+    render(<Code flow="cell">docker compose exec gateway kaeso-gateway openapi</Code>);
+    const code = screen.getByText("docker compose exec gateway kaeso-gateway openapi");
     expect(code).toHaveClass("inline");
     expect(code).not.toHaveClass("inline-block", "box-decoration-clone");
   });

@@ -37,7 +37,7 @@ Remove API keys, provider keys, session cookies and personal data from anything 
 After a Platform API change, write `openapi.json` again and commit it with the change:
 
 ```bash
-cargo run -q -p kaeso -- openapi > openapi.json
+cargo run -q -p kaeso-gateway -- openapi > openapi.json
 ```
 
 A change to rights, roles or settings changes a [reference snapshot](testing.md#snapshots-and-references). Review its diff and update the page it belongs to.

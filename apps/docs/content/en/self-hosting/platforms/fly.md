@@ -76,7 +76,7 @@ Fly.io has no deploy button for a project of several apps, so you deploy with `f
    fly deploy --config deploy/fly/edge.toml --app $KAESO_APP-edge
    ```
 
-7. The gateway emails the one-time setup link to `KAESO_SETUP_EMAIL`; open it to create the first user ([the first start](../how-it-works.md#the-first-start)). The gateway image has no shell for `kaeso setup-link`. If the email doesn't arrive, the gateway's logs name the SMTP error; correct the secrets, and the gateway sends a new link at its next start.
+7. The gateway emails the one-time setup link to `KAESO_SETUP_EMAIL`; open it to create the first user ([the first start](../how-it-works.md#the-first-start)). The gateway image has no shell for `kaeso-gateway setup-link`. If the email doesn't arrive, the gateway's logs name the SMTP error; correct the secrets, and the gateway sends a new link at its next start.
 8. For your own domain, add a certificate to the edge, and point the DNS records where `fly certs add` says. Then set `KAESO_PUBLIC_URL` on the gateway to `https://` and the domain:
 
    ```bash

@@ -168,7 +168,7 @@ curl -s -c "$JAR" https://kaeso.example.com/platform/v1/auth/password \
 
 The requests above then work with `-b "$JAR" -H "Origin: https://kaeso.example.com"` in place of the `Authorization` header. A session acts with your own rights, and creates keys for your own user with `POST orgs/{org}/projects/{project}/keys`.
 
-With two-factor authentication on, `auth/password` answers 202 with a `challenge`. Send it to `POST auth/totp` with `{"challenge": "…", "code": "123456"}`, or with `recovery_code` in place of `code`. Password sign-in works only while it is on for the install, which is the default. On a new install, the first user signs up through the setup link from `kaeso setup-link` ([installation](../self-hosting/installation.md)).
+With two-factor authentication on, `auth/password` answers 202 with a `challenge`. Send it to `POST auth/totp` with `{"challenge": "…", "code": "123456"}`, or with `recovery_code` in place of `code`. Password sign-in works only while it is on for the install, which is the default. On a new install, the first user signs up through the setup link from `kaeso-gateway setup-link` ([installation](../self-hosting/installation.md)).
 
 ## Next steps
 

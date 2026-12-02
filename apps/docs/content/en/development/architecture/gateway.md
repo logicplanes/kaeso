@@ -4,7 +4,7 @@ description: The request path, the crates, the configuration and the rules the g
 order: 1
 ---
 
-The gateway is the one server of an install, built from the Rust workspace in `crates/` into one binary, `kaeso`. Apps call it with the official OpenAI and Anthropic SDKs or Google's Gen AI SDK, and the console and scripts manage it through the Platform API. [Request flow](../../concepts/request-flow.md) describes a request from the outside; this page describes the inside.
+The gateway is the one server of an install, built from the Rust workspace in `crates/` into one binary, `kaeso-gateway`. Apps call it with the official OpenAI and Anthropic SDKs or Google's Gen AI SDK, and the console and scripts manage it through the Platform API. [Request flow](../../concepts/request-flow.md) describes a request from the outside; this page describes the inside.
 
 ## The request path
 
@@ -53,7 +53,7 @@ A Platform API request authenticates with a session cookie, an API key with plat
 
 | Crate | Job |
 | --- | --- |
-| `kaeso` | The binary: its command line (`serve`, `migrate`, `master-key`, `setup-link`, `user`, `sso`, `instance`, `config`, `mail`, `kpmr`, `healthcheck`, `openapi`), startup and shutdown, and its allocator, mimalloc. The only crate that may use `anyhow` |
+| `kaeso-gateway` | The binary: its command line (`serve`, `migrate`, `master-key`, `setup-link`, `user`, `sso`, `instance`, `config`, `mail`, `kpmr`, `healthcheck`, `openapi`), startup and shutdown, and its allocator, mimalloc. The only crate that may use `anyhow` |
 | `kaeso-server` | The routers for `/v1`, `/v1beta`, `/v2`, `/platform/v1`, `/mcp`, health and metrics, with extractors, error mapping, the OpenAPI document, CSRF checks, request ids and body limits. Also the services behind both APIs, the configuration, background jobs and telemetry |
 | `kaeso-core` | Domain rules without I/O: ids, rights and roles, the key format, model resolution, the catalogue, capabilities, limits, costs and the stream reply assembler. `data/` holds the model data each release ships |
 | `kaeso-store` | PostgreSQL through sqlx, ClickHouse, the Valkey connections (one for limit checks and counters, two for cache entries and kept reasoning) with the cache invalidation, and the migrations of both databases |
@@ -85,7 +85,7 @@ Every change to the gateway follows these rules, and lints and tests enforce mos
 8. **One right per endpoint, every change audited.** Every Platform API endpoint checks exactly one right from `crates/kaeso-core/src/rights/catalogue.rs` ([rights](../../concepts/rights.md)), except `me/*` and `auth/*`. `instance/*` checks the instance admin flag. Routes are registered with their right, so a missing check fails a test.
 9. **Organizations are isolated.** Every query that reads an organization's data filters by the organization from the authenticated context, never from user input alone.
 10. **Migrations only move forward.** They run at startup under a lock, from `crates/kaeso-store/migrations/postgres` and `crates/kaeso-store/migrations/clickhouse`. A released file is never edited, so a schema change is a new file. A migration that needs a manual step makes the release a major one.
-11. **The OpenAPI document is generated.** Operation summaries and descriptions go in `#[utoipa::path(summary = …, description = …)]`, type descriptions in `#[schema(description = …)]`, and descriptions of fields, variants and query parameters in `#[doc = "…"]`. Write the document again with `cargo run -q -p kaeso -- openapi > openapi.json`.
+11. **The OpenAPI document is generated.** Operation summaries and descriptions go in `#[utoipa::path(summary = …, description = …)]`, type descriptions in `#[schema(description = …)]`, and descriptions of fields, variants and query parameters in `#[doc = "…"]`. Write the document again with `cargo run -q -p kaeso-gateway -- openapi > openapi.json`.
 12. **Tests are deterministic.** Clocks and random sources are injected, and nothing sleeps to synchronise; tests poll with deadlines.
 
 ## Configuration

@@ -34,7 +34,7 @@ export function States() {
             Set <Code>KAESO_MASTER_KEY</Code> to <Code>sk-kso-AbC123dEf456gHi789jKl012mNo345</Code>, then call the gateway.
           </p>
           <p>
-            Print the document with <Code flow="text">docker compose exec gateway kaeso openapi</Code>; every operation names its right.
+            Print the document with <Code flow="text">docker compose exec gateway kaeso-gateway openapi</Code>; every operation names its right.
           </p>
           <table className="w-full text-small">
             <tbody>
