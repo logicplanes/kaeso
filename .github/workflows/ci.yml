@@ -104,10 +104,8 @@ jobs:
               - .claude-plugin/**
               - .cursor-plugin/**
               - crates/kaeso-server/assets/mcp-stats.html
-              # scripts/product-names.test.mjs reads every README, every AGENTS.md, the root Markdown and the emails.
-              - '*.md'
-              - '**/README.md'
-              - '**/AGENTS.md'
+              # scripts/product-names.test.mjs reads every Markdown file and the emails.
+              - '**/*.md'
               - crates/kaeso-mail/src/templates.rs
               # The UI library's mark tests read the shipped catalogue and the inference servers.
               - crates/kaeso-core/data/kpmr.json

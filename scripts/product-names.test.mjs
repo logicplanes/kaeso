@@ -7,12 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Every word people read: the pages, the console's, the library's and the showcase's catalogs, the plugins and their
-// listings, the emails, and the repository's own Markdown. Released changelog entries stay as they were written.
+// Every word people read: every Markdown file (the pages, READMEs, agent guides and templates), the console's, the
+// library's and the showcase's catalogs, the plugins and their listings, and the emails. CI's `node` filter lists the
+// same paths. Released changelog entries stay as they were written.
 const READ_BY_PEOPLE = [
-  "*.md",
-  "**/README.md",
-  "**/AGENTS.md",
+  ":(glob)**/*.md",
   "apps/docs/content/**",
   "apps/docs/src/i18n/**",
   "apps/console/src/i18n/locales/**",
