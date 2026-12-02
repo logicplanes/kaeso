@@ -490,7 +490,7 @@ pub fn media_sums(outcome: &Outcome) -> MediaSums {
 }
 
 pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
-    let usage = outcome.usage.clone().unwrap_or_default();
+    let mut usage = outcome.usage.clone().unwrap_or_default();
     // A video job or an image generation is billed once, when it ends; the request that started
     // it costs nothing.
     if !served(outcome)
@@ -498,6 +498,11 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
         || billed_when_done(outcome)
     {
         return (usage, Decimal::ZERO);
+    }
+    // A reply that ended before the provider's usage came may have run every search it was
+    // allowed, and the provider bills those it ran.
+    if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
+        usage.web_searches = Some(outcome.searches_held);
     }
     let c = outcome
         .prices
@@ -1033,6 +1038,49 @@ mod tests {
             ..Default::default()
         });
         o
+    }
+
+    #[test]
+    fn a_reply_without_the_providers_usage_is_charged_every_search_it_held() {
+        let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+        o.status = 200;
+        o.prices = Some(kaeso_core::catalogue::Fields {
+            unit_prices: Some(vec![kaeso_core::catalogue::UnitPrice {
+                per: "search".into(),
+                of: "input".into(),
+                usd: rust_decimal::Decimal::new(1, 2),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        });
+        o.searches_held = 5;
+        let mut reported = Usage::new(0, 0);
+        reported.web_searches = Some(1);
+        o.usage = Some(reported);
+        assert_eq!(costed(&o).1, rust_decimal::Decimal::new(1, 2));
+        o.usage = Some(Usage::new(0, 0));
+        assert_eq!(
+            costed(&o).1,
+            Decimal::ZERO,
+            "the provider reported its usage and no search"
+        );
+        o.usage_estimated = true;
+        let (usage, cost) = costed(&o);
+        assert_eq!(usage.web_searches, Some(5));
+        assert_eq!(cost, rust_decimal::Decimal::new(5, 2));
+        o.response_cache = Some(crate::services::response_cache::Verdict::Hit);
+        assert_eq!(
+            costed(&o),
+            (Usage::new(0, 0), Decimal::ZERO),
+            "a reply from the response cache ran no search"
+        );
+        o.response_cache = None;
+        o.status = 502;
+        assert_eq!(
+            costed(&o),
+            (Usage::new(0, 0), Decimal::ZERO),
+            "a failed request costs nothing"
+        );
     }
 
     #[test]
