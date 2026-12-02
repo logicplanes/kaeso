@@ -293,7 +293,11 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?key=key_web&from=2026-10-01&to=2026-10-14&utc=true"));
 
     await router.navigate({ href: projectPath(`analytics?${PERIOD}&metric=errors`) });
-    await user.click(await within(await screen.findByRole("list", { name: "Models by failed requests" })).findByRole("button", { name: /gpt-5\.4-mini/ }));
+    const failing = await screen.findByRole("list", { name: "Models by failed requests" });
+    // Show all counts what its view lists: every model with requests, not only those that failed.
+    expect(within(failing).getAllByRole("button")).toHaveLength(2);
+    expect(within(cell("Models by failed requests")).getByRole("link", { name: "Show all 3" })).toBeInTheDocument();
+    await user.click(await within(failing).findByRole("button", { name: /gpt-5\.4-mini/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
   });
 
