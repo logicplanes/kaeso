@@ -13,7 +13,7 @@ import { metricsOf } from "../../playground/metrics";
 import { replyView } from "../../playground/responses";
 import { freshId, fromRoute, headerProblem, traced, walk, type DraftStep, type Trace } from "./draft";
 import { passed, type Passed, type Sent } from "./send";
-import { bestNumber, bestTitle, byLabel, conditionTitle, featureLabel, headerHint, splitTitle, weightLabel, type Names } from "./labels";
+import { bestNumber, bestTitle, conditionTitle, featureLabel, headerHint, splitTitle, weightLabel, type Names } from "./labels";
 import { glyph } from "./tree";
 
 export type TestHeader = { id: string; name: string; value: string };
@@ -175,11 +175,11 @@ export function useBestNumbers({
     meta: { quiet: true },
   });
   return useMemo(() => {
-    const byPath = new Map([...walk(root)].map(({ step, path }) => [path, step.id]));
+    const byPath = new Map((enabled && query.data ? query.data.rankings : []).map((at) => [at.path, at]));
     const out = new Map<string, TraceRanking>();
-    for (const at of query.data && enabled ? query.data.rankings : []) {
-      const id = byPath.get(at.path);
-      if (id) out.set(id, at);
+    for (const { step, path } of walk(root)) {
+      const at = byPath.get(path);
+      if (step.type === "best" && at) out.set(step.id, at);
     }
     return out;
   }, [query.data, root, enabled]);
@@ -202,9 +202,9 @@ function outcome(at: TraceStep): string {
         weight: weightLabel(at.weight),
       });
     case "best": {
-      const values = { n: formatNumber(at.branch + 1), by: byLabel[at.by](), number: bestNumber(at.by, at.branches[at.branch] ?? {}) };
+      const values = { n: formatNumber(at.branch + 1), number: bestNumber(at.by, { ...at.branches[at.branch] }) };
       if (at.explored) return t("models.route.trace.explores", "Tries branch {n} first so it gets measured", values);
-      if (at.branches.every((b) => b.value === null || b.value === undefined))
+      if (at.branches.every((b) => typeof b.value !== "number"))
         return t("models.route.trace.inOrder", "No numbers to compare; takes the branches in order", values);
       return t("models.route.trace.best", "Branch {n} first, {number}", values);
     }
@@ -221,11 +221,8 @@ function outcome(at: TraceStep): string {
 function taken(p: Extract<Passed, { kind: "decision" }>, headers: readonly { name: string; value: string }[]): string {
   if (p.step.type === "condition") return p.taken.startsWith("then") ? t("models.route.sent.then", "Takes Then") : t("models.route.sent.else", "Takes Else");
   const index = Number(p.taken.split(".")[1]);
-  if (p.step.type === "best")
-    return p.taken.startsWith("fallback")
-      ? t("models.route.sent.bestFallback", "No branch answered; takes the fallback")
-      : t("models.route.sent.bestBranch", "Tries branch {n}", { n: formatNumber(index + 1) });
-  const weight = p.step.branches[index]?.weight ?? 0;
+  if (p.step.type === "best") return t("models.route.sent.bestBranch", "Tries branch {n}", { n: formatNumber(index + 1) });
+  const weight = p.step.branches.reduce((w, b, i) => (i === index ? b.weight : w), 0);
   const values = { n: formatNumber(index + 1), weight: weightLabel(weight) };
   const header = p.step.header.trim();
   if (p.step.by === "caller")

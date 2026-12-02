@@ -491,7 +491,6 @@
   "models.route.sendMode": "Real request",
   "models.route.sent.answered": "Answered",
   "models.route.sent.bestBranch": "Tries branch {n}",
-  "models.route.sent.bestFallback": "No branch answered; takes the fallback",
   "models.route.sent.branchCaller": "Takes branch {n}, {weight}, like all your requests: each caller stays on one branch.",
   "models.route.sent.branchDrawn": "Takes branch {n}, {weight}; the next request is drawn anew.",
   "models.route.sent.branchHeader": "Takes branch {n}, {weight}, like every request with this {header}.",

@@ -583,10 +583,13 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
   );
 }
 
+const SAMPLED: ReadonlySet<BestBy> = new Set(["latency", "throughput"]);
+
 export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBest }) {
   const set = (change: (s: DraftBest) => DraftBest) => update(ctx, step, change);
   const numbers = ctx.numbers.get(step.id);
   const current = numbers?.by === step.by ? numbers : undefined;
+  const sampled = SAMPLED.has(step.by);
   return (
     <FlowWorkspace.Panel
       title={kindLabel.best()}
@@ -599,10 +602,10 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
         description={byHint[step.by]()}
         disabled={ctx.readOnly}
         value={step.by}
-        onValueChange={(v: string) => set((s) => ({ ...s, by: BEST_BY.find((b: BestBy) => b === v) ?? s.by }))}
+        onValueChange={(v: string) => set((s) => ({ ...s, by: v as BestBy }))}
         options={BEST_BY.map((by) => ({ value: by, label: byLabel[by]() }))}
       />
-      {current && !current.measured && (step.by === "latency" || step.by === "throughput") && (
+      {sampled && current?.measured === false && (
         <Banner tone="warning">{t("models.route.best.unmeasured", "Measurements can't be read now; requests take the branches in order.")}</Banner>
       )}
       <KeyValue
@@ -637,7 +640,7 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           })}
         </Text>
       )}
-      {(step.by === "latency" || step.by === "throughput") && (
+      {sampled && (
         <Text variant="small" tone="secondary">
           {ctx.numbersFor.streamed
             ? t("models.route.best.forStreamed", "For streamed requests, as set on the Test tab.")

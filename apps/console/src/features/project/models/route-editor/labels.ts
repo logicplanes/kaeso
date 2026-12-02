@@ -31,7 +31,7 @@ const PER_THOUSAND = 1000;
 const COST_DIGITS = 6;
 
 export function bestValue(by: BestBy, value: number | null | undefined): string {
-  if (value === null || value === undefined) return t("models.route.best.noNumber", "No number yet");
+  if (typeof value !== "number") return t("models.route.best.noNumber", "No number yet");
   switch (by) {
     case "cost":
       return new Intl.NumberFormat(locale(), { style: "currency", currency: "USD", maximumFractionDigits: COST_DIGITS }).format(value / NANO_USD);
@@ -46,7 +46,7 @@ export function bestValue(by: BestBy, value: number | null | undefined): string 
 
 export function bestNumber(by: BestBy, branch: { value?: number | null; samples?: number | null }): string {
   const value = bestValue(by, branch.value);
-  return branch.samples === null || branch.samples === undefined || branch.value === null || branch.value === undefined
+  return typeof branch.samples !== "number" || typeof branch.value !== "number"
     ? value
     : t("models.route.best.withSamples", "{value} over {count, plural, one {# request} other {# requests}}", { value, count: branch.samples });
 }

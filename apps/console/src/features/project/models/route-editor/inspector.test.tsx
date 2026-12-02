@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RouteStep } from "~/api/generated/types";
-import { USER, signedIn } from "~/test/fixtures";
+import { USER, signedIn, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, me, modelRoute, modelsApi, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -254,12 +254,48 @@ describe("route inspector", () => {
       within(panel()).getByText("For a request of 1,000 input tokens, as set on the Test tab, and the output these models usually write."),
     ).toBeInTheDocument();
     await user.click(within(panel()).getByRole("button", { name: "Add branch" }));
+    expect(within(panel()).getAllByText("Shown once the route is valid")).toHaveLength(3);
     await user.click(within(panel()).getByRole("button", { name: "Remove branch 3" }));
     await user.click(within(panel()).getByRole("checkbox", { name: /A rate limit or budget is reached/ }));
     await user.click(within(panel()).getByRole("button", { name: "Add a fallback model" }));
     await user.click(await step(/Lowest cost/));
     await user.click(within(panel()).getByRole("button", { name: "Remove" }));
     expect(await screen.findByRole("menuitem", { name: "Remove, keep Claude Haiku 4.5" })).toBeInTheDocument();
+  });
+
+  it("shows a viewer a full best step, its numbers for streamed requests, and when they can't be read", async () => {
+    const branches = Array.from({ length: 8 }, (_, i) => ({ step: modelRoute(i % 2 ? "cm_haiku" : "cm_sonnet") }));
+    const route: RouteStep = { ...bestRoute, by: "throughput", branches };
+    signedIn({ projectRights: without("models.manage") });
+    projectData({ aliases: [routed(route)], models: models(), keys: [apiKey()], members: [me()], accounts: [serviceAccount()] });
+    modelsApi({ models: models() });
+    on("GET", ONE_ALIAS, routed(route));
+    const ranking = {
+      path: "route",
+      by: "throughput",
+      order: branches.map((_, i) => i),
+      explored: false,
+      measured: false,
+      branches: branches.map((b) => ({ catalogue_model_id: b.step.type === "model" ? b.step.model : null, value: null, samples: 0 })),
+    };
+    on("POST", TRACE, { steps: [{ type: "best", branch: 0, ...ranking }], rankings: [ranking] });
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.click(await screen.findByRole("tab", { name: "Test" }));
+    const test = await screen.findByRole("complementary", { name: "Step settings" });
+    await user.click(within(test).getByRole("combobox", { name: "Uses" }));
+    await user.click(await screen.findByRole("option", { name: "Streaming" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", { name: "Editor" }));
+    await user.click(await step(/Most tokens per second/));
+    const p = panel();
+    expect(await within(p).findByText("Measurements can't be read now; requests take the branches in order.")).toBeInTheDocument();
+    expect(
+      within(p).getByText(
+        "For streamed requests, as set on the Test tab. A branch with under 5 recent requests gets a small share of requests so it is measured.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(p).getAllByText("No number yet")).toHaveLength(8);
+    expect(within(p).queryByRole("button", { name: /^(Add branch|Remove branch 1|Add a fallback model)$/ })).not.toBeInTheDocument();
   });
 
   it("shows a best step's numbers when the test request doesn't reach it", async () => {
