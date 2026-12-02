@@ -17,7 +17,7 @@
   "project.guardrails.position": "{n} of {count}",
   "project.guardrails.saved": "Guardrails saved",
   "project.guardrails.title": "Guardrails",
-  "project.guardrails.unchecked": "Unchecked: realtime sessions, transcriptions, voice changes, and images, audio, video and files in a request.",
+  "project.guardrails.unchecked": "Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked.",
   "project.guardrails.up": "Move {name} up",
   "project.home.auditLog": "Audit log",
   "project.home.keys": "{count, plural, one {# API key} other {# API keys}}",

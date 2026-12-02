@@ -91,7 +91,7 @@
   "org.guardrails.foundNothing": "Nothing",
   "org.guardrails.hidden": "You can't see the guardrails here",
   "org.guardrails.how": "What does it check?",
-  "org.guardrails.howHint": "Requests with text; realtime sessions, audio and media pass unchecked.",
+  "org.guardrails.howHint": "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked.",
   "org.guardrails.kind": "How does it check?",
   "org.guardrails.kind.http": "Your service",
   "org.guardrails.kind.httpHint": "An HTTP service of yours allows, blocks or rewrites each request.",

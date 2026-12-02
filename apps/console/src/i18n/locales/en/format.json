@@ -229,7 +229,7 @@
   "format.guardrail.endpoint.embedding": "Embedding",
   "format.guardrail.endpoint.image": "Image prompt",
   "format.guardrail.endpoint.music": "Music",
-  "format.guardrail.endpoint.rerank": "Rerank",
+  "format.guardrail.endpoint.rerank": "Reranking",
   "format.guardrail.endpoint.soundEffect": "Sound effect",
   "format.guardrail.endpoint.speech": "Speech",
   "format.guardrail.endpoint.tokenCount": "Token count",

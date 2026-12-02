@@ -40,7 +40,7 @@ Built-in rules find secrets and personal data in a request without a service of 
 | Payment card numbers | 13 to 19 digits, also with spaces or hyphens, whose Luhn check holds, as `[CARD_1]` |
 | IP addresses | IPv4 and IPv6 addresses, as `[IP_1]` |
 
-The same value gets the same placeholder throughout a request, so the model can still tell two people apart. Where the values of two detectors overlap, one that blocks still refuses the request, and one that masks still masks its value inside a value another only counts. In a conversation, the rules read the text of the system prompt and the messages, tool results and the arguments of tool calls; media and tool definitions stay as they are. In other requests they read every text [the request](#the-request) lists.
+The same value gets the same placeholder throughout a request, so the model can still tell two people apart. Where the values of two detectors overlap, one that blocks still refuses the request, and one that masks still masks its value inside a value another only counts. In a conversation, the rules read the text of the system prompt and the messages, tool results and the arguments of tool calls; media and tool definitions stay as they are. In other requests they read every text [the request](#the-request) lists; a masked value there reaches the model as its placeholder, so speech says the placeholder and an embedding stands for it.
 
 Add up to 20 custom patterns: a name of lowercase letters, digits and `_`, and a regular expression of at most 500 characters in the syntax of Rust's `regex` crate, which matches in time linear in the text. A match of `order_id` becomes `[ORDER_ID_1]`.
 
@@ -71,6 +71,7 @@ These pass unchecked:
 - Transcriptions, translations of audio and voice changes.
 - Images, audio, video and documents inside a request; a guardrail gets their type and size only.
 - Tool definitions, and embeddings inputs sent as token ids.
+- Requests other than chat that hold no text, such as image variations; no guardrail is asked about them.
 
 The reply phase checks chat replies only. A reply to any other request passes unchecked.
 
@@ -78,7 +79,7 @@ The request phase runs once per request, after Kaeso has read it and knows the c
 
 A caller over one of its request rates is refused before Kaeso asks the guardrail. A blocked request reaches no provider and costs nothing, but counts as a request in the log and against the request rates.
 
-A batch file's lines are checked when you upload the file, before it goes to the provider. A blocked line refuses the whole file and names the line. A line a guardrail rewrites is written again from the checked request; the others go out as you wrote them. A guardrail you add later doesn't check files that are already uploaded.
+A batch file's lines are checked when you upload the file, before it goes to the provider. Kaeso first checks that every line is well formed, so a malformed file is refused before any guardrail is asked; then it asks the guardrails about 16 lines at a time. A blocked line refuses the whole file, names the first such line and counts against the request rates. A line a guardrail rewrites is written again from the checked request; the others go out as you wrote them. A guardrail you add later doesn't check files that are already uploaded.
 
 The reply phase runs on a whole reply before Kaeso writes it for the app, including a reply from the response cache. A streamed reply is checked only when the guardrail holds streams: Kaeso then reads the provider's whole stream, checks it and streams it to the app, so the app waits longer for the first token.
 
@@ -115,7 +116,7 @@ Kaeso posts JSON to the guardrail's address:
 
 - `phase` is `request` or `reply`. A reply check adds `reply`, one `assistant` message with the reply's parts.
 - `endpoint` says what the request asks for: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` or `music`. A service written before this field existed sees the same messages and parts as before.
-- `model` is the name the app sent, an alias included. `format` is the app's format, and `source` is `api`, `playground`, `batch` or `test`; a test names no project.
+- `model` is the name the app sent, an alias included. `format` is the app's format, and `source` is `api`, `playground`, `batch` or `test`; a test names no project, and the format most apps send its endpoint in.
 - A part is `text`, `refusal`, `tool_call` (with `id`, `name` and `arguments` as JSON text), `tool_result` (with `call_id`, `is_error` and its own `content`), `json`, `reasoning` or `other`. Images, audio, video and documents are `image`, `audio`, `video` and `document` with their `media_type` and `size` in bytes, never their bytes.
 
 Requests other than chat arrive as messages too:
@@ -169,7 +170,7 @@ Kaeso signs each request like a [Standard Webhooks](https://www.standardwebhooks
 
 ## What apps see
 
-A blocked request gets 400 in the app's own format, with the error kind for content filters; Cohere's rerank format writes it as 498, and ElevenLabs' format, which has no error for filtered content, as 500. The message names the guardrail and adds its reason, as in "The guardrail `PII check` blocked this request: Customer data can't go to a model." A blocked reply says "blocked the model's reply" instead. Kaeso doesn't fall back to another step of a route, since every step would get the same request.
+A blocked request gets 400 in the app's own format, with the error kind for content filters; Cohere's rerank format writes it as 498, as Cohere does, and ElevenLabs' format as `bad_prompt`. The message names the guardrail and adds its reason, as in "The guardrail `PII check` blocked this request: Customer data can't go to a model." A blocked reply says "blocked the model's reply" instead. Kaeso doesn't fall back to another step of a route, since every step would get the same request.
 
 A guardrail that fails while it refuses requests on failure gets the app a 503, or 500 in the OpenAI formats: "The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly."
 

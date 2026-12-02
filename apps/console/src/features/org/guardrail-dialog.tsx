@@ -247,7 +247,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
                 {
                   id: "how",
                   title: t("org.guardrails.how", "What does it check?"),
-                  description: t("org.guardrails.howHint", "Requests with text; realtime sessions, audio and media pass unchecked."),
+                  description: t("org.guardrails.howHint", "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked."),
                   blockedReason: how,
                   content: <HowFields draft={draft} set={set} error={create.error} />,
                 },

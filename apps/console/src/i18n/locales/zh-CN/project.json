@@ -442,5 +442,5 @@
   "project.lifecycle.serve": "用替代模型应答已停用的模型",
   "project.lifecycle.serveOn": "指定已停用模型的应用会得到替代模型的应答。",
   "project.lifecycle.serveOff": "对已停用模型的请求会以 410 失败。",
-  "project.guardrails.unchecked": "未检查：实时会话、转录、变声，以及请求中的图像、音频、视频和文件。"
+  "project.guardrails.unchecked": "实时会话、转录、变声和请求中的媒体不经检查直接通过。"
 }

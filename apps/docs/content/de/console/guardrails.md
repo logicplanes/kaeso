@@ -40,7 +40,7 @@ Eingebaute Regeln finden Secrets und personenbezogene Daten in einer Anfrage, oh
 | Kartennummern | 13 bis 19 Ziffern, auch mit Leerzeichen oder Bindestrichen, deren Luhn-Prüfung stimmt, als `[CARD_1]` |
 | IP-Adressen | IPv4- und IPv6-Adressen, als `[IP_1]` |
 
-Derselbe Wert erhält innerhalb einer Anfrage immer denselben Platzhalter, sodass das Modell zwei Personen weiterhin unterscheiden kann. Überschneiden sich die Werte zweier Detektoren, lehnt einer, der blockiert, die Anfrage trotzdem ab, und einer, der maskiert, maskiert seinen Wert auch in einem Wert, den ein anderer nur zählt. In einer Unterhaltung lesen die Regeln den Text des Systemprompts und der Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen; Medien und Tool-Definitionen bleiben, wie sie sind. In anderen Anfragen lesen sie jeden Text, den [die Anfrage](#die-anfrage) aufführt.
+Derselbe Wert erhält innerhalb einer Anfrage immer denselben Platzhalter, sodass das Modell zwei Personen weiterhin unterscheiden kann. Überschneiden sich die Werte zweier Detektoren, lehnt einer, der blockiert, die Anfrage trotzdem ab, und einer, der maskiert, maskiert seinen Wert auch in einem Wert, den ein anderer nur zählt. In einer Unterhaltung lesen die Regeln den Text des Systemprompts und der Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen; Medien und Tool-Definitionen bleiben, wie sie sind. In anderen Anfragen lesen sie jeden Text, den [die Anfrage](#die-anfrage) aufführt; ein maskierter Wert erreicht das Modell dort als sein Platzhalter, sodass Sprachausgabe den Platzhalter spricht und ein Embedding für ihn steht.
 
 Fügen Sie bis zu 20 eigene Muster hinzu: einen Namen aus Kleinbuchstaben, Ziffern und `_` und einen regulären Ausdruck von höchstens 500 Zeichen in der Syntax von Rusts `regex`-Crate, die in linearer Zeit zur Textlänge sucht. Ein Treffer von `order_id` wird zu `[ORDER_ID_1]`.
 
@@ -71,6 +71,7 @@ Ungeprüft gehen durch:
 - Transkriptionen, Übersetzungen von Audio und Stimmwechsel.
 - Bilder, Audio, Video und Dokumente in einer Anfrage; eine Guardrail erhält nur ihren Typ und ihre Größe.
 - Tool-Definitionen und Embedding-Eingaben, die als Token-IDs gesendet werden.
+- Anfragen außer Chat, die keinen Text enthalten, etwa Bildvariationen; zu ihnen wird keine Guardrail gefragt.
 
 Die Antwortphase prüft nur Chat-Antworten. Die Antwort auf jede andere Anfrage geht ungeprüft durch.
 
@@ -78,7 +79,7 @@ Die Anfragephase läuft einmal pro Anfrage: nachdem Kaeso sie gelesen hat und we
 
 Ein Aufrufer über einer seiner Anfrageraten wird abgelehnt, bevor Kaeso die Guardrail fragt. Eine blockierte Anfrage erreicht keinen Anbieter und kostet nichts, zählt aber als Anfrage im Protokoll und für die Anfrageraten.
 
-Die Zeilen einer Batch-Datei werden geprüft, wenn Sie die Datei hochladen, bevor sie an den Anbieter geht. Eine blockierte Zeile lehnt die ganze Datei ab und nennt die Zeile. Eine Zeile, die eine Guardrail umschreibt, wird aus der geprüften Anfrage neu geschrieben; die anderen gehen hinaus, wie Sie sie geschrieben haben. Eine Guardrail, die Sie später hinzufügen, prüft bereits hochgeladene Dateien nicht.
+Die Zeilen einer Batch-Datei werden geprüft, wenn Sie die Datei hochladen, bevor sie an den Anbieter geht. Kaeso prüft zuerst, ob jede Zeile wohlgeformt ist, sodass eine fehlerhafte Datei abgelehnt wird, bevor eine Guardrail gefragt wird; dann fragt es die Guardrails nach je 16 Zeilen auf einmal. Eine blockierte Zeile lehnt die ganze Datei ab, nennt die erste solche Zeile und zählt gegen die Anfrageraten. Eine Zeile, die eine Guardrail umschreibt, wird aus der geprüften Anfrage neu geschrieben; die anderen gehen hinaus, wie Sie sie geschrieben haben. Eine Guardrail, die Sie später hinzufügen, prüft bereits hochgeladene Dateien nicht.
 
 Die Antwortphase läuft auf einer ganzen Antwort, bevor Kaeso sie für die App schreibt, auch auf einer Antwort aus dem Antwort-Cache. Eine gestreamte Antwort wird nur geprüft, wenn die Guardrail Streams zurückhält: Kaeso liest dann den ganzen Stream des Anbieters, prüft ihn und streamt ihn an die App, sodass die App länger auf das erste Token wartet.
 
@@ -115,7 +116,7 @@ Kaeso sendet JSON an die Adresse der Guardrail:
 
 - `phase` ist `request` oder `reply`. Eine Prüfung der Antwort fügt `reply` hinzu, eine `assistant`-Nachricht mit den Teilen der Antwort.
 - `endpoint` sagt, worum die Anfrage bittet: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` oder `music`. Ein Dienst, der vor diesem Feld geschrieben wurde, sieht dieselben Nachrichten und Teile wie zuvor.
-- `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground`, `batch` oder `test`; ein Test nennt kein Projekt.
+- `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground`, `batch` oder `test`; ein Test nennt kein Projekt und das Format, in dem die meisten Apps seinen Endpunkt ansprechen.
 - Ein Teil ist `text`, `refusal`, `tool_call` (mit `id`, `name` und `arguments` als JSON-Text), `tool_result` (mit `call_id`, `is_error` und eigenem `content`), `json`, `reasoning` oder `other`. Bilder, Audio, Video und Dokumente sind `image`, `audio`, `video` und `document` mit ihrem `media_type` und ihrer `size` in Bytes, nie mit ihren Bytes.
 
 Auch andere Anfragen als Chat kommen als Nachrichten an:
@@ -169,7 +170,7 @@ Kaeso signiert jede Anfrage wie eine Zustellung nach [Standard Webhooks](https:/
 
 ## Was Apps sehen
 
-Eine blockierte Anfrage erhält 400 im eigenen Format der App, mit der Fehlerart für Inhaltsfilter; Coheres Rerank-Format schreibt sie als 498 und das Format von ElevenLabs, das keinen Fehler für gefilterte Inhalte kennt, als 500. Die Meldung nennt die Guardrail und fügt ihren Grund an, etwa „The guardrail `PII check` blocked this request: Customer data can't go to a model.“ Eine blockierte Antwort sagt stattdessen „blocked the model's reply“. Kaeso fällt nicht auf einen anderen Schritt einer Route zurück, da jeder Schritt dieselbe Anfrage erhielte.
+Eine blockierte Anfrage erhält 400 im eigenen Format der App, mit der Fehlerart für Inhaltsfilter; Coheres Rerank-Format schreibt sie wie Cohere als 498 und das Format von ElevenLabs als `bad_prompt`. Die Meldung nennt die Guardrail und fügt ihren Grund an, etwa „The guardrail `PII check` blocked this request: Customer data can't go to a model.“ Eine blockierte Antwort sagt stattdessen „blocked the model's reply“. Kaeso fällt nicht auf einen anderen Schritt einer Route zurück, da jeder Schritt dieselbe Anfrage erhielte.
 
 Scheitert eine Guardrail, die bei Fehlern ablehnt, erhält die App 503, in den OpenAI-Formaten 500: „The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly.“
 

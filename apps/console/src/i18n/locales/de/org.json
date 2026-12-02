@@ -573,7 +573,7 @@
   "org.guardrails.failure": "Fehler",
   "org.guardrails.hidden": "Sie können die Guardrails hier nicht sehen",
   "org.guardrails.how": "Was prüft sie?",
-  "org.guardrails.howHint": "Anfragen mit Text; Echtzeit-Sitzungen, Audio und Medien gehen ungeprüft durch.",
+  "org.guardrails.howHint": "Jede Anfrage mit Text; Echtzeit-Sitzungen, Transkriptionen und Medien in Anfragen gehen ungeprüft durch.",
   "org.guardrails.loadFailed": "Die Guardrails konnten nicht geladen werden",
   "org.guardrails.ms": "{count} ms",
   "org.guardrails.nameAndUrl": "Geben Sie einen Namen und eine Adresse ein",

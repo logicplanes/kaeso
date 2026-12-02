@@ -31,7 +31,7 @@ export function guardrailEndpointLabel(e: GuardrailEndpoint): string {
     case "embedding":
       return t("format.guardrail.endpoint.embedding", "Embedding");
     case "rerank":
-      return t("format.guardrail.endpoint.rerank", "Rerank");
+      return t("format.guardrail.endpoint.rerank", "Reranking");
     case "decision":
       return t("format.guardrail.endpoint.decision", "Decision");
     case "image":

@@ -573,7 +573,7 @@
   "org.guardrails.failure": "失败",
   "org.guardrails.hidden": "您无法在此查看防护规则",
   "org.guardrails.how": "它检查什么？",
-  "org.guardrails.howHint": "检查带有文本的请求；实时会话、音频和媒体不经检查直接通过。",
+  "org.guardrails.howHint": "检查每个带有文本的请求；实时会话、转录和请求中的媒体不经检查直接通过。",
   "org.guardrails.loadFailed": "防护规则无法加载",
   "org.guardrails.ms": "{count} 毫秒",
   "org.guardrails.nameAndUrl": "请输入名称和地址",

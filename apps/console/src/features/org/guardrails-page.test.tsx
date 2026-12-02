@@ -333,8 +333,8 @@ describe("guardrails", () => {
     await fill(user, within(dialog).getByLabelText("Prompt"), "Which plan?");
     await user.click(within(dialog).getByRole("combobox", { name: "Endpoint" }));
     const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(names).toEqual(["Chat", "Token count", "Embedding", "Rerank", "Decision", "Image prompt", "Video prompt", "Speech", "Sound effect", "Music"]);
-    await user.click(screen.getByRole("option", { name: "Rerank" }));
+    expect(names).toEqual(["Chat", "Token count", "Embedding", "Reranking", "Decision", "Image prompt", "Video prompt", "Speech", "Sound effect", "Music"]);
+    await user.click(screen.getByRole("option", { name: "Reranking" }));
     await user.click(within(dialog).getByRole("button", { name: "Send sample" }));
     expect(await within(dialog).findByText("Allowed")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Endpoint" }));

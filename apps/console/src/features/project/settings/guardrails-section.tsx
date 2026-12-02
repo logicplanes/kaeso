@@ -64,9 +64,11 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
           }))}
         />
       )}
-      <Text variant="small" tone="secondary">
-        {t("project.guardrails.unchecked", "Unchecked: realtime sessions, transcriptions, voice changes, and images, audio, video and files in a request.")}
-      </Text>
+      {list.length > 0 && (
+        <Text variant="small" tone="secondary">
+          {t("project.guardrails.unchecked", "Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked.")}
+        </Text>
+      )}
       {choosing && <ChooseDialog org={org} project={project} current={list} onClose={() => setChoosing(false)} />}
     </Section>
   );
