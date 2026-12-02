@@ -443,5 +443,6 @@
   "project.lifecycle.serveOn": "Apps, die ein abgeschaltetes Modell nennen, erhalten den Nachfolger.",
   "project.lifecycle.serveOff": "Anfragen an ein abgeschaltetes Modell scheitern mit 410.",
   "project.settings.networksEmpty": "Keine eigene Liste; die Netzwerke der Organisation gelten.",
-  "project.settings.networksHint": "Von wo die API-Schlüssel dieses Projekts funktionieren, innerhalb der Netzwerke der Organisation."
+  "project.settings.networksHint": "Ein Netzwerk pro Zeile, innerhalb der Liste der Organisation; leer lässt nur diese Liste.",
+  "project.settings.networksDescription": "Von wo die Schlüssel dieses Projekts funktionieren, innerhalb der Liste der Organisation."
 }

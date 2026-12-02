@@ -421,6 +421,7 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
       <AllowedNetworksSection
         networks={k.allowed_networks}
         empty={t("org.platformKeys.networksEmpty", "No list of its own; the organization's networks apply.")}
+        hint={t("org.platformKeys.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
         canEdit={rights.has("platform_keys.create") && k.state !== "archived"}
         warnsOwnAddress
         invalidates={[["orgs", org, "platform-keys"]]}

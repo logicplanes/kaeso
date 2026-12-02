@@ -253,6 +253,7 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
       <AllowedNetworksSection
         networks={k.allowed_networks}
         empty={t("keys.networksEmpty", "No list of its own; the project's and the organization's networks apply.")}
+        hint={t("keys.networksHint", "One network per line, inside the project's and the organization's lists; empty leaves just those.")}
         canEdit={rights.has("keys.all.manage") && k.state !== "archived"}
         invalidates={[["orgs", org, "projects", project, "keys"]]}
         save={async (allowed_networks) =>

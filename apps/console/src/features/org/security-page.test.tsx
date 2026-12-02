@@ -608,7 +608,7 @@ describe("allowed networks", () => {
     await waitFor(() => expect(requests("GET", "me/address")).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "Save" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Save a list without your address?" });
-    expect(dialog).toHaveTextContent("Your address ::ffff:203.0.113.7 is not in this list, so Platform API keys you use from here stop working.");
+    expect(dialog).toHaveTextContent("Your address ::ffff:203.0.113.7 isn't in this list, so API keys you use from here stop working.");
     expect(requests("PUT", PUT)).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: "Save anyway" }));
     expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();

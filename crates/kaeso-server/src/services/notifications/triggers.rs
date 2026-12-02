@@ -327,6 +327,7 @@ async fn org_security(state: &AppState, e: &Event) -> ApiResult<usize> {
         A::PlatformKeyCreate => (Security::PlatformKeyCreated(&key), "platform-keys"),
         A::PlatformKeyRotate => (Security::PlatformKeyRotated(&key), "platform-keys"),
         A::SecurityKeyPolicy => (Security::KeyPolicy, "security"),
+        A::SecurityAllowedNetworks => (Security::AllowedNetworks, "security"),
         A::SecurityAgentsPolicy => (Security::AgentPolicy, "security"),
         A::SecurityRequireSso | A::SecurityRequire2fa => (Security::SignInRules, "security"),
         _ => (Security::SingleSignOn, "security"),

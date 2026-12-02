@@ -680,7 +680,10 @@ pub async fn members_without_2fa(
     put,
     path = "/orgs/{org}/security/allowed-networks",
     summary = "Sets the networks the org's API keys may be used from; an empty list\n\
-    allows every address. Console sessions aren't checked.",
+    allows every address. Only with a console session.",
+    description = "Every API key and platform key of the organization works only from these \
+    networks, and the lists of its projects and keys can only narrow them. Console sessions, \
+    portal sign-ins and agents aren't checked, so the list can't lock a person out.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = AllowedNetworks,

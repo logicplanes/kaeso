@@ -13,6 +13,7 @@ export function AllowedNetworksSection({
   networks,
   description,
   empty,
+  hint,
   spacing = "none",
   canEdit,
   save: run,
@@ -22,6 +23,7 @@ export function AllowedNetworksSection({
   networks: readonly string[];
   description?: string;
   empty: string;
+  hint: string;
   spacing?: "settings" | "none";
   canEdit: boolean;
   save: (networks: string[]) => Promise<unknown>;
@@ -83,7 +85,7 @@ export function AllowedNetworksSection({
         <div className="flex flex-col gap-12">
           <Textarea
             label={t("kaeso.networks.field", "Networks")}
-            description={t("kaeso.networks.fieldHint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
+            description={hint}
             mono
             rows={4}
             autoFocus
@@ -107,7 +109,7 @@ export function AllowedNetworksSection({
         onOpenChange={setConfirming}
         tone="danger"
         title={t("kaeso.networks.excludesYouTitle", "Save a list without your address?")}
-        description={t("kaeso.networks.excludesYou", "Your address {address} is not in this list, so Platform API keys you use from here stop working.", {
+        description={t("kaeso.networks.excludesYou", "Your address {address} isn't in this list, so API keys you use from here stop working.", {
           address: own ?? "",
         })}
         confirmLabel={t("kaeso.networks.saveAnyway", "Save anyway")}

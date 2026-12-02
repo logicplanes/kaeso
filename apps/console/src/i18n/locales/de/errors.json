@@ -960,5 +960,7 @@
   "errors.keyNotAllowedFrom": "Dieser API-Schlüssel ist von `{address}` aus nicht erlaubt; bitte einen Admin, die Adresse hinzuzufügen.",
   "errors.keyNotAllowedFromUnknown": "Dieser API-Schlüssel ist von einer Adresse aus nicht erlaubt, die Kaeso nicht lesen kann.",
   "errors.networksForm": "Jeder Eintrag von `allowed_networks` muss ein Netzwerk wie `203.0.113.0/24` sein.",
-  "errors.networksTooMany": "`allowed_networks` nimmt höchstens 50 Netzwerke auf."
+  "errors.networksTooMany": "`allowed_networks` nimmt höchstens 50 Netzwerke auf.",
+  "errors.networkOutsideOrg": "`{network}` liegt außerhalb der erlaubten Netzwerke der Organisation.",
+  "errors.networkOutsideProject": "`{network}` liegt außerhalb der erlaubten Netzwerke des Projekts."
 }

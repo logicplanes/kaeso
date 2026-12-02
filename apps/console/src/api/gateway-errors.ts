@@ -394,6 +394,8 @@ const messages = (): Rule[] => [
   rule("errors.keyNeverNotAllowed", (v) => t("errors.keyNeverNotAllowed", 'Keys in this project must expire within {days} days; "never" is not allowed.', v)),
   rule("errors.networksTooMany", () => t("errors.networksTooMany", "`allowed_networks` takes at most 50 networks.")),
   rule("errors.networksForm", () => t("errors.networksForm", "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.")),
+  rule("errors.networkOutsideOrg", (v) => t("errors.networkOutsideOrg", "`{network}` is outside the organization's allowed networks.", v)),
+  rule("errors.networkOutsideProject", (v) => t("errors.networkOutsideProject", "`{network}` is outside the project's allowed networks.", v)),
   rule("errors.keyNotAllowedFrom", (v) => t("errors.keyNotAllowedFrom", "This API key is not allowed from `{address}`; ask an admin to add it.", v)),
   rule("errors.keyNotAllowedFromUnknown", () => t("errors.keyNotAllowedFromUnknown", "This API key is not allowed from an address Kaeso cannot read.")),
   rule("errors.notActiveProject", (v) => t("errors.notActiveProject", "`{project}` is not an active project of this organization.", v)),

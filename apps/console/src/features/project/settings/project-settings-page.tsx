@@ -70,9 +70,11 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
                 <AllowedNetworksSection
                   spacing="settings"
                   networks={p.allowed_networks}
-                  description={t("project.settings.networksHint", "Where this project's API keys work from, within the organization's networks.")}
+                  description={t("project.settings.networksDescription", "Where this project's keys work from, inside the organization's list.")}
                   empty={t("project.settings.networksEmpty", "No list of its own; the organization's networks apply.")}
+                  hint={t("project.settings.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
                   canEdit={!p.archived_at}
+                  warnsOwnAddress
                   invalidates={[projectViewKey(org, project)]}
                   save={async (allowed_networks) =>
                     data(

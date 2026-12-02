@@ -628,8 +628,9 @@ function OrgNetworks({ org, networks }: { org: string; networks: string[] }) {
     <AllowedNetworksSection
       spacing="settings"
       networks={networks}
-      description={t("org.networks.description", "Where the organization's API keys work from; console sessions aren't checked.")}
+      description={t("org.networks.description", "Where the organization's API keys work from; sign-ins aren't checked.")}
       empty={t("org.networks.empty", "API keys work from every address.")}
+      hint={t("org.networks.hint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
       canEdit={rights.has("security.allowed_networks.manage")}
       warnsOwnAddress
       invalidates={[securityQuery(org).queryKey, orgViewKey(org)]}

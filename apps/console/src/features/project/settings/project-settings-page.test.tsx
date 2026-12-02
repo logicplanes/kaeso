@@ -378,14 +378,35 @@ describe("the project's allowed networks", () => {
 
   it("saves the project's list", async () => {
     setUp();
+    on("GET", "me/address", { address: "203.0.113.7" });
     on("PUT", PUT, project({ allowed_networks: ["203.0.113.0/24"] }));
     const { user } = await renderApp(projectPath("settings"));
     expect(await screen.findByText("No list of its own; the organization's networks apply.")).toBeInTheDocument();
+    expect(screen.getByText("Where this project's keys work from, inside the organization's list.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
-    await user.type(screen.getByRole("textbox", { name: "Networks" }), "203.0.113.0/24");
+    const field = screen.getByRole("textbox", { name: "Networks" });
+    expect(field).toHaveAccessibleDescription("One network per line, inside the organization's list; empty leaves just that list.");
+    await user.type(field, "203.0.113.0/24");
+    await waitFor(() => expect(requests("GET", "me/address")).toHaveLength(1));
     await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1) as HTMLElement);
     expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
     expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["203.0.113.0/24"] }]);
+  });
+
+  it("asks before leaving out the person's own address and shows why the gateway refuses a list", async () => {
+    setUp();
+    on("GET", "me/address", { address: "2001:db8::7" });
+    on("PUT", PUT, apiError(400, "invalid_request", "`198.51.100.0/24` is outside the organization's allowed networks.", { param: "allowed_networks" }));
+    const { user } = await renderApp(projectPath("settings"));
+    await user.click(await screen.findByRole("button", { name: "Edit allowed networks" }));
+    await user.type(screen.getByRole("textbox", { name: "Networks" }), "198.51.100.0/24");
+    await waitFor(() => expect(requests("GET", "me/address")).toHaveLength(1));
+    await user.click(screen.getAllByRole("button", { name: "Save" }).at(-1) as HTMLElement);
+    const dialog = await screen.findByRole("alertdialog", { name: "Save a list without your address?" });
+    expect(dialog).toHaveTextContent("Your address 2001:db8::7 isn't in this list, so API keys you use from here stop working.");
+    await user.click(within(dialog).getByRole("button", { name: "Save anyway" }));
+    expect(await screen.findByText("`198.51.100.0/24` is outside the organization's allowed networks.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Networks" })).toHaveValue("198.51.100.0/24");
   });
 
   it("hides the list without the right to set it", async () => {

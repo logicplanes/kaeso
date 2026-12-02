@@ -92,11 +92,11 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
             routes!(security::key_policy),
         ))
         .routes(s.route(
-            Access::Org(R::SecurityAllowedNetworksManage),
+            Access::OrgSession(R::SecurityAllowedNetworksManage),
             routes!(security::allowed_networks),
         ))
         .routes(s.route(
-            Access::Org(R::PlatformKeysCreate),
+            Access::OrgSession(R::PlatformKeysCreate),
             routes!(platform_keys::allowed_networks),
         ))
         .routes(s.route(

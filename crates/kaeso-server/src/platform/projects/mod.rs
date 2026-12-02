@@ -46,7 +46,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::ProjectView), routes!(project::get)))
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(project::update)))
         .routes(s.route(Access::Project(R::SecurityKeyPolicyProjectManage), routes!(project::key_policy)))
-        .routes(s.route(Access::Project(R::SecurityAllowedNetworksProjectManage), routes!(project::allowed_networks)))
+        .routes(s.route(Access::ProjectSession(R::SecurityAllowedNetworksProjectManage), routes!(project::allowed_networks)))
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(project::set_avatar, project::remove_avatar)))
         .routes(s.route(Access::Project(R::ProjectArchive), routes!(project::archive)))
         .routes(s.route(Access::Project(R::ProjectMembersView), routes!(members::list)))

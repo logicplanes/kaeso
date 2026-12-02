@@ -73,5 +73,6 @@
   "keys.newNameNeeded": "请输入新名称",
   "keys.renameTitle": "重命名 {name}",
   "keys.renameHint": "其密钥值仍然有效，只有名称会改变。",
-  "keys.networksEmpty": "没有自己的列表；适用项目和组织的网络。"
+  "keys.networksEmpty": "没有自己的列表；适用项目和组织的网络。",
+  "keys.networksHint": "每行一个网络，须在项目和组织的列表之内；留空则只适用这些列表。"
 }

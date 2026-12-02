@@ -14,6 +14,7 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::project_to_store;
 use crate::platform::json::Body;
+use crate::platform::networks;
 use crate::platform::orgs::security::validate_lifetime;
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
@@ -63,7 +64,7 @@ impl ProjectView {
             name: p.name.clone(),
             content_logging: p.content_logging,
             max_key_lifetime_days: p.max_key_lifetime_days,
-            allowed_networks: crate::platform::networks::shown(&p.allowed_networks),
+            allowed_networks: networks::shown(&p.allowed_networks),
             retries: u8::try_from(p.retries).unwrap_or(0),
             archived_at: p.archived_at,
             avatar_url: crate::platform::views::avatar_url(p.avatar.as_deref()),
@@ -329,19 +330,23 @@ pub async fn key_policy(
     put,
     path = "/orgs/{org}/projects/{project}/allowed-networks",
     summary = "Sets the networks the project's API keys may be used from, within the\n\
-    organization's; an empty list leaves the organization's alone.",
+    organization's; an empty list leaves the organization's alone. Only with a console session.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
-    request_body = crate::platform::networks::AllowedNetworks,
+    request_body = networks::AllowedNetworks,
     responses((status = 200, body = ProjectView))
 )]
 pub async fn allowed_networks(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
-    Body(req): Body<crate::platform::networks::AllowedNetworks>,
+    Body(req): Body<networks::AllowedNetworks>,
 ) -> ApiResult<Json<ProjectView>> {
-    let nets = crate::platform::networks::parse(&req.allowed_networks)?;
+    let nets = networks::parse(&req.allowed_networks)?;
+    networks::inside(
+        &nets,
+        &[(networks::Parent::Org, &ctx.org()?.org.allowed_networks)],
+    )?;
     let after = change(&state, &ctx, Action::ProjectAllowedNetworks, |p| {
         p.allowed_networks = nets;
         Ok(())

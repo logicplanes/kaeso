@@ -77,22 +77,29 @@ Ein Schlüssel hört auch auf zu funktionieren, wenn er abläuft, wenn sein Proj
 
 ## Erlaubte Netzwerke
 
-Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Organisation, ein Projekt und ein einzelner Schlüssel können je eine halten, mit bis zu 50 IPv4- oder IPv6-Netzwerken in CIDR-Schreibweise, etwa `203.0.113.0/24` oder `2001:db8::/32`. Eine einzelne Adresse zählt als Netzwerk mit einer Adresse.
+Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Organisation, ein Projekt, ein Schlüssel und ein Plattform-Schlüssel können je eine halten, mit bis zu 50 IPv4- oder IPv6-Netzwerken in CIDR-Schreibweise, etwa `203.0.113.0/24` oder `2001:db8::/32`. Eine einzelne Adresse zählt als Netzwerk mit einer Adresse.
 
-| Liste        | Wo Sie sie festlegen                                             | Recht                                        |
-| ------------ | ---------------------------------------------------------------- | -------------------------------------------- |
-| Organisation | **Organisationseinstellungen**, **Sicherheit**                   | **Erlaubte Netzwerke festlegen**             |
-| Projekt      | Die **Einstellungen** des Projekts                               | **Erlaubte Netzwerke festlegen** im Projekt  |
-| Schlüssel    | Das Sheet des Schlüssels oder die Details eines Plattform-Schlüssels | **Alle Schlüssel verwalten** oder **Plattform-Schlüssel erstellen** |
+| Liste               | Wo Sie sie festlegen                            | Wer sie festlegt                                                                                   |
+| ------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Organisation        | **Organisationseinstellungen**, **Sicherheit**  | **Erlaubte Netzwerke festlegen**, aus einer Konsolensitzung                                         |
+| Projekt             | Die **Einstellungen** des Projekts              | **Erlaubte Netzwerke festlegen** im Projekt, aus einer Konsolensitzung                              |
+| Schlüssel           | Das Sheet des Schlüssels                        | **Alle Schlüssel verwalten**                                                                        |
+| Plattform-Schlüssel | Die Details des Plattform-Schlüssels            | **Plattform-Schlüssel erstellen** und jedes Recht der Rolle Admin, aus einer Konsolensitzung        |
 
-Eine Anfrage wird nur angenommen, wenn die Adresse des Aufrufers in jeder gesetzten Liste liegt: in der der Organisation, dann des Projekts, dann des Schlüssels. Eine leere Liste schränkt nichts ein. Für Plattform-Schlüssel gelten die Liste der Organisation und ihre eigene.
+Eine Anfrage wird nur angenommen, wenn die Adresse des Aufrufers in jeder gesetzten Liste liegt: in der der Organisation, des Projekts und des Schlüssels. Für einen Plattform-Schlüssel gelten die Liste der Organisation und seine eigene. Eine leere Liste setzt keine eigene Grenze.
 
-Kaeso prüft jede Anfrage, die ein Schlüssel authentifiziert: die Modell-API mit ihren Echtzeit-WebSockets, die Platform API und das MCP-Portal. Eine abgelehnte Anfrage erhält einen 403, der die Adresse des Aufrufers nennt, das Anfrageprotokoll verzeichnet sie, und `kaeso_ip_allowlist_refusals_total` zählt sie ([Zustand und Metriken](../self-hosting/monitoring.md)). Eine geänderte Liste gilt auf jedem Gateway ab der nächsten Anfrage. Konsolensitzungen werden nicht geprüft, eine Liste sperrt Sie also nie aus der Konsole aus.
+Eine Liste engt die Listen über ihr nur ein, daher lehnt Kaeso ein Netzwerk außerhalb von ihnen ab: Die Netzwerke eines Projekts liegen in denen der Organisation, die eines Schlüssels in beiden. Die Organisation kann ihre eigene Liste jederzeit einengen. Was sie dabei aus einer tieferen Liste ausschließt, lässt niemanden herein, und einen solchen Schlüssel zu rotieren funktioniert weiterhin.
 
-Bevor Sie eine Liste speichern, die Ihre eigene Adresse auslässt, fragt die Konsole nach, weil Plattform-Schlüssel, die Sie von dort nutzen, dann nicht mehr funktionieren.
+Die Liste der Organisation, eines Projekts oder eines Plattform-Schlüssels zu ändern erfordert eine Anmeldung in den letzten 15 Minuten. API-Schlüssel können diese Listen nicht ändern, ein geleakter Schlüssel kann also nicht erweitern, von wo er funktioniert. Ein Schlüssel mit Plattformzugriff kann die Liste eines Schlüssels in seinem Projekt festlegen und einem Schlüssel, den er erstellt oder rotiert, eine Liste geben, aber nur innerhalb seiner eigenen. Ein rotierter Schlüssel behält seine Liste.
+
+Kaeso prüft jede Anfrage, die ein Schlüssel authentifiziert: die Modell-API mit ihren Dateien, Batches und Echtzeit-WebSockets, die Platform API und das MCP-Portal. Eine abgelehnte Anfrage erhält einen 403, der die Adresse des Aufrufers nennt. Das Anfrageprotokoll verzeichnet abgelehnte Modellanfragen, und `kaeso_ip_allowlist_refusals_total` zählt jede Ablehnung nach Liste ([Zustand und Metriken](../self-hosting/monitoring.md)). Eine geänderte Liste gilt auf jedem Gateway ab der nächsten Anfrage.
+
+Anmeldungen werden nicht geprüft: Konsolensitzungen, Anmeldungen am MCP-Portal und Agenten handeln für eine Person, eine Liste sperrt also niemanden aus der Konsole aus. Quellschlüssel und SCIM-Tokens werden ebenfalls nicht geprüft. Bevor Sie eine Liste speichern, die Ihre eigene Adresse auslässt, fragt die Konsole nach, weil API-Schlüssel, die Sie von dort nutzen, dann nicht mehr funktionieren.
 
 > [!IMPORTANT]
-> Die Liste ist nur so gut wie `KAESO_TRUSTED_PROXIES`. Kaeso liest die Adresse des Aufrufers nur dann aus `X-Forwarded-For`, wenn ein vertrauenswürdiger Proxy den Header sendet. Vertrauen Sie zu vielen, kann ein Aufrufer jede Adresse vorgeben; vertrauen Sie zu wenigen, sieht jeder Aufrufer wie Ihr Proxy aus ([Reverse-Proxys](../self-hosting/domains-and-tls.md)).
+> Die Liste ist nur so gut wie `KAESO_TRUSTED_PROXIES`. Kaeso liest die Adresse des Aufrufers nur dann aus `X-Forwarded-For`, wenn ein vertrauenswürdiger Proxy den Header sendet, und nie aus `Forwarded` oder anderen Headern. Vertrauen Sie zu vielen, kann ein Aufrufer jede Adresse vorgeben; vertrauen Sie zu wenigen, sieht jeder Aufrufer wie Ihr Proxy aus ([Reverse-Proxys](../self-hosting/domains-and-tls.md)).
+
+Während eines Rolling Updates prüfen Gateways einer früheren Version die Listen noch nicht.
 
 ## Plattform-Schlüssel
 

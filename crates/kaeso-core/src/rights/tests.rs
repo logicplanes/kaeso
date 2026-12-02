@@ -491,6 +491,7 @@ fn sensitive_rights_need_a_recent_sign_in() {
             "security.sso.manage",
             "security.sso.require",
             "security.2fa.require",
+            "security.allowed_networks.manage",
             "guardrails.manage",
             "platform_keys.create",
             "logs.settings.manage",
@@ -502,7 +503,13 @@ fn sensitive_rights_need_a_recent_sign_in() {
         .filter(|r| r.needs_recent_sign_in())
         .map(|r| r.as_str())
         .collect();
-    assert_eq!(project, ["keys.platform_access.grant"]);
+    assert_eq!(
+        project,
+        [
+            "keys.platform_access.grant",
+            "security.allowed_networks.project.manage"
+        ]
+    );
 }
 
 #[test]

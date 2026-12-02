@@ -43,11 +43,10 @@ pub struct KeyAuth {
     pub project_role_rights: Option<Vec<String>>,
     pub project_rights_added: Vec<String>,
     pub project_rights_removed: Vec<String>,
-    #[serde(default)]
+    // No serde default on the lists: a shared cache entry an earlier release wrote lacks them, and
+    // reading it as "no list" would let a refused address in; it fails to parse and is reloaded.
     pub org_allowed_networks: Vec<IpNet>,
-    #[serde(default)]
     pub project_allowed_networks: Vec<IpNet>,
-    #[serde(default)]
     pub allowed_networks: Vec<IpNet>,
 }
 
@@ -370,6 +369,8 @@ pub async fn archive(
         == 1)
 }
 
+// The replacement takes the networks the old key has once it is locked here, not the ones read
+// before: a list change that commits meanwhile reaches the new key instead of being lost.
 pub async fn retire(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
@@ -378,9 +379,11 @@ pub async fn retire(
     stops_at: OffsetDateTime,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "UPDATE api_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
+        "WITH old AS (UPDATE api_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
          WHERE project_id = $1 AND id = $2 AND archived_at IS NULL AND disabled_at IS NULL \
-         AND replaced_by IS NULL",
+         AND replaced_by IS NULL RETURNING allowed_networks) \
+         UPDATE api_keys n SET allowed_networks = old.allowed_networks FROM old \
+         WHERE n.project_id = $1 AND n.id = $3",
         project_id,
         id,
         replaced_by,
@@ -515,9 +518,8 @@ pub struct OrgKeyAuth {
     pub archived_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option")]
     pub last_used_at: Option<OffsetDateTime>,
-    #[serde(default)]
+    // No serde default, as for `KeyAuth`.
     pub org_allowed_networks: Vec<IpNet>,
-    #[serde(default)]
     pub allowed_networks: Vec<IpNet>,
 }
 
@@ -684,6 +686,7 @@ pub async fn archive_org(
         == 1)
 }
 
+// Gives the replacement the old key's networks as they are once it is locked, as `retire` does.
 pub async fn retire_org(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -692,9 +695,11 @@ pub async fn retire_org(
     stops_at: OffsetDateTime,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "UPDATE org_platform_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
+        "WITH old AS (UPDATE org_platform_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
          WHERE org_id = $1 AND id = $2 AND archived_at IS NULL AND disabled_at IS NULL \
-         AND replaced_by IS NULL",
+         AND replaced_by IS NULL RETURNING allowed_networks) \
+         UPDATE org_platform_keys n SET allowed_networks = old.allowed_networks FROM old \
+         WHERE n.org_id = $1 AND n.id = $3",
         org_id,
         id,
         replaced_by,

@@ -144,7 +144,7 @@ order: 4
 | `security.sso.require` | 要求 SSO | 要求此组织管理的账户只能通过其 SSO 登录。 | 敏感；需近期登录 |
 | `security.2fa.require` | 要求双重验证 | 要求成员使用双重验证。 | 需近期登录 |
 | `security.key_policy.manage` | 设置密钥有效期 | 设置组织的密钥最长有效期。 |  |
-| `security.allowed_networks.manage` | 设置允许的网络 | 设置可以使用组织 API 密钥的网络。 |  |
+| `security.allowed_networks.manage` | 设置允许的网络 | 设置可以使用组织 API 密钥的网络。 | 需近期登录 |
 | `guardrails.view` | 查看防护规则 | 查看组织的防护规则以及使用它们的项目（不含其机密）。 |  |
 | `guardrails.manage` | 管理防护规则 | 添加、更改、测试和删除防护规则，并选择使用它们的项目。 | 敏感；近期登录；需要 `guardrails.view` |
 
@@ -230,7 +230,7 @@ order: 4
 | `service_accounts.keys.create` | 创建服务账号密钥 | 为项目的服务账号创建和轮换密钥。 | 需要 `service_accounts.view` |
 | `keys.platform_access.grant` | 授予密钥平台访问权限 | 授予新密钥访问 Platform API 的权限。 | 敏感；需近期登录 |
 | `security.key_policy.project.manage` | 设置密钥有效期 | 设置项目的密钥最长有效期。 |  |
-| `security.allowed_networks.project.manage` | 设置允许的网络 | 设置可以使用项目 API 密钥的网络。 |  |
+| `security.allowed_networks.project.manage` | 设置允许的网络 | 设置可以使用项目 API 密钥的网络。 | 需近期登录 |
 
 ### 模型
 

@@ -576,6 +576,8 @@
   "errors.nearlyUsedUp.member": "The member's {limit} is nearly used up by requests in progress; retry in a moment.",
   "errors.nearlyUsedUp.org": "The organization's {limit} is nearly used up by requests in progress; retry in a moment.",
   "errors.nearlyUsedUp.project": "The project's {limit} is nearly used up by requests in progress; retry in a moment.",
+  "errors.networkOutsideOrg": "`{network}` is outside the organization's allowed networks.",
+  "errors.networkOutsideProject": "`{network}` is outside the project's allowed networks.",
   "errors.networksForm": "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.",
   "errors.networksTooMany": "`allowed_networks` takes at most 50 networks.",
   "errors.newOwnerActiveMember": "The new owner must be an active member of the organization.",

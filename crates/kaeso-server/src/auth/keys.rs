@@ -558,6 +558,51 @@ mod tests {
         ));
     }
 
+    fn without(value: serde_json::Value, fields: &[&str]) -> serde_json::Value {
+        let mut value = value;
+        let object = value.as_object_mut().unwrap();
+        for field in fields {
+            assert!(object.remove(*field).is_some(), "{field}");
+        }
+        value
+    }
+
+    #[test]
+    fn a_cached_key_written_without_lists_is_never_read_as_unrestricted() {
+        let mut k = key();
+        k.org_allowed_networks = nets(&["203.0.113.0/24"]);
+        let cached = serde_json::to_value(&k).unwrap();
+        assert_eq!(
+            serde_json::from_value::<KeyAuth>(cached.clone()).unwrap(),
+            k
+        );
+        let older = without(
+            cached,
+            &[
+                "org_allowed_networks",
+                "project_allowed_networks",
+                "allowed_networks",
+            ],
+        );
+        assert!(serde_json::from_value::<KeyAuth>(older).is_err());
+
+        let org_key = OrgKeyAuth {
+            id: Uuid::nil(),
+            secret_hash: vec![1],
+            org_id: Uuid::nil(),
+            org_state: "active".into(),
+            expires_at: None,
+            disabled_at: None,
+            archived_at: None,
+            last_used_at: None,
+            org_allowed_networks: nets(&["2001:db8::/32"]),
+            allowed_networks: vec![],
+        };
+        let cached = serde_json::to_value(&org_key).unwrap();
+        let older = without(cached, &["org_allowed_networks", "allowed_networks"]);
+        assert!(serde_json::from_value::<OrgKeyAuth>(older).is_err());
+    }
+
     #[test]
     fn the_refusal_names_the_callers_address() {
         assert_eq!(
