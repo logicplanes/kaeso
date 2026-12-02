@@ -164,6 +164,7 @@ actions! {
         ToolAutoApprove = "tool.auto_approve",
         ToolReject = "tool.reject",
         ToolAccessUpdate = "tool_access.update",
+        UsageCostProjectUpdate = "usage_cost.project_update",
         User2faReset = "user.2fa_reset",
         UserCreateByInvite = "user.create_by_invite",
         UserCreateBySso = "user.create_by_sso",

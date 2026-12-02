@@ -91,6 +91,7 @@ Both crates are published to crates.io. Their library code may depend only on `s
 | `minimax_speech` | MiniMax text to speech (`/v1/t2a_v2`) ([MiniMax Speech](minimax-speech.md)) |
 | `elevenlabs` | ElevenLabs' generation, transcription, video and listing endpoints ([ElevenLabs](elevenlabs.md)) |
 | `openai_videos` | OpenAI's Videos API (`/v1/videos`) and Together AI's form of it ([OpenAI Videos](openai-videos.md)) |
+| `openai_realtime` | The events of OpenAI's Realtime API over WebSocket, read but not translated ([OpenAI Realtime](openai-realtime.md)) |
 | `xai_videos` | SpaceX's video API ([SpaceX Videos](xai-videos.md)) |
 | `minimax_videos` | MiniMax's Hailuo and H3 video APIs ([MiniMax Videos](minimax-videos.md)) |
 | `zai_videos` | Z.ai's CogVideoX API ([Z.ai Videos](zai-videos.md)) |
@@ -313,6 +314,7 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [OpenAI Transcriptions](openai-transcriptions.md): Find where every field of OpenAI's transcription and translation API goes in KPP.
 - [ElevenLabs](elevenlabs.md): See how ElevenLabs' speech, sound, music, transcription and video endpoints map to KPP.
 - [OpenAI Videos](openai-videos.md): Find where every field of OpenAI's Videos API goes in KPP.
+- [OpenAI Realtime](openai-realtime.md): See how Kaeso reads the events of OpenAI's Realtime API.
 - [SpaceX Videos](xai-videos.md): See how video jobs map to SpaceX's Grok Imagine video API.
 - [MiniMax Videos](minimax-videos.md): See how video jobs map to MiniMax's Hailuo and H3 video APIs.
 - [Z.ai Videos](zai-videos.md): See how video jobs map to Z.ai's CogVideoX API.

@@ -26,7 +26,7 @@ Fly.io has no deploy button for a project of several apps, so you deploy with `f
 1. Generate a master key into `KAESO_MASTER_KEYS`, and copy what `echo` prints into a password manager:
 
    ```bash
-   export KAESO_MASTER_KEYS=$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)
+   export KAESO_MASTER_KEYS=$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)
    echo $KAESO_MASTER_KEYS
    ```
 

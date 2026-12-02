@@ -588,6 +588,50 @@ pub fn sse(data: &[u8]) {
     }
 }
 
+pub fn openai_realtime(data: &[u8]) {
+    use kaeso_codecs::openai_realtime::{self as rt, ClientEvent, ServerEvent};
+    let Ok(text) = std::str::from_utf8(data) else {
+        return;
+    };
+    // A turn's fixture holds one event a line; a single event is read whole as well.
+    for event in std::iter::once(text).chain(text.lines()) {
+        match rt::read_client_event(event) {
+            Ok(ClientEvent::SessionUpdate(update)) => {
+                let written = update.encode();
+                let again = match rt::read_client_event(&written) {
+                    Ok(ClientEvent::SessionUpdate(again)) => again,
+                    other => panic!("a written session.update reads again: {other:?}"),
+                };
+                assert_eq!(again.session, update.session);
+                let named = update.session.model.is_some();
+                let renamed = again.with_model("fuzz-model");
+                let model = renamed.session.model.as_deref();
+                assert_eq!(model, named.then_some("fuzz-model"));
+            }
+            Ok(_) => {}
+            Err(e) => {
+                let caused_by = rt::event_id(event);
+                let (written, close) = rt::error_event(&e, "event_fuzz", caused_by.as_deref());
+                assert!(close == 1008 || close == 1011);
+                assert!(matches!(
+                    rt::read_server_event(&written),
+                    Ok(ServerEvent::Error(_))
+                ));
+            }
+        }
+        if let Ok(ServerEvent::ResponseDone(done)) = rt::read_server_event(event)
+            && let Some(usage) = done.usage
+        {
+            assert!(usage.input_audio_tokens.is_some() && usage.output_audio_tokens.is_some());
+            let _ = usage.total_tokens();
+        }
+    }
+    let offered = rt::read_subprotocols(text.lines());
+    assert!(offered.key.as_deref() != Some(""));
+    let _ = rt::Unserved::from_path(text).map(rt::Unserved::error);
+    let _ = rt::is_client_secret(text);
+}
+
 pub fn mcp(data: &[u8]) {
     if let Ok(text) = std::str::from_utf8(data) {
         let encoded = headers::encode(text);

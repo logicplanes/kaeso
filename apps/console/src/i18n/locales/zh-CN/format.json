@@ -316,6 +316,8 @@
   "format.limitKind.inputTokenRate": "输入 Token 速率",
   "format.limitKind.outputTokenRate": "输出 Token 速率",
   "format.limitKind.cachedTokenRate": "缓存 Token 速率",
+  "format.audit.kind.usageCost": "回复中的费用",
+  "format.audit.action.usageCostProjectUpdate": "项目的回复中的费用已开启或关闭",
   "format.guardrail.endpoint.chat": "对话",
   "format.guardrail.endpoint.tokenCount": "Token 计数",
   "format.guardrail.endpoint.embedding": "嵌入",

@@ -191,6 +191,24 @@ def test_readable_thinking_from_openai_for_an_anthropic_app(an, mock):
     assert thinking[0].signature.startswith("kpp:reasoning:v1:")
 
 
+def test_usage_says_the_cost(an):
+    for model in ("claude-haiku-4-5", "gpt-4o"):
+        raw = an.messages.with_raw_response.create(model=model, max_tokens=100, messages=user("Hello"))
+        r = raw.parse()
+        assert r.usage.input_tokens > 0 and r.usage.output_tokens > 0, model
+        assert r.usage.cost > 0, model
+        assert float(raw.headers["kaeso-cost"]) == r.usage.cost, model
+
+        with an.messages.stream(model=model, max_tokens=100, messages=user("Hello")) as s:
+            events = list(s)
+            final = s.get_final_message()
+        costs = [e.usage.cost for e in events if e.type == "message_delta"]
+        assert len(costs) == 1 and costs[0] > 0, model
+        assert final.usage.output_tokens > 0, model
+        started = next(e for e in events if e.type == "message_start")
+        assert "cost" not in (started.message.usage.model_extra or {}), model
+
+
 def batch_request(custom_id: str, text: str) -> dict:
     return {
         "custom_id": custom_id,

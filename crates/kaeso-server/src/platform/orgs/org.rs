@@ -208,6 +208,11 @@ pub async fn update(
     if org.limits_time_zone != before.limits_time_zone {
         crate::services::limits::forget_all_of_org(&state, org.id).await?;
     }
+    if org.currency != before.currency {
+        for p in crate::platform::response_cache::projects_of(&state, org.id).await? {
+            crate::services::response_cache::forget(&state, p).await;
+        }
+    }
     for project in changed {
         match project {
             Some(project) => crate::services::limits::forget(&state, project).await,

@@ -1,7 +1,12 @@
 import base64
+import json
+from pathlib import Path
 
+import httpx
 import openai
 import pytest
+from openai.types import CompletionUsage
+from openai.types.chat import ChatCompletionChunk
 
 from test_anthropic_sdk import TINY_PDF, TINY_PNG
 
@@ -161,6 +166,109 @@ def test_models(oa):
     assert m.owned_by == "anthropic" and m.created > 0
     with pytest.raises(openai.NotFoundError):
         oa.models.retrieve("gpt-9")
+
+
+def test_usage_says_the_cost(oa):
+    for model in ("gpt-4o", "claude-haiku-4-5"):
+        raw = oa.chat.completions.with_raw_response.create(
+            model=model, messages=[{"role": "user", "content": "Hello"}]
+        )
+        chat = raw.parse()
+        assert chat.usage.total_tokens > 0, model
+        assert chat.usage.cost > 0, model
+        assert float(raw.headers["kaeso-cost"]) == chat.usage.cost, model
+        assert chat.usage.model_extra.keys() == {"cost"}, model
+
+        r = oa.responses.create(model=model, input="Hello")
+        assert r.usage.total_tokens > 0 and r.usage.cost > 0, model
+
+        chunks = list(
+            oa.chat.completions.create(
+                model=model,
+                messages=[{"role": "user", "content": "Hello"}],
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+        )
+        costs = [c.usage.cost for c in chunks if c.usage is not None]
+        assert len(costs) == 1 and costs[0] > 0, model
+
+        with oa.responses.stream(model=model, input="Hello") as s:
+            final = s.get_final_response()
+        assert final.usage.cost > 0, model
+
+
+def test_a_project_turns_the_cost_in_usage_off(oa, install):
+    def turn(enabled: bool):
+        r = install.http.patch(f"{install.base}/usage-cost", json={"enabled": enabled})
+        assert r.status_code == 200, r.text
+
+    turn(False)
+    try:
+        raw = oa.chat.completions.with_raw_response.create(
+            model="gpt-4o", messages=[{"role": "user", "content": "Hello"}]
+        )
+        assert not raw.parse().usage.model_extra
+        assert float(raw.headers["kaeso-cost"]) > 0
+    finally:
+        turn(True)
+
+
+GROK_BUILD_REQUEST = (
+    Path(__file__).resolve().parents[2]
+    / "crates/kaeso-codecs/fixtures/openai_chat/requests/cursor-tool-call-replay.json"
+)
+
+
+def stream_chunks(install, body: dict) -> list[dict]:
+    chunks = []
+    with httpx.stream(
+        "POST",
+        f"{install.url}/v1/chat/completions",
+        json=body,
+        headers={"authorization": f"Bearer {install.key}"},
+        timeout=30,
+    ) as r:
+        assert r.status_code == 200, r.read()
+        for line in r.iter_lines():
+            if line.startswith("data: ") and line != "data: [DONE]":
+                chunks.append(json.loads(line.removeprefix("data: ")))
+    return chunks
+
+
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-4o"])
+def test_a_grok_build_style_client_reads_the_cost_from_the_last_chunk(install, model):
+    body = json.loads(GROK_BUILD_REQUEST.read_text())
+    body["model"] = model
+    chunks = stream_chunks(install, body)
+    known = set(CompletionUsage.model_fields)
+    with_usage = [c for c in chunks if c.get("usage")]
+    for c in chunks:
+        ChatCompletionChunk.model_validate(c)
+    assert with_usage == [chunks[-1]], model
+    usage = chunks[-1]["usage"]
+    assert usage["cost"] > 0, usage
+    assert set(usage) - known == {"cost"}, usage
+    assert chunks[-1]["choices"] == []
+
+
+def test_a_strict_client_reads_a_project_without_the_cost(install):
+    class Strict(CompletionUsage):
+        model_config = {"extra": "forbid"}
+
+    body = json.loads(GROK_BUILD_REQUEST.read_text())
+    body["model"] = "claude-haiku-4-5"
+    def turn(on: bool) -> None:
+        r = install.http.patch(f"{install.base}/usage-cost", json={"enabled": on})
+        assert r.status_code == 200, r.text
+
+    turn(False)
+    try:
+        Strict.model_validate(stream_chunks(install, body)[-1]["usage"])
+    finally:
+        turn(True)
+    with pytest.raises(Exception, match="cost"):
+        Strict.model_validate(stream_chunks(install, body)[-1]["usage"])
 
 
 def test_feedback_scores_a_request(oa, install):

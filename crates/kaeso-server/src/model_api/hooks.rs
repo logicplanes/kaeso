@@ -259,12 +259,16 @@ pub struct Outcome {
     /// The model line the request reached its model through, such as `claude-opus-latest`.
     pub line: Option<String>,
     pub fallbacks: Vec<FellBack>,
+    /// What each `best` step of the alias's route chose, in the order the request passed them.
+    pub chose: Vec<Chose>,
     pub gemini: Option<kaeso_codecs::gemini::GeminiAction>,
     pub image: Option<kaeso_kpp::ImageOperation>,
     pub transcription: Option<kaeso_kpp::TranscriptionOperation>,
     pub elevenlabs: Option<kaeso_codecs::elevenlabs::ElevenLabsOperation>,
-    /// The ElevenLabs socket a realtime session ran on.
-    pub realtime: Option<kaeso_codecs::elevenlabs::realtime::RealtimeApi>,
+    /// The socket a realtime session ran on.
+    pub realtime: Option<Realtime>,
+    /// What a realtime session added to usage and its limits' counters while it ran.
+    pub settled: Option<Settled>,
     pub media: Option<kaeso_core::cost::MediaUnits>,
     pub video: Option<VideoCall>,
     pub generation: Option<GenerationCall>,
@@ -286,6 +290,91 @@ pub struct Outcome {
     pub sources_noted: bool,
 }
 
+/// The socket a realtime session ran on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Realtime {
+    ElevenLabs(kaeso_codecs::elevenlabs::realtime::RealtimeApi),
+    OpenAi,
+}
+
+/// Usage a realtime session already added to its day's usage and to its limits' counters while
+/// it ran, so that other requests under the same budgets saw it; the session's own entry adds
+/// only the rest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Settled {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub reasoning_tokens: u64,
+    pub cost: rust_decimal::Decimal,
+    /// Characters spoken and milliseconds of audio heard or spoken, for usage by day.
+    pub characters: u64,
+    pub audio_ms: u64,
+}
+
+impl Settled {
+    pub fn of(usage: &Usage, cost: rust_decimal::Decimal) -> Settled {
+        Settled {
+            input_tokens: usage.input_tokens,
+            output_tokens: usage.output_tokens,
+            cache_read_tokens: usage.cache_read_tokens,
+            cache_write_tokens: usage.cache_write_tokens,
+            reasoning_tokens: usage.reasoning_tokens.unwrap_or(0),
+            cost,
+            characters: 0,
+            audio_ms: 0,
+        }
+    }
+
+    /// A session's usage so far, with the characters and audio it measured.
+    pub fn of_session(
+        usage: &Usage,
+        media: Option<&kaeso_core::cost::MediaUnits>,
+        cost: rust_decimal::Decimal,
+    ) -> Settled {
+        Settled {
+            characters: media.map_or(0, |m| m.characters),
+            audio_ms: media.map_or(0, |m| m.input_ms.saturating_add(m.output_ms)),
+            ..Settled::of(usage, cost)
+        }
+    }
+
+    /// What is left of `self` once `part` is taken out.
+    #[must_use]
+    pub fn less(self, part: Settled) -> Settled {
+        Settled {
+            input_tokens: self.input_tokens.saturating_sub(part.input_tokens),
+            output_tokens: self.output_tokens.saturating_sub(part.output_tokens),
+            cache_read_tokens: self
+                .cache_read_tokens
+                .saturating_sub(part.cache_read_tokens),
+            cache_write_tokens: self
+                .cache_write_tokens
+                .saturating_sub(part.cache_write_tokens),
+            reasoning_tokens: self.reasoning_tokens.saturating_sub(part.reasoning_tokens),
+            cost: (self.cost - part.cost).max(rust_decimal::Decimal::ZERO),
+            characters: self.characters.saturating_sub(part.characters),
+            audio_ms: self.audio_ms.saturating_sub(part.audio_ms),
+        }
+    }
+
+    pub fn tokens(&self) -> u64 {
+        self.input_tokens
+            .saturating_add(self.output_tokens)
+            .saturating_add(self.cache_read_tokens)
+            .saturating_add(self.cache_write_tokens)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tokens() == 0
+            && self.reasoning_tokens == 0
+            && self.cost.is_zero()
+            && self.characters == 0
+            && self.audio_ms == 0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FellBack {
     pub catalogue_model_id: Uuid,
@@ -301,6 +390,45 @@ pub struct FellBack {
     /// The step tried the same model again after this try.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retried: bool,
+}
+
+/// What a `best` step chose for a request, and the numbers it chose by.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Chose {
+    pub path: String,
+    pub by: kaeso_core::catalogue::route::BestBy,
+    /// The branch the request tried first, from 0.
+    pub branch: u32,
+    /// The branch went first to be measured, not for its numbers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub explored: bool,
+    /// Every branch in the route's order.
+    pub branches: Vec<ChoseBranch>,
+}
+
+impl Chose {
+    /// For a caller who may not see the project's costs: a `cost` step's numbers are prices.
+    pub fn without_costs(mut self) -> Chose {
+        if self.by == kaeso_core::catalogue::route::BestBy::Cost {
+            for b in &mut self.branches {
+                b.value = None;
+            }
+        }
+        self
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ChoseBranch {
+    /// The first model the request reaches in the branch, as `provider/model`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// In the unit of `by`: milliseconds, output tokens per 1000 seconds, nano-dollars or
+    /// requests in flight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub samples: Option<u32>,
 }
 
 impl Outcome {

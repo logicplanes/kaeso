@@ -316,7 +316,7 @@
         "typeHandlerVersion": "2.1",
         "autoUpgradeMinorVersion": true,
         "protectedSettings": {
-          "commandToExecute": "[format('bash -c ''set -euo pipefail; curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain \"{0}\" --dir /opt/kaeso --install-docker --no-open{1}''', if(empty(parameters('domain')), reference(resourceId('Microsoft.Network/publicIPAddresses', variables('ipName')), '2025-05-01').dnsSettings.fqdn, parameters('domain')), variables('versionFlag'))]"
+          "commandToExecute": "[format('bash -c ''set -euo pipefail; curl -fsSL https://kaeso.app/install.sh | KAESO_NO_SETUP_LINK=yes sh -s -- --domain \"{0}\" --dir /opt/kaeso --install-docker --no-open{1}''', if(empty(parameters('domain')), reference(resourceId('Microsoft.Network/publicIPAddresses', variables('ipName')), '2025-05-01').dnsSettings.fqdn, parameters('domain')), variables('versionFlag'))]"
         }
       }
     }

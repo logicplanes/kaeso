@@ -114,6 +114,7 @@ def test_the_quick_servers_install_the_newest_stable_release_unless_told_a_versi
     for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/main.tf", "deploy/azure/quick-server.json"]:
         text = (ROOT / file).read_text()
         assert "kaeso.app/install.sh" in text and "--install-docker" in text, file
+        assert "install.sh | KAESO_NO_SETUP_LINK=yes sh -s --" in text, f"{file}: the boot log keeps the installer's output; older installers ignore the variable"
         assert not images_in(text), file
         assert VERSION not in text, file
         assert "chown" not in text, f"{file}: the installer owns the master key file; a chown after it locks the gateway out"
@@ -580,3 +581,16 @@ def test_every_template_gives_the_gateway_and_the_console_one_search_engines_val
         block = block[: block.index("\nresource ")] if "\nresource " in block else block
         assert 'name  = "KAESO_SEARCH_ENGINES"\n        value = tostring(var.search_engines)' in block, service
     assert re.search(r'variable "search_engines" \{\n.*\n  type        = bool\n  default     = false\n\}', (ROOT / "deploy/gcp/managed/variables.tf").read_text())
+
+
+def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter_the_install():
+    for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/outputs.tf"]:
+        text = (ROOT / file).read_text()
+        assert "cd /opt/kaeso" not in text, f"{file}: the installer makes /opt/kaeso root-only, so cd fails before sudo"
+        for binary in ("kaeso-gateway", "kaeso"):
+            assert f"sudo docker compose --project-directory /opt/kaeso exec -T gateway {binary} setup-link" in text, file
+
+
+def test_a_changed_startup_script_never_replaces_a_google_cloud_quick_server():
+    text = (ROOT / "deploy/gcp/quick-server/main.tf").read_text()
+    assert "ignore_changes = [metadata_startup_script]" in text, "replacing the VM deletes the boot disk with the install"

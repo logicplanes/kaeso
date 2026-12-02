@@ -1293,6 +1293,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             credential_id: Uuid::nil(),
             source_id: Uuid::nil(),
             reasoning_effort: String::new(),
+            route_choices: String::new(),
         },
         ContentRow {
             request_id: id,
@@ -1856,7 +1857,7 @@ async fn no_query_reaches_another_orgs_logs() {
 async fn requests_never_wait_for_clickhouse_and_drops_are_counted() {
     let env = env(&[
         ("KAESO_CLICKHOUSE_URL", "http://127.0.0.1:1"),
-        ("KAESO_LOGS_BUFFER_SIZE", "2KiB"),
+        ("KAESO_LOGS_BUFFER_SIZE", "3KiB"),
     ])
     .await;
     for _ in 0..10 {

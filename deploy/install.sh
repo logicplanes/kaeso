@@ -15,6 +15,8 @@ main() {
   install_docker="${KAESO_INSTALL_DOCKER:-}"
   open_browser=yes
   [ "${KAESO_NO_OPEN:-}" != yes ] || open_browser=no
+  setup_link=yes
+  [ "${KAESO_NO_SETUP_LINK:-}" != yes ] || setup_link=no
   updater=yes
   [ "${KAESO_NO_UPDATER:-}" != yes ] || updater=no
   update="${KAESO_UPDATE:-}"
@@ -27,6 +29,7 @@ main() {
       --version) version="${2:?--version needs a value}"; shift 2 ;;
       --install-docker) install_docker=yes; shift ;;
       --no-open) open_browser=no; shift ;;
+      --no-setup-link) setup_link=no; shift ;;
       --no-updater) updater=no; shift ;;
       --update) update=yes; shift ;;
       -h | --help) usage; return 0 ;;
@@ -141,18 +144,7 @@ main() {
   docker run --rm --user 0:0 -v "$here:/kaeso:ro" --entrypoint test "$console" -f /kaeso/compose.yaml </dev/null 2>/dev/null ||
     fail "Docker can't see $here, so it can't start Kaeso from there. Install Kaeso in your home folder, or share this folder with Docker in its settings."
 
-  if [ ! -s master-keys ]; then
-    say "Creating the master key"
-    docker run --rm "$gateway" master-key generate </dev/null >master-keys.part
-    mv master-keys.part master-keys
-    # The gateway reads the key as user 65532. Docker Desktop, Colima and OrbStack read the folder as you instead.
-    if [ "$(uname -s)" = Darwin ] || docker info --format '{{.OperatingSystem}}' </dev/null | grep -q 'Docker Desktop'; then
-      chmod 0400 master-keys
-    else
-      docker run --rm --user 0:0 -v "$here:/kaeso" --entrypoint sh "$console" \
-        -c "chown 65532:$(id -g) /kaeso/master-keys && chmod 0440 /kaeso/master-keys" </dev/null
-    fi
-  fi
+  [ -s master-keys ] || create_master_key "$gateway" "$console"
 
   check_settings
 
@@ -165,7 +157,11 @@ main() {
 
   certificate_ready || explain_certificate
 
-  print_setup_link
+  if [ "$setup_link" = yes ]; then
+    print_setup_link
+  else
+    say_setup_command
+  fi
   echo
 
   if [ "$domain" = localhost ]; then
@@ -197,11 +193,13 @@ Usage: curl -fsSL https://kaeso.app/install.sh | sh -s -- [options]
   --version VERSION  the release to install (default: the newest stable release)
   --install-docker   on Linux, install Docker Engine first if it's missing, without asking
   --no-open          don't open the setup link in the browser
+  --no-setup-link    don't print the setup link, so it stays out of logs that keep the installer's output, such as a
+                     cloud server's boot log; print it later with the command the installer names
   --no-updater       leave the updater off, so Kaeso updates only by hand
   --update           in an install, update it to the newest stable release, or to the one --version names
 
 The environment variables KAESO_DOMAIN, KAESO_PUBLIC_URL, KAESO_INSTALL_DIR, KAESO_VERSION, KAESO_INSTALL_DOCKER=yes,
-KAESO_NO_OPEN=yes, KAESO_NO_UPDATER=yes and KAESO_UPDATE=yes set the same options.
+KAESO_NO_OPEN=yes, KAESO_NO_SETUP_LINK=yes, KAESO_NO_UPDATER=yes and KAESO_UPDATE=yes set the same options.
 Running it again in the same folder keeps the settings and the master key, turns on the updater if it's off, and starts
 Kaeso if it's stopped, once the gateway has checked the settings.
 When Docker Desktop, OrbStack or Colima is installed but stopped, the installer starts it.
@@ -721,6 +719,29 @@ open_link() {
     echo
     echo "It's open in your browser."
   fi
+}
+
+# Docker hands what a container prints to its logging driver, which may keep it, so the key comes out of a container
+# that logs nothing, into a file only this user can read.
+create_master_key() {
+  say "Creating the master key"
+  (umask 077 && docker run --rm --log-driver none "$1" master-key generate </dev/null >master-keys.part)
+  mv master-keys.part master-keys
+  # The gateway reads the key as user 65532. Docker Desktop, Colima and OrbStack read the folder as you instead.
+  if [ "$(uname -s)" = Darwin ] || docker info --format '{{.OperatingSystem}}' </dev/null | grep -q 'Docker Desktop'; then
+    chmod 0400 master-keys
+  else
+    docker run --rm --user 0:0 -v "$here:/kaeso" --entrypoint sh "$2" \
+      -c "chown 65532:$(id -g) /kaeso/master-keys && chmod 0440 /kaeso/master-keys" </dev/null
+  fi
+}
+
+say_setup_command() {
+  binary=kaeso-gateway
+  status=0
+  docker compose exec -T gateway "$binary" --version </dev/null >/dev/null 2>&1 || status=$?
+  case $status in 126 | 127) binary=kaeso ;; esac
+  say "Kaeso is running at $(address). If it has no users yet, print the one-time setup link in $here with: docker compose exec gateway $binary setup-link"
 }
 
 # exec, not a one-off container: what a container prints goes to Docker's logging driver, and the

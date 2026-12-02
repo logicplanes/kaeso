@@ -6367,6 +6367,29 @@ expression: outcomes
       "totalTokenCount": 25
     }
   },
+  "usage-cost": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"answer\":\"Paris\",\"confidence\":0.99}"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gpt-4.1-mini-2025-04-14",
+    "responseId": "chatcmpl-72ER9Myq9oAqGHz1ZhPaNDVL6V7jz",
+    "usageMetadata": {
+      "candidatesTokenCount": 12,
+      "promptTokenCount": 34,
+      "totalTokenCount": 46
+    }
+  },
   "web-search": {
     "candidates": [
       {

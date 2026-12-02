@@ -261,6 +261,18 @@ Eine Nachricht kann nichts sagen: `null` oder `""` als Inhalt, ein leerer Textte
 
 `Usage::input_tokens` schließt Cache-Lesevorgänge und Cache-Schreibvorgänge aus, die eigene Felder sind. Das entspricht den Preisen im KPMR-Katalog, sodass sich die Kosten als Summe aus jeder Anzahl mal ihrem Preis ergeben. Das rohe Nutzungsobjekt des Anbieters bleibt immer erhalten.
 
+## Kosten in der Nutzung
+
+`kaeso_codecs::Cost` ist, was ein Gateway berechnet hat: der Betrag in US-Dollar als Dezimalzeichenkette (`Amount`), ob ein Teil keinen Preis hatte (`partial`), und der Betrag in einer anderen Währung (`LocalCost`). Es gehört nicht zu KPPs `Usage`, weil keine Antwort eines Anbieters es nennt: Ein Decoder füllt es nie, und ein `cost`, das ein Anbieter wie OpenRouter schreibt, bleibt in `usage.raw`.
+
+Ein Encoder erhält die Kosten aus `EncodeCtx::pricer`, einem `Pricer`, den er mit der Nutzung aufruft, mit der die Antwort endet. Mit einem Pricer entfernt jeder Encoder die Kostenfelder, die ein Anbieter geschrieben hat, aus jedem Nutzungsobjekt. Die Kosten des Pricers schreibt er nur in das letzte: in die Nutzung der Antwort oder die, mit der ein Stream endet. Das gilt auch für den Stream eines Anbieters im selben Dialekt, den er weiterreicht. Laufende Nutzung, etwa die von Chat Completions vor dem `finish_reason` oder die früherer Gemini-Chunks, erhält keine Kosten. Ohne Pricer wird die Nutzung so geschrieben, wie sie kam. Der Betrag geht nur mit höchstens 15 signifikanten Stellen als JSON-Zahl hinaus, die ein Double genau hält; ein längerer bleibt weg.
+
+| Wire | KPP |
+|---|---|
+| `cost` | `Cost::usd`, als JSON-Zahl, nach OpenRouters [Usage Accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting) |
+| `cost_partial` (Gemini: `costPartial`) | `Cost::partial`; nur geschrieben, wenn `true` |
+| `cost_currency`, `cost_in_currency` (Gemini: `costCurrency`, `costInCurrency`) | `Cost::local`; nur geschrieben, wenn gesetzt |
+
 ## Systemnachrichten
 
 Eine Systemnachricht nach dem Beginn einer Unterhaltung bleibt als `Role::System`-Nachricht erhalten.
