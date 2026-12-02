@@ -44,6 +44,10 @@ pub struct KeyCreate {
     pub models: Option<Vec<kaeso_core::id::CatalogueModelId>>,
     #[doc = "Limits on the key, only tighter than its member's and the project's."]
     pub limits: Option<Vec<super::limits::KeyLimit>>,
+    #[doc = "The networks it may be used from, in CIDR notation: at most 50; absent or\n\
+        empty for no list of its own."]
+    #[serde(default)]
+    pub allowed_networks: Vec<String>,
     #[serde(flatten)]
     #[schema(ignore)]
     pub other: crate::platform::json::NoOtherFields,
@@ -54,15 +58,19 @@ pub const BEYOND_THE_CALLING_KEY: &str =
 
 // A key's own restrictions contain it if it leaks, so a key it creates, or another key it rotates
 // and so receives the secret of, may reach no further: no later expiry, no Tools it lacks, only
-// its models, and none at all while limits of its own hold it.
+// its models, only inside its networks, and none at all while limits of its own hold it.
 async fn within_caller(
     state: &AppState,
     caller: &kaeso_store::pg::keys::KeyAuth,
     expires_at: Option<time::OffsetDateTime>,
     tools: bool,
     models: Option<&std::collections::BTreeSet<uuid::Uuid>>,
+    networks: &[ipnet::IpNet],
 ) -> ApiResult<()> {
     let beyond = || ApiError::PermissionDenied(BEYOND_THE_CALLING_KEY.into());
+    if !crate::platform::networks::within(networks, &caller.allowed_networks) {
+        return Err(beyond());
+    }
     if tools && !caller.tools {
         return Err(beyond());
     }
@@ -132,6 +140,7 @@ async fn create_key(
         ctx.require_recent_sign_in()?;
     }
     let expires_at = req.expiry.resolve(ctx.now, project_max(ctx)?)?;
+    let networks = crate::platform::networks::parse(&req.allowed_networks)?;
     let models: Option<std::collections::BTreeSet<uuid::Uuid>> = req
         .models
         .as_ref()
@@ -139,7 +148,15 @@ async fn create_key(
     if let Caller::ProjectKey(caller) = &ctx.caller
         && rotation.as_ref().is_none_or(|r| r.old.id != caller.id)
     {
-        within_caller(state, caller, expires_at, req.tools, models.as_ref()).await?;
+        within_caller(
+            state,
+            caller,
+            expires_at,
+            req.tools,
+            models.as_ref(),
+            &networks,
+        )
+        .await?;
     }
     if let Some(list) = &models {
         let allowed = super::access::member_allowed_for(
@@ -194,6 +211,7 @@ async fn create_key(
             created_by_kind: created_kind,
             created_by_id: created_id,
             rotated_from: rotation.as_ref().map(|r| r.old.id),
+            allowed_networks: &networks,
         },
     )
     .await?;
@@ -444,6 +462,7 @@ pub(crate) enum Change {
     Enable,
     Archive,
     Rename(String),
+    Networks(Vec<ipnet::IpNet>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -500,7 +519,7 @@ pub(crate) async fn change(
     let (kind, by) = creator_of(ctx);
     let actor = keys::Actor { kind, id: by };
     let renamed_from = match &change {
-        Change::Rename(_) => Some(KeyView::from_row(row, ctx.now)),
+        Change::Rename(_) | Change::Networks(_) => Some(KeyView::from_row(row, ctx.now)),
         _ => None,
     };
     let mut tx = state.pg.begin().await?;
@@ -524,6 +543,10 @@ pub(crate) async fn change(
         Change::Rename(name) => (
             Action::KeyRename,
             keys::rename(&mut *tx, row.project_id, row.id, &name).await?,
+        ),
+        Change::Networks(nets) => (
+            Action::KeyAllowedNetworks,
+            keys::set_allowed_networks(&mut *tx, row.project_id, row.id, &nets).await?,
         ),
     };
     if !done {
@@ -592,6 +615,42 @@ pub async fn rename(
             ctx.org()?.id(),
             &row,
             Change::Rename(name),
+            Holder::Manager,
+        )
+        .await?,
+    ))
+}
+
+#[utoipa::path(
+    put,
+    path = "/orgs/{org}/projects/{project}/keys/{key}/allowed-networks",
+    summary = "Sets the networks a key may be used from, within the organization's and\n\
+    the project's; an empty list removes the key's own.",
+    tag = "projects",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("key" = ApiKeyId, Path)),
+    request_body = crate::platform::networks::AllowedNetworks,
+    responses((status = 200, body = KeyView))
+)]
+pub async fn allowed_networks(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id)): Path<(String, String, String)>,
+    Body(req): Body<crate::platform::networks::AllowedNetworks>,
+) -> ApiResult<Json<KeyView>> {
+    let row = key(&state, &ctx, &id).await?;
+    let nets = crate::platform::networks::parse(&req.allowed_networks)?;
+    if let Caller::ProjectKey(caller) = &ctx.caller
+        && !crate::platform::networks::within(&nets, &caller.allowed_networks)
+    {
+        return Err(ApiError::PermissionDenied(BEYOND_THE_CALLING_KEY.into()));
+    }
+    Ok(Json(
+        change(
+            &state,
+            &ctx,
+            ctx.org()?.id(),
+            &row,
+            Change::Networks(nets),
             Holder::Manager,
         )
         .await?,
@@ -743,6 +802,7 @@ async fn replacement(
         expiry: req.expiry.clone(),
         models: models.map(|m| m.into_iter().map(CatalogueModelId::from_uuid).collect()),
         limits: (!limits.is_empty()).then_some(limits),
+        allowed_networks: crate::platform::networks::shown(&old.allowed_networks),
         other: crate::platform::json::NoOtherFields,
     })
 }

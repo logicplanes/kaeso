@@ -18,6 +18,7 @@ use crate::platform::auth::oidc::secret_aad;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{RoleBook, RoleRef, check_org, org_to_store};
 use crate::platform::json::Body;
+use crate::platform::networks::{self, AllowedNetworks};
 use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::services::dns;
@@ -85,6 +86,9 @@ pub struct SecurityView {
     pub require_sso: bool,
     #[doc = "The longest lifetime of new keys, in days; `null` for no limit."]
     pub max_key_lifetime_days: Option<i32>,
+    #[doc = "The networks its API keys may be used from, in CIDR notation; empty for\n\
+        every address."]
+    pub allowed_networks: Vec<String>,
     #[doc = "Deprecated: the built-in org role of SSO users without an invite,\n\
         `custom` for a custom role; `null`: invite only."]
     #[schema(deprecated)]
@@ -141,6 +145,7 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         require_2fa: org.require_2fa,
         require_sso: org.require_sso,
         max_key_lifetime_days: org.max_key_lifetime_days,
+        allowed_networks: networks::shown(&org.allowed_networks),
         sso_default_preset: org.sso_default_preset.clone(),
         sso_default_role,
         sso,
@@ -669,6 +674,32 @@ pub async fn members_without_2fa(
         .collect();
     left.sort_by_key(|m| m.name.to_lowercase());
     Ok(Json(List::complete(left)))
+}
+
+#[utoipa::path(
+    put,
+    path = "/orgs/{org}/security/allowed-networks",
+    summary = "Sets the networks the org's API keys may be used from; an empty list\n\
+    allows every address. Console sessions aren't checked.",
+    tag = "orgs",
+    params(("org" = OrgId, Path)),
+    request_body = AllowedNetworks,
+    responses((status = 200, body = SecurityView))
+)]
+pub async fn allowed_networks(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_org): Path<String>,
+    Body(req): Body<AllowedNetworks>,
+) -> ApiResult<Json<SecurityView>> {
+    let nets = networks::parse(&req.allowed_networks)?;
+    let org = ctx.org()?.org.id;
+    let view = set_flag(&state, &ctx, Action::SecurityAllowedNetworks, |o| {
+        o.allowed_networks = nets
+    })
+    .await?;
+    crate::services::keys::forget_org(&state, org).await;
+    Ok(view)
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

@@ -196,6 +196,10 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::OrgOwnerAppointedByInstanceAdmin
         | A::OrgRestore
         | A::OrgUpdate
+        | A::KeyAllowedNetworks
+        | A::PlatformKeyAllowedNetworks
+        | A::ProjectAllowedNetworks
+        | A::SecurityAllowedNetworks
         | A::PlatformKeyArchive
         | A::PlatformKeyDisable
         | A::PlatformKeyEnable

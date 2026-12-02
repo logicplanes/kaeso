@@ -1,6 +1,8 @@
+use std::borrow::Cow;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use ipnet::IpNet;
 use kaeso_core::keys::{KeyKind, kind_of};
 use kaeso_core::rights::{OrgGrant, ProjectGrant, ProjectRights, effective_project_rights};
 use kaeso_core::secret;
@@ -23,11 +25,114 @@ pub enum Refusal {
     OrgDeleting,
     ProjectArchived,
     PrincipalInactive,
+    Address(Blocked),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AllowlistLevel {
+    Org,
+    Project,
+    Key,
+}
+
+impl AllowlistLevel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AllowlistLevel::Org => "org",
+            AllowlistLevel::Project => "project",
+            AllowlistLevel::Key => "key",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Blocked {
+    pub address: Option<IpAddr>,
+    pub level: AllowlistLevel,
+    pub org_id: uuid::Uuid,
+    pub project_id: Option<uuid::Uuid>,
+    pub key_id: uuid::Uuid,
+    pub user_id: Option<uuid::Uuid>,
+    pub service_account_id: Option<uuid::Uuid>,
+}
+
+pub const NOT_ALLOWED_FROM_UNKNOWN: &str =
+    "This API key is not allowed from an address Kaeso cannot read.";
+
+pub fn not_allowed_from(address: Option<IpAddr>) -> String {
+    match address {
+        Some(ip) => format!("This API key is not allowed from `{ip}`; ask an admin to add it."),
+        None => NOT_ALLOWED_FROM_UNKNOWN.to_owned(),
+    }
+}
+
+// The first list that leaves the address out names the refusal: organization, project, key.
+pub fn excluded_by(
+    address: Option<IpAddr>,
+    lists: [(AllowlistLevel, &[IpNet]); 3],
+) -> Option<AllowlistLevel> {
+    let address = address.map(|a| a.to_canonical());
+    lists
+        .into_iter()
+        .filter(|(_, nets)| !nets.is_empty())
+        .find(|(_, nets)| !address.is_some_and(|a| nets.iter().any(|n| n.contains(&a))))
+        .map(|(level, _)| level)
+}
+
+fn refuse(blocked: Blocked) -> Refusal {
+    metrics::counter!(crate::metrics::IP_ALLOWLIST_REFUSALS, "list" => blocked.level.as_str())
+        .increment(1);
+    Refusal::Address(blocked)
+}
+
+pub fn check_project_address(k: &KeyAuth, address: Option<IpAddr>) -> Result<(), Refusal> {
+    match excluded_by(
+        address,
+        [
+            (AllowlistLevel::Org, &k.org_allowed_networks),
+            (AllowlistLevel::Project, &k.project_allowed_networks),
+            (AllowlistLevel::Key, &k.allowed_networks),
+        ],
+    ) {
+        Some(level) => Err(refuse(Blocked {
+            address,
+            level,
+            org_id: k.org_id,
+            project_id: Some(k.project_id),
+            key_id: k.id,
+            user_id: k.user_id,
+            service_account_id: k.service_account_id,
+        })),
+        None => Ok(()),
+    }
+}
+
+pub fn check_org_address(k: &OrgKeyAuth, address: Option<IpAddr>) -> Result<(), Refusal> {
+    match excluded_by(
+        address,
+        [
+            (AllowlistLevel::Org, &k.org_allowed_networks),
+            (AllowlistLevel::Project, &[]),
+            (AllowlistLevel::Key, &k.allowed_networks),
+        ],
+    ) {
+        Some(level) => Err(refuse(Blocked {
+            address,
+            level,
+            org_id: k.org_id,
+            project_id: None,
+            key_id: k.id,
+            user_id: None,
+            service_account_id: None,
+        })),
+        None => Ok(()),
+    }
 }
 
 impl Refusal {
-    pub fn message(self) -> &'static str {
-        match self {
+    pub fn message(self) -> Cow<'static, str> {
+        Cow::Borrowed(match self {
+            Refusal::Address(b) => return Cow::Owned(not_allowed_from(b.address)),
             Refusal::Invalid => "This API key is not valid; check that it is complete and current.",
             Refusal::Disabled => "This API key is disabled; a project admin can enable it again.",
             Refusal::Archived => "This API key was archived and no longer works.",
@@ -39,7 +144,7 @@ impl Refusal {
             Refusal::PrincipalInactive => {
                 "The account or service account this key belongs to is no longer active."
             }
-        }
+        })
     }
 }
 
@@ -98,6 +203,9 @@ pub async fn authenticate(
             if let Err(r) = check_project_key(&key, now) {
                 return Ok(Err(r));
             }
+            if let Err(r) = check_project_address(&key, client) {
+                return Ok(Err(r));
+            }
             touch(state, key.id, key.last_used_at, now, false).await;
             Ok(Ok(KeyCaller::Project(key)))
         }
@@ -116,6 +224,9 @@ pub async fn authenticate(
                 return Ok(Err(Refusal::Invalid));
             };
             if let Err(r) = check_org_key(&key, now) {
+                return Ok(Err(r));
+            }
+            if let Err(r) = check_org_address(&key, client) {
                 return Ok(Err(r));
             }
             touch(state, key.id, key.last_used_at, now, true).await;
@@ -334,6 +445,9 @@ mod tests {
             project_role_rights: None,
             project_rights_added: vec![],
             project_rights_removed: vec!["api.request".into()],
+            org_allowed_networks: vec![],
+            project_allowed_networks: vec![],
+            allowed_networks: vec![],
         }
     }
 
@@ -405,5 +519,51 @@ mod tests {
             project_rights(&org_role).names(),
             ["project.view", "usage.view"]
         );
+    }
+
+    fn nets(list: &[&str]) -> Vec<IpNet> {
+        list.iter().map(|n| n.parse().unwrap()).collect()
+    }
+
+    fn from(address: &str) -> Option<IpAddr> {
+        Some(address.parse().unwrap())
+    }
+
+    #[test]
+    fn an_address_must_be_inside_every_list_that_is_set() {
+        let mut k = key();
+        assert_eq!(check_project_address(&k, None), Ok(()));
+        k.org_allowed_networks = nets(&["203.0.113.0/24", "2001:db8::/32"]);
+        k.allowed_networks = nets(&["203.0.113.7/32", "2001:db8:1::/48"]);
+        let level = |address| match check_project_address(&k, address) {
+            Ok(()) => None,
+            Err(Refusal::Address(b)) => Some(b.level),
+            Err(other) => panic!("{other:?}"),
+        };
+        assert_eq!(level(from("203.0.113.7")), None);
+        assert_eq!(level(from("2001:db8:1::5")), None);
+        assert_eq!(level(from("::ffff:203.0.113.7")), None);
+        assert_eq!(level(from("203.0.113.8")), Some(AllowlistLevel::Key));
+        assert_eq!(level(from("2001:db8:2::5")), Some(AllowlistLevel::Key));
+        assert_eq!(level(from("198.51.100.1")), Some(AllowlistLevel::Org));
+        assert_eq!(level(from("2001:db9::1")), Some(AllowlistLevel::Org));
+        assert_eq!(level(None), Some(AllowlistLevel::Org));
+        k.project_allowed_networks = nets(&["203.0.113.128/25"]);
+        assert!(matches!(
+            check_project_address(&k, from("203.0.113.7")),
+            Err(Refusal::Address(Blocked {
+                level: AllowlistLevel::Project,
+                ..
+            }))
+        ));
+    }
+
+    #[test]
+    fn the_refusal_names_the_callers_address() {
+        assert_eq!(
+            not_allowed_from(from("2001:db8::1")),
+            "This API key is not allowed from `2001:db8::1`; ask an admin to add it."
+        );
+        assert_eq!(not_allowed_from(None), NOT_ALLOWED_FROM_UNKNOWN);
     }
 }

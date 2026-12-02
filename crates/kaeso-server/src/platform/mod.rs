@@ -12,6 +12,7 @@ pub mod json;
 pub mod keys;
 pub mod logs;
 pub mod me;
+pub mod networks;
 pub mod orgs;
 pub mod pagination;
 pub mod params;
