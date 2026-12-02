@@ -65,7 +65,7 @@ The master keys are the file `master-keys` next to `compose.yaml`. A stored prov
 1. Generate a new key and write it in front of the old one. Writing into the existing file keeps its owner and mode. Nothing is written unless both keys were read, and the shell forgets both afterwards:
 
 ```bash
-new=$(docker compose exec -T gateway kaeso master-key generate) &&
+new=$(docker compose exec -T gateway kaeso-gateway master-key generate) &&
   old=$(sudo cat master-keys) &&
   printf '%s,%s\n' "$new" "$old" | sudo tee master-keys > /dev/null
 unset new old
@@ -80,7 +80,7 @@ docker compose up -d --wait --force-recreate gateway
 3. Re-encrypt every stored secret with the new key:
 
 ```bash
-docker compose exec gateway kaeso master-key rewrap
+docker compose exec gateway kaeso-gateway master-key rewrap
 ```
 
 The command reports how many secrets each key id still encrypts, and which old ids nothing uses any more.

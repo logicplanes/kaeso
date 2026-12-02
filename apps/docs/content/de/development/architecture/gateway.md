@@ -4,7 +4,7 @@ description: Der Anfrageweg, die Crates, die Konfiguration und die Regeln, denen
 order: 1
 ---
 
-Das Gateway ist der eine Server einer Installation, gebaut aus dem Rust-Workspace in `crates/` zu einem Binary, `kaeso`. Apps rufen es mit den offiziellen SDKs von OpenAI und Anthropic oder mit Googles Gen AI SDK auf, und Konsole und Skripte verwalten es über die Platform API. [Ablauf einer Anfrage](../../concepts/request-flow.md) beschreibt eine Anfrage von außen; diese Seite beschreibt das Innere.
+Das Gateway ist der eine Server einer Installation, gebaut aus dem Rust-Workspace in `crates/` zu einem Binary, `kaeso-gateway`. Apps rufen es mit den offiziellen SDKs von OpenAI und Anthropic oder mit Googles Gen AI SDK auf, und Konsole und Skripte verwalten es über die Platform API. [Ablauf einer Anfrage](../../concepts/request-flow.md) beschreibt eine Anfrage von außen; diese Seite beschreibt das Innere.
 
 ## Der Anfrageweg
 
@@ -53,7 +53,7 @@ Eine Anfrage an die Platform API authentifiziert sich mit einem Sitzungscookie, 
 
 | Crate | Aufgabe |
 | --- | --- |
-| `kaeso` | Das Binary: seine Befehlszeile (`serve`, `migrate`, `master-key`, `setup-link`, `user`, `sso`, `instance`, `config`, `mail`, `kpmr`, `healthcheck`, `openapi`), Start und Herunterfahren sowie sein Allokator, mimalloc. Das einzige Crate, das `anyhow` nutzen darf |
+| `kaeso-gateway` | Das Binary: seine Befehlszeile (`serve`, `migrate`, `master-key`, `setup-link`, `user`, `sso`, `instance`, `config`, `mail`, `kpmr`, `healthcheck`, `openapi`), Start und Herunterfahren sowie sein Allokator, mimalloc. Das einzige Crate, das `anyhow` nutzen darf |
 | `kaeso-server` | Die Router für `/v1`, `/v1beta`, `/v2`, `/platform/v1`, `/mcp`, Health und Metriken, mit Extraktoren, Fehlerzuordnung, dem OpenAPI-Dokument, CSRF-Prüfungen, Anfrage-IDs und Größenlimits. Außerdem die Services hinter beiden APIs, die Konfiguration, Hintergrund-Jobs und Telemetrie |
 | `kaeso-core` | Fachregeln ohne I/O: IDs, Rechte und Rollen, das Schlüsselformat, die Modellauflösung, der Katalog, Fähigkeiten, Limits, Kosten und der Assembler für Stream-Antworten. `data/` enthält die Modelldaten, die jedes Release mitliefert |
 | `kaeso-store` | PostgreSQL über sqlx, ClickHouse, die Valkey-Verbindungen (eine für Limitprüfungen und Zähler, zwei für Cache-Einträge und aufbewahrtes Reasoning) mit der Cache-Invalidierung und die Migrationen beider Datenbanken |
@@ -85,7 +85,7 @@ Jede Änderung am Gateway folgt diesen Regeln, und Lints und Tests setzen die me
 8. **Ein Recht pro Endpunkt, jede Änderung auditiert.** Jeder Endpunkt der Platform API prüft genau ein Recht aus `crates/kaeso-core/src/rights/catalogue.rs` ([Rechte](../../concepts/rights.md)), außer `me/*` und `auth/*`. `instance/*` prüft das Admin-Flag der Instanz. Routen werden mit ihrem Recht registriert, sodass eine fehlende Prüfung einen Test scheitern lässt.
 9. **Organisationen sind voneinander isoliert.** Jede Abfrage, die Daten einer Organisation liest, filtert nach der Organisation aus dem authentifizierten Kontext, nie allein nach Benutzereingaben.
 10. **Migrationen laufen nur vorwärts.** Sie laufen beim Start unter einer Sperre, aus `crates/kaeso-store/migrations/postgres` und `crates/kaeso-store/migrations/clickhouse`. Eine veröffentlichte Datei wird nie geändert, eine Schemaänderung ist also eine neue Datei. Eine Migration, die einen Schritt von Hand braucht, macht das Release zu einem Major-Release.
-11. **Das OpenAPI-Dokument wird erzeugt.** Zusammenfassungen und Beschreibungen von Operationen stehen in `#[utoipa::path(summary = …, description = …)]`, Typbeschreibungen in `#[schema(description = …)]` und Beschreibungen von Feldern, Varianten und Query-Parametern in `#[doc = "…"]`. Schreiben Sie das Dokument mit `cargo run -q -p kaeso -- openapi > openapi.json` neu.
+11. **Das OpenAPI-Dokument wird erzeugt.** Zusammenfassungen und Beschreibungen von Operationen stehen in `#[utoipa::path(summary = …, description = …)]`, Typbeschreibungen in `#[schema(description = …)]` und Beschreibungen von Feldern, Varianten und Query-Parametern in `#[doc = "…"]`. Schreiben Sie das Dokument mit `cargo run -q -p kaeso-gateway -- openapi > openapi.json` neu.
 12. **Tests sind deterministisch.** Uhren und Zufallsquellen werden injiziert, und nichts schläft, um sich zu synchronisieren; Tests pollen mit Fristen.
 
 ## Konfiguration

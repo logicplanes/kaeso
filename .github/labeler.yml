@@ -1,7 +1,7 @@
 "area: gateway":
   - changed-files:
       - any-glob-to-any-file:
-          - crates/kaeso/**
+          - crates/kaeso-gateway/**
           - crates/kaeso-core/**
           - crates/kaeso-crypto/**
           - crates/kaeso-mail/**

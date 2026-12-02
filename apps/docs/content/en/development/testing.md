@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso -- openapi | diff - openapi.json
+cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 ```
 
 Then run these for the parts you changed:
@@ -116,7 +116,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | Licenses, advisories, bans and sources of every dependency (`deny.toml`) |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP's stricter policy: no runtime or HTTP crates in the library |
 | `cargo sqlx prepare --workspace --check` | The offline query data in `.sqlx/` matches the queries |
-| `cargo run -q -p kaeso -- openapi \| diff - openapi.json` | `openapi.json` is current |
+| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` is current |
 
 The coverage commands are aliases in `.cargo/config.toml`, which also holds their thresholds and the files they leave out. Tests that need the databases fail, rather than skip, when the databases aren't there.
 
@@ -258,6 +258,8 @@ e2e/.venv/bin/pytest -q e2e/install
 ```
 
 This suite builds the gateway, mock provider, console and updater images and runs `deploy/compose.yaml` from a clean state, with the overrides in `e2e/install`. It completes the first-start setup and calls the install with both SDKs. It also checks that PostgreSQL and ClickHouse give the gateway no rights it doesn't need, and that Valkey refuses connections without its password.
+
+It also starts the last release from its published `compose.yaml` and replaces it with this build, once by hand and once through the updater's runner. A third run stops the release for the switch and goes back to it, as the updater does when a switch fails. No service may turn unhealthy, and the session, the key and the request log from before must still work.
 
 The console image also runs Caddy, as in a real install. `KAESO_TEST_GATEWAY_IMAGE`, `KAESO_TEST_MOCK_IMAGE`, `KAESO_TEST_CONSOLE_IMAGE` and `KAESO_TEST_UPDATER_IMAGE` use images that are already built.
 

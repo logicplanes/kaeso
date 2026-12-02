@@ -20,7 +20,7 @@ Create the namespace, put each store's connection URL in a Secret, and write you
 ```bash
 helm install kaeso oci://ghcr.io/logicplanes/charts/kaeso \
   --namespace kaeso --values values.yaml --wait
-kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso setup-link
+kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso-gateway setup-link
 ```
 
 The second command prints the one-time link that creates the first user. To only try it, `--create-namespace --set publicUrl=https://kaeso.example.com --set bundled.enabled=true --set mail.transport=log` needs no Secrets and nothing outside the cluster but the Ingress.

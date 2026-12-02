@@ -109,7 +109,7 @@ async fn setup_links_and_sign_in_secrets_never_reach_the_log() {
     let pending = logs.text();
     assert!(
         pending.contains(
-            "Kaeso is not set up yet; run `kaeso setup-link` where the gateway runs to print the one-time setup link."
+            "Kaeso is not set up yet; run `kaeso-gateway setup-link` where the gateway runs to print the one-time setup link."
         ),
         "{pending}"
     );
