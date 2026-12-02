@@ -1,0 +1,182 @@
+import { useState } from "react";
+import { Button, Dialog, DialogScope, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { api, data } from "~/api/client";
+import type { FeedbackView, LogEntryView } from "~/api/generated/types";
+import { useApiMutation } from "~/auth/mutation";
+import { useNeedsRight } from "~/auth/needs-right";
+import { useProjectRights } from "~/auth/rights";
+import { toast } from "~/shell/toast";
+import { t } from "~/i18n";
+
+const NAME = /^[a-z0-9._:-]{1,64}$/;
+const DEFAULT_NAME = "score";
+
+/** A score as the log writes it: yes or no for one sent as `true` or `false`, else the number. */
+export const scoreText = (f: Pick<FeedbackView, "kind" | "score">): string =>
+  f.kind === "boolean" ? (f.score >= 0.5 ? t("logs.feedback.yes", "Yes") : t("logs.feedback.no", "No")) : formatNumber(f.score, { maximumFractionDigits: 3 });
+
+export const namedScore = (f: Pick<FeedbackView, "kind" | "score" | "name">): string =>
+  t("logs.feedback.named", "{name}: {score}", { name: f.name, score: scoreText(f) });
+
+const authorLabel = (kind: string): string =>
+  kind === "key"
+    ? t("logs.feedback.byKey", "Sent by an app")
+    : kind === "service_account"
+      ? t("logs.feedback.byServiceAccount", "Set by a service account")
+      : t("logs.feedback.byMember", "Set by a member");
+
+const logViews = (org: string, project: string) => [["orgs", org, "projects", project, "logs"]];
+
+export function FeedbackSection({ org, project, e }: { org: string; project: string; e: LogEntryView }) {
+  const rights = useProjectRights(org, project);
+  const needs = useNeedsRight(org, project);
+  const [open, setOpen] = useState(false);
+  const canManage = rights.has("logs.feedback.manage");
+  const reason = canManage ? undefined : needs("logs.feedback.manage");
+  const remove = useApiMutation({
+    mutationFn: async (name: string) =>
+      data(
+        await api.DELETE("/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback/{name}", {
+          params: { path: { org, project, log: e.id, name } },
+        }),
+      ),
+    invalidates: logViews(org, project),
+    onSuccess: () => toast(t("logs.feedback.removed", "Score removed")),
+  });
+  return (
+    <Section
+      title={t("logs.feedback.title", "Feedback")}
+      spacing="none"
+      actions={
+        <Button size="sm" leadingIcon={icons.add} disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={() => setOpen(true)}>
+          {t("logs.feedback.add", "Score request")}
+        </Button>
+      }
+    >
+      {e.feedback.length === 0 ? (
+        <Text tone="secondary">{t("logs.feedback.none", "No scores yet")}</Text>
+      ) : (
+        <KeyValue
+          items={e.feedback.map((f) => ({
+            label: f.name,
+            span: "row" as const,
+            wrap: true,
+            value: (
+              <span className="flex min-w-0 items-start gap-8">
+                <span className="flex min-w-0 flex-1 flex-col gap-4">
+                  <Text>{scoreText(f)}</Text>
+                  {f.comment && <Text tone="secondary">{f.comment}</Text>}
+                  <Text variant="small" tone="secondary">
+                    {f.user
+                      ? t("logs.feedback.metaUser", "{author}, {when}, for {user}", { author: authorLabel(f.author_kind), when: formatRelative(f.updated_at), user: f.user })
+                      : t("logs.feedback.meta", "{author}, {when}", { author: authorLabel(f.author_kind), when: formatRelative(f.updated_at) })}
+                  </Text>
+                </span>
+                {canManage && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    icon={icons.delete}
+                    aria-label={t("logs.feedback.remove", "Remove the score {name}", { name: f.name })}
+                    loading={remove.isPending && remove.variables === f.name}
+                    onClick={() => remove.mutate(f.name)}
+                  />
+                )}
+              </span>
+            ),
+          }))}
+        />
+      )}
+      <DialogScope open={open}>
+        <ScoreDialog org={org} project={project} log={e.id} open={open} onOpenChange={setOpen} />
+      </DialogScope>
+    </Section>
+  );
+}
+
+type Verdict = "good" | "bad" | "number";
+
+function ScoreDialog({ org, project, log, open, onOpenChange }: { org: string; project: string; log: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [verdict, setVerdict] = useState<Verdict>("good");
+  const [number, setNumber] = useState("");
+  const [name, setName] = useState(DEFAULT_NAME);
+  const [comment, setComment] = useState("");
+  const value = Number(number.replace(",", "."));
+  const numberOk = number.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 1;
+  const save = useApiMutation({
+    mutationFn: async () =>
+      data(
+        await api.POST("/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback", {
+          params: { path: { org, project, log } },
+          body: {
+            score: verdict === "number" ? value : verdict === "good",
+            name,
+            ...(comment.trim() ? { comment: comment.trim() } : {}),
+          },
+        }),
+      ),
+    invalidates: logViews(org, project),
+    onSuccess: () => {
+      onOpenChange(false);
+      toast(t("logs.feedback.saved", "Score saved"));
+    },
+  });
+  const nameError = NAME.test(name) ? undefined : t("logs.feedback.nameRule", "Use 1 to 64 lowercase letters, digits, dots, underscores, colons or hyphens.");
+  const numberError = verdict !== "number" || numberOk ? undefined : t("logs.feedback.numberRule", "Enter a number from 0 to 1.");
+  const blocked = nameError ?? numberError;
+  return (
+    <Dialog
+      busy={save.isPending}
+      open={open}
+      onOpenChange={onOpenChange}
+      size="sm"
+      title={t("logs.feedback.dialogTitle", "Score this request")}
+      description={t("logs.feedback.dialogHint", "A score with a name the request already has replaces that score.")}
+      onSubmit={() => !blocked && save.mutate()}
+      footer={
+        <>
+          <Dialog.Close>
+            <Button>{t("common.cancel", "Cancel")}</Button>
+          </Dialog.Close>
+          <Button variant="primary" disabled={!!blocked} {...(blocked ? { disabledReason: blocked } : {})} loading={save.isPending} onClick={() => save.mutate()}>
+            {t("logs.feedback.save", "Save score")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-16">
+        <Segmented
+          aria-label={t("logs.feedback.score", "Score")}
+          value={verdict}
+          onValueChange={(v) => setVerdict(v as Verdict)}
+          fullWidth
+          options={[
+            { value: "good", label: t("logs.feedback.good", "Good") },
+            { value: "bad", label: t("logs.feedback.bad", "Bad") },
+            { value: "number", label: t("logs.feedback.number", "Number") },
+          ]}
+        />
+        {verdict === "number" && (
+          <Input
+            label={t("logs.feedback.numberLabel", "Score from 0 to 1")}
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+            inputMode="decimal"
+            autoComplete="off"
+            {...(number && numberError ? { error: numberError } : {})}
+          />
+        )}
+        <Input
+          label={t("common.name", "Name")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="off"
+          maxLength={64}
+          {...(nameError ? { error: nameError } : {})}
+        />
+        <Textarea label={t("logs.feedback.comment", "Comment")} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
+      </div>
+    </Dialog>
+  );
+}

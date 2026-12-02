@@ -164,6 +164,7 @@ Jedes Format erreicht jedes Generierungsmodell im Katalog des Projekts, eine Gem
 | `GET /v1/responses/{response_id}`, `DELETE /v1/responses/{response_id}` | OpenAI Responses, eine Antwort, die der Anbieter für das Projekt aufbewahrt ([Gespeicherte Antworten](../console/organizations-and-projects.md#gespeicherte-antworten)) |
 | `POST /v1/embeddings` | OpenAI Embeddings |
 | `POST /v1/rerank`, `POST /v2/rerank` | Cohere Rerank ([Rerank-API](rerank.md)) |
+| `POST /v1/feedback` | Kaesos eigenes: eine Feedback-Bewertung für eine protokollierte Anfrage ([Feedback-Bewertungen](#feedback-bewertungen)) |
 | `POST /v1/images/generations`, `POST /v1/images/edits`, `POST /v1/images/variations` | OpenAI Images ([Bilder-API](images.md)) |
 | `POST /v1/audio/speech` | OpenAI Speech ([Audio-API](audio.md)) |
 | `POST /v1/audio/transcriptions`, `POST /v1/audio/translations` | OpenAI Transcriptions ([Audio-API](audio.md)) |
@@ -279,6 +280,74 @@ Ein Projekt, das Inhalte protokolliert, kann den Inhalt einer einzelnen Anfrage 
 Eine Anfrage kann mit dem Header `kaeso-timeout` verkürzen, wie lange Kaeso auf den Anbieter wartet, in Sekunden von 1 bis 3600, etwa `kaeso-timeout: 20` für eine App, die höchstens 20 Sekunden wartet. Er senkt die Wartezeit auf das erste Byte und bei einer nicht gestreamten Antwort die auf die ganze Antwort unter die der Installation und des Modells, hebt sie aber nie an; das Leerlauf-Zeitlimit eines Streams bleibt. Hinter einer [Alias-Route](../concepts/alias-routes.md) gilt er für jeden Schritt, den die Anfrage erreicht: Ein Schritt, dessen Zeit abläuft, scheitert als `unavailable` mit 504, sodass eine Route, die bei `unavailable` zurückfällt, weitergeht und rechtzeitig antwortet. Ein anderer Wert ergibt 400. Das eigene `timeout` der SDKs schließt stattdessen die Verbindung, sodass die App die Antwort des Fallbacks nie erhält.
 
 Eine App kann eine Anfrage mit dem Header `kaeso-tags` markieren, einer kommagetrennten Liste wie `kaeso-tags: checkout,eval-42`, um ihren Verkehr unterhalb des Schlüssels zu unterscheiden: eine Funktion von einer anderen oder einen Evaluationslauf vom Produktivbetrieb. Eine Anfrage trägt bis zu 10 Tags aus je 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` und `-`; alles andere wird mit Status 400 im Format der App abgelehnt, mit dem Namen des Headers, damit kein Tag stillschweigend verloren geht. Das [Anfrageprotokoll](../console/request-logs.md) speichert die Tags mit den Metadaten der Anfrage, sein Filter `tag` findet die Anfragen mit einem davon, und der Export enthält sie. Wer die Metadaten des Protokolls sehen darf, sieht die Tags, also schreiben Sie keine personenbezogenen Daten hinein.
+
+## Feedback-Bewertungen
+
+Eine App teilt Kaeso mit `POST /v1/feedback` mit, wie gut eine Antwort war, und nennt die Anfrage mit der ID aus deren Header `kaeso-request-id`:
+
+```bash tab="curl"
+curl https://kaeso.example.com/v1/feedback \
+  -H "Authorization: Bearer $KAESO_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{
+    "request_id": "req_01m7h88803ep3sk3rt84ynzy2c",
+    "name": "helpful",
+    "score": true,
+    "comment": "Solved it on the first try.",
+    "user": "customer-481"
+  }'
+```
+
+```python tab="Python"
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://kaeso.example.com/v1",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.chat.completions.with_raw_response.create(
+    model="claude-haiku-4-5",
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "helpful", "score": True},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://kaeso.example.com/v1",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.chat.completions
+  .create({
+    model: "claude-haiku-4-5",
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "helpful", score: true },
+});
+```
+
+| Feld | Wert |
+| --- | --- |
+| `request_id` | Die ID der Anfrage, `req_…`. Sie muss eine Anfrage aus dem Projekt des Schlüssels sein |
+| `score` | Eine Zahl von 0 bis 1, oder `true` oder `false`, die als 1 und 0 zählen |
+| `name` | Optional. Der Name der Bewertung: 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` und `-`; ohne Angabe `score` |
+| `comment` | Optional. Höchstens 2.000 Zeichen |
+| `user` | Optional. Ihr eigener Name für die Person, die bewertet hat, höchstens 256 Zeichen |
+
+Eine Anfrage hält eine Bewertung je Name; wer einen Namen erneut sendet, ersetzt diese Bewertung. Kaeso antwortet mit der gespeicherten Bewertung. Einen ungültigen Body lehnt es mit Status 400 ab, eine unbekannte Anfrage mit Status 404, beides in OpenAIs Fehlerformat. Der Aufruf ist keine Modellanfrage: Er kostet nichts und zählt gegen kein Limit.
+
+Das [Anfrageprotokoll](../console/request-logs.md#eine-anfrage-bewerten) zeigt, filtert und exportiert die Bewertungen und behält sie genau so lange wie ihre Anfrage. Wer die Metadaten des Protokolls sehen darf, sieht die Bewertungen und die Angabe `user`; Kommentare erfordern das Recht, Inhalte zu sehen.
 
 ## Reasoning über Tool-Aufrufe hinweg
 

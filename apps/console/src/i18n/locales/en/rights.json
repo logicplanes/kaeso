@@ -106,6 +106,8 @@
   "rights.logsDelete.name": "Delete logs",
   "rights.logsExport.description": "Export the project's request logs.",
   "rights.logsExport.name": "Export logs",
+  "rights.logsFeedbackManage.description": "Give a logged request feedback scores and remove them.",
+  "rights.logsFeedbackManage.name": "Score requests",
   "rights.logsMetadataView.description": "See request logs: model, tokens, cost, latency, status and key.",
   "rights.logsMetadataView.name": "View request logs",
   "rights.logsSettingsManage.description": "Set log retention and switch content logging and kept media on or off for the organization.",

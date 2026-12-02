@@ -80,6 +80,21 @@ Die **Nutzung** einer Anfrage listet außerdem **Aus dem Cache** und, für das F
 
 In einem Projekt mit eingeschaltetem [Antwort-Cache](response-cache.md) nennt die **Nutzung** außerdem, was der **Antwort-Cache** getan hat: die Anfrage beantwortet, sie an den Anbieter gesendet oder sie übergangen. Der CSV-Export enthält das als `response_cache`.
 
+## Eine Anfrage bewerten
+
+Die **Übersicht** einer Anfrage listet unter **Feedback** ihre Feedback-Bewertungen auf: Name und Wert jeder Bewertung, ihren Kommentar, wer sie gesetzt hat und wann. Apps senden Bewertungen mit [`POST /v1/feedback`](../api/model-api.md#feedback-bewertungen). Kommentare erscheinen nur mit dem Recht **Prompts und Ausgaben ansehen**.
+
+1. Öffnen Sie die Anfrage und wählen Sie **Anfrage bewerten**.
+2. Wählen Sie **Gut**, **Schlecht** oder **Zahl**, und geben Sie für eine Zahl einen Wert von 0 bis 1 ein.
+3. Behalten Sie den Namen `score` oder geben Sie einen anderen ein, und fügen Sie bei Bedarf einen Kommentar hinzu.
+4. Wählen Sie **Bewertung speichern**.
+
+Eine Bewertung mit einem Namen, den die Anfrage schon hat, ersetzt diese Bewertung, und die Schaltfläche neben einer Bewertung entfernt sie. Beides erfordert das Recht **Anfragen bewerten**, und das Audit-Protokoll hält beides fest.
+
+Die Spalte **Feedback** zeigt die Bewertungen in der Liste. Der Filter **Feedback** behält die Anfragen mit einer Bewertung eines Namens; **Bewertung mindestens** und **Bewertung höchstens** behalten die mit einer Bewertung in diesem Bereich, mit diesem Namen, wenn beides gesetzt ist. Auch Exporte enthalten die Bewertungen: in CSV eine Spalte `feedback` mit Paaren `name=score`, in JSON Lines eine Liste `feedback`.
+
+Bewertungen werden mit ihrer Anfrage gelöscht, durch die [Aufbewahrung](#aufbewahrung) und beim [Löschen von Protokollen](#protokolle-löschen).
+
 ## Protokolle exportieren
 
 **Exportieren** lädt die Anfragen herunter, die zu den aktuellen Filtern passen:

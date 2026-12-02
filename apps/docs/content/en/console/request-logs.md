@@ -80,6 +80,21 @@ A request's **Usage** also lists **Read from the cache** and, for Anthropic's fo
 
 In a project with the [response cache](response-cache.md) on, **Usage** also says what the **Response cache** did: answered the request, sent it to the provider, or passed it by. The CSV export has it as `response_cache`.
 
+## Score a request
+
+A request's **Overview** lists its feedback scores under **Feedback**: each score's name and value, its comment, who set it and when. Apps send scores with [`POST /v1/feedback`](../api/model-api.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
+
+1. Open the request and choose **Score request**.
+2. Choose **Good**, **Bad** or **Number**, and for a number enter a value from 0 to 1.
+3. Keep the name `score` or enter another, and add a comment if you want one.
+4. Choose **Save score**.
+
+A score with a name the request already has replaces that score, and the button next to a score removes it. Both need the right **Score requests**, and the audit log records them.
+
+The column **Feedback** shows the scores in the list. The filter **Feedback** keeps the requests that have a score of one name; **Score at least** and **Score at most** keep those with a score in that range, of that name when both are set. Exports hold the scores too: a `feedback` column of `name=score` pairs in CSV, and a `feedback` list in JSON Lines.
+
+Scores are deleted with their request, by [retention](#retention) and by [deleting logs](#delete-logs).
+
 ## Export logs
 
 **Export** downloads the requests that match the current filters:

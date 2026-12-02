@@ -10,6 +10,7 @@ import { inputTokens, totalTokens } from "~/kaeso/tokens";
 import { mediaCount, mediaLabel, mediaShort } from "./media";
 import { ReportedBy } from "../sources/reported-by";
 import { isDecisionDialect } from "./render";
+import { namedScore } from "./feedback";
 import { readStoredJson, writeStored } from "~/storage";
 import { CodeText } from "~/kaeso/code-text";
 import { logMessage, type LogMessage, type useGatewayErrors } from "./messages";
@@ -36,6 +37,7 @@ export const COLUMNS = [
   "cache",
   "fallbacks",
   "upstream",
+  "feedback",
 ] as const;
 export type ColumnId = (typeof COLUMNS)[number];
 export const columnLabel = (id: ColumnId): string =>
@@ -61,6 +63,7 @@ export const columnLabel = (id: ColumnId): string =>
     cache: t("logs.column.responseCache", "Response cache"),
     fallbacks: t("logs.column.fallbacks", "Fallbacks"),
     upstream: t("logs.column.upstreamRequest", "Upstream request"),
+    feedback: t("logs.feedback.title", "Feedback"),
   })[id];
 const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 164 };
 const SHORT_DAY_TIME_WIDTH: Record<Locale, number> = { en: 128, de: 136, "zh-CN": 144 };
@@ -301,6 +304,9 @@ export function logColumns({
       { id: "upstream", header: columnLabel("upstream"), size: 248, priority: 5 },
       (r: LogView) => r.upstream_request_id,
       (v) => (v ? <CopyButton display="inline" value={v} label={t("logs.copyUpstreamRequestId", "Copy the provider's request id")} /> : null),
+    ),
+    feedback: col.text({ id: "feedback", header: columnLabel("feedback"), size: 200, priority: 4 }, (r: LogView) =>
+      r.feedback.map(namedScore).join(t("orgHome.listSeparator", ", ")),
     ),
   };
 }
