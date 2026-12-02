@@ -2915,7 +2915,11 @@ async fn parallel_web_searches_never_take_a_hard_budget_past_its_amount() {
     let (first, refused) = tokio::join!(first, second);
     assert_eq!(first.status, StatusCode::OK, "{}", first.text());
     busy(&refused, &format!("monthly spend budget of {amount} USD"));
-    assert_eq!(env.mock.received().len(), 1, "the second never reached Claude");
+    assert_eq!(
+        env.mock.received().len(),
+        1,
+        "the second never reached Claude"
+    );
     env.app.state.in_flight.settled().await;
     let r = send_billed(&env, &secret, &next).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -2974,7 +2978,10 @@ async fn a_stopped_web_search_stream_counts_every_search_its_cap_allowed() {
     for _ in 0..200 {
         let r = env
             .app
-            .get(&format!("{}/limits/{lim_id}", base(&env)), &env.owner.cookie)
+            .get(
+                &format!("{}/limits/{lim_id}", base(&env)),
+                &env.owner.cookie,
+            )
             .await;
         spent = r.body["used"].as_str().unwrap().parse().unwrap();
         if !spent.is_zero() {

@@ -209,7 +209,8 @@ fn provider_tool(
     if client_tool(ty) {
         return Tool::Client;
     }
-    let unpriced = |param: &'static str, feature: String| Tool::Unpriced(Unpriced::new(param, feature));
+    let unpriced =
+        |param: &'static str, feature: String| Tool::Unpriced(Unpriced::new(param, feature));
     let by_type = || {
         unpriced(
             "tools",
