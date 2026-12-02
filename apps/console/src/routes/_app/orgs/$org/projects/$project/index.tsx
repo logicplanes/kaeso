@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { limitsQuery } from "~/api/queries/limits";
+import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { projectRightsQuery, sessionQuery } from "~/auth/session";
-import { preloadProjectOverview, ShareCard } from "~/features/project/overview-parts";
+import { Limit, preloadProjectOverview, ShareCard } from "~/features/project/overview-parts";
 import { OverviewPage } from "~/features/project/overview-page";
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
@@ -11,10 +11,12 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
     preloadProjectOverview();
     const session = queryClient.getQueryData(sessionQuery.queryKey);
     const access = session && queryClient.getQueryData(projectRightsQuery(session, org, project).queryKey);
-    if (access?.rights.has("limits.view")) void queryClient.prefetchQuery(limitsQuery(org, project, { level: "project" }));
+    const limits = access?.rights.has("limits.view") ? queryClient.prefetchQuery(limitsQuery(org, project, { level: "project" })) : undefined;
     void import("@logicplanes/kaeso-ui/charts/sparkline");
-    // The share button sits before Open analytics in the header: drawn after the first frame, it pushed that button aside.
-    await ShareCard.preload().catch(() => undefined);
+    // The share button sits before Open analytics in the header, and a monthly spend budget's meter grows the month's cell:
+    // drawn after the first frame, they pushed what is beside and under them.
+    await Promise.all([ShareCard.preload().catch(() => undefined), limits]);
+    if (monthSpendBudget(queryClient.getQueryData(limitsQuery(org, project, { level: "project" }).queryKey))) await Limit.preload().catch(() => undefined);
   },
   component: Overview,
 });
