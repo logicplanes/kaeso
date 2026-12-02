@@ -97,7 +97,7 @@ export const Announcement = forwardRef<
       <section ref={ref} className={cn("@container flex min-h-52 min-w-0 items-center gap-12 bg-raised py-8 pr-10 pl-20", className)}>
         <div className="flex min-w-0 flex-1 flex-col @cell-lg:flex-row @cell-lg:items-baseline @cell-lg:gap-8">
           <h2 className="min-w-0 truncate text-body font-semibold text-fg">{title}</h2>
-          {eyebrow && <p className="min-w-0 truncate text-small text-fg-secondary">{eyebrow}</p>}
+          {eyebrow && <p className="min-w-0 text-small text-pretty text-fg-secondary @cell-lg:truncate">{eyebrow}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {actions}

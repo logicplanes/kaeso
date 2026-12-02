@@ -88,7 +88,8 @@ describe("Announcement", () => {
     const section = screen.getByRole("heading", { name: "Kaeso 40.5.0-rc.1", level: 2 }).closest("section") as HTMLElement;
     expect(section).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new");
     expect(section).toHaveClass("min-h-52");
-    expect(screen.getByText("Pre-release, running now")).toHaveClass("truncate");
+    expect(screen.getByText("Pre-release, running now")).toHaveClass("@cell-lg:truncate");
+    expect(screen.getByText("Pre-release, running now")).not.toHaveClass("truncate");
     expect(screen.getByText("Pre-release, running now")).not.toHaveClass("hidden");
     expect(screen.getByText("Pre-release, running now").parentElement).toHaveClass("flex-col", "@cell-lg:flex-row");
     expect(screen.queryByText("Search on every list.")).not.toBeInTheDocument();
