@@ -35,7 +35,9 @@ use crate::state::AppState;
 const WHILE_SCHEDULED: &[&str] = &["/orgs/{org}/restore"];
 // RFC 8058 one-click unsubscribes come from mail providers without `Origin`; the signed token in
 // the link is the authority, so a forged request can do nothing the link's holder couldn't.
-const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe"];
+// A SAML answer is posted by the browser from the identity provider's page, so its `Origin` is
+// the provider's; the provider's signature on the assertion is the authority there.
+const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe", "/auth/saml/{org}/acs"];
 pub const AGENT_NEEDS_SESSION: &str = "Agents can't do this; it needs a console session.";
 const SESSION_ONLY: &str = "Only a console session can do this; API keys and agents can't.";
 const ORG_REFUSES_AGENTS: &str = "This organization doesn't allow agents; ask one of its admins.";
@@ -51,8 +53,8 @@ pub enum Access {
     Org(OrgRight),
     OrgSession(OrgRight),
     Project(ProjectRight),
-    // A project right whose handler then takes only a console session, such as the Playground's:
-    // documented for sessions alone, so no agent gets a tool for it.
+    // A project right for console sessions only, such as the Playground's: API keys and agents are
+    // refused here, as for `OrgSession`, and it is documented for sessions alone.
     ProjectSession(ProjectRight),
 }
 
@@ -591,6 +593,11 @@ async fn check(
                 Caller::Anonymous => return Err(ApiError::Authentication("Sign in first.".into())),
             };
             let project_scope = project_scope.ok_or_else(|| ApiError::not_found("project"))?;
+            if matches!(access, Access::ProjectSession(_))
+                && !matches!(ctx.caller, Caller::Session(_))
+            {
+                return Err(ApiError::PermissionDenied(SESSION_ONLY.into()));
+            }
             if !project_scope.rights.contains(right) {
                 return Err(refused(&ctx.caller, Right::Project(right), "project"));
             }

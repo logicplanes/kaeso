@@ -210,6 +210,13 @@ pub fn all() -> Vec<Job> {
                 })
             },
         },
+        // Hourly; `saml_metadata::EVERY` decides which connections are due.
+        Job {
+            name: "saml_metadata",
+            every: Duration::from_secs(3600),
+            lock: 16,
+            run: |s| Box::pin(crate::services::saml_metadata::run(s)),
+        },
         // Shorter than `RENEW_AHEAD`, so an account in use never waits for its renewal.
         Job {
             name: "account_renewal",

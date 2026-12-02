@@ -244,5 +244,7 @@
   "rights.usageShare.name": "Nutzung teilen",
   "rights.usageShare.description": "Schreibgeschützte Links zu sichtbarer Nutzung, Mitgliedsstatistiken und Budgets teilen und die eigenen widerrufen.",
   "rights.usageShareManage.name": "Geteilte Links verwalten",
-  "rights.usageShareManage.description": "Alle geteilten Links sehen und widerrufen und festlegen, wen Links erreichen dürfen und wie lange."
+  "rights.usageShareManage.description": "Alle geteilten Links sehen und widerrufen und festlegen, wen Links erreichen dürfen und wie lange.",
+  "rights.logsFeedbackManage.name": "Anfragen bewerten",
+  "rights.logsFeedbackManage.description": "Einer protokollierten Anfrage Feedback-Bewertungen geben und sie entfernen."
 }

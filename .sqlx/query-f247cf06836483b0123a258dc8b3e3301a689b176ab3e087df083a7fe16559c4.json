@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO org_oidc (org_id, issuer, client_id, secret_ciphertext, secret_nonce, wrapped_key, key_id, display_name, auto_redirect, verification_token, require_email_verified, protocol) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (org_id) DO UPDATE SET issuer = $2, client_id = $3, secret_ciphertext = $4, secret_nonce = $5, wrapped_key = $6, key_id = $7, display_name = $8, auto_redirect = $9, require_email_verified = $11, protocol = $12, updated_at = now(), confirms_sign_in = CASE WHEN org_oidc.issuer = $2 AND org_oidc.client_id = $3 AND org_oidc.protocol = $12 THEN org_oidc.confirms_sign_in END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Bytea",
+        "Bytea",
+        "Bytea",
+        "Text",
+        "Text",
+        "Bool",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f247cf06836483b0123a258dc8b3e3301a689b176ab3e087df083a7fe16559c4"
+}

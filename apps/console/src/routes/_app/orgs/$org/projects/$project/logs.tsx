@@ -10,6 +10,11 @@ const RANGES = new Set(["1h", "7d", "30d"]);
 const text = <K extends string>(name: K, v: unknown): Partial<Record<K, string>> => (typeof v === "string" && v ? ({ [name]: v } as Record<K, string>) : {});
 const bool = (v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : undefined);
 
+const score = (v: unknown): number | undefined => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v ? Number(v) : NaN;
+  return n >= 0 && n <= 1 ? n : undefined;
+};
+
 // The URL may read an amount as a number; at most the log's 12 decimal places count, and the
 // gateway refuses anything else.
 const minCost = (v: unknown): string | undefined => {
@@ -25,6 +30,8 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
   const failed = bool(s.failed);
   const slower = Number(s.min_duration_ms);
   const cost = minCost(s.min_cost);
+  const minScore = score(s.min_score);
+  const maxScore = score(s.max_score);
   const out: LogsSearch = {
     ...(typeof s.range === "string" && RANGES.has(s.range) ? { range: s.range as LogRange } : {}),
     ...(from && to && from <= to ? { from, to, ...(bool(s.utc) ? { utc: true } : {}) } : {}),
@@ -45,6 +52,9 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
     ...text("endpoint", s.endpoint),
     ...text("requested_model", s.requested_model),
     ...text("tag", s.tag),
+    ...text("feedback", s.feedback),
+    ...(minScore !== undefined ? { min_score: minScore } : {}),
+    ...(maxScore !== undefined ? { max_score: maxScore } : {}),
     ...text("error_message", s.error_message),
     ...text("client", s.client),
     ...(s.guardrail_action === "allow" || s.guardrail_action === "block" || s.guardrail_action === "replace" ? { guardrail_action: s.guardrail_action } : {}),

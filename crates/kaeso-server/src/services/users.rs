@@ -92,7 +92,7 @@ impl std::fmt::Debug for OperatorSignIn {
     }
 }
 
-/// An account as `kaeso user list` prints it.
+/// An account as `kaeso-gateway user list` prints it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
     pub email: String,
@@ -103,7 +103,7 @@ pub struct Listed {
     pub created_at: time::OffsetDateTime,
 }
 
-/// The accounts an operator can sign in as, for `kaeso user list`: deleted ones have no
+/// The accounts an operator can sign in as, for `kaeso-gateway user list`: deleted ones have no
 /// address and are left out. `search` matches the address or name, as on the Users page.
 pub async fn operator_list(
     state: &AppState,

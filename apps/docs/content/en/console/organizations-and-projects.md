@@ -48,7 +48,7 @@ A picture is a PNG, JPEG or WebP image, and the console crops it to a square.
 
 ## Single sign-on
 
-Single sign-on lets members sign in through your OpenID Connect identity provider. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect an identity provider** and answer five steps:
+Single sign-on lets members sign in through your identity provider, over OpenID Connect or SAML 2.0. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect an identity provider** and answer five steps. The first step chooses the protocol; this list follows OpenID Connect, and [SAML single sign-on](../self-hosting/sign-in-saml.md) has SAML's steps:
 
 1. **Where is your identity provider?** The step shows the **Redirect URL** to register in the app as its sign-in callback. Enter the app's issuer URL, such as `https://login.example.com`.
 2. **Which app signs people in?** Enter its client id and client secret.
@@ -56,7 +56,7 @@ Single sign-on lets members sign in through your OpenID Connect identity provide
 4. **Can people join without an invitation?** Choose **Invite only**, or the role that people new to Kaeso join with. That role can't be Owner.
 5. **How does the sign-in page offer it?** Enter the **Name on the button**, such as `Acme ID` for "Continue with Acme ID". Left empty, the button says "Continue with SSO". With **Start without a click**, the sign-in page goes on to your provider without showing its button. It does so when someone enters an address at your verified domains and the provider is their only way in. **Require verified addresses** refuses tokens that don't mark the address as verified; turn it off only for a provider that never sends `email_verified`.
 
-Once you connect, the page shows the **Redirect URL**: register it at your provider as the sign-in callback. To send members to single sign-on from your intranet or a bookmark, link to your install's sign-in page, such as `https://kaeso.example.com/sign-in`. It asks for their address first ([the sign-in page](../self-hosting/sign-in.md#the-sign-in-page)).
+Once you connect, the page shows the **Redirect URL**: register it at your provider as the sign-in callback. Over SAML it shows the **ACS URL** and the **Entity id** instead, with the provider's signing certificates. To send members to single sign-on from your intranet or a bookmark, link to your install's sign-in page, such as `https://kaeso.example.com/sign-in`. It asks for their address first ([the sign-in page](../self-hosting/sign-in.md#the-sign-in-page)).
 
 ### Verify your email domains
 
@@ -66,7 +66,7 @@ Single sign-on signs in and admits only addresses at verified domains, so no org
 _kaeso-verify.acme.example  TXT  "kaeso-verify=Qm9ZtX3c8L1aV7pK2rN5wE0yH4uJ6sD9fG1bC3xT8eA"
 ```
 
-DNS changes can take a while to show; choose **Verify** again later. Public mail domains, such as `gmail.com`, can't be added, and neither can a domain another organization verified. For a domain that public DNS doesn't answer for, an operator verifies it on the server with `kaeso sso verify-domain acme.example`.
+DNS changes can take a while to show; choose **Verify** again later. Public mail domains, such as `gmail.com`, can't be added, and neither can a domain another organization verified. For a domain that public DNS doesn't answer for, an operator verifies it on the server with `kaeso-gateway sso verify-domain acme.example`.
 
 **Edit single sign-on** changes the connection. An empty client secret keeps the stored one while the issuer and client id stay the same. A new issuer or client id ends the sessions the previous provider signed in, and the agents and portal clients approved in them. **Disconnect** removes it and ends the sessions it signed in, with their agents and portal clients, and members sign in with a password or a sign-in link again.
 

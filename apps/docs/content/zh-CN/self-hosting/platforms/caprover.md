@@ -45,7 +45,7 @@ CapRover 的 nginx 会追加调用方的 `X-Forwarded-For`，因此边缘服务�
 7. 打开设置链接创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。使用 SMTP 时，链接会发送到 Setup email。否则在服务器上输出它：
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso setup-link
+   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso-gateway setup-link
    ```
 
 ## 更新和回滚

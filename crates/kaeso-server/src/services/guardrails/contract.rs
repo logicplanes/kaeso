@@ -8,6 +8,7 @@ use super::Phase;
 pub struct Asked<'a> {
     pub id: &'a str,
     pub phase: Phase,
+    pub endpoint: super::endpoints::Endpoint,
     pub request_id: &'a str,
     pub organization: &'a str,
     pub project: Option<&'a str>,
@@ -245,7 +246,7 @@ fn write(block: &mut Block, with: &Part) -> Result<(), Misshapen> {
     Ok(())
 }
 
-fn write_all(blocks: &mut [Block], parts: &[Part]) -> Result<(), Misshapen> {
+pub(super) fn write_all(blocks: &mut [Block], parts: &[Part]) -> Result<(), Misshapen> {
     if blocks.len() != parts.len() {
         return Err(Misshapen);
     }

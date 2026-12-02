@@ -222,8 +222,12 @@ impl Opening {
             )
             .with_param("model_id")
         };
+        let access = models.access(Some(key.id), key.user_id, key.service_account_id);
         let entry = match models.catalogue.resolve(&self.model) {
             Ok(Resolved::Model(entry, _)) => entry,
+            Ok(Resolved::Alias(alias)) if !super::pipeline::usable(alias, &access) => {
+                return Err(not_found());
+            }
             Ok(Resolved::Alias(_)) => {
                 return Err(param_error(
                     "Aliases don't route realtime sessions; name an ElevenLabs model in `model_id`.",
@@ -232,10 +236,7 @@ impl Opening {
             }
             Err(_) => return Err(not_found()),
         };
-        if !models
-            .access(Some(key.id), key.user_id, key.service_account_id)
-            .allows(entry.id)
-        {
+        if !access.allows(entry.id) {
             return Err(not_found());
         }
         let eff = crate::services::catalogue::effective(state, entry, &models.providers)
@@ -303,6 +304,7 @@ impl Opening {
                 &eff.model_id,
             ),
             sends_audio: kind == RequestKind::Transcription,
+            runs_searches: false,
         };
         let reservation = state
             .limits

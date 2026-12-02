@@ -69,7 +69,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 - **环境变量。** 每项设置都有一个，例如 `KAESO_LOG_LEVEL`。空变量视为未设置。
 - **TOML 文件。** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` 从文件读取设置，使用下表中的 TOML 键；`KAESO_CONFIG` 为空时不读取文件。环境变量优先于文件，不是设置的键会报错。[`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) 设置了除机密以外的每项设置。
 - **从文件读取机密。** 每个机密都可以改从 `<VARIABLE>_FILE` 指定的文件读取，例如 `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`。末尾的换行符会被忽略，两者同时设置会报错。
-- **启动时检查。** 设置缺失或无效时，网关不会启动。错误消息会指明该设置，但从不打印机密。`kaeso config check` 在不启动网关的情况下执行同样的检查（[网关不断重启](troubleshooting.md#网关不断重启)）。不对应任何设置的 `KAESO_` 变量会被忽略，并在日志中留下警告。
+- **启动时检查。** 设置缺失或无效时，网关不会启动。错误消息会指明该设置，但从不打印机密。`kaeso-gateway config check` 在不启动网关的情况下执行同样的检查（[网关不断重启](troubleshooting.md#网关不断重启)）。不对应任何设置的 `KAESO_` 变量会被忽略，并在日志中留下警告。
 
 | 类型 | 取值 |
 | --- | --- |
@@ -120,8 +120,8 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 
 | 变量<br>TOML 键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | 文本，机密 | 必填 | 格式为 `id:base64,…` 的主密钥，当前使用的排在最前。用 `kaeso master-key generate` 生成（[备份和主密钥](backups.md)）。 |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | 文本 | 未设置 | 在还没有用户时，网关每次启动都会把一次性设置链接发到此地址，供无法在 shell 中运行 `kaeso setup-link` 的安装使用。每个发出的链接在完成设置或 `kaeso setup-link` 打印新链接之前都有效，多个网关同时启动时也是如此；需要 `mail.transport` 为 `smtp`（[首次启动](how-it-works.md#首次启动)）。 |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | 文本，机密 | 必填 | 格式为 `id:base64,…` 的主密钥，当前使用的排在最前。用 `kaeso-gateway master-key generate` 生成（[备份和主密钥](backups.md)）。 |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | 文本 | 未设置 | 在还没有用户时，网关每次启动都会把一次性设置链接发到此地址，供无法在 shell 中运行 `kaeso-gateway setup-link` 的安装使用。每个发出的链接在完成设置或 `kaeso-gateway setup-link` 打印新链接之前都有效，多个网关同时启动时也是如此；需要 `mail.transport` 为 `smtp`（[首次启动](how-it-works.md#首次启动)）。 |
 
 ### 电子邮件
 
@@ -144,7 +144,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_AUTH_PASSWORD`<br>`auth.password` | 布尔 | `true` | 允许用邮箱和密码登录。 |
 | `KAESO_AUTH_MAGIC_LINK`<br>`auth.magic_link` | 布尔 | `true` | 允许用邮件中的链接登录。 |
 | `KAESO_AUTH_DEMO_USER`<br>`auth.demo_user` | 文本 | — | 将实例变为公开的只读演示：填写一个现有用户的邮箱，每位访客都以该用户身份登录。每位访客只能看到自己的会话，任何内容都无法更改，模型 API 和 MCP 关闭（[运行公开演示](installation.md#运行公开演示)）。 |
-| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | 布尔 | `false` | 允许向私有地址和回环地址发出 OIDC 请求，用于部署在您自己网络中的身份提供商。仅在允许组织管理员借网关访问您内部网络的情况下开启。链路本地地址和云元数据地址（例如 `169.254.169.254`）始终被拒绝。 |
+| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | 布尔 | `false` | 允许向私有地址和回环地址发出 OIDC 请求和读取 SAML 元数据，用于部署在您自己网络中的身份提供商。仅在允许组织管理员借网关访问您内部网络的情况下开启。链路本地地址和云元数据地址（例如 `169.254.169.254`）始终被拒绝。 |
 
 ### 法律页面
 

@@ -69,7 +69,7 @@ Docker rotates each service's log at 10 MB and keeps five files.
 - **Environment variables.** Each setting has one, such as `KAESO_LOG_LEVEL`. An empty variable counts as unset.
 - **A TOML file.** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` reads settings from a file, with the TOML keys below; an empty `KAESO_CONFIG` reads none. An environment variable wins over the file, and a key that isn't a setting is an error. [`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) sets every setting but the secrets.
 - **Secrets from files.** Every secret can instead come from the file named in `<VARIABLE>_FILE`, such as `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`. A trailing newline is ignored, and setting both is an error.
-- **Checked at startup.** The gateway doesn't start when a setting is missing or invalid. Its message names the setting and never prints a secret. `kaeso config check` runs the same checks without starting it ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). A `KAESO_` variable that names no setting is ignored, with a warning in the log.
+- **Checked at startup.** The gateway doesn't start when a setting is missing or invalid. Its message names the setting and never prints a secret. `kaeso-gateway config check` runs the same checks without starting it ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). A `KAESO_` variable that names no setting is ignored, with a warning in the log.
 
 | Type | Values |
 | --- | --- |
@@ -120,8 +120,8 @@ Without this setting, Kaeso sends no CORS headers. The [model API](../api/model-
 
 | Variable<br>TOML key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | text, secret | required | Master keys as `id:base64,…`, the active key first. `kaeso master-key generate` makes one ([backups and master keys](backups.md)). |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | text | unset | While no user exists, every start of the gateway emails the one-time setup link to this address, for installs with no shell to run `kaeso setup-link` in. Every link emailed works until set-up is done or `kaeso setup-link` prints a new one, also when several gateways start together; needs `mail.transport` `smtp` ([the first start](how-it-works.md#the-first-start)). |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | text, secret | required | Master keys as `id:base64,…`, the active key first. `kaeso-gateway master-key generate` makes one ([backups and master keys](backups.md)). |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | text | unset | While no user exists, every start of the gateway emails the one-time setup link to this address, for installs with no shell to run `kaeso-gateway setup-link` in. Every link emailed works until set-up is done or `kaeso-gateway setup-link` prints a new one, also when several gateways start together; needs `mail.transport` `smtp` ([the first start](how-it-works.md#the-first-start)). |
 
 ### Email
 
@@ -144,7 +144,7 @@ These settings turn passwords and sign-in links on or off for the whole install.
 | `KAESO_AUTH_PASSWORD`<br>`auth.password` | bool | `true` | Allow sign-in with email and password. |
 | `KAESO_AUTH_MAGIC_LINK`<br>`auth.magic_link` | bool | `true` | Allow sign-in with a link sent by email. |
 | `KAESO_AUTH_DEMO_USER`<br>`auth.demo_user` | text | — | Turns the install into a public, read-only demo: the email of an existing user that every visitor is signed in as. Each visitor sees only their own session, nothing can be changed, and the model API and MCP are off ([run a public demo](installation.md#run-a-public-demo)). |
-| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | bool | `false` | Allow OIDC requests to private and loopback addresses, for an identity provider on your own network. Turn it on only where organization admins may reach your internal network through the gateway. Link-local and cloud metadata addresses, such as `169.254.169.254`, stay refused. |
+| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | bool | `false` | Allow OIDC requests and SAML metadata reads to private and loopback addresses, for an identity provider on your own network. Turn it on only where organization admins may reach your internal network through the gateway. Link-local and cloud metadata addresses, such as `169.254.169.254`, stay refused. |
 
 ### Legal pages
 

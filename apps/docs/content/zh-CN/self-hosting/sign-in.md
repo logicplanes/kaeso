@@ -5,7 +5,7 @@ description: 选择用户的登录方式，让实例不用密码运行，并在�
 order: 7
 ---
 
-用户可以用密码、邮件中的登录链接，或通过所在组织的身份提供商（OpenID Connect）登录控制台。两项[登录设置](configuration.md#登录)为整个实例开启或关闭密码和登录链接。单点登录按组织设置，而不是按实例设置：任何组织的管理员都可以在组织的**安全**页面上连接其身份提供商（[组织和项目](../console/organizations-and-projects.md)）。
+用户可以用密码、邮件中的登录链接，或通过所在组织的身份提供商（OpenID Connect 或 SAML 2.0，见 [SAML 单点登录](sign-in-saml.md)）登录控制台。两项[登录设置](configuration.md#登录)为整个实例开启或关闭密码和登录链接。单点登录按组织设置，而不是按实例设置：任何组织的管理员都可以在组织的**安全**页面上连接其身份提供商（[组织和项目](../console/organizations-and-projects.md)）。
 
 ## 登录页
 
@@ -21,7 +21,7 @@ order: 7
 
 ## 近期登录
 
-当某个操作需要近期登录时，控制台会按照 OpenID Connect 的规定，请身份提供商重新登录该用户（`prompt=login`、`max_age=0`）。只有表明用户在本次确认期间登录的答复才算数，因此一次确认总是意味着一次新的登录。
+当某个操作需要近期登录时，控制台会按照 OpenID Connect 的规定，请身份提供商重新登录该用户（`prompt=login`、`max_age=0`）。通过 SAML 时，它会发送 `ForceAuthn`（[通过 SAML 的近期登录](sign-in-saml.md#近期登录)）。只有表明用户在本次确认期间登录的答复才算数，因此一次确认总是意味着一次新的登录。
 
 身份提供商也可能不经询问，直接用它自己较早的会话让用户登录。因此，来自单点登录的会话从身份提供商的 `auth_time` 算起，而不是从回到 Kaeso 的时间算起。只有当该时间在 15 分钟以内时，它才算作近期登录。
 
@@ -34,9 +34,9 @@ Kaeso 会以 `cannot_confirm` 拒绝没有新登录的确认，并在连接上�
 ## 谁可以通过单点登录登录
 
 - 只有连接中已验证邮箱域名下的地址（见[验证邮箱域名](../console/organizations-and-projects.md#验证邮箱域名)）。在一个实例中，每个域名只能由一个组织验证。
-- 只有身份提供商通过 `email_verified` 标记为已验证的地址。对于从不发送该声明的身份提供商，连接可以关闭**要求已验证的地址**；被标记为未验证的地址仍会被拒绝。
+- 通过 OpenID Connect 时，只有身份提供商通过 `email_verified` 标记为已验证的地址。对于从不发送该声明的身份提供商，连接可以关闭**要求已验证的地址**；被标记为未验证的地址仍会被拒绝。
 - Kaeso 新用户凭发往其地址的邀请加入组织，或获得连接为无邀请者设定的角色。两者都没有时，无法获得访问权限。即使[账户创建设置](../console/instance-administration.md#更改实例设置)不允许注册，Kaeso 也会创建其账户，因为组织的身份提供商为其担保。
-- Kaeso 会把每个账户与其在身份提供商处的身份（身份提供商的 issuer 和 subject）关联。之后的登录依据这个关联，而不是邮箱地址。
+- Kaeso 会把每个账户与其在身份提供商处的身份关联：issuer 和 subject，通过 SAML 时则为实体 ID 和名称 ID。之后的登录依据这个关联，而不是邮箱地址。
 - 已有账户只能登录其已是成员的组织，并且要等所有者关联后才能通过单点登录登录。所有者需先用其他方式登录，再在**账户** › **安全**中关联（见[关联单点登录](../console/account.md#关联单点登录)）。要接受邀请，该账户需先用其他方式登录。
 - 其他域名下的地址（例如公共邮箱服务商的地址）无法通过组织的身份提供商登录，即使有邀请也不行。
 
@@ -86,7 +86,7 @@ Kaeso 绝不会占用其他账户已在使用的地址，不管理该账户的�
 如果没有实例管理员能以这种方式登录，运维人员可以改在服务器上按 ID 选择该组织。规则和审计记录都相同，`none` 表示不选：
 
 ```bash
-docker compose exec gateway kaeso instance admin-sso org_…
+docker compose exec gateway kaeso-gateway instance admin-sso org_…
 ```
 
 ## 不用密码和登录链接运行
@@ -115,16 +115,16 @@ services:
 
 ## 重新登录
 
-当所有登录方式都失效时，在服务器上为已有账户打印一个一次性登录链接。身份提供商宕机或配置错误，或设置会话在单点登录生效前就已结束时，这个方法都能派上用场。如需找到实例管理员的地址，请先列出实例管理员；不带 `--instance-admins` 的 `kaeso user list` 会列出所有账户，`--search` 可按地址或名称筛选。每行给出地址、名称、状态、该账户是否为实例管理员、是否使用双因素认证，以及创建时间：
+当所有登录方式都失效时，在服务器上为已有账户打印一个一次性登录链接。身份提供商宕机或配置错误，或设置会话在单点登录生效前就已结束时，这个方法都能派上用场。如需找到实例管理员的地址，请先列出实例管理员；不带 `--instance-admins` 的 `kaeso-gateway user list` 会列出所有账户，`--search` 可按地址或名称筛选。每行给出地址、名称、状态、该账户是否为实例管理员、是否使用双因素认证，以及创建时间：
 
 ```bash
-docker compose exec gateway kaeso user list --instance-admins
-docker compose exec gateway kaeso user sign-in-link owner@example.com
+docker compose exec gateway kaeso-gateway user list --instance-admins
+docker compose exec gateway kaeso-gateway user sign-in-link owner@example.com
 ```
 
 该链接仅可使用一次，15 分钟内有效，即使邮件登录链接已关闭也能使用，因此永远不必重新开启密码登录。任何拿到链接的人都能以该用户身份登录。Kaeso 只在您的终端中打印它，从不记录或发送。审计日志会以 `user.sign_in_link` 记录此事。
 
-已停用的账户在重新启用前无法获得链接。开启双重验证时，该链接也会要求输入验证码。如果此人丢失了身份验证器，请先用 `kaeso user reset-2fa` 移除双重验证。
+已停用的账户在重新启用前无法获得链接。开启双重验证时，该链接也会要求输入验证码。如果此人丢失了身份验证器，请先用 `kaeso-gateway user reset-2fa` 移除双重验证。
 
 即使管理该账户的组织要求单点登录，该链接也能让受管理的账户登录。这个会话可以打开此人的账户、其所属的其他组织，如果此人是实例管理员，还可以打开实例管理；要求单点登录的那个组织仍对它关闭。
 

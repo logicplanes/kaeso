@@ -44,7 +44,7 @@ KPP decodes every supported wire format (OpenAI Chat Completions, Responses, Emb
 - Every operation under `orgs/{org}` checks exactly one right from `crates/kaeso-core/src/rights/catalogue.rs`. `instance/*` checks the instance admin flag. `me/*` and `auth/*` need no right. Look for an endpoint that checks the wrong right, checks it on the wrong organization or project, or reads an id from the path or body without scoping it to the authenticated organization.
 - `grants.rs`, `rights.rs` and `crates/kaeso-core/src/rights` enforce the grant rules: give only what you hold, act only on peers, only owners manage owners, needed rights are checked. Breaking any of them is privilege escalation.
 - Requests that carry the session cookie and change state must send an `Origin` that matches the public URL. Missing or bypassable `Origin` checks are CSRF.
-- `platform/auth/*`: password sign-in, magic links, sign-up, invitations, password reset, OIDC single sign-on (`auth/oidc.rs`, `services/sso.rs`), TOTP (`auth/totp.rs`), the first-run setup link, the read-only demo (`demo.rs`) and throttling (`auth/throttle.rs`). Account takeover, sign-in throttle bypass, setup link reuse and changes made through the demo user are in scope. Actions marked "recent sign-in" must need a sign-in in the last 15 minutes.
+- `platform/auth/*`: password sign-in, magic links, sign-up, invitations, password reset, OIDC and SAML 2.0 single sign-on (`auth/oidc.rs`, `auth/saml.rs`, `platform/auth/saml.rs`, `services/sso.rs`, `services/saml_metadata.rs`), TOTP (`auth/totp.rs`), the first-run setup link, the read-only demo (`demo.rs`) and throttling (`auth/throttle.rs`). Account takeover, a SAML answer accepted that isn't signed where it is read (signature wrapping, comment or entity tricks, weak algorithms), replayed or meant for another organization, sign-in throttle bypass, setup link reuse and changes made through the demo user are in scope. Actions marked "recent sign-in" must need a sign-in in the last 15 minutes.
 - Provider keys and provider account sign-ins (`services/credentials.rs`, `services/provider_accounts.rs`, `services/managed.rs`) are sealed with the master key (`crates/kaeso-crypto`). They must never appear in any API response, log line, metric, error message, audit event or ClickHouse row.
 
 ### The MCP server and the MCP portal: `crates/kaeso-server/src/mcp`, `crates/kaeso-server/src/portal`
@@ -55,7 +55,7 @@ KPP decodes every supported wire format (OpenAI Chat Completions, Responses, Emb
 
 ### Outbound requests and SSRF: `crates/kaeso-upstream/src/guard.rs`
 
-Kaeso calls addresses that organization admins choose: custom provider base URLs, MCP server URLs, OIDC issuers, client metadata URLs and provider result links. These go through the guard, which checks every resolved address on each new connection, checks literal IPs before each call, and uses no proxy. Reaching loopback, private, link-local or cloud metadata addresses through any of them, including through redirects, DNS rebinding, IPv6 forms of IPv4 addresses or a built-in provider whose base URL can be pointed elsewhere, is in scope.
+Kaeso calls addresses that organization admins choose: custom provider base URLs, MCP server URLs, OIDC issuers, SAML metadata addresses, client metadata URLs and provider result links. These go through the guard, which checks every resolved address on each new connection, checks literal IPs before each call, and uses no proxy. Reaching loopback, private, link-local or cloud metadata addresses through any of them, including through redirects, DNS rebinding, IPv6 forms of IPv4 addresses or a built-in provider whose base URL can be pointed elsewhere, is in scope.
 
 ### The console: `apps/console`, `packages/ui`
 
@@ -107,7 +107,7 @@ host="$(rustc -vV | sed -n 's/^host: //p')"
 cargo +nightly fuzz run --target "$host" decode_openai_chat fuzz/corpus/decode_openai_chat crates/kaeso-codecs/fixtures/openai_chat -- -max_total_time=300 -rss_limit_mb=2048 -max_len=65536
 ```
 
-To run a whole gateway, start the mock provider and the gateway the way `e2e/sdk/conftest.py` does: `target/debug/kaeso-testkit mock-provider 127.0.0.1:<port>`, `target/debug/kaeso-testkit fresh-services --temporary` for databases, `target/debug/kaeso master-key generate` for `KAESO_MASTER_KEYS`, then `target/debug/kaeso serve` with `KAESO_PUBLIC_URL`, `KAESO_LISTEN`, `KAESO_MAIL_TRANSPORT=log`, `KAESO_KPMR_SYNC=false` and `KAESO_PROVIDERS_<ID>_BASE_URL` pointed at the mock provider. `target/debug/kaeso setup-link` prints the link that creates the first user. The Python suites in `e2e/sdk` and `e2e/mcp` do all of this: `e2e/.venv/bin/pytest -q e2e/sdk`.
+To run a whole gateway, start the mock provider and the gateway the way `e2e/sdk/conftest.py` does: `target/debug/kaeso-testkit mock-provider 127.0.0.1:<port>`, `target/debug/kaeso-testkit fresh-services --temporary` for databases, `target/debug/kaeso-gateway master-key generate` for `KAESO_MASTER_KEYS`, then `target/debug/kaeso-gateway serve` with `KAESO_PUBLIC_URL`, `KAESO_LISTEN`, `KAESO_MAIL_TRANSPORT=log`, `KAESO_KPMR_SYNC=false` and `KAESO_PROVIDERS_<ID>_BASE_URL` pointed at the mock provider. `target/debug/kaeso-gateway setup-link` prints the link that creates the first user. The Python suites in `e2e/sdk` and `e2e/mcp` do all of this: `e2e/.venv/bin/pytest -q e2e/sdk`.
 
 The console's unit tests run with `pnpm --filter kaeso-console test`, and the UI library's with `pnpm --filter @logicplanes/kaeso-ui test`.
 
@@ -152,7 +152,7 @@ Low:
 - Reading metadata you should not see that holds no secret and no content: names, ids, counts, timestamps.
 - Missing security headers or cookie attributes without a working exploit.
 - Timing differences on comparisons of values that are not secret.
-- A panic in `crates/kaeso` command-line handling that only the operator can trigger.
+- A panic in `crates/kaeso-gateway` command-line handling that only the operator can trigger.
 
 When a report needs a non-default setting, rate it as it would be with that setting on and say so. A finding that needs the attacker to be an organization owner and only affects their own organization is not a vulnerability unless it breaks a rule that holds even for owners (such as instance isolation, the updater's checks or the secrecy of provider keys toward the API).
 

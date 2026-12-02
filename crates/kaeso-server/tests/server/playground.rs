@@ -1126,7 +1126,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
     let mut lines = csv.lines();
     assert!(
         lines.next().unwrap().ends_with(
-            ",usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort"
+            ",usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback"
         )
     );
     let row = lines.next().unwrap();
@@ -1150,6 +1150,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
         client_version,
         guardrails,
         reasoning_effort,
+        _feedback,
     ] = rest.split(',').collect::<Vec<_>>()[..]
     else {
         panic!("{row}");

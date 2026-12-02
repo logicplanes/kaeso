@@ -36,12 +36,12 @@ flowchart TD
 | `mail` | Mailpit，接收网关发出的每一封邮件 | `http://127.0.0.1:58025`，SMTP 在 `127.0.0.1:51025` |
 | `provider` | 模拟的 OpenAI、Anthropic、xAI 和 Together AI API，因此不需要服务商密钥 | 仅在栈内部 |
 | `mcp` | 带有类似 X 工具的模拟 MCP 服务器：`http://mcp:8080/mcp` 支持所有版本，`/modern/mcp` 只支持 `2026-07-28`，`/legacy/mcp` 只支持带 `initialize` 的版本 | 仅在栈内部 |
-| `idp` | 用于单点登录的模拟 OpenID Connect 身份提供商 | `http://idp.localhost:18091` |
+| `idp` | 用于单点登录的模拟身份提供商，支持 OpenID Connect 和 SAML（元数据位于 `/saml/metadata`） | `http://idp.localhost:18091` |
 | `releases` | 模拟的 Kaeso 版本和更新器，供**实例** › **更新**使用 | `http://127.0.0.1:18092` |
 | `accounts` | 栈内位于 `auth.openai.com` 的模拟 ChatGPT 登录，以及位于 `auth.x.ai` 和 `api.x.ai` 的模拟 Grok 登录和 xAI API，带有网关信任的测试证书 | `http://127.0.0.1:18093` |
 | `master-key` | 在网关启动前把网关的主密钥写入一个卷 | |
 
-只要实例中还没有用户，`pnpm stack:up` 就会输出设置链接。它从网关容器中的 `kaeso setup-link` 读取这个链接。
+只要实例中还没有用户，`pnpm stack:up` 就会输出设置链接。它从网关容器中的 `kaeso-gateway setup-link` 读取这个链接。
 
 ## 只启动数据库
 
@@ -126,15 +126,15 @@ pnpm dev --port 3001
    export KAESO_PROVIDERS_ANTHROPIC_BASE_URL=http://127.0.0.1:18090
    export KAESO_PUBLIC_URL=http://localhost:3000
    export KAESO_LISTEN=127.0.0.1:8080
-   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso -- master-key generate)"
+   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso-gateway -- master-key generate)"
    export KAESO_MAIL_TRANSPORT=log
    ```
 
 3. 输出设置链接并启动网关：
 
    ```bash
-   cargo run -q -p kaeso -- setup-link
-   cargo run -p kaeso -- serve
+   cargo run -q -p kaeso-gateway -- setup-link
+   cargo run -p kaeso-gateway -- serve
    ```
 
 4. 在第三个终端中让控制台连接这个网关，然后打开设置链接：

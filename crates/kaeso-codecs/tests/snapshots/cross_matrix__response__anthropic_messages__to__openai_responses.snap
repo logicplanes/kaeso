@@ -2827,11 +2827,13 @@ expression: outcomes
   },
   "recorded-refusal": {
     "background": false,
-    "completed_at": 1760000000,
+    "completed_at": null,
     "created_at": 1760000000,
     "error": null,
     "id": "msg_011Cfvjem5NtYWMkuSfBEZXU",
-    "incomplete_details": null,
+    "incomplete_details": {
+      "reason": "content_filter"
+    },
     "instructions": null,
     "max_output_tokens": null,
     "max_tool_calls": null,
@@ -2848,7 +2850,7 @@ expression: outcomes
     },
     "safety_identifier": null,
     "service_tier": "default",
-    "status": "completed",
+    "status": "incomplete",
     "store": false,
     "temperature": 1.0,
     "text": {
@@ -4282,11 +4284,13 @@ expression: outcomes
   },
   "refusal": {
     "background": false,
-    "completed_at": 1760000000,
+    "completed_at": null,
     "created_at": 1760000000,
     "error": null,
     "id": "msg_01yXeiEz9uQcJSQC8zxB9kMH",
-    "incomplete_details": null,
+    "incomplete_details": {
+      "reason": "content_filter"
+    },
     "instructions": null,
     "max_output_tokens": null,
     "max_tool_calls": null,
@@ -4303,7 +4307,7 @@ expression: outcomes
     },
     "safety_identifier": null,
     "service_tier": "default",
-    "status": "completed",
+    "status": "incomplete",
     "store": false,
     "temperature": 1.0,
     "text": {

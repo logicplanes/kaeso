@@ -27,7 +27,7 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 2. Wählen Sie **Test-E-Mail senden**. Sie geht an Sie oder an die Adresse, die Sie eingeben.
 3. Scheitert sie oder kommt sie nicht an, lesen Sie die Antwort des SMTP-Servers im Protokoll des Gateways mit `docker compose logs gateway`.
 
-Auf dem Server sendet `docker compose exec gateway kaeso mail test you@example.com` denselben Test mit den Einstellungen des Gateways, ohne Anmeldung, und gibt aus, was der SMTP-Server geantwortet hat.
+Auf dem Server sendet `docker compose exec gateway kaeso-gateway mail test you@example.com` denselben Test mit den Einstellungen des Gateways, ohne Anmeldung, und gibt aus, was der SMTP-Server geantwortet hat.
 
 Die [Fehlerbehebung](troubleshooting.md#e-mails-kommen-nicht-an) nennt die üblichen Ursachen.
 
@@ -35,7 +35,7 @@ Die [Fehlerbehebung](troubleshooting.md#e-mails-kommen-nicht-an) nennt die übli
 
 Setzen Sie `KAESO_MAIL_TRANSPORT=log` in der `.env`. Das Gateway protokolliert dann die Art jeder E-Mail, statt sie zu senden, nie aber Empfänger oder Inhalt.
 
-Die Anmeldung mit Passwort funktioniert weiter, und `kaeso setup-link` gibt den Einrichtungslink in jedem Fall aus. Anmeldelinks, Einladungen und Warnungen kommen nie an.
+Die Anmeldung mit Passwort funktioniert weiter, und `kaeso-gateway setup-link` gibt den Einrichtungslink in jedem Fall aus. Anmeldelinks, Einladungen und Warnungen kommen nie an.
 
 ## Was Kaeso sendet
 
@@ -51,7 +51,7 @@ Die Anmeldung mit Passwort funktioniert weiter, und `kaeso setup-link` gibt den 
 | Passwort geändert | Ein Passwort sich ändert |
 | Zwei-Faktor an | Jemand die Zwei-Faktor-Authentifizierung einschaltet |
 | Zwei-Faktor aus | Jemand die Zwei-Faktor-Authentifizierung abschaltet |
-| Zwei-Faktor zurückgesetzt | Ein Instanz-Admin oder `kaeso user reset-2fa` sie zurücksetzt |
+| Zwei-Faktor zurückgesetzt | Ein Instanz-Admin oder `kaeso-gateway user reset-2fa` sie zurücksetzt |
 | Zwei-Faktor gesperrt | Jemand 10 falsche Zwei-Faktor-Codes in Folge eingibt, und erneut nach je 10 weiteren |
 | Adresse geändert | Eine E-Mail-Adresse sich ändert |
 | Abgemeldet | Jede Sitzung einer Person endet |

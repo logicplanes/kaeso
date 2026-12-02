@@ -69,7 +69,7 @@ Docker rotiert das Log jedes Dienstes bei 10 MB und behält fünf Dateien.
 - **Umgebungsvariablen.** Jede Einstellung hat eine, etwa `KAESO_LOG_LEVEL`. Eine leere Variable gilt als nicht gesetzt.
 - **Eine TOML-Datei.** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` liest Einstellungen aus einer Datei, mit den TOML-Schlüsseln unten; eine leere `KAESO_CONFIG` liest keine. Eine Umgebungsvariable hat Vorrang vor der Datei, und ein Schlüssel, der keine Einstellung ist, ist ein Fehler. [`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) setzt jede Einstellung außer den Secrets.
 - **Secrets aus Dateien.** Jedes Secret kann stattdessen aus der Datei kommen, die `<VARIABLE>_FILE` nennt, etwa `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`. Ein abschließender Zeilenumbruch wird ignoriert, und beides zugleich zu setzen ist ein Fehler.
-- **Beim Start geprüft.** Fehlt eine Einstellung oder ist sie ungültig, startet das Gateway nicht. Seine Meldung nennt die Einstellung und gibt nie ein Secret aus. `kaeso config check` führt dieselben Prüfungen aus, ohne es zu starten ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). Eine `KAESO_`-Variable, die keine Einstellung benennt, wird mit einer Warnung im Log ignoriert.
+- **Beim Start geprüft.** Fehlt eine Einstellung oder ist sie ungültig, startet das Gateway nicht. Seine Meldung nennt die Einstellung und gibt nie ein Secret aus. `kaeso-gateway config check` führt dieselben Prüfungen aus, ohne es zu starten ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). Eine `KAESO_`-Variable, die keine Einstellung benennt, wird mit einer Warnung im Log ignoriert.
 
 | Typ | Werte |
 | --- | --- |
@@ -120,8 +120,8 @@ Ohne diese Einstellung sendet Kaeso keine CORS-Header. Die [Modell-API](../api/m
 
 | Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | Text, Secret | erforderlich | Hauptschlüssel als `id:base64,…`, der aktive zuerst. `kaeso master-key generate` erzeugt einen ([Backups und Hauptschlüssel](backups.md)). |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | Text | nicht gesetzt | Solange kein Benutzer existiert, sendet jeder Start des Gateways den einmaligen Einrichtungslink an diese Adresse, für Installationen ohne Shell für `kaeso setup-link`. Jeder gesendete Link gilt, bis die Einrichtung erledigt ist oder `kaeso setup-link` einen neuen ausgibt, auch wenn mehrere Gateways zugleich starten; braucht `mail.transport` `smtp` ([der erste Start](how-it-works.md#der-erste-start)). |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | Text, Secret | erforderlich | Hauptschlüssel als `id:base64,…`, der aktive zuerst. `kaeso-gateway master-key generate` erzeugt einen ([Backups und Hauptschlüssel](backups.md)). |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | Text | nicht gesetzt | Solange kein Benutzer existiert, sendet jeder Start des Gateways den einmaligen Einrichtungslink an diese Adresse, für Installationen ohne Shell für `kaeso-gateway setup-link`. Jeder gesendete Link gilt, bis die Einrichtung erledigt ist oder `kaeso-gateway setup-link` einen neuen ausgibt, auch wenn mehrere Gateways zugleich starten; braucht `mail.transport` `smtp` ([der erste Start](how-it-works.md#der-erste-start)). |
 
 ### E-Mail
 
@@ -144,7 +144,7 @@ Diese Einstellungen schalten Passwörter und Anmeldelinks für die ganze Install
 | `KAESO_AUTH_PASSWORD`<br>`auth.password` | Bool | `true` | Anmeldung mit E-Mail und Passwort erlauben. |
 | `KAESO_AUTH_MAGIC_LINK`<br>`auth.magic_link` | Bool | `true` | Anmeldung mit einem Link per E-Mail erlauben. |
 | `KAESO_AUTH_DEMO_USER`<br>`auth.demo_user` | Text | — | Macht die Installation zu einer öffentlichen, schreibgeschützten Demo: die E-Mail-Adresse eines bestehenden Benutzers, als der jeder Besucher angemeldet wird. Jeder Besucher sieht nur seine eigene Sitzung, nichts lässt sich ändern, und die Modell-API und MCP sind aus ([eine öffentliche Demo betreiben](installation.md#eine-öffentliche-demo-betreiben)). |
-| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | Bool | `false` | OIDC-Anfragen an private und Loopback-Adressen erlauben, für einen Identitätsanbieter in Ihrem eigenen Netz. Schalten Sie es nur ein, wo Admins von Organisationen Ihr internes Netz über das Gateway erreichen dürfen. Link-lokale Adressen und Metadaten-Adressen von Clouds wie `169.254.169.254` bleiben gesperrt. |
+| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | Bool | `false` | OIDC-Anfragen und das Lesen von SAML-Metadaten an private und Loopback-Adressen erlauben, für einen Identitätsanbieter in Ihrem eigenen Netz. Schalten Sie es nur ein, wo Admins von Organisationen Ihr internes Netz über das Gateway erreichen dürfen. Link-lokale Adressen und Metadaten-Adressen von Clouds wie `169.254.169.254` bleiben gesperrt. |
 
 ### Rechtliche Seiten
 

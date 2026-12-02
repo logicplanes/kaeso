@@ -2,7 +2,7 @@ import type { ExportFile } from "~/api/download";
 import { logsParams, toolCallParams, type LogFilters, type ToolCallFilters } from "~/api/queries/logs";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { fullDayLabel } from "~/format/period";
-import { formatDuration } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { clientLabel } from "~/format/clients";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -55,6 +55,9 @@ export function exportFilters(f: LogFilters, names: ExportNames = {}): { label: 
     { label: common.model(), value: f.model && (names.model ?? f.model) },
     { label: t("logs.filter.requestedModel", "Requested model"), value: f.requested_model },
     { label: t("logs.filter.tag", "Tag"), value: f.tag },
+    { label: t("logs.filter.feedback", "Feedback"), value: f.feedback },
+    { label: t("logs.filter.minScore", "Score at least"), value: f.min_score !== undefined && formatNumber(f.min_score) },
+    { label: t("logs.filter.maxScore", "Score at most"), value: f.max_score !== undefined && formatNumber(f.max_score) },
     { label: t("logs.filter.client", "Client"), value: f.client && clientLabel(f.client) },
     {
       label: t("logs.filter.errorMessage", "Error message"),

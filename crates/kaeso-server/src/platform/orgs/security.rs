@@ -4,13 +4,14 @@ use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, SessionId};
 use kaeso_core::rights::OrgPreset;
 use kaeso_crypto::{ExposeSecret, Sealed};
-use kaeso_store::pg::{oidc, orgs};
+use kaeso_store::pg::{oidc, orgs, saml as saml_store};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::org::{OrgView, lock_changeable};
 use crate::auth::oidc::Provider;
+use crate::auth::saml::{NameIdFormat, SamlError};
 use crate::auth::sessions;
 use crate::platform::access::Ctx;
 use crate::platform::audit::Action;
@@ -26,18 +27,24 @@ use crate::state::AppState;
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The SSO connection, without its secret.")]
 pub struct SsoView {
-    #[doc = "The issuer URL of the identity provider."]
+    #[doc = "How the provider signs people in: `oidc` (OpenID Connect) or `saml` (SAML 2.0)."]
+    #[schema(example = "oidc")]
+    pub protocol: String,
+    #[doc = "The issuer URL of the identity provider; for `saml`, its entity id."]
     #[schema(example = "https://login.acme.example")]
     pub issuer: String,
-    #[doc = "The client id Kaeso uses."]
+    #[doc = "The client id Kaeso uses; empty for `saml`."]
     pub client_id: String,
+    #[doc = "The SAML settings; `null` for `oidc`."]
+    pub saml: Option<SamlView>,
     #[doc = "The email domains that sign in through it, and whether each is\n\
         verified. Only a verified domain's addresses sign in or join through\n\
         the provider."]
     pub domains: Vec<SsoDomain>,
-    #[doc = "The master key id that wraps the client secret."]
+    #[doc = "The master key id that wraps the client secret; empty for `saml`."]
     pub key_id: String,
-    #[doc = "Where the provider must send users back (register it there)."]
+    #[doc = "Where the provider must send users back (register it there): the\n\
+        OpenID Connect redirect URL, or for `saml` the assertion consumer service."]
     pub redirect_url: String,
     #[doc = "The name on the sign-in button, such as `Acme ID`; `null`: the button\n\
         says SSO."]
@@ -54,6 +61,66 @@ pub struct SsoView {
         unknown or after `issuer` or `client_id` changes. With `false`, it isn't\n\
         offered to confirm one, so members confirm with a password or a sign-in link."]
     pub confirms_sign_in: Option<bool>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "The SAML 2.0 settings of an SSO connection.")]
+pub struct SamlView {
+    #[doc = "Where Kaeso sends the sign-in request (HTTP-Redirect)."]
+    #[schema(example = "https://login.acme.example/saml/sso")]
+    pub sso_url: String,
+    #[doc = "The certificates the provider's signatures are checked against: one, or
+        more while the provider changes its certificate (at most four)."]
+    pub certificates: Vec<SamlCertificate>,
+    #[doc = "Where the provider's metadata is read from; `null` when it was pasted. Kaeso
+        reads it again every six hours, and when an answer's signature doesn't verify."]
+    pub metadata_url: Option<String>,
+    #[doc = "When the metadata was last read from `metadata_url`; `null` when it was pasted."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub metadata_read_at: Option<time::OffsetDateTime>,
+    #[doc = "The name-id format Kaeso asks for: `email`, `persistent` or `unspecified`."]
+    #[schema(example = "email")]
+    pub name_id_format: String,
+    #[doc = "The attribute with the email address; `null`: the name id is the address."]
+    pub email_attribute: Option<String>,
+    #[doc = "The attribute with the person's name; `null`: no name is read."]
+    pub name_attribute: Option<String>,
+    #[doc = "The attribute with the person's groups; `null`: the attribute named like
+        the group settings' claim."]
+    pub groups_attribute: Option<String>,
+    #[doc = "Whether a sign-in started at the provider, without a request from Kaeso,
+        is accepted."]
+    pub idp_initiated: bool,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "A signing certificate of a SAML identity provider.")]
+pub struct SamlCertificate {
+    #[doc = "The SHA-256 fingerprint of the certificate, in hex."]
+    pub sha256: String,
+    #[doc = "When the certificate expires; `null` when it doesn't say."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub not_after: Option<time::OffsetDateTime>,
+}
+
+fn saml_view(settings: saml_store::Settings) -> ApiResult<SamlView> {
+    Ok(SamlView {
+        certificates: crate::platform::auth::saml::certificates(&settings)?
+            .into_iter()
+            .map(|c| SamlCertificate {
+                sha256: c.sha256,
+                not_after: c.not_after,
+            })
+            .collect(),
+        sso_url: settings.sso_url,
+        metadata_url: settings.metadata_url,
+        metadata_read_at: settings.metadata_read_at,
+        name_id_format: settings.name_id_format,
+        email_attribute: settings.email_attribute,
+        name_attribute: settings.name_attribute,
+        groups_attribute: settings.groups_attribute,
+        idp_initiated: settings.idp_initiated,
+    })
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -96,13 +163,33 @@ pub struct SecurityView {
     #[doc = "Where an identity provider must send users back: the redirect URL\n\
         to register in its OpenID Connect app, also before a connection exists."]
     pub sso_redirect_url: String,
+    #[doc = "The SAML assertion consumer service: where an identity provider posts
+        its answer, to register in its SAML app, also before a connection exists."]
+    pub saml_acs_url: String,
+    #[doc = "Kaeso's SAML entity id for this org, the audience to register at the
+        identity provider; the address also serves the service provider metadata."]
+    pub saml_entity_id: String,
     #[doc = "Who the organization's shared links may reach, and for how long."]
     pub shared_links: crate::platform::share::SharedLinksPolicy,
 }
 
 async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
     let verified_at = oidc::verified_at(&state.pg, org.id).await?;
+    let saml = match saml_store::get(&state.pg, org.id).await? {
+        Some(settings) => Some(saml_view(settings)?),
+        None => None,
+    };
+    let redirect_url = |protocol: &str| {
+        if protocol == oidc::SAML {
+            crate::platform::auth::saml::acs_url(state, OrgId::from_uuid(org.id))
+        } else {
+            crate::auth::oidc::redirect_url(state)
+        }
+    };
     let sso = oidc::get(&state.pg, org.id).await?.map(|c| SsoView {
+        saml: saml.filter(|_| c.protocol == oidc::SAML),
+        redirect_url: redirect_url(&c.protocol),
+        protocol: c.protocol,
         domains: c
             .domains
             .iter()
@@ -120,7 +207,6 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         issuer: c.issuer,
         client_id: c.client_id,
         key_id: c.key_id,
-        redirect_url: crate::auth::oidc::redirect_url(state),
         name: c.display_name,
         auto_redirect: c.auto_redirect,
         require_email_verified: c.require_email_verified,
@@ -145,6 +231,8 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         sso_default_role,
         sso,
         sso_redirect_url: crate::auth::oidc::redirect_url(state),
+        saml_acs_url: crate::platform::auth::saml::acs_url(state, OrgId::from_uuid(org.id)),
+        saml_entity_id: crate::platform::auth::saml::entity_id(state, OrgId::from_uuid(org.id)),
         shared_links: crate::platform::share::SharedLinksPolicy::of(
             &kaeso_store::pg::shared_links::policy(&state.pg, org.id).await?,
         ),
@@ -171,11 +259,18 @@ pub async fn get(
 #[serde(deny_unknown_fields)]
 #[schema(description = "An SSO connection.")]
 pub struct SsoRequest {
-    #[doc = "The issuer URL; Kaeso fetches `/.well-known/openid-configuration` from it."]
+    #[doc = "How the provider signs people in: `oidc` (the default) or `saml`. An org
+        has one connection, so sending the other protocol replaces it."]
+    #[schema(example = "oidc")]
+    pub protocol: Option<String>,
+    #[doc = "For `oidc`, required: the issuer URL; Kaeso fetches
+        `/.well-known/openid-configuration` from it. Not sent for `saml`."]
     #[schema(example = "https://login.acme.example")]
-    pub issuer: String,
-    #[doc = "The client id registered at the provider."]
-    pub client_id: String,
+    pub issuer: Option<String>,
+    #[doc = "For `oidc`, required: the client id registered at the provider."]
+    pub client_id: Option<String>,
+    #[doc = "For `saml`, required: the SAML settings."]
+    pub saml: Option<SamlRequest>,
     #[doc = "The client secret. Required when creating or when `issuer` or\n\
         `client_id` changes; leave out otherwise to keep the stored one. Never\n\
         returned."]
@@ -208,28 +303,54 @@ pub struct SsoRequest {
     pub require_email_verified: Option<bool>,
 }
 
-#[utoipa::path(
-    put,
-    path = "/orgs/{org}/security/sso",
-    summary = "Sets up or replaces the SSO connection. The provider's discovery\n\
-    document is fetched first, so a mistake shows now, not at sign-in.",
-    description = "A new `issuer` or `client_id` ends every session the previous provider \
-    signed in to the org, and the agents and portal grants approved in them, since that provider \
-    no longer vouches for them.",
-    tag = "orgs",
-    params(("org" = OrgId, Path)),
-    request_body = SsoRequest,
-    responses((status = 200, body = SecurityView))
-)]
-pub async fn put_sso(
-    State(state): State<AppState>,
-    ctx: Ctx,
-    Path(_org): Path<String>,
-    Body(req): Body<SsoRequest>,
-) -> ApiResult<Json<SecurityView>> {
-    let scope = ctx.org()?;
-    let org = scope.id();
-    let issuer = url::Url::parse(req.issuer.trim())
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "The SAML 2.0 settings of an SSO connection.")]
+pub struct SamlRequest {
+    #[doc = "The address of the provider's metadata; Kaeso reads its entity id,
+        sign-in address and signing certificates from it now, and the address and
+        certificates again every six hours. Send this or `metadata_xml`; leave both
+        out to keep what is stored."]
+    #[schema(example = "https://login.acme.example/saml/metadata")]
+    pub metadata_url: Option<String>,
+    #[doc = "The provider's metadata XML, pasted. It isn't read again, so paste it anew
+        while the provider lists both its old and new certificate."]
+    pub metadata_xml: Option<String>,
+    #[doc = "The name-id format to ask for: `email` (the default), `persistent` or
+        `unspecified`. Leave out to keep the stored one."]
+    #[schema(example = "email")]
+    pub name_id_format: Option<String>,
+    #[doc = "The attribute with the email address. Leave out to keep the stored
+        one; an empty string reads the address from the name id."]
+    #[schema(example = "email")]
+    pub email_attribute: Option<String>,
+    #[doc = "The attribute with the person's name. Leave out to keep the stored
+        one; an empty string reads no name."]
+    #[schema(example = "displayName")]
+    pub name_attribute: Option<String>,
+    #[doc = "The attribute with the person's groups, read for the org's group
+        rules. Leave out to keep the stored one; an empty string reads the
+        attribute named like the group settings' claim."]
+    #[schema(example = "groups")]
+    pub groups_attribute: Option<String>,
+    #[doc = "Accept a sign-in started at the provider, without a request from
+        Kaeso. Leave out to keep the stored choice; off for a new connection."]
+    pub idp_initiated: Option<bool>,
+}
+
+struct OidcTarget {
+    issuer: String,
+    client_id: String,
+    sealed: Sealed,
+}
+
+async fn oidc_target(
+    state: &AppState,
+    org: OrgId,
+    req: &SsoRequest,
+    existing: Option<&oidc::Connection>,
+) -> ApiResult<OidcTarget> {
+    let issuer = url::Url::parse(req.issuer.as_deref().unwrap_or_default().trim())
         .map_err(|_| ApiError::invalid("issuer", "`issuer` must be a URL."))?;
     if !matches!(issuer.scheme(), "https" | "http") {
         return Err(ApiError::invalid(
@@ -248,8 +369,261 @@ pub async fn put_sso(
         ));
     }
     let issuer = issuer.as_str().trim_end_matches('/').to_owned();
-    if req.client_id.trim().is_empty() {
+    let client_id = req.client_id.as_deref().unwrap_or_default().trim();
+    if client_id.is_empty() {
         return Err(ApiError::invalid("client_id", "`client_id` is required."));
+    }
+    let secret: String = match (&req.client_secret, existing) {
+        (Some(s), _) => s.expose_secret().to_owned(),
+        (None, Some(c)) if c.issuer != issuer || c.client_id != client_id => {
+            return Err(ApiError::invalid(
+                "client_secret",
+                "Send `client_secret` again when you change `issuer` or `client_id`.",
+            ));
+        }
+        (None, Some(c)) => {
+            let sealed = Sealed {
+                ciphertext: c.secret_ciphertext.clone(),
+                nonce: c.secret_nonce.clone(),
+                wrapped_key: c.wrapped_key.clone(),
+                key_id: c.key_id.clone(),
+            };
+            let plain = kaeso_crypto::open(&state.keyring, &sealed, &secret_aad(org))
+                .map_err(ApiError::internal)?;
+            String::from_utf8(plain.expose_secret().clone()).map_err(ApiError::internal)?
+        }
+        (None, None) => {
+            return Err(ApiError::invalid(
+                "client_secret",
+                "`client_secret` is required for a new connection.",
+            ));
+        }
+    };
+    Provider::discover(state, &issuer, client_id, secret.clone())
+        .await
+        .map_err(|e| {
+            tracing::info!(error = %e, "SSO connection unusable");
+            ApiError::invalid("issuer", e.message())
+        })?;
+    let sealed = kaeso_crypto::seal(&state.keyring, secret.as_bytes(), &secret_aad(org))
+        .map_err(ApiError::internal)?;
+    Ok(OidcTarget {
+        issuer,
+        client_id: client_id.to_owned(),
+        sealed,
+    })
+}
+
+fn attribute(
+    field: &str,
+    sent: Option<&str>,
+    stored: Option<&String>,
+) -> ApiResult<Option<String>> {
+    match sent.map(str::trim) {
+        None => Ok(stored.cloned()),
+        Some("") => Ok(None),
+        Some(name) if name.chars().count() > 200 || name.chars().any(char::is_control) => Err(
+            ApiError::invalid(field, format!("`{field}` is at most 200 characters.")),
+        ),
+        Some(name) => Ok(Some(name.to_owned())),
+    }
+}
+
+/// Whether a SAML save keeps the stored metadata: it sends neither an address nor a document.
+fn keeps_metadata(req: &SsoRequest) -> bool {
+    req.saml.as_ref().is_some_and(|saml| {
+        saml.metadata_url
+            .as_deref()
+            .is_none_or(|u| u.trim().is_empty())
+            && saml
+                .metadata_xml
+                .as_deref()
+                .is_none_or(|x| x.trim().is_empty())
+    })
+}
+
+async fn saml_target(
+    state: &AppState,
+    org: OrgId,
+    req: &SsoRequest,
+    stored: Option<(&oidc::Connection, saml_store::Settings)>,
+) -> ApiResult<(String, saml_store::Settings)> {
+    let Some(saml) = &req.saml else {
+        return Err(ApiError::invalid(
+            "saml",
+            "`saml` is required for a SAML connection.",
+        ));
+    };
+    if req.issuer.is_some() || req.client_id.is_some() || req.client_secret.is_some() {
+        return Err(ApiError::invalid(
+            "protocol",
+            "A SAML connection takes no `issuer`, `client_id` or `client_secret`.",
+        ));
+    }
+    let unusable = |param: &str, e: SamlError| {
+        tracing::info!(error = %e, "SAML metadata unusable");
+        ApiError::invalid(param, e.message())
+    };
+    let metadata_url = saml
+        .metadata_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| !u.is_empty());
+    let metadata_xml = saml
+        .metadata_xml
+        .as_deref()
+        .filter(|x| !x.trim().is_empty());
+    let (issuer, sso_url, certificates, metadata_url, (read_at, checked_at)) =
+        match (metadata_url, metadata_xml, &stored) {
+            (Some(_), Some(_), _) => {
+                return Err(ApiError::invalid(
+                    "saml.metadata_xml",
+                    "Send either `metadata_url` or `metadata_xml`, not both.",
+                ));
+            }
+            (Some(url), None, _) => {
+                let parsed = url::Url::parse(url)
+                    .ok()
+                    .filter(|u| matches!(u.scheme(), "https" | "http"))
+                    .ok_or_else(|| {
+                        ApiError::invalid(
+                            "saml.metadata_url",
+                            "`metadata_url` must be an https URL.",
+                        )
+                    })?;
+                let metadata = crate::auth::saml::fetch_idp_metadata(
+                    state.config.auth.oidc_allow_private_networks,
+                    parsed.as_str(),
+                )
+                .await
+                .map_err(|e| unusable("saml.metadata_url", e))?;
+                (
+                    metadata.entity_id,
+                    metadata.sso_url,
+                    metadata.certificates,
+                    Some(parsed.to_string()),
+                    (Some(state.clock.now()), Some(state.clock.now())),
+                )
+            }
+            (None, Some(xml), _) => {
+                let metadata = crate::auth::saml::parse_idp_metadata(xml)
+                    .map_err(|e| unusable("saml.metadata_xml", e))?;
+                (
+                    metadata.entity_id,
+                    metadata.sso_url,
+                    metadata.certificates,
+                    None,
+                    (None, None),
+                )
+            }
+            (None, None, Some((connection, settings))) => (
+                connection.issuer.clone(),
+                settings.sso_url.clone(),
+                crate::platform::auth::saml::certificates(settings)?,
+                settings.metadata_url.clone(),
+                (settings.metadata_read_at, settings.metadata_checked_at),
+            ),
+            (None, None, None) => {
+                return Err(ApiError::invalid(
+                    "saml.metadata_url",
+                    "Send `metadata_url` or `metadata_xml` for a new SAML connection.",
+                ));
+            }
+        };
+    if !crate::services::saml_metadata::sign_in_page_allowed(
+        state,
+        metadata_url.as_deref(),
+        &sso_url,
+    ) {
+        return Err(ApiError::invalid(
+            "saml",
+            "The identity provider's sign-in address must be an https URL.",
+        ));
+    }
+    let stored = stored.as_ref().map(|(_, settings)| settings);
+    let name_id_format = match saml.name_id_format.as_deref() {
+        None => stored.map_or_else(
+            || NameIdFormat::Email.as_str().to_owned(),
+            |s| s.name_id_format.clone(),
+        ),
+        Some(format) => NameIdFormat::parse(format)
+            .ok_or_else(|| {
+                ApiError::invalid(
+                    "saml.name_id_format",
+                    "`name_id_format` is `email`, `persistent` or `unspecified`.",
+                )
+            })?
+            .as_str()
+            .to_owned(),
+    };
+    Ok((
+        issuer,
+        saml_store::Settings {
+            org_id: org.uuid(),
+            sso_url,
+            certificates: certificates.into_iter().map(|c| c.der_base64).collect(),
+            metadata_url,
+            metadata_read_at: read_at,
+            metadata_checked_at: checked_at,
+            name_id_format,
+            email_attribute: attribute(
+                "saml.email_attribute",
+                saml.email_attribute.as_deref(),
+                stored.and_then(|s| s.email_attribute.as_ref()),
+            )?,
+            name_attribute: attribute(
+                "saml.name_attribute",
+                saml.name_attribute.as_deref(),
+                stored.and_then(|s| s.name_attribute.as_ref()),
+            )?,
+            groups_attribute: attribute(
+                "saml.groups_attribute",
+                saml.groups_attribute.as_deref(),
+                stored.and_then(|s| s.groups_attribute.as_ref()),
+            )?,
+            idp_initiated: saml
+                .idp_initiated
+                .unwrap_or_else(|| stored.is_some_and(|s| s.idp_initiated)),
+        },
+    ))
+}
+
+#[utoipa::path(
+    put,
+    path = "/orgs/{org}/security/sso",
+    summary = "Sets up or replaces the SSO connection. The provider's discovery\n\
+    document or SAML metadata is read first, so a mistake shows now, not at sign-in.",
+    description = "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every \
+    session the previous provider signed in to the org, and the agents and portal grants \
+    approved in them, since that provider no longer vouches for them.",
+    tag = "orgs",
+    params(("org" = OrgId, Path)),
+    request_body = SsoRequest,
+    responses((status = 200, body = SecurityView))
+)]
+pub async fn put_sso(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_org): Path<String>,
+    Body(req): Body<SsoRequest>,
+) -> ApiResult<Json<SecurityView>> {
+    let scope = ctx.org()?;
+    let org = scope.id();
+    let protocol = match req.protocol.as_deref() {
+        None | Some(oidc::OIDC) => oidc::OIDC,
+        Some(oidc::SAML) => oidc::SAML,
+        Some(_) => {
+            return Err(ApiError::invalid(
+                "protocol",
+                "`protocol` is `oidc` or `saml`.",
+            ));
+        }
+    };
+    if protocol == oidc::OIDC && req.saml.is_some() {
+        return Err(ApiError::invalid(
+            "saml",
+            "Send `saml` only with the protocol `saml`.",
+        ));
     }
     let mut domains = Vec::new();
     for (i, d) in req.domains.iter().enumerate() {
@@ -304,51 +678,44 @@ pub async fn put_sso(
     let require_email_verified = req
         .require_email_verified
         .unwrap_or_else(|| existing.as_ref().is_none_or(|c| c.require_email_verified));
-    let secret: String = match (&req.client_secret, &existing) {
-        (Some(s), _) => s.expose_secret().to_owned(),
-        (None, Some(c)) if c.issuer != issuer || c.client_id != req.client_id.trim() => {
-            return Err(ApiError::invalid(
-                "client_secret",
-                "Send `client_secret` again when you change `issuer` or `client_id`.",
-            ));
-        }
-        (None, Some(c)) => {
-            let sealed = Sealed {
-                ciphertext: c.secret_ciphertext.clone(),
-                nonce: c.secret_nonce.clone(),
-                wrapped_key: c.wrapped_key.clone(),
-                key_id: c.key_id.clone(),
-            };
-            let plain = kaeso_crypto::open(&state.keyring, &sealed, &secret_aad(org))
-                .map_err(ApiError::internal)?;
-            String::from_utf8(plain.expose_secret().clone()).map_err(ApiError::internal)?
-        }
-        (None, None) => {
-            return Err(ApiError::invalid(
-                "client_secret",
-                "`client_secret` is required for a new connection.",
-            ));
-        }
+    let (issuer, client_id, sealed, mut saml) = if protocol == oidc::SAML {
+        let stored = match existing.as_ref().filter(|c| c.protocol == oidc::SAML) {
+            Some(connection) => saml_store::get(&state.pg, scope.org.id)
+                .await?
+                .map(|settings| (connection, settings)),
+            None => None,
+        };
+        let (issuer, settings) = saml_target(&state, org, &req, stored).await?;
+        let unsealed = Sealed {
+            ciphertext: Vec::new(),
+            nonce: Vec::new(),
+            wrapped_key: Vec::new(),
+            key_id: String::new(),
+        };
+        (issuer, String::new(), unsealed, Some(settings))
+    } else {
+        let target = oidc_target(
+            &state,
+            org,
+            &req,
+            existing.as_ref().filter(|c| c.protocol == oidc::OIDC),
+        )
+        .await?;
+        (target.issuer, target.client_id, target.sealed, None)
     };
-    Provider::discover(&state, &issuer, req.client_id.trim(), secret.clone())
-        .await
-        .map_err(|e| {
-            tracing::info!(error = %e, "SSO connection unusable");
-            ApiError::invalid("issuer", e.message())
-        })?;
-    let sealed = kaeso_crypto::seal(&state.keyring, secret.as_bytes(), &secret_aad(org))
-        .map_err(ApiError::internal)?;
     let mut tx = state.pg.begin().await?;
     let mut row = lock_changeable(&mut tx, &ctx).await?;
-    let repointed = oidc::get(&mut *tx, scope.org.id)
-        .await?
-        .is_some_and(|c| c.issuer != issuer || c.client_id != req.client_id.trim());
+    let before = oidc::get(&mut *tx, scope.org.id).await?;
+    let repointed = before
+        .as_ref()
+        .is_some_and(|c| c.protocol != protocol || c.issuer != issuer || c.client_id != client_id);
     let stored = oidc::upsert(
         &mut tx,
         &oidc::Connection {
             org_id: scope.org.id,
+            protocol: protocol.to_owned(),
             issuer: issuer.clone(),
-            client_id: req.client_id.trim().to_owned(),
+            client_id: client_id.clone(),
             secret_ciphertext: sealed.ciphertext,
             secret_nonce: sealed.nonce,
             wrapped_key: sealed.wrapped_key,
@@ -371,6 +738,25 @@ pub async fn put_sso(
             kaeso_core::email::display_domain(&domain)
         )));
     }
+    if let Some(settings) = &mut saml {
+        // Kept metadata is read again here, under the locks the metadata refresh takes and in its
+        // order (the connection row, then these settings), so a refresh that committed after the
+        // read above isn't undone by the copy taken then.
+        let same_provider = before
+            .as_ref()
+            .is_some_and(|c| c.protocol == oidc::SAML && c.issuer == issuer);
+        if keeps_metadata(&req)
+            && same_provider
+            && let Some(locked) = saml_store::lock(&mut *tx, scope.org.id).await?
+        {
+            settings.sso_url = locked.sso_url;
+            settings.certificates = locked.certificates;
+            settings.metadata_url = locked.metadata_url;
+            settings.metadata_read_at = locked.metadata_read_at;
+            settings.metadata_checked_at = locked.metadata_checked_at;
+        }
+        saml_store::upsert(&mut *tx, settings).await?;
+    }
     row.sso_default_preset = default_role.as_ref().map(|g| g.preset.clone());
     row.sso_default_role_id = default_role.and_then(|g| g.role_id);
     orgs::update(&mut *tx, &row).await?;
@@ -381,9 +767,19 @@ pub async fn put_sso(
     } else {
         sessions::Ended::default()
     };
-    let mut after = serde_json::json!({ "issuer": issuer, "client_id": req.client_id.trim(), "domains": domains, "default_preset": row.sso_default_preset, "default_role": row.sso_default_role_id.map(|r| kaeso_core::id::RoleId::from_uuid(r).to_string()), "secret_replaced": req.client_secret.is_some(), "name": display_name, "auto_redirect": auto_redirect, "require_email_verified": require_email_verified });
+    let mut after = serde_json::json!({ "protocol": protocol, "issuer": issuer, "client_id": client_id, "domains": domains, "default_preset": row.sso_default_preset, "default_role": row.sso_default_role_id.map(|r| kaeso_core::id::RoleId::from_uuid(r).to_string()), "secret_replaced": req.client_secret.is_some(), "name": display_name, "auto_redirect": auto_redirect, "require_email_verified": require_email_verified });
     if let Some(fields) = after.as_object_mut() {
         fields.extend(ended.counts());
+        if let Some(settings) = &saml {
+            let fingerprints: Vec<String> = crate::platform::auth::saml::certificates(settings)?
+                .into_iter()
+                .map(|c| c.sha256)
+                .collect();
+            fields.insert(
+                "saml".into(),
+                serde_json::json!({ "sso_url": settings.sso_url, "certificates": fingerprints, "metadata_url": settings.metadata_url, "name_id_format": settings.name_id_format, "email_attribute": settings.email_attribute, "name_attribute": settings.name_attribute, "groups_attribute": settings.groups_attribute, "idp_initiated": settings.idp_initiated }),
+            );
+        }
     }
     ctx.audit(Some(org), Action::SecuritySsoUpdate)
         .target("org", org)
@@ -576,7 +972,7 @@ async fn end_other_sign_ins(
     password or a sign-in link anywhere on the install, and their sessions from those end, with the \
     agents and portal grants approved in them, except the session making the request. Guests, \
     members at other domains, keep their own sign-in. A sign-in link from \
-    `kaeso user sign-in-link` still works.",
+    `kaeso-gateway user sign-in-link` still works.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = Switch,
