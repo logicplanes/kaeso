@@ -616,7 +616,7 @@ async fn a_held_model_is_skipped_only_when_the_request_can_reach_a_ready_one() {
     let r = ask(
         &env,
         "cheap",
-        "Hi [mock:fail=gpt-4o-mini overloaded] [mock:fail=claude-haiku-4-5 rate-limit]",
+        "Hi [mock:fail=gpt-4o-mini overloaded-503] [mock:fail=claude-haiku-4-5 rate-limit]",
     )
     .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
