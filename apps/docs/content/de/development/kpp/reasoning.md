@@ -5,12 +5,12 @@ description: Wie die Codecs Reasoning, seine Einstellungen und seine Signaturen 
 order: 3
 ---
 
-Anthropic signiert seine Thinking-Blöcke, OpenAI verschlüsselt seine Reasoning-Items, und Gemini setzt Thought Signatures auf die Parts seiner Antworten. Opakes Reasoning (Signaturen, verschlüsselter Inhalt, Item-IDs) wird immer nur an den Dialekt und den Anbieter zurückgespielt, die es ausgegeben haben.
+Anthropic signiert seine Thinking-Blöcke, OpenAI verschlüsselt seine Reasoning-Items, und Gemini setzt Thought Signatures auf die Parts seiner Antworten. Opakes Reasoning (Signaturen, verschlüsselter Inhalt, Item-IDs) wird immer nur an einen Anbieter zurückgespielt, der es prüfen kann. Das sind der Dialekt und der Anbieter, die es ausgegeben haben, oder für das Thinking eines Claude-Modells jede Plattform, die Claude anbietet ([Signaturen über Modelle hinweg](#signaturen-über-modelle-hinweg)).
 
 ## Welches Reasoning zurückgespielt wird
 
 - **In Anfragen** werden lesbarer Reasoning-Text und Zusammenfassungen, die an einen anderen Dialekt gehen, als Hinweis weggelassen. Der [Reasoning-Blob](#reasoning-blobs) daneben stellt den Originalblock wieder her, wenn die Unterhaltung zu ihrem Anbieter zurückkehrt.
-- **Ohne Signatur** geht ein Anthropic-`thinking`-Block, der aus Anthropic Messages gelesen wurde, so an Anthropic zurück, wie er ankam, in Anfragen und Antworten. Eine fehlende `signature` bleibt fehlend, und `signature: ""` bleibt `""`. Unsigniertes Anthropic-Reasoning, das nicht aus Anthropic Messages gelesen wurde, etwa ein von Code gebauter Block, hat nichts zum Zurückspielen und wird weggelassen.
+- **Ohne Signatur** geht ein Anthropic-`thinking`-Block, der aus Anthropic Messages gelesen wurde, so zurück, wie er ankam, in Anfragen und Antworten. Eine fehlende `signature` bleibt fehlend, und `signature: ""` bleibt `""`. Ein Claude-Modell bekommt keinen solchen Block, da Claude sie ablehnt ([Thinking, das Claude ablehnt](#thinking-das-claude-ablehnt)). Unsigniertes Anthropic-Reasoning, das nicht aus Anthropic Messages gelesen wurde, etwa ein von Code gebauter Block, hat nichts zum Zurückspielen und wird weggelassen.
 - **In Antworten** wird Reasoning eines anderen Dialekts in der Reasoning-Form der App gezeigt, wo diese eine hat. Dort reist der Originalblock in einem Reasoning-Blob mit, sodass es in der nächsten Runde wieder seinen Ursprung erreicht. Apps von OpenAI Chat haben keine solche Form, daher bewahrt das Gateway ihr Reasoning zwischen den Runden auf.
 
 ## Aufwand und Budget
@@ -135,6 +135,8 @@ Beide Anfrage-Decoder erkennen einen Blob, wo immer er steht (`continuity::unwra
 - **Nie mit Daten des Anbieters verwechselt.** Das Präfix enthält `:`, das weder im base64-Alphabet der Anthropic-Signaturen noch im base64url-Alphabet des verschlüsselten Inhalts von OpenAI vorkommt. Ein Wert mit dem Präfix, der sich nicht dekodieren lässt, bleibt als opake Daten des Anbieters erhalten, und der Anbieter lehnt ihn dann ab, sodass nichts stillschweigend wegfällt.
 - **Von Kaeso weder verschlüsselt noch signiert.** Er enthält, was die App schon gesehen hat, und Daten, die nur der ausgebende Anbieter prüfen kann.
 
+Auch Reasoning im eigenen Dialekt der App reist in einem Blob, wenn ein anderer als der Hersteller des Formats es geschrieben hat ([Versiegeltes Reasoning](#versiegeltes-reasoning)).
+
 Anfragen aus anderen Dialekten fordern bei OpenAI Responses `include: ["reasoning.encrypted_content"]` an, wenn sie einen Aufwand außer `none` oder ein Thinking-Budget setzen. Sie fordern es auch an, wenn sie das Thinking für ein Modell einschalten, von dem das Gateway weiß, dass es Reasoning beherrscht ([Lesbares Reasoning und Zusammenfassungen](#lesbares-reasoning-und-zusammenfassungen)). Sonst kann Kaeso nicht erkennen, ob das Modell Reasoning beherrscht, und OpenAI lehnt verschlüsseltes Reasoning für Modelle ab, die keines beherrschen. Da diese Anfragen `store: false` tragen ([Speicherung und IDs bei Responses](cross-format.md#speicherung-und-ids-bei-responses)), wird Reasoning ohne verschlüsselten Inhalt nicht an OpenAI gesendet, das seine Item-ID nicht auflösen könnte.
 
 ### Vom Gateway aufbewahrtes Reasoning
@@ -148,3 +150,37 @@ Chat Completions hat kein Feld für Reasoning, und KPP erfindet keines. Die Antw
 Die Encoder spielen wiederhergestellte Blöcke nur an ihren eigenen Anbieter zurück. Für Anthropic bittet eine Anfrage, die sie zurückspielt, Anthropic, einen Block zu verwerfen, dessen Unterhaltung sich geändert hat, statt die Anfrage abzulehnen ([Anthropic Messages](anthropic-messages.md)).
 
 Eine Responses-App, die kein `store: false` sendet, kann mit `item_reference`-Items auf das Reasoning und die Nachrichten einer Antwort zeigen, statt sie zurückzusenden. Für eine solche App bewahrt das Gateway jeden Reasoning-Block vor einem Tool-Aufruf auf (`continuity::items_for_tool_calls`, `ReasoningCollector::every`), also die, die ihre Antwort als Reasoning-Items trug, signiert oder nicht, denn DeepSeek zum Beispiel braucht sein einfaches Reasoning zurück. Außerdem bewahrt es den Text direkt vor jedem Aufruf als reinen Text auf, eine Liste von Teilen je Nachrichten-Item (`CarriedReasoning::messages`), wo das Projekt beim Anbieter gespeicherte Antworten erlaubt (`Carry::text`); Text nach dem letzten Aufruf nicht. Der Responses-Decoder liest ein `item_reference` auf ein Reasoning-Item als `Block::Reasoning` und eines auf eine Nachricht als leeren `Block::Text`, der dafür steht (`openai_responses::reference`). Den Text setzt das Gateway zuerst ein (`continuity::resolve_message_references`), vor den Guardrails der Anfrage, die ihn wie jeden anderen Text prüfen. Die Verweise vor einem Aufruf nehmen den Text, der direkt vor diesem Aufruf aufbewahrt wurde. `continuity::resolve_kept_references` setzt das aufbewahrte Reasoning der Tool-Aufrufe des Zugs vor jeden Aufruf und jede aufbewahrte Nachricht der Reihe nach dort ein, wo ihr Verweis steht. Verweise auf Reasoning in Zügen ohne Tool-Aufrufe lässt es weg. Es nennt den ersten Verweis, für den es nichts hat (`continuity::Unresolved`); diesen lehnt das Gateway ab: Reasoning oder Text, der nicht aufbewahrt ist, oder eine Nachricht außerhalb eines Tool-Zugs. Ein Responses-Anbieter, der von der Anfrage nichts aufbewahrt, könnte Reasoning nur über die ID nachschlagen; aufbewahrtes Reasoning ohne Text und ohne verschlüsselten Inhalt beantwortet dort seinen Verweis, wird aber nicht gesendet.
+
+## Signaturen über Modelle hinweg
+
+Jeder Reasoning-Block hält fest, woher er stammt: seinen Dialekt, seinen Anbieter und die Modellfamilie aus dem Katalog, etwa `claude-opus` oder `deepseek-flash` (`Origin::family`). Das Gateway setzt die Familie bei jeder Anfrage aus KPMR (`EgressCtx::with_family`). Ein Block geht dann nur an ein Modell zurück, das ihn prüfen kann (`cross::reasoning_replayable`):
+
+| Reasoning von | Geht zurück an |
+| --- | --- |
+| einem Claude-Modell | jedes Claude-Modell auf jeder Plattform: Anthropic, Amazon Bedrock, Google Cloud oder ein Gateway, das Claude anbietet |
+| einem anderen Modell | seinen eigenen Anbieter, nie an ein Claude-Modell |
+| einer App, ohne festgehaltene Herkunft | jeden Anbieter seines Dialekts |
+
+Anthropic dokumentiert, dass Thinking-Signaturen auf jeder Plattform funktionieren, die Claude anbietet. Ein Claude-Modell verwirft Blöcke eines anderen Claude-Modells, die es nicht lesen kann, ohne die Anfrage abzulehnen. Eine Signatur, die es nicht entschlüsseln kann, beantwortet es dagegen immer mit 400 ([Thinking](https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption)).
+
+### Versiegeltes Reasoning
+
+Eine App sendet zurück, was sie bekommen hat, ohne zu wissen, wer es geschrieben hat. Rohe Daten in der `signature` einer Anthropic-Messages-App gelten daher als die von Claude, im `encrypted_content` einer OpenAI-Responses-App als die von OpenAI. Reasoning im eigenen Dialekt der App, das ein anderes Modell geschrieben hat, erreicht die App deshalb versiegelt (`ReplyPolicy::Seal`, `cross::sealed_reasoning`):
+
+- Für Anthropic-Messages-Apps signiertes Thinking eines bekannten Modells, das nicht Claude ist, etwa das von DeepSeek oder Kimi über deren Messages-APIs.
+- Für OpenAI-Responses-Apps Reasoning mit verschlüsseltem Inhalt von einem anderen Anbieter als OpenAI, etwa von xAI.
+
+Ein versiegelter Block sieht aus, wie der Anbieter ihn geschickt hat, nur ist seine Signatur oder sein verschlüsselter Inhalt ein [Reasoning-Blob](#reasoning-blobs). Die Decoder für Anfragen stellen daraus das Original wieder her, das dann nur an seinen eigenen Anbieter zurückgeht. Thinking ohne Signatur hat nichts zu versiegeln und geht so, wie es kam. Ein Stream mit versiegeltem Reasoning wird nicht unverändert durchgereicht (`passthrough::for_stream`).
+
+Eine App kann den Blob in das Feld eines anderen Formats verschieben. Die Grok Build TUI (früher Cursor CLI) tut das: Nach einem Wechsel von Grok zu Claude sendet sie den `encrypted_content` jedes Reasoning-Items von Grok als `signature` eines Thinking-Blocks. Kaeso erkennt dort seinen Blob, und das Reasoning wird für Claude weggelassen.
+
+### Thinking, das Claude ablehnt
+
+Eine Anfrage an ein Claude-Modell lässt außerdem einen `thinking`-Block weg:
+
+- ohne Signatur oder mit `signature: ""`, wie ihn die Grok Build TUI für den `reasoning_content` von DeepSeek sendet;
+- dessen Signatur verschlüsseltes Reasoning von OpenAI ist, ein Fernet-Token, das mit `gAAAAA` beginnt.
+
+Woher eine andere rohe Signatur stammt, kann Kaeso nicht erkennen. Sie geht daher so, wie sie ankam, und Claude lehnt sie womöglich mit 400 ab. Kaeso sendet die Anfrage nicht ohne sie erneut, da es eine abgelehnte Anfrage nie ein zweites Mal sendet ([Wiederholungen](../../api/errors.md#wiederholungen)).
+
+Wie jedes Reasoning, das ein Ziel nicht zurückspielen kann, wird weggelassenes Thinking in `kaeso-left-out` nicht genannt. Eine lange Agent-Sitzung enthält Hunderte Thinking-Blöcke, zu viele für einen Header.

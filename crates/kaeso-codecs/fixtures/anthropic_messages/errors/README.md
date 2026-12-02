@@ -8,6 +8,8 @@
 | `invalid-request-beta-header.meta.json` | HTTP status (and headers) for the body above. | doc: https://platform.claude.com/docs/en/api/beta-headers#error-handling |
 | `invalid-request-prefill.json` | 400 `invalid_request_error` without `request_id` (as shown in the doc). | doc: https://platform.claude.com/docs/en/api/errors#prefill-not-supported |
 | `invalid-request-prefill.meta.json` | HTTP status (and headers) for the body above. | doc: https://platform.claude.com/docs/en/api/errors#prefill-not-supported |
+| `invalid-request-thinking-signature.json` | 400 `invalid_request_error` for a `thinking` block whose `signature` Claude can't verify, such as another model's reasoning an app put there; Claude names the first such block. | live: a live install's request log on 2026-12-02 (`claude-opus-5-5`, status, type and message; request id made up) |
+| `invalid-request-thinking-signature.meta.json` | HTTP status for the body above. | live, as above |
 | `authentication.json` | 401 `authentication_error`. | schema: ErrorResponse, AuthenticationError |
 | `authentication.meta.json` | HTTP status (and headers) for the body above. | schema: ErrorResponse, AuthenticationError |
 | `authentication-invalid-key.json` | 401 `authentication_error` for a key Anthropic doesn't know. | live: `POST /v1/messages` with a made-up `x-api-key` on 2026-11-27 |

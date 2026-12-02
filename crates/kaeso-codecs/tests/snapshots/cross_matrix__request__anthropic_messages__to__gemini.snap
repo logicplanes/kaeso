@@ -644,6 +644,252 @@ expression: outcomes
     "param": null,
     "unsupported": "inference_geo"
   },
+  "grok-build-tui-model-switch": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Find where the release version is read and tell me."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Searching the repository for the version reader."
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "glob": "**/*.rs",
+                  "pattern": "version"
+                },
+                "id": "call-01J0000000000000000000000A",
+                "name": "grep"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call-01J0000000000000000000000A",
+                "name": "grep",
+                "response": {
+                  "output": "src/version.rs:3: pub fn current() -> &'static str"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "command": "sed -n 1,20p src/version.rs",
+                  "description": "Show the version module"
+                },
+                "id": "call-01J0000000000000000000000B",
+                "name": "run_terminal_command"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call-01J0000000000000000000000B",
+                "name": "run_terminal_command",
+                "response": {
+                  "output": "pub fn current() -> &'static str { env!(\"CARGO_PKG_VERSION\") }"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "`src/version.rs` reads it from `CARGO_PKG_VERSION`."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Now add a test for it."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 128000,
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "HIGH"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding agent working in the user's repository."
+          }
+        ]
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Run a shell command in the workspace.",
+              "name": "run_terminal_command",
+              "parametersJsonSchema": {
+                "properties": {
+                  "command": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Search file contents.",
+              "name": "grep",
+              "parametersJsonSchema": {
+                "properties": {
+                  "glob": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pattern"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-opus-5-5:streamGenerateContent?alt=sse"
+  },
+  "grok-build-tui-unsigned-thinking": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "List the files in the docs folder."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "command": "ls docs",
+                  "description": "List the docs folder"
+                },
+                "id": "call_00_0000000000000000000000AA",
+                "name": "run_terminal_command"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_00_0000000000000000000000AA",
+                "name": "run_terminal_command",
+                "response": {
+                  "output": "index.md\nsetup.md"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "`docs` holds `index.md` and `setup.md`."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Thanks. What does setup.md cover?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 64000,
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "MEDIUM"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding agent working in the user's repository."
+          }
+        ]
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Run a shell command in the workspace.",
+              "name": "run_terminal_command",
+              "parametersJsonSchema": {
+                "properties": {
+                  "command": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-haiku-5-5:streamGenerateContent?alt=sse"
+  },
   "image-base64": {
     "body": {
       "contents": [
