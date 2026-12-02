@@ -406,6 +406,13 @@ async fn check(
             tracing::error!(error = %e, "cannot load a project's guardrails");
             crate::services::guardrails::unloaded()
         })?;
+    // As for a live request, a caller over one of its request rates is refused before a
+    // guardrail is asked.
+    if !armed.is_empty() {
+        crate::services::limits::within_request_rates(state, caller, state.clock.now())
+            .await
+            .map_err(pipeline::limited)?;
+    }
     let mut first: Option<(&'static str, DialectId, RequestKind, String)> = None;
     let mut target = None;
     let mut ids = HashSet::new();
