@@ -53,8 +53,8 @@ pub enum Access {
     Org(OrgRight),
     OrgSession(OrgRight),
     Project(ProjectRight),
-    // A project right whose handler then takes only a console session, such as the Playground's:
-    // documented for sessions alone, so no agent gets a tool for it.
+    // A project right for console sessions only, such as the Playground's: API keys and agents are
+    // refused here, as for `OrgSession`, and it is documented for sessions alone.
     ProjectSession(ProjectRight),
 }
 
@@ -593,6 +593,11 @@ async fn check(
                 Caller::Anonymous => return Err(ApiError::Authentication("Sign in first.".into())),
             };
             let project_scope = project_scope.ok_or_else(|| ApiError::not_found("project"))?;
+            if matches!(access, Access::ProjectSession(_))
+                && !matches!(ctx.caller, Caller::Session(_))
+            {
+                return Err(ApiError::PermissionDenied(SESSION_ONLY.into()));
+            }
             if !project_scope.rights.contains(right) {
                 return Err(refused(&ctx.caller, Right::Project(right), "project"));
             }

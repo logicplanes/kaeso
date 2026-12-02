@@ -132,7 +132,7 @@ pub(super) fn status_for(stop: &StopReason) -> (&'static str, Node) {
     let incomplete = |r: &str| ("incomplete", Node::obj().with("reason", Node::str(r)));
     match stop {
         StopReason::MaxTokens => incomplete("max_output_tokens"),
-        StopReason::ContentFilter => incomplete("content_filter"),
+        StopReason::ContentFilter | StopReason::Refusal => incomplete("content_filter"),
         _ => ("completed", Node::null()),
     }
 }

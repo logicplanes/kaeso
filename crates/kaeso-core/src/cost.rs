@@ -6,7 +6,7 @@ use crate::catalogue::{Fields, UnitPrice};
 
 mod unpriced;
 
-pub use unpriced::{Unpriced, unpriced};
+pub use unpriced::{LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, provider_run, unpriced};
 
 const MILLION: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);
 const BILLION: Decimal = Decimal::from_parts(1_000_000_000, 0, 0, false, 0);
@@ -152,10 +152,7 @@ pub fn unpriced_model(
         RequestKind::Decide | RequestKind::Rerank => input,
         _ => true,
     };
-    (!known).then(|| Unpriced {
-        param: "model",
-        feature: model.to_owned(),
-    })
+    (!known).then(|| Unpriced::new("model", model.to_owned()))
 }
 
 /// The prices of a decision: input and cache tokens only. Decision providers bill no output,
@@ -808,10 +805,9 @@ fn units_priced(units: &MediaUnits, prices: &Fields) -> bool {
     })
 }
 
-/// The cost of a request: its tokens, and its media units when it has any.
 // Web searches a provider bills per call, such as Anthropic's and OpenAI's, at the catalogue's
 // price per search.
-fn search_price(prices: &Fields) -> Option<Decimal> {
+pub fn search_price(prices: &Fields) -> Option<Decimal> {
     prices
         .unit_prices
         .iter()
@@ -820,13 +816,20 @@ fn search_price(prices: &Fields) -> Option<Decimal> {
         .map(|p| p.usd)
 }
 
-fn search_cost(usage: &Usage, prices: &Fields) -> Decimal {
-    match (usage.web_searches, search_price(prices)) {
-        (Some(n), Some(usd)) => Decimal::from(n).checked_mul(usd).unwrap_or(Decimal::MAX),
+pub fn searches_cost(searches: u64, prices: &Fields) -> Decimal {
+    match search_price(prices) {
+        Some(usd) if searches > 0 => Decimal::from(searches)
+            .checked_mul(usd)
+            .unwrap_or(Decimal::MAX),
         _ => Decimal::ZERO,
     }
 }
 
+fn search_cost(usage: &Usage, prices: &Fields) -> Decimal {
+    searches_cost(usage.web_searches.unwrap_or(0), prices)
+}
+
+/// The cost of a request: its tokens, and its media units when it has any.
 pub fn cost_with_media(usage: &Usage, prices: &Fields, media: Option<&MediaUnits>) -> Decimal {
     let tokens = cost(usage, prices)
         .checked_add(search_cost(usage, prices))
@@ -960,6 +963,36 @@ mod tests {
             prices.validate(&anthropic),
             Ok(()),
             "`search` is a unit an override may set"
+        );
+    }
+
+    #[test]
+    fn a_number_of_searches_costs_the_price_per_search_and_nothing_without_one() {
+        let mut prices = Fields {
+            input_price: Some(dec!(3)),
+            ..Fields::default()
+        };
+        assert_eq!(search_price(&prices), None);
+        assert_eq!(searches_cost(5, &prices), Decimal::ZERO);
+        prices.unit_prices = Some(vec![crate::catalogue::UnitPrice {
+            per: "search".into(),
+            of: "input".into(),
+            usd: dec!(0.01),
+            ..crate::catalogue::UnitPrice::default()
+        }]);
+        assert_eq!(search_price(&prices), Some(dec!(0.01)));
+        assert_eq!(searches_cost(0, &prices), Decimal::ZERO);
+        assert_eq!(searches_cost(5, &prices), dec!(0.05));
+        let mut usage = Usage::new(0, 0);
+        usage.web_searches = Some(5);
+        assert_eq!(
+            cost_with_media(&usage, &prices, None),
+            searches_cost(5, &prices),
+            "a request settles at what its reservation held for as many searches"
+        );
+        assert_eq!(
+            searches_cost(u64::MAX, &prices),
+            dec!(184467440737095516.15)
         );
     }
 

@@ -362,6 +362,11 @@ fn stop_reasons_map_to_status() {
             json!({"reason": "content_filter"}),
         ),
         (
+            StopReason::Refusal,
+            "incomplete",
+            json!({"reason": "content_filter"}),
+        ),
+        (
             StopReason::StopSequence("x".into()),
             "completed",
             Value::Null,
