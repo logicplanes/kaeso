@@ -266,3 +266,13 @@ def test_message_batches_page_both_ways_and_cancel(an, mock):
                 "model": "claude-sonnet-4-6", "max_tokens": 10, "messages": user("Hi")}}]
         )
     assert "`requests.1`: It names another model" in refused.value.message
+
+    for batch_id in [*ids, running.id]:
+        for _ in range(50):
+            try:
+                an.messages.batches.delete(batch_id)
+                break
+            except anthropic.ConflictError:
+                time.sleep(0.1)
+        with pytest.raises(anthropic.NotFoundError):
+            an.messages.batches.retrieve(batch_id)

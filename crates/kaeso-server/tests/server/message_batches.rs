@@ -752,6 +752,24 @@ async fn the_list_pages_both_ways() {
     let (data, more, _) = page(format!("before_id={third}")).await;
     assert_eq!((data, more), (vec![], false));
 
+    let r = send(
+        &env,
+        &env.key,
+        "DELETE",
+        &format!("/v1/messages/batches/{second}"),
+        None,
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let (data, _, _) = page(format!("limit=5&after_id={second}")).await;
+    assert_eq!(
+        data,
+        vec![first.clone()],
+        "a deleted cursor still marks its place"
+    );
+    let (data, _, _) = page(format!("limit=5&before_id={second}")).await;
+    assert_eq!(data, vec![third.clone()]);
+
     for query in [
         "before_id=x",
         "after_id=msgbatch_x",

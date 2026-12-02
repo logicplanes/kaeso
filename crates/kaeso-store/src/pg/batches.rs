@@ -206,7 +206,8 @@ pub async fn get(
 /// The endpoint a Message Batch's requests ask for; every other batch is one of OpenAI's format.
 pub const MESSAGES_ENDPOINT: &str = "/v1/messages";
 
-/// Where a page of batches starts.
+/// Where a page of batches starts. A batch is created with its time-ordered id, so a cursor whose
+/// batch was deleted still marks a place: batches before or after its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cursor {
     /// The newest batches.
@@ -239,8 +240,8 @@ pub async fn list(
              b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
              b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
              WHERE b.org_id = $1 AND b.project_id = $2 \
-             AND (b.endpoint = '/v1/messages') = $5 AND ($3::uuid IS NULL OR (b.created_at, b.id) < ( \
-                 SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3)) \
+             AND (b.endpoint = '/v1/messages') = $5 AND ($3::uuid IS NULL OR COALESCE((b.created_at, b.id) < ( \
+                 SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id < $3)) \
              ORDER BY b.created_at DESC, b.id DESC LIMIT $4",
             org_id,
             project_id,
@@ -258,8 +259,8 @@ pub async fn list(
          b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
          b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
          WHERE b.org_id = $1 AND b.project_id = $2 \
-         AND (b.endpoint = '/v1/messages') = $5 AND (b.created_at, b.id) > ( \
-             SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3) \
+         AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( \
+             SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id > $3) \
          ORDER BY b.created_at, b.id LIMIT $4",
         org_id,
         project_id,
