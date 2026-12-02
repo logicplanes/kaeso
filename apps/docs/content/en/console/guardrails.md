@@ -51,7 +51,7 @@ Add up to 20 custom patterns: a name of lowercase letters, digits and `_`, and a
 
 ## What Kaeso checks
 
-Guardrails check chat requests: OpenAI Chat Completions and Responses, Anthropic Messages, Gemini and the Playground. Embeddings, reranking, decisions, images, audio, video, realtime sessions and token counts pass unchecked.
+Guardrails check chat requests: OpenAI Chat Completions and Responses, Anthropic Messages, Gemini and the Playground. Embeddings, reranking, decisions, images, audio, video, realtime sessions and token counts pass unchecked. A project that uses guardrails runs no [Message Batches](../api/message-batches.md): a batch's requests and replies don't pass one by one, so Kaeso refuses them.
 
 The request phase runs once per request, after Kaeso has read it and knows the caller may use the model, and before the [response cache](response-cache.md) and the first step of an [alias route](../concepts/alias-routes.md). A blocked request is never answered from the cache, and every step of a route gets the checked text.
 

@@ -48,7 +48,7 @@ Jeder Dialektordner hat `requests/`, `responses/`, `streams/`, sofern der Endpun
 | `streams/<name>.sse` | Die exakten SSE-Bytes |
 | `errors/<name>.json` und `errors/<name>.meta.json` | Ein Fehler-Body und `{"status": …, "headers": {…}}`. Antwortet der Codec Apps mit einem anderen Body, etwa der OpenAI-Fehlerform für den String-`error` von SpaceX, enthält `"encoded"` diesen Body, und der Round-Trip vergleicht mit ihm |
 
-Einige Endpunkte haben eigene Unterordner: `count_tokens/` für Anthropic und Gemini und `input_tokens/` für OpenAI Responses, jeweils in `requests/` und `responses/`, und `models/` für Modelllisten (`anthropic_messages/models/`, `gemini/models/` und `openai_chat/models/`, das alle drei OpenAI-Codecs nutzen).
+Einige Endpunkte haben eigene Unterordner: `count_tokens/` für Anthropic und Gemini und `input_tokens/` für OpenAI Responses, jeweils in `requests/` und `responses/`, und `models/` für Modelllisten (`anthropic_messages/models/`, `gemini/models/` und `openai_chat/models/`, das alle drei OpenAI-Codecs nutzen). Anthropics Message Batches haben `anthropic_messages/batches/`, mit `.jsonl`-Dateien für Ergebnisse.
 
 Aufzeichnungen anderer Anbieter, die einen Dialekt sprechen, etwa einer OpenAI-kompatiblen API, kommen nach `<dialect>/providers/<id>/`, benannt nach der ID des Anbieters in `crates/kaeso-core/src/provider.rs`. Dieser Ordner hat dieselben Unterordner `requests/`, `responses/`, `streams/` und `errors/`, jeweils nur, wenn der Anbieter dort Dateien hat. `requests/` enthält Anfragen, die nur dieser Anbieter annimmt; jeder Name darin muss sich von den Anfrage-Fixtures des Dialekts unterscheiden.
 
