@@ -93,6 +93,8 @@ const ACTION_LABELS: Record<string, () => string> = {
   "logs.project_keep_media": () => t("format.audit.action.logsProjectKeepMedia", "A project's kept media changed"),
   "logs.export": () => t("format.audit.action.logsExport", "Request logs exported"),
   "logs.delete": () => t("format.audit.action.logsDelete", "Request logs deleted"),
+  "logs.feedback_set": () => t("format.audit.action.logsFeedbackSet", "Request scored"),
+  "logs.feedback_delete": () => t("format.audit.action.logsFeedbackDelete", "Request score removed"),
   "guardrail.create": () => t("format.audit.action.guardrailCreate", "Guardrail added"),
   "guardrail.update": () => t("format.audit.action.guardrailUpdate", "Guardrail changed"),
   "guardrail.secret_rotate": () => t("format.audit.action.guardrailSecretRotate", "Guardrail's signing secret replaced"),

@@ -276,3 +276,14 @@ def test_message_batches_page_both_ways_and_cancel(an, mock):
                 time.sleep(0.1)
         with pytest.raises(anthropic.NotFoundError):
             an.messages.batches.retrieve(batch_id)
+
+
+def test_feedback_scores_a_request(an, install):
+    raw = an.messages.with_raw_response.create(model="claude-haiku-4-5", max_tokens=50, messages=user("Hello"))
+    request_id = raw.headers["kaeso-request-id"]
+    stored = an.post("/v1/feedback", body={"request_id": request_id, "name": "accuracy", "score": 0.8}, cast_to=object)
+    assert stored["object"] == "feedback" and stored["kind"] == "number" and stored["score"] == 0.8
+    scores = install.http.get(f"{install.base}/logs/{request_id}/feedback").json()["data"]
+    assert [(s["name"], s["score"], s["author_kind"]) for s in scores] == [("accuracy", 0.8, "key")]
+    with pytest.raises(anthropic.BadRequestError):
+        an.post("/v1/feedback", body={"request_id": request_id, "score": 1, "extra": True}, cast_to=object)

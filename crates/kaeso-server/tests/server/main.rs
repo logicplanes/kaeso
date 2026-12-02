@@ -28,6 +28,7 @@ mod drills;
 mod edge;
 mod error_copy;
 mod exchange_rates;
+mod feedback;
 mod gateway_overhead;
 mod gemini_apps;
 mod guardrail_endpoints;
