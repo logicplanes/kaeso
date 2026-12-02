@@ -295,8 +295,8 @@ impl Encoder {
             extra,
             verbatim_from_form(&d.extras, D, "delta"),
         );
-        let usage = match d.usage.as_ref().or(self.last_usage.as_ref()) {
-            Some(u) => crate::cost::priced(
+        let usage = match (&d.usage, &self.last_usage) {
+            (Some(u), _) => crate::cost::priced(
                 with_web_searches(
                     encode_usage(u, UsageShape::Delta),
                     u,
@@ -306,7 +306,17 @@ impl Encoder {
                 self.pricer.as_ref(),
                 crate::cost::SNAKE,
             ),
-            None => serde_json::json!({"output_tokens": 0}),
+            // Without a usage at the end Kaeso estimates the counts, so this one has no cost.
+            (None, Some(u)) => crate::cost::unpriced(
+                with_web_searches(
+                    encode_usage(u, UsageShape::Delta),
+                    u,
+                    self.searches.completed(),
+                ),
+                self.pricer.as_ref(),
+                crate::cost::SNAKE,
+            ),
+            (None, None) => serde_json::json!({"output_tokens": 0}),
         };
         let ev = own_ext(
             MessageDeltaW {

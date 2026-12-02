@@ -144,6 +144,12 @@ async fn a_member_streams_responses_events_from_either_provider() {
     assert_eq!(o.status, 200);
     assert!(o.stream);
     assert_eq!(o.user_agent.as_deref(), Some("Kaeso console test"));
+    let logged = kaeso_server::services::usage::costed(&o).1.normalize();
+    assert_eq!(
+        done["response"]["usage"]["cost"],
+        serde_json::from_str::<Value>(&logged.to_string()).unwrap(),
+        "the playground's reply says its cost"
+    );
     assert_eq!(o.usage.unwrap().output_tokens, 18);
 
     let turn = json!({

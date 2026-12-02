@@ -550,6 +550,11 @@ impl Encoder {
                         c.insert("finishReason".into(), Value::String(f));
                     }
                 }
+                if self.pricer.is_some()
+                    && let Some(Value::Object(u)) = env.get_mut("usageMetadata")
+                {
+                    crate::cost::CAMEL.strip(u);
+                }
                 if let (Some(u), Some(e)) = (chunk.usage, env.as_object_mut())
                     && !e.contains_key("usageMetadata")
                 {

@@ -541,17 +541,21 @@ pub(crate) fn priced_usage(usage: &Usage, pricer: Option<&Pricer>) -> Value {
     crate::cost::priced(encode_usage(usage), usage, pricer, crate::cost::SNAKE)
 }
 
-/// Prices a usage object on the wire, such as one in a chunk the decoder kept whole.
-pub(crate) fn price_wire_usage(wire: &mut Value, pricer: Option<&Pricer>) {
-    if pricer.is_none() || !wire.is_object() {
-        return;
+/// A usage object on the wire, such as one in a chunk the decoder kept whole, with the cost of
+/// its counts; `None` when Kaeso can't read the counts.
+pub(crate) fn priced_wire_usage(wire: &Value, pricer: &Pricer) -> Option<Value> {
+    if !wire.is_object() {
+        return None;
     }
-    let Ok(typed) = serde_json::from_value::<UsageWire>(wire.clone()) else {
-        return;
-    };
+    let typed = serde_json::from_value::<UsageWire>(wire.clone()).ok()?;
     let mut usage = usage_from_wire(&typed);
     usage.raw = Some(RawUsage::new(Origin::new(DIALECT), wire.clone()));
-    *wire = crate::cost::priced(wire.take(), &usage, pricer, crate::cost::SNAKE);
+    Some(crate::cost::priced(
+        wire.clone(),
+        &usage,
+        Some(pricer),
+        crate::cost::SNAKE,
+    ))
 }
 
 pub(crate) fn decode_usage(raw: &kaeso_kpp::RawJson, origin: &Origin) -> Result<Usage, KppError> {

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -135,9 +136,7 @@ pub struct Cached {
     generation: i64,
     #[serde(default)]
     stores_responses: bool,
-    #[serde(default)]
     usage_cost: bool,
-    #[serde(default)]
     currency: String,
 }
 
@@ -185,10 +184,10 @@ pub async fn usage_cost_currency(state: &AppState, project: Uuid) -> Option<Stri
     settings(state, project)
         .await
         .filter(|c| c.usage_cost)
-        .map(|c| c.currency)
+        .map(|c| c.currency.clone())
 }
 
-async fn settings(state: &AppState, project: Uuid) -> Option<Cached> {
+async fn settings(state: &AppState, project: Uuid) -> Option<Arc<Cached>> {
     let pg = state.pg.clone();
     let found = state
         .caches
@@ -200,7 +199,7 @@ async fn settings(state: &AppState, project: Uuid) -> Option<Cached> {
         })
         .await;
     match found {
-        Ok(c) => c.map(|c| (*c).clone()),
+        Ok(c) => c,
         Err(e) => {
             tracing::warn!(error = %e, "cannot load the project's response settings; the request skips the cache and keeps no response");
             None

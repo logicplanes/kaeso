@@ -1,5 +1,8 @@
 import base64
+import json
 from typing import Optional
+
+import httpx
 
 import pydantic
 import pytest
@@ -264,3 +267,23 @@ def test_the_sdks_default_version_is_v1(install, mock):
     )
     assert default.models.generate_content(model="claude-haiku-4-5", contents="Hello").text
     assert seen == ["/v1/models/claude-haiku-4-5:generateContent"]
+
+
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-4o", "gemini-3.5-flash"])
+def test_usage_metadata_says_the_cost(install, gg: genai.Client, model):
+    r = gg.models.generate_content(model=model, contents="Hello")
+    assert r.usage_metadata.prompt_token_count > 0
+    header = float(r.sdk_http_response.headers["kaeso-cost"])
+    assert header > 0
+    chunks = list(gg.models.generate_content_stream(model=model, contents="Hello"))
+    assert chunks[-1].usage_metadata.candidates_token_count > 0
+
+    url = f"{install.url}/v1beta/models/{model}"
+    auth = {"x-goog-api-key": install.key}
+    body = {"contents": [{"role": "user", "parts": [{"text": "Hello"}]}]}
+    whole = httpx.post(f"{url}:generateContent", json=body, headers=auth, timeout=30).json()
+    assert whole["usageMetadata"]["cost"] == header
+    with httpx.stream("POST", f"{url}:streamGenerateContent?alt=sse", json=body, headers=auth, timeout=30) as s:
+        events = [json.loads(line[6:]) for line in s.iter_lines() if line.startswith("data: ")]
+    costs = [e["usageMetadata"].get("cost") for e in events if "usageMetadata" in e]
+    assert costs[-1] == header and costs[:-1] == [None] * (len(costs) - 1), costs

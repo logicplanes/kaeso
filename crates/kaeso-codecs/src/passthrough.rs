@@ -812,15 +812,30 @@ impl ChatState {
                 }
             }
         }
-        // The chunk goes on with the usage so far where the provider counted only its own.
-        let priced = match (&self.pricer, &decoded_usage, tap.usage) {
+        // The chunk goes on with the usage so far where the provider counted only its own. Only
+        // a usage the choice has finished by is the one Kaeso bills, so only a usage chunk of
+        // its own from then on says the cost; every other usage loses a cost the provider wrote.
+        let billed = self.finished || finishes;
+        let (own_usage, alone) = match (&self.pricer, &decoded_usage, tap.usage) {
             (Some(pricer), Some(decoded), Some(sent)) if self.include_usage => {
                 let counts = summed.as_ref().map_or(sent, |sum| sum.as_raw());
-                crate::cost::priced_raw(counts, decoded, pricer, crate::cost::SNAKE)
+                let price = |last: bool| {
+                    crate::cost::priced_raw(
+                        counts,
+                        last.then_some(decoded),
+                        pricer,
+                        crate::cost::SNAKE,
+                    )
+                };
+                let alone = (billed && !choices_empty)
+                    .then(|| price(true))
+                    .flatten()
+                    .and_then(|usage| chunk_with_usage(&frame.data, UsageOut::Set(&usage)));
+                (price(billed && choices_empty), alone)
             }
-            _ => None,
+            _ => (None, None),
         };
-        let usage_out = priced
+        let usage_out = own_usage
             .as_deref()
             .or_else(|| summed.as_ref().map(|sum| sum.as_raw()));
         let rewritten = usage_out.and_then(|usage| {
@@ -944,7 +959,7 @@ impl ChatState {
             && has_non_null_usage
             && tap.choices.as_ref().is_some_and(|c| !c.is_empty())
         {
-            if let Some(chunk) = usage_chunk(data) {
+            if let Some(chunk) = usage_chunk(alone.as_deref().unwrap_or(data)) {
                 self.usage_chunk = Some(chunk);
             }
             if !self.running_usage_asked
@@ -1367,7 +1382,7 @@ impl ResponsesState {
                             }
                             priced = self.pricer.as_ref().and_then(|pricer| {
                                 let usage =
-                                    crate::cost::priced_raw(u_raw, &u, pricer, crate::cost::SNAKE)?;
+                                    crate::cost::priced_raw(u_raw, Some(&u), pricer, crate::cost::SNAKE)?;
                                 crate::cost::with_member(
                                     &frame.data,
                                     &["response", "usage"],
@@ -1700,6 +1715,7 @@ impl AnthropicState {
             }
             Some("message_start") => {
                 self.started = true;
+                let mut stripped = None;
                 if let Some(msg) = tap.message {
                     if let Some(id) = msg.id
                         && !id.is_empty()
@@ -1715,12 +1731,19 @@ impl AnthropicState {
                         && let Ok(u) =
                             crate::anthropic_messages::response::decode_usage(u_raw, &self.origin)
                     {
+                        stripped = self.pricer.as_ref().and_then(|pricer| {
+                            let usage =
+                                crate::cost::priced_raw(u_raw, None, pricer, crate::cost::SNAKE)?;
+                            crate::cost::with_member(&frame.data, &["message", "usage"], &usage)
+                        });
                         self.start_usage = Some(u.clone());
                         self.usage = u;
                     }
                 }
                 step.events = step.events.saturating_add(1);
-                out.extend_from_slice(raw);
+                if !stripped.is_some_and(|data| write_frame(&data, raw, true, out)) {
+                    out.extend_from_slice(raw);
+                }
             }
             Some("content_block_delta") => {
                 if let Some(d) = tap.delta {
@@ -1765,7 +1788,7 @@ impl AnthropicState {
                     )
                 {
                     priced = self.pricer.as_ref().and_then(|pricer| {
-                        let usage = crate::cost::priced_raw(u_raw, &u, pricer, crate::cost::SNAKE)?;
+                        let usage = crate::cost::priced_raw(u_raw, Some(&u), pricer, crate::cost::SNAKE)?;
                         crate::cost::with_member(&frame.data, &["usage"], &usage)
                     });
                     self.usage = u;

@@ -4,9 +4,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kaeso_codecs::testing::{json_bytes_diff, sse_diff};
-use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, Pricer, dispatch, passthrough};
+use kaeso_codecs::{
+    Amount, Cost, EgressCtx, EncodeCtx, HeaderList, LocalCost, Pricer, dispatch, passthrough,
+};
 use kaeso_kpp::{
-    Amount, Cost, DialectId, GenerateRequest, LocalCost, Message, Request, StreamMode, Usage,
+    DialectId, GenerateRequest, Message, Request, RequestKind, ResponseDelta, ResponseStart,
+    ResponseStop, StopReason, StreamEvent, StreamMode, Usage,
 };
 
 const DIALECTS: [DialectId; 4] = [
@@ -208,4 +211,163 @@ fn a_cost_is_written_as_the_number_it_is_or_not_at_all() {
         assert_eq!(cost(amount).as_deref(), Some(written), "{amount}");
     }
     assert_eq!(cost("1234.1234567890123"), None);
+}
+
+fn chat_request(stream_options: &str) -> Arc<Request> {
+    let body = format!(
+        r#"{{"model":"m","messages":[{{"role":"user","content":"Hi"}}],"stream":true,"stream_options":{stream_options}}}"#
+    );
+    Arc::new(
+        dispatch::decode_request(
+            DialectId::OpenAiChat,
+            RequestKind::Generate,
+            body.as_bytes(),
+            &HeaderList::new(),
+        )
+        .unwrap(),
+    )
+}
+
+// Every usage object a stream carries, in order, as JSON.
+fn usages(sse: &[u8]) -> Vec<serde_json::Value> {
+    fn find(v: &serde_json::Value, out: &mut Vec<serde_json::Value>) {
+        match v {
+            serde_json::Value::Object(map) => {
+                for (key, value) in map {
+                    if (key == "usage" || key == "usageMetadata") && value.is_object() {
+                        out.push(value.clone());
+                    } else {
+                        find(value, out);
+                    }
+                }
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|i| find(i, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for line in String::from_utf8_lossy(sse).lines() {
+        if let Some(data) = line.strip_prefix("data: ")
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(data)
+        {
+            find(&v, &mut out);
+        }
+    }
+    out
+}
+
+fn costs(sse: &[u8]) -> Vec<serde_json::Value> {
+    usages(sse)
+        .into_iter()
+        .filter_map(|u| u.get("cost").cloned())
+        .collect()
+}
+
+fn every_output(
+    events: &[StreamEvent],
+    req: &Arc<Request>,
+    pricer: &Pricer,
+) -> Vec<(DialectId, Vec<u8>)> {
+    DIALECTS
+        .iter()
+        .map(|&dialect| {
+            let mut ctx = EncodeCtx::for_request(Arc::clone(req));
+            ctx.pricer = Some(pricer.clone());
+            let mut encoder = dispatch::stream_encoder(dialect, &ctx).unwrap();
+            let mut out = Vec::new();
+            for event in events {
+                out.extend(encoder.encode(event).unwrap());
+            }
+            out.extend(encoder.finish().unwrap());
+            (dialect, out)
+        })
+        .collect()
+}
+
+#[test]
+fn running_usage_on_every_chunk_says_the_cost_once_at_the_end() {
+    let bytes = fixture(DialectId::OpenAiChat, "streams/usage-every-chunk.sse");
+    let pricer = Pricer::new(|u: &Usage| {
+        Some(Cost::new(
+            Amount::parse(&format!("0.{:03}", u.output_tokens)).unwrap(),
+        ))
+    });
+    for options in [
+        r#"{"include_usage":true}"#,
+        r#"{"include_usage":true,"continuous_usage_stats":true}"#,
+    ] {
+        let req = chat_request(options);
+        let mut decoder =
+            dispatch::stream_decoder(DialectId::OpenAiChat, &EgressCtx::new(&req)).unwrap();
+        let mut events = decoder.feed(&bytes);
+        events.extend(decoder.finish());
+        for (dialect, out) in every_output(&events, &req, &pricer) {
+            let shown = costs(&out);
+            assert_eq!(shown, [serde_json::json!(0.005)], "{dialect:?} {options}");
+            let last = usages(&out).pop().unwrap();
+            assert_eq!(last["cost"], 0.005, "{dialect:?} {options}: the last usage");
+        }
+        let mut ctx = EncodeCtx::for_request(Arc::clone(&req));
+        ctx.pricer = Some(pricer.clone());
+        let mut pass =
+            passthrough::for_stream(DialectId::OpenAiChat, &EgressCtx::new(&req), &ctx).unwrap();
+        let mut out = Vec::new();
+        for piece in bytes.chunks(29) {
+            assert!(pass.feed(piece, &mut out).error.is_none());
+        }
+        assert!(pass.finish(&mut out).error.is_none());
+        assert_eq!(costs(&out), [serde_json::json!(0.005)], "passthrough {options}");
+        assert_eq!(usages(&out).pop().unwrap()["cost"], 0.005, "passthrough {options}");
+    }
+}
+
+#[test]
+fn a_stream_that_ends_without_its_usage_says_no_cost() {
+    let mut start_usage = Usage::default();
+    start_usage.input_tokens = 12;
+    let mut start = ResponseStart::new("msg_1", "m");
+    start.usage = Some(start_usage);
+    let events = [
+        StreamEvent::ResponseStart(start),
+        StreamEvent::ResponseDelta(ResponseDelta::new(Some(StopReason::EndTurn), None)),
+        StreamEvent::ResponseStop(ResponseStop::default()),
+    ];
+    let req = request();
+    for (dialect, out) in every_output(&events, &req, &priced()) {
+        assert!(costs(&out).is_empty(), "{dialect:?}: {}", String::from_utf8_lossy(&out));
+    }
+}
+
+#[test]
+fn a_stream_passed_through_loses_a_cost_the_provider_wrote_at_its_start() {
+    let sse = concat!(
+        "event: message_start\n",
+        "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":12,\"output_tokens\":1,\"cost\":0.5}}}\n\n",
+        "event: content_block_start\n",
+        "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
+        "event: content_block_delta\n",
+        "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n",
+        "event: content_block_stop\n",
+        "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+        "event: message_delta\n",
+        "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":2,\"cost\":0.5}}\n\n",
+        "event: message_stop\n",
+        "data: {\"type\":\"message_stop\"}\n\n",
+    );
+    let req = request();
+    for (pricer, expected) in [
+        (Pricer::fixed(None), Vec::new()),
+        (priced(), vec![serde_json::json!(0.000315)]),
+    ] {
+        let mut ctx = EncodeCtx::for_request(Arc::clone(&req));
+        ctx.pricer = Some(pricer);
+        let mut pass =
+            passthrough::for_stream(DialectId::AnthropicMessages, &EgressCtx::new(&req), &ctx)
+                .unwrap();
+        let mut out = Vec::new();
+        assert!(pass.feed(sse.as_bytes(), &mut out).error.is_none());
+        assert!(pass.finish(&mut out).error.is_none());
+        assert_eq!(costs(&out), expected, "{}", String::from_utf8_lossy(&out));
+        assert!(String::from_utf8_lossy(&out).contains("event: message_start\n"));
+    }
 }

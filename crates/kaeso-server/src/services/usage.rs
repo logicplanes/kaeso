@@ -560,22 +560,22 @@ impl ShownCost {
         }
     }
 
-    pub fn cost(&self, usage: &Usage) -> Option<kaeso_kpp::Cost> {
+    pub fn cost(&self, usage: &Usage) -> Option<kaeso_codecs::Cost> {
         let amount = |d: Decimal| {
             let shown = d.round_dp(SHOWN_DECIMALS);
             let shown = shown.round_sf(SHOWN_DIGITS).unwrap_or(shown);
-            kaeso_kpp::Amount::parse(&shown.normalize().to_string())
+            kaeso_codecs::Amount::parse(&shown.normalize().to_string())
         };
         let (usd, partial) = self.usd(usage)?;
         // Nothing of the request had a price: unknown, as the `kaeso-cost` header says.
         if partial && usd.is_zero() {
             return None;
         }
-        let mut shown = kaeso_kpp::Cost::new(amount(usd)?).partial(partial);
+        let mut shown = kaeso_codecs::Cost::new(amount(usd)?).partial(partial);
         if let Some(money) = &self.local
             && let Some(local) = money.now(usd).and_then(amount)
         {
-            shown = shown.with_local(kaeso_kpp::LocalCost::new(money.code.clone(), local));
+            shown = shown.with_local(kaeso_codecs::LocalCost::new(money.code.clone(), local));
         }
         Some(shown)
     }
