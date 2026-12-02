@@ -219,6 +219,9 @@ const RETIRED_ACTION_LABELS: Record<string, () => string> = {
 
 export const auditActionLabel = (action: string): string => (ACTION_LABELS[action] ?? RETIRED_ACTION_LABELS[action])?.() ?? action;
 
+/** Every action's label in the current language: what the log's action column can ever show. */
+export const auditActionLabels = (): string[] => [...Object.values(ACTION_LABELS), ...Object.values(RETIRED_ACTION_LABELS)].map((label) => label());
+
 const RETIRED_ACTIONS: Record<string, string[]> = { models_dev: Object.keys(RETIRED_ACTION_LABELS).filter((a) => a.startsWith("models_dev.")) };
 
 export function auditActionOptions(): { value: string; label: string; description: string }[] {

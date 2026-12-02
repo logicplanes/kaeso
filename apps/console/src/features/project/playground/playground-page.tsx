@@ -461,7 +461,8 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                   disabled={catalogue.isPending || chosen.length === 0}
                   placeholder={placeholder}
                   attachments={waiting}
-                  onAttach={rules.types.length ? (picked) => void attach(picked) : undefined}
+                  // Shown while the catalogue loads (the composer is disabled then), so Parameters beside it doesn't move when it arrives.
+                  onAttach={catalogue.isPending || rules.types.length ? (picked) => void attach(picked) : undefined}
                   onRemoveAttachment={(id) => setFiles((now) => now.filter((f) => f.id !== id))}
                   accept={acceptOf(rules)}
                   attachLabel={attachLabel}

@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, projectData, projectPath, retiringModel, retiringReplacement, retiringUsage, serviceAccount } from "~/test/fixtures/project";
@@ -48,6 +48,23 @@ describe("retiring models", () => {
     expect(screen.getAllByText("Replace with gpt-5.5")).toHaveLength(2);
     expect(screen.getByText("No replacement named")).toBeInTheDocument();
     expect(screen.getAllByText("12 requests in 30 days")).toHaveLength(3);
+  });
+
+  it("are counted in the tabs and warned about from the page's first frame, however late their list arrives", async () => {
+    setUp([]);
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", RETIRING, () => late);
+    const drawn = renderApp(projectPath("models"));
+    await vi.waitFor(() => expect(requests("GET", RETIRING)).toHaveLength(1));
+    expect(screen.queryByRole("tab", { name: /Catalogue/ })).not.toBeInTheDocument();
+    answer({ data: [retiringModel()], soon: 1 });
+    await drawn;
+    const catalogue = await screen.findByRole("tab", { name: /Catalogue/ });
+    expect(catalogue).toHaveTextContent(/3$/);
+    expect(screen.getByRole("tab", { name: /Aliases/ })).toHaveTextContent(/0$/);
+    expect(screen.getByRole("tab", { name: /Retiring/ })).toHaveTextContent(/1$/);
+    expect(screen.getByText("1 model shuts down soon")).toBeInTheDocument();
   });
 
   it("show who still calls a model and move its aliases to the replacement", async () => {
