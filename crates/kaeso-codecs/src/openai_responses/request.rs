@@ -838,7 +838,7 @@ pub(super) fn encode(
     ctx: &mut EgressCtx,
     search_limit: Option<(&str, u64)>,
 ) -> Result<EncodedRequest, KppError> {
-    let target = ctx.origin(DIALECT);
+    let target = ctx.target(DIALECT);
     check(req, &target)?;
     let (r, path) = match req {
         Request::Generate(r) => (r, super::RESPONSES_PATH),

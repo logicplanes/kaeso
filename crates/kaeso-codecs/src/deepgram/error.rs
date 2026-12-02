@@ -71,9 +71,10 @@ pub(super) fn decode(status: u16, headers: &HeaderList, body: &[u8]) -> KppError
 
 fn wire_for(err: &KppError) -> (u16, &'static str) {
     match &err.kind {
-        ErrorKind::InvalidRequest | ErrorKind::ContextTooLong | ErrorKind::Unsupported { .. } => {
-            (400, "Bad Request")
-        }
+        ErrorKind::InvalidRequest
+        | ErrorKind::ContextTooLong
+        | ErrorKind::Unsupported { .. }
+        | ErrorKind::ContentFiltered => (400, "Bad Request"),
         ErrorKind::RequestTooLarge => (413, "PAYLOAD_TOO_LARGE"),
         ErrorKind::Authentication => (401, "INVALID_AUTH"),
         ErrorKind::PermissionDenied => (403, "INSUFFICIENT_PERMISSIONS"),

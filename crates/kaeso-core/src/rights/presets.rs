@@ -181,6 +181,7 @@ impl ProjectPreset {
                     R::KeysOwnCreate,
                     R::KeysOwnManage,
                     R::LogsContentView,
+                    R::LogsFeedbackManage,
                     R::ToolsManage,
                     R::SourcesManage,
                 ]

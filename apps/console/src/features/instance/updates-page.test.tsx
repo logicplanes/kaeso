@@ -596,13 +596,26 @@ describe("instance updates page", () => {
     await hoverReason(user, within(table).getByText("Not installed"), "The release's signatures didn't check out, so nothing was installed.");
   });
 
-  it("says when the update status couldn't load", async () => {
+  it("says when the update status couldn't load, and keeps the link to GitHub where it stood, without a count", async () => {
     signedIn();
     on("GET", "instance/updates", apiError(429, "rate_limited", "Too many requests; try again in a minute."));
     history();
     await renderApp(PATH);
     expect(await screen.findByText("The update status couldn't load")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Star on GitHub/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Star on GitHub" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
+  });
+
+  it("holds the GitHub count's place while the update status loads, so the header never changes height", async () => {
+    signedIn();
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", "instance/updates", () => late);
+    history();
+    await renderApp(PATH);
+    const star = await screen.findByRole("link", { name: /Star on GitHub/ });
+    expect(star.querySelector("[aria-hidden].animate-pulse-quiet")).not.toBeNull();
+    answer(updates({ github_stars: 1234 }));
+    expect(await screen.findByRole("link", { name: /Star on GitHub 1\.2K/i })).toBe(star);
   });
 
   it("links to Kaeso on GitHub in a new tab, without the count while it is below 100", async () => {

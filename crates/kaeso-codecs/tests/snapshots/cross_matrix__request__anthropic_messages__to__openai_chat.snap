@@ -616,6 +616,190 @@ expression: outcomes
     "param": null,
     "unsupported": "inference_geo"
   },
+  "grok-build-tui-model-switch": {
+    "body": {
+      "max_completion_tokens": 128000,
+      "messages": [
+        {
+          "content": "You are a coding agent working in the user's repository.",
+          "role": "system"
+        },
+        {
+          "content": "Find where the release version is read and tell me.",
+          "role": "user"
+        },
+        {
+          "content": "Searching the repository for the version reader.",
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n            \"pattern\": \"version\",\n            \"glob\": \"**/*.rs\"\n          }",
+                "name": "grep"
+              },
+              "id": "call-01J0000000000000000000000A",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "src/version.rs:3: pub fn current() -> &'static str",
+          "role": "tool",
+          "tool_call_id": "call-01J0000000000000000000000A"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n            \"command\": \"sed -n 1,20p src/version.rs\",\n            \"description\": \"Show the version module\"\n          }",
+                "name": "run_terminal_command"
+              },
+              "id": "call-01J0000000000000000000000B",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "pub fn current() -> &'static str { env!(\"CARGO_PKG_VERSION\") }",
+          "role": "tool",
+          "tool_call_id": "call-01J0000000000000000000000B"
+        },
+        {
+          "content": "`src/version.rs` reads it from `CARGO_PKG_VERSION`.",
+          "role": "assistant"
+        },
+        {
+          "content": "Now add a test for it.",
+          "role": "user"
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tools": [
+        {
+          "function": {
+            "description": "Run a shell command in the workspace.",
+            "name": "run_terminal_command",
+            "parameters": {
+              "properties": {
+                "command": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Search file contents.",
+            "name": "grep",
+            "parameters": {
+              "properties": {
+                "glob": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
+  "grok-build-tui-unsigned-thinking": {
+    "body": {
+      "max_completion_tokens": 64000,
+      "messages": [
+        {
+          "content": "You are a coding agent working in the user's repository.",
+          "role": "system"
+        },
+        {
+          "content": "List the files in the docs folder.",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n            \"command\": \"ls docs\",\n            \"description\": \"List the docs folder\"\n          }",
+                "name": "run_terminal_command"
+              },
+              "id": "call_00_0000000000000000000000AA",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "index.md\nsetup.md",
+          "role": "tool",
+          "tool_call_id": "call_00_0000000000000000000000AA"
+        },
+        {
+          "content": "`docs` holds `index.md` and `setup.md`.",
+          "role": "assistant"
+        },
+        {
+          "content": "Thanks. What does setup.md cover?",
+          "role": "user"
+        }
+      ],
+      "model": "claude-haiku-5-5",
+      "reasoning_effort": "medium",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tools": [
+        {
+          "function": {
+            "description": "Run a shell command in the workspace.",
+            "name": "run_terminal_command",
+            "parameters": {
+              "properties": {
+                "command": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
   "image-base64": {
     "body": {
       "max_completion_tokens": 1024,

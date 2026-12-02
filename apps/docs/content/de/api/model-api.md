@@ -164,6 +164,7 @@ Jedes Format erreicht jedes Generierungsmodell im Katalog des Projekts, eine Gem
 | `GET /v1/responses/{response_id}`, `DELETE /v1/responses/{response_id}` | OpenAI Responses, eine Antwort, die der Anbieter für das Projekt aufbewahrt ([Gespeicherte Antworten](../console/organizations-and-projects.md#gespeicherte-antworten)) |
 | `POST /v1/embeddings` | OpenAI Embeddings |
 | `POST /v1/rerank`, `POST /v2/rerank` | Cohere Rerank ([Rerank-API](rerank.md)) |
+| `POST /v1/feedback` | Kaesos eigenes: eine Feedback-Bewertung für eine protokollierte Anfrage ([Feedback-Bewertungen](#feedback-bewertungen)) |
 | `POST /v1/images/generations`, `POST /v1/images/edits`, `POST /v1/images/variations` | OpenAI Images ([Bilder-API](images.md)) |
 | `POST /v1/audio/speech` | OpenAI Speech ([Audio-API](audio.md)) |
 | `POST /v1/audio/transcriptions`, `POST /v1/audio/translations` | OpenAI Transcriptions ([Audio-API](audio.md)) |
@@ -251,7 +252,9 @@ Eine Anfrage benennt ein Modell in einer von drei Formen. Kaeso sucht im Katalog
 | Anbieter und Modell | `anthropic/claude-haiku-4-5` |
 | Die eigene ID des Modells | `claude-haiku-4-5` |
 
-Kaeso antwortet mit 404 für ein Modell außerhalb des Katalogs und für eines, das der Schlüssel oder sein Mitglied nicht verwenden darf. Beide erhalten dieselbe Meldung, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. Bieten mehrere Anbieter im Projekt dieselbe Modell-ID an, erhält die bloße ID 400 mit einer Meldung, die die Anbieter nennt; senden Sie dann `provider/model`. [Modelle und Aliasse](../console/models-and-aliases.md) erklärt den Katalog.
+Ein Name, der keiner davon genau entspricht, wird als Name eines Alias ausgeschrieben, sodass `Opus 5.5` den Alias `opus-5.5` erreicht ([Namen, wie Apps sie zeigen](../console/models-and-aliases.md#namen-wie-apps-sie-zeigen)).
+
+Kaeso antwortet mit 404 für ein Modell außerhalb des Katalogs und für eines, das der Schlüssel oder sein Mitglied nicht verwenden darf. Beide erhalten dieselbe Meldung, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. Bieten mehrere Anbieter im Projekt dieselbe Modell-ID an, erhält die bloße ID 400 mit einer Meldung, die die Anbieter nennt; senden Sie dann `provider/model`. Ein Name, den zwei Aliasse gleich schreiben, erhält 404 mit den Aliassen, die er meinen könnte. [Modelle und Aliasse](../console/models-and-aliases.md) erklärt den Katalog.
 
 ## Anfragekörper
 
@@ -280,6 +283,121 @@ Ein Projekt, das Inhalte protokolliert, kann den Inhalt einer einzelnen Anfrage 
 Eine Anfrage kann mit dem Header `kaeso-timeout` verkürzen, wie lange Kaeso auf den Anbieter wartet, in Sekunden von 1 bis 3600, etwa `kaeso-timeout: 20` für eine App, die höchstens 20 Sekunden wartet. Er senkt die Wartezeit auf das erste Byte und bei einer nicht gestreamten Antwort die auf die ganze Antwort unter die der Installation und des Modells, hebt sie aber nie an; das Leerlauf-Zeitlimit eines Streams bleibt. Hinter einer [Alias-Route](../concepts/alias-routes.md) gilt er für jeden Schritt, den die Anfrage erreicht: Ein Schritt, dessen Zeit abläuft, scheitert als `unavailable` mit 504, sodass eine Route, die bei `unavailable` zurückfällt, weitergeht und rechtzeitig antwortet. Ein anderer Wert ergibt 400. Das eigene `timeout` der SDKs schließt stattdessen die Verbindung, sodass die App die Antwort des Fallbacks nie erhält.
 
 Eine App kann eine Anfrage mit dem Header `kaeso-tags` markieren, einer kommagetrennten Liste wie `kaeso-tags: checkout,eval-42`, um ihren Verkehr unterhalb des Schlüssels zu unterscheiden: eine Funktion von einer anderen oder einen Evaluationslauf vom Produktivbetrieb. Eine Anfrage trägt bis zu 10 Tags aus je 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` und `-`; alles andere wird mit Status 400 im Format der App abgelehnt, mit dem Namen des Headers, damit kein Tag stillschweigend verloren geht. Das [Anfrageprotokoll](../console/request-logs.md) speichert die Tags mit den Metadaten der Anfrage, sein Filter `tag` findet die Anfragen mit einem davon, und der Export enthält sie. Wer die Metadaten des Protokolls sehen darf, sieht die Tags, also schreiben Sie keine personenbezogenen Daten hinein.
+
+## Feedback-Bewertungen
+
+Eine App teilt Kaeso mit `POST /v1/feedback` mit, wie gut eine Antwort war, und nennt die Anfrage mit der ID aus deren Header `kaeso-request-id`. Jeder Schlüssel des Projekts, der Modelle aufrufen darf, kann jede Anfrage des Projekts bewerten, auch die des Playgrounds und gemeldete. Mit dem OpenAI-SDK:
+
+```bash tab="curl"
+curl https://kaeso.example.com/v1/feedback \
+  -H "Authorization: Bearer $KAESO_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{
+    "request_id": "req_01m7h88803ep3sk3rt84ynzy2c",
+    "name": "helpful",
+    "score": true,
+    "comment": "Solved it on the first try.",
+    "user": "customer-481"
+  }'
+```
+
+```python tab="Python"
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://kaeso.example.com/v1",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.chat.completions.with_raw_response.create(
+    model="claude-haiku-4-5",
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "helpful", "score": True},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://kaeso.example.com/v1",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.chat.completions
+  .create({
+    model: "claude-haiku-4-5",
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "helpful", score: true },
+});
+```
+
+Mit dem Anthropic-SDK, dessen Basis-URL kein `/v1` hat:
+
+```python tab="Python"
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://kaeso.example.com",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.messages.with_raw_response.create(
+    model="claude-haiku-4-5",
+    max_tokens=200,
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/v1/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://kaeso.example.com",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.messages
+  .create({
+    model: "claude-haiku-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/v1/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
+});
+```
+
+| Feld | Wert |
+| --- | --- |
+| `request_id` | Die ID der Anfrage, `req_…`. Sie muss eine Anfrage aus dem Projekt des Schlüssels sein |
+| `score` | Eine Zahl von 0 bis 1, oder `true` oder `false`, die als 1 und 0 zählen |
+| `name` | Optional. Der Name der Bewertung: 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` und `-`; ohne Angabe `score` |
+| `comment` | Optional. Höchstens 2.000 Zeichen |
+| `user` | Optional. Ihr eigener Name für die Person, die bewertet hat, höchstens 256 Zeichen |
+
+Eine Anfrage hält eine Bewertung je Name: Wer einen Namen erneut sendet, ersetzt diese Bewertung, und dieselbe Bewertung zweimal zu senden ändert nichts. Kaeso antwortet mit der gespeicherten Bewertung: `request_id`, `name`, `score`, `kind` (`number` oder `boolean`) und `updated_at`. Der Aufruf ist keine Modellanfrage: Er kostet nichts und zählt gegen kein Limit.
+
+Fehler kommen in OpenAIs Format. Ein Body, den Kaeso nicht annehmen kann, erhält Status 400, mit dem Feld in `param`. Eine Anfrage, die nicht im Projekt des Schlüssels liegt, erhält Status 404.
+
+Kaeso findet eine Anfrage, sobald ihre Antwort beendet ist. Auf einer Installation mit mehreren Gateways kann eine Anfrage eine Sekunde länger brauchen, bis sie im Protokoll steht. Ein 404 für eine Anfrage aus den letzten 10 Minuten trägt deshalb `x-should-retry: true` und `retry-after: 1`, und die SDKs von OpenAI und Anthropic versuchen es von selbst erneut.
+
+Das [Anfrageprotokoll](../console/request-logs.md#eine-anfrage-bewerten) zeigt, filtert und exportiert die Bewertungen und behält sie genau so lange wie ihre Anfrage. Wer die Metadaten des Protokolls sehen darf, sieht die Bewertungen und die Angabe `user`; Kommentare erfordern das Recht, Inhalte zu sehen. Kaeso behält Kommentare auch in einem Projekt, das keine Inhalte protokolliert; lassen Sie personenbezogene Daten deshalb weg.
 
 ## Reasoning über Tool-Aufrufe hinweg
 

@@ -56,7 +56,7 @@ Dann decodiert KPP die Anfrage aus dem Format der App, etwa Chat Completions ode
 
 ## Das Modell
 
-Kaeso sucht den Modellnamen im Katalog des Projekts: zuerst als Alias, dann als `provider/model`, dann als eigene ID des Modells. Ein Name, der dort nicht steht, erhält 404. Eine ID, die mehrere Anbieter im Projekt bedienen, erhält 400; nennen Sie sie dann als `provider/model`. Die Route eines Alias wählt das Modell, und scheitert es, laufen die Prüfungen ab hier für seinen Fallback erneut ([Alias-Routen](alias-routes.md)).
+Kaeso sucht den Modellnamen im Katalog des Projekts: zuerst als Alias, dann als `provider/model`, dann als eigene ID des Modells und zuletzt als ausgeschriebener Name eines Alias, etwa `Opus 5.5` für `opus-5.5` ([Namen, wie Apps sie zeigen](../console/models-and-aliases.md#namen-wie-apps-sie-zeigen)). Ein Name, der dort nicht steht, erhält 404. Eine ID, die mehrere Anbieter im Projekt bedienen, erhält 400; nennen Sie sie dann als `provider/model`. Die Route eines Alias wählt das Modell, und scheitert es, laufen die Prüfungen ab hier für seinen Fallback erneut ([Alias-Routen](alias-routes.md)).
 
 Darf das Mitglied oder der Schlüssel das Modell nicht nutzen, erhält die Anfrage ebenfalls 404. Die Meldung ist dieselbe wie bei einem unbekannten Namen, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. Ein Modell, das sein Anbieter abgeschaltet hat, erhält 410 mit dem Tag der Abschaltung und dem Nachfolger; in einem Alias weicht die Route auf ihren nächsten Schritt aus ([Modell-Lebenszyklus](model-lifecycle.md#nach-der-abschaltung)).
 
@@ -74,7 +74,7 @@ Eine Anfrage in einem OpenAI-Format für ein Claude-Modell braucht kein Ausgabel
 
 ## Guardrails
 
-Nutzt das Projekt [Guardrails](../console/guardrails.md), fragt Kaeso sie zu einer Chat-Anfrage einmal, in ihrer Reihenfolge, vor dem Antwort-Cache und dem ersten Schritt einer Alias-Route. Ein Aufrufer, der bereits über einer seiner Anfrageraten liegt, erhält zuerst 429, ohne dass die Guardrails gefragt werden. Blockiert eine Guardrail, erhält die App 400; scheitert eine, die bei Fehlern ablehnt, erhält sie 503. Keine der beiden Anfragen erreicht einen Anbieter, fällt auf einen anderen Schritt zurück oder kostet etwas. Eine Ersetzung geht an die nächste Guardrail und dann an den Anbieter. Guardrails, die Antworten prüfen, sehen die Antwort, bevor Kaeso sie für die App schreibt, und eine gestreamte nur, wenn sie Streams zurückhalten.
+Nutzt das Projekt [Guardrails](../console/guardrails.md), fragt Kaeso sie zu einer Anfrage mit Text einmal, in ihrer Reihenfolge, vor dem Antwort-Cache und dem ersten Schritt einer Alias-Route. Ein Aufrufer, der bereits über einer seiner Anfrageraten liegt, erhält zuerst 429, ohne dass die Guardrails gefragt werden. Blockiert eine Guardrail, erhält die App 400; scheitert eine, die bei Fehlern ablehnt, erhält sie 503. Keine der beiden Anfragen erreicht einen Anbieter, fällt auf einen anderen Schritt zurück oder kostet etwas. Eine Ersetzung geht an die nächste Guardrail und dann an den Anbieter. Guardrails, die Antworten prüfen, sehen die Antwort, bevor Kaeso sie für die App schreibt, und eine gestreamte nur, wenn sie Streams zurückhalten.
 
 ## Limits
 

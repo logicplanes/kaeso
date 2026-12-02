@@ -13,6 +13,7 @@ export const KAESO_SKELETON_VARIANTS = {
     },
     circle: { classes: "rounded-pill", description: "Avatars and icons" },
     control: { classes: "h-36 rounded-pill", description: "The shape of a 36px control" },
+    field: { classes: "h-32 rounded-pill", description: "The shape of a 32px control, such as a settings row's small field or button" },
     trend: { classes: "h-48 rounded-well", description: "The plate of a 48px trend line, such as a dashboard cell's fluid Sparkline" },
     fields: {
       classes: "grid grid-cols-kv content-start",

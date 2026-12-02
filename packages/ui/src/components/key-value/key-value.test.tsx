@@ -50,6 +50,14 @@ describe("KeyValue", () => {
     expect(screen.getByText(/The connection to the provider/)).toHaveClass("break-words");
   });
 
+  it("puts a pair's action at the end of its row, past a value that wraps", () => {
+    render(<KeyValue items={[{ label: "helpful", value: "Yes", wrap: true, action: <button type="button">Remove</button> }]} />);
+    const action = screen.getByRole("button", { name: "Remove" }).parentElement;
+    expect(action).toHaveClass("ms-auto", "shrink-0");
+    expect(action?.parentElement?.tagName).toBe("DD");
+    expect(action?.previousElementSibling).toHaveTextContent("Yes");
+  });
+
   it("keeps the line breaks of a value that wraps, so a rewritten prompt reads line by line", () => {
     render(<KeyValue items={[{ label: "Rewritten text", value: "Mail [EMAIL_1]\nThe key is [API_KEY_1]", wrap: true }]} />);
     expect(screen.getByText(/Mail \[EMAIL_1\]/)).toHaveClass("whitespace-pre-line");

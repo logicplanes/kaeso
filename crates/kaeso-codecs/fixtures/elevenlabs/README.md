@@ -4,7 +4,7 @@ ElevenLabs' API, as ElevenLabs-format apps send it and as ElevenLabs answers. Ea
 
 ## Sources
 
-- ElevenLabs' OpenAPI document, https://api.elevenlabs.io/openapi.json (read 2026-11-08), and its errors page https://elevenlabs.io/docs/eleven-api/resources/errors.
+- ElevenLabs' OpenAPI document, https://api.elevenlabs.io/openapi.json (read 2026-11-08), its errors page https://elevenlabs.io/docs/eleven-api/resources/errors, and the music quickstart https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music (read 2026-12-02).
 - **Recorded live** on 2026-11-08 at 17:58 UTC, once per endpoint with tiny inputs: voice `hpp4J3VqNfWAUOO0d1Us` (Bella, premade), `eleven_flash_v2_5` for speech, the default model for sound effects, dialogue and the voice changer, `scribe_v2` for speech to text, and a 1-second test MP3.
 
 ## Files
@@ -25,6 +25,7 @@ ElevenLabs' API, as ElevenLabs-format apps send it and as ElevenLabs answers. Ea
 | `streams/recorded-speech-stream-with-timestamps.ndjson` | the lines of `/stream/with-timestamps` | recorded |
 | `errors/recorded-voice-not-found-404.json` | an unknown voice id | recorded |
 | `errors/recorded-music-402.json` | music refused for a plan without music | recorded |
+| `errors/spec-music-bad-prompt.json` | a music prompt ElevenLabs refuses, with its suggestion | spec-built: the music quickstart's `bad_prompt` error (`detail.status`, `detail.data.prompt_suggestion`); the guide names no status, so the file uses the errors page's 400 for a refused value |
 | `models/recorded-list.json` | the first two entries of `GET /v1/models` | recorded |
 | `voices/recorded-search.json` | `GET /v2/voices?page_size=3`, cut to its two premade voices with the account-bound fields emptied | recorded |
 | `realtime/text-to-speech-first.json` | the first message of `/stream-input` with a key in `xi_api_key` | spec-built: the official Python SDK's `convert_realtime` first message, with the key field the reference documents |

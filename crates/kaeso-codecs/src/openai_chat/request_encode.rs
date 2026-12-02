@@ -924,7 +924,7 @@ fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<RawJson,
             Some(StringOr::List(parts))
         }
     };
-    let target = names.ctx.origin(DIALECT);
+    let target = names.ctx.target(DIALECT);
     let replayed: Vec<&ReasoningBlock> = message
         .blocks
         .iter()

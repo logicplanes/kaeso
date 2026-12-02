@@ -504,17 +504,14 @@ pub(super) fn reasoning_sendable(block: &ReasoningBlock) -> bool {
             .is_some()
 }
 
-// OpenAI's `encrypted_content` is a Fernet token: the version byte 0x80, then a big-endian
-// timestamp, so it starts with `gAAAAA` (https://github.com/fernet/spec/blob/master/Spec.md).
 pub(super) fn has_openai_encryption(block: &ReasoningBlock) -> bool {
-    block
-        .opaque
-        .iter()
-        .any(|o| o.kind == OpaqueKind::OpenAiEncryptedReasoning && o.data.starts_with("gAAAAA"))
+    block.opaque.iter().any(|o| {
+        o.kind == OpaqueKind::OpenAiEncryptedReasoning && crate::cross::openai_encrypted(&o.data)
+    })
 }
 
 pub(super) fn is_kaeso_id(id: &str) -> bool {
-    ["msg_kaeso_", "fc_kaeso_", "rs_kaeso_"]
+    ["msg_kaeso_", "fc_kaeso_", "ctc_kaeso_", "rs_kaeso_"]
         .iter()
         .any(|p| id.starts_with(p))
 }
@@ -665,6 +662,7 @@ mod tests {
         assert_eq!(default_filename("application/pdf"), "document.pdf");
         assert_eq!(generated_id("msg", "msg_01AB-c", 2), "msg_kaeso_msg01ABc_2");
         assert!(is_kaeso_id("fc_kaeso_x_1"));
+        assert!(is_kaeso_id("ctc_kaeso_x_1"));
         assert!(!is_kaeso_id("fc_0d9d96706c3569bb"));
     }
 }

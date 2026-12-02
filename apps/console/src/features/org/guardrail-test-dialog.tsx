@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { Button, Dialog, KeyValue, Segmented, Text, Textarea } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, KeyValue, Segmented, Select, Text, Textarea } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
-import type { GuardrailMessage, GuardrailPhase, GuardrailTestResult, GuardrailView } from "~/api/generated/types";
+import type { GuardrailEndpoint, GuardrailMessage, GuardrailPhase, GuardrailTestResult, GuardrailView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
-import { foundLabel, guardrailActionLabel, guardrailFailureLabel } from "~/format/guardrails";
+import { GUARDRAIL_ENDPOINTS, foundLabel, guardrailActionLabel, guardrailEndpointLabel, guardrailFailureLabel } from "~/format/guardrails";
 
 const said = (role: string, text: string): GuardrailMessage => ({ role, content: [{ type: "text", text }] });
+
+const sample = (endpoint: GuardrailEndpoint, text: string): GuardrailMessage[] =>
+  endpoint === "rerank" ? [said("user", text), said("user", text)] : [said("user", text)];
 
 const replacementText = (messages: GuardrailMessage[]) =>
   messages
@@ -48,8 +51,10 @@ function Outcome({ result }: { result: GuardrailTestResult }) {
 
 export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; guardrail: GuardrailView; onClose: () => void }) {
   const [phase, setPhase] = useState<GuardrailPhase>(guardrail.phases[0] as GuardrailPhase);
+  const [endpoint, setEndpoint] = useState<GuardrailEndpoint>("chat");
   const [prompt, setPrompt] = useState("");
   const [reply, setReply] = useState("");
+  const asked = phase === "reply" ? "chat" : endpoint;
   const run = useApiMutation({
     mutationFn: async () =>
       data(
@@ -57,7 +62,10 @@ export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; 
           params: { path: { org, guardrail: guardrail.id } },
           body: {
             phase,
-            messages: [said("user", prompt)],
+            // `chat` is the default; leaving it out keeps tests working against a gateway that
+            // doesn't know the field yet, as during an update.
+            ...(asked === "chat" ? {} : { endpoint: asked }),
+            messages: sample(asked, prompt),
             ...(phase === "reply" ? { reply: said("assistant", reply) } : {}),
           },
         }),
@@ -93,6 +101,15 @@ export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; 
               { value: "request", label: t("org.guardrails.phase.request", "Requests") },
               { value: "reply", label: t("org.guardrails.phase.reply", "Replies") },
             ]}
+          />
+        )}
+        {phase === "request" && (
+          <Select
+            label={t("org.guardrails.endpoint", "Endpoint")}
+            fullWidth
+            value={endpoint}
+            onValueChange={(v) => setEndpoint(v as GuardrailEndpoint)}
+            options={GUARDRAIL_ENDPOINTS.map((e) => ({ value: e, label: guardrailEndpointLabel(e) }))}
           />
         )}
         <Textarea label={t("org.guardrails.samplePrompt", "Prompt")} value={prompt} onChange={(e) => setPrompt(e.target.value)} autoFocus />

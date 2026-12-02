@@ -83,6 +83,7 @@ enum Blk {
         open_text: Option<u32>,
         encrypted: Option<String>,
         carry: Option<Box<ReasoningBlock>>,
+        sealed: Option<Box<ReasoningBlock>>,
     },
     Unknown {
         output_index: u32,
@@ -122,6 +123,7 @@ pub(super) struct Engine {
     namespaces: Namespaces,
     searches: Vec<Search>,
     exclude_reasoning: bool,
+    seals: bool,
 }
 
 fn int(n: u32) -> Node {
@@ -168,11 +170,19 @@ impl Engine {
             namespaces,
             searches: Vec::new(),
             exclude_reasoning: false,
+            seals: true,
         }
     }
 
     pub(super) fn with_exclude_reasoning(mut self, exclude: bool) -> Engine {
         self.exclude_reasoning = exclude;
+        self
+    }
+
+    // The decoder diffs the provider's frames against this engine's: a sealed item there would
+    // record the provider's raw `encrypted_content` as an override that the encoder writes back.
+    pub(super) fn without_sealing(mut self) -> Engine {
+        self.seals = false;
         self
     }
 
@@ -272,7 +282,12 @@ impl Engine {
                     BlockHeader::ToolCall(h) => {
                         self.close_idle_message(em, "@close")?;
                         let oi = self.take_output();
-                        let id = generated_id("fc", &self.response_id, oi);
+                        let prefix = if self.namespaces.is_freeform(&h.name) {
+                            "ctc"
+                        } else {
+                            "fc"
+                        };
+                        let id = generated_id(prefix, &self.response_id, oi);
                         let item = self.namespaces.call_item(
                             &h.id,
                             &h.name,
@@ -330,13 +345,25 @@ impl Engine {
                                 open_text: None,
                                 encrypted: None,
                                 carry: Some(Box::new(carry)),
+                                sealed: None,
                             },
                         );
                     }
                     BlockHeader::Reasoning(h)
-                        if reasoning_reply_policy(h.origin.as_ref(), DIALECT)
-                            == ReplyPolicy::Keep =>
+                        if matches!(
+                            reasoning_reply_policy(h.origin.as_ref(), DIALECT),
+                            ReplyPolicy::Keep | ReplyPolicy::Seal
+                        ) =>
                     {
+                        let sealed = (self.seals
+                            && reasoning_reply_policy(h.origin.as_ref(), DIALECT)
+                                == ReplyPolicy::Seal)
+                            .then(|| {
+                                let mut block = ReasoningBlock::default();
+                                block.origin.clone_from(&h.origin);
+                                block.opaque.clone_from(&h.opaque);
+                                Box::new(block)
+                            });
                         self.close_idle_message(em, "@close")?;
                         let oi = self.take_output();
                         let id = h
@@ -370,6 +397,7 @@ impl Engine {
                                 open_text: None,
                                 encrypted: None,
                                 carry: None,
+                                sealed,
                             },
                         );
                     }
@@ -685,6 +713,35 @@ impl Engine {
                 name,
                 mut args,
             } => {
+                if self.namespaces.is_freeform(&name) {
+                    // The arguments are a JSON object around the input, so the input is sent
+                    // whole once the call is complete.
+                    let input = super::freeform::input_of(&args);
+                    if !input.is_empty() {
+                        self.emit(
+                            em,
+                            "",
+                            ev("response.custom_tool_call_input.delta")
+                                .with("item_id", Node::str(&id))
+                                .with("output_index", int(output_index))
+                                .with("delta", Node::str(&input)),
+                        )?;
+                    }
+                    // Not the function call's `@done`: a provider that sent its arguments only in
+                    // the finished item marks that scope skipped, and this event has no original.
+                    self.emit(
+                        em,
+                        &sc(prefix, "@custom_done"),
+                        ev("response.custom_tool_call_input.done")
+                            .with("item_id", Node::str(&id))
+                            .with("output_index", int(output_index))
+                            .with("input", Node::str(&input)),
+                    )?;
+                    let item =
+                        self.namespaces
+                            .call_item(&call_id, &name, &args, Some((&id, "completed")));
+                    return self.item_done(em, prefix, output_index, item);
+                }
                 if !self.native && args.trim().is_empty() {
                     self.emit(
                         em,
@@ -718,10 +775,16 @@ impl Engine {
                 open_text,
                 encrypted,
                 carry,
+                sealed,
             } => {
-                let encrypted = match carry {
-                    Some(block) => Some(crate::continuity::wrap_reasoning(&block)),
-                    None => encrypted,
+                let encrypted = match (carry, sealed) {
+                    (Some(block), _) => Some(crate::continuity::wrap_reasoning(&block)),
+                    (None, Some(mut block)) if encrypted.is_some() => {
+                        block.summary.clone_from(&summaries);
+                        block.text.clone_from(&texts);
+                        Some(crate::continuity::wrap_reasoning(&block))
+                    }
+                    _ => encrypted,
                 };
                 if let Some(si) = open_summary {
                     self.close_summary(em, prefix, &id, output_index, si, &summaries)?;

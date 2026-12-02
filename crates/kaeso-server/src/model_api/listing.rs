@@ -7,7 +7,7 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::Response;
 use kaeso_codecs::dispatch;
 use kaeso_core::catalogue::capability::model_info;
-use kaeso_core::catalogue::resolve::{Alias, Resolved};
+use kaeso_core::catalogue::resolve::{Alias, ResolveError, Resolved};
 use kaeso_core::catalogue::{Effective, Entry};
 use kaeso_core::id::CatalogueModelId;
 use kaeso_kpp::{DialectId, ErrorKind, KppError, ModelInfo, ModelLifecycle, ModelList};
@@ -230,12 +230,27 @@ async fn get_inner(
         )
     };
     let access = models.access(Some(key.id), key.user_id, key.service_account_id);
-    let entry = match models.catalogue.resolve(id).map_err(|_| not_found())? {
-        Resolved::Model(entry, _) => entry,
-        Resolved::Alias(alias) => alias_models(alias)
-            .filter_map(|m| models.catalogue.model(m))
-            .find(|e| access.allows(e.id) && !e.is_unavailable())
-            .ok_or_else(not_found)?,
+    let resolved = match models.catalogue.resolve(id) {
+        Ok(resolved) => resolved,
+        Err(ResolveError::SpelledLikeSeveral { aliases, .. }) => {
+            return Err(super::pipeline::spelled_like(
+                id,
+                &aliases,
+                &models.catalogue,
+                &access,
+            ));
+        }
+        Err(_) => return Err(not_found()),
+    };
+    let (name, entry) = match resolved {
+        Resolved::Model(entry, _) => (id, entry),
+        Resolved::Alias(alias) => (
+            alias.name.as_str(),
+            alias_models(alias)
+                .filter_map(|m| models.catalogue.model(m))
+                .find(|e| access.allows(e.id) && !e.is_unavailable())
+                .ok_or_else(not_found)?,
+        ),
     };
     if !access.allows(entry.id) {
         return Err(not_found());
@@ -245,5 +260,5 @@ async fn get_inner(
     if entry.is_unavailable() {
         return Err(super::pipeline::unserved(&eff));
     }
-    Ok(info(state, id, entry, &eff))
+    Ok(info(state, name, entry, &eff))
 }

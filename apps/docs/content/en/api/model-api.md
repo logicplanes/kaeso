@@ -164,6 +164,7 @@ Any format reaches any generation model in the project's catalogue, so a Gemini 
 | `GET /v1/responses/{response_id}`, `DELETE /v1/responses/{response_id}` | OpenAI Responses, a response the provider keeps for the project ([stored responses](../console/organizations-and-projects.md#stored-responses)) |
 | `POST /v1/embeddings` | OpenAI Embeddings |
 | `POST /v1/rerank`, `POST /v2/rerank` | Cohere Rerank ([Rerank API](rerank.md)) |
+| `POST /v1/feedback` | Kaeso's own: a feedback score for a logged request ([feedback scores](#feedback-scores)) |
 | `POST /v1/images/generations`, `POST /v1/images/edits`, `POST /v1/images/variations` | OpenAI Images ([Images API](images.md)) |
 | `POST /v1/audio/speech` | OpenAI Speech ([Audio API](audio.md)) |
 | `POST /v1/audio/transcriptions`, `POST /v1/audio/translations` | OpenAI Transcriptions ([Audio API](audio.md)) |
@@ -251,7 +252,9 @@ A request names a model in one of three forms. Kaeso looks in the project's cata
 | The provider and the model | `anthropic/claude-haiku-4-5` |
 | The model's own id | `claude-haiku-4-5` |
 
-Kaeso answers 404 for a model outside the catalogue and for one the key or its member may not use. Both get the same message, so a key can't learn which other models the project has. When several providers in the project serve the same model id, the plain id gets 400 with a message that names the providers; send `provider/model` instead. [Models and aliases](../console/models-and-aliases.md) explains the catalogue.
+A name that matches none of them exactly is spelled out as an alias's name, so `Opus 5.5` reaches the alias `opus-5.5` ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
+
+Kaeso answers 404 for a model outside the catalogue and for one the key or its member may not use. Both get the same message, so a key can't learn which other models the project has. When several providers in the project serve the same model id, the plain id gets 400 with a message that names the providers; send `provider/model` instead. A name that two aliases spell alike gets 404 with the aliases it could mean. [Models and aliases](../console/models-and-aliases.md) explains the catalogue.
 
 ## Request bodies
 
@@ -280,6 +283,121 @@ A project that logs content can keep one request's content out of the [request l
 A request can shorten how long Kaeso waits for the provider with the header `kaeso-timeout`, in seconds from 1 to 3600, such as `kaeso-timeout: 20` for an app that waits 20 seconds at most. It lowers the wait for the first byte, and for a reply that isn't streamed the wait for the whole reply, below the install's and the model's, but never raises them; a stream's idle timeout stays. Behind an [alias route](../concepts/alias-routes.md), it applies to every step the request reaches: a step that runs out fails as `unavailable` with 504, so a route that falls back on `unavailable` moves on and answers in time. Another value answers 400. The SDKs' own `timeout` closes the connection instead, so the app never gets the fallback's answer.
 
 An app can tag a request with the header `kaeso-tags`, a comma-separated list such as `kaeso-tags: checkout,eval-42`, to tell its traffic apart below the key: one feature from another, or an evaluation run from production. A request takes up to 10 tags, each 1 to 64 lowercase letters, digits, `.`, `_`, `:` and `-`; anything else is refused with status 400 in the app's format, naming the header, so a tag is never dropped silently. The [request log](../console/request-logs.md) keeps the tags with the request's metadata, its `tag` filter finds the requests with one, and the export has them. Anyone who may see the log's metadata sees the tags, so don't put personal data in them.
+
+## Feedback scores
+
+An app tells Kaeso how good a reply was with `POST /v1/feedback`, naming the request by the id in its `kaeso-request-id` header. Any key of the project that may call models can score any request of the project, the Playground's and reported ones included. With the OpenAI SDK:
+
+```bash tab="curl"
+curl https://kaeso.example.com/v1/feedback \
+  -H "Authorization: Bearer $KAESO_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{
+    "request_id": "req_01m7h88803ep3sk3rt84ynzy2c",
+    "name": "helpful",
+    "score": true,
+    "comment": "Solved it on the first try.",
+    "user": "customer-481"
+  }'
+```
+
+```python tab="Python"
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://kaeso.example.com/v1",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.chat.completions.with_raw_response.create(
+    model="claude-haiku-4-5",
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "helpful", "score": True},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://kaeso.example.com/v1",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.chat.completions
+  .create({
+    model: "claude-haiku-4-5",
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "helpful", score: true },
+});
+```
+
+With the Anthropic SDK, whose base URL has no `/v1`:
+
+```python tab="Python"
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://kaeso.example.com",
+    api_key=os.environ["KAESO_API_KEY"],
+)
+
+raw = client.messages.with_raw_response.create(
+    model="claude-haiku-4-5",
+    max_tokens=200,
+    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
+)
+client.post(
+    "/v1/feedback",
+    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
+    cast_to=object,
+)
+```
+
+```ts tab="TypeScript"
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://kaeso.example.com",
+  apiKey: process.env.KAESO_API_KEY,
+});
+
+const { response } = await client.messages
+  .create({
+    model: "claude-haiku-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: "Write a haiku about gateways." }],
+  })
+  .withResponse();
+await client.post("/v1/feedback", {
+  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
+});
+```
+
+| Field | Value |
+| --- | --- |
+| `request_id` | The request's id, `req_…`. It must be a request of the key's project |
+| `score` | A number from 0 to 1, or `true` or `false`, which count as 1 and 0 |
+| `name` | Optional. The score's name: 1 to 64 lowercase letters, digits, `.`, `_`, `:` and `-`; `score` when left out |
+| `comment` | Optional. At most 2,000 characters |
+| `user` | Optional. Your own name for the person who gave the score, at most 256 characters |
+
+A request holds one score per name, so sending a name again replaces that score, and sending the same score twice changes nothing. Kaeso answers with the stored score: `request_id`, `name`, `score`, `kind` (`number` or `boolean`) and `updated_at`. The call isn't a model request: it costs nothing and counts against no limit.
+
+Errors come in OpenAI's format. A body Kaeso can't take gets status 400, with the field in `param`. A request that isn't in the key's project gets status 404.
+
+Kaeso finds a request once its reply has ended. On an install with several gateways, a request can take a second longer to reach the log. A 404 for a request from the last 10 minutes therefore carries `x-should-retry: true` and `retry-after: 1`, and the OpenAI and Anthropic SDKs try again by themselves.
+
+The [request log](../console/request-logs.md#score-a-request) shows, filters and exports the scores, and keeps them exactly as long as their request. Anyone who may see the log's metadata sees the scores and the `user` label; comments need the right to see content. Kaeso keeps comments even in a project that logs no content, so leave personal data out of them.
 
 ## Reasoning across tool calls
 

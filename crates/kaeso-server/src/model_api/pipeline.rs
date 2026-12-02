@@ -11,7 +11,7 @@ use kaeso_codecs::continuity::Unresolved;
 use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::catalogue::Entry;
-use kaeso_core::catalogue::resolve::{Access, Alias, ResolveError, Resolved};
+use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
@@ -1133,6 +1133,39 @@ fn no_such_model(model: &str) -> KppError {
     .with_param("model")
 }
 
+pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
+    alias.route.models().iter().any(|m| access.allows(m.uuid()))
+}
+
+// Only aliases with a model the key may use are named, as `/v1/models` lists only those.
+pub(super) fn spelled_like(
+    model: &str,
+    aliases: &[String],
+    catalogue: &Catalogue,
+    access: &Access<'_>,
+) -> KppError {
+    let mut usable: Vec<&str> = aliases
+        .iter()
+        .filter(|name| catalogue.alias(name).is_some_and(|a| usable(a, access)))
+        .map(String::as_str)
+        .collect();
+    usable.sort_unstable();
+    let spans: Vec<String> = usable.iter().map(|a| format!("`{a}`")).collect();
+    let named = match spans.split_last() {
+        None => return no_such_model(model),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+    };
+    error(
+        ErrorKind::NotFound,
+        404,
+        format!(
+            "The model `{model}` does not exist or this key may not use it; it could mean {named}."
+        ),
+    )
+    .with_param("model")
+}
+
 fn answers_busy() -> KppError {
     error(
         ErrorKind::Overloaded,
@@ -1487,6 +1520,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                     error(ErrorKind::InvalidRequest, 400, e.to_string()).with_param("model"),
                     Stage::AmbiguousModel(name.clone()),
                 ),
+                ResolveError::SpelledLikeSeveral { name, aliases } => Failure::new(
+                    spelled_like(
+                        name,
+                        aliases,
+                        &models.catalogue,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnknownModel(name.clone()),
+                ),
             })?,
     };
     if let Resolved::Model(entry, _) = &target
@@ -1530,6 +1572,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         &mut req,
     ))
     .await?;
+    // Speech is priced by its characters, which the guardrails may have changed.
+    if let (Some(_), Request::Speech(r)) = (&guards, &req) {
+        rec.outcome().media = Some(super::media::units_of_speech(r));
+    }
     let sh = Shared {
         ingress,
         kind,
@@ -1588,8 +1634,9 @@ async fn preload(state: &AppState, org: Uuid, project: Uuid) {
 }
 
 // The request phase: the project's guardrails see the decoded request once, before the response
-// cache and the first step, so a blocked prompt is never answered and every step of an alias
-// gets the checked request. Only chat requests are checked.
+// cache and the first step, so a blocked prompt is never answered, the cache keys on the checked
+// text and every step of an alias gets the checked request. A request without text for them, a
+// transcription or a voice change, passes unchecked.
 async fn guard_request(
     state: &AppState,
     rec: &mut Recording,
@@ -1597,7 +1644,7 @@ async fn guard_request(
     (source, ingress, request_bytes): (Source, DialectId, usize),
     req: &mut Request,
 ) -> Result<Option<Guards>, Failure> {
-    let Request::Generate(g) = req else {
+    let Some(endpoint) = crate::services::guardrails::endpoints::Endpoint::of(req) else {
         return Ok(None);
     };
     let armed = crate::services::guardrails::of_project(state, caller.project_id)
@@ -1622,15 +1669,16 @@ async fn guard_request(
         service_account: caller
             .service_account_id
             .map(|s| ServiceAccountId::from_uuid(s).to_string()),
-        model: g.model.clone(),
+        model: req.model().to_owned(),
         format: ingress.as_str(),
         source: source.as_str(),
+        endpoint,
         request_bytes,
     };
     let mut runs = Vec::new();
     let mut masks = crate::services::guardrails::Masks::default();
     let checked = Box::pin(crate::services::guardrails::check_request(
-        state, &armed, &ctx, g, &mut runs, &mut masks,
+        state, &armed, &ctx, req, &mut runs, &mut masks,
     ))
     .await;
     rec.outcome().guardrails = runs;
@@ -2643,13 +2691,16 @@ async fn attempt(
         if response_cache::directive(headers).only_if_cached {
             return Err(fail(Stage::NotCached)(not_cached()));
         }
-        let ectx = egress_ctx(
+        let mut ectx = egress_ctx(
             &app_req,
             &eff.provider,
             plan.dialect,
             &eff.model_id,
             ModelFlags::of(&plan),
         );
+        if let Some(family) = &eff.family {
+            ectx = ectx.with_family(family.clone());
+        }
         let mut generate = g.clone();
         // Anthropic's format needs an output limit, and OpenAI Responses refuses one below 16.
         generate.sampling.max_output_tokens.get_or_insert(16);
@@ -2738,6 +2789,9 @@ async fn attempt(
         &eff.model_id,
         ModelFlags::of(&plan),
     );
+    if let Some(family) = &eff.family {
+        ectx = ectx.with_family(family.clone());
+    }
     if let Some(videos) = eff.provider.videos(&eff.model_id) {
         ectx = ectx.with_videos_profile(videos.profile);
     }
@@ -3087,6 +3141,7 @@ async fn attempt(
         asked: sent_req.map(|req| (app_req, req)),
         platform: platform.clone(),
         flags: ModelFlags::of(&plan),
+        family: eff.family.clone(),
         timeouts,
         sent_bytes,
     };
@@ -3925,11 +3980,15 @@ async fn route(
             failure.served.route = walked;
             Err(failure)
         }
+        // The name the app sent, never the alias's own: a key that may use none of its models
+        // could otherwise learn an alias's name from a display name such as `Opus 5.5`.
         None if refused => {
-            let mut f = Failure::new(
-                no_such_model(&alias.name),
-                Stage::ModelAccess(alias.name.clone()),
-            );
+            let asked = rec
+                .outcome()
+                .requested_model
+                .clone()
+                .unwrap_or_else(|| alias.name.clone());
+            let mut f = Failure::new(no_such_model(&asked), Stage::ModelAccess(asked));
             f.served.route = walked;
             Err(f)
         }
