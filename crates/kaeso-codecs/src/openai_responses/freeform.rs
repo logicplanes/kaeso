@@ -42,8 +42,7 @@ struct CustomChoice {
 }
 
 fn is_custom(item: &RawItem) -> bool {
-    item.origin.is(DIALECT)
-        && type_tag(item.raw.as_raw()).ok().flatten().as_deref() == Some(CUSTOM)
+    item.origin.is(DIALECT) && type_tag(item.raw.as_raw()).ok().flatten().as_deref() == Some(CUSTOM)
 }
 
 /// The names of the freeform tools an OpenAI Responses request declares, such as Codex's
@@ -69,7 +68,8 @@ fn needs_functions(r: &GenerateRequest) -> bool {
         || matches!(&r.tool_choice, Some(ToolChoice::Unknown(item)) if is_custom(item))
 }
 
-const REMOVE: &str = "Remove it, or send the request to a model served through its original format.";
+const REMOVE: &str =
+    "Remove it, or send the request to a model served through its original format.";
 
 fn description(tool: &CustomTool) -> String {
     let take = match &tool.format {

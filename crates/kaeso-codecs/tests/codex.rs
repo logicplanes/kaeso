@@ -1447,19 +1447,38 @@ const G: DialectId = DialectId::Gemini;
 const PATCH: &str = "*** Begin Patch\n*** Update File: hello.py\n@@\n-def greet():\n-    return \"hi\"\n+def greet(name):\n+    return f\"hi {name}\"\n*** End Patch\n";
 
 fn function_tool(target: DialectId, sent: &Value, i: usize) -> (Value, Value) {
+    if target == G {
+        let f = &sent["tools"][0]["functionDeclarations"][i];
+        let schema = match f.get("parametersJsonSchema") {
+            Some(s) => s.clone(),
+            None => f["parameters"].clone(),
+        };
+        return (f["description"].clone(), schema);
+    }
     let t = &sent["tools"][i];
     match target {
-        C => (t["function"]["description"].clone(), t["function"]["parameters"].clone()),
+        C => (
+            t["function"]["description"].clone(),
+            t["function"]["parameters"].clone(),
+        ),
         A => (t["description"].clone(), t["input_schema"].clone()),
-        G => {
-            let f = &t["functionDeclarations"][0];
-            (f["description"].clone(), f["parameters"].clone())
-        }
         _ => {
             assert_eq!(t["type"], "function", "{sent}");
             (t["description"].clone(), t["parameters"].clone())
         }
     }
+}
+
+fn names_sent(target: DialectId, sent: &Value) -> Vec<String> {
+    if target != G {
+        return tool_names(target, sent);
+    }
+    sent["tools"][0]["functionDeclarations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].as_str().unwrap_or_default().to_owned())
+        .collect()
 }
 
 #[test]
@@ -1477,23 +1496,42 @@ fn freeform_tools_become_function_tools_for_every_target_without_them() {
         (R, xai(&req)),
     ] {
         let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{target}: {e}"));
-        assert_eq!(tool_names(target, &sent)[..2], ["exec_command", "apply_patch"], "{target}");
+        assert_eq!(
+            names_sent(target, &sent)[..2],
+            ["exec_command", "apply_patch"],
+            "{target}"
+        );
         let (description, schema) = function_tool(target, &sent, 1);
         let description = description.as_str().unwrap_or_default().to_owned();
         assert!(
             description.starts_with("The `apply_patch` tool can be used to edit files."),
             "{target}: {description}"
         );
-        assert!(description.contains("put the whole text in `input`"), "{target}");
-        assert!(description.ends_with(&format!("Lark grammar:\n\n{grammar}")), "{target}");
+        assert!(
+            description.contains("put the whole text in `input`"),
+            "{target}"
+        );
+        assert!(
+            description.ends_with(&format!("Lark grammar:\n\n{grammar}")),
+            "{target}"
+        );
         assert_eq!(schema["required"], json!(["input"]), "{target}: {schema}");
         assert_eq!(
-            schema["properties"]["input"]["type"].as_str().map(str::to_lowercase),
+            schema["properties"]["input"]["type"]
+                .as_str()
+                .map(str::to_lowercase),
             Some("string".to_owned()),
             "{target}: {schema}"
         );
-        assert!(ctx.adapted.contains(&"tools[1]".to_owned()), "{target}: {:?}", ctx.adapted);
-        assert!(!sent.to_string().contains("\"grammar\""), "{target}: {sent}");
+        assert!(
+            ctx.adapted.contains(&"tools[1]".to_owned()),
+            "{target}: {:?}",
+            ctx.adapted
+        );
+        assert!(
+            !sent.to_string().contains("\"grammar\""),
+            "{target}: {sent}"
+        );
     }
 }
 
@@ -1504,9 +1542,15 @@ fn freeform_calls_in_the_conversation_carry_their_input() {
     let call = &sent["messages"][1]["content"][0];
     assert_eq!(call["type"], "tool_use");
     assert_eq!(call["name"], "apply_patch");
-    assert_eq!(call["input"]["input"].as_str().unwrap(), "*** Begin Patch\n*** Add File: hello.py\n+def greet():\n+    return \"hi\"\n*** End Patch\n");
+    assert_eq!(
+        call["input"]["input"].as_str().unwrap(),
+        "*** Begin Patch\n*** Add File: hello.py\n+def greet():\n+    return \"hi\"\n*** End Patch\n"
+    );
     let sent = send(R, &req, &mut xai(&req)).unwrap();
-    assert_eq!(sent["input"][2]["type"], "custom_tool_call", "SpaceX reads the item itself");
+    assert_eq!(
+        sent["input"][2]["type"], "custom_tool_call",
+        "SpaceX reads the item itself"
+    );
 }
 
 #[test]
@@ -1526,7 +1570,10 @@ fn custom_calls(items: &[Value]) -> Vec<Value> {
         .map(|i| {
             let mut i = i.clone();
             let id = i["id"].as_str().unwrap_or_default().to_owned();
-            assert!(id.starts_with("ctc_") || i["type"] == "function_call", "{i}");
+            assert!(
+                id.starts_with("ctc_") || i["type"] == "function_call",
+                "{i}"
+            );
             i.as_object_mut().unwrap().remove("id");
             i
         })
@@ -1538,7 +1585,8 @@ fn freeform_calls_come_back_as_custom_tool_calls() {
     let app = Arc::new(decode(&codex("codex-freeform-apply-patch")));
     let mut ctx = EgressCtx::new(&app).with_provider("anthropic");
     send(A, &app, &mut ctx).unwrap();
-    let mut body: Value = serde_json::from_slice(&fixture(A, "responses/tools-single.json")).unwrap();
+    let mut body: Value =
+        serde_json::from_slice(&fixture(A, "responses/tools-single.json")).unwrap();
     let call = body["content"]
         .as_array_mut()
         .unwrap()
@@ -1555,7 +1603,11 @@ fn freeform_calls_come_back_as_custom_tool_calls() {
         "name": "apply_patch",
         "input": PATCH,
     })];
-    assert_eq!(custom_calls(items.as_array().unwrap()), want, "Anthropic reply");
+    assert_eq!(
+        custom_calls(items.as_array().unwrap()),
+        want,
+        "Anthropic reply"
+    );
 
     let half = PATCH.len() / 2;
     let args = serde_json::to_string(&json!({ "input": PATCH })).unwrap();
@@ -1574,10 +1626,20 @@ fn freeform_calls_come_back_as_custom_tool_calls() {
     .collect::<String>();
     let events = stream_events(A, sse.as_bytes(), &app, &ctx);
     let types: Vec<&str> = events.iter().map(|e| e["type"].as_str().unwrap()).collect();
-    assert!(!types.iter().any(|t| t.starts_with("response.function_call")), "{types:?}");
+    assert!(
+        !types
+            .iter()
+            .any(|t| t.starts_with("response.function_call")),
+        "{types:?}"
+    );
     let input_events: Vec<Value> = events
         .iter()
-        .filter(|e| e["type"].as_str().unwrap().starts_with("response.custom_tool_call_input"))
+        .filter(|e| {
+            e["type"]
+                .as_str()
+                .unwrap()
+                .starts_with("response.custom_tool_call_input")
+        })
         .map(|e| json!({"type": e["type"], "delta": e["delta"], "input": e["input"]}))
         .collect();
     assert_eq!(
@@ -1596,15 +1658,19 @@ fn freeform_calls_come_back_as_custom_tool_calls() {
     assert_eq!(added[0]["input"], "", "{added:?}");
     assert_eq!(
         custom_calls(&done_items(&events)),
-        vec![json!({"type": "custom_tool_call", "call_id": "toolu_ap2", "name": "apply_patch", "input": PATCH})],
+        vec![
+            json!({"type": "custom_tool_call", "call_id": "toolu_ap2", "name": "apply_patch", "input": PATCH})
+        ],
         "Anthropic stream"
     );
 
     let mut ctx = xai(&app);
     send(R, &app, &mut ctx).unwrap();
-    let mut body: Value =
-        serde_json::from_slice(&fixture(R, "providers/xai/responses/recorded-tools-function.json"))
-            .unwrap();
+    let mut body: Value = serde_json::from_slice(&fixture(
+        R,
+        "providers/xai/responses/recorded-tools-function.json",
+    ))
+    .unwrap();
     for item in body["output"].as_array_mut().unwrap() {
         if item["type"] == "function_call" {
             item["name"] = json!("apply_patch");
@@ -1617,7 +1683,10 @@ fn freeform_calls_come_back_as_custom_tool_calls() {
     for c in calls {
         assert_eq!(c["type"], "custom_tool_call", "{c}");
         assert_eq!(c["input"], PATCH, "{c}");
-        assert!(c.get("arguments").is_none() && c.get("status").is_none(), "{c}");
+        assert!(
+            c.get("arguments").is_none() && c.get("status").is_none(),
+            "{c}"
+        );
     }
 }
 
@@ -1626,7 +1695,8 @@ fn a_call_without_an_input_string_keeps_its_arguments_as_input() {
     let app = Arc::new(decode(&codex("codex-freeform-apply-patch")));
     let mut ctx = EgressCtx::new(&app).with_provider("anthropic");
     send(A, &app, &mut ctx).unwrap();
-    let mut body: Value = serde_json::from_slice(&fixture(A, "responses/tools-single.json")).unwrap();
+    let mut body: Value =
+        serde_json::from_slice(&fixture(A, "responses/tools-single.json")).unwrap();
     for b in body["content"].as_array_mut().unwrap() {
         if b["type"] == "tool_use" {
             b["name"] = json!("apply_patch");
@@ -1666,7 +1736,8 @@ fn freeform_tools_with_fields_kaeso_does_not_know_are_refused() {
 #[test]
 fn a_regex_or_text_format_is_described_too() {
     let mut body = codex("codex-freeform-apply-patch");
-    body["tools"][1]["format"] = json!({"type": "grammar", "syntax": "regex", "definition": "^[a-z]+$"});
+    body["tools"][1]["format"] =
+        json!({"type": "grammar", "syntax": "regex", "definition": "^[a-z]+$"});
     let req = decode(&body);
     let sent = send(A, &req, &mut EgressCtx::new(&req)).unwrap();
     assert!(
@@ -1676,7 +1747,10 @@ fn a_regex_or_text_format_is_described_too() {
             .ends_with("regular expression:\n\n^[a-z]+$")
     );
     body["tools"][1]["format"] = json!({"type": "text"});
-    body["tools"][1].as_object_mut().unwrap().remove("description");
+    body["tools"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("description");
     let req = decode(&body);
     let sent = send(A, &req, &mut EgressCtx::new(&req)).unwrap();
     assert_eq!(

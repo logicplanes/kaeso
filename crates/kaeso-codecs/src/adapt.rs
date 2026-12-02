@@ -12,9 +12,7 @@ use crate::cross::{
     is_chat_bookkeeping,
 };
 use crate::openai_chat::ChatProfile;
-use crate::openai_responses::{
-    InputItems, ReasoningReplay, freeform, history, namespaces, replay,
-};
+use crate::openai_responses::{InputItems, ReasoningReplay, freeform, history, namespaces, replay};
 use crate::wire::VERBATIM_FORM_KEY;
 use crate::{
     inline_tools, neutral, output_schema, tool_patterns, tool_roots, tool_search, tool_thinking,
