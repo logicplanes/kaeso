@@ -19,7 +19,7 @@ import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useProviders } from "~/kaeso/providers";
 import { byBucket, totals } from "~/kaeso/usage-panels";
-import { keyLabel, serviceAccountName, usePartyName } from "~/features/project/keys/party";
+import { keyLabel, serviceAccountName, usePartyName, usePartyNamesLoading } from "~/features/project/keys/party";
 import { forecast, forecastFrom, type Dimension } from "./metrics";
 import { fill, iso, useMinute } from "./timeline";
 
@@ -125,6 +125,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const showErrors = !!project && logsOn && can("logs.metadata.view");
   const providers = useProviders(org);
   const partyName = usePartyName(org, project ?? "");
+  // Member and service account names come from their own lists; the views wait for them, or labels change under the numbers.
+  const partyNamesLoading = usePartyNamesLoading(org, project ?? "");
 
   const modelName = (key: string, kpmrName?: string | null) => {
     const id = key.split("/").slice(1).join("/");
@@ -216,7 +218,7 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     keyName,
     memberName,
     projectOf,
-    namesLoading: models.isLoading || keys.isLoading || projects.isLoading || orgMembers.isLoading || accounts.isLoading,
+    namesLoading: models.isLoading || keys.isLoading || projects.isLoading || orgMembers.isLoading || accounts.isLoading || (!!project && partyNamesLoading),
     live: to === utcDay(new Date()),
     forecast: month.data ? forecast(month.data, monthFrom, today) : undefined,
     forecastLoading: showCost && month.isPending,
