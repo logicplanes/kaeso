@@ -68,7 +68,7 @@ function setUp({
   on("GET", ONE_ALIAS, one);
 }
 
-const KIND = "^(?:Model|Condition|Split|Start)";
+const KIND = "^(?:Model|Condition|Split|Best|Start)";
 const stepName = (name: RegExp) => new RegExp(`${KIND}.*${name.source}`);
 const step = (name: RegExp) => screen.findByRole("treeitem", { name: stepName(name) });
 
@@ -127,6 +127,41 @@ describe("RouteEditorPage", () => {
       added: ['+Added "unsupported",', '+Added "rejected"'],
       removed: ['\u2212Removed "unsupported"'],
     });
+  });
+
+  it("reads a saved best step as it was saved, and shows a change of what it compares by", async () => {
+    const saved = alias({
+      route: {
+        type: "best",
+        by: "cost",
+        branches: [{ step: modelRoute("cm_sonnet") }, { step: modelRoute("cm_haiku") }],
+        fallback: null,
+        fall_back_on: ["unavailable", "limited", "unsupported"],
+      },
+    });
+    setUp({ one: saved });
+    on("PATCH", ONE_ALIAS, ({ body }: { body: { route: unknown } }) => ({ ...saved, route: body.route }));
+    on("POST", TRACE, { steps: [], rankings: [] });
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    const changes = await screen.findByRole("button", { name: "Changes" });
+    await hoverReason(user, changes, "Nothing has changed since the last save.");
+
+    await user.click(await step(/Lowest cost/));
+    const panel = await screen.findByRole("complementary", { name: "Step settings" });
+    await user.click(within(panel).getByRole("combobox", { name: "Choose by" }));
+    await user.click(await screen.findByRole("option", { name: "Lowest latency" }));
+    await user.click(screen.getByRole("button", { name: "Changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Unsaved changes" });
+    const diff = within(dialog).getByRole("group", { name: "Saved → draft" });
+    const rows = (kind: string) => [...diff.querySelectorAll(`[data-diff=${kind}]`)].map((row) => row.textContent?.replace(/\s+/g, " ").trim());
+    expect({ added: rows("added"), removed: rows("removed") }).toEqual({
+      added: ['+Added "by": "latency",'],
+      removed: ['\u2212Removed "by": "cost",'],
+    });
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Alias fast saved")).toBeInTheDocument();
+    expect((requests("PATCH", ONE_ALIAS).at(-1)?.body as { route: unknown }).route).toEqual({ ...saved.route, by: "latency" });
   });
 
   it("on a phone or a tablet, keeps Save in reach and moves the other actions into a menu", async () => {

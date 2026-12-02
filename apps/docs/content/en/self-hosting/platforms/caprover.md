@@ -24,7 +24,8 @@ CapRover's nginx appends to the caller's `X-Forwarded-For`, so the edge reads `X
 1. Generate a master key, and keep it in a password manager:
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. In CapRover, open **Apps**, then **One-Click Apps/Databases**, and choose **>> TEMPLATE <<** at the end of the list.

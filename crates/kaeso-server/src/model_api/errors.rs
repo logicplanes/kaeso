@@ -90,6 +90,8 @@ pub struct Walked {
     pub path: String,
     pub model: Option<String>,
     pub tried: Option<Tried>,
+    /// Set for a `best` step, which names no model of its own.
+    pub best: Option<super::hooks::Chose>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,6 +192,10 @@ fn route_header(route: &[Walked]) -> Option<HeaderValue> {
         .iter()
         .map(|w| {
             let mut item = sf_string(&w.path).unwrap_or_else(|| "\"\"".to_owned());
+            if let Some(best) = &w.best {
+                item.push_str(&chose(best));
+                return item;
+            }
             if let Some(model) = w.model.as_deref().and_then(sf_string) {
                 item.push_str(";model=");
                 item.push_str(&model);
@@ -210,6 +216,28 @@ fn route_header(route: &[Walked]) -> Option<HeaderValue> {
         })
         .collect();
     HeaderValue::from_str(&items.join(", ")).ok()
+}
+
+// A `best` step's parameters: what it compared by, the branch it took first and each
+// branch's number as `b0`, `b1`, …: milliseconds to the first token, output tokens per
+// second, billionths of a US dollar, or requests in flight. A branch without a number
+// has no parameter.
+fn chose(best: &super::hooks::Chose) -> String {
+    use kaeso_core::catalogue::route::BestBy;
+    let mut out = format!(";by={};branch={}", best.by.as_str(), best.branch);
+    if best.explored {
+        out.push_str(";explored");
+    }
+    for (i, b) in best.branches.iter().enumerate() {
+        let Some(value) = b.value else { continue };
+        match best.by {
+            BestBy::Throughput => {
+                out.push_str(&format!(";b{i}={}.{:03}", value / 1000, value % 1000));
+            }
+            _ => out.push_str(&format!(";b{i}={value}")),
+        }
+    }
+    out
 }
 
 fn sf_string(text: &str) -> Option<String> {
@@ -280,7 +308,58 @@ mod tests {
             path: path.to_owned(),
             model: model.map(str::to_owned),
             tried,
+            best: None,
         }
+    }
+
+    #[test]
+    fn the_route_header_shows_what_a_best_step_chose_and_by_which_numbers() {
+        use crate::model_api::hooks::{Chose, ChoseBranch};
+        use kaeso_core::catalogue::route::BestBy;
+        let branch = |value: Option<u64>| ChoseBranch {
+            model: None,
+            value,
+            samples: None,
+        };
+        let best = |by, branch_taken, explored, values: &[Option<u64>]| Walked {
+            path: "route".to_owned(),
+            model: None,
+            tried: None,
+            best: Some(Chose {
+                path: "route".to_owned(),
+                by,
+                branch: branch_taken,
+                explored,
+                branches: values.iter().copied().map(branch).collect(),
+            }),
+        };
+        let header = |w: Walked| route_header(&[w]).unwrap().to_str().unwrap().to_owned();
+        assert_eq!(
+            header(best(
+                BestBy::Latency,
+                1,
+                false,
+                &[Some(812), Some(304), None]
+            )),
+            r#""route";by=latency;branch=1;b0=812;b1=304"#
+        );
+        assert_eq!(
+            header(best(
+                BestBy::Throughput,
+                2,
+                true,
+                &[Some(42_500), None, Some(7)]
+            )),
+            r#""route";by=throughput;branch=2;explored;b0=42.500;b2=0.007"#
+        );
+        assert_eq!(
+            header(best(BestBy::Cost, 0, false, &[Some(1200), Some(98_000)])),
+            r#""route";by=cost;branch=0;b0=1200;b1=98000"#
+        );
+        assert_eq!(
+            header(best(BestBy::LeastBusy, 0, false, &[Some(0), Some(3)])),
+            r#""route";by=least_busy;branch=0;b0=0;b1=3"#
+        );
     }
 
     #[test]

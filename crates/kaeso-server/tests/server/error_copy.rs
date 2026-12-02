@@ -23,6 +23,7 @@ const SCANNED: &[&str] = &[
     "crates/kaeso-server/src/services/users.rs",
     "crates/kaeso-core/src/catalogue/capability.rs",
     "crates/kaeso-core/src/catalogue/mod.rs",
+    "crates/kaeso-core/src/catalogue/route.rs",
     "crates/kaeso-core/src/email.rs",
     "crates/kaeso-core/src/keys.rs",
     "crates/kaeso-core/src/limits.rs",
