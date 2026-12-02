@@ -64,6 +64,7 @@ import { toast } from "~/shell/toast";
 import { readDraft, writeDraft } from "../playground/draft";
 import { playgroundStart } from "./playground-start";
 import { foundLabel, guardrailActionLabel, guardrailFailureLabel, guardrailPhaseLabel } from "~/format/guardrails";
+import { bestNumber, byLabel } from "../models/route-editor/labels";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 
@@ -639,6 +640,27 @@ function Overview({
                   },
                 ]
               : []),
+            ...e.route_choices.map((c) => ({
+              label: t("logs.inspector.routeChose", "Route chose"),
+              value: (
+                <span className="flex min-w-0 flex-col gap-4">
+                  <Text variant="small">
+                    {c.explored
+                      ? t("logs.inspector.choseToMeasure", "{by}: branch {n}, tried to be measured", { by: byLabel[c.by](), n: formatNumber(c.branch + 1) })
+                      : t("logs.inspector.choseBranch", "{by}: branch {n}", { by: byLabel[c.by](), n: formatNumber(c.branch + 1) })}
+                  </Text>
+                  {c.branches.map((b, i) => (
+                    <Text key={`${c.path}-${i}`} variant="small" tone="secondary">
+                      {t("logs.inspector.choseNumber", "Branch {n}, {model}: {number}", {
+                        n: formatNumber(i + 1),
+                        model: b.model ?? "—",
+                        number: bestNumber(c.by, b),
+                      })}
+                    </Text>
+                  ))}
+                </span>
+              ),
+            })),
             {
               label: t("logs.inspector.upstreamRequest", "Upstream request"),
               value: e.upstream_request_id ? <Long mono>{e.upstream_request_id}</Long> : "—",

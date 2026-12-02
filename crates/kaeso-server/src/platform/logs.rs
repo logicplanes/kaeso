@@ -1149,6 +1149,9 @@ pub struct LogView {
         back, and the tries a step made again after a short-lived failure\n\
         (`retried`)."]
     pub fallbacks: Vec<FallbackView>,
+    #[doc = "What each `best` step of the alias's route chose for the request, in the\n\
+        order it passed them; empty for a route without one."]
+    pub route_choices: Vec<RouteChoiceView>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1267,6 +1270,74 @@ pub struct FallbackView {
     #[doc = "The step tried the same model again after this try, which failed for a\n\
         moment: the provider couldn't be reached, answered 5xx or was overloaded."]
     pub retried: bool,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(
+    description = "What a `best` step of an alias's route chose for a request, and by which numbers."
+)]
+pub struct RouteChoiceView {
+    #[doc = "Where the step is in the route, as in a trace."]
+    #[schema(example = "route")]
+    pub path: String,
+    #[doc = "What the step compared its branches by."]
+    pub by: kaeso_core::catalogue::route::BestBy,
+    #[doc = "The branch the request tried first, from 0."]
+    pub branch: u32,
+    #[doc = "The branch went first to be measured, not for its numbers."]
+    pub explored: bool,
+    #[doc = "Every branch in the route's order."]
+    pub branches: Vec<RouteChoiceBranchView>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(
+    description = "A branch a `best` step compared, with its number when the request arrived."
+)]
+pub struct RouteChoiceBranchView {
+    #[doc = "The first model the request reaches in the branch, as `provider/model`;\n\
+        `null` when the key may not use it."]
+    #[schema(example = "openai/gpt-5")]
+    pub model: Option<String>,
+    #[doc = "The number in the unit of `by`: for `latency` milliseconds to the first\n\
+        token of a streamed request or to the whole reply of another, for\n\
+        `throughput` output tokens per 1000 seconds, for `cost` billionths of a US\n\
+        dollar, for `least_busy` requests in flight. `null` when it wasn't known or\n\
+        the key may not use the branch's model."]
+    #[schema(example = 412)]
+    pub value: Option<u64>,
+    #[doc = "For `latency` and `throughput`: how many recent requests the number\n\
+        averaged."]
+    #[schema(example = 37)]
+    pub samples: Option<u32>,
+}
+
+fn route_choices(stored: &str) -> Vec<RouteChoiceView> {
+    if stored.is_empty() {
+        return Vec::new();
+    }
+    let read: Vec<crate::model_api::hooks::Chose> =
+        serde_json::from_str(stored).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "a request log entry's route choices cannot be read");
+            Vec::new()
+        });
+    read.into_iter()
+        .map(|c| RouteChoiceView {
+            path: c.path,
+            by: c.by,
+            branch: c.branch,
+            explored: c.explored,
+            branches: c
+                .branches
+                .into_iter()
+                .map(|b| RouteChoiceBranchView {
+                    model: b.model,
+                    value: b.value,
+                    samples: b.samples,
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 fn fallbacks(stored: &str) -> Vec<FallbackView> {
@@ -1457,6 +1528,7 @@ fn view(r: &LogRow) -> LogView {
         alias: none(&r.alias),
         line: none(&r.line),
         fallbacks: fallbacks(&r.fallbacks),
+        route_choices: route_choices(&r.route_choices),
         media: (!r.media_unit.is_empty()).then(|| MediaView {
             unit: r.media_unit.clone(),
             input: r.media_input,
