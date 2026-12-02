@@ -387,28 +387,4 @@ describe("Sidebar part refs", () => {
     fireEvent.click(search);
     expect(onClick).toHaveBeenCalledOnce();
   });
-
-  it("names the running version under the account as the wordmark and its number, which opens what's new, and leaves it out of the rail", () => {
-    const onClick = vi.fn();
-    const { unmount } = render(
-      <Sidebar.Provider shortcut={false}>
-        <Sidebar.Footer>
-          <span>Ada Okafor</span>
-        </Sidebar.Footer>
-        <Sidebar.Version version="3.1.0" label="What's new in Kaeso" onClick={onClick} />
-      </Sidebar.Provider>,
-    );
-    const version = screen.getByRole("button", { name: "Kaeso 3.1.0" });
-    expect(version).toHaveClass("text-caption", "text-fg-tertiary", "tap-target");
-    expect(version.querySelector("svg")).toHaveAttribute("fill", "currentColor");
-    fireEvent.click(version);
-    expect(onClick).toHaveBeenCalledOnce();
-    unmount();
-    render(
-      <Sidebar.Provider shortcut={false} defaultRail>
-        <Sidebar.Version version="3.1.0" label="What's new in Kaeso" onClick={onClick} />
-      </Sidebar.Provider>,
-    );
-    expect(screen.queryByRole("button", { name: "Kaeso 3.1.0" })).not.toBeInTheDocument();
-  });
 });

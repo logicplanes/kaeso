@@ -123,7 +123,6 @@ function Nav({ current, onSelect, rail = false }: { current: string; onSelect: (
       <Sidebar.Footer>
         <OrgSwitcher />
       </Sidebar.Footer>
-      <Sidebar.Version version="3.1.0" label="What's new in Kaeso" />
     </Sidebar>
   );
 }

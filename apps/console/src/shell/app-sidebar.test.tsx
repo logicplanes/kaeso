@@ -238,16 +238,6 @@ describe("the sidebar in an organization", () => {
     await user.click(await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", { name: "Search" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
-
-  it("names the running version under the account, and opens what's new from it", async () => {
-    signedIn();
-    const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    const account = await within(sidebar()).findByRole("button", { name: "Ada Okafor", description: "Account and sign out" });
-    const version = await within(sidebar()).findByRole("button", { name: "Kaeso 40.4.2" });
-    expect(account.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(version);
-    expect(await screen.findByRole("dialog", { name: "What's new in Kaeso" })).toHaveTextContent("40.4.2");
-  });
 });
 
 describe("the organization switcher", () => {

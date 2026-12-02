@@ -1010,42 +1010,6 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
 });
 Search.displayName = "Sidebar.Search";
 
-export interface SidebarVersionProps {
-  version: string;
-  label: string;
-  onClick?: (() => void) | undefined;
-  className?: string | undefined;
-}
-
-const Version = forwardRef<HTMLButtonElement, SidebarVersionProps>(function SidebarVersion({ version, label, onClick, className }, ref) {
-  const { rail } = useLayout();
-  const sheet = useContext(SidebarSheetContext);
-  if (rail) return null;
-  return (
-    <div className="flex shrink-0 px-12 pb-12">
-      <Tooltip content={label}>
-        <button
-          ref={ref}
-          type="button"
-          aria-label={version ? `Kaeso ${version}` : "Kaeso"}
-          onClick={() => {
-            onClick?.();
-            if (sheet && !sheet.peek) sheet.close();
-          }}
-          className={cn(
-            "relative flex h-24 min-w-0 cursor-pointer items-center gap-6 rounded-pill px-12 text-caption text-fg-tertiary transition-control tap-target focus-ring hover:text-fg-secondary",
-            className,
-          )}
-        >
-          <NavWordmark decorative className="h-8 w-40" />
-          <span className="truncate tabular">{version}</span>
-        </button>
-      </Tooltip>
-    </div>
-  );
-});
-Version.displayName = "Sidebar.Version";
-
 const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarCollapseToggle({ className }, ref) {
   const { collapsed, setCollapsed, shortcut } = useSidebar();
   const sheet = useContext(SidebarSheetContext);
@@ -1120,7 +1084,6 @@ export const Sidebar = Object.assign(Root, {
   BackLink,
   Action,
   Search,
-  Version,
   Loading,
   RailToggle,
   CollapseToggle,
