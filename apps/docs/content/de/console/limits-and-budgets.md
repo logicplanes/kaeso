@@ -104,6 +104,8 @@ Eine Websuche ist unter einem Ausgabenbudget erlaubt, wenn das Modell einen Prei
 | Das Werkzeug `web_search` von OpenAI Responses | `max_tool_calls` an der Anfrage |
 | Das Werkzeug `web_search` von Anthropic, an OpenAI Responses gesendet | `max_uses`, gesendet als `max_tool_calls` |
 
+Ein ChatGPT-Konto kann keine Obergrenze senden, also bleibt eine Websuche darüber abgelehnt. Eine Antwort, die endet, bevor der Anbieter seine Nutzung meldet, etwa ein Stream, den die App abbricht, zählt jede Suche, die die Obergrenze erlaubt hat.
+
 Solange die Anfrage läuft, hält sie den Preis pro Suche für jede Suche, die die Obergrenze erlaubt. Der Anbieter kann das Modell nach jeder Suche erneut aufrufen und den ganzen Kontext erneut berechnen. Deshalb hält die Anfrage außerdem ein Kontextfenster Eingabe pro Suche und ein weiteres, zum höchsten Eingabepreis des Modells. Mit `max_uses: 5` hält ein Modell mit einem Fenster von 200.000 Tokens 1.200.000 Eingabe-Tokens und fünf Suchen. Danach zählt das Budget die Suchen, die der Anbieter gemeldet hat, und die Tokens, die er berechnet hat. Ruft ein Anbieter das Modell öfter als einmal pro Suche auf, kann er mehr Eingabe berechnen, als die Anfrage gehalten hat.
 
 Die `anthropic-beta` `context-1m-…` ist erlaubt, wenn das Modell Preise für langen Kontext hat, aus dem Katalog oder von Hand gesetzt. Die Anfrage hält dann ihre geschätzte Eingabe bis zu 1.000.000 Tokens, zu den Preisen für langen Kontext, sobald sie länger als deren Schwelle ist.
