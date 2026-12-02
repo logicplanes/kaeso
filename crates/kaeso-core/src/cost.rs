@@ -44,6 +44,20 @@ pub fn batch_percent(provider: &str) -> Option<u8> {
         .map(|(_, percent)| *percent)
 }
 
+/// The providers whose Message Batches API Kaeso sends Anthropic-format batches to, with the share
+/// of the live price a batch costs: Anthropic's costs half
+/// (https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing).
+pub const MESSAGE_BATCH_PRICES: &[(&str, u8)] = &[("anthropic", 50)];
+
+/// The share of the live price `provider` charges for a Message Batch, in percent; `None` for a
+/// provider whose Message Batches Kaeso doesn't run.
+pub fn message_batch_percent(provider: &str) -> Option<u8> {
+    MESSAGE_BATCH_PRICES
+        .iter()
+        .find(|(id, _)| *id == provider)
+        .map(|(_, percent)| *percent)
+}
+
 /// `prices` with every price at `percent` of itself, as a batch is billed.
 pub fn at_share(prices: &Fields, percent: u8) -> Fields {
     let share = Decimal::from(percent) / Decimal::from(100);
