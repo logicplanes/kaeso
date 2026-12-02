@@ -2164,6 +2164,114 @@ async fn the_last_flush_at_shutdown_waits_for_the_write_under_way() {
     held.abort();
 }
 
+// Passes everything through to ClickHouse but the first insert into the request log, which it
+// holds without an answer.
+async fn hold_the_first_log_insert(listener: tokio::net::TcpListener, upstream: String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let held = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, held) = (upstream.clone(), held.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (mut from_client, mut to_client) = client.into_split();
+            let (mut from_server, mut to_server) = server.into_split();
+            let back =
+                tokio::spawn(
+                    async move { tokio::io::copy(&mut from_server, &mut to_client).await },
+                );
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                let n = match from_client.read(&mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let chunk = buf.get(..n).unwrap_or_default();
+                let has = |m: &[u8]| chunk.windows(m.len()).any(|w| w == m);
+                if has(b"INSERT")
+                    && has(b"%60request_log%60")
+                    && !held.swap(true, std::sync::atomic::Ordering::SeqCst)
+                {
+                    std::future::pending::<()>().await;
+                }
+                if to_server.write_all(chunk).await.is_err() {
+                    break;
+                }
+            }
+            back.abort();
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_stuck_write_does_not_keep_the_last_flush_from_writing_what_is_queued() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let held = tokio::spawn(hold_the_first_log_insert(proxy, upstream));
+    let env = env(&[("KAESO_CLICKHOUSE_URL", url.as_str())]).await;
+    let state = &env.app.state;
+    let ch = state.clickhouse.as_ref().unwrap();
+    ch.migrate(&state.pg).await.unwrap();
+    let ask = |text: &'static str| {
+        call(
+            &env,
+            "/v1/messages",
+            Some(&env.key),
+            true,
+            Some(messages("claude-haiku-4-5", text)),
+        )
+    };
+    assert_eq!(ask("first").await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    let first = state.logs.len();
+    assert!(first > 0);
+    // The background writer's insert of the first request hangs.
+    let writer = {
+        let state = state.clone();
+        tokio::spawn(async move {
+            kaeso_server::services::logs::flush_within(&state, Duration::from_millis(2500)).await
+        })
+    };
+    common::eventually("the writer took the first request's rows", || async {
+        state.logs.is_empty()
+    })
+    .await;
+    assert_eq!(ask("second").await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    let second = state.logs.len();
+    assert!(second > 0);
+    let started = std::time::Instant::now();
+    kaeso_server::services::logs::flush_all(state, Duration::from_millis(1500)).await;
+    let waited = started.elapsed();
+    assert_eq!(state.logs.len(), 0, "what was queued was written");
+    assert_eq!(
+        state.logs.held(),
+        first,
+        "the stuck write's rows are still held"
+    );
+    assert!(
+        waited >= Duration::from_secs(1),
+        "the last flush waited for the stuck write: {waited:?}"
+    );
+    let logged = logs(&env, "").await;
+    let rows = logged["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{logged}");
+    assert_eq!(writer.await.unwrap().unwrap(), 0);
+    assert_eq!(
+        state.logs.len(),
+        first,
+        "the stuck write's rows are queued again"
+    );
+    held.abort();
+}
+
 #[tokio::test]
 async fn a_column_a_migration_added_after_the_first_write_is_fetched_again() {
     let env = env(&[]).await;
