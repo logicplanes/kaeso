@@ -7,7 +7,7 @@ import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
-import { apiError, on, page } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const sheet = () => screen.findByRole("dialog", { name: /^\d{3}/ });
@@ -786,6 +786,9 @@ describe("LogInspector", () => {
     expect(queryClient.getQueryData(logEntryQuery(ORG, PROJECT, "req_0001").queryKey)).toBeUndefined();
     await loader(ctx({ log: "req_0001" }));
     expect(queryClient.getQueryData(logEntryQuery(ORG, PROJECT, "req_0001").queryKey)).toMatchObject({ id: "req_0001" });
+    // A filter changed with the request open runs the loader again; the request it already has doesn't hold it.
+    await loader(ctx({ log: "req_0001" }));
+    expect(requests("GET", "orgs/:org/projects/:project/logs/:log").filter((r) => r.path.endsWith("/req_0001"))).toHaveLength(1);
   });
 
   it("draws the header from the list's row while a request opened from the list loads", async () => {

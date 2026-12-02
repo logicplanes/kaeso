@@ -4,7 +4,7 @@ import { myMembership, providers as providerList, signedIn, whoAmI, without } fr
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, externalSource, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { errorGroup, listPage, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { logColumns } from "./columns";
 
@@ -440,7 +440,7 @@ describe("LogsPage", () => {
       rows: [logRow({ status: 429 })],
       errors: [1, 2, 3, 4, 5].map((n) => errorGroup({ example: `Upstream failure ${n}`, count: 10 - n })),
     });
-    const { user } = await renderApp(projectPath("logs?failed=true"));
+    const { user, router } = await renderApp(projectPath("logs?failed=true"));
     const list = await screen.findByRole("grid", { name: "Most common errors" });
     await waitFor(() => expect(within(list).getAllByRole("row")).toHaveLength(3));
     // The box's height comes from an invisible list of three rows shaped like these, whatever the answer holds.
@@ -450,6 +450,14 @@ describe("LogsPage", () => {
     expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(5);
     await user.click(screen.getByRole("button", { name: "Show the most common" }));
     expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(3);
+
+    // Opened, then a filter that leaves two: they go back into their room, with nothing more to show.
+    await user.click(screen.getByRole("button", { name: "Show all 5" }));
+    on("GET", "orgs/:org/projects/:project/logs/errors", page([errorGroup(), errorGroup({ example: "Upstream failure 9" })]));
+    await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 429 } } as never);
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(2));
+    expect(screen.getByRole("grid", { name: "Most common errors" }).closest(".absolute")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
   });
 
   it("stands three rows of the same shape in for the most common errors while they load", async () => {

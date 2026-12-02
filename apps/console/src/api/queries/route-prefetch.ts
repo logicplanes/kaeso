@@ -14,9 +14,9 @@ export function prefetchLogs(client: QueryClient, org: string, project: string, 
   return client.prefetchInfiniteQuery(logsInfiniteQuery(org, project, filters));
 }
 
-/** One logged request, for a sheet opened by its address. */
-export function prefetchLogEntry(client: QueryClient, org: string, project: string, log: string): Promise<void> {
-  return client.prefetchQuery(logEntryQuery(org, project, log));
+/** One logged request, for a sheet opened by its address; the one already loaded when a filter changes with it open. */
+export async function prefetchLogEntry(client: QueryClient, org: string, project: string, log: string): Promise<void> {
+  await client.ensureQueryData(logEntryQuery(org, project, log));
 }
 
 /** The tool calls with the address's filters, and the tools, servers and sources their rows and filters name. */

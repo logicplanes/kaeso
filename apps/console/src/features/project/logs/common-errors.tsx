@@ -60,7 +60,9 @@ export function CommonErrors({
   const [all, setAll] = useState(false);
   const groups = errors.data ?? [];
   const more = groups.length > SHOWN;
-  const shown = all ? groups : groups.slice(0, SHOWN);
+  // Open only while there's more to show: a filter that leaves three or fewer puts them back in their room.
+  const open = all && more;
+  const shown = open ? groups : groups.slice(0, SHOWN);
   const label = t("logs.commonErrors", "Most common errors");
   const list = (
     <List
@@ -87,7 +89,7 @@ export function CommonErrors({
       : undefined;
   return (
     <Collapsible defaultOpen title={label} hint={t("logs.commonErrorsHint", "Choose one to list its requests")}>
-      {all ? (
+      {open ? (
         list
       ) : (
         // An invisible list of as many rows, shaped like the real ones at this width, sizes the box; what shows sits over it.
@@ -108,8 +110,8 @@ export function CommonErrors({
         </div>
       )}
       <div className={more ? "flex justify-end" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
-        <Button size="sm" variant="ghost" onClick={() => setAll((v) => !v)} {...(more ? {} : { tabIndex: -1 })}>
-          {all ? t("logs.commonErrorsFewer", "Show the most common") : t("logs.commonErrorsAll", "Show all {count}", { count: formatNumber(groups.length) })}
+        <Button size="sm" variant="ghost" onClick={() => setAll(!open)} {...(more ? {} : { tabIndex: -1 })}>
+          {open ? t("logs.commonErrorsFewer", "Show the most common") : t("logs.commonErrorsAll", "Show all {count}", { count: formatNumber(groups.length) })}
         </Button>
       </div>
     </Collapsible>
