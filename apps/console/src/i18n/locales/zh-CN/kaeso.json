@@ -434,7 +434,6 @@
   "kaeso.overview.highest": "最高：{value}，{when}",
   "kaeso.overview.typical": "平均每{granularity, select, hour {小时} week {周} month {月} other {天}} {average}；最高 {value}，{when}",
   "kaeso.overview.showAllCount": "显示全部 {count} 项",
-  "kaeso.overview.showAll": "显示全部",
   "kaeso.overview.top": "用量最多",
   "kaeso.overview.failedPerBucket": "时段内的失败请求",
   "kaeso.overview.failedByKind": "按类型划分的失败",

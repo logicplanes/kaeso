@@ -16,6 +16,7 @@ import { projectPath } from "~/shell/pages";
 import { CreateProjectDialog } from "./create-project-dialog";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
+import { Skeleton } from "@logicplanes/kaeso-ui";
 
 export type ProjectsSort = "requests" | "cost";
 
@@ -62,6 +63,8 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
   const requests = (id: string) => {
+    // The line holds its place while the usage loads, so the rows keep their height when it arrives.
+    if (seesUsage && usage.isPending) return <Skeleton shape="word" className="w-140" />;
     if (!usage.data) return undefined;
     const n = usage.data.find((r) => r.key === id)?.requests ?? 0;
     return n

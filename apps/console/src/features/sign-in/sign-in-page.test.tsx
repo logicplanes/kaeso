@@ -63,6 +63,21 @@ describe("the email step", () => {
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveClass("tap-target");
   });
 
+  it("draws the title, the form and the sign-up line in one frame, however late the install's methods arrive", async () => {
+    signedOut();
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", "auth/methods", () => late);
+    const drawn = renderApp("/sign-in");
+    await waitFor(() => expect(requests("GET", "auth/methods")).toHaveLength(1));
+    expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument();
+    answer(methods({ sign_up: true }));
+    await drawn;
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect(screen.getByRole("textbox", { name: "Email" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create an account" })).toBeInTheDocument();
+  });
+
   it("keeps account creation out of sight on an install by invitation", async () => {
     signedOut();
     on("GET", "auth/methods", methods({ sign_up: false }));

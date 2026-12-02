@@ -228,6 +228,20 @@ describe("KeysPage", () => {
     expect(create[0]).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("holds the owner picker's place while the members load, so the sort and the search never move", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/members", () => late);
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "Whose keys" });
+    answer(listed([projectMember()]));
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/members")).toHaveLength(1));
+    expect(screen.getByRole("combobox", { name: "Whose keys" })).toBe(picker);
+  });
+
   it("hides the owner picker when members and service accounts can't be seen", async () => {
     signedIn({ projectRights: without("project.members.view", "service_accounts.view") });
     projectData({ keys: [apiKey({ principal: { kind: "user", id: "usr_grace" } })] });

@@ -179,6 +179,18 @@ describe("Dashboard headings", () => {
 });
 
 describe("Readout", () => {
+  it("keeps its note's line at every size, loading, with a note and without one, so arriving data moves nothing", () => {
+    const line = (c: HTMLElement) => c.firstElementChild?.children[1];
+    const { container, rerender } = render(<Readout size="sm" value="gpt-5.4-mini" loading />);
+    expect(line(container)).toHaveClass("h-20");
+    rerender(<Readout size="sm" value="gpt-5.4-mini" detail="37% of requests" />);
+    expect(line(container)).toHaveClass("h-20");
+    expect(line(container)).toHaveTextContent("37% of requests");
+    rerender(<Readout size="sm" value="—" />);
+    expect(line(container)).toHaveClass("h-20");
+    expect(line(container)).toBeEmptyDOMElement();
+  });
+
   it("rolls to a new total in place", () => {
     const { rerender } = render(<Readout label="Requests" value="1,204" />);
     rerender(<Readout label="Requests" value="1,205" />);
@@ -218,6 +230,19 @@ describe("RankList", () => {
     for (const row of screen.getAllByRole("listitem")) expect(row).toHaveClass("coarse:h-44");
     rerender(<RankList aria-label="Models by requests" items={items} />);
     for (const row of screen.getAllByRole("listitem")) expect(row.firstElementChild).not.toHaveClass("coarse:h-44");
+  });
+  it("keeps the room of its rows while it can load, empty or short, so nothing under it moves when the rows arrive", () => {
+    const room = (c: HTMLElement) => c.querySelectorAll("ol > li, p, div[aria-hidden] > div").length;
+    const { container, rerender } = render(<RankList aria-label="Keys" items={[]} loading rows={5} />);
+    expect(room(container)).toBe(5);
+    rerender(<RankList aria-label="Keys" items={items} loading={false} rows={5} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(room(container)).toBe(5);
+    rerender(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" />);
+    expect(screen.getByText("Nothing in this period")).toBeInTheDocument();
+    expect(room(container)).toBe(5);
+    rerender(<RankList aria-label="Keys" items={items} rows={5} />);
+    expect(room(container)).toBe(2);
   });
   it("ends every number at the row's right edge, so values line up between rows", () => {
     render(<RankList aria-label="Models by requests" items={items} />);

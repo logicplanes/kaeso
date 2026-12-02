@@ -130,7 +130,20 @@ function LogSettings({ org }: { org: string }) {
   const settings = useQuery(logSettingsQuery(org));
   const s = settings.data;
   if (settings.isError) return <LoadFailed query={settings} title={t("org.logging.settingsFailed", "The log settings couldn't load")} />;
-  if (!s) return <SettingsLoading rows={4} />;
+  if (!s)
+    return (
+      <SettingsLoading
+        sections={[
+          { title: t("org.logging.content", "Content logging"), rows: 2 },
+          {
+            title: t("org.logging.retention", "Retention"),
+            description: t("org.logging.retentionHint", "Shortening deletes older entries; lengthening applies to new ones."),
+            rows: 2,
+            fields: true,
+          },
+        ]}
+      />
+    );
   return <LogSettingsForm key={org} org={org} settings={s} canManage={rights.has("logs.settings.manage")} />;
 }
 

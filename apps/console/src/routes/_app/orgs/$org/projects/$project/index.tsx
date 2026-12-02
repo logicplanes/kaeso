@@ -1,18 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { limitsQuery } from "~/api/queries/limits";
+import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { projectRightsQuery, sessionQuery } from "~/auth/session";
-import { preloadProjectOverview } from "~/features/project/overview-parts";
+import { Limit, preloadProjectOverview, ShareCard } from "~/features/project/overview-parts";
 import { OverviewPage } from "~/features/project/overview-page";
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
-  loader: ({ context: { queryClient }, params: { org, project } }) => {
+  loader: async ({ context: { queryClient }, params: { org, project } }) => {
     // Started here rather than when the page mounts, the split parts' code and the spend limit are in sooner, and a part
     // whose code is in by then draws with the page instead of when React reveals it. The project's gate loaded the rights.
     preloadProjectOverview();
     const session = queryClient.getQueryData(sessionQuery.queryKey);
     const access = session && queryClient.getQueryData(projectRightsQuery(session, org, project).queryKey);
-    if (access?.rights.has("limits.view")) void queryClient.prefetchQuery(limitsQuery(org, project, { level: "project" }));
+    const limits = access?.rights.has("limits.view") ? queryClient.prefetchQuery(limitsQuery(org, project, { level: "project" })) : undefined;
     void import("@logicplanes/kaeso-ui/charts/sparkline");
+    // The share button sits before Open analytics in the header, and a monthly spend budget's meter grows the month's cell:
+    // drawn after the first frame, they pushed what is beside and under them.
+    await Promise.allSettled([ShareCard.preload(), limits]);
+    if (monthSpendBudget(queryClient.getQueryData(limitsQuery(org, project, { level: "project" }).queryKey))) await Promise.allSettled([Limit.preload()]);
   },
   component: Overview,
 });

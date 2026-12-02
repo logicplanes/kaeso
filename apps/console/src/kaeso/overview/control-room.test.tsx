@@ -111,6 +111,35 @@ describe("the analytics control room", () => {
     ).toEqual(["This period", "vs. prior 14 days"]);
   });
 
+  it("keeps the lines of the note, the legend and View as table when the period and the one before had no requests", async () => {
+    signedIn();
+    projectData({});
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, {});
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    const chart = cell("Requests per day, UTC");
+    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period."));
+    expect(within(chart).queryByText("This period", { selector: "li > span" })).toBeNull();
+    expect(chart.querySelector(".line-clamp-2")?.textContent).toBe("\u00a0");
+    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
+    expect(within(chart).queryByRole("button", { name: "View as table" })).toBeNull();
+    expect(chart.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
+  });
+
+  it("keeps the legend's line on a period without a comparison, so the chart sits where it does for the others", async () => {
+    signedIn();
+    projectData({});
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, {});
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath("analytics?period=all"));
+    const chart = (await screen.findByText(/^Requests per /)).closest("section") as HTMLElement;
+    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period."));
+    expect(within(chart).queryByText(/^vs\. /, { selector: "li > span" })).toBeNull();
+    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
+  });
+
   it("leads with the totals and their change, charts the chosen one by the day and ranks what drives it", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey()] });
@@ -145,7 +174,7 @@ describe("the analytics control room", () => {
     expect(models[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%↑100%30$/);
     expect(models[1]).toHaveTextContent(/gpt-5\.4-mini.*20%New8$/);
     expect(models[2]).toHaveTextContent("No model");
-    expect(within(cell("Models by requests")).getByRole("link", { name: "Show all" })).toHaveAttribute(
+    expect(within(cell("Models by requests")).getByRole("link", { name: "Show all 3" })).toHaveAttribute(
       "href",
       projectPath("analytics/models?from=2026-10-01&to=2026-10-14"),
     );
@@ -264,7 +293,11 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?key=key_web&from=2026-10-01&to=2026-10-14&utc=true"));
 
     await router.navigate({ href: projectPath(`analytics?${PERIOD}&metric=errors`) });
-    await user.click(await within(await screen.findByRole("list", { name: "Models by failed requests" })).findByRole("button", { name: /gpt-5\.4-mini/ }));
+    const failing = await screen.findByRole("list", { name: "Models by failed requests" });
+    // Show all counts what its view lists: every model with requests, not only those that failed.
+    expect(within(failing).getAllByRole("button")).toHaveLength(2);
+    expect(within(cell("Models by failed requests")).getByRole("link", { name: "Show all 3" })).toBeInTheDocument();
+    await user.click(await within(failing).findByRole("button", { name: /gpt-5\.4-mini/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
   });
 
@@ -418,7 +451,7 @@ describe("the analytics control room", () => {
       expect(within(spend).getByRole("link", { name: "Limits" })).toHaveAttribute("href", projectPath("limits"));
       expect(screen.getByRole("img", { name: /^Cost by model:/ })).toHaveAccessibleName(/model-a.*model-b.*model-c.*model-d.*Other \$1\.00/);
       await view("Overview");
-      expect(within(await waitFor(() => cell("Models by requests"))).getByRole("link", { name: "Show all" })).toHaveAttribute(
+      expect(within(await waitFor(() => cell("Models by requests"))).getByRole("link", { name: /^Show all \d+$/ })).toHaveAttribute(
         "href",
         projectPath("analytics/models?period=6m"),
       );
@@ -466,7 +499,7 @@ describe("the analytics control room", () => {
     expect(await screen.findByRole("heading", { name: "Projects by failed requests" })).toBeInTheDocument();
     await user.click(tab(/^Requests/));
     await waitFor(() => expect(within(cell("Projects by requests")).getAllByRole("button")[2]).toHaveTextContent("proj_gone"));
-    expect(within(cell("Projects by requests")).getByRole("link", { name: "Show all" })).toHaveAttribute(
+    expect(within(cell("Projects by requests")).getByRole("link", { name: /^Show all \d+$/ })).toHaveAttribute(
       "href",
       `/orgs/${ORG}/analytics/projects?from=2026-10-01&to=2026-10-14`,
     );
