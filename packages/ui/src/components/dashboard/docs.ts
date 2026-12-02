@@ -102,7 +102,7 @@ export const docs = {
       onDismiss:
         "Shows a close button in the top right corner and is called when it is pressed; the app remembers which news was closed and leaves the announcement out.",
       quiet:
-        "News that shouldn't lead the page, such as a pre-release: one slim row with the title, its kind and the action, without a description or the accent.",
+        "News that shouldn't lead the page, such as a pre-release: one slim row with the title, its kind (under the title when narrow) and the action, without a description or the accent.",
       title: "The news itself.",
     },
   },

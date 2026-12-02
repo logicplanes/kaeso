@@ -45,16 +45,26 @@ describe("projectColors", () => {
   it("gives a project with a picture the free swatch nearest the picture's colour, and its place's swatch until the picture is measured", () => {
     const pictured = project("proj_y", "2026-02-01T00:00:00Z", "/avatars/y");
     expect(projectColors([a, pictured, c]).get("proj_y")).toBe(SWATCHES[1]);
-    const tealFirst = [2, 5, 9, 0];
-    const teal = projectColors([a, pictured, c], (url) => (url === "/avatars/y" ? tealFirst : undefined));
-    expect(teal.get("proj_y")).toBe(SWATCHES[5]);
+    const teal = projectColors([a, pictured, c], (url) => (url === "/avatars/y" ? [2, 5, 9, 0] : undefined));
     expect(teal.get("proj_z")).toBe(SWATCHES[0]);
-    expect(teal.get("proj_x")).toBe(SWATCHES[2]);
-    const blueFirst = [0, 8, 6];
-    expect(projectColors([b, project("proj_w", "2026-01-15T00:00:00Z", "/avatars/w")], () => blueFirst).get("proj_w")).toBe(SWATCHES[0]);
+    expect(teal.get("proj_y")).toBe(SWATCHES[2]);
+    expect(teal.get("proj_x")).toBe(SWATCHES[3]);
+    const blue = projectColors([a, pictured], () => [0, 8, 6]);
+    expect(blue.get("proj_z")).toBe(SWATCHES[0]);
+    expect(blue.get("proj_y")).toBe(SWATCHES[8]);
   });
 
-  it("gives two pictures of one colour the two nearest swatches, and the nearest again once every swatch is taken", () => {
+  it("never gives a new project an older pictured project's colour", () => {
+    const orange = project("proj_o", "2026-01-01T00:00:00Z", "/avatars/o");
+    const nearOf = () => [1, 3];
+    const alone = projectColors([orange], nearOf);
+    expect(alone.get("proj_o")).toBe(SWATCHES[1]);
+    const later = projectColors([orange, project("proj_n", "2026-02-01T00:00:00Z")], nearOf);
+    expect(later.get("proj_o")).toBe(SWATCHES[1]);
+    expect(later.get("proj_n")).toBe(SWATCHES[2]);
+  });
+
+  it("gives two pictures of one colour the two nearest swatches, and the nearest again once both are taken", () => {
     const twins = [project("proj_p", "2026-01-01T00:00:00Z", "/avatars/p"), project("proj_q", "2026-02-01T00:00:00Z", "/avatars/q")];
     const colors = projectColors(twins, () => [3, 4]);
     expect(colors.get("proj_p")).toBe(SWATCHES[3]);
@@ -72,7 +82,7 @@ describe("projectColors", () => {
 });
 
 describe("useProjectColors", () => {
-  it("gives a pictured project the free swatch nearest its picture once it is measured, archived projects counted", async () => {
+  it("gives a pictured project the swatch nearest its picture once it is measured, archived projects counted", async () => {
     on(
       "GET",
       "orgs/:org/projects",
@@ -85,7 +95,7 @@ describe("useProjectColors", () => {
     const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
     const { result } = renderHook(() => useProjectColors(ORG), { wrapper });
     await waitFor(() => expect(result.current.get("proj_a")).toBe(SWATCHES[0]));
-    await waitFor(() => expect(result.current.get("proj_b")).toBe(SWATCHES[5]));
-    expect(result.current.get("proj_c")).toBe(SWATCHES[2]);
+    await waitFor(() => expect(result.current.get("proj_b")).toBe(SWATCHES[2]));
+    expect(result.current.get("proj_c")).toBe(SWATCHES[3]);
   });
 });

@@ -8,9 +8,10 @@ const swatch = (i: number) => SWATCHES[i % SWATCHES.length] ?? "";
 type Listed = Pick<ProjectView, "id" | "created_at"> & { avatar_url?: string | null | undefined };
 
 /**
- * One colour per project, the same in its tile, the sidebar and every chart: the swatch of its place among all of the
- * organization's projects, archived ones too, by creation, so a new or archived project never moves another's. A
- * project with a picture takes the free swatch nearest the picture's colour instead, so its bars look like its picture.
+ * One colour per project, the same in its tile, the sidebar and every chart, given out in order of creation among all of
+ * the organization's projects, archived ones too: each takes the swatch of its place, or with a picture the swatch
+ * nearest the picture's colour, unless an older project holds it, and then the next free one. A newer project never
+ * takes an older one's colour, so creating or archiving a project moves no other.
  */
 export function projectColors(
   projects: readonly Listed[] | undefined,
@@ -18,17 +19,14 @@ export function projectColors(
 ): Map<string, string> {
   const sorted = [...(projects ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   const out = new Map<string, string>();
-  const pictured: { id: string; near: readonly number[] }[] = [];
+  const taken = new Set<number>();
+  const n = SWATCHES.length;
   for (const [i, p] of sorted.entries()) {
     const near = (p.avatar_url ? nearOf(p.avatar_url) : undefined) ?? [];
-    if (near.length) pictured.push({ id: p.id, near });
-    else out.set(p.id, swatch(i));
-  }
-  const taken = new Set(out.values());
-  for (const { id, near } of pictured) {
-    const color = swatch(near.find((i) => !taken.has(swatch(i))) ?? near[0] ?? 0);
-    taken.add(color);
-    out.set(id, color);
+    const wanted = near.length ? near : Array.from({ length: n }, (_, k) => (i + k) % n);
+    const pick = wanted.find((k) => !taken.has(k)) ?? wanted[0] ?? i % n;
+    taken.add(pick);
+    out.set(p.id, swatch(pick));
   }
   return out;
 }
