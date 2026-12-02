@@ -86,6 +86,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `eager_input_streaming` | tool，来自 `anthropic_messages` | 只决定 Claude 是否在写出工具参数的同时流式发送它们（细粒度工具流式传输）；参数本身相同，其他格式照常流式传输。 | Claude Code 会在会话期间连接上的 MCP 服务器的工具上发送它；`anthropic_messages/requests/claude-code-inline-tools.json` |
 | `display`（`thinking.display`） | reasoning，来自 `anthropic_messages` | 只控制是否返回思考文本（`summarized` 或 `omitted`）。发往 OpenAI Responses 时改为 `reasoning.summary: "auto"`，除非其值为 `omitted`（[可读推理与摘要](reasoning.md#可读推理与摘要)）。 | `anthropic_messages/requests/thinking-display-omitted.json`、`thinking-adaptive-effort.json` |
 | `image_url.detail` | image，来自 `openai_chat` | 图像分辨率提示（`low`、`high`、`auto`）：它改变的是图像的 Token 成本，而不是提问内容。它以 `detail` 到达 OpenAI Responses；没有该字段的目标会自行选择分辨率。 | `openai_chat/requests/image-base64-detail.json` |
+| `image_url.dimensions` | image，来自 `openai_chat` | Grok Build（原 Cursor）在这里记录附加图片的尺寸，例如 `{"width": 0, "height": 0}`。模型看到的是图片本身。 | `openai_chat/requests/grok-build-image-attachment.json` |
 | `file.filename` | document，来自 `openai_chat` | OpenAI 要求随内联 `file_data` 一起提供的文件名。属于元数据，不是指令。 | `openai_chat/requests/file-pdf-data.json` |
 | `prompt_cache_key` | request，来自 `openai_chat` | 把请求路由到某个提示缓存。会传给同样按它路由的 OpenAI Responses，发往其他目标时丢弃（[缓存提示](#缓存提示)）。 | `openai_chat/requests/all-params-sdk.json` |
 | `prompt_cache_key` | request，来自 `openai_responses` | 把请求路由到某个提示缓存。会传给 Chat Completions，发往其他目标时丢弃（[缓存提示](#缓存提示)）。配置带有 `without_cache_key()` 的 Chat Completions 服务商（例如 Groq）不会收到它，并在 `kaeso-left-out` 中注明（[服务商配置](openai-chat-providers.md#服务商配置)）。 | `openai_responses/requests/sampling-and-ids.json` |
@@ -107,6 +108,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `text.verbosity` | request，来自 `openai_responses` | `low` 或 `high`（`medium` 是形式标记）。这是输出长度提示（[字段类别](index.md#字段类别)）：配置接受 `verbosity` 的 Chat Completions 目标会在该字段收到它（[服务商配置](openai-chat-providers.md#服务商配置)）；Anthropic 和其他 Chat Completions 目标没有对应字段，因此会省略它，并在 `kaeso-left-out` 中注明。 | Codex 对 GPT 模型发送 `low`，线程切换模型时仍保留它；`openai_responses/requests/multi-turn-roles.json` |
 | `output_config` | message（`role: "system"`），来自 `anthropic_messages` | `{}`，或只有与请求的 `output_config.effort` 相同的 `effort`。重复请求的推理强度不会改变任何内容。 | Claude Code 2.1.296 会在对话中间的系统消息里重复请求的推理强度；同一个 fixture |
 | `prompt_cache_retention`、`prompt_cache_options` | request，来自 `openai_chat` 和 `openai_responses` | 仅限发往 Anthropic，用于设置缓存保留多久（[缓存提示](#缓存提示)）；其他所有目标仍会拒绝它们。 | `openai_chat/requests/prompt-cache-breakpoint.json`、`openai_responses/requests/item-reference-breakpoint.json` |
+| `providerOptions` | image，来自 `openai_chat` | 仅限 `{"cursor": …}`：Grok Build 在这里为自己的后端记录附加图片的媒体类型，data URL 中也带有该类型。其他任何选项仍为 `Unsupported`。 | `openai_chat/requests/grok-build-image-attachment.json` |
 
 ## 工具命名空间
 
@@ -246,6 +248,14 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 - **空白参数。** 调用没有参数的工具（例如 Codex 的 `get_goal`）时，参数为 `{}`。Claude 流式传输这类调用时不带参数文本，因此 Chat Completions 和 Responses 应用会在该块结束时收到 `"{}"`，因为 `arguments` 以 JSON 形式保存调用的参数（`ChatCompletionMessageToolCall`、`FunctionToolCall`）。应用发回的空白 `arguments` 读取为 `{}`；与应用格式相同的提供商按原样收到它们。Fixture：`anthropic_messages/streams/tools-no-input.sse`、`openai_responses/requests/codex-desktop-blank-arguments.json`。
 - **对话中的其他值（发往 Anthropic 时）。** `tool_use.input` 必须是对象，只要历史中有一个不是，Anthropic 就会拒绝整个请求。因此，来自其他格式、参数为其他值的调用会变为对象：不是 JSON 的文本（例如被输出上限截断的参数）变为 `{"input": "<该文本>"}`，与[自由格式工具的输入](#codex-工具历史)相同；数组、数字或布尔值变为 `{"input": <该值>}`；`null` 变为 `{}`。模型能看到它写下的内容以及随后的工具结果。每个这样的调用都会在 `kaeso-adapted` 中以 `tool call` 加其 ID 注明，例如 `tool call call_abc`。Chat Completions 和 Responses 的提供商按原样收到参数。Anthropic 应用自己的 `tool_use` 若 `input` 不是对象，仍为 `Unsupported`。
 - **回复。** 发给 Anthropic 应用的回复中，若工具调用的参数不是对象，会被拒绝，因为应用会用模型从未写过的参数运行工具（[Anthropic 回复](anthropic-messages.md#回复)）。
+
+## 空内容
+
+一条消息可以什么都不说：内容为 `null` 或 `""`、一个空文本部分，或来自 Chat Completions 的 `content: []`。OpenAI 的 schema 要求至少一个部分（`minItems: 1`），OpenAI 也拒绝 `[]`。Grok Build（原 Cursor）仍会把只有工具调用的轮次以 `content: []` 发回。
+
+- **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。Chat 提供商改为收到 `null` 或 `""`，因为 OpenAI 拒绝 `[]`。配置文件带有 `with_empty_content_arrays()` 的提供商收到原样的 `[]`。
+- **什么都没有的消息。** 没有内容、工具调用、旧版 `function_call`、拒绝、音频或回传推理的助手消息会像 `null` 一样被拒绝（"Message N has no content."）。
+- **空文本。** Anthropic、Bedrock 和 Gemini 在它们拒绝空文本的位置不会收到空文本，也不会收到因此变空的消息（[Anthropic](anthropic-messages.md#来自其他方言的请求)、[Bedrock](bedrock-converse.md#请求)、[Gemini](gemini.md#来自其他方言的请求)）。
 
 ## 用量
 
