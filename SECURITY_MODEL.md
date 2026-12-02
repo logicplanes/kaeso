@@ -32,20 +32,20 @@ Outbound, the gateway calls URLs chosen by organization admins (custom providers
 
 ## Component map
 
-| Path                                                                                                            | What                                                    | Invariants        |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------- |
-| `crates/kaeso-server/src/model_api`, `crates/kaeso-server/src/services/limits.rs`                               | Model API: key checks, pipeline, limits, streams, links | 1, 9, 11, 12, 13  |
-| `crates/kaeso-server/src/platform`, `crates/kaeso-server/src/auth`, `crates/kaeso-core/src/rights`              | Platform API: access, rights, grants, sessions, sign-in | 1, 2, 3, 4, 5, 14 |
-| `crates/kaeso-server/src/scim`, `crates/kaeso-server/src/ingest`                                                | SCIM and observed-request reports                       | 1, 4, 11          |
-| `crates/kaeso-server/src/mcp`, `crates/kaeso-server/src/portal`, `crates/kaeso-mcp`                             | MCP server, OAuth, CIMD, MCP portal, JSON-RPC           | 1, 8, 11, 15      |
-| `crates/kaeso-kpp`, `crates/kaeso-codecs`                                                                       | Decoding and encoding every wire format                 | 11                |
-| `crates/kaeso-upstream`, `crates/kaeso-core/src/net.rs`                                                         | Provider and MCP clients, the SSRF guard                | 8                 |
-| `crates/kaeso-store`                                                                                            | PostgreSQL and ClickHouse queries                       | 1, 9              |
-| `crates/kaeso-crypto`, `crates/kaeso-server/src/cache.rs`, `crates/kaeso-server/src/services/response_cache.rs` | Sealing, MACs, passwords, shared caches                 | 6, 7, 13          |
-| `crates/kaeso-mail`                                                                                             | Emails with names other people chose                    | 9                 |
-| `apps/console`, `packages/ui`, `apps/mcp-views`, `deploy/console`                                               | Rendering untrusted content, CSP                        | 10                |
-| `crates/kaeso-updater`, `crates/kaeso-update`, `crates/kaeso-server/src/services/updates.rs`                    | Release feed, verification, applying a release          | 16                |
-| `deploy/compose.yaml`, `deploy/*.Dockerfile`, `deploy/helm/kaeso`                                               | Containers, networks, generated secrets                 | 17                |
+| Path                                                                                                            | What                                                    | Invariants            |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------- |
+| `crates/kaeso-server/src/model_api`, `crates/kaeso-server/src/services/limits.rs`                               | Model API: key checks, pipeline, limits, streams, links | 1, 9, 11, 12, 13, 18  |
+| `crates/kaeso-server/src/platform`, `crates/kaeso-server/src/auth`, `crates/kaeso-core/src/rights`              | Platform API: access, rights, grants, sessions, sign-in | 1, 2, 3, 4, 5, 14, 18 |
+| `crates/kaeso-server/src/scim`, `crates/kaeso-server/src/ingest`                                                | SCIM and observed-request reports                       | 1, 4, 11              |
+| `crates/kaeso-server/src/mcp`, `crates/kaeso-server/src/portal`, `crates/kaeso-mcp`                             | MCP server, OAuth, CIMD, MCP portal, JSON-RPC           | 1, 8, 11, 15, 18      |
+| `crates/kaeso-kpp`, `crates/kaeso-codecs`                                                                       | Decoding and encoding every wire format                 | 11                    |
+| `crates/kaeso-upstream`, `crates/kaeso-core/src/net.rs`                                                         | Provider and MCP clients, the SSRF guard                | 8                     |
+| `crates/kaeso-store`                                                                                            | PostgreSQL and ClickHouse queries                       | 1, 9                  |
+| `crates/kaeso-crypto`, `crates/kaeso-server/src/cache.rs`, `crates/kaeso-server/src/services/response_cache.rs` | Sealing, MACs, passwords, shared caches                 | 6, 7, 13              |
+| `crates/kaeso-mail`                                                                                             | Emails with names other people chose                    | 9                     |
+| `apps/console`, `packages/ui`, `apps/mcp-views`, `deploy/console`                                               | Rendering untrusted content, CSP                        | 10                    |
+| `crates/kaeso-updater`, `crates/kaeso-update`, `crates/kaeso-server/src/services/updates.rs`                    | Release feed, verification, applying a release          | 16                    |
+| `deploy/compose.yaml`, `deploy/*.Dockerfile`, `deploy/helm/kaeso`                                               | Containers, networks, generated secrets                 | 17                    |
 
 ## Security invariants
 
@@ -82,6 +82,8 @@ Outbound, the gateway calls URLs chosen by organization admins (custom providers
 **INV-16 Updater (CWE-494, CWE-829).** The updater answers only the gateway's bearer token, compared in constant time. It applies a `release.json` and images only with GitHub build attestations from `.github/workflows/release.yml` on `prod` of this repository. It runs only Kaeso images by digest, and a new container keeps the `CONFINED` host settings, such as privileges, capabilities and mounts, of the one it replaces. The socket proxy allows only the Docker API paths the updater needs and bind mounts from the install's folder. Enforced by: `crates/kaeso-updater/src/server.rs`, `crates/kaeso-updater/src/verify.rs`, `crates/kaeso-updater/src/guard.rs`, the `docker-proxy` service in `deploy/compose.yaml`.
 
 **INV-17 Deployment.** Compose keeps PostgreSQL, ClickHouse, Valkey, the updater's API and the Docker socket proxy on internal networks. Every container drops all capabilities and sets `no-new-privileges`; only the init containers and the bundled PostgreSQL and ClickHouse add a few back. The gateway, console, Caddy and updater run as non-root with read-only root file systems; the socket proxy is read-only but runs as root. The Helm chart runs the gateway, console and migrations as non-root with read-only roots, no capabilities and no service account token; its secrets are generated at random (`deploy/helm/kaeso/templates/generated-secret.yaml`).
+
+**INV-18 Allowed networks (CWE-290, CWE-348).** A caller's address is the `ClientIp`: `X-Forwarded-For` counts only from a peer in `trusted_proxies`, read from the right past the trusted hops, and `Forwarded` and other headers never count; an IPv4-mapped address is its IPv4 address. Every project API key and org platform key works only from inside each list that is set: the organization's, the project's and its own (`check_project_address`, `check_org_address`). A project's list lies inside the organization's and a key's inside both. Only a console session with a recent sign-in changes the organization's, a project's or a platform key's list; a key sets a key's list, and creates or rotates keys, only inside its own. A rotation copies the old key's list in the statement that locks it, and a shared cache entry without the lists is reloaded from PostgreSQL. Console sessions, MCP portal sign-ins, agents, source keys and SCIM tokens aren't checked. Enforced by: `crates/kaeso-server/src/auth/keys.rs`, `crates/kaeso-server/src/http/client_ip.rs`, `crates/kaeso-server/src/platform/networks.rs`, `crates/kaeso-server/src/platform/projects/keys.rs`, `crates/kaeso-store/src/pg/keys.rs`. Checked by: `crates/kaeso-server/tests/server/ip_allowlists.rs`.
 
 ## Severity
 
