@@ -246,7 +246,7 @@ describe("the sidebar in an organization", () => {
     const version = await within(sidebar()).findByRole("button", { name: "Kaeso 40.4.2" });
     expect(account.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(version);
-    expect(await screen.findByRole("dialog", { name: /40\.4\.2/ })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "What's new in Kaeso" })).toHaveTextContent("40.4.2");
   });
 });
 

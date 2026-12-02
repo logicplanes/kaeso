@@ -82,9 +82,9 @@ export function seriesColors(ids: string[], thin = false, taken: Iterable<string
 }
 
 /** The swatches of things people name, such as projects, as CSS colours, in the order they are given out. */
-export const SWATCHES: readonly string[] = swatches.map((_, i) => `var(--k-swatch-${i + 1})`);
+export const SWATCHES: readonly string[] = /* @__PURE__ */ swatches.map((_, i) => `var(--k-swatch-${i + 1})`);
 
-const swatchLab = swatches.map((s) => oklab([1, 3, 5].map((i) => parseInt(s.light.slice(i, i + 2), 16)) as [number, number, number]));
+let swatchLab: [number, number, number][] | undefined;
 
 function oklab([r, g, b]: [number, number, number]): [number, number, number] {
   const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -106,6 +106,7 @@ function oklab([r, g, b]: [number, number, number]): [number, number, number] {
 export function nearestSwatches(rgb: readonly [number, number, number]): number[] {
   const [L, a, b] = oklab([rgb[0], rgb[1], rgb[2]]);
   if (Math.hypot(a, b) < 0.03) return [];
+  swatchLab ??= swatches.map((s) => oklab([1, 3, 5].map((i) => parseInt(s.light.slice(i, i + 2), 16)) as [number, number, number]));
   const away = swatchLab.map(([l2, a2, b2]) => 0.4 * Math.abs(L - l2) + Math.hypot(a - a2, b - b2));
   return swatchLab.map((_, i) => i).sort((x, y) => away[x]! - away[y]!);
 }

@@ -20,15 +20,16 @@ const isMac = () => {
 const subscribePlatform = () => () => undefined;
 const useMac = () => useSyncExternalStore(subscribePlatform, isMac, () => false);
 
-function modifiers(t: UiText): Record<string, [mac: string, other: string, name: string]> {
+function modifiers(t: UiText): Record<string, [mac: string, other: string, name: string, otherName?: string]> {
   const ctrl = t("kbd.ctrl", "Ctrl");
   const option = t("kbd.optionName", "Option");
+  const control = t("kbd.controlName", "Control");
   return {
-    mod: ["⌘", ctrl, t("kbd.commandName", "Command")],
-    cmd: ["⌘", ctrl, t("kbd.commandName", "Command")],
-    ctrl: ["⌃", ctrl, t("kbd.controlName", "Control")],
-    alt: ["⌥", "Alt", option],
-    option: ["⌥", "Alt", option],
+    mod: ["⌘", ctrl, t("kbd.commandName", "Command"), control],
+    cmd: ["⌘", ctrl, t("kbd.commandName", "Command"), control],
+    ctrl: ["⌃", ctrl, control],
+    alt: ["⌥", "Alt", option, "Alt"],
+    option: ["⌥", "Alt", option, "Alt"],
     shift: ["⇧", t("kbd.shift", "Shift"), t("kbd.shiftName", "Shift")],
     enter: ["↵", "Enter", t("kbd.enterName", "Enter")],
     esc: ["esc", "Esc", t("kbd.escapeName", "Escape")],
@@ -44,7 +45,7 @@ function modifiers(t: UiText): Record<string, [mac: string, other: string, name:
 export function keyLabel(key: string, t: UiText = englishText, mac: boolean = isMac()): { visual: string; spoken: string } {
   const m = modifiers(t)[key.toLowerCase()];
   if (!m) return { visual: key.length === 1 ? key.toUpperCase() : key, spoken: key };
-  return { visual: mac ? m[0] : m[1], spoken: m[2] };
+  return { visual: mac ? m[0] : m[1], spoken: mac ? m[2] : (m[3] ?? m[2]) };
 }
 
 export interface KbdProps extends HTMLAttributes<HTMLElement> {

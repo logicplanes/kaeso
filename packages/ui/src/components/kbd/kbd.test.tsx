@@ -39,15 +39,24 @@ describe("Kbd", () => {
     expect(shown()).toBe("⌘CommandK");
     withHints("Linux");
     onPlatform("MacIntel");
-    expect(shown()).toBe("CtrlK");
+    expect(shown()).toBe("CtrlControlK");
     delete (navigator as unknown as Record<string, unknown>).userAgentData;
     expect(shown()).toBe("⌘CommandK");
     onPlatform("iPad");
     expect(shown()).toBe("⌘CommandK");
     onPlatform("Win32");
-    expect(shown()).toBe("CtrlK");
+    expect(shown()).toBe("CtrlControlK");
     onPlatform("");
-    expect(shown()).toBe("CtrlK");
+    expect(shown()).toBe("CtrlControlK");
+  });
+
+  it("names Alt as Alt off a Mac, and Option on one", () => {
+    onPlatform("Linux x86_64");
+    const { container, unmount } = render(<Kbd>alt</Kbd>);
+    expect(container.textContent).toBe("Alt");
+    unmount();
+    onPlatform("MacIntel");
+    expect(render(<Kbd>alt</Kbd>).container.textContent).toBe("⌥Option");
   });
 
   it("renders Ctrl on the server whatever the machine, so the first paint is the same everywhere", () => {

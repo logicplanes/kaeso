@@ -43,7 +43,8 @@ export const ModelCard = forwardRef<HTMLElement, ModelCardProps>(function ModelC
 ModelCard.displayName = "ModelCard";
 
 // Kaeso's squares, nested toward the light in the lower right, in a release's hue: tinted fills on a light card, faint
-// light on a dark one. The words never lie on them: they keep their own flat surface to the left.
+// light on a dark one. The words never lie on them: they keep their own flat surface to the left. The view's right
+// margin keeps the squares clear of the close button.
 const SQUARES = [
   { x: 24, y: 20, s: 168 },
   { x: 58, y: 54, s: 130 },
@@ -55,7 +56,7 @@ const SQUARES = [
 function AccentArt() {
   return (
     <div aria-hidden className="release-accent pointer-events-none relative hidden w-2/5 shrink-0 @cell-lg:block">
-      <svg viewBox="0 0 208 208" preserveAspectRatio="xMaxYMid meet" className="absolute inset-0 size-full">
+      <svg viewBox="0 0 240 208" preserveAspectRatio="xMaxYMid meet" className="absolute inset-0 size-full">
         {SQUARES.map((q) => (
           <rect key={q.s} x={q.x} y={q.y} width={q.s} height={q.s} />
         ))}

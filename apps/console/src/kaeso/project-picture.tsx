@@ -46,7 +46,13 @@ function measure(url: string) {
     const g = canvas.getContext("2d", { willReadFrequently: true });
     if (!g) return;
     g.drawImage(img, 0, 0, 16, 16);
-    const px = g.getImageData(0, 0, 16, 16).data;
+    let px: Uint8ClampedArray;
+    try {
+      px = g.getImageData(0, 0, 16, 16).data;
+    } catch {
+      // A picture from another origin taints the canvas; its project keeps the swatch of its place.
+      return;
+    }
     let [r, gr, b, weight] = [0, 0, 0, 0];
     for (let i = 0; i < px.length; i += 4) {
       const [R, G, B, A] = [px[i]!, px[i + 1]!, px[i + 2]!, px[i + 3]!];
