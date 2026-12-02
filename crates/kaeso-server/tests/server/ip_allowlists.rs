@@ -866,11 +866,12 @@ async fn a_key_rotating_another_key_is_refused_a_list_widened_meanwhile() {
         .execute(&mut *widen)
         .await
         .unwrap();
+    let rotate = format!("{base}/keys/{target}/rotate");
     let rotation = platform_as(
         &env.app,
         &caller,
         Method::POST,
-        &format!("{base}/keys/{target}/rotate"),
+        &rotate,
         Some(json!({ "grace_hours": 0 })),
         "203.0.113.7",
     );
