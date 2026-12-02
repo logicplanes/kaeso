@@ -452,6 +452,18 @@ describe("LogsPage", () => {
     expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(3);
   });
 
+  it("stands three rows of the same shape in for the most common errors while they load", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/logs/errors", () => new Promise(() => {}));
+    await renderApp(projectPath("logs?failed=true"));
+    const list = await screen.findByRole("grid", { name: "Most common errors" });
+    expect(list).toHaveAttribute("aria-busy", "true");
+    expect(within(list).getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
+  });
+
   it("says in the list's room when there are no failures to group, and when they couldn't load", async () => {
     signedIn();
     projectData();
