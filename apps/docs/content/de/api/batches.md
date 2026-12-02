@@ -4,7 +4,7 @@ description: Viele Anfragen günstiger ausführen, mit OpenAIs Batch- und Files-
 order: 5
 ---
 
-Ein Batch führt viele Anfragen an ein Modell beim Anbieter innerhalb von 24 Stunden aus, zu einem niedrigeren Preis als Live-Anfragen. Kaeso bedient OpenAIs Batch- und Files-APIs, sodass der Batch-Ablauf des OpenAI-SDKs unverändert funktioniert: eine Datei mit Anfragen hochladen, einen Batch anlegen, nach seinem Stand fragen und die Ergebnisse herunterladen ([Batch API](https://developers.openai.com/api/docs/guides/batch)).
+Ein Batch führt viele Anfragen an ein Modell beim Anbieter innerhalb von 24 Stunden aus, zu einem niedrigeren Preis als Live-Anfragen. Kaeso bedient OpenAIs Batch- und Files-APIs, sodass der Batch-Ablauf des OpenAI-SDKs unverändert funktioniert: eine Datei mit Anfragen hochladen, einen Batch anlegen, nach seinem Stand fragen und die Ergebnisse herunterladen ([Batch API](https://developers.openai.com/api/docs/guides/batch)). Für Anthropics Batch-Format siehe die [Message-Batches-API](message-batches.md).
 
 ## Welche Modelle
 

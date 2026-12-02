@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b WHERE b.org_id = $1 AND b.project_id = $2 AND ($3::uuid IS NULL OR (b.created_at, b.id) < ( SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3)) ORDER BY b.created_at DESC, b.id DESC LIMIT $4",
+  "query": "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b WHERE b.org_id = $1 AND b.project_id = $2 AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id > $3) ORDER BY b.created_at, b.id LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -262,7 +262,8 @@
         "Uuid",
         "Uuid",
         "Uuid",
-        "Int8"
+        "Int8",
+        "Bool"
       ]
     },
     "nullable": [
@@ -275,7 +276,7 @@
       false,
       false,
       false,
-      false,
+      true,
       true,
       true,
       false,
@@ -291,5 +292,5 @@
       true
     ]
   },
-  "hash": "4fde43e4ebc4f94f40bd6bf2c8cb9aa9d894ea110e35cf8feae522db3c234b68"
+  "hash": "92f2841cb76b75961966e46d1b8e3dead9c4c962e85ae2d12c77d5a540e7c5c2"
 }
