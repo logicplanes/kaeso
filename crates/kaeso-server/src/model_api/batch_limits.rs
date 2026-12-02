@@ -330,10 +330,9 @@ pub(super) fn evaluate(
             requests,
         }
     };
-    let unpriced = parsed.unpriced.map(|u| Unpriced {
-        param: static_param(&u.param),
-        feature: u.feature,
-    });
+    let unpriced = parsed
+        .unpriced
+        .map(|u| Unpriced::new(static_param(&u.param), u.feature));
     (worst, unpriced)
 }
 
@@ -378,6 +377,7 @@ pub(super) async fn admit_batch(
         worst,
         unpriced,
         sends_audio: false,
+        runs_searches: false,
     };
     let held = state
         .limits
@@ -489,10 +489,10 @@ mod tests {
         assert_eq!(worst.nano_usd, 2_400_000);
         assert_eq!(
             unpriced,
-            Some(Unpriced {
-                param: "service_tier",
-                feature: "service_tier: priority".into(),
-            })
+            Some(Unpriced::new(
+                "service_tier",
+                "service_tier: priority".into()
+            ))
         );
 
         let uncapped_model = Fields {
