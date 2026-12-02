@@ -18277,6 +18277,36 @@
             "schema": {
               "$ref": "#/components/schemas/GuardrailAction"
             }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
           }
         ],
         "responses": {
@@ -18600,6 +18630,36 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -18931,6 +18991,36 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -19672,6 +19762,268 @@
           }
         ],
         "x-kaeso-access": "right:logs.metadata.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "A request's feedback scores, by name.",
+        "description": "The scores apps sent to `POST /v1/feedback` and members gave in the\nconsole. Comments are left out for callers without `logs.content.view`.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectLogsLogFeedback",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_FeedbackView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.metadata.view"
+      },
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Gives a request a feedback score, replacing its score of the same name.",
+        "description": "A request has one score of each name, so a second score with a name\nreplaces the first. The score is kept as long as the request's log entry.\n\n**Right:** `logs.feedback.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectLogsLogFeedback",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.feedback.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/logs/{log}/feedback/{name}": {
+      "delete": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Removes a request's feedback score of this name.",
+        "description": "**Right:** `logs.feedback.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectLogsLogFeedbackName",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "log",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The score's name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.feedback.manage"
       }
     },
     "/platform/v1/orgs/{org}/projects/{project}/mcp-servers": {
@@ -32794,6 +33146,103 @@
           }
         }
       },
+      "FeedbackSet": {
+        "type": "object",
+        "description": "A feedback score to give a request.",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A comment of at most 2000 characters."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The score's name: 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`;\n`score` when left out. A request's earlier score of this name is replaced.",
+            "example": "helpful"
+          },
+          "score": {
+            "$ref": "#/components/schemas/Score",
+            "description": "The score: a number from 0 to 1, or `true` or `false`."
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your own name for the person who gave the score, at most 256 characters.",
+            "example": "user-4821"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FeedbackView": {
+        "type": "object",
+        "description": "A feedback score of a request.",
+        "required": [
+          "name",
+          "score",
+          "kind",
+          "author_kind",
+          "author_id",
+          "updated_at"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "string",
+            "description": "The id of that key, member or service account.",
+            "example": "key_01m7h88803ep3sk3rt84ynzy2c"
+          },
+          "author_kind": {
+            "type": "string",
+            "description": "Who sent the score: an API key (`key`), a member (`user`) or a service\naccount (`service_account`).",
+            "example": "key"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The comment sent with the score; `null` without one, and for callers\nwithout `logs.content.view`."
+          },
+          "kind": {
+            "type": "string",
+            "description": "How the score was sent: `number` or `boolean`.",
+            "example": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "The score's name; a request has one score of each name.",
+            "example": "helpful"
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "The score from 0 to 1; `true` is 1 and `false` is 0.",
+            "example": 1.0
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the score was last set."
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app's own name for the person who gave the score; `null` without one.",
+            "example": "user-4821"
+          }
+        }
+      },
       "Fields": {
         "type": "object",
         "description": "The fields of a catalogue entry. Every field is optional: an override\nsets only what it changes, and the effective entry is the override merged\nover KPMR's values.",
@@ -37430,6 +37879,91 @@
           }
         }
       },
+      "List_FeedbackView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A feedback score of a request.",
+              "required": [
+                "name",
+                "score",
+                "kind",
+                "author_kind",
+                "author_id",
+                "updated_at"
+              ],
+              "properties": {
+                "author_id": {
+                  "type": "string",
+                  "description": "The id of that key, member or service account.",
+                  "example": "key_01m7h88803ep3sk3rt84ynzy2c"
+                },
+                "author_kind": {
+                  "type": "string",
+                  "description": "Who sent the score: an API key (`key`), a member (`user`) or a service\naccount (`service_account`).",
+                  "example": "key"
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The comment sent with the score; `null` without one, and for callers\nwithout `logs.content.view`."
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "How the score was sent: `number` or `boolean`.",
+                  "example": "boolean"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The score's name; a request has one score of each name.",
+                  "example": "helpful"
+                },
+                "score": {
+                  "type": "number",
+                  "format": "double",
+                  "description": "The score from 0 to 1; `true` is 1 and `false` is 0.",
+                  "example": 1.0
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the score was last set."
+                },
+                "user": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The app's own name for the person who gave the score; `null` without one.",
+                  "example": "user-4821"
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
       "List_GuardrailView": {
         "type": "object",
         "description": "A page of results.",
@@ -38283,6 +38817,7 @@
                 "provider",
                 "requested_model",
                 "model",
+                "feedback",
                 "stream",
                 "status",
                 "usage",
@@ -38412,6 +38947,13 @@
                     "$ref": "#/components/schemas/FallbackView"
                   },
                   "description": "The tries that failed before the one that answered, or before the last\none, in the order they were made: the steps of the alias's route that fell\nback, and the tries a step made again after a short-lived failure\n(`retried`)."
+                },
+                "feedback": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackView"
+                  },
+                  "description": "The request's feedback scores, by name."
                 },
                 "guardrails": {
                   "type": "array",
@@ -41918,6 +42460,7 @@
           "provider",
           "requested_model",
           "model",
+          "feedback",
           "stream",
           "status",
           "usage",
@@ -42047,6 +42590,13 @@
               "$ref": "#/components/schemas/FallbackView"
             },
             "description": "The tries that failed before the one that answered, or before the last\none, in the order they were made: the steps of the alias's route that fell\nback, and the tries a step made again after a short-lived failure\n(`retried`)."
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackView"
+            },
+            "description": "The request's feedback scores, by name."
           },
           "guardrails": {
             "type": "array",
@@ -49127,6 +49677,20 @@
             "description": "The categories, in display order."
           }
         }
+      },
+      "Score": {
+        "oneOf": [
+          {
+            "type": "boolean",
+            "description": "`true` counts as 1 and `false` as 0."
+          },
+          {
+            "type": "number",
+            "format": "double",
+            "description": "A number from 0 to 1."
+          }
+        ],
+        "description": "A score: a number from 0 to 1, or `true` or `false`."
       },
       "SearchHit": {
         "type": "object",

@@ -1,3 +1,4 @@
+pub mod feedback;
 pub mod logs;
 pub mod parts;
 pub mod tool_calls;
@@ -144,6 +145,11 @@ const MIGRATIONS: &[Migration] = &[
         version: 22,
         name: "reasoning_effort",
         sql: include_str!("../../migrations/clickhouse/0022_reasoning_effort.sql"),
+    },
+    Migration {
+        version: 23,
+        name: "request_feedback",
+        sql: include_str!("../../migrations/clickhouse/0023_request_feedback.sql"),
     },
 ];
 

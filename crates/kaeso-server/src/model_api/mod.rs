@@ -4,6 +4,7 @@ mod batch_limits;
 pub(crate) mod batches;
 mod elevenlabs;
 pub mod errors;
+mod feedback;
 pub mod gemini;
 pub(crate) mod generations;
 pub mod hooks;
@@ -409,6 +410,7 @@ pub fn router() -> Router<AppState> {
         .route("/v1/videos/{video_id}/content", get(videos::content))
         .route("/v1/videos/{video_id}/remix", post(videos::remix))
         .route("/v1/messages", post(messages))
+        .route("/v1/feedback", post(feedback::create))
         .route("/v1/messages/count_tokens", post(messages_count_tokens))
         .route("/v1/models", get(models_list))
         .route("/v1/models/{*id}", get(models_get).post(models_post))
