@@ -236,7 +236,7 @@ def test_the_aws_health_check_runs_a_name_the_pinned_image_and_this_build_both_h
     [gateway] = managed_aws["Resources"]["GatewayTask"]["Properties"]["ContainerDefinitions"]
     assert gateway["HealthCheck"]["Command"] == ["CMD", "/usr/local/bin/kaeso", "healthcheck"]
     dockerfile = (ROOT / "deploy" / "gateway.Dockerfile").read_text()
-    assert "ln -s kaeso-gateway /bin-out/kaeso" in dockerfile and "COPY --from=build /bin-out/ /usr/local/bin/" in dockerfile
+    assert "ln -s kaeso-gateway /bin-out/kaeso" in dockerfile and "COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/" in dockerfile
 
 
 def test_aws_routes_api_paths_to_the_gateway_and_keeps_the_data_stores_private(managed_aws):
