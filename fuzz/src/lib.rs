@@ -234,6 +234,32 @@ pub fn decoders(dialect: DialectId, data: &[u8]) {
     stream(dialect, data);
     if dialect == DialectId::AnthropicMessages {
         nested(data, salt, &headers);
+        message_batches(data, &headers);
+    }
+}
+
+fn message_batches(data: &[u8], headers: &HeaderList) {
+    use kaeso_codecs::anthropic_messages::batches;
+    if let Ok(requests) = batches::decode_create(data, headers) {
+        for r in &requests {
+            request(DialectId::AnthropicMessages, &r.request);
+        }
+    }
+    if let Ok(batch) = batches::decode_batch(data) {
+        let _ = batches::encode_batch(&batch);
+    }
+    if let Ok(list) = batches::decode_batch_list(data) {
+        let _ = batches::encode_batch_list(&list);
+    }
+    let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off);
+    if let Ok(result) = batches::decode_result(data, &ctx) {
+        let _ = batches::encode_result(
+            &result,
+            &EncodeCtx::new(RequestKind::Generate, StreamMode::Off),
+        );
+    }
+    if let Ok(query) = std::str::from_utf8(data) {
+        let _ = batches::decode_list_query(query);
     }
 }
 

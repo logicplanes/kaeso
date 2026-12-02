@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::anthropic_messages::batches::{
-    self, BatchOutcome, BatchStatus, EncodedLine, MessageBatch, RequestCounts,
+    self, BatchOutcome, BatchStatus, EncodedLine, MessageBatch,
 };
 
 const FOLDER: &str = "batches";
@@ -185,15 +185,13 @@ fn a_batch_is_typed() {
 
 #[test]
 fn a_batch_built_by_the_gateway_has_every_documented_field() {
-    let mut counts = RequestCounts::default();
-    counts.processing = 2;
     let mut b = MessageBatch::new(
         "msgbatch_kso",
         BatchStatus::InProgress,
         "2026-01-01T00:00:00Z",
         "2026-01-02T00:00:00Z",
     );
-    b.counts = counts;
+    b.counts.processing = 2;
     let out: Value = serde_json::from_slice(&batches::encode_batch(&b).unwrap()).unwrap();
     assert_eq!(
         out,
