@@ -7,6 +7,7 @@ import {
   evenWeights,
   find,
   fromRoute,
+  map,
   modelsOf,
   move,
   moves,
@@ -358,6 +359,21 @@ describe("route drafts", () => {
       branches: [{ step: { model: "a" } }, { step: { model: "b" } }],
     });
     expect(toRoute(template("fastest", ["a", "b"]))).toMatchObject({ type: "best", by: "latency" });
+
+    const inserted = add(root, { kind: "branch", of: root.id, index: 1 }, "condition", true);
+    expect(toRoute(inserted.root)).toMatchObject({
+      branches: [{ step: { model: "a" } }, { step: { type: "condition", then: { model: "b" } } }, { step: { model: "c" } }],
+    });
+    const renamed = map(root, idAt(root, "route.fallback"), (s) => (s.type === "model" ? { ...s, model: "e" } : s));
+    expect(toRoute(renamed)).toMatchObject({ fallback: { model: "e" } });
+    const bare = fromRoute({ ...route, fallback: null });
+    expect(toRoute(map(bare, idAt(bare, "route.branches.0.step"), (s) => (s.type === "model" ? { ...s, model: "z" } : s)))).toMatchObject({
+      branches: [{ step: { model: "z" } }, { step: { model: "b" } }, { step: { model: "c" } }],
+      fallback: null,
+    });
+    const fellBack = add(bare, { kind: "fallback", of: bare.id }, "best", false);
+    expect(toRoute(fellBack.root)).toMatchObject({ fallback: { type: "best", branches: [{ step: { model: "" } }, { step: { model: "" } }] } });
+    expect(toRoute(add(root, { kind: "fallback", of: root.id }, "split", true).root)).toMatchObject({ fallback: { type: "split" } });
   });
 
   it("place a traced request's steps on the draft and number its tries", () => {
