@@ -1,0 +1,106 @@
+{
+  "model": "claude-opus-5-5",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a coding assistant working in the user's workspace."
+    },
+    {
+      "role": "user",
+      "content": "<user_info>The workspace is a small Rust project.</user_info>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "How many tests does the project have?"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [],
+      "tool_calls": [
+        {
+          "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+          "index": 0,
+          "type": "function",
+          "function": {
+            "name": "shell",
+            "arguments": "{\"command\": \"cargo test -- --list\", \"description\": \"List the tests\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "name": "shell",
+      "tool_call_id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+      "content": [
+        {
+          "type": "text",
+          "text": "tests::adds: test\ntests::greets: test\n\n2 tests, 0 benchmarks"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Add one for the farewell too."
+        }
+      ]
+    }
+  ],
+  "stream": true,
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "shell",
+        "description": "Run a shell command in the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The command to run."
+            },
+            "description": {
+              "type": "string",
+              "description": "What the command does, in a few words."
+            }
+          },
+          "required": [
+            "command"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file from the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The file to read."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    }
+  ],
+  "user": "00000000-0000-4000-8000-000000000000",
+  "stream_options": {
+    "include_usage": true
+  }
+}

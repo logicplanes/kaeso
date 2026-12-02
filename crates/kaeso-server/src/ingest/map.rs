@@ -854,9 +854,10 @@ fn grok_status(a: &Attrs) -> u16 {
 }
 
 // Grok Build's `input_tokens` is the whole prompt, its cache reads and writes included (its
-// `TokenUsage` in xai-org/grok-build), and its `output_tokens` is xAI's `completion_tokens`, which
-// leaves the reasoning out (docs.x.ai's Responses reference: total = prompt + completion +
-// reasoning). A turn's reply comes once, after the turn's last request, which it goes with.
+// `TokenUsage` in xai-org/grok-build), and its `output_tokens` is the count of the API it called:
+// with the reasoning over Responses, the default of its Grok models (`default_models.json`), and
+// without it over SpaceX's Chat Completions. A turn's reply comes once, after the turn's last
+// request, which it goes with.
 fn grok(groups: &[Group<LogRecord>], batch: &mut Batch) {
     let mut prompts: HashMap<String, String> = HashMap::new();
     let mut asked = std::collections::HashSet::new();
@@ -902,7 +903,7 @@ fn grok(groups: &[Group<LogRecord>], batch: &mut Batch) {
                         reasoning: a.u64("reasoning_tokens").unwrap_or(0),
                         cache_write_1h: 0,
                     }
-                    .normalized(InputCounts::WithCache, OutputCounts::WithoutReasoning);
+                    .normalized(InputCounts::WithCache, OutputCounts::AsTheApiCounts);
                     let prompt = prompts.remove(prompt_id);
                     let mut wants = Vec::new();
                     if prompt.is_none() && !prompt_id.is_empty() && !asked.contains(prompt_id) {

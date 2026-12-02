@@ -357,6 +357,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         cancelled: false,
         stream_progress: None,
         usage_estimated: false,
+        searches_held: 0,
         content_kept: false,
         media_kept: false,
         media_reply: None,
@@ -962,7 +963,7 @@ fn text_not_kept(id: &str) -> KppError {
 
 // Kaeso keeps no conversations, and a thread at Anthropic under the organization's key could be
 // continued from any of its projects; the SDKs' tool runners go on without one.
-fn no_threads() -> KppError {
+pub(super) fn no_threads() -> KppError {
     KppError::unsupported(
         kaeso_codecs::anthropic_messages::THREAD,
         "Kaeso keeps no message threads; send the whole conversation without `thread`.",
@@ -1022,7 +1023,29 @@ async fn logged_upload<R: Clone + Send + 'static>(
     off_thread(bytes, move || write(&request, keep)).await.ok()
 }
 
-fn unread_encoding(refused: Refused) -> KppError {
+pub(super) fn unread_body(e: &axum::Error, limit: usize) -> KppError {
+    if crate::http::body_timeout::timed_out(e) {
+        error(
+            ErrorKind::InvalidRequest,
+            400,
+            "The request body did not arrive in time; send it again.",
+        )
+    } else if crate::http::body::over_limit(e) {
+        error(
+            ErrorKind::RequestTooLarge,
+            413,
+            format!("The request body is larger than {limit} bytes."),
+        )
+    } else {
+        error(
+            ErrorKind::InvalidRequest,
+            400,
+            "The request body broke off before it was complete; send it again.",
+        )
+    }
+}
+
+pub(super) fn unread_encoding(refused: Refused) -> KppError {
     let message = match refused {
         Refused::Unsupported(coding) => format!(
             "Kaeso reads request bodies sent as `gzip` or `zstd`, not `{}`.",
@@ -1038,7 +1061,7 @@ fn unread_encoding(refused: Refused) -> KppError {
 
 // The hold goes into the blocking decompression and comes back with it, so a request that
 // is dropped meanwhile keeps its memory counted until the decompression ends.
-async fn decompressed(
+pub(super) async fn decompressed(
     encoding: Encoding,
     raw: Bytes,
     cap: usize,
@@ -1055,7 +1078,7 @@ async fn decompressed(
     .await
 }
 
-fn undecodable(failed: Failed, encoding: Encoding, limit: usize) -> KppError {
+pub(super) fn undecodable(failed: Failed, encoding: Encoding, limit: usize) -> KppError {
     match failed {
         Failed::TooLarge => error(
             ErrorKind::RequestTooLarge,
@@ -1091,7 +1114,7 @@ where
     })
 }
 
-fn refused(u: capability::Unsupported) -> KppError {
+pub(super) fn refused(u: capability::Unsupported) -> KppError {
     let mut e = KppError::unsupported(u.capability, u.message).with_status(400);
     if let Some(p) = u.param {
         e = e.with_param(p);
@@ -1204,28 +1227,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         preload(state, caller.org_id, caller.project_id),
     );
     rec.outcome().upload = Some(upload);
-    let body = read.map_err(|e| {
-        let refused = if crate::http::body_timeout::timed_out(&e) {
-            error(
-                ErrorKind::InvalidRequest,
-                400,
-                "The request body did not arrive in time; send it again.",
-            )
-        } else if crate::http::body::over_limit(&e) {
-            error(
-                ErrorKind::RequestTooLarge,
-                413,
-                format!("The request body is larger than {limit} bytes."),
-            )
-        } else {
-            error(
-                ErrorKind::InvalidRequest,
-                400,
-                "The request body broke off before it was complete; send it again.",
-            )
-        };
-        Failure::new(refused, Stage::Request)
-    })?;
+    let body = read.map_err(|e| Failure::new(unread_body(&e, limit), Stage::Request))?;
     let holder = caller
         .key_id
         .or(caller.user_id)
@@ -2058,7 +2060,7 @@ fn instead_of_retired<'a>(state: &AppState, sh: &Shared<'a>, entry: &Entry) -> R
     }
 }
 
-fn retired_model(entry: &Entry, lifecycle: &kaeso_core::kpmr::Lifecycle) -> KppError {
+pub(super) fn retired_model(entry: &Entry, lifecycle: &kaeso_core::kpmr::Lifecycle) -> KppError {
     let name = format!("{}/{}", entry.provider, entry.model_id);
     let day = lifecycle.shutdown_on.map(kaeso_core::kpmr::day::format);
     let message = match (day, lifecycle.replacement.as_deref()) {
@@ -2567,7 +2569,11 @@ async fn attempt(
     let restored_tokens =
         kaeso_core::estimate::tokens_of_bytes(u64::try_from(restored_bytes).unwrap_or(u64::MAX));
 
-    let worst = WorstCase::continuing(
+    let provider_run =
+        kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
+    let searches = provider_run.as_ref().map_or(0, |run| run.searches);
+    rec.outcome().searches_held = searches;
+    let worst = WorstCase::running(
         &req,
         request_bytes,
         keeping
@@ -2579,6 +2585,7 @@ async fn attempt(
             .saturating_add(restored_tokens),
         &eff.fields,
         &eff.provider,
+        provider_run.clone().unwrap_or_default(),
     );
     let (worst, spend_bounded) = match &req {
         Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
@@ -2605,13 +2612,14 @@ async fn attempt(
             },
             &eff.model_id,
         )
-        .or_else(|| kaeso_core::cost::unpriced(&req, plan.dialect, eff.provider.responses())),
+        .or(provider_run.err()),
         sends_audio: match &req {
             Request::Transcription(_) => true,
             Request::Speech(s) => s.audio.is_some(),
             Request::Generate(_) => heard,
             _ => false,
         },
+        runs_searches: searches > 0,
     };
     if !rec.admitted {
         rec.reservation = match state.limits.admit(state, &admission).await {
@@ -4261,7 +4269,7 @@ pub(super) struct ModelFlags {
 }
 
 impl ModelFlags {
-    fn of(plan: &kaeso_core::catalogue::capability::Plan) -> Self {
+    pub(super) fn of(plan: &kaeso_core::catalogue::capability::Plan) -> Self {
         ModelFlags {
             adaptive_thinking: plan.adaptive_thinking,
             thinking_binding: plan.thinking_binding,
