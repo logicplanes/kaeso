@@ -1,6 +1,6 @@
 ---
 title: Grok Build TUI
-description: Count the requests of the Grok Build TUI, the terminal app of Grok Build (formerly Cursor), with their tokens and cost, and the MCP tools it calls.
+description: Count the requests of the Grok Build TUI, the terminal app of Grok Build (formerly Cursor), with tokens and cost, and its MCP tool calls.
 order: 5
 ---
 

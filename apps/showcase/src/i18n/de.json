@@ -949,7 +949,7 @@
   "An agent client's mark in a raised circle, such as Claude, Grok Build or GitHub Copilot, that opens how to connect it.": "Das Zeichen eines Agent-Clients in einem erhabenen Kreis, etwa Claude, Grok Build oder GitHub Copilot, das zeigt, wie man ihn verbindet.",
   "Clients": "Clients",
   "The client's name; also the tooltip.": "Der Name des Clients; zugleich der Tooltip.",
-  "Which client's mark it shows.": "Welches Client-Zeichen sie zeigt.",
+  "Which client's mark it shows; `cursor` is Grok Build, formerly Cursor, which kept Cursor's cube.": "Welches Client-Zeichen sie zeigt; `cursor` ist Grok Build, früher Cursor, das den Würfel von Cursor behalten hat.",
   "Opens how to connect the client.": "Zeigt, wie man den Client verbindet.",
   "A button named by `aria-label`, which is also its tooltip; the mark is decorative.": "Eine Schaltfläche, benannt durch `aria-label`, das zugleich ihr Tooltip ist; das Zeichen ist Dekoration.",
   "Tiles in a dialog's first step": "Kacheln im ersten Schritt eines Dialogs",

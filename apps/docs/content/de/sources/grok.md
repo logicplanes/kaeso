@@ -1,6 +1,6 @@
 ---
 title: Grok Build TUI
-description: Zählen Sie die Anfragen der Grok Build TUI, der Terminal-App von Grok Build (früher Cursor), mit Tokens und Kosten und ihre MCP-Tool-Aufrufe.
+description: Zählen Sie Anfragen und MCP-Tool-Aufrufe der Grok Build TUI, der Terminal-App von Grok Build (früher Cursor), mit Tokens und Kosten.
 order: 5
 ---
 
