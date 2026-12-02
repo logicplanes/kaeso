@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -53,6 +53,8 @@ pub struct Catalogue {
     by_target: HashMap<Uuid, Vec<usize>>,
     by_provider: HashMap<String, HashMap<String, usize>>,
     by_model: HashMap<String, Vec<usize>>,
+    // By provider and the model a request calls, so a line and the model it points at share it.
+    measured: HashMap<String, HashSet<String>>,
 }
 
 impl Catalogue {
@@ -72,11 +74,24 @@ impl Catalogue {
         let mut by_alias = HashMap::with_capacity(aliases.len());
         let mut by_spelling: HashMap<String, Vec<usize>> = HashMap::with_capacity(aliases.len());
         let mut by_target: HashMap<Uuid, Vec<usize>> = HashMap::with_capacity(aliases.len());
+        let mut measured: HashMap<String, HashSet<String>> = HashMap::new();
         for (i, a) in aliases.iter().enumerate() {
             by_alias.entry(a.name.clone()).or_insert(i);
             by_spelling.entry(spelling(&a.name)).or_default().push(i);
+            let measures = a
+                .route
+                .compares_by()
+                .iter()
+                .any(|b| *b != super::route::BestBy::LeastBusy);
             for model in a.route.models() {
                 by_target.entry(model.uuid()).or_default().push(i);
+                let entry = by_id.get(&model.uuid()).and_then(|e| entries.get(*e));
+                if let Some(e) = entry.filter(|_| measures) {
+                    measured
+                        .entry(e.provider.clone())
+                        .or_default()
+                        .insert(e.called().to_owned());
+                }
             }
         }
         Catalogue {
@@ -88,7 +103,16 @@ impl Catalogue {
             by_target,
             by_provider,
             by_model,
+            measured,
         }
+    }
+
+    /// Whether a route compares this model by its measurements, so every request it answers adds
+    /// to them, also those that name it directly or through a line.
+    pub fn measured(&self, entry: &Entry) -> bool {
+        self.measured
+            .get(&entry.provider)
+            .is_some_and(|m| m.contains(entry.called()))
     }
 
     pub fn entries(&self) -> &[Entry] {

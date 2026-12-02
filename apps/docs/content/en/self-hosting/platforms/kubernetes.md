@@ -115,7 +115,7 @@ A tool that renders the chart without the cluster, such as Argo CD, can't see th
 
 ```bash
 kubectl --namespace kaeso create secret generic kaeso-master-keys \
-  --from-literal=master-keys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
+  --from-literal=master-keys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
 ```
 
 The gateway reads the keys as the file `KAESO_MASTER_KEYS_FILE` names, never from an environment variable.
