@@ -167,10 +167,10 @@ Anthropic 的文档说明，思考签名在任何提供 Claude 的平台上都�
 
 应用会把收到的内容原样发回，并不知道是谁写的。因此，Anthropic Messages 应用的 `signature` 中的原始数据会被当作 Claude 的，OpenAI Responses 应用的 `encrypted_content` 中的原始数据会被当作 OpenAI 的。所以，由其他模型写出、属于应用自身方言的推理，会以封存的形式到达应用（`ReplyPolicy::Seal`、`cross::sealed_reasoning`）：
 
-- 对 Anthropic Messages 应用：已知的非 Claude 模型的思考，例如 DeepSeek 或 Kimi 通过其 Messages API 给出的思考。
-- 对 OpenAI Responses 应用：来自 OpenAI 以外服务商的推理，例如 xAI 的推理。
+- 对 Anthropic Messages 应用：已知的非 Claude 模型带签名的思考，例如 DeepSeek 或 Kimi 通过其 Messages API 给出的思考。
+- 对 OpenAI Responses 应用：来自 OpenAI 以外服务商、带加密内容的推理，例如 xAI 的推理。
 
-封存的块看起来与服务商发出的一样，只是它的签名或加密内容换成了[推理数据块](#推理数据块)。请求解码器会从中恢复原始块，原始块只会回到它自己的服务商。含有封存推理的流不会原样透传（`passthrough::for_stream`）。
+封存的块看起来与服务商发出的一样，只是它的签名或加密内容换成了[推理数据块](#推理数据块)。请求解码器会从中恢复原始块，原始块只会回到它自己的服务商。没有签名的思考无需封存，按原样发送。含有封存推理的流不会原样透传（`passthrough::for_stream`）。
 
 应用可能把推理数据块移到另一种格式的字段里。Grok Build TUI（原 Cursor CLI）就会这样做：从 Grok 切换到 Claude 后，它把每个 Grok 推理 item 的 `encrypted_content` 作为思考块的 `signature` 发送。Kaeso 在那里认出自己的推理数据块，并为 Claude 省略这些推理。
 

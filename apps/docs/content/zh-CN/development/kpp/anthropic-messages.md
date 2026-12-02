@@ -186,7 +186,7 @@ Schema `Message`。
 - **停止原因。** `ContentFilter` 变为 `refusal`，因为 Anthropic 没有内容过滤类的停止原因。若 `Other(s)` 是 Anthropic 文档中的值，则写为 `s`；否则 `length`、`max_output_tokens` 和 `max_completion_tokens` 变为 `max_tokens`，`function_call` 和 `tool_calls` 变为 `tool_use`，`content_filter` 变为 `refusal`，其余一律变为 `end_turn`。自有的 `Other` 值按收到时的原样写出。
 - **拒绝回复。** `Refusal` 块变为 `text` 块。
 - **不是对象的工具参数。** 对于不是有效 JSON 的工具调用参数（例如被输出上限截断），KPP 会将其保存为 JSON 字符串。其他 JSON 值保持原样。`tool_use.input` 必须是对象，而空的 `input` 会用模型从未写过的参数调用工具。因此，来自其他方言的这类回复会以 `ProviderError` 拒绝（`` The provider returned arguments for the tool call `…` that are not a JSON object, … ``）。网关仍会记录该回复及其用量。在请求中，来自其他方言的此类调用会变为对象（[工具调用参数](cross-format.md#工具调用参数)）。
-- **推理**：来自其他方言的推理会变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。其 `thinking` 先是摘要，然后是推理文本，段落之间以空行分隔。其 `signature` 是原始块的推理数据块。Anthropic 永远不会看到这个块：请求解码器会恢复原始块，而原始块只会发回它自己的服务商。非 Claude 模型的思考（例如 DeepSeek 的）也以同样方式写出（[封存的推理](reasoning.md#封存的推理)）。
+- **推理**：来自其他方言的推理会变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。其 `thinking` 先是摘要，然后是推理文本，段落之间以空行分隔。其 `signature` 是原始块的推理数据块。Anthropic 永远不会看到这个块：请求解码器会恢复原始块，而原始块只会发回它自己的服务商。非 Claude 模型带签名的思考（例如 DeepSeek 的）保留其文本，`signature` 换成这样的推理数据块（[封存的推理](reasoning.md#封存的推理)）。
 - **省略的内容**（[回复](cross-format.md#回复)）：图像、文档、音频、视频和工具结果块，它们不属于 `Message` 的内容联合类型；以及外来的不透明数据、引用、extras 和未知块。没有签名的 Anthropic 推理也会被省略，除非它是从 Anthropic Messages 读取的：自有的未签名思考按收到时的原样写出。
 
 ## Token 计数
@@ -237,7 +237,7 @@ Schema `MessageStreamEvent`。
 - **缺少 `ResponseStart`** 时，会生成一个 ID 为空、模型为请求中模型的 `message_start`。
 - **拒绝回复**变为文本块。
 - **工具调用参数**：来自其他方言的参数一到达就作为 `input_json_delta` 写出。开头的空白文本会等到第一个非空增量再一起写出；参数始终为空的调用不会得到 `input_json_delta`，应用此时读到的是块开始时的输入 `{}`。不构成 JSON 对象的参数（例如被输出上限截断）按收到时的原样发送。Anthropic 自己流式发送被 `max_tokens` 截断的调用时也是如此，因此应用能看到模型写了什么。Anthropic 自己的流按收到时的原样回放。
-- **推理块**：来自其他方言的推理块变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。摘要和推理文本作为 `thinking_delta` 写出，各部分之间有一个空行。不透明增量被收集起来，块结束时写出一个 `signature_delta`，其中是整个块的推理数据块。封存的思考也以同样方式流式输出。
+- **推理块**：来自其他方言的推理块变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。摘要和推理文本作为 `thinking_delta` 写出，各部分之间有一个空行。不透明增量被收集起来，块结束时写出一个 `signature_delta`，其中是整个块的推理数据块。封存的思考按其服务商发出的样子流式输出，其 `signature_delta` 携带推理数据块。
 - **省略的内容**（[回复](cross-format.md#回复)）：外来的引用增量和未知增量、未知块以及 `Extra` 事件，与完整回复一致。在它们到达期间，编码器会按节奏写出 `event: ping` 帧（`{"type": "ping"}`，与 Anthropic 发送的相同）：隐藏文本和外来的额外事件累计满 1,024 字节写一帧（[保活消息](cross-format.md#保活消息)）。`StreamEncoder::keepalive` 会把同样的帧交给网关。
 - **停止原因：**`StopReason::Other` 的映射方式与回复相同。
 - **错误**：KPP `Error` 变为 `event: error`，其内容与[错误](#错误)中的响应体相同，但不含 `request_id`：从 Anthropic 解码的错误按收到时的原样写出，其他错误为 `{"type":"error","error":{type,message}}`。

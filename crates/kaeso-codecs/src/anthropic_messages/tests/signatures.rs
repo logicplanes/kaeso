@@ -102,6 +102,21 @@ fn deepseek_thinking_reaches_an_anthropic_app_sealed_and_goes_back_only_to_deeps
 }
 
 #[test]
+fn unsigned_thinking_of_another_model_has_nothing_to_seal_and_reaches_the_app_as_sent() {
+    let vercel = |stream| ctx_for("vercel", "nemotron", stream);
+    let path = "anthropic_messages/providers/vercel/responses/recorded-thinking.json";
+    let fixture = provider_file(path);
+    let original: Value = serde_json::from_slice(&fixture).unwrap();
+    let reply = reply_for_app(&fixture, &vercel(StreamMode::Off));
+    assert_eq!(reply["content"], original["content"]);
+
+    let path = "anthropic_messages/providers/vercel/streams/recorded-thinking-stream.sse";
+    let fixture = provider_file(path);
+    let events = decode_stream_chunked(&fixture, 0, &vercel(StreamMode::on(true)));
+    assert_sse_eq(path, &fixture, &encode_stream(&events));
+}
+
+#[test]
 fn claude_thinking_stays_raw_and_replays_on_every_platform_that_serves_claude() {
     let body = json!({
         "id": "msg_01", "type": "message", "role": "assistant", "model": "claude-opus-5-5",

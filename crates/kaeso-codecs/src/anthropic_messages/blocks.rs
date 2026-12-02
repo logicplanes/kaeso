@@ -750,6 +750,7 @@ impl BlockEncoder {
             Side::Request => replays_to(r, &self.target),
             Side::Reply => match reasoning_reply_policy(r.origin.as_ref(), D) {
                 ReplyPolicy::Keep => true,
+                ReplyPolicy::Seal if !signed(r) => true,
                 ReplyPolicy::Carry | ReplyPolicy::Seal => {
                     let w = ThinkingW {
                         ty: "thinking".into(),
@@ -888,15 +889,19 @@ pub(crate) fn empty_parameters() -> Raw {
 /// verify, no OpenAI encrypted reasoning that an app moved into a thinking signature, and for
 /// a Claude model only signed or redacted thinking, as Claude refuses any other.
 pub(crate) fn replays_to(r: &ReasoningBlock, target: &Origin) -> bool {
-    let signed = r.opaque_of(OpaqueKind::AnthropicRedactedThinking).is_some()
-        || r.opaque_of(OpaqueKind::AnthropicThinkingSignature)
-            .is_some_and(|o| !o.data.is_empty());
     reasoning_replayable(r, target)
-        && (signed || !crate::cross::claude_model(target))
+        && (signed(r) || !crate::cross::claude_model(target))
         && !r.opaque.iter().any(|o| {
             o.kind == OpaqueKind::AnthropicThinkingSignature
                 && crate::cross::openai_encrypted(&o.data)
         })
+}
+
+/// Whether `r` carries a non-empty signature or redacted data, which only its writer can verify.
+pub(crate) fn signed(r: &ReasoningBlock) -> bool {
+    r.opaque_of(OpaqueKind::AnthropicRedactedThinking).is_some()
+        || r.opaque_of(OpaqueKind::AnthropicThinkingSignature)
+            .is_some_and(|o| !o.data.is_empty())
 }
 
 pub(crate) fn carried_thinking(r: &ReasoningBlock) -> String {

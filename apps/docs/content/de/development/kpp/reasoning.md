@@ -167,10 +167,10 @@ Anthropic dokumentiert, dass Thinking-Signaturen auf jeder Plattform funktionier
 
 Eine App sendet zurück, was sie bekommen hat, ohne zu wissen, wer es geschrieben hat. Rohe Daten in der `signature` einer Anthropic-Messages-App gelten daher als die von Claude, im `encrypted_content` einer OpenAI-Responses-App als die von OpenAI. Reasoning im eigenen Dialekt der App, das ein anderes Modell geschrieben hat, erreicht die App deshalb versiegelt (`ReplyPolicy::Seal`, `cross::sealed_reasoning`):
 
-- Für Anthropic-Messages-Apps das Thinking eines bekannten Modells, das nicht Claude ist, etwa das von DeepSeek oder Kimi über deren Messages-APIs.
-- Für OpenAI-Responses-Apps Reasoning von einem anderen Anbieter als OpenAI, etwa von xAI.
+- Für Anthropic-Messages-Apps signiertes Thinking eines bekannten Modells, das nicht Claude ist, etwa das von DeepSeek oder Kimi über deren Messages-APIs.
+- Für OpenAI-Responses-Apps Reasoning mit verschlüsseltem Inhalt von einem anderen Anbieter als OpenAI, etwa von xAI.
 
-Ein versiegelter Block sieht aus, wie der Anbieter ihn geschickt hat, nur ist seine Signatur oder sein verschlüsselter Inhalt ein [Reasoning-Blob](#reasoning-blobs). Die Decoder für Anfragen stellen daraus das Original wieder her, das dann nur an seinen eigenen Anbieter zurückgeht. Ein Stream mit versiegeltem Reasoning wird nicht unverändert durchgereicht (`passthrough::for_stream`).
+Ein versiegelter Block sieht aus, wie der Anbieter ihn geschickt hat, nur ist seine Signatur oder sein verschlüsselter Inhalt ein [Reasoning-Blob](#reasoning-blobs). Die Decoder für Anfragen stellen daraus das Original wieder her, das dann nur an seinen eigenen Anbieter zurückgeht. Thinking ohne Signatur hat nichts zu versiegeln und geht so, wie es kam. Ein Stream mit versiegeltem Reasoning wird nicht unverändert durchgereicht (`passthrough::for_stream`).
 
 Eine App kann den Blob in das Feld eines anderen Formats verschieben. Die Grok Build TUI (früher Cursor CLI) tut das: Nach einem Wechsel von Grok zu Claude sendet sie den `encrypted_content` jedes Reasoning-Items von Grok als `signature` eines Thinking-Blocks. Kaeso erkennt dort seinen Blob, und das Reasoning wird für Claude weggelassen.
 

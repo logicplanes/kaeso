@@ -167,10 +167,10 @@ Anthropic documents that thinking signatures work on every platform that serves 
 
 An app sends back what it got, without knowing who wrote it. So raw data in an Anthropic Messages app's `signature` reads as Claude's, and in an OpenAI Responses app's `encrypted_content` as OpenAI's. Reasoning of the app's own dialect that another model wrote therefore reaches the app sealed (`ReplyPolicy::Seal`, `cross::sealed_reasoning`):
 
-- For Anthropic Messages apps, thinking of a known model that isn't Claude, such as DeepSeek's or Kimi's on their Messages APIs.
-- For OpenAI Responses apps, reasoning from a provider other than OpenAI, such as xAI's.
+- For Anthropic Messages apps, signed thinking of a known model that isn't Claude, such as DeepSeek's or Kimi's on their Messages APIs.
+- For OpenAI Responses apps, reasoning with encrypted content from a provider other than OpenAI, such as xAI's.
 
-A sealed block looks as the provider sent it, except that its signature or encrypted content is a [reasoning blob](#reasoning-blobs). The request decoders restore the original from it, which then goes back only to its own provider. A stream with sealed reasoning isn't passed through as it came (`passthrough::for_stream`).
+A sealed block looks as the provider sent it, except that its signature or encrypted content is a [reasoning blob](#reasoning-blobs). The request decoders restore the original from it, which then goes back only to its own provider. Thinking without a signature has nothing to seal and goes as sent. A stream with sealed reasoning isn't passed through as it came (`passthrough::for_stream`).
 
 An app may move the blob into another format's field. The Grok Build TUI (formerly Cursor's CLI) does: after a switch from Grok to Claude, it sends each Grok reasoning item's `encrypted_content` as a thinking `signature`. Kaeso recognises its blob there, and the reasoning is left out for Claude.
 

@@ -191,7 +191,7 @@ async fn grok_reasoning_an_app_moves_into_claude_thinking_is_left_out() {
     let summary = reasoning["summary"][0]["text"].as_str().unwrap_or_default();
 
     let turns = json!([
-        { "role": "user", "content": ask },
+        { "role": "user", "content": "Think about it. [mock:signatures]" },
         { "role": "assistant", "content": [
             { "type": "thinking", "thinking": summary, "signature": sealed },
             { "type": "text", "text": "Done." }
