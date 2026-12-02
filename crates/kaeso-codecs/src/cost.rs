@@ -1,4 +1,5 @@
 use std::fmt;
+use std::panic::RefUnwindSafe;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -83,10 +84,13 @@ impl Amount {
 #[derive(Clone)]
 pub struct Pricer(Arc<Price>);
 
-type Price = dyn Fn(&Usage) -> Option<Cost> + Send + Sync;
+// `RefUnwindSafe` keeps `EncodeCtx` unwind safe, as it was before it held a pricer.
+type Price = dyn Fn(&Usage) -> Option<Cost> + Send + Sync + RefUnwindSafe;
 
 impl Pricer {
-    pub fn new(price: impl Fn(&Usage) -> Option<Cost> + Send + Sync + 'static) -> Self {
+    pub fn new(
+        price: impl Fn(&Usage) -> Option<Cost> + Send + Sync + RefUnwindSafe + 'static,
+    ) -> Self {
         Pricer(Arc::new(price))
     }
 
