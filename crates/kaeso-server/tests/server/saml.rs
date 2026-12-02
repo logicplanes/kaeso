@@ -1126,13 +1126,16 @@ async fn an_answer_posted_from_another_site_never_replaces_another_accounts_sess
     let elsewhere = follow(&t.app, &finish, None, None).await;
     assert_refused(&elsewhere, "expired", "the hand-over works only in the browser that posted");
     let r = follow(&t.app, &finish, Some(&binding), Some(&t.owner.cookie)).await;
-    assert_refused(&r, "expired", "a hand-over is taken once");
-
-    let posted = t.idp.unsolicited(&acs, &audience, "mallory@acme.example", "Mallory", now(&t.app));
-    let r = post_in(&t.app, &posted, None, Some(&t.owner.cookie)).await;
     assert_refused(&r, "signed_in_as_other", "the browser's own session stays");
     let who = t.app.get("/auth/session", &t.owner.cookie).await;
     assert_eq!(who.body["user"]["email"], "owner@example.com");
+    let r = follow(&t.app, &finish, Some(&binding), None).await;
+    assert_refused(&r, "expired", "a hand-over is taken once");
+    let mallory: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE email = 'mallory@acme.example'")
+        .fetch_one(&t.app.state.pg)
+        .await
+        .unwrap();
+    assert_eq!(mallory, 0, "nobody was created");
     t.s.cleanup().await;
 }
 

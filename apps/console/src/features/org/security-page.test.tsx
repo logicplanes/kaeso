@@ -662,6 +662,13 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("Read from its address every six hours.")).toBeInTheDocument();
   });
 
+  it("flags an expired certificate when it is the only one", async () => {
+    signedIn();
+    serveSecurity(security({ sso: samlSso({ saml: saml({ certificates: [samlCertificate({ not_after: inDays(-1) })] }) }) }));
+    await renderApp(PATH);
+    expect(await screen.findByText("Expired")).toHaveClass("bg-danger-tint");
+  });
+
   it("connects over SAML from a metadata address", async () => {
     signedIn();
     serveSecurity(security());
@@ -676,6 +683,9 @@ describe("SAML single sign-on", () => {
     expect(within(dialog).queryByRole("textbox", { name: "Issuer URL" })).not.toBeInTheDocument();
     await user.click(next());
     expect(await within(dialog).findByText("From an address, Kaeso follows certificate changes; pasted XML stays as it is.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: "Pasted XML" }));
+    await hoverReason(user, next(), "Paste the provider's metadata XML");
+    await user.click(within(dialog).getByRole("radio", { name: "An address" }));
     await hoverReason(user, next(), "Enter the metadata URL");
     const address = within(dialog).getByRole("textbox", { name: "Metadata URL" });
     await fill(user, address, "idp.example.com/metadata");

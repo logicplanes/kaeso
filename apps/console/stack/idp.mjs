@@ -202,7 +202,7 @@ function signedAssertion({ id, request, acs, audience, email, name, now }) {
   const issuer = `<saml:Issuer>${text(SAML.entityId)}</saml:Issuer>`;
   const rest =
     `<saml:Subject><saml:NameID Format="${SAML.email}">${text(email)}</saml:NameID>` +
-    `<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData InResponseTo="${attr(request)}" NotOnOrAfter="${instant(until)}" Recipient="${attr(acs)}"></saml:SubjectConfirmationData></saml:SubjectConfirmation></saml:Subject>` +
+    `<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData${request ? ` InResponseTo="${attr(request)}"` : ""} NotOnOrAfter="${instant(until)}" Recipient="${attr(acs)}"></saml:SubjectConfirmationData></saml:SubjectConfirmation></saml:Subject>` +
     `<saml:Conditions NotBefore="${instant(now)}" NotOnOrAfter="${instant(until)}"><saml:AudienceRestriction><saml:Audience>${text(audience)}</saml:Audience></saml:AudienceRestriction></saml:Conditions>` +
     `<saml:AuthnStatement AuthnInstant="${instant(now)}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>` +
     `<saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${text(email)}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="displayName"><saml:AttributeValue>${text(name)}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement>`;
@@ -218,8 +218,20 @@ function signedAssertion({ id, request, acs, audience, email, name, now }) {
   return `${open}${issuer}${signature}${rest}</saml:Assertion>`;
 }
 
+// A sign-in started here, as an app launcher sends it: no request, so no InResponseTo.
+function samlLaunch(params) {
+  const acs = params.get("acs");
+  const audience = params.get("audience");
+  if (!acs || !audience) throw new Error("acs and audience are required");
+  const form = new URLSearchParams({ login_email: params.get("email") ?? "", login_name: params.get("name") ?? "" });
+  return samlPost({ acs, audience }, form);
+}
+
 function samlAnswer(form) {
-  const asked = samlRequest(form);
+  return samlPost(samlRequest(form), form);
+}
+
+function samlPost(asked, form) {
   const now = new Date();
   const assertion = signedAssertion({
     id: `_a${randomUUID().replaceAll("-", "")}`,
@@ -231,7 +243,7 @@ function samlAnswer(form) {
     now,
   });
   const response =
-    `<samlp:Response xmlns:samlp="${SAML.protocol}" xmlns:saml="${SAML.assertion}" ID="_r${randomUUID().replaceAll("-", "")}" Version="2.0" IssueInstant="${instant(now)}" Destination="${attr(asked.acs)}" InResponseTo="${attr(asked.id)}">` +
+    `<samlp:Response xmlns:samlp="${SAML.protocol}" xmlns:saml="${SAML.assertion}" ID="_r${randomUUID().replaceAll("-", "")}" Version="2.0" IssueInstant="${instant(now)}" Destination="${attr(asked.acs)}"${asked.id ? ` InResponseTo="${attr(asked.id)}"` : ""}>` +
     `<saml:Issuer>${text(SAML.entityId)}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>${assertion}</samlp:Response>`;
   const relay = form.get("RelayState");
   const hidden = relay ? `<input type="hidden" name="RelayState" value="${escape(relay)}">` : "";
@@ -271,6 +283,7 @@ async function handle(req, res) {
   try {
     if (url.pathname === "/saml/sso" && req.method === "GET") return send(res, 200, samlSignInPage(url.searchParams));
     if (url.pathname === "/saml/sso" && req.method === "POST") return send(res, 200, samlAnswer(await readForm(req)));
+    if (url.pathname === "/saml/launch") return send(res, 200, samlLaunch(url.searchParams));
   } catch (error) {
     return send(res, 400, { error: "invalid_request", error_description: String(error.message ?? error) });
   }

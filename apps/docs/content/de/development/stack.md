@@ -36,7 +36,7 @@ Der Entwicklungsserver der Konsole leitet `/platform`, `/v1`, `/mcp`, `/oauth`, 
 | `mail` | Mailpit, das jede E-Mail des Gateways abfängt | `http://127.0.0.1:58025`, SMTP auf `127.0.0.1:51025` |
 | `provider` | Ein Mock der APIs von OpenAI, Anthropic, xAI und Together AI, sodass Sie keinen Anbieter-Schlüssel brauchen | Nur im Stack |
 | `mcp` | Ein Mock-MCP-Server mit Tools wie bei X: `http://mcp:8080/mcp` spricht jede Version, `/modern/mcp` nur `2026-07-28` und `/legacy/mcp` nur die Versionen mit `initialize` | Nur im Stack |
-| `idp` | Ein Mock-Identitätsanbieter (OpenID Connect) für Single Sign-on | `http://idp.localhost:18091` |
+| `idp` | Ein Mock-Identitätsanbieter für Single Sign-on, per OpenID Connect und SAML (Metadaten unter `/saml/metadata`) | `http://idp.localhost:18091` |
 | `releases` | Mock-Releases von Kaeso und ein Mock-Updater für **Instanz** › **Updates** | `http://127.0.0.1:18092` |
 | `accounts` | Ein Mock der ChatGPT-Anmeldung unter `auth.openai.com` sowie der Grok-Anmeldung und der xAI-API unter `auth.x.ai` und `api.x.ai` im Stack, mit einem Testzertifikat, dem das Gateway vertraut | `http://127.0.0.1:18093` |
 | `master-key` | Schreibt den Hauptschlüssel des Gateways in ein Volume, bevor das Gateway startet | |

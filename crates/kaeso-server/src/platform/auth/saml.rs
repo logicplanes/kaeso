@@ -405,25 +405,38 @@ async fn finished(
     let (Ok(org), Some(answer)) = (org.parse::<OrgId>(), answer) else {
         return (Back::default(), Err(expired()));
     };
-    let taken = match tokens::consume(&state.pg, TokenKind::SamlAnswer, &secret::hash(answer), ctx.now).await {
-        Ok(taken) => taken,
+    let hash = secret::hash(answer);
+    let read = |token: Option<tokens::Token>| {
+        token
+            .and_then(|t| serde_json::from_value::<Answered>(t.data).ok())
+            .filter(|a| a.org_id == org.to_string())
+    };
+    let pending = match tokens::peek(&state.pg, TokenKind::SamlAnswer, &hash, ctx.now).await {
+        Ok(token) => read(token),
         Err(e) => return (Back::default(), Err(e.into())),
     };
-    let Some(answered) = taken
-        .and_then(|t| serde_json::from_value::<Answered>(t.data).ok())
-        .filter(|a| a.org_id == org.to_string())
-    else {
+    let Some(pending) = pending else {
         return (Back::default(), Err(expired()));
     };
     let back = Back {
-        next: answered.next.clone(),
-        to_page: answered.to_page,
+        next: pending.next.clone(),
+        to_page: pending.to_page,
     };
-    let bound = binding_from(state, TokenKind::SamlRequest, headers)
-        .is_some_and(|b| crate::cache::hex(&secret::hash(&b)) == answered.binding);
-    if !bound {
+    // Checked before the token is used up, so a request from another browser can't spend it.
+    let bound = |a: &Answered| {
+        binding_from(state, TokenKind::SamlRequest, headers)
+            .is_some_and(|b| crate::cache::hex(&secret::hash(&b)) == a.binding)
+    };
+    if !bound(&pending) {
         return (back, Err(expired()));
     }
+    let answered = match tokens::consume(&state.pg, TokenKind::SamlAnswer, &hash, ctx.now).await {
+        Ok(token) => read(token).filter(|a| bound(a)),
+        Err(e) => return (back, Err(e.into())),
+    };
+    let Some(answered) = answered else {
+        return (back, Err(expired()));
+    };
     let outcome = sign_in(state, ctx, org, answered).await;
     (back, outcome)
 }
