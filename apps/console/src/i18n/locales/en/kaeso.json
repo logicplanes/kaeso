@@ -336,7 +336,6 @@
   "kaeso.overview.otherFailures": "Other failures",
   "kaeso.overview.perBucket": "{metric} per {granularity, select, hour {hour} week {week} month {month} other {day}}, UTC",
   "kaeso.overview.reliability": "Reliability",
-  "kaeso.overview.showAll": "Show all",
   "kaeso.overview.showAllCount": "Show all {count}",
   "kaeso.overview.slowest": "Slowest hours, 95th percentile",
   "kaeso.overview.soFar": "{amount} so far, at the last 7 days' pace",

@@ -434,7 +434,6 @@
   "kaeso.overview.highest": "Höchstwert: {value}, {when}",
   "kaeso.overview.typical": "Im Schnitt {average} pro {granularity, select, hour {Stunde} week {Woche} month {Monat} other {Tag}}; Höchstwert {value}, {when}",
   "kaeso.overview.showAllCount": "Alle {count} anzeigen",
-  "kaeso.overview.showAll": "Alle anzeigen",
   "kaeso.overview.top": "Größte Nutzung",
   "kaeso.overview.failedPerBucket": "Fehlgeschlagene Anfragen im Zeitraum",
   "kaeso.overview.failedByKind": "Fehler nach Art",

@@ -27,7 +27,7 @@ import { modelLabel } from "~/format/model";
 import { isApiError } from "~/api/errors";
 import type { ActorView, AuditEventView } from "~/api/generated/types";
 import { auditEventQuery, auditLogQuery, auditParams, type AuditFilters, type AuditScope, type AuditSearch } from "~/api/queries/audit";
-import { auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
+import { auditActionLabel, auditActionLabels, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
 import { rightName, useCatalogue } from "./catalogue";
 import { partyText, type PartyLabel, type PartyRef } from "./party";
 import { stableJson } from "~/format/stable-json";
@@ -56,6 +56,32 @@ function compactTime(v: string): string {
   if (dayKey(at) === dayKey(new Date())) return dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(at);
   const thisYear = yearOf(at) === yearOf(new Date());
   return dateFormatter({ day: "numeric", month: "short", ...(thisYear ? {} : { year: "2-digit" }), ...inZone() }, locale())(at);
+}
+// Sized by every label and time the columns can show, not by the rows loaded so far: the columns keep their widths while the
+// first page arrives and when Load more brings longer ones.
+const widths = new Map<Locale, { action: number; phoneTime: number }>();
+function columnWidths(lang: Locale): { action: number; phoneTime: number } {
+  let known = widths.get(lang);
+  if (!known) {
+    known = {
+      action: cellWidth(new Set(auditActionLabels()), { min: ACTION_MIN, max: ACTION_MAX }),
+      phoneTime: Math.max(
+        PHONE_TIME_MIN,
+        cellWidth(new Set(widestTimes().map(compactTime)), { min: 0, max: PHONE_TIME_MAX - FIRST_COLUMN_GUTTER }) + FIRST_COLUMN_GUTTER,
+      ),
+    };
+    widths.set(lang, known);
+  }
+  return known;
+}
+
+// An hour today, and a day in every month of this year and the last: the widest compact times a row can show.
+function widestTimes(): string[] {
+  const now = new Date();
+  const today = new Date(now);
+  today.setHours(23, 58, 0, 0);
+  const days = [now.getFullYear(), now.getFullYear() - 1].flatMap((year) => Array.from({ length: 12 }, (_, month) => new Date(year, month, 28, 12)));
+  return [today, ...days].map((d) => d.toISOString());
 }
 function zoneName(at: Date): string {
   const parts = new Intl.DateTimeFormat(dateTag(), { timeZoneName: "short", ...inZone() }).formatToParts(at);
@@ -115,11 +141,7 @@ export function AuditLog({
 
   const lang = locale();
   const phone = usePhone();
-  const actionWidth = cellWidth(new Set(rows.map((r) => auditActionLabel(r.action))), { min: ACTION_MIN, max: ACTION_MAX });
-  const phoneTimeWidth = Math.max(
-    PHONE_TIME_MIN,
-    cellWidth(new Set(rows.map((r) => compactTime(r.at))), { min: 0, max: PHONE_TIME_MAX - FIRST_COLUMN_GUTTER }) + FIRST_COLUMN_GUTTER,
-  );
+  const { action: actionWidth, phoneTime: phoneTimeWidth } = columnWidths(lang);
   const columns = useMemo(
     () =>
       [

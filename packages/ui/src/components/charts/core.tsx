@@ -188,7 +188,9 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
   const quiet = useDeferredValue(table);
   const t = useUiText();
   const failed = !!state.error;
-  const blank = !!state.empty;
+  // A chart that finished loading empty offers no table, but keeps the room of View as table, so the frame is as tall
+  // empty as with data, and as while it loaded.
+  const blank = !!state.empty && !state.loading;
   const showTable = asTable && !!table && !failed && !blank;
   const toTable = t("chartFrame.viewAsTable", "View as table");
   const toChart = t("chartFrame.viewAsChart", "View as chart");
@@ -242,9 +244,10 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
           )}
         </div>
       )}
-      {!failed && (legend || (toggle && table && !blank)) && (
+      {!failed && (legend || (toggle && table)) && (
         <div className="flex flex-col gap-8 @chart-legend:flex-row @chart-legend:gap-12">
           {!showTable && legend && <div className="min-w-0 @chart-legend:flex-1">{legend}</div>}
+          {toggle && table && blank && <span aria-hidden className="ml-auto h-28 shrink-0 self-end" />}
           {toggle && table && !blank && (
             <button
               type="button"
