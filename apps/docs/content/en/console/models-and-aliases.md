@@ -122,7 +122,7 @@ A model id can contain `/`, such as OpenRouter's `anthropic/claude-sonnet-4.5` o
 
 ### Names as apps show them
 
-Some apps send a model's display name instead of its id. In Cursor, for example, a custom model named `Opus 5.5` with Kaeso as its OpenAI base URL sends `"model": "Opus 5.5"`. When no alias, `provider/model` or model id has a name exactly, Kaeso spells the name out and looks among the aliases again. It trims the name, lowercases it, and reads each run of spaces, `_` and `-` as one `-`, so `Opus 5.5`, `opus 5.5` and `OPUS_5.5` all reach the alias `opus-5.5`.
+Some apps send a model's display name instead of its id. In Grok Build (formerly Cursor), for example, a custom model named `Opus 5.5` with Kaeso as its OpenAI base URL sends `"model": "Opus 5.5"`. When no alias, `provider/model` or model id has a name exactly, Kaeso spells the name out and looks among the aliases again. It trims the name, lowercases it, and reads each run of spaces, `_` and `-` as one `-`, so `Opus 5.5`, `opus 5.5` and `OPUS_5.5` all reach the alias `opus-5.5`.
 
 Only aliases are found this way; a model id needs its exact name. The [request log](request-logs.md) shows the name the app sent as the requested model and `opus-5.5` as the alias, and `/v1/models` lists the alias as `opus-5.5`.
 

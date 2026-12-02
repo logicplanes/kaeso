@@ -122,7 +122,7 @@ Eine Modell-ID kann `/` enthalten, etwa OpenRouters `anthropic/claude-sonnet-4.5
 
 ### Namen, wie Apps sie zeigen
 
-Manche Apps senden den Anzeigenamen eines Modells statt seiner ID. In Cursor etwa sendet ein eigenes Modell namens `Opus 5.5` mit Kaeso als OpenAI-Basis-URL `"model": "Opus 5.5"`. Hat kein Alias, kein `provider/model` und keine Modell-ID genau diesen Namen, schreibt Kaeso ihn aus und sucht erneut unter den Aliassen. Es entfernt Leerzeichen am Anfang und Ende, schreibt den Namen klein und liest jede Folge aus Leerzeichen, `_` und `-` als ein `-`. So erreichen `Opus 5.5`, `opus 5.5` und `OPUS_5.5` alle den Alias `opus-5.5`.
+Manche Apps senden den Anzeigenamen eines Modells statt seiner ID. In Grok Build (früher Cursor) etwa sendet ein eigenes Modell namens `Opus 5.5` mit Kaeso als OpenAI-Basis-URL `"model": "Opus 5.5"`. Hat kein Alias, kein `provider/model` und keine Modell-ID genau diesen Namen, schreibt Kaeso ihn aus und sucht erneut unter den Aliassen. Es entfernt Leerzeichen am Anfang und Ende, schreibt den Namen klein und liest jede Folge aus Leerzeichen, `_` und `-` als ein `-`. So erreichen `Opus 5.5`, `opus 5.5` und `OPUS_5.5` alle den Alias `opus-5.5`.
 
 Nur Aliasse werden so gefunden; eine Modell-ID braucht ihren genauen Namen. Das [Anfrageprotokoll](request-logs.md) zeigt den Namen, den die App gesendet hat, als angefragtes Modell und `opus-5.5` als Alias, und `/v1/models` listet den Alias als `opus-5.5`.
 
