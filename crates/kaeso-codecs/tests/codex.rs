@@ -1758,3 +1758,52 @@ fn a_regex_or_text_format_is_described_too() {
         "This tool takes free text: put the whole text in `input`, as the tool reads it."
     );
 }
+
+#[test]
+fn parallel_freeform_and_function_calls_stay_one_turn() {
+    let mut body = codex("codex-freeform-apply-patch");
+    body["input"] = json!([
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix the greeting and run it."}]},
+        {"type": "custom_tool_call", "call_id": "toolu_ap", "name": "apply_patch", "input": PATCH},
+        {"type": "function_call", "call_id": "toolu_ex", "name": "exec_command", "arguments": "{\"cmd\":\"python3 hello.py\"}"},
+        {"type": "custom_tool_call_output", "call_id": "toolu_ap", "output": "Success."},
+        {"type": "function_call_output", "call_id": "toolu_ex", "output": "hi"},
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Now greet by name."}]}
+    ]);
+    let req = decode(&body);
+    let sent = send(C, &req, &mut mistral(&req)).unwrap();
+    let shape: Vec<Value> = sent["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| json!({"role": m["role"], "calls": m["tool_calls"].as_array().map(Vec::len), "id": m["tool_call_id"]}))
+        .collect();
+    assert_eq!(
+        shape,
+        vec![
+            json!({"role": "system", "calls": null, "id": null}),
+            json!({"role": "user", "calls": null, "id": null}),
+            json!({"role": "assistant", "calls": 2, "id": null}),
+            json!({"role": "tool", "calls": null, "id": "toolu_ap"}),
+            json!({"role": "tool", "calls": null, "id": "toolu_ex"}),
+            json!({"role": "user", "calls": null, "id": null}),
+        ],
+        "{sent}"
+    );
+    let sent = send(A, &req, &mut EgressCtx::new(&req)).unwrap();
+    let turns: Vec<Value> = sent["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| json!({"role": m["role"], "types": m["content"].as_array().unwrap().iter().map(|b| b["type"].clone()).collect::<Vec<_>>()}))
+        .collect();
+    assert_eq!(
+        turns,
+        vec![
+            json!({"role": "user", "types": ["text"]}),
+            json!({"role": "assistant", "types": ["tool_use", "tool_use"]}),
+            json!({"role": "user", "types": ["tool_result", "tool_result", "text"]}),
+        ],
+        "{sent}"
+    );
+}

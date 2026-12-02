@@ -1041,12 +1041,7 @@ expression: outcomes
           "parts": [
             {
               "text": "The search result describes Kaeso as a self-hosted gateway with a single compatible API and controls for keys, routing, limits, and logs. I’m writing `OK` to `proof.txt` now."
-            }
-          ],
-          "role": "model"
-        },
-        {
-          "parts": [
+            },
             {
               "functionCall": {
                 "args": {
@@ -2219,12 +2214,7 @@ expression: outcomes
           "parts": [
             {
               "text": "The search result describes Kaeso as a self-hosted gateway with a single compatible API and controls for keys, routing, limits, and logs. I’m writing `OK` to `proof.txt` now."
-            }
-          ],
-          "role": "model"
-        },
-        {
-          "parts": [
+            },
             {
               "functionCall": {
                 "args": {
