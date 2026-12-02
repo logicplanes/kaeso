@@ -1,4 +1,5 @@
 pub mod contract;
+pub mod endpoints;
 pub mod rules;
 
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use kaeso_crypto::{CryptoError, ExposeSecret, SecretBox, SecretString};
-use kaeso_kpp::{ErrorKind, GenerateRequest, KppError, Response};
+use kaeso_kpp::{ErrorKind, GenerateRequest, KppError, Request, Response};
 use kaeso_store::StoreError;
 use kaeso_store::pg::guardrails::{self as store, GuardrailRow};
 use kaeso_upstream::UpstreamError;
@@ -325,6 +326,7 @@ pub struct Context {
     pub model: String,
     pub format: &'static str,
     pub source: &'static str,
+    pub endpoint: endpoints::Endpoint,
     /// The request's size, so built-in rules scan a large one off the async threads.
     pub request_bytes: usize,
 }
@@ -527,17 +529,17 @@ async fn check_one(
 async fn apply_rules(
     g: &Guardrail,
     scanner: &Arc<kaeso_core::masking::Scanner>,
-    req: &mut GenerateRequest,
+    req: &mut Request,
     runs: &mut Vec<Run>,
     masks: &mut Masks,
     bytes: usize,
 ) -> Step {
     let started = Instant::now();
     let scanner = Arc::clone(scanner);
-    let taken = std::mem::take(req);
+    let taken = std::mem::replace(req, Request::Generate(GenerateRequest::default()));
     let scanned = crate::model_api::pipeline::off_thread(bytes, move || {
         let mut taken = taken;
-        let masked = rules::mask_request(&scanner, &mut taken);
+        let masked = rules::mask(&scanner, &mut taken);
         (taken, masked)
     })
     .await;
@@ -594,6 +596,7 @@ fn asked<'a>(ctx: &'a Context, id: &'a str, phase: Phase, messages: Vec<Said>) -
     Asked {
         id,
         phase,
+        endpoint: ctx.endpoint,
         request_id: &ctx.request_id,
         organization: &ctx.organization,
         project: Some(&ctx.project),
@@ -614,7 +617,7 @@ pub async fn check_request(
     state: &AppState,
     armed: &Armed,
     ctx: &Context,
-    g: &mut GenerateRequest,
+    g: &mut Request,
     runs: &mut Vec<Run>,
     masks: &mut Masks,
 ) -> Result<(), KppError> {
@@ -633,9 +636,9 @@ pub async fn check_request(
                 .await
             }
             Checker::Http { .. } => {
-                let question = asked(ctx, &id, Phase::Request, contract::conversation(g));
+                let question = asked(ctx, &id, Phase::Request, endpoints::conversation(g));
                 check_one(state, guardrail, Phase::Request, &question, runs, |with| {
-                    contract::replace_request(g, with).is_ok()
+                    endpoints::replace_request(g, with).is_ok()
                 })
                 .await
             }

@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kaeso_core::masking::{Masker, Restorer, RuleAction, Scanner, StreamRestore};
-use kaeso_kpp::{Block, Delta, GenerateRequest, RawJson, Response, StreamEvent};
+use kaeso_kpp::{Block, Delta, GenerateRequest, RawJson, Request, Response, StreamEvent};
+
+use super::endpoints::{self, Slot};
 
 /// What built-in rules found in a request, for its verdict, its log and its reply.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -52,6 +54,10 @@ pub fn mask_request(scanner: &Scanner, g: &mut GenerateRequest) -> Masked {
     for message in &mut g.messages {
         changed |= mask_blocks(&mut m, &mut message.blocks);
     }
+    masked(&m, changed)
+}
+
+fn masked(m: &Masker<'_>, changed: bool) -> Masked {
     Masked {
         found: m.found.iter().map(|(k, f)| (k.clone(), f.count)).collect(),
         actions: m
@@ -64,6 +70,39 @@ pub fn mask_request(scanner: &Scanner, g: &mut GenerateRequest) -> Masked {
         logged: m.logged().to_vec(),
         restorer: m.restorer(),
     }
+}
+
+/// Scans the text of any request guardrails check and masks what the rules mask: a
+/// conversation as `mask_request` does, and of the others every text `endpoints` lists.
+pub fn mask(scanner: &Scanner, req: &mut Request) -> Masked {
+    if let Request::Generate(g) | Request::CountTokens(g) = req {
+        return mask_request(scanner, g);
+    }
+    let mut m = scanner.masker();
+    let mut changed = false;
+    for group in endpoints::slots(req) {
+        for slot in group.slots {
+            match slot {
+                Slot::Text(t) => {
+                    if let Some(out) = m.text(t) {
+                        *t = out;
+                        changed = true;
+                    }
+                }
+                Slot::Json(raw) => {
+                    if let Some(out) = m.text(raw.get())
+                        && let Ok(json) = RawJson::from_string(out)
+                    {
+                        *raw = json;
+                        changed = true;
+                    }
+                }
+                Slot::Blocks(blocks) => changed |= mask_blocks(&mut m, blocks),
+                Slot::Fixed => {}
+            }
+        }
+    }
+    masked(&m, changed)
 }
 
 /// How the app's error names what a blocking rule found; never the value.

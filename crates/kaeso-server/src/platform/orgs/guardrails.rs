@@ -687,6 +687,9 @@ pub struct GuardrailTest {
     pub reply: Option<Said>,
     #[doc = "The model to name; empty when absent."]
     pub model: Option<String>,
+    #[doc = "The endpoint the sample is from; `chat` when absent."]
+    #[serde(default)]
+    pub endpoint: service::endpoints::Endpoint,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -749,6 +752,7 @@ pub async fn test(
     let asked = Asked {
         id: &id,
         phase,
+        endpoint: req.endpoint,
         request_id: &request_id,
         organization: &organization,
         project: None,
