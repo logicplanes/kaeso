@@ -406,6 +406,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         transcription: None,
         elevenlabs: None,
         realtime: None,
+        settled: None,
         media: None,
         video: None,
         generation: None,
@@ -1831,7 +1832,7 @@ impl Shared<'_> {
 /// `off` keeps a request's content and media out of the request log: `kaeso-log-content`.
 pub const LOG_CONTENT_HEADER: &str = "kaeso-log-content";
 
-fn content_off(headers: &HeaderMap) -> Result<bool, KppError> {
+pub(super) fn content_off(headers: &HeaderMap) -> Result<bool, KppError> {
     match headers.get(LOG_CONTENT_HEADER).map(|v| v.to_str().map(str::trim)) {
         None => Ok(false),
         Some(Ok(v)) if v.eq_ignore_ascii_case("off") => Ok(true),
@@ -4163,7 +4164,10 @@ async fn route(
 }
 
 // What a `best` step chose, naming only the models the caller may use.
-fn chose(ranked: &route::Ranked, catalogue: &kaeso_core::catalogue::resolve::Catalogue) -> Chose {
+pub(super) fn chose(
+    ranked: &route::Ranked,
+    catalogue: &kaeso_core::catalogue::resolve::Catalogue,
+) -> Chose {
     Chose {
         path: ranked.path.clone(),
         by: ranked.by,

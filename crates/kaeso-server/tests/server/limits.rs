@@ -1393,7 +1393,7 @@ fn passed(answers: &[Answer]) -> usize {
         .count()
 }
 
-async fn lose_valkey(env: &Env) {
+pub(crate) async fn lose_valkey(env: &Env) {
     let mut conn = env.services.valkey.conn();
     let keys: Vec<String> = redis::cmd("KEYS")
         .arg(format!("{}*", env.services.valkey_prefix))

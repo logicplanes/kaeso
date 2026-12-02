@@ -17,7 +17,7 @@ use rust_decimal::Decimal;
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::model_api::hooks::{Caller, Outcome, Sink};
+use crate::model_api::hooks::{Caller, Outcome, Settled, Sink};
 use crate::platform::audit::Action;
 use crate::services::limits::{self as engine, Charge};
 use crate::services::notifications::system;
@@ -565,19 +565,10 @@ pub fn billed_when_done(outcome: &Outcome) -> bool {
     ) || outcome.generation == Some(crate::model_api::hooks::GenerationCall::Create)
 }
 
-pub async fn account(state: &AppState, outcome: &Outcome) {
-    let Some(caller) = outcome.caller.clone() else {
-        return;
-    };
-    let (usage, c) = costed(outcome);
-    let finishing = state.charging.finishing().await;
-    state.usage.add(UsageRow {
-        day: outcome
-            .budget_at
-            .unwrap_or(outcome.started_at)
-            .to_offset(time::UtcOffset::UTC)
-            .date(),
-        quarter: Some(whole(outcome.budget_at.unwrap_or(outcome.started_at), 900)),
+fn row(outcome: &Outcome, caller: &Caller, part: Settled, at: OffsetDateTime) -> UsageRow {
+    UsageRow {
+        day: at.to_offset(time::UtcOffset::UTC).date(),
+        quarter: Some(whole(at, 900)),
         org_id: caller.org_id,
         project_id: caller.project_id,
         user_id: caller.user_id,
@@ -593,15 +584,86 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
             .unwrap_or_default(),
         credential_id: outcome.credential_id,
         source_id: outcome.source_id,
+        requests: 0,
+        errors: 0,
+        input_tokens: i(part.input_tokens),
+        output_tokens: i(part.output_tokens),
+        cache_read_tokens: i(part.cache_read_tokens),
+        cache_write_tokens: i(part.cache_write_tokens),
+        reasoning_tokens: i(part.reasoning_tokens),
+        cost: part.cost,
+        media: MediaSums {
+            characters: i(part.characters),
+            audio_ms: i(part.audio_ms),
+            ..MediaSums::default()
+        },
+    }
+}
+
+/// Adds part of a realtime session's usage while the session runs, in the budget periods of
+/// `at`: to the day's usage and to the counters of its limits, so requests and other sessions
+/// under the same budgets see it before the session ends. The session's own entry then adds only
+/// the rest, and counts the request.
+pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: OffsetDateTime) {
+    let (Some(caller), Some(entry)) = (session.caller.clone(), session.catalogue_model_id) else {
+        return;
+    };
+    let target = limits::Target::new(
+        entry,
+        session.model_id.as_deref().unwrap_or_default(),
+        session.provider_id(),
+    );
+    engine::build_missing(state, &caller, target, at).await;
+    let finishing = state.charging.finishing().await;
+    state.usage.add(row(session, &caller, part, at));
+    let charge = Charge {
+        tokens: i(part.tokens()),
+        input: i(part.input_tokens),
+        output: i(part.output_tokens),
+        cache_read: i(part.cache_read_tokens),
+        cache_write: i(part.cache_write_tokens),
+        nano_usd: cost::nano_usd(part.cost),
+        succeeded: false,
+        requests: 0,
+    };
+    let charged = engine::charge(
+        state,
+        &caller,
+        target,
+        &format!("{}:settled", session.request_id),
+        at,
+        charge,
+    )
+    .await;
+    drop(finishing);
+    if let Ok(moved) = &charged {
+        engine::build_skipped(state, &caller, target, at, moved).await;
+    }
+    after_charge(state, caller, at, charged);
+}
+
+pub async fn account(state: &AppState, outcome: &Outcome) {
+    let Some(caller) = outcome.caller.clone() else {
+        return;
+    };
+    let (usage, c) = costed(outcome);
+    let settled = outcome.settled.unwrap_or_default();
+    let rest = Settled::of(&usage, c).less(settled);
+    // What a realtime session settled while it ran is already in the usage of its days.
+    let mut media = media_sums(outcome);
+    media.characters = media.characters.saturating_sub(i(settled.characters));
+    media.audio_ms = media.audio_ms.saturating_sub(i(settled.audio_ms));
+    let finishing = state.charging.finishing().await;
+    state.usage.add(UsageRow {
         requests: i64::from(!completes_job(outcome)),
         errors: i64::from(outcome.is_error() && !completes_job(outcome)),
-        input_tokens: i(usage.input_tokens),
-        output_tokens: i(usage.output_tokens),
-        cache_read_tokens: i(usage.cache_read_tokens),
-        cache_write_tokens: i(usage.cache_write_tokens),
-        reasoning_tokens: i(usage.reasoning_tokens.unwrap_or(0)),
-        cost: c,
-        media: media_sums(outcome),
+        media,
+        ..row(
+            outcome,
+            &caller,
+            rest,
+            outcome.budget_at.unwrap_or(outcome.started_at),
+        )
     });
     // An observed request counts toward the limits whether or not the project lists its model;
     // the gateway's own metrics describe only what the gateway did.
@@ -635,12 +697,14 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         return;
     }
     let charge = Charge {
-        tokens: i(cost::total_tokens(&usage)),
-        input: i(usage.input_tokens),
-        output: i(usage.output_tokens),
-        cache_read: i(usage.cache_read_tokens),
-        cache_write: i(usage.cache_write_tokens),
-        nano_usd: cost::nano_usd(charged_cost(outcome, &usage, c)),
+        tokens: i(rest.tokens()),
+        input: i(rest.input_tokens),
+        output: i(rest.output_tokens),
+        cache_read: i(rest.cache_read_tokens),
+        cache_write: i(rest.cache_write_tokens),
+        nano_usd: cost::nano_usd(
+            (charged_cost(outcome, &usage, c) - settled.cost).max(Decimal::ZERO),
+        ),
         succeeded: !outcome.is_error(),
         requests: i64::from(!outcome.is_error() && !completes_job(outcome)),
     };

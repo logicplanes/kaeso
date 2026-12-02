@@ -56,6 +56,7 @@ pub mod openai_chat;
 pub mod openai_decisions;
 pub mod openai_embeddings;
 pub mod openai_images;
+pub mod openai_realtime;
 pub mod openai_responses;
 pub mod openai_speech;
 pub mod openai_transcriptions;

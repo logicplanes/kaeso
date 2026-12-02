@@ -1,0 +1,43 @@
+{
+  "type": "session.updated",
+  "event_id": "event_C9G5RJzFbXWTRyhXPvaBm",
+  "session": {
+    "type": "realtime",
+    "object": "realtime.session",
+    "id": "sess_C9G5QPteg4UIbotdKLoYQ",
+    "model": "gpt-realtime-2.1",
+    "output_modalities": [
+      "audio"
+    ],
+    "instructions": "You are a concise assistant.",
+    "tools": [],
+    "tool_choice": "auto",
+    "max_output_tokens": "inf",
+    "tracing": null,
+    "truncation": "auto",
+    "prompt": null,
+    "expires_at": 1793600000,
+    "audio": {
+      "input": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "transcription": {
+          "model": "gpt-4o-mini-transcribe"
+        },
+        "noise_reduction": null,
+        "turn_detection": null
+      },
+      "output": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "voice": "marin",
+        "speed": 1.0
+      }
+    },
+    "include": null
+  }
+}

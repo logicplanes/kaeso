@@ -1,0 +1,21 @@
+{
+  "type": "session.update",
+  "session": {
+    "type": "realtime",
+    "output_modalities": [
+      "text"
+    ],
+    "audio": {
+      "input": {
+        "format": {
+          "type": "audio/pcmu"
+        }
+      },
+      "output": {
+        "format": {
+          "type": "audio/pcma"
+        }
+      }
+    }
+  }
+}
