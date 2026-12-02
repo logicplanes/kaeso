@@ -244,8 +244,11 @@ describe("route inspector", () => {
     const p = panel();
     expect(await within(p).findByText("812 ms over 37 requests")).toBeInTheDocument();
     expect(within(p).getByText("304 ms over 52 requests")).toBeInTheDocument();
-    expect(within(p).getByText("A branch with under 5 recent requests gets a small share of requests so it is measured.")).toBeInTheDocument();
-    expect(within(p).getByText("For requests that aren't streamed, as set on the Test tab.")).toBeInTheDocument();
+    expect(
+      within(p).getByText(
+        "For requests that aren't streamed, as set on the Test tab. A branch with under 5 recent requests gets a small share of requests so it is measured.",
+      ),
+    ).toBeInTheDocument();
     await choose(user, within(p).getByRole("combobox", { name: "Choose by" }), "Lowest cost");
     expect(await step(/Lowest cost/)).toBeInTheDocument();
     expect(await within(panel()).findByText("$0.003")).toBeInTheDocument();
@@ -281,8 +284,8 @@ describe("route inspector", () => {
     on("POST", TRACE, { steps: [{ type: "best", branch: 0, ...ranking }], rankings: [ranking] });
     const { user } = await renderApp(projectPath("models/aliases/al_fast"));
     await user.click(await screen.findByRole("tab", { name: "Test" }));
-    const test = await screen.findByRole("complementary", { name: "Step settings" });
-    await user.click(within(test).getByRole("combobox", { name: "Uses" }));
+    await user.click(await screen.findByRole("radio", { name: "Preview" }));
+    await user.click(await screen.findByRole("combobox", { name: "Uses" }));
     await user.click(await screen.findByRole("option", { name: "Streaming" }));
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("tab", { name: "Editor" }));
