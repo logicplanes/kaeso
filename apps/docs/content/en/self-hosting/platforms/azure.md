@@ -20,7 +20,7 @@ The deployment finishes once the installer has. Without a domain of your own, Ka
 1. Open [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2Fquick-server.json/createUIFormUri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2FcreateUiDefinition.json) and sign in. The portal reads the template from the branch `prod`, which holds the latest release.
 2. Choose a subscription, a new resource group and a region, and fill in the [parameters](#parameters).
 3. Create the deployment, and wait until it is complete, about five minutes.
-4. Under the deployment's **Outputs**, copy `setupLink` and run it in [Azure Cloud Shell](https://shell.azure.com) or with the Azure CLI. It prints the one-time setup link without SSH; open it to create the first user ([the first start](../how-it-works.md#the-first-start)).
+4. Under the deployment's **Outputs**, copy `setupLink` and run it in [Azure Cloud Shell](https://shell.azure.com) or with the Azure CLI. It prints the one-time setup link without SSH, which the installer leaves out of the extension's output; open it to create the first user ([the first start](../how-it-works.md#the-first-start)).
 5. With a domain of your own, point its CNAME record at the `fqdn` output, or an A record at `publicIp`. Caddy keeps trying until the name resolves, then gets the certificate.
 
 ## Deploy with the Azure CLI

@@ -114,6 +114,7 @@ def test_the_quick_servers_install_the_newest_stable_release_unless_told_a_versi
     for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/main.tf", "deploy/azure/quick-server.json"]:
         text = (ROOT / file).read_text()
         assert "kaeso.app/install.sh" in text and "--install-docker" in text, file
+        assert "install.sh | KAESO_NO_SETUP_LINK=yes sh -s --" in text, f"{file}: the boot log keeps the installer's output; older installers ignore the variable"
         assert not images_in(text), file
         assert VERSION not in text, file
         assert "chown" not in text, f"{file}: the installer owns the master key file; a chown after it locks the gateway out"

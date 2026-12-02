@@ -20,7 +20,7 @@ Das Deployment endet, sobald der Installer fertig ist. Ohne eigene Domain antwor
 1. Öffnen Sie [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2Fquick-server.json/createUIFormUri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2FcreateUiDefinition.json) und melden Sie sich an. Das Portal liest die Vorlage aus dem Branch `prod`, der das neueste Release enthält.
 2. Wählen Sie ein Abonnement, eine neue Ressourcengruppe und eine Region, und füllen Sie die [Parameter](#parameter) aus.
 3. Legen Sie das Deployment an und warten Sie, bis es fertig ist, etwa fünf Minuten.
-4. Kopieren Sie unter **Outputs** des Deployments `setupLink` und führen Sie es in der [Azure Cloud Shell](https://shell.azure.com) oder mit der Azure CLI aus. Es gibt den einmaligen Einrichtungslink ohne SSH aus; öffnen Sie ihn, um den ersten Benutzer anzulegen ([der erste Start](../how-it-works.md#der-erste-start)).
+4. Kopieren Sie unter **Outputs** des Deployments `setupLink` und führen Sie es in der [Azure Cloud Shell](https://shell.azure.com) oder mit der Azure CLI aus. Es gibt den einmaligen Einrichtungslink ohne SSH aus, den das Installationsskript aus der Ausgabe der Erweiterung heraushält; öffnen Sie ihn, um den ersten Benutzer anzulegen ([der erste Start](../how-it-works.md#der-erste-start)).
 5. Mit eigener Domain richten Sie ihren CNAME-Eintrag auf die Ausgabe `fqdn`, oder einen A-Eintrag auf `publicIp`. Caddy versucht es weiter, bis der Name auflöst, und bezieht dann das Zertifikat.
 
 ## Mit der Azure CLI ausrollen

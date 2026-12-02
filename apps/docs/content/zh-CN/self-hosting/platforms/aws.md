@@ -25,7 +25,7 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 | `KeyName`、`AllowedSshCidr` | SSH 访问，`kaeso-gateway setup-link` 和手动升级需要它 |
 | `HostedZoneId` | 域名所在的 Route 53 托管区，用于创建记录 |
 
-堆栈完成且证书签发后，通过 SSH 运行输出 `SetupLink` 打印一次性设置链接。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
+堆栈完成且证书签发后，通过 SSH 运行输出 `SetupLink` 打印一次性设置链接。安装脚本不会把它写入实例的启动日志。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
 
 ## 托管生产环境
 
@@ -41,7 +41,7 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 ```bash
 aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/managed.yaml --capabilities CAPABILITY_IAM \
   --parameter-overrides Domain=kaeso.example.com CertificateArn=arn:aws:acm:eu-central-1:123456789012:certificate/example \
-  MasterKeys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
+  MasterKeys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
   SetupEmail=owner@example.com SmtpHost=smtp.example.com SmtpUser=kaeso SmtpPassword=secret SmtpFrom="Kaeso <kaeso@example.com>"
 ```
 

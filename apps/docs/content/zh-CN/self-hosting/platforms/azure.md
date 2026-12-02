@@ -20,7 +20,7 @@ order: 6
 1. 打开 [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2Fquick-server.json/createUIFormUri/https%3A%2F%2Fraw.githubusercontent.com%2Flogicplanes%2Fkaeso%2Fprod%2Fdeploy%2Fazure%2FcreateUiDefinition.json) 并登录。门户从包含最新版本的 `prod` 分支读取模板。
 2. 选择订阅、新的资源组和区域，并填写[参数](#参数)。
 3. 创建部署，等待它完成，大约需要五分钟。
-4. 在部署的 **Outputs** 下复制 `setupLink`，在 [Azure Cloud Shell](https://shell.azure.com) 中或用 Azure CLI 运行。它无需 SSH 即可输出一次性设置链接；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。
+4. 在部署的 **Outputs** 下复制 `setupLink`，在 [Azure Cloud Shell](https://shell.azure.com) 中或用 Azure CLI 运行。它无需 SSH 即可输出一次性设置链接，安装脚本不会把该链接写入扩展的输出；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。
 5. 使用自己的域名时，把它的 CNAME 记录指向 `fqdn` 输出，或把 A 记录指向 `publicIp`。Caddy 会一直重试，直到名称可以解析，然后获取证书。
 
 ## 用 Azure CLI 部署

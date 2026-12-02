@@ -23,7 +23,7 @@ Nur der Edge ist öffentlich. Renders privates Netz trägt Anfragen vom Edge zum
 1. Erzeugen Sie einen Hauptschlüssel und bewahren Sie ihn in einem Passwort-Manager auf:
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. Legen Sie in Render einen **Blueprint** aus dem Repository `logicplanes/kaeso`, Branch `prod`, an, der das neueste Release enthält; [Deploy to Render](https://render.com/deploy?repo=https://github.com/logicplanes/kaeso/tree/prod) öffnet dieses Formular mit Repository und Branch bereits eingetragen. Render zeigt die Werte, die der Blueprint abfragt:

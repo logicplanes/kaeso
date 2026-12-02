@@ -25,7 +25,7 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 | `ssh_source_ranges` | 谁可以访问 SSH，`kaeso-gateway setup-link` 和手动升级需要它 |
 | `dns_zone` | 域名所在的 Cloud DNS 托管区，用于创建记录 |
 
-实例启动且证书签发后，运行输出 `setup_link` 打印一次性设置链接。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
+实例启动且证书签发后，运行输出 `setup_link` 打印一次性设置链接。安装脚本不会把它写入实例的启动脚本日志。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
 
 ## 托管生产环境
 
@@ -42,7 +42,7 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 cd deploy/gcp/managed
 tofu init
 tofu apply -var project=my-project -var domain=kaeso.example.com \
-  -var "master_keys=$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
+  -var "master_keys=$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
   -var setup_email=owner@example.com -var smtp_host=smtp.example.com -var smtp_user=kaeso -var smtp_password=secret \
   -var 'smtp_from=Kaeso <kaeso@example.com>'
 ```

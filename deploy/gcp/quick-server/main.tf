@@ -79,7 +79,7 @@ resource "google_compute_instance" "kaeso" {
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
     apt-get install -y -q curl ca-certificates
-    curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain "${var.domain}" --dir /opt/kaeso --install-docker ${var.kaeso_version == "" ? "" : "--version ${var.kaeso_version}"}
+    curl -fsSL https://kaeso.app/install.sh | KAESO_NO_SETUP_LINK=yes sh -s -- --domain "${var.domain}" --dir /opt/kaeso --install-docker ${var.kaeso_version == "" ? "" : "--version ${var.kaeso_version}"}
   EOT
 }
 
