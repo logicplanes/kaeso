@@ -145,7 +145,7 @@ describe("the analytics control room", () => {
     expect(models[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%↑100%30$/);
     expect(models[1]).toHaveTextContent(/gpt-5\.4-mini.*20%New8$/);
     expect(models[2]).toHaveTextContent("No model");
-    expect(within(cell("Models by requests")).getByRole("link", { name: "Show all" })).toHaveAttribute(
+    expect(within(cell("Models by requests")).getByRole("link", { name: "Show all 3" })).toHaveAttribute(
       "href",
       projectPath("analytics/models?from=2026-10-01&to=2026-10-14"),
     );
@@ -418,7 +418,7 @@ describe("the analytics control room", () => {
       expect(within(spend).getByRole("link", { name: "Limits" })).toHaveAttribute("href", projectPath("limits"));
       expect(screen.getByRole("img", { name: /^Cost by model:/ })).toHaveAccessibleName(/model-a.*model-b.*model-c.*model-d.*Other \$1\.00/);
       await view("Overview");
-      expect(within(await waitFor(() => cell("Models by requests"))).getByRole("link", { name: "Show all" })).toHaveAttribute(
+      expect(within(await waitFor(() => cell("Models by requests"))).getByRole("link", { name: /^Show all \d+$/ })).toHaveAttribute(
         "href",
         projectPath("analytics/models?period=6m"),
       );
@@ -466,7 +466,7 @@ describe("the analytics control room", () => {
     expect(await screen.findByRole("heading", { name: "Projects by failed requests" })).toBeInTheDocument();
     await user.click(tab(/^Requests/));
     await waitFor(() => expect(within(cell("Projects by requests")).getAllByRole("button")[2]).toHaveTextContent("proj_gone"));
-    expect(within(cell("Projects by requests")).getByRole("link", { name: "Show all" })).toHaveAttribute(
+    expect(within(cell("Projects by requests")).getByRole("link", { name: /^Show all \d+$/ })).toHaveAttribute(
       "href",
       `/orgs/${ORG}/analytics/projects?from=2026-10-01&to=2026-10-14`,
     );

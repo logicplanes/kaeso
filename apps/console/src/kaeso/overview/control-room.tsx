@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, CellInset, Dashboard, DashboardCell, Legend, MetricTabs, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
-import { formatLocale } from "@logicplanes/kaeso-ui/format";
+import { formatLocale, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
 import { t } from "~/i18n";
@@ -96,11 +96,10 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
       title={title}
       actions={
         <Button size="sm" variant="ghost" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
-          {r.loading
-            ? tRich("kaeso.overview.showAllCount", "Show all {count}", { count: <Skeleton shape="word" className="w-16" /> })
-            : r.count > TOP
-              ? t("kaeso.overview.showAllCount", "Show all {count}", { count: r.count })
-              : t("kaeso.overview.showAll", "Show all")}
+          {/* The count sits in a slot two figures wide, loading or not, so the button keeps its width when the rows arrive. */}
+          {tRich("kaeso.overview.showAllCount", "Show all {count}", {
+            count: <span className="inline-flex min-w-18 justify-end">{r.loading ? <Skeleton shape="word" className="w-16" /> : formatNumber(r.count)}</span>,
+          })}
         </Button>
       }
     >
