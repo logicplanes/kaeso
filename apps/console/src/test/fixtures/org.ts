@@ -10,6 +10,8 @@ import type {
   MemberView,
   OrgKeyView,
   OrgLogSettings,
+  SamlCertificate,
+  SamlView,
   SecurityView,
   ServiceAccountView,
   SsoView,
@@ -107,6 +109,8 @@ export function ssoDomain(domain: string, verified = true): SsoView["domains"][n
 
 export function sso(overrides: Partial<SsoView> = {}): SsoView {
   return {
+    protocol: "oidc",
+    saml: null,
     issuer: "https://login.northwind.test",
     client_id: "client-123",
     domains: [ssoDomain("northwind.test")],
@@ -120,6 +124,40 @@ export function sso(overrides: Partial<SsoView> = {}): SsoView {
   };
 }
 
+export function samlCertificate(overrides: Partial<SamlCertificate> = {}): SamlCertificate {
+  return {
+    sha256: "3fa2c4e1b7d9a0f58c6e2d1b4a7f9c03e5d8b2a6f1c4e7d0a3b9c5f8e2d1a4b7",
+    not_after: "2029-03-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+export function saml(overrides: Partial<SamlView> = {}): SamlView {
+  return {
+    sso_url: "https://login.northwind.test/saml/sso",
+    certificates: [samlCertificate()],
+    metadata_url: "https://login.northwind.test/saml/metadata",
+    metadata_read_at: NOW,
+    name_id_format: "email",
+    email_attribute: null,
+    name_attribute: "displayName",
+    groups_attribute: null,
+    idp_initiated: false,
+    ...overrides,
+  };
+}
+
+export function samlSso(overrides: Partial<SsoView> = {}): SsoView {
+  return sso({
+    protocol: "saml",
+    issuer: "https://login.northwind.test/saml/metadata",
+    client_id: "",
+    key_id: "",
+    saml: saml(),
+    ...overrides,
+  });
+}
+
 export function security(overrides: Partial<SecurityView> = {}): SecurityView {
   return {
     require_2fa: false,
@@ -127,6 +165,8 @@ export function security(overrides: Partial<SecurityView> = {}): SecurityView {
     sso: null,
     sso_default_role: null,
     sso_redirect_url: "https://console.northwind.test/sso/callback",
+    saml_acs_url: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs",
+    saml_entity_id: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata",
     max_key_lifetime_days: null,
     shared_links: { allow: "members", max_days: 90 },
     ...overrides,

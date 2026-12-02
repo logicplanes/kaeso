@@ -91,6 +91,7 @@ So können andere Websites weder mit Ihrer Sitzung handeln noch Ihren Browser in
 - Anfragen mit einem API-Schlüssel oder einem Plattform-Schlüssel brauchen kein `Origin`.
 - `GET`, `HEAD` und `OPTIONS` brauchen es nie, auch nicht `GET auth/methods`.
 - Ein Server, der `POST auth/methods`, `POST auth/password` oder `POST auth/oidc/start` aufruft, sendet den Origin der Installation. Um Personen von einer anderen Website zu Single Sign-on zu schicken, verlinken Sie die Anmeldeseite der Konsole, die zuerst nach ihrer Adresse fragt ([Anmeldung und Single Sign-on](../self-hosting/sign-in.md#die-anmeldeseite)).
+- `POST auth/saml/{org}/acs` nimmt die Antwort eines SAML-Identitätsanbieters ohne `Origin` an, da der Browser sie von der Seite des Anbieters sendet. Dort zählt die Signatur des Anbieters ([SAML-Single-Sign-on](../self-hosting/sign-in-saml.md#was-kaeso-prüft)).
 
 ### Kürzliche Anmeldung
 
@@ -98,9 +99,9 @@ In einer Sitzung verlangen einige Aktionen eine Anmeldung innerhalb der letzten 
 
 `GET me/sign-in-again` nennt, wie das Konto bestätigen kann: `password`, `magic_link` und `set_password`, wenn es noch kein Passwort hat, aber über `POST auth/password-reset` eines festlegen kann. Nur wenn alle drei `false` sind, nennt `sso` die Organisationen, mit deren Identitätsanbieter das Konto verknüpft ist. Die Organisation, die das Konto verwaltet, steht zuerst. Verlangt diese Single Sign-on, bestätigt nur ihr Anbieter.
 
-`POST me/sign-in-again/sso` startet eine Bestätigung bei einem davon. Kaeso bittet den Anbieter um eine frische Anmeldung (`prompt=login`, `max_age=0`), und nur dasselbe Konto bestätigt. Kaeso ersetzt die Sitzung dann durch eine aus dem Single Sign-on dieser Organisation. Bei einem Fehler kommt der Browser mit `#sso_error=` zu `next` zurück, etwa `other_account` oder `link_required`.
+`POST me/sign-in-again/sso` startet eine Bestätigung bei einem davon. Kaeso bittet den Anbieter um eine frische Anmeldung (`prompt=login` und `max_age=0`, oder `ForceAuthn` per SAML), und nur dasselbe Konto bestätigt. Kaeso ersetzt die Sitzung dann durch eine aus dem Single Sign-on dieser Organisation. Bei einem Fehler kommt der Browser mit `#sso_error=` zu `next` zurück, etwa `other_account` oder `link_required`.
 
-`cannot_confirm` bedeutet, dass die Antwort des Anbieters keine frische Anmeldung zeigte: Sie ließ `auth_time` weg oder trug eine ältere Anmeldung, die der Anbieter wiederverwendet hat. `sso` lässt diese Organisation dann aus, und ihre Verbindung zeigt `confirms_sign_in: false` in `GET orgs/{org}/security`.
+`cannot_confirm` bedeutet, dass die Antwort des Anbieters keine frische Anmeldung zeigte: Sie ließ `auth_time` weg oder trug eine ältere Anmeldung, die der Anbieter wiederverwendet hat (per SAML ein älterer `AuthnInstant`). `sso` lässt diese Organisation dann aus, und ihre Verbindung zeigt `confirms_sign_in: false` in `GET orgs/{org}/security`.
 
 Diese Aktionen verlangen eine kürzliche Anmeldung:
 

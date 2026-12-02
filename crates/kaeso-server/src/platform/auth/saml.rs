@@ -10,15 +10,19 @@ use kaeso_store::pg::{oidc, saml as store};
 use time::Duration;
 
 use super::oidc::{
-    Back, Begun, Flow, binding_cookie, expired, finish, incomplete, refused, take_flow,
+    Back, Begun, Flow, binding_cookie, binding_from, expired, finish, incomplete, redirect, refused,
+    take_flow,
 };
 use crate::auth::saml::{self, Certificate, Expected, NameIdFormat, Request, SamlError};
 use crate::platform::access::Ctx;
 use crate::platform::error::{ApiError, ApiResult};
-use crate::platform::params::Path;
+use crate::platform::params::{Path, Query};
+use crate::services::saml_metadata::{self, Refreshed};
 use crate::state::AppState;
 
 const FLOW_LIFETIME: Duration = Duration::minutes(10);
+// From the provider's POST to the same-site GET is one redirect.
+const ANSWER_LIFETIME: Duration = Duration::minutes(1);
 // A browser posts the answer as one form field; a megabyte is far beyond any assertion.
 const MAX_ANSWER: usize = 1 << 20;
 
@@ -120,7 +124,7 @@ pub async fn metadata(
 ) -> ApiResult<Response> {
     let org: OrgId = org
         .parse()
-        .map_err(|_| ApiError::NotFound("No such organization.".into()))?;
+        .map_err(|_| ApiError::not_found("organization"))?;
     Ok((
         [(
             header::CONTENT_TYPE,
@@ -134,9 +138,9 @@ pub async fn metadata(
 #[utoipa::path(
     post,
     path = "/auth/saml/{org}/acs",
-    summary = "The identity provider posts its SAML answer here. On success the session\n\
-    cookie is set and the browser goes to the console; on failure to the sign-in\n\
-    page with an error code in `#sso_error=`.",
+    summary = "The identity provider posts its SAML answer here. A verified answer sends the\n\
+    browser on to `auth/saml/{org}/finish`; a refused one to the sign-in page with an error\n\
+    code in `#sso_error=`.",
     description = "The form fields are `SAMLResponse` and, for a sign-in Kaeso started, the \
     `RelayState` it sent. The assertion, or the answer around it, must be signed with one of the \
     connection's certificates. An answer nobody asked for is refused unless the connection allows \
@@ -144,7 +148,7 @@ pub async fn metadata(
     tag = "auth",
     params(("org" = OrgId, Path)),
     request_body(content = String, content_type = "application/x-www-form-urlencoded"),
-    responses((status = 303, description = "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."))
+    responses((status = 303, description = "Redirect to `auth/saml/{org}/finish`, or to the sign-in page with `#sso_error=`."))
 )]
 pub async fn acs(
     State(state): State<AppState>,
@@ -218,24 +222,44 @@ async fn complete(
     if !solicited && !settings.idp_initiated {
         return Err(expired());
     }
+    // A requested answer was throttled when its sign-in started; one nobody asked for is checked
+    // here, before the XML is parsed and its signature verified.
+    if !solicited {
+        super::throttle_ip(state, ctx, crate::auth::throttle::TOKENS_PER_IP).await?;
+    }
     let compact: String = response.chars().filter(|c| !c.is_whitespace()).collect();
     let xml = base64::engine::general_purpose::STANDARD
         .decode(compact)
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .ok_or_else(incomplete)?;
-    let certificates = certificates(&settings)?;
-    let verified = saml::verify(
-        &xml,
-        &Expected {
-            idp_entity_id: &connection.issuer,
-            sp_entity_id: &entity_id(state, org),
-            acs_url: &acs_url(state, org),
-            certificates: &certificates,
-            request_id: flow.request_id.as_deref(),
-            now: ctx.now,
-        },
-    )
+    let check = |settings: &store::Settings| -> ApiResult<Result<saml::Verified, SamlError>> {
+        Ok(saml::verify(
+            &xml,
+            &Expected {
+                idp_entity_id: &connection.issuer,
+                sp_entity_id: &entity_id(state, org),
+                acs_url: &acs_url(state, org),
+                certificates: &certificates(settings)?,
+                request_id: flow.request_id.as_deref(),
+                now: ctx.now,
+            },
+        ))
+    };
+    let verified = match check(&settings)? {
+        // The provider may have changed its certificate since the metadata was last read.
+        Err(SamlError::Signature(_))
+            if saml_metadata::refresh(state, org, ctx.now - saml_metadata::AFTER_FAILURE)
+                .await?
+                == Refreshed::Changed =>
+        {
+            let settings = store::get(&state.pg, org.uuid())
+                .await?
+                .ok_or_else(expired)?;
+            check(&settings)?
+        }
+        outcome => outcome,
+    }
     .map_err(|e| refusal(&e))?;
     let email = verified
         .email(settings.email_attribute.as_deref())
@@ -255,7 +279,10 @@ async fn complete(
             None => claims.remove(&groups.claim),
         };
     }
-    let identity = crate::auth::oidc::Identity {
+    let answered = Answered {
+        org_id: org.to_string(),
+        issuer: connection.issuer,
+        signed_by: verified.certificate.clone(),
         subject: verified.name_id.clone(),
         email,
         name: settings
@@ -266,9 +293,176 @@ async fn complete(
         auth_time: verified.authenticated_at,
         issued_at: verified.issued_at,
         claims: serde_json::Value::Object(claims),
-        access_token: String::new().into(),
+        next: flow.back.next.clone(),
+        to_page: flow.back.to_page,
+        link_user: flow.link_user.map(|u| u.to_string()),
+        confirm_user: flow.confirm.map(|(u, _)| u.to_string()),
+        confirm_session: flow.confirm.map(|(_, s)| s.to_string()),
+        binding: String::new(),
     };
-    finish(state, ctx, flow, connection, identity).await
+    hand_over(state, ctx, org, answered).await
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Answered {
+    org_id: String,
+    issuer: String,
+    signed_by: String,
+    subject: String,
+    email: String,
+    name: Option<String>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    auth_time: Option<time::OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    issued_at: Option<time::OffsetDateTime>,
+    claims: serde_json::Value,
+    next: Option<String>,
+    to_page: bool,
+    link_user: Option<String>,
+    confirm_user: Option<String>,
+    confirm_session: Option<String>,
+    binding: String,
+}
+
+// The answer arrives as a cross-site POST, which carries no `SameSite=Lax` session cookie, so
+// signing in there would replace a session the browser already has with someone else's. The
+// session is set on a same-site GET instead, where `finish` sees the browser's session, and only
+// in the browser that posted the answer: the hand-over is bound to a cookie set here.
+async fn hand_over(
+    state: &AppState,
+    ctx: &Ctx,
+    org: OrgId,
+    mut answered: Answered,
+) -> ApiResult<Response> {
+    let token = random_token();
+    let binding = random_token();
+    answered.binding = crate::cache::hex(&secret::hash(&binding));
+    tokens::insert(
+        &state.pg,
+        NewToken {
+            kind: TokenKind::SamlAnswer,
+            hash: &secret::hash(&token),
+            user_id: None,
+            email: None,
+            data: serde_json::to_value(&answered).map_err(ApiError::internal)?,
+            expires_at: ctx.now + ANSWER_LIFETIME,
+        },
+    )
+    .await?;
+    let mut response = redirect(&format!(
+        "{}platform/v1/auth/saml/{org}/finish?answer={token}",
+        state.config.public_url
+    ));
+    let cookie = binding_cookie(
+        state,
+        TokenKind::SamlRequest,
+        &binding,
+        ANSWER_LIFETIME.whole_seconds(),
+    )
+    .map_err(ApiError::internal)?;
+    response.headers_mut().append(header::SET_COOKIE, cookie);
+    Ok(response)
+}
+
+#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct Finish {
+    #[doc = "The one-time answer from `auth/saml/{org}/acs`."]
+    pub answer: Option<String>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/auth/saml/{org}/finish",
+    summary = "Signs the browser in with a SAML answer `auth/saml/{org}/acs` verified. On\n\
+    success the session cookie is set and the browser goes to the console; on failure to the\n\
+    sign-in page with an error code in `#sso_error=`.",
+    description = "The answer works once, within a minute, and only in the browser that posted \
+    it to `auth/saml/{org}/acs`. The codes are those of `auth/oidc/callback`.",
+    tag = "auth",
+    params(("org" = OrgId, Path), Finish),
+    responses((status = 303, description = "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."))
+)]
+pub async fn finish_answer(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(org): Path<String>,
+    headers: HeaderMap,
+    query: Result<Query<Finish>, ApiError>,
+) -> Response {
+    let answer = query.ok().and_then(|Query(q)| q.answer);
+    let (back, outcome) = finished(&state, &ctx, &org, &headers, answer.as_deref()).await;
+    outcome.unwrap_or_else(|e| refused(&state, TokenKind::SamlRequest, &e, &back))
+}
+
+async fn finished(
+    state: &AppState,
+    ctx: &Ctx,
+    org: &str,
+    headers: &HeaderMap,
+    answer: Option<&str>,
+) -> (Back, ApiResult<Response>) {
+    let (Ok(org), Some(answer)) = (org.parse::<OrgId>(), answer) else {
+        return (Back::default(), Err(expired()));
+    };
+    let taken = match tokens::consume(&state.pg, TokenKind::SamlAnswer, &secret::hash(answer), ctx.now).await {
+        Ok(taken) => taken,
+        Err(e) => return (Back::default(), Err(e.into())),
+    };
+    let Some(answered) = taken
+        .and_then(|t| serde_json::from_value::<Answered>(t.data).ok())
+        .filter(|a| a.org_id == org.to_string())
+    else {
+        return (Back::default(), Err(expired()));
+    };
+    let back = Back {
+        next: answered.next.clone(),
+        to_page: answered.to_page,
+    };
+    let bound = binding_from(state, TokenKind::SamlRequest, headers)
+        .is_some_and(|b| crate::cache::hex(&secret::hash(&b)) == answered.binding);
+    if !bound {
+        return (back, Err(expired()));
+    }
+    let outcome = sign_in(state, ctx, org, answered).await;
+    (back, outcome)
+}
+
+async fn sign_in(state: &AppState, ctx: &Ctx, org: OrgId, answered: Answered) -> ApiResult<Response> {
+    let connection = oidc::get(&state.pg, org.uuid())
+        .await?
+        .filter(|c| c.protocol == oidc::SAML && c.issuer == answered.issuer)
+        .ok_or_else(expired)?;
+    let user = |id: &Option<String>| -> ApiResult<Option<UserId>> {
+        id.as_deref()
+            .map(|u| u.parse::<UserId>().map_err(|_| expired()))
+            .transpose()
+    };
+    let link_user = user(&answered.link_user)?;
+    let confirm = match (user(&answered.confirm_user)?, answered.confirm_session.as_deref()) {
+        (Some(u), Some(s)) => Some((u, s.parse::<SessionId>().map_err(|_| expired())?)),
+        _ => None,
+    };
+    let flow = Flow::answered(
+        org,
+        link_user,
+        confirm,
+        Back {
+            next: answered.next,
+            to_page: answered.to_page,
+        },
+    );
+    let identity = crate::auth::oidc::Identity {
+        subject: answered.subject,
+        email: answered.email,
+        name: answered.name,
+        auth_time: answered.auth_time,
+        issued_at: answered.issued_at,
+        claims: answered.claims,
+        access_token: String::new().into(),
+        signed_by: Some(answered.signed_by),
+    };
+    finish(state, ctx, &flow, connection, identity).await
 }
 
 // SAML profiles 4.1.4.5: a bearer assertion is taken once. Its id is remembered until it has
@@ -283,9 +477,9 @@ async fn accept_once(
         "saml:assertion:{org}:{}",
         crate::cache::hex(&secret::hash(&verified.assertion_id))
     ));
-    let ttl = (verified.expires_at - now + saml::CLOCK_SKEW)
-        .whole_seconds()
-        .max(1);
+    // Rounded up, so the id is kept at least as long as `verify` would take the assertion.
+    let left = verified.expires_at - now + saml::CLOCK_SKEW;
+    let ttl = (left.whole_seconds() + i64::from(left.subsec_nanoseconds() > 0)).max(1);
     let mut conn = state.valkey.conn();
     let stored: Option<String> = redis::cmd("SET")
         .arg(&key)

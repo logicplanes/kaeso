@@ -91,6 +91,7 @@ docker compose exec gateway kaeso openapi > openapi.json
 - 使用 API 密钥或平台密钥的请求不需要 `Origin`。
 - `GET`、`HEAD` 和 `OPTIONS` 从不需要它，`GET auth/methods` 也不例外。
 - 调用 `POST auth/methods`、`POST auth/password` 或 `POST auth/oidc/start` 的服务器需发送实例的源。若要从其他网站把人员送往单点登录，请链接到控制台的登录页，它会先询问地址（[登录和单点登录](../self-hosting/sign-in.md#登录页)）。
+- `POST auth/saml/{org}/acs` 接收 SAML 身份提供商的答复时不要求 `Origin`，因为浏览器是从身份提供商的页面发送它的。此时起作用的是身份提供商的签名（[SAML 单点登录](../self-hosting/sign-in-saml.md#kaeso-检查什么)）。
 
 ### 近期登录
 
@@ -98,9 +99,9 @@ docker compose exec gateway kaeso openapi > openapi.json
 
 `GET me/sign-in-again` 列出账户可用的确认方式：`password`、`magic_link`，以及 `set_password`：账户尚无密码，但可以通过 `POST auth/password-reset` 设置一个。只有这三项都为 `false` 时，`sso` 才列出账户已关联其身份提供商的组织。管理该账户的组织排在最前。如果该组织要求单点登录，则只有它的身份提供商可以确认。
 
-`POST me/sign-in-again/sso` 在其中一个身份提供商开始确认。Kaeso 会要求身份提供商进行一次新的登录（`prompt=login`、`max_age=0`），只有同一账户可以确认。随后 Kaeso 会把会话替换为来自该组织单点登录的会话。失败时浏览器会带着 `#sso_error=` 回到 `next`，例如 `other_account` 或 `link_required`。
+`POST me/sign-in-again/sso` 在其中一个身份提供商开始确认。Kaeso 会要求身份提供商进行一次新的登录（`prompt=login` 和 `max_age=0`，通过 SAML 时为 `ForceAuthn`），只有同一账户可以确认。随后 Kaeso 会把会话替换为来自该组织单点登录的会话。失败时浏览器会带着 `#sso_error=` 回到 `next`，例如 `other_account` 或 `link_required`。
 
-`cannot_confirm` 表示身份提供商的答复没有显示新的登录：它省略了 `auth_time`，或带回了它沿用的较早登录。此后 `sso` 不再列出该组织，其连接在 `GET orgs/{org}/security` 中显示 `confirms_sign_in: false`。
+`cannot_confirm` 表示身份提供商的答复没有显示新的登录：它省略了 `auth_time`，或带回了它沿用的较早登录（通过 SAML 时为较早的 `AuthnInstant`）。此后 `sso` 不再列出该组织，其连接在 `GET orgs/{org}/security` 中显示 `confirms_sign_in: false`。
 
 以下操作要求近期登录：
 

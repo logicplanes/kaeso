@@ -43,7 +43,8 @@ pub struct SsoView {
     pub domains: Vec<SsoDomain>,
     #[doc = "The master key id that wraps the client secret; empty for `saml`."]
     pub key_id: String,
-    #[doc = "Where the provider must send users back (register it there)."]
+    #[doc = "Where the provider must send users back (register it there): the\n\
+        OpenID Connect redirect URL, or for `saml` the assertion consumer service."]
     pub redirect_url: String,
     #[doc = "The name on the sign-in button, such as `Acme ID`; `null`: the button\n\
         says SSO."]
@@ -69,10 +70,14 @@ pub struct SamlView {
     #[schema(example = "https://login.acme.example/saml/sso")]
     pub sso_url: String,
     #[doc = "The certificates the provider's signatures are checked against: one, or
-        two while the provider changes its certificate."]
+        more while the provider changes its certificate (at most four)."]
     pub certificates: Vec<SamlCertificate>,
-    #[doc = "Where the provider's metadata was read from; `null` when it was pasted."]
+    #[doc = "Where the provider's metadata is read from; `null` when it was pasted. Kaeso
+        reads it again every six hours, and when an answer's signature doesn't verify."]
     pub metadata_url: Option<String>,
+    #[doc = "When the metadata was last read from `metadata_url`; `null` when it was pasted."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub metadata_read_at: Option<time::OffsetDateTime>,
     #[doc = "The name-id format Kaeso asks for: `email`, `persistent` or `unspecified`."]
     #[schema(example = "email")]
     pub name_id_format: String,
@@ -109,6 +114,7 @@ fn saml_view(settings: saml_store::Settings) -> ApiResult<SamlView> {
             .collect(),
         sso_url: settings.sso_url,
         metadata_url: settings.metadata_url,
+        metadata_read_at: settings.metadata_read_at,
         name_id_format: settings.name_id_format,
         email_attribute: settings.email_attribute,
         name_attribute: settings.name_attribute,
@@ -173,8 +179,16 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         Some(settings) => Some(saml_view(settings)?),
         None => None,
     };
+    let redirect_url = |protocol: &str| {
+        if protocol == oidc::SAML {
+            crate::platform::auth::saml::acs_url(state, OrgId::from_uuid(org.id))
+        } else {
+            crate::auth::oidc::redirect_url(state)
+        }
+    };
     let sso = oidc::get(&state.pg, org.id).await?.map(|c| SsoView {
         saml: saml.filter(|_| c.protocol == oidc::SAML),
+        redirect_url: redirect_url(&c.protocol),
         protocol: c.protocol,
         domains: c
             .domains
@@ -193,7 +207,6 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         issuer: c.issuer,
         client_id: c.client_id,
         key_id: c.key_id,
-        redirect_url: crate::auth::oidc::redirect_url(state),
         name: c.display_name,
         auto_redirect: c.auto_redirect,
         require_email_verified: c.require_email_verified,
@@ -295,12 +308,13 @@ pub struct SsoRequest {
 #[schema(description = "The SAML 2.0 settings of an SSO connection.")]
 pub struct SamlRequest {
     #[doc = "The address of the provider's metadata; Kaeso reads its entity id,
-        sign-in address and signing certificates from it now, not again later.
-        Send this or `metadata_xml`; leave both out to keep what is stored."]
+        sign-in address and signing certificates from it now, and the address and
+        certificates again every six hours. Send this or `metadata_xml`; leave both
+        out to keep what is stored."]
     #[schema(example = "https://login.acme.example/saml/metadata")]
     pub metadata_url: Option<String>,
-    #[doc = "The provider's metadata XML, pasted. It may hold two signing
-        certificates while the provider changes its certificate."]
+    #[doc = "The provider's metadata XML, pasted. It isn't read again, so paste it anew
+        while the provider lists both its old and new certificate."]
     pub metadata_xml: Option<String>,
     #[doc = "The name-id format to ask for: `email` (the default), `persistent` or
         `unspecified`. Leave out to keep the stored one."]
@@ -446,7 +460,7 @@ async fn saml_target(
         .metadata_xml
         .as_deref()
         .filter(|x| !x.trim().is_empty());
-    let (issuer, sso_url, certificates, metadata_url) = match (metadata_url, metadata_xml, &stored)
+    let (issuer, sso_url, certificates, metadata_url, (read_at, checked_at)) = match (metadata_url, metadata_xml, &stored)
     {
         (Some(_), Some(_), _) => {
             return Err(ApiError::invalid(
@@ -472,6 +486,7 @@ async fn saml_target(
                 metadata.sso_url,
                 metadata.certificates,
                 Some(parsed.to_string()),
+                (Some(state.clock.now()), Some(state.clock.now())),
             )
         }
         (None, Some(xml), _) => {
@@ -482,6 +497,7 @@ async fn saml_target(
                 metadata.sso_url,
                 metadata.certificates,
                 None,
+                (None, None),
             )
         }
         (None, None, Some((connection, settings))) => (
@@ -489,6 +505,7 @@ async fn saml_target(
             settings.sso_url.clone(),
             crate::platform::auth::saml::certificates(settings)?,
             settings.metadata_url.clone(),
+            (settings.metadata_read_at, settings.metadata_checked_at),
         ),
         (None, None, None) => {
             return Err(ApiError::invalid(
@@ -497,21 +514,11 @@ async fn saml_target(
             ));
         }
     };
-    let sign_in_page = url::Url::parse(&sso_url).ok();
-    // The browser goes there, not the gateway. Plain http is for a provider inside the network:
-    // where the metadata itself came over http, which `fetch` allows on a private network alone,
-    // on an install that allows private networks, or on a local development install.
-    let plain_metadata = metadata_url
-        .as_deref()
-        .is_some_and(|u| u.starts_with("http://"));
-    let reachable = sign_in_page.as_ref().is_some_and(|u| {
-        u.scheme() == "https"
-            || (u.scheme() == "http"
-                && (plain_metadata
-                    || state.config.auth.oidc_allow_private_networks
-                    || state.config.is_local_development()))
-    });
-    if !reachable {
+    if !crate::services::saml_metadata::sign_in_page_allowed(
+        state,
+        metadata_url.as_deref(),
+        &sso_url,
+    ) {
         return Err(ApiError::invalid(
             "saml",
             "The identity provider's sign-in address must be an https URL.",
@@ -540,6 +547,8 @@ async fn saml_target(
             sso_url,
             certificates: certificates.into_iter().map(|c| c.der_base64).collect(),
             metadata_url,
+            metadata_read_at: read_at,
+            metadata_checked_at: checked_at,
             name_id_format,
             email_attribute: attribute(
                 "saml.email_attribute",

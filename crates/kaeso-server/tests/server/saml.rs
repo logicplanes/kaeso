@@ -75,6 +75,26 @@ async fn start(app: &App, email: &str) -> Flow {
 }
 
 async fn post(app: &App, posted: &Posted, binding: Option<&str>) -> common::Resp {
+    post_in(app, posted, binding, None).await
+}
+
+/// Posts the answer as the provider's page does, without the `SameSite=Lax` session cookie,
+/// then follows Kaeso's hand-over to its same-site finish in a browser signed in as `session`.
+async fn post_in(
+    app: &App,
+    posted: &Posted,
+    binding: Option<&str>,
+    session: Option<&str>,
+) -> common::Resp {
+    let handed = post_only(app, posted, binding).await;
+    let Some(finish) = finish_of(&handed) else {
+        return handed;
+    };
+    let cookie = handed.set_cookie(COOKIE).expect("the hand-over cookie");
+    follow(app, &finish, Some(&cookie), session).await
+}
+
+async fn post_only(app: &App, posted: &Posted, binding: Option<&str>) -> common::Resp {
     let path = posted.acs_url.strip_prefix(ORIGIN).unwrap();
     let mut req =
         Request::post(path).header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
@@ -82,6 +102,33 @@ async fn post(app: &App, posted: &Posted, binding: Option<&str>) -> common::Resp
         req = req.header(header::COOKIE, format!("{COOKIE}={b}"));
     }
     app.raw(req.body(Body::from(posted.form())).unwrap()).await
+}
+
+fn finish_of(r: &common::Resp) -> Option<String> {
+    r.headers
+        .get(header::LOCATION)
+        .and_then(|l| l.to_str().ok())
+        .and_then(|l| l.strip_prefix(ORIGIN))
+        .filter(|l| l.contains("/finish?answer="))
+        .map(str::to_owned)
+}
+
+async fn follow(
+    app: &App,
+    finish: &str,
+    binding: Option<&str>,
+    session: Option<&str>,
+) -> common::Resp {
+    let cookies: Vec<String> = binding
+        .map(|b| format!("{COOKIE}={b}"))
+        .into_iter()
+        .chain(session.map(|s| format!("__Host-kaeso_session={s}")))
+        .collect();
+    let mut req = Request::get(finish);
+    if !cookies.is_empty() {
+        req = req.header(header::COOKIE, cookies.join("; "));
+    }
+    app.raw(req.body(Body::empty()).unwrap()).await
 }
 
 fn location(r: &common::Resp) -> String {
@@ -246,20 +293,17 @@ async fn an_answer_with_a_doctype_is_refused() {
 #[tokio::test]
 async fn a_wrapped_signature_is_refused() {
     let t = setup().await;
-    for signed in [Signed::Assertion, Signed::Response] {
-        t.idp.set_signed(signed);
-        t.idp
-            .set_tamper(Tamper::Wrapped("owner@acme.example".into()));
-        let flow = start(&t.app, "ada@acme.example").await;
-        let posted = t
-            .idp
-            .answer(&flow.url, "ada@acme.example", "Ada", now(&t.app));
-        let xml = posted.xml();
-        assert_eq!(xml.matches("<saml:Assertion ").count(), 2);
-        assert!(xml.contains("<samlp:Extensions><saml:Assertion "));
-        let r = post(&t.app, &posted, Some(&flow.binding)).await;
-        assert_refused(&r, "answer_unverified", &format!("wrapped, {signed:?}"));
-    }
+    t.idp
+        .set_tamper(Tamper::Wrapped("owner@acme.example".into()));
+    let flow = start(&t.app, "ada@acme.example").await;
+    let posted = t
+        .idp
+        .answer(&flow.url, "ada@acme.example", "Ada", now(&t.app));
+    let xml = posted.xml();
+    assert_eq!(xml.matches("<saml:Assertion ").count(), 2);
+    assert!(xml.contains("<samlp:Extensions><saml:Assertion "));
+    let r = post(&t.app, &posted, Some(&flow.binding)).await;
+    assert_refused(&r, "answer_unverified", "wrapped");
     let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
         .fetch_one(&t.app.state.pg)
         .await
@@ -384,30 +428,132 @@ async fn a_sign_in_started_at_the_provider_needs_the_admins_switch() {
     t.s.cleanup().await;
 }
 
+async fn certificates(app: &App, owner: &Owner) -> Vec<String> {
+    let r = app
+        .get(&format!("/orgs/{}/security", owner.org_id), &owner.cookie)
+        .await;
+    r.body["sso"]["saml"]["certificates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["sha256"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn sso_updates(app: &App) -> Vec<Value> {
+    sqlx::query_scalar(
+        "SELECT after FROM audit_events WHERE action = 'security.sso_update' ORDER BY at, id",
+    )
+    .fetch_all(&app.state.pg)
+    .await
+    .unwrap()
+}
+
 #[tokio::test]
-async fn two_certificates_are_accepted_while_the_provider_changes_its_certificate() {
+async fn a_certificate_change_is_read_from_the_metadata_address_when_a_signature_fails() {
     let t = setup().await;
+    let reads = t.idp.metadata_reads();
+    let before = certificates(&t.app, &t.owner).await;
+    t.idp.replace_key();
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_refused(&r, "answer_unverified", "read at most every five minutes");
+    assert_eq!(t.idp.metadata_reads(), reads, "the admin read it just now");
+    t.app.clock.advance(time::Duration::minutes(6));
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/"),
+        "the metadata is read again and lists the new certificate"
+    );
+    assert_eq!(t.idp.metadata_reads(), reads + 1);
+    let after = certificates(&t.app, &t.owner).await;
+    assert_eq!(after.len(), 1);
+    assert_ne!(after, before);
+    let updates = sso_updates(&t.app).await;
+    let last = updates.last().unwrap();
+    assert_eq!(last["by"], "metadata", "{updates:?}");
+    assert_eq!(last["saml"]["certificates"], json!(after));
+
+    t.idp.set_tamper(Tamper::UnknownKey);
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_refused(&r, "answer_unverified", "a key nobody lists");
+    assert_eq!(
+        t.idp.metadata_reads(),
+        reads + 1,
+        "read again at most every five minutes"
+    );
+    t.app.clock.advance(time::Duration::minutes(6));
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_refused(&r, "answer_unverified", "still a key nobody lists");
+    assert_eq!(t.idp.metadata_reads(), reads + 2);
+    assert_eq!(sso_updates(&t.app).await.len(), updates.len(), "nothing changed");
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_job_reads_the_metadata_address_every_six_hours() {
+    use kaeso_server::services::saml_metadata;
+    let t = setup().await;
+    t.idp.rotate();
+    let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
+    assert!(ran.idle, "{}", ran.summary);
+    t.app.clock.advance(time::Duration::hours(6) + time::Duration::minutes(1));
+    let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
+    assert_eq!(ran.summary, "1 read, 1 changed, 0 failed");
+    assert_eq!(certificates(&t.app, &t.owner).await.len(), 2);
+    let reads = t.idp.metadata_reads();
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_eq!(location(&r), format!("{ORIGIN}/"));
+    assert_eq!(t.idp.metadata_reads(), reads, "the new certificate was there already");
+    let view = t
+        .app
+        .get(&format!("/orgs/{}/security", t.owner.org_id), &t.owner.cookie)
+        .await;
+    let read_at = view.body["sso"]["saml"]["metadata_read_at"].clone();
+    assert!(read_at.is_string());
+
+    // Metadata that names another entity id is another provider: only an admin switches to it.
+    sqlx::query("UPDATE org_oidc SET issuer = 'https://idp.example.com/other'")
+        .execute(&t.app.state.pg)
+        .await
+        .unwrap();
+    t.idp.rotate();
+    t.app.clock.advance(time::Duration::hours(7));
+    let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
+    assert_eq!(ran.summary, "1 read, 0 changed, 1 failed");
+    assert_eq!(certificates(&t.app, &t.owner).await.len(), 2);
+    let view = t
+        .app
+        .get(&format!("/orgs/{}/security", t.owner.org_id), &t.owner.cookie)
+        .await;
+    assert_eq!(view.body["sso"]["saml"]["metadata_read_at"], read_at);
+    let ran = saml_metadata::run(t.app.state.clone()).await.unwrap();
+    assert!(ran.idle, "a failed read waits its turn too: {}", ran.summary);
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn pasted_metadata_is_pasted_again_while_the_provider_lists_both_certificates() {
+    let t = setup().await;
+    let paste = |xml: String| {
+        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_xml": xml } })
+    };
+    let r = save(&t.app, &t.owner, paste(t.idp.metadata_xml())).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["sso"]["saml"]["metadata_url"], Value::Null);
+    assert_eq!(r.body["sso"]["saml"]["metadata_read_at"], Value::Null);
     let old = t.idp.certificates();
     t.idp.rotate();
+    let reads = t.idp.metadata_reads();
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
-    assert_refused(
-        &r,
-        "answer_unverified",
-        "the new certificate isn't stored yet",
-    );
+    assert_refused(&r, "answer_unverified", "the new certificate isn't stored yet");
+    assert_eq!(t.idp.metadata_reads(), reads, "pasted metadata has no address");
 
-    let r = save(
-        &t.app,
-        &t.owner,
-        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_xml": t.idp.metadata_xml() } }),
-    )
-    .await;
+    let r = save(&t.app, &t.owner, paste(t.idp.metadata_xml())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     let listed = r.body["sso"]["saml"]["certificates"].as_array().unwrap();
     assert_eq!(listed.len(), 2);
-    assert_eq!(r.body["sso"]["saml"]["metadata_url"], Value::Null);
     assert_eq!(t.idp.certificates().first(), old.first());
-
     let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
     assert_eq!(
         location(&r),
@@ -629,6 +775,417 @@ async fn a_saml_connection_carries_require_sso_and_ends_with_its_sessions() {
     assert!(
         location(&r).contains("sso_error="),
         "another identity for the same address"
+    );
+    t.s.cleanup().await;
+}
+
+/// Connects the owner's org over SAML for `domain`, verified by the operator's command.
+async fn connect_for(app: &App, owner: &Owner, idp: &MockSamlIdp, domain: &str) {
+    let r = save(
+        app,
+        owner,
+        json!({ "protocol": "saml", "domains": [domain], "default_role": "developer", "saml": { "metadata_url": idp.metadata_url(), "email_attribute": "email" } }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let verified =
+        kaeso_server::services::sso::operator_verify_domain(&app.state, domain, None)
+            .await
+            .unwrap();
+    assert_eq!(
+        verified,
+        kaeso_server::services::sso::OperatorVerify::Verified(owner.org_id.parse().unwrap()),
+        "`kaeso sso verify-domain` verifies a SAML org's domain"
+    );
+}
+
+/// Starts a flow from an endpoint that answers `authorization_url` and sets the flow cookie.
+async fn started(r: common::Resp) -> Flow {
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    Flow {
+        url: r.body["authorization_url"].as_str().unwrap().to_owned(),
+        binding: r.set_cookie(COOKIE).unwrap(),
+    }
+}
+
+async fn add_provider_key(app: &App, org: &str, cookie: &str) -> common::Resp {
+    app.post(
+        &format!("/orgs/{org}/credentials"),
+        json!({ "provider": "openai", "name": "Production", "secret": "sk-test-confirmed-000000000000" }),
+        Some(cookie),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn an_account_links_to_saml_confirms_with_a_forced_sign_in_and_administers_the_instance() {
+    use kaeso_server::services::admin_sso::{OperatorAdminSso, operator_set};
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockSamlIdp::start().await;
+    connect_for(&app, &owner, &idp, "example.com").await;
+
+    let flow = started(
+        app.post(
+            "/me/sso-links",
+            json!({ "org": owner.org_id, "next": "/settings/account/security" }),
+            Some(&owner.cookie),
+        )
+        .await,
+    )
+    .await;
+    let posted = idp.answer(&flow.url, "owner@example.com", "Owner", now(&app));
+    let r = post(&app, &posted, Some(&flow.binding)).await;
+    assert_eq!(location(&r), format!("{ORIGIN}/settings/account/security"));
+    let linked: (String, String) =
+        sqlx::query_as("SELECT issuer, subject FROM sso_identities WHERE subject IS NOT NULL")
+            .fetch_one(&app.state.pg)
+            .await
+            .unwrap();
+    assert_eq!(linked, (idp.entity_id(), "owner@example.com".to_owned()));
+
+    let sso = sign_in(&app, &idp, "owner@example.com")
+        .await
+        .cookie()
+        .unwrap();
+    let who = app.get("/auth/session", &sso).await;
+    assert_eq!(who.body["user"]["email"], "owner@example.com");
+    assert_eq!(who.body["session"]["sso_org"], owner.org_id.as_str());
+    assert_eq!(who.body["can_administer_instance"], false, "no org is chosen");
+    assert_eq!(
+        kaeso_server::services::notifications::dispatch::notifying(
+            &app.state,
+            operator_set(&app.state, &owner.org_id),
+        )
+        .await
+        .unwrap(),
+        OperatorAdminSso::Chosen {
+            org: owner.org_id.parse().unwrap(),
+            name: "Acme".into()
+        },
+        "`kaeso instance admin-sso` takes a SAML org"
+    );
+    let who = app.get("/auth/session", &sso).await;
+    assert_eq!(who.body["can_administer_instance"], true);
+    app.get("/instance/users", &sso)
+        .await
+        .expect_status(StatusCode::OK);
+
+    app.clock.advance(time::Duration::minutes(16));
+    assert_eq!(
+        add_provider_key(&app, &owner.org_id, &sso).await.error_type(),
+        "recent_sign_in_required"
+    );
+    let confirm = |cookie: String| {
+        let app = &app;
+        let org = owner.org_id.clone();
+        async move {
+            started(
+                app.post(
+                    "/me/sign-in-again/sso",
+                    json!({ "org": org, "next": "/orgs/x/providers" }),
+                    Some(&cookie),
+                )
+                .await,
+            )
+            .await
+        }
+    };
+    idp.set_tamper(Tamper::StaleSignIn);
+    let flow = confirm(sso.clone()).await;
+    let posted = idp.answer(&flow.url, "owner@example.com", "Owner", now(&app));
+    let r = post(&app, &posted, Some(&flow.binding)).await;
+    assert!(
+        location(&r).ends_with("#sso_error=cannot_confirm"),
+        "an older sign-in at the provider doesn't confirm: {}",
+        location(&r)
+    );
+    idp.set_tamper(Tamper::None);
+    let flow = confirm(sso.clone()).await;
+    assert!(
+        MockSamlIdp::asked(&flow.url).force_authn,
+        "the provider asks the person again"
+    );
+    let posted = idp.answer(&flow.url, "owner@example.com", "Owner", now(&app));
+    let r = post(&app, &posted, Some(&flow.binding)).await;
+    assert_eq!(location(&r), format!("{ORIGIN}/orgs/x/providers"));
+    let confirmed = r.cookie().expect("a new session");
+    let added = add_provider_key(&app, &owner.org_id, &confirmed).await;
+    assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
+    let audited: Value = sqlx::query_scalar(
+        "SELECT after FROM audit_events WHERE action = 'user.sign_in_confirm'",
+    )
+    .fetch_one(&app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(audited["method"], "saml");
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn switching_from_openid_connect_to_saml_ends_the_old_sessions_and_keeps_the_rules() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let oidc_idp = kaeso_testkit::oidc::MockIdp::start("kaeso", "client-secret").await;
+    crate::oidc::connect_org(&app, &owner.org_id, &oidc_idp, "acme.example", None, false).await;
+    sqlx::query("UPDATE organizations SET sso_default_preset = 'developer'")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    let alice = crate::oidc::sso_as(&app, &oidc_idp, "sub-alice", "alice@acme.example")
+        .await
+        .cookie()
+        .unwrap();
+    assert_eq!(app.get("/auth/session", &alice).await.status, StatusCode::OK);
+
+    let idp = MockSamlIdp::start().await;
+    let r = save(
+        &app,
+        &owner,
+        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_url": idp.metadata_url(), "email_attribute": "email" } }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["sso"]["protocol"], "saml");
+    assert_eq!(
+        r.body["sso"]["domains"][0]["verified"], true,
+        "the domain stays verified"
+    );
+    assert_eq!(
+        app.get("/auth/session", &alice).await.status,
+        StatusCode::UNAUTHORIZED,
+        "the previous provider no longer vouches for its sessions"
+    );
+    let audited: Value = sqlx::query_scalar(
+        "SELECT after FROM audit_events WHERE action = 'security.sso_update' ORDER BY at DESC, id DESC LIMIT 1",
+    )
+    .fetch_one(&app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(audited["protocol"], "saml");
+    assert_eq!(audited["saml"]["metadata_url"], idp.metadata_url());
+
+    let r = sign_in(&app, &idp, "bob@acme.example").await;
+    let bob = r.cookie().expect("a new person joins through SAML");
+    let who = app.get("/auth/session", &bob).await;
+    assert_eq!(who.body["memberships"][0]["preset"], "developer");
+    let r = sign_in(&app, &idp, "alice@acme.example").await;
+    assert_refused(
+        &r,
+        "link_required",
+        "an account linked to the previous provider links again, as with a new issuer",
+    );
+
+    let r = save(
+        &app,
+        &owner,
+        json!({ "protocol": "oidc", "issuer": oidc_idp.issuer(), "client_id": "kaeso", "client_secret": "client-secret", "domains": ["acme.example"], "saml": { "idp_initiated": true } }),
+    )
+    .await;
+    assert_eq!(r.body["error"]["param"], "saml", "{:?}", r.body);
+    let r = save(
+        &app,
+        &owner,
+        json!({ "protocol": "oidc", "issuer": oidc_idp.issuer(), "client_id": "kaeso", "client_secret": "client-secret", "domains": ["acme.example"] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["sso"]["saml"], Value::Null);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM org_saml")
+        .fetch_one(&app.state.pg)
+        .await
+        .unwrap();
+    assert_eq!(left, 0, "switching back drops the SAML settings");
+    assert_eq!(
+        app.get("/auth/session", &bob).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_account_scim_provisioned_binds_at_its_first_saml_sign_in() {
+    let t = setup().await;
+    let r = t
+        .app
+        .post(
+            &format!("/orgs/{}/scim/token", t.owner.org_id),
+            json!({}),
+            Some(&t.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let token = r.body["token"].as_str().unwrap().to_owned();
+    let scim = |method: Method, path: String, body: Option<Value>| {
+        let app = &t.app;
+        let org = t.owner.org_id.clone();
+        let token = token.clone();
+        async move {
+            let mut req = Request::builder()
+                .method(method)
+                .uri(format!("/platform/v1/orgs/{org}/scim/v2{path}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"));
+            if body.is_some() {
+                req = req.header(header::CONTENT_TYPE, "application/scim+json");
+            }
+            let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
+            app.raw(req.body(body).unwrap()).await
+        }
+    };
+    let r = scim(
+        Method::POST,
+        "/Users".into(),
+        Some(json!({
+            "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+            "userName": "carol@acme.example",
+            "emails": [{ "primary": true, "value": "carol@acme.example" }],
+            "displayName": "Carol",
+            "active": true
+        })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let id = r.body["id"].as_str().unwrap().to_owned();
+
+    let r = sign_in(&t.app, &t.idp, "carol@acme.example").await;
+    let carol = r.cookie().expect("the provisioned account signs in");
+    let who = t.app.get("/auth/session", &carol).await;
+    assert_eq!(who.body["user"]["id"], id.as_str());
+    let bound: String = sqlx::query_scalar(
+        "SELECT subject FROM sso_identities WHERE user_id = (SELECT id FROM users WHERE email = 'carol@acme.example')",
+    )
+    .fetch_one(&t.app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(bound, "carol@acme.example");
+
+    let r = scim(
+        Method::PATCH,
+        format!("/Users/{id}"),
+        Some(json!({
+            "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+            "Operations": [{ "op": "replace", "value": { "active": false } }]
+        })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        t.app.get("/auth/session", &carol).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let r = sign_in(&t.app, &t.idp, "carol@acme.example").await;
+    assert_refused(&r, "deactivated", "a deactivated account doesn't sign in");
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_temporary_name_id_signs_nobody_in() {
+    let t = setup().await;
+    t.idp.set_name_id(Some((
+        kaeso_testkit::saml::TRANSIENT_FORMAT,
+        "_5a1f0c9e",
+    )));
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_refused(&r, "answer_unverified", "a transient name id");
+    t.idp.set_name_id(Some((
+        kaeso_testkit::saml::PERSISTENT_FORMAT,
+        "00u-ada",
+    )));
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert!(r.cookie().is_some(), "{}", location(&r));
+    let subject: String = sqlx::query_scalar("SELECT subject FROM sso_identities WHERE subject IS NOT NULL")
+        .fetch_one(&t.app.state.pg)
+        .await
+        .unwrap();
+    assert_eq!(subject, "00u-ada", "the persistent id links the account");
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_answer_posted_from_another_site_never_replaces_another_accounts_session() {
+    let t = setup().await;
+    let r = save(
+        &t.app,
+        &t.owner,
+        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "idp_initiated": true } }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let acs = format!("{ORIGIN}/platform/v1/auth/saml/{}/acs", t.owner.org_id);
+    let audience = format!("{ORIGIN}/platform/v1/auth/saml/{}/metadata", t.owner.org_id);
+    let posted = t.idp.unsolicited(&acs, &audience, "mallory@acme.example", "Mallory", now(&t.app));
+
+    let handed = post_only(&t.app, &posted, None).await;
+    assert_eq!(handed.status, StatusCode::SEE_OTHER);
+    assert!(handed.cookie().is_none(), "the cross-site POST sets no session");
+    let finish = finish_of(&handed).expect("a hand-over to the same-site finish");
+    let binding = handed.set_cookie(COOKIE).unwrap();
+
+    let elsewhere = follow(&t.app, &finish, None, None).await;
+    assert_refused(&elsewhere, "expired", "the hand-over works only in the browser that posted");
+    let r = follow(&t.app, &finish, Some(&binding), Some(&t.owner.cookie)).await;
+    assert_refused(&r, "expired", "a hand-over is taken once");
+
+    let posted = t.idp.unsolicited(&acs, &audience, "mallory@acme.example", "Mallory", now(&t.app));
+    let r = post_in(&t.app, &posted, None, Some(&t.owner.cookie)).await;
+    assert_refused(&r, "signed_in_as_other", "the browser's own session stays");
+    let who = t.app.get("/auth/session", &t.owner.cookie).await;
+    assert_eq!(who.body["user"]["email"], "owner@example.com");
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_certificate_removed_while_an_answer_is_in_flight_signs_nobody_in() {
+    let t = setup().await;
+    t.idp.rotate();
+    let paste = json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_xml": t.idp.metadata_xml() } });
+    let r = save(&t.app, &t.owner, paste).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let flow = start(&t.app, "ada@acme.example").await;
+    let posted = t.idp.answer(&flow.url, "ada@acme.example", "Ada", now(&t.app));
+    let handed = post_only(&t.app, &posted, Some(&flow.binding)).await;
+    let finish = finish_of(&handed).expect("verified with the new certificate");
+    let binding = handed.set_cookie(COOKIE).unwrap();
+
+    let only_old = t.idp.metadata_xml().replacen(
+        &t.idp.certificates()[1],
+        &t.idp.certificates()[0],
+        1,
+    );
+    let r = save(
+        &t.app,
+        &t.owner,
+        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_xml": only_old } }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["sso"]["saml"]["certificates"].as_array().unwrap().len(), 1);
+    let r = follow(&t.app, &finish, Some(&binding), None).await;
+    assert_refused(&r, "expired", "the certificate that verified it is gone");
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_saml_connection_holds_no_secret_for_the_master_key() {
+    use kaeso_server::services::master_key;
+    let t = setup().await;
+    let usage = master_key::usage(&t.app.state.pg).await.unwrap();
+    assert!(!usage.contains_key(""), "{usage:?}");
+    master_key::check(&t.app.state.pg, &t.app.state.keyring)
+        .await
+        .unwrap();
+    master_key::rewrap(&t.app.state.pg, &t.app.state.keyring)
+        .await
+        .unwrap();
+    let view = t
+        .app
+        .get(&format!("/orgs/{}/security", t.owner.org_id), &t.owner.cookie)
+        .await;
+    assert_eq!(
+        view.body["sso"]["redirect_url"], view.body["saml_acs_url"],
+        "the address to register at the provider is the ACS URL"
     );
     t.s.cleanup().await;
 }

@@ -423,7 +423,11 @@ pub(super) fn refused(state: &AppState, kind: TokenKind, e: &ApiError, back: &Ba
     response
 }
 
-fn binding_from(state: &AppState, kind: TokenKind, headers: &HeaderMap) -> Option<String> {
+pub(super) fn binding_from(
+    state: &AppState,
+    kind: TokenKind,
+    headers: &HeaderMap,
+) -> Option<String> {
     let wanted = binding_cookie_name(state, kind);
     headers
         .get_all(header::COOKIE)
@@ -519,6 +523,25 @@ pub(super) struct Flow {
 }
 
 impl Flow {
+    /// A SAML answer already checked against its request, finished in the browser that posted it.
+    pub(super) fn answered(
+        org: OrgId,
+        link_user: Option<UserId>,
+        confirm: Option<(UserId, SessionId)>,
+        back: Back,
+    ) -> Flow {
+        Flow {
+            kind: TokenKind::SamlRequest,
+            org,
+            nonce: String::new(),
+            verifier: String::new(),
+            request_id: None,
+            link_user,
+            confirm,
+            back,
+        }
+    }
+
     /// An answer nobody asked for, which only a SAML connection that allows it takes.
     pub(super) fn unsolicited(org: OrgId) -> Flow {
         Flow {
@@ -634,21 +657,31 @@ fn check_domain(connection: &oidc::Connection, email: &str) -> ApiResult<()> {
 
 // Removing or repointing the connection takes this row's lock before it ends the org's SSO
 // sessions, so a callback that read the connection before the change either sees the change
-// here or holds the lock until its session is committed and then ended with the others.
+// here or holds the lock until its session is committed and then ended with the others. A SAML
+// answer also needs the certificate that verified it to be stored still, so an admin who removes
+// a certificate stops the answers it signed that are still in flight.
 async fn still_connected(
     tx: &mut sqlx::PgConnection,
     connection: &oidc::Connection,
+    signed_by: Option<&str>,
 ) -> ApiResult<()> {
     match oidc::lock_pointer(&mut *tx, connection.org_id).await? {
         Some(now)
             if now.protocol == connection.protocol
                 && now.issuer == connection.issuer
-                && now.client_id == connection.client_id =>
-        {
-            Ok(())
-        }
-        _ => Err(expired()),
+                && now.client_id == connection.client_id => {}
+        _ => return Err(expired()),
     }
+    if connection.protocol == oidc::SAML {
+        let settings = kaeso_store::pg::saml::get(&mut *tx, connection.org_id)
+            .await?
+            .ok_or_else(expired)?;
+        let stored = super::saml::certificates(&settings)?;
+        if !signed_by.is_some_and(|fingerprint| stored.iter().any(|c| c.sha256 == fingerprint)) {
+            return Err(expired());
+        }
+    }
+    Ok(())
 }
 
 async fn complete(state: &AppState, ctx: &Ctx, flow: &Flow, code: &str) -> ApiResult<Response> {
@@ -699,7 +732,7 @@ pub(super) async fn finish(
         crate::services::sso_groups::read(state, org.uuid(), &connection.issuer, &identity).await?;
 
     let mut tx = state.pg.begin().await?;
-    still_connected(&mut tx, &connection).await?;
+    still_connected(&mut tx, &connection, identity.signed_by.as_deref()).await?;
     let linked =
         sso_identities::user_of(&mut *tx, org.uuid(), &connection.issuer, &identity.subject)
             .await?;
@@ -947,7 +980,7 @@ async fn confirm(
     }
     let org = flow.org;
     let mut tx = state.pg.begin().await?;
-    still_connected(&mut tx, connection).await?;
+    still_connected(&mut tx, connection, identity.signed_by.as_deref()).await?;
     let account = users::get(&mut *tx, user.uuid())
         .await?
         .filter(|u| u.state == "active")
@@ -1075,7 +1108,7 @@ async fn link(
 ) -> ApiResult<Response> {
     let org = flow.org;
     let mut tx = state.pg.begin().await?;
-    still_connected(&mut tx, connection).await?;
+    still_connected(&mut tx, connection, identity.signed_by.as_deref()).await?;
     let account = users::get(&mut *tx, user.uuid())
         .await?
         .filter(|u| u.state == "active")
@@ -1137,6 +1170,7 @@ mod tests {
             issued_at: Some(datetime!(2026-10-21 12:00 UTC)),
             claims: serde_json::Value::Null,
             access_token: secrecy::SecretString::from("token"),
+            signed_by: None,
         }
     }
 

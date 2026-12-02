@@ -91,6 +91,7 @@ This keeps other sites from acting with your session, or from signing your brows
 - Requests with an API key or a platform key need no `Origin`.
 - `GET`, `HEAD` and `OPTIONS` never need it, `GET auth/methods` included.
 - A server that calls `POST auth/methods`, `POST auth/password` or `POST auth/oidc/start` sends the install's origin. To send people from another site to single sign-on, link to the console's sign-in page, which asks for their address first ([sign-in and single sign-on](../self-hosting/sign-in.md#the-sign-in-page)).
+- `POST auth/saml/{org}/acs` takes a SAML identity provider's answer without `Origin`, since the browser posts it from the provider's page. The provider's signature is what counts there ([SAML single sign-on](../self-hosting/sign-in-saml.md#what-kaeso-checks)).
 
 ### Recent sign-in
 
@@ -98,9 +99,9 @@ In a session, some actions need a sign-in within the last 15 minutes. Otherwise 
 
 `GET me/sign-in-again` lists how the account can confirm: `password`, `magic_link`, and `set_password` when it has no password yet but can set one through `POST auth/password-reset`. Only when all three are `false` does `sso` list the organizations whose identity provider the account is linked to. The one that manages the account comes first. When that organization requires single sign-on, only its provider confirms.
 
-`POST me/sign-in-again/sso` starts a confirmation at one of them. Kaeso asks the provider for a fresh sign-in (`prompt=login`, `max_age=0`), and only the same account confirms. Kaeso then replaces the session with one from that organization's single sign-on. On failure the browser comes back to `next` with `#sso_error=`, such as `other_account` or `link_required`.
+`POST me/sign-in-again/sso` starts a confirmation at one of them. Kaeso asks the provider for a fresh sign-in (`prompt=login` and `max_age=0`, or `ForceAuthn` over SAML), and only the same account confirms. Kaeso then replaces the session with one from that organization's single sign-on. On failure the browser comes back to `next` with `#sso_error=`, such as `other_account` or `link_required`.
 
-`cannot_confirm` means the provider's answer showed no fresh sign-in: it left out `auth_time`, or carried an earlier sign-in the provider reused. `sso` then leaves that organization out, and its connection shows `confirms_sign_in: false` in `GET orgs/{org}/security`.
+`cannot_confirm` means the provider's answer showed no fresh sign-in: it left out `auth_time`, or carried an earlier sign-in the provider reused (over SAML, an older `AuthnInstant`). `sso` then leaves that organization out, and its connection shows `confirms_sign_in: false` in `GET orgs/{org}/security`.
 
 These actions need a recent sign-in:
 

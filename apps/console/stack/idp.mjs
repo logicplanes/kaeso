@@ -1,5 +1,6 @@
-import { createHash, createSign, generateKeyPairSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createSign, generateKeyPairSync, randomBytes, randomUUID, sign, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
+import { inflateRawSync } from "node:zlib";
 
 const PORT = Number(process.env.PORT ?? 8091);
 const ISSUER = process.env.ISSUER ?? `http://localhost:${PORT}`;
@@ -115,6 +116,134 @@ function token(req, form) {
   return [200, { access_token: base64url(randomBytes(24)), token_type: "Bearer", expires_in: 300, id_token: idToken(grant) }];
 }
 
+// SAML 2.0: metadata, an HTTP-Redirect sign-in page and an HTTP-POST answer with a signed assertion.
+// The assertion and SignedInfo are written in their exclusive canonical form (XML-C14N 1.0 §2.3,
+// exc-c14n §3), so their bytes are what gets digested and signed without an XML library.
+const SAML = {
+  entityId: `${ISSUER}/saml/metadata`,
+  sso: `${ISSUER}/saml/sso`,
+  assertion: "urn:oasis:names:tc:SAML:2.0:assertion",
+  protocol: "urn:oasis:names:tc:SAML:2.0:protocol",
+  metadata: "urn:oasis:names:tc:SAML:2.0:metadata",
+  dsig: "http://www.w3.org/2000/09/xmldsig#",
+  excC14n: "http://www.w3.org/2001/10/xml-exc-c14n#",
+  email: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+};
+
+const der = {
+  length(n) {
+    if (n < 0x80) return Buffer.from([n]);
+    const bytes = [];
+    for (let v = n; v > 0; v = Math.floor(v / 256)) bytes.unshift(v % 256);
+    return Buffer.from([0x80 | bytes.length, ...bytes]);
+  },
+  tlv: (tag, body) => Buffer.concat([Buffer.from([tag]), der.length(body.length), body]),
+  seq: (...items) => der.tlv(0x30, Buffer.concat(items)),
+  set: (...items) => der.tlv(0x31, Buffer.concat(items)),
+  int: (bytes) => der.tlv(0x02, bytes[0] & 0x80 ? Buffer.concat([Buffer.from([0]), bytes]) : bytes),
+  oid(dotted) {
+    const [a, b, ...rest] = dotted.split(".").map(Number);
+    const out = [40 * a + b];
+    for (const n of rest) {
+      const septets = [n % 128];
+      for (let v = Math.floor(n / 128); v > 0; v = Math.floor(v / 128)) septets.unshift(0x80 | (v % 128));
+      out.push(...septets);
+    }
+    return der.tlv(0x06, Buffer.from(out));
+  },
+  utf8: (text) => der.tlv(0x0c, Buffer.from(text)),
+  time: (date) => der.tlv(0x17, Buffer.from(`${date.toISOString().replace(/[-:T]/g, "").slice(2, 14)}Z`)),
+  bits: (bytes) => der.tlv(0x03, Buffer.concat([Buffer.from([0]), bytes])),
+  explicit: (n, body) => der.tlv(0xa0 + n, body),
+  null: () => Buffer.from([0x05, 0x00]),
+};
+
+const samlKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+
+function samlCertificate() {
+  const day = 24 * 3600 * 1000;
+  const rsaSha256 = der.seq(der.oid("1.2.840.113549.1.1.11"), der.null());
+  const subject = der.seq(der.set(der.seq(der.oid("2.5.4.3"), der.utf8("Mock SAML identity provider"))));
+  const tbs = der.seq(
+    der.explicit(0, der.int(Buffer.from([2]))),
+    der.int(Buffer.concat([Buffer.from([1]), randomBytes(8)])),
+    rsaSha256,
+    subject,
+    der.seq(der.time(new Date(Date.now() - day)), der.time(new Date(Date.now() + 365 * day))),
+    subject,
+    samlKeys.publicKey.export({ type: "spki", format: "der" }),
+  );
+  return der.seq(tbs, rsaSha256, der.bits(sign("sha256", tbs, samlKeys.privateKey))).toString("base64");
+}
+
+const SAML_CERTIFICATE = samlCertificate();
+
+// Canonical escaping: text escapes & < > and CR; attribute values escape & < " and TAB, LF, CR.
+const text = (value) => String(value).replace(/[&<>\r]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\r": "&#xD;" })[c]);
+const attr = (value) => String(value).replace(/[&<"\t\n\r]/g, (c) => ({ "&": "&amp;", "<": "&lt;", '"': "&quot;", "\t": "&#x9;", "\n": "&#xA;", "\r": "&#xD;" })[c]);
+const instant = (date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
+
+function samlMetadata() {
+  return `<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor xmlns:md="${SAML.metadata}" entityID="${attr(SAML.entityId)}"><md:IDPSSODescriptor protocolSupportEnumeration="${SAML.protocol}"><md:KeyDescriptor use="signing"><ds:KeyInfo xmlns:ds="${SAML.dsig}"><ds:X509Data><ds:X509Certificate>${SAML_CERTIFICATE}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor><md:NameIDFormat>${SAML.email}</md:NameIDFormat><md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="${attr(SAML.sso)}"/></md:IDPSSODescriptor></md:EntityDescriptor>`;
+}
+
+function samlRequest(params) {
+  const xml = inflateRawSync(Buffer.from(params.get("SAMLRequest") ?? "", "base64")).toString("utf8");
+  const value = (name) => new RegExp(` ${name}="([^"]*)"`).exec(xml)?.[1]?.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const audience = /<saml:Issuer>([^<]*)<\/saml:Issuer>/.exec(xml)?.[1]?.replace(/&amp;/g, "&");
+  const id = value("ID");
+  const acs = value("AssertionConsumerServiceURL");
+  if (!id || !acs || !audience) throw new Error("not an AuthnRequest");
+  return { id, acs, audience, forceAuthn: value("ForceAuthn") === "true" };
+}
+
+function signedAssertion({ id, request, acs, audience, email, name, now }) {
+  const until = new Date(now.getTime() + 5 * 60 * 1000);
+  const issuer = `<saml:Issuer>${text(SAML.entityId)}</saml:Issuer>`;
+  const rest =
+    `<saml:Subject><saml:NameID Format="${SAML.email}">${text(email)}</saml:NameID>` +
+    `<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData InResponseTo="${attr(request)}" NotOnOrAfter="${instant(until)}" Recipient="${attr(acs)}"></saml:SubjectConfirmationData></saml:SubjectConfirmation></saml:Subject>` +
+    `<saml:Conditions NotBefore="${instant(now)}" NotOnOrAfter="${instant(until)}"><saml:AudienceRestriction><saml:Audience>${text(audience)}</saml:Audience></saml:AudienceRestriction></saml:Conditions>` +
+    `<saml:AuthnStatement AuthnInstant="${instant(now)}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>` +
+    `<saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${text(email)}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="displayName"><saml:AttributeValue>${text(name)}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement>`;
+  const open = `<saml:Assertion xmlns:saml="${SAML.assertion}" ID="${attr(id)}" IssueInstant="${instant(now)}" Version="2.0">`;
+  const digest = createHash("sha256").update(`${open}${issuer}${rest}</saml:Assertion>`).digest("base64");
+  const signedInfo =
+    `<ds:SignedInfo xmlns:ds="${SAML.dsig}"><ds:CanonicalizationMethod Algorithm="${SAML.excC14n}"></ds:CanonicalizationMethod>` +
+    `<ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"></ds:SignatureMethod>` +
+    `<ds:Reference URI="#${attr(id)}"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></ds:Transform><ds:Transform Algorithm="${SAML.excC14n}"></ds:Transform></ds:Transforms>` +
+    `<ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"></ds:DigestMethod><ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>`;
+  const value = createSign("RSA-SHA256").update(signedInfo).sign(samlKeys.privateKey, "base64");
+  const signature = `<ds:Signature xmlns:ds="${SAML.dsig}">${signedInfo}<ds:SignatureValue>${value}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${SAML_CERTIFICATE}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature>`;
+  return `${open}${issuer}${signature}${rest}</saml:Assertion>`;
+}
+
+function samlAnswer(form) {
+  const asked = samlRequest(form);
+  const now = new Date();
+  const assertion = signedAssertion({
+    id: `_a${randomUUID().replaceAll("-", "")}`,
+    request: asked.id,
+    acs: asked.acs,
+    audience: asked.audience,
+    email: form.get("login_email") ?? "",
+    name: form.get("login_name") ?? "",
+    now,
+  });
+  const response =
+    `<samlp:Response xmlns:samlp="${SAML.protocol}" xmlns:saml="${SAML.assertion}" ID="_r${randomUUID().replaceAll("-", "")}" Version="2.0" IssueInstant="${instant(now)}" Destination="${attr(asked.acs)}" InResponseTo="${attr(asked.id)}">` +
+    `<saml:Issuer>${text(SAML.entityId)}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>${assertion}</samlp:Response>`;
+  const relay = form.get("RelayState");
+  const hidden = relay ? `<input type="hidden" name="RelayState" value="${escape(relay)}">` : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Signing in</title></head><body onload="document.forms[0].submit()"><form method="post" action="${escape(asked.acs)}"><input type="hidden" name="SAMLResponse" value="${Buffer.from(response).toString("base64")}">${hidden}<noscript><button type="submit">Continue</button></noscript></form></body></html>`;
+}
+
+function samlSignInPage(params) {
+  samlRequest(params);
+  const hidden = [...params].map(([name, value]) => `<input type="hidden" name="${escape(name)}" value="${escape(value)}">`).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mock SAML identity provider</title></head><body><main><h1>Mock SAML identity provider</h1><form method="post" action="/saml/sso">${hidden}<label>Email <input name="login_email" type="email" required></label><label>Name <input name="login_name" required></label><button type="submit">Sign in</button></form></main></body></html>`;
+}
+
 async function readForm(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
@@ -134,6 +263,16 @@ async function handle(req, res) {
   if (url.pathname === "/token" && req.method === "POST") {
     const [status, body] = token(req, await readForm(req));
     return send(res, status, body);
+  }
+  if (url.pathname === "/saml/metadata") {
+    res.writeHead(200, { "content-type": "application/samlmetadata+xml", "cache-control": "no-store" });
+    return res.end(samlMetadata());
+  }
+  try {
+    if (url.pathname === "/saml/sso" && req.method === "GET") return send(res, 200, samlSignInPage(url.searchParams));
+    if (url.pathname === "/saml/sso" && req.method === "POST") return send(res, 200, samlAnswer(await readForm(req)));
+  } catch (error) {
+    return send(res, 400, { error: "invalid_request", error_description: String(error.message ?? error) });
   }
   return send(res, 404, { error: "not_found" });
 }

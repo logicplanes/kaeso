@@ -24,9 +24,15 @@ const POST_BINDING: &str = "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST";
 const EMAIL_FORMAT: &str = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress";
 const PERSISTENT_FORMAT: &str = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent";
 const UNSPECIFIED_FORMAT: &str = "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified";
+const TRANSIENT_FORMAT: &str = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient";
+const VERSION: &str = "2.0";
 
 pub const CLOCK_SKEW: Duration = Duration::minutes(1);
-pub const MAX_CERTIFICATES: usize = 2;
+// A provider lists two while it changes its certificate; some list a spare beside those.
+pub const MAX_CERTIFICATES: usize = 4;
+// A browser posts the answer the moment the provider issues it, so an older one is a stolen or
+// replayed answer; the bound also caps how long the replay cache keeps an assertion id.
+pub const MAX_AGE: Duration = Duration::minutes(5);
 
 const QUERY: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
     .remove(b'-')
@@ -42,10 +48,14 @@ pub enum SamlError {
     Metadata(String),
     #[error("the identity provider's answer could not be verified: {0}")]
     Answer(String),
+    #[error("no stored certificate verifies the signature: {0}")]
+    Signature(String),
     #[error("the identity provider refused the sign-in: {0}")]
     Refused(String),
     #[error("the answer leaves out the email address")]
     NoEmail,
+    #[error("the metadata asks for signed requests")]
+    SignedRequests,
 }
 
 impl SamlError {
@@ -53,9 +63,14 @@ impl SamlError {
         match self {
             SamlError::Provider(_) => "The identity provider could not be reached.",
             SamlError::Metadata(_) => "The identity provider's SAML metadata can't be used.",
-            SamlError::Answer(_) => "The identity provider's answer could not be verified.",
+            SamlError::Answer(_) | SamlError::Signature(_) => {
+                "The identity provider's answer could not be verified."
+            }
             SamlError::Refused(_) => "The identity provider refused the sign-in.",
             SamlError::NoEmail => "The identity provider's answer is incomplete.",
+            SamlError::SignedRequests => {
+                "The identity provider wants signed sign-in requests, which Kaeso doesn't send."
+            }
         }
     }
 }
@@ -274,6 +289,8 @@ fn child<'a, 'i>(node: Node<'a, 'i>, namespace: &str, name: &str) -> Option<Node
     node.children().find(|c| is(*c, namespace, name))
 }
 
+// Only the element's own text: comments are left out of the canonical form the signature covers,
+// so `a@example.com<!---->.evil.example` is read whole, as it was signed.
 fn text(node: Node<'_, '_>) -> String {
     node.children()
         .filter(|c| c.is_text())
@@ -316,6 +333,12 @@ pub fn parse_idp_metadata(xml: &str) -> Result<IdpMetadata, SamlError> {
                     .to_owned();
                 let idp = child(entity, METADATA, "IDPSSODescriptor")
                     .ok_or_else(|| metadata("it describes no identity provider"))?;
+                if matches!(
+                    idp.attribute("WantAuthnRequestsSigned").map(str::trim),
+                    Some("true" | "1")
+                ) {
+                    return Err(SamlError::SignedRequests);
+                }
                 let sso_url = idp
                     .children()
                     .filter(|c| is(*c, METADATA, "SingleSignOnService"))
@@ -345,7 +368,7 @@ pub fn parse_idp_metadata(xml: &str) -> Result<IdpMetadata, SamlError> {
                     return Err(metadata("it has no signing certificate"));
                 }
                 if certificates.len() > MAX_CERTIFICATES {
-                    return Err(metadata("it has more than two signing certificates"));
+                    return Err(metadata("it has more than four signing certificates"));
                 }
                 Ok(IdpMetadata {
                     entity_id,
@@ -371,6 +394,8 @@ pub struct Expected<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verified {
     pub assertion_id: String,
+    /// The SHA-256 fingerprint of the certificate whose key verified the signature.
+    pub certificate: String,
     pub name_id: String,
     pub name_id_format: Option<String>,
     pub attributes: BTreeMap<String, Vec<String>>,
@@ -425,6 +450,31 @@ fn signature_algorithm(signature: Node<'_, '_>) -> Result<SignatureAlgorithm, Sa
         .ok_or_else(|| answer(format!("the signature algorithm {uri} isn't accepted")))
 }
 
+fn confirmed_until(
+    confirmation: Node<'_, '_>,
+    expected: &Expected<'_>,
+    earliest: OffsetDateTime,
+    latest: OffsetDateTime,
+) -> Result<OffsetDateTime, SamlError> {
+    let data = child(confirmation, ASSERTION, "SubjectConfirmationData")
+        .ok_or_else(|| answer("a bearer confirmation has no data"))?;
+    if data.attribute("Recipient") != Some(expected.acs_url) {
+        return Err(answer("the Recipient is another address"));
+    }
+    let until = time_of(data, "NotOnOrAfter")?
+        .ok_or_else(|| answer("the subject confirmation never expires"))?;
+    if until <= earliest {
+        return Err(answer("the subject confirmation has expired"));
+    }
+    if time_of(data, "NotBefore")?.is_some_and(|from| from > latest) {
+        return Err(answer("the subject confirmation isn't valid yet"));
+    }
+    if data.attribute("InResponseTo") != expected.request_id {
+        return Err(answer("the assertion answers another request"));
+    }
+    Ok(until)
+}
+
 struct Read {
     verified: Verified,
     target: xml_sec::NodeIdentity,
@@ -442,6 +492,9 @@ fn read(view: xml_sec::DocumentView<'_>, expected: &Expected<'_>) -> Result<Read
         .ok_or_else(|| answer("the status is missing"))?;
     if status != SUCCESS {
         return Err(SamlError::Refused(status.to_owned()));
+    }
+    if root.attribute("Version") != Some(VERSION) {
+        return Err(answer("the Response isn't SAML 2.0"));
     }
     if root.attribute("Destination") != Some(expected.acs_url) {
         return Err(answer("the Destination is another address"));
@@ -500,6 +553,9 @@ fn read(view: xml_sec::DocumentView<'_>, expected: &Expected<'_>) -> Result<Read
         .filter(|id| !id.is_empty())
         .ok_or_else(|| answer("the assertion has no ID"))?
         .to_owned();
+    if assertion.attribute("Version") != Some(VERSION) {
+        return Err(answer("the assertion isn't SAML 2.0"));
+    }
     if child(assertion, ASSERTION, "Issuer").map(text).as_deref() != Some(expected.idp_entity_id) {
         return Err(answer("the assertion is from another issuer"));
     }
@@ -508,41 +564,42 @@ fn read(view: xml_sec::DocumentView<'_>, expected: &Expected<'_>) -> Result<Read
     let name_id =
         child(subject, ASSERTION, "NameID").ok_or_else(|| answer("the NameID is missing"))?;
     let name_id_format = name_id.attribute("Format").map(str::to_owned);
+    // A transient name id changes at every sign-in, so it can't stand for an account.
+    if name_id_format.as_deref() == Some(TRANSIENT_FORMAT) {
+        return Err(answer("the NameID is transient"));
+    }
+    if name_id.children().any(|c| c.is_element()) {
+        return Err(answer("the NameID holds elements"));
+    }
     let name_id = text(name_id);
     if name_id.is_empty() {
         return Err(answer("the NameID is empty"));
     }
     let earliest = expected.now - CLOCK_SKEW;
     let latest = expected.now + CLOCK_SKEW;
-    let mut expires_at = None;
-    let mut confirmed = false;
+    let issued_at = time_of(assertion, "IssueInstant")?
+        .ok_or_else(|| answer("the assertion has no IssueInstant"))?;
+    if issued_at > latest {
+        return Err(answer("the assertion is issued in the future"));
+    }
+    if issued_at + MAX_AGE <= earliest {
+        return Err(answer("the assertion is too old"));
+    }
+    // SAML profiles 4.1.4.3: one bearer confirmation that passes every check confirms the subject.
+    let mut expires_at: Option<OffsetDateTime> = None;
+    let mut refusal = answer("the assertion has no bearer confirmation");
     for confirmation in subject
         .children()
         .filter(|c| is(*c, ASSERTION, "SubjectConfirmation"))
         .filter(|c| c.attribute("Method") == Some(BEARER))
     {
-        let Some(data) = child(confirmation, ASSERTION, "SubjectConfirmationData") else {
-            continue;
-        };
-        if data.attribute("Recipient") != Some(expected.acs_url) {
-            return Err(answer("the Recipient is another address"));
+        match confirmed_until(confirmation, expected, earliest, latest) {
+            Ok(until) => expires_at = Some(expires_at.map_or(until, |e| e.max(until))),
+            Err(e) => refusal = e,
         }
-        let until = time_of(data, "NotOnOrAfter")?
-            .ok_or_else(|| answer("the subject confirmation never expires"))?;
-        if until <= earliest {
-            return Err(answer("the subject confirmation has expired"));
-        }
-        if time_of(data, "NotBefore")?.is_some_and(|from| from > latest) {
-            return Err(answer("the subject confirmation isn't valid yet"));
-        }
-        if data.attribute("InResponseTo") != expected.request_id {
-            return Err(answer("the assertion answers another request"));
-        }
-        expires_at = Some(expires_at.map_or(until, |e: OffsetDateTime| e.max(until)));
-        confirmed = true;
     }
-    if !confirmed {
-        return Err(answer("the assertion has no bearer confirmation"));
+    if expires_at.is_none() {
+        return Err(refusal);
     }
     let conditions = child(assertion, ASSERTION, "Conditions")
         .ok_or_else(|| answer("the Conditions are missing"))?;
@@ -595,15 +652,19 @@ fn read(view: xml_sec::DocumentView<'_>, expected: &Expected<'_>) -> Result<Read
         Some(statement) => time_of(statement, "AuthnInstant")?,
         None => None,
     };
+    let expires_at = expires_at
+        .ok_or_else(|| answer("the assertion never expires"))?
+        .min(issued_at + MAX_AGE);
     Ok(Read {
         verified: Verified {
             assertion_id,
+            certificate: String::new(),
             name_id,
             name_id_format,
             attributes,
-            issued_at: time_of(assertion, "IssueInstant")?,
+            issued_at: Some(issued_at),
             authenticated_at,
-            expires_at: expires_at.ok_or_else(|| answer("the assertion never expires"))?,
+            expires_at,
         },
         target: view
             .identity_of(assertion)
@@ -620,34 +681,88 @@ pub fn verify(xml: &str, expected: &Expected<'_>) -> Result<Verified, SamlError>
                 .parse_document(xml.to_owned(), Operation::Verify)
                 .map_err(|e| answer(e.to_string()))?;
             let read = document.with_view(|view| read(view, expected))?;
-            let mut last = String::from("no certificate is stored");
-            for certificate in expected.certificates {
-                let key = VerificationKey {
-                    algorithm: read.algorithm,
-                    public_key_bytes: certificate.spki.clone(),
-                    certificate_der: None,
-                    name: None,
-                };
-                let outcome = security
-                    .verifier()
-                    .map_err(|e| answer(e.to_string()))?
-                    .key(&key)
-                    .verify(
-                        &document,
-                        &VerificationRequest {
-                            expected_targets: &[read.target],
-                            ..Default::default()
-                        },
-                    )
-                    .map_err(|e| e.to_string())
-                    .and_then(|evidence| evidence.accepted(&document).map_err(|e| e.to_string()));
-                match outcome {
-                    Ok(true) => return Ok(read.verified),
-                    Ok(false) => last = "the signature doesn't cover the assertion".into(),
-                    Err(e) => last = e,
-                }
-            }
-            Err(answer(last))
+            let certificate = check_signature(
+                security,
+                &document,
+                read.target,
+                read.algorithm,
+                expected.certificates,
+            )?;
+            Ok(Verified {
+                certificate,
+                ..read.verified
+            })
+        },
+        SamlError::Answer,
+    )
+}
+
+// Every signature in the document must verify with one stored certificate, and one of them must
+// cover `target`, the very node read; the library resolves references by ID and refuses an ID
+// that appears twice.
+fn check_signature(
+    security: &XmlSecurity<'_>,
+    document: &xml_sec::XmlDocument,
+    target: xml_sec::NodeIdentity,
+    algorithm: SignatureAlgorithm,
+    certificates: &[Certificate],
+) -> Result<String, SamlError> {
+    let mut last = String::from("no certificate is stored");
+    for certificate in certificates {
+        let key = VerificationKey {
+            algorithm,
+            public_key_bytes: certificate.spki.clone(),
+            certificate_der: None,
+            name: None,
+        };
+        let outcome = security
+            .verifier()
+            .map_err(|e| answer(e.to_string()))?
+            .key(&key)
+            .verify(
+                document,
+                &VerificationRequest {
+                    expected_targets: &[target],
+                    ..Default::default()
+                },
+            )
+            .map_err(|e| e.to_string())
+            .and_then(|evidence| evidence.accepted(document).map_err(|e| e.to_string()));
+        match outcome {
+            Ok(true) => return Ok(certificate.sha256.clone()),
+            Ok(false) => last = "the signature doesn't cover the assertion".into(),
+            Err(e) => last = e,
+        }
+    }
+    Err(SamlError::Signature(last))
+}
+
+/// The signature check alone, without the structural checks `verify` makes first, on the
+/// element `pick` chooses: shows that the library by itself refuses what those checks refuse.
+#[cfg(test)]
+pub(crate) fn signature_alone(
+    xml: &str,
+    certificates: &[Certificate],
+    pick: impl for<'a, 'i> Fn(Node<'a, 'i>) -> Option<Node<'a, 'i>>,
+) -> Result<(), SamlError> {
+    security(
+        |security| {
+            let document = security
+                .parse_document(xml.to_owned(), Operation::Verify)
+                .map_err(|e| answer(e.to_string()))?;
+            let (target, algorithm) = document.with_view(|view| {
+                let root = view.document().root_element();
+                let node = pick(root).ok_or_else(|| answer("nothing picked"))?;
+                let signature = root
+                    .descendants()
+                    .find(|n| is(*n, DSIG, "Signature"))
+                    .ok_or_else(|| answer("no signature"))?;
+                Ok::<_, SamlError>((
+                    view.identity_of(node).map_err(|e| answer(e.to_string()))?,
+                    signature_algorithm(signature)?,
+                ))
+            })?;
+            check_signature(security, &document, target, algorithm, certificates).map(|_| ())
         },
         SamlError::Answer,
     )
@@ -674,3 +789,6 @@ pub async fn fetch_idp_metadata(allow_private: bool, url: &str) -> Result<IdpMet
         std::str::from_utf8(response.body()).map_err(|_| metadata("the document isn't UTF-8"))?;
     parse_idp_metadata(xml)
 }
+
+#[cfg(test)]
+mod tests;
