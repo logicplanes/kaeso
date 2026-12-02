@@ -776,5 +776,6 @@
   "org.general.limitsZoneSaved": "限额现在按 {zone} 重新计算",
   "org.general.limitsZoneFollows": "限额现在按实例时区重新计算",
   "org.general.limitsZone": "限额时区",
-  "org.general.limitsZoneHint": "每日、每周和每月限额按此时区重新开始计算。"
+  "org.general.limitsZoneHint": "每日、每周和每月限额按此时区重新开始计算。",
+  "org.guardrails.endpoint": "端点"
 }

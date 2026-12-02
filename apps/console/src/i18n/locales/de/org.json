@@ -776,5 +776,6 @@
   "org.general.limitsZoneSaved": "Limits beginnen jetzt in {zone} neu",
   "org.general.limitsZoneFollows": "Limits beginnen jetzt in der Zeitzone der Instanz neu",
   "org.general.limitsZone": "Zeitzone für Limits",
-  "org.general.limitsZoneHint": "Tages-, Wochen- und Monatslimits beginnen in ihr neu."
+  "org.general.limitsZoneHint": "Tages-, Wochen- und Monatslimits beginnen in ihr neu.",
+  "org.guardrails.endpoint": "Endpunkt"
 }

@@ -19,7 +19,7 @@ order: 4
 
 位于私有网络的地址只有在安装允许其网络（`guardrails.allowed_networks`，见[配置](../self-hosting/configuration.md#防护规则)）时才可用。纯 `http` 只能用于这些网络，Kaeso 也从不跟随重定向。
 
-每行的菜单中有**编辑**、**测试**、**新密钥**和**删除**。**新密钥**会立即替换签名密钥。**测试**会像真实请求一样发送一段示例提示词，或一段提示词加一条回复，并显示判定结果；示例的任何内容都不会被保存。
+每行的菜单中有**编辑**、**测试**、**新密钥**和**删除**。**新密钥**会立即替换签名密钥。**测试**会像真实请求一样，为您选择的端点发送一段示例提示词，或一段提示词加一条回复，并显示判定结果；示例的任何内容都不会被保存。
 
 ## 选择项目
 
@@ -40,22 +40,45 @@ order: 4
 | 支付卡号 | 13 到 19 位数字（也可带空格或连字符）且通过 Luhn 校验，记为 `[CARD_1]` |
 | IP 地址 | IPv4 和 IPv6 地址，记为 `[IP_1]` |
 
-在同一个请求中，相同的值始终得到相同的占位符，因此模型仍能区分两个人。两个检测器找到的值重叠时，拦截的检测器仍会拒绝请求，遮盖的检测器也仍会遮盖位于另一检测器仅计数的值之内的值。规则读取系统提示词和消息的文本、工具结果以及工具调用的参数；媒体和工具定义保持不变。
+在同一个请求中，相同的值始终得到相同的占位符，因此模型仍能区分两个人。两个检测器找到的值重叠时，拦截的检测器仍会拒绝请求，遮盖的检测器也仍会遮盖位于另一检测器仅计数的值之内的值。在对话中，规则读取系统提示词和消息的文本、工具结果以及工具调用的参数；媒体和工具定义保持不变。在其他请求中，规则读取[请求](#请求)列出的每段文本。
 
 最多可添加 20 个自定义模式：名称由小写字母、数字和 `_` 组成，正则表达式最多 500 个字符，使用 Rust `regex` crate 的语法，其匹配时间与文本长度成线性关系。`order_id` 的匹配会变为 `[ORDER_ID_1]`。
 
 - **在请求日志中遮盖**会在[请求日志](request-logs.md)中保存占位符，仅计数的值也一样。请求会原样发出，而日志中不保留任何值。
-- **在回复中还原**会在回复到达应用之前，把模型回复中出现的占位符换回原始值。在流中，Kaeso 最多暂扣一个占位符的长度，因此跨两段的占位符也能被找到。流会还原文本，完整回复还会还原工具调用参数。
+- **在回复中还原**会在回复到达应用之前，把模型回复中出现的占位符换回原始值。在流中，Kaeso 最多暂扣一个占位符的长度，因此跨两段的占位符也能被找到。流会还原文本，完整回复还会还原工具调用参数。没有文本的回复（例如向量、分数、图像、音频和视频）以及批处理的输出不会还原任何内容。
 
 **试用规则**会在保存规则之前检查一段示例文本；Kaeso 不会保存其中任何内容。姓名、邮寄地址和其他自由形式的个人数据需要语言模型来识别：请为此使用[您自己的服务](#添加防护规则)。检查器会显示每种类型找到的值的数量（从不显示值本身），`kaeso_masked_values_total{detector, action}` 会统计它们。
 
 ## Kaeso 检查哪些请求
 
-防护规则检查聊天请求：OpenAI Chat Completions 和 Responses、Anthropic Messages、Gemini 以及 Playground。嵌入、重排序、决策、图像、音频、视频、实时会话和 token 计数不经检查直接通过。
+请求阶段检查每个带有文本的请求：
 
-请求阶段每个请求只运行一次：在 Kaeso 读取请求并确认调用方可以使用该模型之后，在[响应缓存](response-cache.md)和[别名路由](../concepts/alias-routes.md)的第一步之前。被拦截的请求永远不会由缓存回答，路由的每一步收到的都是检查后的文本。
+| 请求 | Kaeso 检查的文本 |
+| --- | --- |
+| 聊天：OpenAI Chat Completions 和 Responses、Anthropic Messages、Gemini 以及 Playground | 系统提示词、消息、工具结果以及工具调用的参数 |
+| Token 计数 | 与聊天请求相同 |
+| 嵌入 | 每个文本输入；以 token ID 发送的输入不经读取直接通过 |
+| 重排序 | 查询和每个文档 |
+| 决策 | 输入，以及每个问题的指令和描述 |
+| 图像和视频 | 提示词和反向提示词 |
+| 语音和对话 | 要朗读的文本、对话的每一行以及指令 |
+| 音效和音乐 | 描述 |
+| 批处理 | 上传文件时，批处理文件的每一行 |
+
+以下内容不经检查直接通过：
+
+- 实时会话。
+- 转录、音频翻译和变声。
+- 请求中的图像、音频、视频和文档；防护规则只收到它们的类型和大小。
+- 工具定义，以及以 token ID 发送的嵌入输入。
+
+回复阶段只检查聊天回复。其他任何请求的回复都不经检查直接通过。
+
+请求阶段每个请求只运行一次：在 Kaeso 读取请求并确认调用方可以使用该模型之后，在[响应缓存](response-cache.md)和[别名路由](../concepts/alias-routes.md)的第一步之前。被拦截的请求永远不会由缓存回答，缓存以防护规则处理后的文本作为键，路由的每一步收到的都是检查后的文本。
 
 已超出某项请求速率的调用方会在 Kaeso 询问防护规则之前被拒绝。被拦截的请求不会到达任何服务商，也不产生费用，但会作为一个请求记入日志并计入请求速率。
+
+批处理文件的各行在您上传文件时、发送给服务商之前接受检查。被拦截的行会使整个文件被拒绝，错误会指出该行。被防护规则改写的行会根据检查后的请求重新写出；其他行按您写的原样发出。之后添加的防护规则不会检查已上传的文件。
 
 回复阶段在 Kaeso 为应用写出完整回复之前运行，来自响应缓存的回复也包括在内。只有当防护规则暂扣流时，流式回复才会被检查：Kaeso 会读取服务商的完整流，检查后再以流的形式发给应用，因此应用等待第一个 token 的时间会更长。
 
@@ -67,6 +90,7 @@ Kaeso 向防护规则的地址发送 JSON：
 {
   "id": "req_01KA2Z8M3C0Y6V1W9T4H5J7Q2E.request",
   "phase": "request",
+  "endpoint": "chat",
   "request_id": "req_01KA2Z8M3C0Y6V1W9T4H5J7Q2E",
   "organization": "org_01K9ZB2M7VQ6CG3N8R4T5W1X2Y",
   "project": "proj_01K9ZB3D1F8H2J4K6M8N0P2Q4R",
@@ -90,8 +114,19 @@ Kaeso 向防护规则的地址发送 JSON：
 ```
 
 - `phase` 为 `request` 或 `reply`。检查回复时会附加 `reply`，即包含回复各部分的一条 `assistant` 消息。
-- `model` 是应用发送的名称，包括别名。`format` 是应用的格式，`source` 为 `api`、`playground` 或 `test`；测试不会给出项目。
+- `endpoint` 说明请求要做什么：`chat`、`token_count`、`embedding`、`rerank`、`decision`、`image`、`video`、`speech`、`sound_effect` 或 `music`。在此字段出现之前编写的服务看到的消息和部分与以前相同。
+- `model` 是应用发送的名称，包括别名。`format` 是应用的格式，`source` 为 `api`、`playground`、`batch` 或 `test`；测试不会给出项目。
 - 部分可以是 `text`、`refusal`、`tool_call`（带 `id`、`name` 以及作为 JSON 文本的 `arguments`）、`tool_result`（带 `call_id`、`is_error` 和自己的 `content`）、`json`、`reasoning` 或 `other`。图像、音频、视频和文档分别为 `image`、`audio`、`video` 和 `document`，只带 `media_type` 和以字节计的 `size`，从不包含其字节内容。
+
+聊天以外的请求同样以消息的形式到达：
+
+| `endpoint` | `messages` |
+| --- | --- |
+| `embedding` | 一条 `user` 消息，每个输入一个 `text` 部分；以 token ID 发送的输入为 `other` |
+| `rerank` | 一条包含查询的 `user` 消息，然后是一条 `user` 消息，每个文档一个 `text` 部分 |
+| `decision` | 输入作为一条带 `text` 或 `json` 部分的 `user` 消息，或其自身的消息；然后每个问题一条 `system` 消息，包含其指令和描述 |
+| `image`、`video` | 一条 `user` 消息，包含提示词以及（如有）反向提示词 |
+| `speech`、`sound_effect`、`music` | 如有指令，则为一条 `system` 消息；然后是一条 `user` 消息，包含文本和对话的每一行 |
 
 ## 回答
 
@@ -134,7 +169,7 @@ Kaeso 像 [Standard Webhooks](https://www.standardwebhooks.com) 的投递一样�
 
 ## 应用看到的内容
 
-被拦截的请求会以应用自身的格式收到 400，错误类型为内容过滤。消息会写明防护规则并附上其原因，例如 "The guardrail `PII check` blocked this request: Customer data can't go to a model." 被拦截的回复则会写 "blocked the model's reply"。Kaeso 不会回退到路由的其他步骤，因为每一步收到的都是同一个请求。
+被拦截的请求会以应用自身的格式收到 400，错误类型为内容过滤；Cohere 的重排序格式将其写为 498，ElevenLabs 的格式没有内容过滤错误，因此写为 500。消息会写明防护规则并附上其原因，例如 "The guardrail `PII check` blocked this request: Customer data can't go to a model." 被拦截的回复则会写 "blocked the model's reply"。Kaeso 不会回退到路由的其他步骤，因为每一步收到的都是同一个请求。
 
 设为出错时拒绝的防护规则失败时，应用会收到 503（OpenAI 格式中为 500）："The guardrail `PII check` could not check this request, so Kaeso refused it; try again shortly."
 

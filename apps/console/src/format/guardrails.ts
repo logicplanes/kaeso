@@ -1,4 +1,4 @@
-import type { GuardrailAction, GuardrailFailure, GuardrailPhase } from "~/api/generated/types";
+import type { GuardrailAction, GuardrailEndpoint, GuardrailFailure, GuardrailPhase } from "~/api/generated/types";
 import { t } from "~/i18n";
 
 export function guardrailActionLabel(a: GuardrailAction): string {
@@ -9,6 +9,44 @@ export function guardrailActionLabel(a: GuardrailAction): string {
 
 export function guardrailPhaseLabel(p: GuardrailPhase): string {
   return p === "reply" ? t("format.guardrail.reply", "Reply") : t("format.guardrail.request", "Request");
+}
+
+export const GUARDRAIL_ENDPOINTS: GuardrailEndpoint[] = [
+  "chat",
+  "token_count",
+  "embedding",
+  "rerank",
+  "decision",
+  "image",
+  "video",
+  "speech",
+  "sound_effect",
+  "music",
+];
+
+export function guardrailEndpointLabel(e: GuardrailEndpoint): string {
+  switch (e) {
+    case "token_count":
+      return t("format.guardrail.endpoint.tokenCount", "Token count");
+    case "embedding":
+      return t("format.guardrail.endpoint.embedding", "Embedding");
+    case "rerank":
+      return t("format.guardrail.endpoint.rerank", "Rerank");
+    case "decision":
+      return t("format.guardrail.endpoint.decision", "Decision");
+    case "image":
+      return t("format.guardrail.endpoint.image", "Image prompt");
+    case "video":
+      return t("format.guardrail.endpoint.video", "Video prompt");
+    case "speech":
+      return t("format.guardrail.endpoint.speech", "Speech");
+    case "sound_effect":
+      return t("format.guardrail.endpoint.soundEffect", "Sound effect");
+    case "music":
+      return t("format.guardrail.endpoint.music", "Music");
+    default:
+      return t("format.guardrail.endpoint.chat", "Chat");
+  }
 }
 
 export function guardrailFailureLabel(f: GuardrailFailure): string {

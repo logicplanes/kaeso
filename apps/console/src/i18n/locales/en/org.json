@@ -83,6 +83,7 @@
   "org.guardrails.detector.secrets": "Secrets and API keys",
   "org.guardrails.editHint": "Every project that uses it gets the change at once.",
   "org.guardrails.editTitle": "Edit {name}",
+  "org.guardrails.endpoint": "Endpoint",
   "org.guardrails.enterSample": "Enter a sample to check",
   "org.guardrails.enterUrl": "Enter its address",
   "org.guardrails.failure": "Failure",

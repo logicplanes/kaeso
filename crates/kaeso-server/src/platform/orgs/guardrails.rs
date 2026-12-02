@@ -812,6 +812,12 @@ fn mask_parts(m: &mut kaeso_core::masking::Masker<'_>, parts: &mut [contract::Pa
                     changed = true;
                 }
             }
+            contract::Part::Json { text } => {
+                if let Some(out) = m.text(text) {
+                    *text = out;
+                    changed = true;
+                }
+            }
             contract::Part::ToolCall { arguments, .. } => {
                 if let Some(out) = m.text(arguments) {
                     *arguments = out;

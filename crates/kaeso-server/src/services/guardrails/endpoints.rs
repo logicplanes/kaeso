@@ -276,7 +276,11 @@ pub fn replace_decision(r: &mut DecideRequest, with: &[Said]) -> Result<(), Miss
 fn prompts(prompt: Option<&String>, negative: Option<&String>) -> Vec<Said> {
     vec![said(
         "user",
-        prompt.into_iter().chain(negative).map(|t| text(t)).collect(),
+        prompt
+            .into_iter()
+            .chain(negative)
+            .map(|t| text(t))
+            .collect(),
     )]
 }
 
@@ -452,4 +456,169 @@ fn write(mut groups: Vec<Group<'_>>, with: &[Said]) -> Result<(), Misshapen> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+    use super::*;
+    use kaeso_kpp::{
+        Choice, ChoiceOption, ChoiceValue, DialogueLine, Level, Message, Predicate, Question,
+        RerankDocument, Role, Score,
+    };
+
+    fn raw(s: &str) -> RawJson {
+        RawJson::from_string(s.to_owned()).unwrap()
+    }
+
+    fn question(instructions: Option<Instructions>, kind: QuestionKind) -> Question {
+        let mut q = Question::new(None, kind);
+        q.instructions = instructions;
+        q
+    }
+
+    fn requests() -> Vec<Request> {
+        let mut speech = SpeechRequest::new("m", SpeechOperation::Dialogue);
+        speech.instructions = Some("Calmly".to_owned());
+        speech.dialogue = vec![
+            DialogueLine::new("Hello", None),
+            DialogueLine::new("Hi", None),
+        ];
+        let mut effect = SpeechRequest::new("m", SpeechOperation::SoundEffect);
+        effect.input = Some("A click".to_owned());
+        let mut image = ImageRequest::new("m", kaeso_kpp::ImageOperation::default());
+        image.prompt = Some("A fox".to_owned());
+        image.negative_prompt = Some("No dogs".to_owned());
+        let mut video = VideoRequest::new("m", kaeso_kpp::VideoOperation::default());
+        video.prompt = Some("A lake".to_owned());
+        let decide = DecideRequest::new("m", DecisionInput::Json(raw(r#"{"text":"Hi"}"#)))
+            .with_question(question(
+                Some(Instructions::Text("Polite?".to_owned())),
+                QuestionKind::Predicate(Predicate::new(
+                    Some(Description::Text("It is".to_owned())),
+                    Some(Description::Json(raw(r#"{"no":"It is not"}"#))),
+                )),
+            ))
+            .with_question(Question::new(
+                None,
+                QuestionKind::Choice(Choice::new(vec![ChoiceOption::new(
+                    ChoiceValue::Text("a".to_owned()),
+                    Some(Description::Text("First".to_owned())),
+                )])),
+            ))
+            .with_question(question(
+                Some(Instructions::Blocks(vec![Block::text("Rate it")])),
+                QuestionKind::Score(Score::new(vec![Level::new(
+                    None,
+                    Some(Description::Text("Low".to_owned())),
+                )])),
+            ));
+        let chat = DecideRequest::new(
+            "m",
+            DecisionInput::Messages(vec![Message::new(
+                Role::User,
+                vec![Block::text("One"), Block::text("Two")],
+            )]),
+        );
+        vec![
+            Request::Embed(EmbedRequest::new(
+                "m",
+                vec![
+                    EmbedInput::Text("One".to_owned()),
+                    EmbedInput::Tokens(vec![1, 2]),
+                ],
+            )),
+            Request::Rerank(RerankRequest::new(
+                "m",
+                "Which?",
+                vec![RerankDocument::new("One"), RerankDocument::new("Two")],
+            )),
+            Request::Decide(decide),
+            Request::Decide(chat),
+            Request::Image(image),
+            Request::Video(video),
+            Request::Speech(speech),
+            Request::Speech(effect),
+        ]
+    }
+
+    fn upper(messages: &mut [Said]) {
+        for part in messages.iter_mut().flat_map(|m| &mut m.content) {
+            if let Part::Text { text } = part {
+                *text = text.to_uppercase();
+            }
+        }
+    }
+
+    #[test]
+    fn every_request_takes_its_own_parts_back_and_writes_changed_text() {
+        for mut req in requests() {
+            let before = req.clone();
+            let mut listed = conversation(&req);
+            assert!(!listed.is_empty());
+            replace_request(&mut req, &listed).unwrap();
+            assert_eq!(req, before, "its own parts change nothing");
+            upper(&mut listed);
+            replace_request(&mut req, &listed).unwrap();
+            assert_eq!(conversation(&req), listed, "{:?}", req.kind());
+        }
+    }
+
+    #[test]
+    fn a_replacement_of_another_shape_is_refused_and_writes_nothing() {
+        for req in requests() {
+            let listed = conversation(&req);
+            let mut more = listed.clone();
+            upper(&mut more);
+            more.last_mut().unwrap().content.push(text("more"));
+            let mut fewer = listed.clone();
+            fewer.pop();
+            let mut role = listed.clone();
+            role[0].role = "assistant".to_owned();
+            let mut kind = listed.clone();
+            kind[0].content[0] = Part::Reasoning {};
+            for odd in [more, fewer, role, kind] {
+                let mut changed = req.clone();
+                assert_eq!(replace_request(&mut changed, &odd), Err(Misshapen));
+                assert_eq!(changed, req, "{:?}", req.kind());
+            }
+        }
+    }
+
+    #[test]
+    fn each_request_names_its_endpoint_and_audio_requests_none() {
+        let kinds: Vec<Option<Endpoint>> = requests().iter().map(Endpoint::of).collect();
+        assert_eq!(
+            kinds,
+            [
+                Endpoint::Embedding,
+                Endpoint::Rerank,
+                Endpoint::Decision,
+                Endpoint::Decision,
+                Endpoint::Image,
+                Endpoint::Video,
+                Endpoint::Speech,
+                Endpoint::SoundEffect
+            ]
+            .map(Some)
+        );
+        let change = SpeechRequest::new("m", SpeechOperation::VoiceChange);
+        assert_eq!(Endpoint::of(&Request::Speech(change)), None);
+        assert_eq!(
+            serde_json::to_value(Endpoint::ALL).unwrap(),
+            serde_json::json!([
+                "chat",
+                "token_count",
+                "embedding",
+                "rerank",
+                "decision",
+                "image",
+                "video",
+                "speech",
+                "sound_effect",
+                "music"
+            ])
+        );
+    }
 }

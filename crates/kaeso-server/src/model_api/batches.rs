@@ -400,6 +400,12 @@ async fn check(
         caller.service_account_id,
     )
     .await?;
+    let armed = crate::services::guardrails::of_project(state, caller.project_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "cannot load a project's guardrails");
+            crate::services::guardrails::unloaded()
+        })?;
     let mut first: Option<(&'static str, DialectId, RequestKind, String)> = None;
     let mut target = None;
     let mut ids = HashSet::new();
@@ -463,7 +469,7 @@ async fn check(
                 .await
                 .map_err(|_| translating_busy())?;
         }
-        let mut body_fields = raw_object(body_raw.get().as_bytes())
+        let body_fields = raw_object(body_raw.get().as_bytes())
             .ok_or_else(|| at_line(n, "`body` must be an object.".to_owned()))?;
         if field_bool(&body_fields, "stream") == Some(true) {
             return Err(at_line(
@@ -492,13 +498,28 @@ async fn check(
             }
             Some(_) => {}
         }
-        dispatch::decode_checked_request(kind, &checked_body, &HeaderList::new())
+        let decoded = dispatch::decode_checked_request(kind, &checked_body, &HeaderList::new())
             .map_err(|e| at_line(n, e.message))?;
         if target.is_none() {
             target = Some(resolve(state, caller, &models, n, &model, dialect).await?);
         }
         let Some((_, eff, _)) = &target else {
             continue;
+        };
+        let guarded = if armed.is_empty() {
+            None
+        } else {
+            let line = Line {
+                n,
+                dialect,
+                bytes: body_raw.get().len(),
+            };
+            guard_line(state, caller, &armed, line, &eff.provider, decoded).await?
+        };
+        let mut body_fields = match &guarded {
+            Some(body) => raw_object(body.as_bytes())
+                .ok_or_else(|| at_line(n, "`body` must be an object.".to_owned()))?,
+            None => body_fields,
         };
         let sent_model = serde_json::value::to_raw_value(eff.sent_model())
             .map_err(|e| at_line(n, e.to_string()))?;
@@ -526,6 +547,70 @@ async fn check(
         },
         held,
     ))
+}
+
+struct Line {
+    n: usize,
+    dialect: DialectId,
+    bytes: usize,
+}
+
+// A line of a batch passes the project's request-phase guardrails as a live request does. A
+// line they rewrite is written again from the checked request; one they leave alone goes to the
+// provider as the app wrote it.
+async fn guard_line(
+    state: &AppState,
+    caller: &Caller,
+    armed: &crate::services::guardrails::Armed,
+    line: Line,
+    provider: &ProviderRef,
+    mut req: kaeso_kpp::Request,
+) -> Result<Option<String>, KppError> {
+    use crate::services::guardrails::{self, Action};
+    let Some(endpoint) = guardrails::endpoints::Endpoint::of(&req) else {
+        return Ok(None);
+    };
+    let ctx = guardrails::Context {
+        request_id: RequestId::new().to_string(),
+        organization: OrgId::from_uuid(caller.org_id).to_string(),
+        project: ProjectId::from_uuid(caller.project_id).to_string(),
+        key: caller
+            .key_id
+            .map(|k| kaeso_core::id::ApiKeyId::from_uuid(k).to_string()),
+        member: caller
+            .user_id
+            .map(|u| kaeso_core::id::UserId::from_uuid(u).to_string()),
+        service_account: caller
+            .service_account_id
+            .map(|s| kaeso_core::id::ServiceAccountId::from_uuid(s).to_string()),
+        model: req.model().to_owned(),
+        format: line.dialect.as_str(),
+        source: "batch",
+        endpoint,
+        request_bytes: line.bytes,
+    };
+    let mut runs = Vec::new();
+    let mut masks = guardrails::Masks::default();
+    Box::pin(guardrails::check_request(
+        state, armed, &ctx, &mut req, &mut runs, &mut masks,
+    ))
+    .await
+    .map_err(|e| {
+        let status = e.status.unwrap_or(400);
+        let message = format!("Line {} of the file: {}", line.n, e.message);
+        error(e.kind, status, message).with_param("file")
+    })?;
+    if !runs.iter().any(|r| r.action == Action::Replace) {
+        return Ok(None);
+    }
+    let mut ectx = kaeso_codecs::EgressCtx::for_kind(req.kind(), kaeso_kpp::StreamMode::Off)
+        .with_provider(provider.id())
+        .with_responses_profile(provider.responses());
+    let encoded = dispatch::encode_request(line.dialect, &req, &mut ectx)
+        .map_err(|e| at_line(line.n, e.message))?;
+    String::from_utf8(encoded.body)
+        .map(Some)
+        .map_err(|e| at_line(line.n, e.to_string()))
 }
 
 type Target = (
