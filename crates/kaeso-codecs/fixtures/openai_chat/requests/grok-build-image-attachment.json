@@ -1,0 +1,67 @@
+{
+  "model": "claude-sonnet-5-5",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a coding assistant working in the user's workspace."
+    },
+    {
+      "role": "user",
+      "content": "<user_info>The workspace is a small TypeScript project.</user_info>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+            "dimensions": {
+              "width": 0,
+              "height": 0
+            }
+          },
+          "providerOptions": {
+            "cursor": {
+              "mimeType": "image/png"
+            }
+          }
+        },
+        {
+          "type": "text",
+          "text": "<image_files>\nThe following image was attached: square.png\n</image_files>"
+        },
+        {
+          "type": "text",
+          "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>"
+        }
+      ]
+    }
+  ],
+  "stream": true,
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file from the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The file to read."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    }
+  ],
+  "user": "00000000-0000-4000-8000-000000000000",
+  "stream_options": {
+    "include_usage": true
+  }
+}

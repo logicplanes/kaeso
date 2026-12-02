@@ -1,3 +1,4 @@
+pub mod batches;
 mod blocks;
 mod check;
 pub(crate) mod common;

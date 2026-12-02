@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE batches SET settling_until = $3 WHERE id = $1 AND accounted_at IS NULL AND (settling_until IS NULL OR settling_until <= $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb04759e4d337a705caabad136a787c698c014978d667292ea36f2984f2185fb"
+}

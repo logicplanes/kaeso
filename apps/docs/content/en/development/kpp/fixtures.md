@@ -48,7 +48,7 @@ Each dialect folder has `requests/`, `responses/`, `streams/` where the endpoint
 | `streams/<name>.sse` | The exact SSE bytes |
 | `errors/<name>.json` and `errors/<name>.meta.json` | An error body, and `{"status": …, "headers": {…}}`. When the codec answers apps with another body, such as the OpenAI error shape for SpaceX's string `error`, `"encoded"` holds that body and the round trip compares against it |
 
-Some endpoints have subfolders of their own: `count_tokens/` for Anthropic and Gemini and `input_tokens/` for OpenAI Responses, inside `requests/` and `responses/`, and `models/` for model listings (`anthropic_messages/models/`, `gemini/models/`, and `openai_chat/models/`, which all three OpenAI codecs use).
+Some endpoints have subfolders of their own: `count_tokens/` for Anthropic and Gemini and `input_tokens/` for OpenAI Responses, inside `requests/` and `responses/`, and `models/` for model listings (`anthropic_messages/models/`, `gemini/models/`, and `openai_chat/models/`, which all three OpenAI codecs use). Anthropic's Message Batches have `anthropic_messages/batches/`, with `.jsonl` files for results.
 
 Recordings from other providers that speak a dialect, such as an OpenAI-compatible API, go into `<dialect>/providers/<id>/`, named by the provider's id in `crates/kaeso-core/src/provider.rs`. That folder has the same `requests/`, `responses/`, `streams/` and `errors/` subfolders, each only where the provider has files. `requests/` holds requests that only this provider accepts; every name in it must differ from the dialect's own request fixtures.
 

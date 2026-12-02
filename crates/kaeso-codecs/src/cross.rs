@@ -32,6 +32,7 @@ pub const EXTRAS_ALLOWLIST: &[(DialectId, Scope, &str)] = &[
     ),
     (DialectId::AnthropicMessages, "reasoning", "display"),
     (DialectId::OpenAiChat, "image", "image_url.detail"),
+    (DialectId::OpenAiChat, "image", "image_url.dimensions"),
     (DialectId::OpenAiChat, "document", "file.filename"),
     (DialectId::OpenAiChat, "request", "prompt_cache_key"),
     (DialectId::OpenAiResponses, "request", "prompt_cache_key"),
@@ -311,8 +312,18 @@ pub fn is_droppable_value(origin: DialectId, scope: &str, key: &str, value: &Raw
         (DialectId::OpenAiResponses, "request", "text.verbosity") => {
             matches!(value.parse::<String>().as_deref(), Ok("low" | "high"))
         }
+        (DialectId::OpenAiChat, "image", "providerOptions") => grok_build_options(value),
         _ => false,
     }
+}
+
+// Grok Build (formerly Cursor) records an attached image's media type for its own backend,
+// `{"cursor": {"mimeType": "image/png"}}`, which the data URL carries too.
+fn grok_build_options(value: &RawJson) -> bool {
+    matches!(
+        value.parse::<serde_json::Map<String, serde_json::Value>>(),
+        Ok(options) if !options.is_empty() && options.keys().all(|k| k == "cursor")
+    )
 }
 
 /// Request fields that ask for nothing at these values, by origin, key and value as JSON text:

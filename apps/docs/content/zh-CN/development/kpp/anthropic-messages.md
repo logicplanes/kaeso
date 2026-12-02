@@ -7,7 +7,7 @@ order: 4
 在这里查阅 Anthropic Messages 格式的任意字段：它在 KPP 中的位置，以及映射的来源。修改编解码器读写该字段的方式之前，先查看这里。
 
 - **编解码器：**`kaeso_codecs::anthropic_messages::AnthropicMessages`（`crates/kaeso-codecs/src/anthropic_messages/`）
-- **端点：**`POST /v1/messages`（JSON 和 SSE）、`POST /v1/messages/count_tokens`，以及[模型端点](#模型)
+- **端点：**`POST /v1/messages`（JSON 和 SSE）、`POST /v1/messages/count_tokens`、[模型端点](#模型)，以及 [Message Batches](anthropic-message-batches.md) 的端点
 - **Fixture：**`crates/kaeso-codecs/fixtures/anthropic_messages/`
 
 **来源。** 这些映射依据以下来源：
@@ -112,6 +112,7 @@ Schema `CreateMessageParams` 和 `CountMessageTokensParams`。
 |---|---|---|
 | `system` | 文本块数组形式的 `system` | 系统提示中的其他块 → `Unsupported`。 |
 | `messages[].blocks` | 数组形式的 `content` | 空文本块会被丢弃，因为 Anthropic 不接受它们。丢弃推理或空文本后变空的消息会被省略。 |
+| 空文本上的缓存提示 | 紧挨在前的文本块上的 `cache_control` | Anthropic 不接受空文本上的 `cache_control`，该文本块已有的提示保持不变。前面没有文本块时（例如在消息开头或图片之后），该提示被丢弃。 |
 | 并非来自 Anthropic 或来自另一个 Anthropic 服务商的 `Block::Reasoning` | 丢弃 | [推理](reasoning.md)。这也包括应用以推理数据块发回的其他方言的推理：它只会发往自己的服务商。 |
 | 没有非空签名的 `thinking` | 自有块（从 Anthropic Messages 读取）：按收到时的原样写出，缺失的 `signature` 保持缺失，`""`（形式标记 `empty_signature`）保持为 `""`；其他块丢弃 | 只包含这种自有块的助手轮次会保留。并非从 Anthropic Messages 读取的未签名 Anthropic 推理（由代码构建，没有 Anthropic extras）会被丢弃，因为 Anthropic 会拒绝未签名的思考块。`redacted_thinking` 会被回放。 |
 | 带 base64 `data:` URL 的 `Source::Url`（来自其他方言） | `source: {type: base64, media_type, data}` | 不是 base64 的 `data:` URL → `Unsupported`；媒体类型的检查方式与 base64 相同。 |

@@ -7,7 +7,7 @@ order: 4
 Look up any field of the Anthropic Messages format here: where it goes in KPP and the source of its mapping. Check it before you change how the codec reads or writes that field.
 
 - **Codec:** `kaeso_codecs::anthropic_messages::AnthropicMessages` (`crates/kaeso-codecs/src/anthropic_messages/`)
-- **Endpoints:** `POST /v1/messages` (JSON and SSE), `POST /v1/messages/count_tokens`, and the [models](#models) endpoints
+- **Endpoints:** `POST /v1/messages` (JSON and SSE), `POST /v1/messages/count_tokens`, the [models](#models) endpoints, and the [Message Batches](anthropic-message-batches.md) endpoints
 - **Fixtures:** `crates/kaeso-codecs/fixtures/anthropic_messages/`
 
 **Sources.** The mappings follow these sources:
@@ -112,6 +112,7 @@ What `encode_request` writes for a KPP request that did not come from Anthropic 
 |---|---|---|
 | `system` | `system` as an array of text blocks | Other blocks in the system prompt → `Unsupported`. |
 | `messages[].blocks` | `content` as an array | Empty text blocks are dropped, because Anthropic rejects them. Messages left empty after dropping reasoning or empty text are left out. |
+| a cache hint on empty text | `cache_control` on the text block right before it | Anthropic refuses `cache_control` on empty text, and that block keeps a hint of its own. Without a text block before it, as at the start of a message or after an image, the hint is dropped. |
 | `Block::Reasoning` not from Anthropic, or from another Anthropic provider | dropped | [Reasoning](reasoning.md). This includes another dialect's reasoning that an app sent back in a reasoning blob: it goes to its own provider only. |
 | `thinking` without a non-empty signature | own blocks (read from Anthropic Messages): written as received, an absent `signature` stays absent and `""` (form `empty_signature`) stays `""`; others dropped | An assistant turn that holds only such an own block is kept. Unsigned Anthropic reasoning that was not read from Anthropic Messages (built by code, without Anthropic extras) is dropped, because Anthropic rejects unsigned thinking blocks. `redacted_thinking` is replayed. |
 | `Source::Url` with a base64 `data:` URL (from another dialect) | `source: {type: base64, media_type, data}` | A `data:` URL that is not base64 → `Unsupported`; media types are checked as for base64. |
