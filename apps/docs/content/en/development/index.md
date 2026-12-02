@@ -17,7 +17,7 @@ These pages are for people who change Kaeso itself. Everything lives in one repo
 | `e2e/` | The official Python SDKs against KPP, the gateway, its MCP portal, a fresh install and the Helm chart | Python |
 | `fuzz/` | Fuzz targets for every KPP decoder | Rust |
 | `deploy/` | The Dockerfiles, the self-hosting `compose.yaml`, the Helm chart, the platform templates and the development stack | Docker, Helm |
-| `plugins/` | The Claude Code and Cursor plugins for Kaeso's MCP server | JSON, Markdown |
+| `plugins/` | The Claude Code and Grok Build (formerly Cursor) plugins for Kaeso's MCP server | JSON, Markdown |
 | `openapi.json` | The Platform API document, generated from the gateway's code | |
 
 Cargo builds the Rust workspace and pnpm the TypeScript workspace, both from the repository root.

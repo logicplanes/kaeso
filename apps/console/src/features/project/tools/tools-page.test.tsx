@@ -383,7 +383,7 @@ describe("Project › Tools › Connect", () => {
     for (const [client, text] of [
       ["Claude", "In Claude, open Settings › Connectors, choose Add custom connector and paste the portal address."],
       ["ChatGPT", "In ChatGPT, open Settings › Apps & Connectors, create a connector and paste the portal address."],
-      ["Cursor", "Add to Cursor"],
+      ["Grok Build", "Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings."],
       ["GitHub Copilot", "Add to VS Code"],
     ] as const) {
       await user.click(screen.getByRole("button", { name: `Add to ${client}` }));
@@ -392,6 +392,16 @@ describe("Project › Tools › Connect", () => {
       await user.click(within(dialog).getByRole("button", { name: "Finish" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: `Add this portal to ${client}` })).not.toBeInTheDocument());
     }
+    await user.click(screen.getByRole("button", { name: "Add to Grok Build" }));
+    const grokBuild = new URL(
+      within(await screen.findByRole("dialog", { name: "Add this portal to Grok Build" }))
+        .getByRole("link", { name: "Add to Grok Build" })
+        .getAttribute("href") ?? "",
+    );
+    expect(`${grokBuild.protocol}//${grokBuild.host}${grokBuild.pathname}`).toBe("cursor://anysphere.cursor-deeplink/mcp/install");
+    expect(JSON.parse(atob(grokBuild.searchParams.get("config") ?? ""))).toEqual({ url: `${window.location.origin}/mcp/proj_checkout` });
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add this portal to Grok Build" })).not.toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", expect.stringContaining("/keys?create=true"));
     const clients = screen.getByRole("grid", { name: "Connected clients" });
     expect(within(clients).getByRole("row", { name: /^Claude/ })).toHaveTextContent("receives sign-ins at claude.ai");

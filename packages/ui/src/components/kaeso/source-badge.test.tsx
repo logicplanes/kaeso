@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SOURCE_MARK_LOOKS, SOURCE_MARKS, SOURCE_NAMES, SourceBadge } from "./source-badge.js";
+import { CLIENT_MARKS } from "./client-button.js";
 import { PROVIDER_MARKS } from "./provider-marks.js";
 
 describe("SourceBadge", () => {
@@ -25,7 +26,7 @@ describe("SourceBadge", () => {
     expect(colours("opentelemetry")).toEqual(["text-mark-opentelemetry-orange", "text-mark-opentelemetry-blue"]);
     expect(colours("openrouter")).toEqual(["text-mark-openrouter"]);
     expect(colours("codex")).toEqual(["text-fg"]);
-    expect(colours("grok")).toEqual(["text-mark-xai"]);
+    expect(colours("grok")).toEqual(["text-fg"]);
   });
 
   it("colours the published marks without changing them, and splits OpenTelemetry's into its two colours shape for shape", () => {
@@ -67,12 +68,12 @@ describe("SourceBadge", () => {
     expect(container.querySelectorAll("svg")).toHaveLength(3);
   });
 
-  it("draws a different mark for every kind that has one, and OpenRouter's as its provider mark", () => {
+  it("draws a different mark for every kind that has one, OpenRouter's as its provider mark and the Grok Build TUI's as Grok Build's", () => {
     const marks = Object.values(SOURCE_MARKS);
     expect(marks.every((d) => d.length > 20)).toBe(true);
     expect(new Set(marks).size).toBe(marks.length);
     expect(SOURCE_MARKS.openrouter).toBe(PROVIDER_MARKS.openrouter?.d);
-    expect(SOURCE_MARKS.grok).toBe(PROVIDER_MARKS.xai?.d);
+    expect(SOURCE_MARKS.grok).toBe(CLIENT_MARKS.cursor);
     expect(Object.keys(SOURCE_NAMES).filter((k) => !SOURCE_MARKS[k])).toEqual(["http", "litellm"]);
   });
 });

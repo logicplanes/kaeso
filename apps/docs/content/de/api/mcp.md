@@ -20,7 +20,7 @@ Führen Sie dann `/mcp` in Claude Code aus und wählen Sie `kaeso`, um sich anzu
 
 Jeder Client unten meldet sich selbst per OAuth an. Er findet die Anmeldung von Kaeso in der ersten Antwort des Servers, registriert sich und öffnet Ihren Browser, sodass Sie nie einen Schlüssel kopieren.
 
-**Konto** › **Agenten** in der Konsole zeigt die MCP-Adresse Ihrer Installation neben den Zeichen von Claude, Cursor und GitHub Copilot. Jedes öffnet die Schritte für diesen Client, mit der Adresse Ihrer Installation: **Zu Claude hinzufügen** sowie Befehl und Plugin für Claude Code, **Zu Cursor hinzufügen** und **Zu VS Code hinzufügen** für GitHub Copilot.
+**Konto** › **Agenten** in der Konsole zeigt die MCP-Adresse Ihrer Installation neben den Zeichen von Claude, Grok Build (früher Cursor) und GitHub Copilot. Jedes öffnet die Schritte für diesen Client, mit der Adresse Ihrer Installation: **Zu Claude hinzufügen** sowie Befehl und Plugin für Claude Code, **Zu Grok Build hinzufügen** und **Zu VS Code hinzufügen** für GitHub Copilot.
 
 ### Claude Code
 
@@ -63,9 +63,9 @@ Melden Sie sich dann in einem Terminal an:
 codex mcp login kaeso
 ```
 
-### Cursor
+### Grok Build
 
-Fügen Sie den Server in `.cursor/mcp.json` eines Projekts hinzu, oder in `~/.cursor/mcp.json` für jedes Projekt:
+Grok Build behält die Pfade von Cursor: Fügen Sie den Server in `.cursor/mcp.json` eines Projekts hinzu, oder in `~/.cursor/mcp.json` für jedes Projekt. Die Grok Build TUI liest beide Dateien ebenfalls:
 
 ```json
 {
@@ -77,7 +77,7 @@ Fügen Sie den Server in `.cursor/mcp.json` eines Projekts hinzu, oder in `~/.cu
 }
 ```
 
-Cursor führt den Server in seinen MCP-Einstellungen auf und bittet Sie dort um die Anmeldung. Sie können **Kaeso** auch aus dem Cursor Marketplace installieren; es fragt nach der Adresse Ihrer Installation als `KAESO_URL`.
+Grok Build führt den Server in seinen MCP-Einstellungen auf und bittet Sie dort um die Anmeldung. Sie können **Kaeso** auch aus dem Grok Build Marketplace installieren; es fragt nach der Adresse Ihrer Installation als `KAESO_URL`.
 
 ### VS Code und GitHub Copilot
 
