@@ -115,7 +115,7 @@ export function SamlRows({ saml }: { saml: SamlView }) {
         description={
           saml.groups_attribute
             ? t("org.sso.fromAttribute", "From the attribute {name}.", { name: saml.groups_attribute })
-            : t("org.sso.groupsFromClaim", "From the attribute named like the group rules' claim.")
+            : t("org.sso.groupsFromClaim", "From the attribute the groups claim names.")
         }
       />
       <SettingsRow
@@ -305,7 +305,7 @@ export function SamlAttributes({ draft, onChange }: { draft: SamlDraft; onChange
       />
       <Input
         label={t("org.sso.groupsAttribute", "Groups attribute")}
-        description={t("org.sso.groupsAttributeHint", "Optional; empty reads the group rules' claim name.")}
+        description={t("org.sso.groupsAttributeHint", "Optional; empty uses the groups claim.")}
         placeholder={t("org.sso.groupsAttributeExample", "groups")}
         value={draft.groupsAttribute}
         onChange={(e) => onChange({ ...draft, groupsAttribute: e.target.value })}

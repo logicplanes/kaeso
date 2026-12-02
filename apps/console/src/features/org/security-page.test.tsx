@@ -641,7 +641,7 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("Takes the format the provider sends.")).toBeInTheDocument();
     expect(screen.getByText("The name id is the address.")).toBeInTheDocument();
     expect(screen.getByText("Not read; people set their own name.")).toBeInTheDocument();
-    expect(screen.getByText("From the attribute named like the group rules' claim.")).toBeInTheDocument();
+    expect(screen.getByText("From the attribute the groups claim names.")).toBeInTheDocument();
     expect(screen.getByText("Off; sign-in starts on Kaeso's sign-in page.")).toBeInTheDocument();
     expect(screen.getByText(/^Expired on /)).toBeInTheDocument();
     expect(screen.getByText("No expiry date given.")).toBeInTheDocument();
