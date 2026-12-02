@@ -536,7 +536,12 @@ pub(super) fn output_items(
         i += 1;
         match block {
             Block::ToolCall(c) => {
-                let id = generated_id("fc", &resp.id, index32);
+                let prefix = if namespaces.is_freeform(&c.name) {
+                    "ctc"
+                } else {
+                    "fc"
+                };
+                let id = generated_id(prefix, &resp.id, index32);
                 let mut node = namespaces.call_item(
                     &c.id,
                     &c.name,

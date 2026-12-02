@@ -11,6 +11,9 @@ pub struct ResponsesProfile {
     pub provider: &'static str,
     /// Whether `namespace` tools reach the provider; otherwise they become function tools.
     pub tool_namespaces: bool,
+    /// Whether freeform `custom` tools, such as Codex's `apply_patch`, reach the provider;
+    /// otherwise they become function tools with one string argument, `input`.
+    pub custom_tools: bool,
     /// The shape of the hosted `web_search` tool the provider takes.
     pub web_search: WebSearchTool,
     /// How reasoning items the app sends back are written.
@@ -91,6 +94,7 @@ impl ResponsesProfile {
     pub const OPENAI: ResponsesProfile = ResponsesProfile {
         provider: "OpenAI",
         tool_namespaces: true,
+        custom_tools: true,
         web_search: WebSearchTool::AsSent,
         reasoning_replay: ReasoningReplay::AsSent,
         openai_encrypted_reasoning: true,
@@ -100,12 +104,14 @@ impl ResponsesProfile {
         stores_responses: true,
     };
 
-    /// Another provider's Responses API: as OpenAI's, but without tool namespaces, Codex's
-    /// agent messages and `tool_choice` in a request without tools, which only OpenAI takes.
+    /// Another provider's Responses API: as OpenAI's, but without tool namespaces, freeform
+    /// tools, Codex's agent messages and `tool_choice` in a request without tools, which only
+    /// OpenAI takes.
     pub const fn compatible(provider: &'static str) -> Self {
         ResponsesProfile {
             provider,
             tool_namespaces: false,
+            custom_tools: false,
             input_items: InputItems::WithoutAgentMessages,
             tool_choice_without_tools: false,
             stores_responses: false,

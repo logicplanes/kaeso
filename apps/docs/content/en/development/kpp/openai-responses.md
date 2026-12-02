@@ -53,10 +53,11 @@ Request input items are compared by their keys instead. A message, its text and 
 | `tools[]` `namespace` | `ToolDef::Unknown` | Same-dialect only; for targets without namespaces, its tools become function tools ([tool namespaces](cross-format.md#tool-namespaces)). |
 | `tools[]` `web_search`, `web_search_2025_08_26`, `web_search_preview`, `web_search_preview_2025_03_11` | `ToolDef::Unknown` | Same-dialect only; for Anthropic, Anthropic's web search tool; for SpaceX, xAI's; left out for Chat Completions and where only a cached search is asked for ([hosted web search](hosted-web-search.md)). |
 | `max_tool_calls` and `include` `"web_search_call.action.sources"` (request, from Anthropic) | written for Anthropic's `web_search_20250305` | `max_uses` becomes `max_tool_calls`, and the sources are asked for so the results reach the app ([hosted web search](hosted-web-search.md)). SpaceX gets `max_turns` instead. |
-| `tools[]` other types (`file_search`, `mcp`, `custom`, …) | `ToolDef::Unknown` | Same-dialect only. |
+| `tools[]` `custom` | `ToolDef::Unknown` | Same-dialect only; for targets without freeform tools, a function tool with one string argument, `input` ([freeform tools](cross-format.md#freeform-tools)). |
+| `tools[]` other types (`file_search`, `mcp`, …) | `ToolDef::Unknown` | Same-dialect only. |
 | `tool_choice` `"auto"` / `"none"` / `"required"` | `ToolChoice::Auto` / `None` / `Required` typed | |
 | `tool_choice` `{type: function, name}` | `ToolChoice::Tool(name)` typed | With other keys: `ToolChoice::Unknown`. |
-| `tool_choice` `allowed_tools`, hosted-tool, `mcp`, `custom`, other strings | `ToolChoice::Unknown` | Same-dialect only. |
+| `tool_choice` `allowed_tools`, hosted-tool, `mcp`, `custom`, other strings | `ToolChoice::Unknown` | Same-dialect only; `custom` becomes `ToolChoice::Tool(name)` where its tool becomes a function ([freeform tools](cross-format.md#freeform-tools)). |
 | `parallel_tool_calls` | `parallel_tool_calls` typed | |
 | `text.format` `{type: text}` | `output = Text` | Absent is the canonical form; an explicit `{type: text}` is form. |
 | `text.format` `{type: json_object}` | `output = JsonObject` typed | |
@@ -166,7 +167,7 @@ A reply from another dialect is written as a complete `Response` object:
 - Stop reasons without an equivalent (`StopSequence`, `Refusal`, `PauseTurn`, `Other`) are reported as `completed`. This loses information: an Anthropic `pause_turn` asks the app to continue, and a Responses app can't tell. Message items are `incomplete` when the response is.
 - Reasoning of another dialect becomes a reasoning item with the id `rs_kaeso_…` ([reasoning blobs](reasoning.md#reasoning-blobs)). Its reasoning text is one `summary_text`, followed by its summaries, and `encrypted_content` is a reasoning blob of the original block. The blob is sent whether or not the app asked for it in `include`. Kaeso stores nothing, and the SDK agent loops send output items back as received.
 - Reply data this dialect can't show is left out ([replies](cross-format.md#replies)): foreign `Unknown` blocks, foreign citations and extras, images, documents and tool results.
-- Anthropic web searches become `web_search_call` items ([search replies](cross-format.md#tools-left-out)), and calls of flattened namespace tools get their `namespace` back ([tool namespaces](cross-format.md#tool-namespaces)).
+- Anthropic web searches become `web_search_call` items ([search replies](cross-format.md#tools-left-out)), and calls of flattened namespace tools get their `namespace` back ([tool namespaces](cross-format.md#tool-namespaces)). Calls of freeform tools sent as functions become `custom_tool_call` items ([freeform tools](cross-format.md#freeform-tools)).
 - Message, function call and web search items get the ids `msg_kaeso_…`, `fc_kaeso_…` and `ws_kaeso_…`. Requests recognise these Kaeso-invented ids and never send them to a provider.
 
 ## Input token count: `TokenCountsResource`

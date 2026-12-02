@@ -120,6 +120,18 @@ OpenAI Responses 的 `namespace` 工具把多个函数工具归在一个名称�
 
 `ResponsesProfile::tool_namespaces` 表示 Responses 目标是否接受命名空间；只有 `ResponsesProfile::OPENAI` 接受。`EgressCtx::with_tool_namespaces` 可为单个请求覆盖该设置。
 
+## 自由格式工具
+
+OpenAI Responses 的 `custom` 工具接受自由文本而不是 JSON 参数，可带一个 `format`：Lark 或正则表达式的 `grammar`，或 `text`。当 Codex 的模型目录写明 `apply_patch_tool_type: "freeform"` 时，Codex 就这样发送它的 `apply_patch` 工具。OpenAI 原样收到这些工具。其他所有目标改为收到一个函数工具：Anthropic、Chat Completions、Gemini、Amazon Bedrock，以及 SpaceX 等 Responses 服务商（SpaceX 对 `custom` 返回 422）。
+
+- **工具。** 函数保留工具的名称，只接受一个字符串参数 `input`。它的描述先是工具自己的描述，然后是一句要求把全部文本放进 `input` 的话，最后是语法，让模型仍然知道格式。服务商不会强制执行该语法。
+- **选择。** `tool_choice: {type: "custom", name}` 强制使用同名的函数。
+- **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用（参见 [Codex 工具历史](#codex-工具历史)）。
+- **回复。** Responses 回复或流会把对这种函数的调用变回 `custom_tool_call` 项，带有 `input` 文本和以 `ctc_` 开头的 `id`。调用完整后，流一次性发送整个输入：一个 `response.custom_tool_call_input.delta`，然后是 `.done`。参数中没有唯一一个字符串 `input` 时，按原样作为输入。
+- **拒绝。** 除 `type`、`name`、`description` 和 `format` 之外还有其他键（例如 `defer_loading`）的 `custom` 工具，以及除 `type` 和 `name` 之外还有其他键的 `custom` `tool_choice`。
+
+每个工具都以其路径（例如 `tools[1]`）记在回复的 `kaeso-adapted` 标头中。`ResponsesProfile::custom_tools` 表示 Responses 目标是否接受自由格式工具；只有 `ResponsesProfile::OPENAI` 接受。项和事件的结构遵循 OpenAI SDK 中的 `ResponseCustomToolCall` 和 `ResponseCustomToolCallInputDeltaEvent`。Fixture：`openai_responses/requests/codex-freeform-apply-patch.json`。
+
 ## 联合类型的工具 schema
 
 Anthropic、DeepSeek 和 SpaceX 只接受 schema 根部是对象的函数工具参数。有些应用会在根部放置 `oneOf`、`anyOf` 或 `allOf`：Codex Desktop 的 `automation_update` 工具（位于 `mcp__codex_app` 命名空间中）、由 Zod 的 `z.union` 或 `z.discriminatedUnion` 生成的 MCP 工具，以及根部为 `Union` 的 Pydantic 模型。对于这些目标，Kaeso 会把这样的根部合并为一个对象 schema。工具保留其名称，模型的调用按模型写出的样子返回给应用；应用会根据自己的 schema 校验参数。

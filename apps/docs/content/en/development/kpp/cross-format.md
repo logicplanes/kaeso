@@ -120,6 +120,18 @@ An OpenAI Responses `namespace` tool groups function tools under a name. Codex g
 
 `ResponsesProfile::tool_namespaces` says whether a Responses target takes namespaces; only `ResponsesProfile::OPENAI` does. `EgressCtx::with_tool_namespaces` overrides it for one request.
 
+## Freeform tools
+
+An OpenAI Responses `custom` tool takes free text instead of JSON arguments, in an optional `format`: a Lark or regular-expression `grammar`, or `text`. Codex sends its `apply_patch` tool this way when its model catalog says `apply_patch_tool_type: "freeform"`. OpenAI gets these tools as they are. Every other target gets a function tool instead: Anthropic, Chat Completions, Gemini, Amazon Bedrock, and Responses providers such as SpaceX, which answers `custom` with a 422.
+
+- **Tools.** The function keeps the tool's name and takes one string argument, `input`. Its description is the tool's own, then a sentence that asks for the whole text in `input`, then the grammar, so the model still knows the syntax. The provider doesn't enforce the grammar.
+- **Choices.** `tool_choice: {type: "custom", name}` forces the function of that name.
+- **Calls in the conversation.** A `custom_tool_call` becomes a call with the argument `input` ([Codex tool history](#codex-tool-history)).
+- **Replies.** A Responses reply or stream turns a call of such a function back into a `custom_tool_call` item with the `input` text and an `id` starting with `ctc_`. A stream sends the input whole once the call is complete: one `response.custom_tool_call_input.delta`, then `.done`. Arguments without a single `input` string become the input as written.
+- **Refused.** A custom tool with keys other than `type`, `name`, `description` and `format`, such as `defer_loading`, and a custom `tool_choice` with keys other than `type` and `name`.
+
+Each tool is named in the reply's `kaeso-adapted` header by its path, such as `tools[1]`. `ResponsesProfile::custom_tools` says whether a Responses target takes freeform tools; only `ResponsesProfile::OPENAI` does. The item and event shapes follow `ResponseCustomToolCall` and `ResponseCustomToolCallInputDeltaEvent` in the OpenAI SDKs. Fixture: `openai_responses/requests/codex-freeform-apply-patch.json`.
+
 ## Union tool schemas
 
 Anthropic, DeepSeek and SpaceX take a function tool's parameters only with an object at the root of the schema. Some apps put a `oneOf`, `anyOf` or `allOf` there: Codex Desktop's `automation_update` tool (in the `mcp__codex_app` namespace), MCP tools built from Zod's `z.union` or `z.discriminatedUnion`, and Pydantic models with a `Union` root. For these targets Kaeso merges such a root into one object schema. The tool keeps its name, and the model's calls go back to the app as the model wrote them; the app checks the arguments against its own schema.
