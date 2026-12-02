@@ -851,9 +851,6 @@ fn asks_for_one_hour_cache(request: &kaeso_kpp::Request) -> bool {
         })
 }
 
-// The context window Anthropic's `context-1m-…` beta names, whatever the catalogue lists.
-const LONG_CONTEXT_TOKENS: u64 = 1_000_000;
-
 // Every input token at the dearest input and cache price and every output token at the dearest
 // output and reasoning price, of the model's own prices and of each long-context tier's.
 fn dearest(request: &kaeso_kpp::Request, prices: &Fields) -> Fields {
@@ -905,10 +902,10 @@ impl WorstCase {
         WorstCase::continuing(request, body_bytes, 0, prices, provider)
     }
 
-    // The provider calls the model again after each search and bills the context it reads
-    // again, so the input is one window per search and one more. No provider documents a cap
-    // on those calls: a model that keeps asking for searches past its cap gets errors and
-    // more calls, which this doesn't hold.
+    /// As [`WorstCase::continuing`] for a request the provider may run further model calls
+    /// for: each call after the first reads up to the whole context window again, and every
+    /// search the cap allows costs its price. Only spend grows; token limits hold the request's
+    /// own input and output as before.
     pub fn running(
         request: &kaeso_kpp::Request,
         body_bytes: usize,
@@ -919,40 +916,37 @@ impl WorstCase {
     ) -> WorstCase {
         let mut prices = prices.clone();
         if run.long_context {
-            prices.context_limit = prices.context_limit.map(|c| c.max(LONG_CONTEXT_TOKENS));
+            prices.context_limit = prices
+                .context_limit
+                .map(|c| c.max(crate::cost::LONG_CONTEXT_TOKENS));
         }
         let worst = WorstCase::continuing(request, body_bytes, earlier, &prices, provider);
-        let priced = |input: u64| {
-            let output = u64::try_from(worst.output).unwrap_or(0);
-            crate::cost::cost(
-                &kaeso_kpp::Usage::new(input, output),
-                &dearest(request, &prices),
-            )
-        };
-        if run.searches == 0 {
-            if !run.long_context {
-                return worst;
-            }
-            // The size estimate may fall short of the tokens the provider counts, and the
-            // beta's prompts cross the long-context threshold by then.
-            let input = u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0);
-            return WorstCase {
-                nano_usd: crate::cost::nano_usd(priced(input)).max(worst.nano_usd),
-                ..worst
-            };
+        if run.searches == 0 && !run.long_context {
+            return worst;
         }
-        let Some(window) = prices.context_limit else {
-            return WorstCase {
-                bounded: false,
-                ..worst
-            };
+        let later_calls = run.calls.saturating_sub(1);
+        let reread = match prices.context_limit {
+            _ if run.searches == 0 => 0,
+            Some(window) => window.saturating_mul(later_calls),
+            None => {
+                return WorstCase {
+                    bounded: false,
+                    ..worst
+                };
+            }
         };
-        let calls = run.searches.saturating_add(1);
-        let cost = priced(window.saturating_mul(calls))
-            .checked_add(crate::cost::searches_cost(run.searches, &prices))
-            .unwrap_or(rust_decimal::Decimal::MAX);
+        // The size estimate may fall short of the tokens the provider counts, and a long
+        // prompt crosses a long-context threshold by then; so may any call after a search.
+        let input = u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0);
+        let output = u64::try_from(worst.output).unwrap_or(0);
+        let cost = crate::cost::cost(
+            &kaeso_kpp::Usage::new(input.saturating_add(reread), output),
+            &dearest(request, &prices),
+        )
+        .checked_add(crate::cost::searches_cost(run.searches, &prices))
+        .unwrap_or(rust_decimal::Decimal::MAX);
         WorstCase {
-            nano_usd: crate::cost::nano_usd(cost),
+            nano_usd: crate::cost::nano_usd(cost).max(worst.nano_usd),
             ..worst
         }
     }
@@ -1889,7 +1883,7 @@ mod tests {
     }
 
     #[test]
-    fn web_searches_reserve_a_context_window_each_and_one_more_and_their_price() {
+    fn web_searches_reserve_a_context_window_for_every_later_model_call_and_their_price() {
         use crate::cost::ProviderRun;
         let mut prices = priced("1", "5");
         prices.context_limit = Some(200_000);
@@ -1902,7 +1896,7 @@ mod tests {
         }]);
         let request = generate(Some(1000));
         let plain = WorstCase::of(&request, 4000, &prices, openai());
-        let run = |searches, prices: &Fields| {
+        let run = |searches, calls, prices: &Fields| {
             WorstCase::running(
                 &request,
                 4000,
@@ -1911,25 +1905,32 @@ mod tests {
                 openai(),
                 ProviderRun {
                     searches,
+                    calls,
                     long_context: false,
                 },
             )
         };
-        assert_eq!(run(0, &prices), plain);
-        let worst = run(5, &prices);
+        assert_eq!(run(0, 1, &prices), plain);
+        let worst = run(5, 6, &prices);
         assert_eq!(
             worst.nano_usd,
             crate::cost::nano_usd(
-                dec!(1200000) * dec!(1.25) / dec!(1000000)
+                dec!(1001000) * dec!(1.25) / dec!(1000000)
                     + dec!(1000) * dec!(5) / dec!(1000000)
                     + dec!(0.05)
             ),
-            "six windows of input at the cache write price, the output once, five searches"
+            "the request's own 1,000 tokens and five windows at the cache write price, the \
+             output once, five searches"
         );
         assert_eq!(
             (worst.tokens, worst.output, worst.bounded),
             (plain.tokens, plain.output, true),
             "token limits hold what they held"
+        );
+        assert_eq!(
+            run(5, 10, &prices).nano_usd,
+            crate::cost::nano_usd(dec!(1801000) * dec!(1.25) / dec!(1000000) + dec!(0.055)),
+            "Claude's loop of ten calls reads nine more windows"
         );
         prices.price_tiers = Some(vec![crate::catalogue::PriceTier {
             context_above: 100_000,
@@ -1938,9 +1939,9 @@ mod tests {
             ..crate::catalogue::PriceTier::default()
         }]);
         assert_eq!(
-            run(5, &prices).nano_usd,
-            crate::cost::nano_usd(dec!(2.4) + dec!(0.01) + dec!(0.05)),
-            "a window is longer than the tier's threshold, so it pays the tier"
+            run(5, 6, &prices).nano_usd,
+            crate::cost::nano_usd(dec!(2.002) + dec!(0.01) + dec!(0.05)),
+            "a window is longer than the tier's threshold, so all of it pays the tier"
         );
         let asks = {
             let mut g = kaeso_kpp::GenerateRequest::new("m");
@@ -1962,16 +1963,17 @@ mod tests {
             openai(),
             ProviderRun {
                 searches: 5,
+                calls: 6,
                 long_context: false,
             },
         );
         assert_eq!(
             one_hour.nano_usd,
-            crate::cost::nano_usd(dec!(4.8) + dec!(0.01) + dec!(0.05)),
+            crate::cost::nano_usd(dec!(4.004) + dec!(0.01) + dec!(0.05)),
             "a one-hour cache write costs twice the tier's input price"
         );
         prices.context_limit = None;
-        assert!(!run(5, &prices).bounded);
+        assert!(!run(5, 6, &prices).bounded);
         let unlimited = WorstCase::running(
             &generate(None),
             4000,
@@ -1984,6 +1986,7 @@ mod tests {
             openai(),
             ProviderRun {
                 searches: u64::MAX,
+                calls: u64::MAX,
                 long_context: false,
             },
         );
@@ -2013,6 +2016,7 @@ mod tests {
             openai(),
             ProviderRun {
                 searches: 0,
+                calls: 1,
                 long_context: true,
             },
         );
@@ -2028,6 +2032,7 @@ mod tests {
             openai(),
             ProviderRun {
                 searches: 0,
+                calls: 1,
                 long_context: true,
             },
         );

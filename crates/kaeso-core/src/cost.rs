@@ -6,7 +6,7 @@ use crate::catalogue::{Fields, UnitPrice};
 
 mod unpriced;
 
-pub use unpriced::{ProviderRun, Unpriced, provider_run, unpriced};
+pub use unpriced::{LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, provider_run, unpriced};
 
 const MILLION: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);
 const BILLION: Decimal = Decimal::from_parts(1_000_000_000, 0, 0, false, 0);
@@ -138,10 +138,7 @@ pub fn unpriced_model(
         RequestKind::Decide | RequestKind::Rerank => input,
         _ => true,
     };
-    (!known).then(|| Unpriced {
-        param: "model",
-        feature: model.to_owned(),
-    })
+    (!known).then(|| Unpriced::new("model", model.to_owned()))
 }
 
 /// The prices of a decision: input and cache tokens only. Decision providers bill no output,
