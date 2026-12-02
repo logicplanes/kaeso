@@ -167,6 +167,27 @@ qwen --auth-type openai -m claude-sonnet-5-5
 
 Der Schlüssel des Modells ist sein Name in Ihrem Kaeso-Projekt. Mit `mediaInput: "assets"` sendet OpenCode Bilder als System-One-Assets, die Form, die Kaeso liest; Kaeso legt sie dorthin, wo der Anbieter des Modells sie erwartet.
 
+## Grok Build TUI einrichten
+
+Die Grok Build TUI (`grok`) spricht Anthropic Messages, OpenAI Responses und Chat Completions, eines je Anbieter ([Einstellungen von Grok Build](https://docs.grok.com/build/settings)). Tragen Sie Kaeso in `~/.grok/config.toml` als Anbieter ein, und ein Modell für jedes Modell Ihres Projekts, das Sie nutzen möchten:
+
+```toml
+[model_providers.kaeso]
+base_url = "https://kaeso.example.com/v1"
+api_backend = "messages"
+env_key = "KAESO_API_KEY"
+
+[model.claude-sonnet]
+model = "claude-sonnet-5-5"
+model_provider = "kaeso"
+
+[models]
+default = "claude-sonnet"
+session_summary = "claude-sonnet"
+```
+
+Die Basis-URL ist für jedes `api_backend` dieselbe. Kaeso übersetzt zwischen ihnen, also funktioniert `messages` für jedes Modell; tragen Sie einen zweiten Anbieter mit `responses` für GPT- und Grok-Modelle ein, wenn Sie deren eigenes Format möchten. Setzen Sie auch `session_summary`: Sonst schreibt die TUI Sitzungstitel mit ihrem eigenen Grok-Modell, das Ihr Projekt womöglich nicht hat.
+
 ## Andere Tools einrichten
 
 Jedes Tool, in dem Sie eine Basis-URL für OpenAI oder Anthropic setzen können, funktioniert genauso:
@@ -181,8 +202,11 @@ Manche Tools brauchen mehr als die Basis-URL:
 | Tool | Was Sie setzen |
 | --- | --- |
 | [Crush](https://github.com/charmbracelet/crush#custom-providers) | Einen Anbieter mit `type: "openai-compat"` und `base_url: "https://kaeso.example.com/v1"` oder mit `type: "anthropic"` und `https://kaeso.example.com`. Geben Sie jedem Modell ein `context_window` und ein `default_max_tokens`. |
-| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com` ohne `/v1`: Goose hängt `v1/chat/completions` selbst an. Für Anthropic Messages stattdessen `ANTHROPIC_HOST`. |
-| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` mit `OPENAI_API_BASE=https://kaeso.example.com/v1` oder `--model anthropic/<model>` mit `ANTHROPIC_API_BASE=https://kaeso.example.com`. Fügen Sie `--no-show-model-warnings` für Modelle hinzu, die Aider nicht kennt. Seine Token-Zahlen sind eigene Schätzungen. |
+| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com` ohne `/v1`: Goose hängt `v1/chat/completions` selbst an. Für Anthropic Messages stattdessen `ANTHROPIC_HOST`. Um eine Sitzung mit einem anderen Modell fortzusetzen, übergeben Sie `--provider` und `--model` an `goose run --resume`; sonst behält die Sitzung ihr Modell. |
+| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` mit `OPENAI_API_BASE=https://kaeso.example.com/v1` oder `--model anthropic/<model>` mit `ANTHROPIC_API_BASE=https://kaeso.example.com`. Fügen Sie `--no-show-model-warnings` für Modelle hinzu, die Aider nicht kennt. Seine Token-Zahlen sind eigene Schätzungen. Bevor Sie einen Chat auf ein Claude-Modell umstellen, führen Sie `/clear` aus: Aider sendet das lesbare Reasoning von Modellen wie DeepSeek als Text zurück, und Claude kann so ein Gespräch ablehnen. |
+| [Cline](https://docs.cline.bot/cline-cli/overview) | Führen Sie `cline auth` aus, wählen Sie **Bring your own provider** und dann **OpenAI Compatible**, und geben Sie `https://kaeso.example.com/v1` als Basis-URL, den API-Schlüssel und das Modell ein. Cline nimmt eine Basis-URL nur für seinen OpenAI-kompatiblen Anbieter an, also laufen auch Claude-Modelle über Chat Completions. In einem Skript macht `cline auth -p openai -k <key> -b https://kaeso.example.com/v1 -m <model>` dasselbe, aber andere Benutzer des Rechners können den Schlüssel in der Prozessliste lesen, solange es läuft. |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-llm-models) | `COPILOT_PROVIDER_BASE_URL=https://kaeso.example.com/v1`, `COPILOT_PROVIDER_API_KEY` und `COPILOT_MODEL`. Für Anthropic Messages `COPILOT_PROVIDER_TYPE=anthropic` und `https://kaeso.example.com`; für OpenAI Responses `COPILOT_PROVIDER_WIRE_API=responses`. `COPILOT_OFFLINE=true` überspringt die Anmeldung bei GitHub. |
+| [Kilo Code](https://kilo.ai/docs) | Ein Anbieter in `~/.config/kilo/kilo.json` mit `npm: "@ai-sdk/openai-compatible"` und `options.baseURL: "https://kaeso.example.com/v1"`, oder `@ai-sdk/anthropic` mit derselben Basis-URL. |
 | [Continue](https://docs.continue.dev/customize/model-providers/top-level/openai) | Ein Modell mit `provider: openai` und `apiBase: https://kaeso.example.com/v1` oder mit `provider: anthropic` und `apiBase: https://kaeso.example.com/v1/`. |
 | [Open WebUI](https://docs.openwebui.com/reference/env-configuration) | `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` und `OPENAI_API_KEY`. Für seine Dokumentsuche über Kaeso `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` (es übernimmt nicht die der Chat-Verbindung), `RAG_OPENAI_API_KEY` und ein Embedding-Modell des Projekts in `RAG_EMBEDDING_MODEL`. |
 
