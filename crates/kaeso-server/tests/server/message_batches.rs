@@ -395,6 +395,14 @@ async fn a_message_batch_is_refused_by_the_request_that_breaks_the_rules() {
 #[tokio::test]
 async fn a_message_batch_names_what_it_left_out_of_its_requests() {
     let env = env().await;
+    env.app
+        .post(
+            &format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project),
+            json!({ "provider": "anthropic", "model_id": "claude-opus-5-5" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
     let warm = |id: &str| {
         json!({ "custom_id": id, "params": {
             "model": "anthropic/claude-opus-5-5", "max_tokens": 50, "temperature": 0.2,
