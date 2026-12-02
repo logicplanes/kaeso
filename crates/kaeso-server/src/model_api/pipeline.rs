@@ -357,6 +357,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         cancelled: false,
         stream_progress: None,
         usage_estimated: false,
+        searches_held: 0,
         content_kept: false,
         media_kept: false,
         media_reply: None,
@@ -2569,6 +2570,7 @@ async fn attempt(
 
     let provider_run =
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
+    rec.outcome().searches_held = provider_run.as_ref().map_or(0, |run| run.searches);
     let worst = WorstCase::running(
         &req,
         request_bytes,
