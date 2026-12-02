@@ -60,7 +60,7 @@ Der Befehl des Gateways in seinem Image heißt `kaeso-gateway` und liegt unter `
 docker compose exec gateway kaeso-gateway setup-link
 ```
 
-Sein alter Name `kaeso` führt mindestens bis zu den 0.8-Releases noch denselben Befehl aus. Er schreibt dann einen Hinweis in die Standardfehlerausgabe; Standardausgabe und Exit-Code bleiben gleich. Das Release, das ihn entfernt, sagt das in seinen Notes.
+Sein alter Name `kaeso` führt weiter denselben Befehl aus, mindestens bis einschließlich der 0.8-Releases. Er schreibt dann einen Hinweis in die Standardfehlerausgabe; Standardausgabe und Exit-Code bleiben gleich. Das Release, das ihn entfernt, sagt das in seinen Release-Notizen.
 
 - **Nichts zu ändern** für Kaesos `compose.yaml`, das Helm-Chart, die Plattformvorlagen und den Updater, auch wenn ein Update zum vorherigen Release zurückkehrt.
 - **Eigene Skripte**, Cronjobs, Runbooks und Health-Checks, die `kaeso` im Container des Gateways ausführen, funktionieren weiter. Stellen Sie sie auf `kaeso-gateway` um, bevor der alte Name wegfällt.
