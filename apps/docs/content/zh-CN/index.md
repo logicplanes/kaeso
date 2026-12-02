@@ -56,7 +56,7 @@ console.log(response.output_text);
 - **别名和路由。** 别名指定其背后的模型，支持回退、条件和按权重分流（[别名路由](concepts/alias-routes.md)）。
 - **限额和预算。** 请求速率和 Token 速率，以及 Token 预算和支出预算，可针对项目、成员或单个密钥设置。
 - **请求日志。** 每个请求的状态、Token、费用和耗时；您选择保留时，还包括请求内容。
-- **MCP 门户。** 每个项目通过一次登录，把您的 MCP 服务器的工具提供给 claude.ai、ChatGPT、Cursor 和任何 MCP 客户端（[MCP 门户](concepts/mcp-portal.md)）。
+- **MCP 门户。** 每个项目通过一次登录，把您的 MCP 服务器的工具提供给 claude.ai、ChatGPT、Grok Build（原 Cursor）和任何 MCP 客户端（[MCP 门户](concepts/mcp-portal.md)）。
 - **控制台。** 管理以上一切的 Web 界面，带有可并排比较最多四个模型的[试验场](console/playground.md)，提供英语、德语和简体中文。
 
 ## 各部分如何配合

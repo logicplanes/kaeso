@@ -53,7 +53,7 @@ describe("the agents tab", () => {
     expect(screen.getByText(`${window.location.origin}/mcp`)).toBeInTheDocument();
   });
 
-  it("shows how to add this instance's MCP server to Claude, Cursor and GitHub Copilot", async () => {
+  it("shows how to add this instance's MCP server to Claude, Grok Build and GitHub Copilot", async () => {
     signedIn();
     agentApi();
     const { user } = await renderApp("/settings/account/agents");
@@ -73,12 +73,14 @@ describe("the agents tab", () => {
     await user.click(within(dialog).getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await user.click(screen.getByRole("button", { name: "Add to Cursor" }));
-    dialog = await screen.findByRole("dialog", { name: "Add Kaeso to Cursor" });
-    const cursor = new URL(within(dialog).getByRole("link", { name: "Add to Cursor" }).getAttribute("href") ?? "");
-    expect(cursor.protocol).toBe("cursor:");
-    expect(cursor.searchParams.get("name")).toBe("kaeso");
-    expect(JSON.parse(atob(cursor.searchParams.get("config") ?? ""))).toEqual({ url });
+    await user.click(screen.getByRole("button", { name: "Add to Grok Build" }));
+    dialog = await screen.findByRole("dialog", { name: "Add Kaeso to Grok Build" });
+    const grokBuild = new URL(within(dialog).getByRole("link", { name: "Add to Grok Build" }).getAttribute("href") ?? "");
+    expect(`${grokBuild.protocol}//${grokBuild.host}${grokBuild.pathname}`).toBe("cursor://anysphere.cursor-deeplink/mcp/install");
+    expect(grokBuild.searchParams.get("name")).toBe("kaeso");
+    expect(JSON.parse(atob(grokBuild.searchParams.get("config") ?? ""))).toEqual({ url });
+    expect(within(dialog).getByText("Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings.")).toBeInTheDocument();
+    expect(within(dialog).getByText(`Or install Kaeso from the Grok Build Marketplace and enter ${window.location.origin} as KAESO_URL.`)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 

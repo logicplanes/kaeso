@@ -56,7 +56,7 @@ console.log(tools.map((tool) => tool.name));
 | Aufrufer | So meldet er sich an |
 | --- | --- |
 | Ihre eigene App oder Ihr Agent | Ein API-Schlüssel des Projekts mit der Fähigkeit **Tools**, als `Authorization: Bearer sk-kso-…` |
-| Ein Client wie claude.ai, ChatGPT oder Cursor | OAuth als Person: Der Client findet die Anmeldung über die erste Antwort des Portals, und die Person erlaubt ihn auf der Zustimmungsseite |
+| Ein Client wie claude.ai, ChatGPT oder Grok Build (früher Cursor) | OAuth als Person: Der Client findet die Anmeldung über die erste Antwort des Portals, und die Person erlaubt ihn auf der Zustimmungsseite |
 
 Eine Anfrage ohne gültige Anmeldung bekommt 401 mit `WWW-Authenticate: Bearer resource_metadata="…"`. Die Metadaten unter `/.well-known/oauth-protected-resource/mcp/<Projekt-ID>` nennen Kaeso als Autorisierungsserver und den Scope `tools`. Clients weisen sich mit einem Client-ID-Metadatendokument aus oder registrieren sich selbst. Ihre Tokens gelten nur beim Portal, für das sie ausgestellt wurden, und **Trennen** unter **Tools** beendet sie sofort.
 

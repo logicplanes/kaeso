@@ -10,7 +10,8 @@ const text = (path) => readFileSync(join(root, path), "utf8");
 const version = json("package.json").version;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// Claude Code installs plugins/kaeso from the plugin directory, Cursor installs plugins/kaeso-cursor.
+// Claude Code installs plugins/kaeso from the plugin directory, Grok Build (formerly Cursor) installs plugins/kaeso-cursor, a
+// folder name its marketplace listing points to.
 const CLAUDE = "plugins/kaeso";
 const CURSOR = "plugins/kaeso-cursor";
 
@@ -74,7 +75,7 @@ for (const [dir, manifest] of [
 
 // The plugin directory reads the icon from .claude-plugin/icon.png or from `icon`: a square PNG or JPEG of 512 to 2048 px
 // under 2 MB. Only plugin.json and the icon belong in .claude-plugin; every other file sits at the plugin's root.
-test("the Claude Code plugin has its listing icon next to its manifest, its links, and no Cursor files", () => {
+test("the Claude Code plugin has its listing icon next to its manifest, its links, and no Grok Build files", () => {
   const claude = json(`${CLAUDE}/.claude-plugin/plugin.json`);
   assert.equal(claude.icon, "./.claude-plugin/icon.png");
   assert.deepEqual(readdirSync(join(root, CLAUDE, ".claude-plugin")).sort(), ["icon.png", "plugin.json"]);
@@ -110,7 +111,7 @@ const ADDS_A_SERVER = [
     /customize\/connectors|admin-settings\/connectors|add-custom-connector|connectorUrl|custom connector/i,
     "Open **Customize** › **Connectors** and choose **Add custom connector**.",
   ],
-  ["the console's connect buttons", /\bAdd to (Claude|Cursor|VS Code)\b/i, "Choose **Add to Claude** in the console."],
+  ["the console's connect buttons", /\bAdd to (Claude|Cursor|Grok Build|VS Code)\b/i, "Choose **Add to Claude** in the console."],
   ["an MCP server configuration", /\.?\bmcp\.json\b|\bmcpServers\b|\/plugin configure|\buser_config\b/, "Set `${user_config.kaeso_mcp_url}` in `.mcp.json`."],
   [
     "a step that adds or connects a server",
@@ -150,7 +151,7 @@ test("the Release workflow's Tag job fast-forwards claude-plugin, the branch the
   assert.ok(tag.indexOf("refs/heads/claude-plugin") > tag.indexOf('git push origin "refs/tags/v$VERSION"'), "after the tag");
 });
 
-test("the Cursor plugin asks for the instance's address and reaches its MCP server there", () => {
+test("the Grok Build plugin asks for the instance's address and reaches its MCP server there", () => {
   const cursor = json(`${CURSOR}/.cursor-plugin/plugin.json`);
   assert.match(cursor.logo, /^[\w/-]+\.svg$/);
   assert.match(text(join(CURSOR, cursor.logo)), /^<svg [^>]*viewBox="0 0 512 512"/);
@@ -162,7 +163,7 @@ test("the Cursor plugin asks for the instance's address and reaches its MCP serv
   }
 });
 
-test("the Cursor plugin ships the Claude Code plugin's skills unchanged", () => {
+test("the Grok Build plugin ships the Claude Code plugin's skills unchanged", () => {
   const skills = (dir) => readdirSync(join(root, dir, "skills")).sort();
   assert.deepEqual(skills(CURSOR), skills(CLAUDE));
   for (const name of skills(CLAUDE)) assert.equal(text(`${CURSOR}/skills/${name}/SKILL.md`), text(`${CLAUDE}/skills/${name}/SKILL.md`), name);
