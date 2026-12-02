@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SignInPage } from "~/features/sign-in/sign-in-page";
-import { loadSignUpLine } from "~/features/sign-in/sign-up-line-load";
+import { loadSignUpLine } from "~/auth/sign-up-line-load";
 import { takeFragment } from "~/auth/fragment";
 import { internalPath, safeNext } from "~/auth/next";
 import { sessionQuery } from "~/auth/session-queries";

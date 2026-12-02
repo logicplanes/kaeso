@@ -23,7 +23,7 @@ import { safeNext } from "~/auth/next";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
 import type { Busy } from "./sign-in-steps";
-import { loadSignUpLine, loadedSignUpLine } from "./sign-up-line-load";
+import { loadSignUpLine, loadedSignUpLine } from "~/auth/sign-up-line-load";
 
 type Steps = typeof import("./sign-in-steps");
 let steps: Steps | undefined;
