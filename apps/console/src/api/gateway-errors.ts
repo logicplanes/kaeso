@@ -1401,7 +1401,9 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.realtimeOpenRefused", () =>
     t("errors.modelApi.realtimeOpenRefused", "ElevenLabs refused to open the socket; check its query parameters."),
   ),
-  rule("errors.modelApi.realtimeUnreachable", (v) => t("errors.modelApi.realtimeUnreachable", "Kaeso cannot reach {provider} right now; try again shortly.", v)),
+  rule("errors.modelApi.realtimeUnreachable", (v) =>
+    t("errors.modelApi.realtimeUnreachable", "Kaeso cannot reach {provider} right now; try again shortly.", v),
+  ),
   rule("errors.modelApi.realtimeProviderLimited", (v) =>
     t("errors.modelApi.realtimeProviderLimited", "{provider} is limiting this project's realtime sessions; try again shortly.", v),
   ),
@@ -1419,9 +1421,7 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.realtimeAccount", (v) =>
     t("errors.modelApi.realtimeAccount", "A {product} account can't open realtime sessions. Use an API key for {provider} in this project instead.", v),
   ),
-  rule("errors.modelApi.realtimeNameModelParam", () =>
-    t("errors.modelApi.realtimeNameModelParam", "Name the model in the `model` query parameter."),
-  ),
+  rule("errors.modelApi.realtimeNameModelParam", () => t("errors.modelApi.realtimeNameModelParam", "Name the model in the `model` query parameter.")),
   rule("errors.modelApi.realtimeOpenAiOnly", (v) =>
     t("errors.modelApi.realtimeOpenAiOnly", "`{model}` is not an OpenAI realtime model; `/v1/realtime` reaches those only.", v),
   ),
@@ -1432,12 +1432,8 @@ const messages = (): Rule[] => [
     t("errors.modelApi.realtimeKeepsModel", "A session keeps the model it opened with; open a new one for `{model}`.", v),
   ),
   rule("errors.modelApi.realtimeTypeOnly", () => t("errors.modelApi.realtimeTypeOnly", "Kaeso serves sessions of type `realtime` only.")),
-  rule("errors.modelApi.realtimeNoBinary", () =>
-    t("errors.modelApi.realtimeNoBinary", "Send events as JSON text; the Realtime API takes no binary messages."),
-  ),
-  rule("errors.modelApi.realtimeUnreadable", () =>
-    t("errors.modelApi.realtimeUnreadable", "OpenAI sent an event Kaeso can't read; open a new session."),
-  ),
+  rule("errors.modelApi.realtimeNoBinary", () => t("errors.modelApi.realtimeNoBinary", "Send events as JSON text; the Realtime API takes no binary messages.")),
+  rule("errors.modelApi.realtimeUnreadable", () => t("errors.modelApi.realtimeUnreadable", "OpenAI sent an event Kaeso can't read; open a new session.")),
   rule("errors.modelApi.noProviderKey", (v) =>
     t("errors.modelApi.noProviderKey", "This project has no provider key for {provider}. Ask an organization admin to add one under Providers.", v),
   ),
