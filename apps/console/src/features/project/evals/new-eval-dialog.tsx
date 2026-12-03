@@ -24,7 +24,8 @@ import { SCORER_TYPES, type ScorerType, scorerName } from "./text";
 type CandidateDraft = { model: string; prompt: string; version: string };
 type ScorerDraft = { type: ScorerType; text: string; pattern: string; schema: string; model: string; rubric: string; threshold: string };
 
-const NONE = "";
+// The Prompt field's own choice for "no library prompt"; an empty value would read as nothing chosen.
+const NONE = "none";
 const PRODUCTION = "production";
 
 const freshCandidate = (): CandidateDraft => ({ model: "", prompt: NONE, version: PRODUCTION });
@@ -97,7 +98,7 @@ export function NewEvalDialog({
           dataset_id: dataset,
           candidates: candidates.map((c) => ({
             model: modelName(c.model),
-            ...(c.prompt ? { prompt: c.prompt, ...(c.version !== PRODUCTION ? { prompt_version: Number(c.version) } : {}) } : {}),
+            ...(c.prompt !== NONE ? { prompt: c.prompt, ...(c.version !== PRODUCTION ? { prompt_version: Number(c.version) } : {}) } : {}),
           })),
           scorers: scorerBodies as Record<string, unknown>[],
           concurrency: Number(concurrency),
