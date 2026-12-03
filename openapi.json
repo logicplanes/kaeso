@@ -35367,7 +35367,7 @@
           },
           "egress_dialect": {
             "type": "string",
-            "description": "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect.",
+            "description": "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect, and an\nimage, video, speech or transcription model's the dialect of the provider's API for it.",
             "example": "anthropic_messages"
           },
           "id": {
@@ -42471,7 +42471,7 @@
                 },
                 "egress_dialect": {
                   "type": "string",
-                  "description": "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect.",
+                  "description": "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect, and an\nimage, video, speech or transcription model's the dialect of the provider's API for it.",
                   "example": "anthropic_messages"
                 },
                 "id": {
