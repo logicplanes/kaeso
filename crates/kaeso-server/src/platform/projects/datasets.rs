@@ -611,7 +611,7 @@ pub async fn upload(
     ensure_active(&ctx, ARCHIVED)?;
     let bytes: Bytes = crate::http::body::read(body, items::UPLOAD_BYTES_MAX)
         .await
-        .map_err(|_| ApiError::TooLarge("An upload holds at most 32 MiB; split the file.".into()))?;
+        .map_err(|e| super::playground::body_error(&e, "An upload holds at most 32 MiB; split the file."))?;
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| ApiError::invalid("body", "The upload is JSON Lines in UTF-8."))?;
     let mut new = Vec::new();
