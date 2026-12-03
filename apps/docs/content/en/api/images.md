@@ -132,9 +132,9 @@ The [OpenAI Images mapping](../development/kpp/openai-images.md) lists every par
 
 ## Costs and logs
 
-Kaeso bills image tokens at the model's image prices from KPMR when the provider reports them, as OpenAI and Google do. It bills the rest at the token prices. Providers that bill per image or per megapixel get their prices per unit from KPMR.
+Kaeso bills image tokens at the model's image prices from KPMR when the provider reports them, as OpenAI and Google do. It bills the rest at the token prices. Providers that bill per image or per megapixel get their prices per unit from KPMR. A price can depend on the image's style, such as Recraft's `vector_illustration`, which Kaeso reads from `style` or from Vercel's `providerOptions.<provider>.style`, or on the image's pixels, such as Seedream 5.0 Pro's price up to 2.61 megapixels.
 
-If the request leaves out the size, quality or resolution a price depends on, the lowest listed price applies. That is the provider's default. A price KPMR marks as an estimate is shown as one on the model's sheet. Spend budgets reserve each request's dearest case before it is sent.
+If the request leaves out the size, quality, resolution or style a price depends on, the lowest listed price applies. That is the provider's default. An image of unknown size costs the price without a pixel limit. A price KPMR marks as an estimate is shown as one on the model's sheet. Spend budgets reserve each request's dearest case before it is sent.
 
 Request logs show the endpoint, such as `images/edits`, the images sent and made, and the size and quality. Unless the organization and the project [keep media](../console/request-logs.md#media-in-requests-and-replies), an upload is logged as its fields, each image as its media type and size, and so is each image a model made.
 

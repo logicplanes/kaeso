@@ -343,6 +343,47 @@ async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio
 }
 
 #[tokio::test]
+async fn a_model_priced_per_second_of_session_is_billed_for_how_long_the_session_lasted() {
+    let (env, base) = env().await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", projects(&env)),
+            json!({
+                "provider": "openai",
+                "model_id": "gpt-live-small",
+                "custom": true,
+                "overrides": {
+                    "input_modalities": ["text", "audio"],
+                    "output_modalities": ["text", "audio"],
+                    "context_limit": 100,
+                    "output_limit": 50,
+                    "unit_prices": [{ "per": "second", "of": "session", "usd": "0.0008334" }],
+                    "egress_dialect": "openai_responses",
+                },
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let Opened { mut ws, id, .. } = open(&base, "gpt-live-small", &env.key).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    env.app.clock.advance(time::Duration::seconds(90));
+    send(&mut ws, fixture("client/response-create.json")).await;
+    until(&mut ws, "response.done").await;
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.media.as_ref().unwrap().session_ms, 90_000);
+    assert!(o.usage.as_ref().unwrap().output_tokens > 0);
+    assert_eq!(
+        kaeso_server::services::usage::costed(&o).1,
+        "0.075006".parse::<Decimal>().unwrap(),
+        "90 s at $0.0008334, and the tokens of a model priced by its session cost nothing"
+    );
+    assert!(kaeso_server::services::usage::cost_known(&o));
+}
+
+#[tokio::test]
 async fn kaeso_log_content_off_keeps_a_sessions_words_out_of_the_log() {
     let (env, base) = env().await;
     let bearer = format!("Bearer {}", env.key);

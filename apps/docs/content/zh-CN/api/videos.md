@@ -125,7 +125,7 @@ SpaceX 通过其编辑 API 进行 remix，Gemini Omni 延续先前的交互。�
 
 ## 费用和日志
 
-启动视频不产生费用。Kaeso 第一次看到视频完成时，按 KPMR 中该模型的价格计费一次：无论是在查询或下载时，还是在 Kaeso 自己询问服务商时（对于一分钟内无人查询的每个视频，Kaeso 每分钟询问一次）。计价方式：按秒或按视频，价格不同时按分辨率、声音和时长区分。Gemini Omni 按其 Token 计费。失败的视频不产生费用，KPMR 中没有价格的模型记录日志时不带费用。Kaeso 会把 Together AI 的 `outputs.cost` 保存在任务中，但不按它计费：Together 的参考文档把它写成不带单位的整数。
+启动视频不产生费用。Kaeso 第一次看到视频完成时，按 KPMR 中该模型的价格计费一次：无论是在查询或下载时，还是在 Kaeso 自己询问服务商时（对于一分钟内无人查询的每个视频，Kaeso 每分钟询问一次）。计价方式：按秒或按视频，价格不同时按分辨率、声音和时长区分；服务商按视频 Token 计费时（例如 Seedance），按每百万视频 Token 计费。价格还可能取决于模式，例如 Kling 的 `std` 或 `pro`，Kaeso 从 `mode` 或 Vercel 的 `providerOptions.<provider>.mode` 读取；取决于请求指定的音色（`voice_list` 或 `voiceList`）；取决于请求是否发送视频（remix 即是如此）；以及片段是否超过某个时长，例如 HeyGen 的 15 秒。请求自身的字段未说明时，Kling 的 `sound` 设置视为视频的声音。未指明模式时，按所列最低价格计费。Gemini Omni 按其 Token 计费。失败的视频不产生费用，KPMR 中没有价格的模型记录日志时不带费用。Kaeso 会把 Together AI 的 `outputs.cost` 保存在任务中，但不按它计费：Together 的参考文档把它写成不带单位的整数。
 
 在硬性预算下，视频从启动起占用其最贵的情况，直到它被计费或失败，因此其他请求在此期间不能花掉这笔钱；之后改为计入它的费用。请求日志把启动显示为 `videos` 或 `videos/remix`，把完成的视频显示为 `videos/completed`，带有片段数、秒数和分辨率，以及启动它的请求的标签、客户端、别名和模型系列。日志从不保存视频。除非组织和项目都[保留媒体](../console/request-logs.md#请求和回复中的媒体)，否则上传的图片只记录媒体类型和大小。
 

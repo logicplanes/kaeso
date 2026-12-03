@@ -132,9 +132,9 @@ Die [Abbildung von OpenAI Images](../development/kpp/openai-images.md) nennt jed
 
 ## Kosten und Logs
 
-Kaeso berechnet Bild-Token zu den Bildpreisen des Modells aus KPMR, wenn der Anbieter sie meldet, wie OpenAI und Google es tun. Den Rest berechnet es zu den Token-Preisen. Anbieter, die pro Bild oder pro Megapixel abrechnen, bekommen ihre Preise pro Einheit aus KPMR.
+Kaeso berechnet Bild-Token zu den Bildpreisen des Modells aus KPMR, wenn der Anbieter sie meldet, wie OpenAI und Google es tun. Den Rest berechnet es zu den Token-Preisen. Anbieter, die pro Bild oder pro Megapixel abrechnen, bekommen ihre Preise pro Einheit aus KPMR. Ein Preis kann vom Stil des Bildes abhängen, etwa `vector_illustration` bei Recraft, den Kaeso aus `style` oder aus `providerOptions.<provider>.style` von Vercel liest, oder von den Pixeln des Bildes, etwa beim Preis von Seedream 5.0 Pro bis 2,61 Megapixel.
 
-Nennt die Anfrage die Größe, Qualität oder Auflösung nicht, von der ein Preis abhängt, gilt der niedrigste gelistete Preis. Das ist der Standard des Anbieters. Einen Preis, den KPMR als Schätzung markiert, zeigt die Modellansicht als Schätzung. Ausgabenbudgets reservieren vor dem Senden den teuersten Fall jeder Anfrage.
+Nennt die Anfrage die Größe, Qualität, Auflösung oder den Stil nicht, von dem ein Preis abhängt, gilt der niedrigste gelistete Preis. Das ist der Standard des Anbieters. Ein Bild unbekannter Größe kostet den Preis ohne Pixelgrenze. Einen Preis, den KPMR als Schätzung markiert, zeigt die Modellansicht als Schätzung. Ausgabenbudgets reservieren vor dem Senden den teuersten Fall jeder Anfrage.
 
 Die Anfrage-Logs zeigen den Endpunkt, etwa `images/edits`, die gesendeten und erzeugten Bilder und die Größe und Qualität. Solange Organisation und Projekt keine [Medien aufbewahren](../console/request-logs.md#medien-in-anfragen-und-antworten), wird ein Upload als seine Felder geloggt, jedes Bild als Medientyp und Größe, ebenso jedes Bild, das ein Modell erzeugt hat.
 
