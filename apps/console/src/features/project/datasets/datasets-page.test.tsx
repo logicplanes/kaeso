@@ -534,11 +534,11 @@ describe("the dataset dialogs", () => {
     await screen.findByRole("grid", { name: "Datasets" });
 
     await user.keyboard("c");
-    let dialog = await screen.findByRole("dialog", { name: /New dataset/ });
+    await screen.findByRole("dialog", { name: /New dataset/ });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /New dataset/ })).not.toBeInTheDocument());
     await user.keyboard("c");
-    dialog = await screen.findByRole("dialog", { name: /New dataset/ });
+    let dialog = await screen.findByRole("dialog", { name: /New dataset/ });
     await user.keyboard(ctrlEnter);
     expect(requests("POST", DATASETS)).toHaveLength(0);
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Bare");
@@ -564,7 +564,7 @@ describe("the dataset dialogs", () => {
     await waitFor(() => expect(requests("PATCH", DATASET)).toHaveLength(1));
 
     await user.click(within(sheet).getByRole("button", { name: "Add item" }));
-    dialog = await screen.findByRole("dialog", { name: "Add item" });
+    await screen.findByRole("dialog", { name: "Add item" });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add item" })).not.toBeInTheDocument());
     await user.click(within(sheet).getByRole("button", { name: "Add item" }));
@@ -576,7 +576,7 @@ describe("the dataset dialogs", () => {
     expect(await notifications().findByText("Item added")).toBeInTheDocument();
 
     await user.click(within(sheet).getByText("Where is my parcel?"));
-    dialog = await screen.findByRole("dialog", { name: "Item" });
+    await screen.findByRole("dialog", { name: "Item" });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Item" })).not.toBeInTheDocument());
     await user.click(within(sheet).getByText("Where is my parcel?"));
@@ -590,7 +590,7 @@ describe("the dataset dialogs", () => {
     expect(await notifications().findByText("Item saved")).toBeInTheDocument();
 
     await user.click(within(sheet).getByRole("button", { name: "Upload" }));
-    dialog = await screen.findByRole("dialog", { name: "Upload items" });
+    await screen.findByRole("dialog", { name: "Upload items" });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Upload items" })).not.toBeInTheDocument());
     await user.click(within(sheet).getByRole("button", { name: "Upload" }));
