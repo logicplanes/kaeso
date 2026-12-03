@@ -19906,6 +19906,27 @@
               "type": "number",
               "format": "double"
             }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "Only requests filled in from this prompt of the library, by its id or by the\nname it had when the request was made.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "support-reply"
+          },
+          {
+            "name": "prompt_version",
+            "in": "query",
+            "description": "With `prompt`, only requests filled in from this version of it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
