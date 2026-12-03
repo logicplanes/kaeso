@@ -140,7 +140,7 @@ order: 8
 
 ## 模型
 
-该编解码器读写 OpenAI 的模型列表，如 OpenAI Chat Completions 页面的[模型](openai-chat.md#模型)部分所述。
+该编解码器读写 OpenAI 的模型列表，如 [OpenAI 模型列表](openai-models.md)所述。
 
 ## 使用此格式的服务商
 
