@@ -896,6 +896,37 @@ fn a_cache_breakpoint_claude_cant_read_is_refused_for_claude() {
     let req = decode_body(&body).unwrap();
     let ctx = EgressCtx::new(&req);
     assert!(crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).is_ok());
+
+    // Claude takes four breakpoints and Kaeso sends the last four: a five-minute one before them
+    // never reaches Claude.
+    let hour = json!({"type": "ephemeral", "ttl": "1h"});
+    body["messages"][0]["content"] = json!([
+        {"type": "text", "text": "Policy.", "cache_control": {"type": "ephemeral", "ttl": "5m"}},
+        {"type": "text", "text": "Style.", "cache_control": hour},
+        {"type": "text", "text": "Tools.", "cache_control": hour},
+        {"type": "text", "text": "Repo.", "cache_control": hour},
+    ]);
+    body["messages"][1]["content"][0]["cache_control"] = hour.clone();
+    let req = decode_body(&body).unwrap();
+    let mut ctx = EgressCtx::new(&req);
+    crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap();
+    let enc =
+        crate::dispatch::encode_request(DialectId::AnthropicMessages, &req, &mut ctx).unwrap();
+    let claude: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    let sent: Vec<_> = claude["system"]
+        .as_array()
+        .into_iter()
+        .chain(claude["messages"].as_array())
+        .flatten()
+        .flat_map(|b| {
+            b["content"]
+                .as_array()
+                .cloned()
+                .unwrap_or_else(|| vec![b.clone()])
+        })
+        .filter_map(|b| b.get("cache_control").cloned())
+        .collect();
+    assert_eq!(sent, vec![hour; 4], "{claude}");
 }
 
 #[test]

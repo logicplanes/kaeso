@@ -279,39 +279,18 @@ fn check_block(block: &Block, param: &str, profile: &MessagesProfile) -> Result<
 // Anthropic takes one-hour cache breakpoints before five-minute ones in tools, system and
 // messages order, and refuses the whole request otherwise
 // (fixtures/anthropic_messages/errors/recorded-full-params.json). Another format's app can set
-// each breakpoint's lifetime, so Kaeso names the one out of order.
+// each breakpoint's lifetime, so Kaeso names the one out of order among those Claude receives.
 fn check_cache_lifetimes(r: &GenerateRequest) -> Result<(), KppError> {
-    fn hinted(list: &[Block], prefix: &str, out: &mut Vec<(String, Option<kaeso_kpp::CacheTtl>)>) {
-        for (j, b) in list.iter().enumerate() {
-            if let Some(hint) = b.cache() {
-                out.push((format!("{prefix}[{j}]"), hint.ttl.clone()));
-            }
-            if let Block::ToolResult(t) = b {
-                hinted(&t.content, &format!("{prefix}[{j}].content"), out);
-            }
-        }
+    let mixed = |hints: &[(String, bool)]| {
+        hints.iter().any(|(_, long)| *long) && hints.iter().any(|(_, long)| !*long)
+    };
+    if !mixed(&breakpoints(r, false)) {
+        return Ok(());
     }
-    let mut hints = Vec::new();
-    for (i, t) in r.tools.iter().enumerate() {
-        if let ToolDef::Function(f) = t
-            && let Some(hint) = &f.cache
-        {
-            hints.push((format!("tools[{i}]"), hint.ttl.clone()));
-        }
-    }
-    hinted(&r.system, "system", &mut hints);
-    for (i, m) in r.messages.iter().enumerate() {
-        hinted(&m.blocks, &format!("messages[{i}].blocks"), &mut hints);
-    }
-    let long_default = crate::cross::openai_cache_outlives_five_minutes(&r.extras);
+    // Claude receives the breakpoints the encoder keeps: none on empty text, and the last four.
+    let sent = super::request::app_hints_for_anthropic(r);
     let mut short_before = false;
-    for (path, ttl) in hints {
-        let long = match ttl {
-            Some(kaeso_kpp::CacheTtl::OneHour) => true,
-            Some(kaeso_kpp::CacheTtl::FiveMinutes) => false,
-            None => long_default,
-            Some(_) => continue,
-        };
+    for (path, long) in breakpoints(&sent, true) {
         if long && short_before {
             let field = format!("{path}.cache_control");
             return Err(KppError::invalid_request(format!(
@@ -322,4 +301,62 @@ fn check_cache_lifetimes(r: &GenerateRequest) -> Result<(), KppError> {
         short_before |= !long;
     }
     Ok(())
+}
+
+// Each cache breakpoint in the order Claude reads the prompt (a tool result's content before the
+// tool result), and whether it keeps its cache for an hour. `sent` leaves out the ones the encoder
+// doesn't send.
+fn breakpoints(r: &GenerateRequest, sent: bool) -> Vec<(String, bool)> {
+    let long_default = crate::cross::openai_cache_outlives_five_minutes(&r.extras);
+    let lasts_an_hour = |ttl: Option<&kaeso_kpp::CacheTtl>| match ttl {
+        Some(kaeso_kpp::CacheTtl::OneHour) => Some(true),
+        Some(kaeso_kpp::CacheTtl::FiveMinutes) => Some(false),
+        None => Some(long_default),
+        Some(_) => None,
+    };
+    fn walk(
+        list: &[Block],
+        prefix: &str,
+        sent: bool,
+        lasts_an_hour: &dyn Fn(Option<&kaeso_kpp::CacheTtl>) -> Option<bool>,
+        out: &mut Vec<(String, bool)>,
+    ) {
+        for (j, b) in list.iter().enumerate() {
+            if let Block::ToolResult(t) = b {
+                walk(
+                    &t.content,
+                    &format!("{prefix}[{j}].content"),
+                    sent,
+                    lasts_an_hour,
+                    out,
+                );
+            }
+            if let Some(long) = b
+                .cache()
+                .filter(|_| !sent || super::request::takes_cache_control(b))
+                .and_then(|hint| lasts_an_hour(hint.ttl.as_ref()))
+            {
+                out.push((format!("{prefix}[{j}]"), long));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (i, t) in r.tools.iter().enumerate() {
+        if let ToolDef::Function(f) = t
+            && let Some(long) = f.cache.as_ref().and_then(|h| lasts_an_hour(h.ttl.as_ref()))
+        {
+            out.push((format!("tools[{i}]"), long));
+        }
+    }
+    walk(&r.system, "system", sent, &lasts_an_hour, &mut out);
+    for (i, m) in r.messages.iter().enumerate() {
+        walk(
+            &m.blocks,
+            &format!("messages[{i}].blocks"),
+            sent,
+            &lasts_an_hour,
+            &mut out,
+        );
+    }
+    out
 }
