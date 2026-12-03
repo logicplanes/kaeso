@@ -23,7 +23,7 @@ KPMR 定期读取各服务商的弃用页面，并把每个新日期提交审核
 
 以下三处显示这些日期：
 
-- kpmr.kaeso.app 上的**[弃用计划](https://kpmr.kaeso.app/zh-CN/deprecations)**列出 Kaeso 调用的服务商所有已宣布的停用，最近的排在前面，并可按服务商筛选。
+- kpmr.kaeso.app 上的 **[弃用计划](https://kpmr.kaeso.app/zh-CN/deprecations)** 列出 Kaeso 调用的服务商所有已宣布的停用，最近的排在前面，并可按服务商筛选。
 - **模型页面**在其**生命周期**卡片中显示日期及倒计时、替代模型和来源。
 - **`/v1/deprecations.json`** 列出所有服务商的同样信息，供您自己的工具使用（[KPMR API](api.md#弃用计划)）。
 

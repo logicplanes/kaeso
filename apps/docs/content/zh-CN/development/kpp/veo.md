@@ -10,14 +10,14 @@ order: 8
 - **路径：**`{models}/{model}:predictLongRunning` 和 `{models}/{model}:fetchPredictOperation`，其中 `{models}` 是该平台的发布者路径（`EgressCtx::gemini_profile`）
 - **Fixture：**`crates/kaeso-codecs/fixtures/veo/`，依据该平台的参考文档构建，没有录制的；Kaeso 从不实时调用该平台
 
-**来源。**Agent Platform 的[根据文本生成视频](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-text)、[Veo 3.1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/veo/3-1-generate)、`VideoGenerationModelInstance` 和 `VideoGenerationModelParams`，2026-11-09 查阅。
+**来源。** Agent Platform 的[根据文本生成视频](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/generate-videos-from-text)、[Veo 3.1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/veo/3-1-generate)、`VideoGenerationModelInstance` 和 `VideoGenerationModelParams`，2026-11-09 查阅。
 
 ## 决定
 
-- **任务 ID 是操作的名称。**查询它使用 `POST …:fetchPredictOperation` 和 `{"operationName": …}`，发往启动它的模型。
-- **视频以内联方式返回。**Kaeso 不指定 `storageUri`，因此该平台在操作的 `response.videos` 中以 `bytesBase64Encoded` 返回每个视频。`gcsUri` 作为链接保留，Kaeso 无法获取它。
-- **仅限服务账号。**快捷模式不列出任何 Veo 模型（[快捷模式](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview)），因此网关会拒绝用于这些模型的快捷模式密钥。
-- **被过滤的操作算作失败。**已完成但没有视频且带有 `raiMediaFilteredCount` 的操作为 `failed`，代码为 `moderation_blocked`。
+- **任务 ID 是操作的名称。** 查询它使用 `POST …:fetchPredictOperation` 和 `{"operationName": …}`，发往启动它的模型。
+- **视频以内联方式返回。** Kaeso 不指定 `storageUri`，因此该平台在操作的 `response.videos` 中以 `bytesBase64Encoded` 返回每个视频。`gcsUri` 作为链接保留，Kaeso 无法获取它。
+- **仅限服务账号。** 快捷模式不列出任何 Veo 模型（[快捷模式](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/express-mode/overview)），因此网关会拒绝用于这些模型的快捷模式密钥。
+- **被过滤的操作算作失败。** 已完成但没有视频且带有 `raiMediaFilteredCount` 的操作为 `failed`，代码为 `moderation_blocked`。
 
 ## 请求
 

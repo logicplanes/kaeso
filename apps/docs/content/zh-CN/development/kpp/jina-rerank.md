@@ -7,7 +7,7 @@ order: 8
 在这里查阅 Jina AI 重排序格式的任意字段：它在 KPP 中的位置，以及映射的来源。修改编解码器读写该字段的方式之前，先查看这里。
 
 - **编解码器：**`kaeso_codecs::jina_rerank::JinaRerank`（`crates/kaeso-codecs/src/jina_rerank/`）
-- **端点：**作为 Jina AI 的格式时为 `https://api.jina.ai` 上的 `POST /v1/rerank`（[支持的服务商](../../concepts/supported-providers.md)）。应用以 [Cohere 的格式](cohere-rerank.md)进行重排序；没有面向应用的端点接受此格式。
+- **端点：** 作为 Jina AI 的格式时为 `https://api.jina.ai` 上的 `POST /v1/rerank`（[支持的服务商](../../concepts/supported-providers.md)）。应用以 [Cohere 的格式](cohere-rerank.md)进行重排序；没有面向应用的端点接受此格式。
 - **Fixture：**`crates/kaeso-codecs/fixtures/jina_rerank/`，包括来自 Jina OpenAPI 示例的请求、根据 schema 构建的回复，以及实际返回的密钥被拒绝错误
 
 **来源。** Jina AI 的 [OpenAPI 文档](https://api.jina.ai/openapi.json)（`info.version` `2026.10.13.1624`：`RerankerV3Request`、`TextRerankerRequest`、`RerankingResponse`、`ErrorResponse`）和 [API 参考](https://docs.jina.ai/api.md)，查阅于 2026-11-14。

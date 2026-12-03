@@ -7,7 +7,7 @@ order: 8
 在这里查阅 Cohere 重排序格式的任意字段：它在 KPP 中的位置，以及映射的来源。修改编解码器读写该字段的方式之前，先查看这里。
 
 - **编解码器：**`kaeso_codecs::cohere_rerank::CohereRerank`（`crates/kaeso-codecs/src/cohere_rerank/`）
-- **端点：**作为应用的格式时为 `POST /v1/rerank` 和 `POST /v2/rerank`（[重排序 API](../../api/rerank.md)）；作为服务商的格式时为 Cohere 主机根路径下的 `POST /v2/rerank`
+- **端点：** 作为应用的格式时为 `POST /v1/rerank` 和 `POST /v2/rerank`（[重排序 API](../../api/rerank.md)）；作为服务商的格式时为 Cohere 主机根路径下的 `POST /v2/rerank`
 - **Fixture：**`crates/kaeso-codecs/fixtures/cohere_rerank/`，来自 Cohere 参考文档中的示例和 schema，其中两个拒绝密钥的回复为实际录制
 
 **来源。** Cohere 的 [Rerank v2 参考](https://docs.cohere.com/reference/rerank)、[Rerank v1 参考](https://docs.cohere.com/v1/reference/rerank)和[重排序模型](https://docs.cohere.com/docs/rerank)页面，查阅于 2026-11-14。

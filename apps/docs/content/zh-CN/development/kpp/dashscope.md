@@ -7,19 +7,19 @@ order: 8
 在这里查阅请求如何到达 DashScope 上的 QwenCloud 模型：某个模型接收哪种请求体、哪个字段放在哪里、回复如何返回，以及每项映射的来源。
 
 - **编解码器：**`kaeso_codecs::dashscope::DashScope`（`crates/kaeso-codecs/src/dashscope/`）
-- **路径：**从 QwenCloud 主机的根路径开始，带 `Authorization: Bearer`：
+- **路径：** 从 QwenCloud 主机的根路径开始，带 `Authorization: Bearer`：
   - 视频：`POST /api/v1/services/aigc/video-generation/video-synthesis`、`POST /api/v1/services/aigc/image2video/video-synthesis`（Wan 2.2 和 2.1 的首尾帧），两者都带 `X-DashScope-Async: enable`，以及 `GET /api/v1/tasks/{task_id}`；
   - 图片、Qwen3-TTS 和 Qwen-Audio-ASR：`POST /api/v1/services/aigc/multimodal-generation/generation`，在同一个请求中回复；
   - Qwen-Audio-TTS：`POST /api/v1/services/audio/tts/SpeechSynthesizer`，带 `X-DashScope-SSE: enable`。
 - **Fixture：**`crates/kaeso-codecs/fixtures/dashscope/`，依据 QwenCloud 的参考文档构建，没有录制的
 
-**来源。**QwenCloud 关于 [Wan 2.6 及更早版本文生视频](https://docs.qwencloud.com/api-reference/video-generation/wan-text-to-video/create-task)、[首帧图生视频](https://docs.qwencloud.com/api-reference/video-generation/wan-image-to-video-first-frame/create-task)、[Wan 2.7 文生视频](https://docs.qwencloud.com/api-reference/video-generation/wan27-text-to-video/create-task)及[其查询结果](https://docs.qwencloud.com/api-reference/video-generation/wan27-text-to-video/query-result)、[Wan 2.7 图生视频](https://docs.qwencloud.com/api-reference/video-generation/wan27-image-to-video/create-task)、[Wan 3.0](https://docs.qwencloud.com/api-reference/video-generation/wan30-video/create-task)、[异步任务](https://docs.qwencloud.com/api-reference/more/manage-asynchronous-tasks)、[Qwen-Image](https://docs.qwencloud.com/api-reference/image-generation/qwen-text-to-image)及[其编辑](https://docs.qwencloud.com/api-reference/image-generation/qwen-image-editing)、[Wan 2.7 Image](https://docs.qwencloud.com/api-reference/image-generation/wan27-image-gen-edit/synchronous)、[Wan 2.6 Image](https://docs.qwencloud.com/api-reference/image-generation/wan26-image-gen-edit/synchronous)、[Z-Image](https://docs.qwencloud.com/api-reference/image-generation/z-image)、[Qwen-Audio-TTS](https://docs.qwencloud.com/api-reference/speech-synthesis/qwen-audio-tts/http-api)及[其音色](https://docs.qwencloud.com/developer-guides/speech/voice-list/qwen-audio-tts)、[Qwen3-TTS](https://docs.qwencloud.com/api-reference/speech-synthesis/qwen-tts)及[其音色](https://docs.qwencloud.com/developer-guides/speech/voice-list/qwen-tts)，以及 [Qwen-Audio-ASR](https://docs.qwencloud.com/api-reference/speech-recognition/qwen-audio-asr/http-api) 的参考文档，2026-11-09 查阅。
+**来源。** QwenCloud 关于 [Wan 2.6 及更早版本文生视频](https://docs.qwencloud.com/api-reference/video-generation/wan-text-to-video/create-task)、[首帧图生视频](https://docs.qwencloud.com/api-reference/video-generation/wan-image-to-video-first-frame/create-task)、[Wan 2.7 文生视频](https://docs.qwencloud.com/api-reference/video-generation/wan27-text-to-video/create-task)及[其查询结果](https://docs.qwencloud.com/api-reference/video-generation/wan27-text-to-video/query-result)、[Wan 2.7 图生视频](https://docs.qwencloud.com/api-reference/video-generation/wan27-image-to-video/create-task)、[Wan 3.0](https://docs.qwencloud.com/api-reference/video-generation/wan30-video/create-task)、[异步任务](https://docs.qwencloud.com/api-reference/more/manage-asynchronous-tasks)、[Qwen-Image](https://docs.qwencloud.com/api-reference/image-generation/qwen-text-to-image)及[其编辑](https://docs.qwencloud.com/api-reference/image-generation/qwen-image-editing)、[Wan 2.7 Image](https://docs.qwencloud.com/api-reference/image-generation/wan27-image-gen-edit/synchronous)、[Wan 2.6 Image](https://docs.qwencloud.com/api-reference/image-generation/wan26-image-gen-edit/synchronous)、[Z-Image](https://docs.qwencloud.com/api-reference/image-generation/z-image)、[Qwen-Audio-TTS](https://docs.qwencloud.com/api-reference/speech-synthesis/qwen-audio-tts/http-api)及[其音色](https://docs.qwencloud.com/developer-guides/speech/voice-list/qwen-audio-tts)、[Qwen3-TTS](https://docs.qwencloud.com/api-reference/speech-synthesis/qwen-tts)及[其音色](https://docs.qwencloud.com/developer-guides/speech/voice-list/qwen-tts)，以及 [Qwen-Audio-ASR](https://docs.qwencloud.com/api-reference/speech-recognition/qwen-audio-asr/http-api) 的参考文档，2026-11-09 查阅。
 
 ## 视频的决定
 
 - **模型决定请求体。**`dashscope::family` 读取模型名称：`wan3.0-video*`、`wan2.7-t2v*`、`wan2.7-i2v*`、`*-kf2v-*`（首尾帧）、`*-t2v*` 和 `*-i2v*`（Wan 2.6 及更早版本）。编辑或参考视频的模型，例如 `wan2.7-r2v`、`wan2.7-videoedit`、`wan2.1-vace-plus` 和 `wan2.2-animate-*`，会被拒绝，`param` 为 `model`。
-- **只使用 QwenCloud 列出的尺寸。**Wan 2.6 及更早版本接收以 `width*height` 表示的像素 `size`。Wan 2.7 文生视频接收档位和比例，因此只有当 `size` 是其参考文档列出的十种尺寸之一时才会转换，例如 `1104x832` 是 `4:3` 的 `720P`。图生视频只接收档位，因为宽高比由图片决定，所以在那里 `size` 会被拒绝。
-- **不支持 remix 和删除。**DashScope 只能取消尚未开始的任务，这不是删除，因此 Kaeso 只会忘掉被删除的视频。
+- **只使用 QwenCloud 列出的尺寸。** Wan 2.6 及更早版本接收以 `width*height` 表示的像素 `size`。Wan 2.7 文生视频接收档位和比例，因此只有当 `size` 是其参考文档列出的十种尺寸之一时才会转换，例如 `1104x832` 是 `4:3` 的 `720P`。图生视频只接收档位，因为宽高比由图片决定，所以在那里 `size` 会被拒绝。
+- **不支持 remix 和删除。** DashScope 只能取消尚未开始的任务，这不是删除，因此 Kaeso 只会忘掉被删除的视频。
 - **时间为北京时间。**`submit_time` 和 `end_time` 为不带偏移量的 UTC+8；`dashscope::unix_of_beijing` 负责读取。视频链接有效期为 24 小时，因此已完成的任务在 `end_time` 之后 24 小时过期。
 
 ## 视频请求
@@ -68,11 +68,11 @@ order: 8
 | `user` | 省略，并在 `kaeso-left-out` 中注明 | 相同 | 相同 | 相同 |
 | `mask`、`quality`、`output_format`、`output_compression`、`background`、`aspect_ratio`、文件 ID | 拒绝 | 拒绝 | 拒绝 | 拒绝 |
 
-- **只有链接。**DashScope 返回有效期 24 小时的链接，因此编解码器拒绝 `b64_json`；网关会把它从请求中去掉，并为要求字节的应用下载图片（[图片 API](../../api/images.md#服务商)）。
-- **扩展字段会转过去。**OpenAI 格式应用中的 `prompt_extend`、`prompt_extend_mode`、`enable_thinking` 和 `watermark` 会放进 `parameters`，与 QwenCloud 的 OpenAI 兼容模式文档一致。其他外来字段都会被拒绝。
-- **默认无水印。**这些模型在 `watermark` 不为 `true` 时都不加水印，因此 Kaeso 不发送该字段。
-- **完整回复。**图片在一个回复中返回；流式请求会以完成事件的形式收到它们。
-- **文生图任务。**Wan 2.5 及更早的文生图模型（`wan2.5-t2i-preview`、`wan2.2-t2i-*`、`wan2.1-t2i-*`）只以任务方式应答：请求带 `X-DashScope-Async: enable` 发往 `/api/v1/services/aigc/text2image/image-synthesis`，提示词在 `input.prompt`，反向提示词在 `input.negative_prompt`。任务运行期间由 `dispatch::pending_task` 给出任务，网关一直询问 `GET /api/v1/tasks/{task_id}`，直到任务结束。`wan2.6-t2i` 在同一个请求中应答。两者都只接收提示词、最多 4 的 `n`（应用省略时为 `1`）和以像素表示的 `size`。
+- **只有链接。** DashScope 返回有效期 24 小时的链接，因此编解码器拒绝 `b64_json`；网关会把它从请求中去掉，并为要求字节的应用下载图片（[图片 API](../../api/images.md#服务商)）。
+- **扩展字段会转过去。** OpenAI 格式应用中的 `prompt_extend`、`prompt_extend_mode`、`enable_thinking` 和 `watermark` 会放进 `parameters`，与 QwenCloud 的 OpenAI 兼容模式文档一致。其他外来字段都会被拒绝。
+- **默认无水印。** 这些模型在 `watermark` 不为 `true` 时都不加水印，因此 Kaeso 不发送该字段。
+- **完整回复。** 图片在一个回复中返回；流式请求会以完成事件的形式收到它们。
+- **文生图任务。** Wan 2.5 及更早的文生图模型（`wan2.5-t2i-preview`、`wan2.2-t2i-*`、`wan2.1-t2i-*`）只以任务方式应答：请求带 `X-DashScope-Async: enable` 发往 `/api/v1/services/aigc/text2image/image-synthesis`，提示词在 `input.prompt`，反向提示词在 `input.negative_prompt`。任务运行期间由 `dispatch::pending_task` 给出任务，网关一直询问 `GET /api/v1/tasks/{task_id}`，直到任务结束。`wan2.6-t2i` 在同一个请求中应答。两者都只接收提示词、最多 4 的 `n`（应用省略时为 `1`）和以像素表示的 `size`。
 
 | DashScope 回复 | KPP |
 | --- | --- |
@@ -101,9 +101,9 @@ order: 8
 | `bitrate` | `input.bit_rate`，仅限 `opus` | 拒绝 |
 | `timestamps`、`duration`、对话、源音频 | 拒绝 | 拒绝 |
 
-- **只要格式允许就使用流式。**Qwen-Audio-TTS 总是带 `X-DashScope-SSE: enable`，并以所请求格式的 base64 片段发送。Qwen3-TTS 只以 24 kHz 的 pcm 流式输出，因此 `pcm16` 使用流式，`wav` 则以文件链接完整回复。
-- **音色来自列表。**命名音色必须是该模型的系统音色，或名为 `<model>-<suffix>` 的基础音色。显式音色 ID（例如克隆音色）原样发送。
-- **不做转换。**模型不生成的格式会在发送前被拒绝。
+- **只要格式允许就使用流式。** Qwen-Audio-TTS 总是带 `X-DashScope-SSE: enable`，并以所请求格式的 base64 片段发送。Qwen3-TTS 只以 24 kHz 的 pcm 流式输出，因此 `pcm16` 使用流式，`wav` 则以文件链接完整回复。
+- **音色来自列表。** 命名音色必须是该模型的系统音色，或名为 `<model>-<suffix>` 的基础音色。显式音色 ID（例如克隆音色）原样发送。
+- **不做转换。** 模型不生成的格式会在发送前被拒绝。
 
 | DashScope 回复 | KPP |
 | --- | --- |
