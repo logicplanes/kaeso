@@ -39,7 +39,7 @@ Check what an address settles on with the same TLS settings the gateway uses:
 docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
 ```
 
-It prints the TLS version, the key exchange, whether it is post-quantum and the key of the certificate. Without addresses, it checks every address the settings name: KPMR, the release feed, ClickHouse, Valkey, the trace collector, mail with implicit TLS and every provider's base URL. `--ca` adds a PEM file of authorities to trust, and `--require-post-quantum` makes it exit with 1 unless every address settled on a post-quantum key exchange. [`kaeso_tls_key_exchanges_total`](monitoring.md#metrics) counts the key exchanges of the connections the gateway opens.
+It prints the TLS version, the key exchange, whether it is post-quantum and the key of the certificate. Without addresses, it checks every address the settings name: KPMR, the release feed, ClickHouse, Valkey, the trace collector, mail with implicit TLS and every provider's base URL. `--ca` adds a PEM file of authorities to trust, and `--require-post-quantum` makes it exit with 1 unless every address settled on a post-quantum key exchange. [`kaeso_tls_key_exchanges_total`](monitoring.md#metrics) counts the key exchanges of the connections the gateway opens. [Post-quantum cryptography](post-quantum.md) explains what this protects, what depends on others and how to check it.
 
 ## Use your own reverse proxy
 

@@ -39,7 +39,7 @@ Mit denselben TLS-Einstellungen, die das Gateway verwendet, prüfen Sie, worauf 
 docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
 ```
 
-Es gibt die TLS-Version, den Schlüsselaustausch, ob er Post-Quanten-sicher ist, und den Schlüssel des Zertifikats aus. Ohne Adressen prüft es jede Adresse, die die Einstellungen nennen: KPMR, den Release-Feed, ClickHouse, Valkey, den Trace-Collector, Mail mit implizitem TLS und die Basis-URL jedes Anbieters. `--ca` fügt eine PEM-Datei mit Zertifizierungsstellen hinzu, denen es vertraut, und mit `--require-post-quantum` endet es mit 1, wenn sich nicht jede Adresse auf einen Post-Quanten-Schlüsselaustausch geeinigt hat. [`kaeso_tls_key_exchanges_total`](monitoring.md#metriken) zählt die Schlüsselaustausche der Verbindungen, die das Gateway öffnet.
+Es gibt die TLS-Version, den Schlüsselaustausch, ob er Post-Quanten-sicher ist, und den Schlüssel des Zertifikats aus. Ohne Adressen prüft es jede Adresse, die die Einstellungen nennen: KPMR, den Release-Feed, ClickHouse, Valkey, den Trace-Collector, Mail mit implizitem TLS und die Basis-URL jedes Anbieters. `--ca` fügt eine PEM-Datei mit Zertifizierungsstellen hinzu, denen es vertraut, und mit `--require-post-quantum` endet es mit 1, wenn sich nicht jede Adresse auf einen Post-Quanten-Schlüsselaustausch geeinigt hat. [`kaeso_tls_key_exchanges_total`](monitoring.md#metriken) zählt die Schlüsselaustausche der Verbindungen, die das Gateway öffnet. [Post-Quanten-Kryptografie](post-quantum.md) erklärt, was das schützt, was von anderen abhängt und wie Sie es prüfen.
 
 ## Eigenen Reverse Proxy verwenden
 

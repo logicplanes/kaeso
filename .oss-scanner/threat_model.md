@@ -63,11 +63,11 @@ A React app that renders data from the Platform API: model output, prompts, tool
 
 ### The updater: `crates/kaeso-updater`, `crates/kaeso-update`
 
-The optional updater is the only part of Kaeso that talks to Docker, through a socket proxy. The gateway asks it to apply a release with a bearer token over an internal network. It verifies `release.json` and every image against GitHub's build attestations, pins images by digest and rewrites `compose.yaml`. Getting it to apply anything that did not come from Kaeso's Release workflow, to run a container or mount a path the release does not name, or to accept a request from anything but the gateway is critical.
+The optional updater is the only part of Kaeso that talks to Docker, through a socket proxy. The gateway asks it to apply a release with a bearer token over an internal network. It verifies `release.json` and every image against GitHub's build attestations, and `release.json` against the Ed25519 and ML-DSA-87 signatures in `release.json.sig` once Kaeso's release keys are built in, pins images by digest and rewrites `compose.yaml`. Getting it to apply anything that did not come from Kaeso's Release workflow, to run a container or mount a path the release does not name, or to accept a request from anything but the gateway is critical.
 
 ### Other parts that read untrusted input
 
-- `crates/kaeso-core/src/kpmr.rs` reads the signed model catalogue; it must refuse a catalogue no trusted key signed.
+- `crates/kaeso-core/src/kpmr.rs` reads the signed model catalogue; it must refuse a catalogue no trusted key signed, and one that lacks a valid signature of any algorithm a trusted key id lists (Ed25519, ML-DSA-87).
 - `crates/kaeso-server/src/services/updates.rs` reads the release feed and manifests, but only from the expected origins.
 - `crates/kaeso-mail` builds emails that contain names other people chose (organization names, inviter names). Header injection or HTML injection into emails is in scope.
 - `crates/kaeso-server/src/services/log_media.rs` and the logs endpoints store and serve request content. Members without `logs.content.view` must never see prompts or outputs.
