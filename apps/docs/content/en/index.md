@@ -54,8 +54,10 @@ This documentation describes Kaeso {{version}}.
 - **Provider keys that stay with you.** Apps get Kaeso API keys (`sk-kso-…`) that you can limit, expire and disable. Your provider keys are encrypted under a master key that only your install holds.
 - **Organizations and projects.** Members, roles, rights and service accounts, and a model catalogue in each project, with prices and capabilities from [KPMR](kpmr/index.md).
 - **Aliases and routes.** An alias names the models behind it, with fallbacks, conditions and weighted splits ([alias routes](concepts/alias-routes.md)).
-- **Limits and budgets.** Request and token rates, and token and spend budgets, for a project, a member or a single key.
-- **Request logs.** The status, tokens, cost and timing of every request, and its content where you choose to keep it.
+- **Limits and budgets.** Request and token rates, and token, spend and request budgets by the hour, day, week, month or a rolling window, for the organization, a project, a member or a single key ([limits and budgets](console/limits-and-budgets.md)).
+- **Guardrails.** Built-in rules and services of your own check every request that carries text before a model gets it, and replies before apps do ([guardrails](console/guardrails.md)).
+- **Request logs.** The status, tokens, cost and timing of every request, the requests running now, the feedback scores apps and people give, and the content where you choose to keep it ([request logs](console/request-logs.md)).
+- **Prompts, datasets and evals.** Versioned prompts that requests fill in by name, datasets of test requests, and evals that score models and prompt versions on them ([prompts](console/prompts.md), [evals](console/evals.md)).
 - **An MCP portal.** Each project offers the tools of your MCP servers to claude.ai, ChatGPT, Grok Build (formerly Cursor) and any MCP client, behind one sign-in ([MCP portal](concepts/mcp-portal.md)).
 - **A console.** A web interface for all of it, with a [playground](console/playground.md) that compares up to four models side by side, in English, German and Simplified Chinese.
 
