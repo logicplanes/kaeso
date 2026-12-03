@@ -142,6 +142,7 @@ test.beforeAll(async ({ browser }) => {
       providers: `/orgs/${org}/providers`,
       projects: `/orgs/${org}/projects`,
       "organization logging": `/settings/orgs/${org}/logging`,
+      about: "/settings/about",
     };
     cookies = await context.cookies();
   } finally {

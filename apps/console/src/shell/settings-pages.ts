@@ -41,3 +41,5 @@ export const INSTANCE_PAGES: SettingsPage[] = [
   { id: "system", label: () => t("shell.settings.system", "System"), icon: icons.instance, path: "system" },
   { id: "audit-log", label: () => t("shell.page.auditLog", "Audit log"), icon: icons.audit, path: "audit-log" },
 ];
+// Last in the settings, after the instance's pages, for every signed-in person.
+export const ABOUT_PAGES: SettingsPage[] = [{ id: "about", label: () => t("shell.settings.about", "About"), icon: icons.info, path: "about" }];

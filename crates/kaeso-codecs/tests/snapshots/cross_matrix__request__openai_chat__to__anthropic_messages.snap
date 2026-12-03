@@ -245,6 +245,7 @@ expression: outcomes
       "tools": [
         {
           "description": "Run a shell command in the workspace.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "command": {
@@ -268,6 +269,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Read a file from the workspace.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "path": {
@@ -407,6 +409,7 @@ expression: outcomes
       "tools": [
         {
           "description": "Read a file from the workspace.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "path": {
@@ -426,6 +429,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Search the workspace for a pattern.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "path": {
@@ -748,6 +752,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Read a file from the workspace.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "path": {
@@ -847,6 +852,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Run a bash command and return its output.",
+          "eager_input_streaming": true,
           "input_schema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "properties": {
@@ -961,6 +967,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Run a bash command and return its output.",
+          "eager_input_streaming": true,
           "input_schema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "properties": {
@@ -1568,6 +1575,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -3009,6 +3017,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "additionalProperties": false,
             "properties": {
@@ -4373,6 +4382,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -5028,6 +5038,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a location.",
+          "eager_input_streaming": true,
           "input_schema": {
             "additionalProperties": false,
             "properties": {
@@ -5670,6 +5681,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -5794,6 +5806,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -6147,6 +6160,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -6974,6 +6988,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -8168,6 +8183,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -9708,6 +9724,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a location.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "location": {
@@ -10130,6 +10147,7 @@ expression: outcomes
       "tools": [
         {
           "description": "Reads and returns the content of a specified file. The file_path argument MUST be an absolute path. Always construct it by combining the project root with the file's relative path (e.g. project root '/path/to/project/' + relative 'foo/bar.txt' = '/path/to/project/foo/bar.txt'). If the user provides a relative path, resolve it against the project root first. If the file is large, the content will be truncated. For text files, the tool's response will clearly indicate if truncation has occurred and will provide details on how to read more of the file using the 'offset' and 'limit' parameters. Handles text, images (PNG, JPG, GIF, WEBP, SVG, BMP), PDF files, and Jupyter notebooks (.ipynb). For text files, it can read specific line ranges. For PDF files, use the 'pages' parameter to extract specific page ranges as text (e.g. '1-5'). Large PDFs cannot be read all at once when the model does not support native PDF input; retry with narrower page ranges if the tool reports a PDF is too large. With a configured vision bridge, failed PDF text extraction or an irreducibly large single page may be transcribed automatically, at most four pages per call; this transcription is lossy and marked as untrusted. Jupyter notebooks return structured cell content with outputs.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "file_path": {
@@ -10170,6 +10188,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Writes content to a specified file in the local filesystem. A request to create or generate a file does not establish that the target path is new. Unless the target's absence or current text contents have already been established in this session, you MUST use the read_file tool first; if the file does not exist, then create it. With prior-read enforcement enabled, blind overwrites are rejected. The file_path argument MUST be an absolute path. Always construct it by combining the project root with the file's relative path (e.g. project root '/path/to/project/' + relative 'foo/bar.txt' = '/path/to/project/foo/bar.txt'). If the user provides a relative path, resolve it against the project root first.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "content": {

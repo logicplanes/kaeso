@@ -89,6 +89,20 @@ export const docs = {
       mark: "The provider's mark: a `ProviderBadge` at size `lg`.",
     },
   },
+  AboutHeader: {
+    description:
+      "The head of an About page, centred and monochrome: the wordmark set large, a tagline, then the running version as a figure under its quiet label, its badge and date, and the actions.",
+    props: {
+      actions: "One or two buttons, such as What's new; none of them `primary`.",
+      badge: 'A badge after the version, such as "Pre-release".',
+      meta: "One short line beside the badge, such as when the release was published.",
+      name: 'The wordmark\'s accessible name: "Kaeso" unless the app has another.',
+      tagline: "What the app is, in one line under the wordmark.",
+      version:
+        "The running version alone, set as a figure. Leave it out until it is known: the name draws alone, and the version, badge, date and actions come in together under it.",
+      versionLabel: 'The quiet label over the version: "Version".',
+    },
+  },
   Announcement: {
     description:
       "One piece of news across the top of a home page: a title set large and tight, what kind of news it is under it (never above it: no eyebrows), a line and an action on a flat surface, and with `accent` Kaeso's squares in the news's own colour beside them, in the page's mode. It can be closed.",

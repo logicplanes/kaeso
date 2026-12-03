@@ -96,6 +96,17 @@ describe("the command palette", () => {
     expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument();
   });
 
+  it("finds the About page by the version or what's new, for everyone", async () => {
+    signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }) }) });
+    projectData();
+    const { user, router } = await renderApp(LIMITS);
+    await screen.findByRole("navigation", { name: "Console" });
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.keyboard("version");
+    await user.click(await option(user, "settings:about"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/about"));
+  });
+
   it("filters by what is typed and toggles with the shortcut", async () => {
     signedIn();
     projectData();
