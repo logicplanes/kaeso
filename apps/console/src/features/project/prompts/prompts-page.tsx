@@ -19,6 +19,12 @@ import { labelText, versionName } from "./text";
 
 export type PromptsSearch = { prompt?: string; scope?: "archived" | "all"; add?: boolean };
 
+export const promptsSearch = (s: Record<string, unknown>): PromptsSearch => ({
+  ...(typeof s.prompt === "string" ? { prompt: s.prompt } : {}),
+  ...(s.scope === "archived" || s.scope === "all" ? { scope: s.scope } : {}),
+  ...(s.add === true || s.add === "true" ? { add: true } : {}),
+});
+
 export function PromptsPage({ org, project, search }: { org: string; project: string; search: PromptsSearch }) {
   const navigate = useNavigate();
   const needs = useNeedsRight(org, project);

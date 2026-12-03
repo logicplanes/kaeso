@@ -1,18 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PromptsPage, type PromptsSearch } from "~/features/project/prompts/prompts-page";
+import { PromptsPage, promptsSearch, type PromptsSearch } from "~/features/project/prompts/prompts-page";
 
-const promptsSearch = (s: Record<string, unknown>): PromptsSearch => ({
-  ...(typeof s.prompt === "string" ? { prompt: s.prompt } : {}),
-  ...(s.scope === "archived" || s.scope === "all" ? { scope: s.scope } : {}),
-  ...(s.add === true || s.add === "true" ? { add: true } : {}),
-});
-
+// The search is read in the page's own chunk: a parser here would sit in the code every page loads.
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/prompts")({
-  validateSearch: promptsSearch,
+  validateSearch: (s: Record<string, unknown>) => s as PromptsSearch,
   component: Prompts,
 });
 
 function Prompts() {
   const { org, project } = Route.useParams();
-  return <PromptsPage org={org} project={project} search={Route.useSearch({ select: promptsSearch, structuralSharing: true })} />;
+  return <PromptsPage org={org} project={project} search={promptsSearch(Route.useSearch())} />;
 }

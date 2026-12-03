@@ -409,6 +409,18 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "查看所有项目",
     ),
     (
+        "prompts.manage",
+        "Manage prompts",
+        "Prompts verwalten",
+        "管理提示词",
+    ),
+    (
+        "prompts.view",
+        "View prompts",
+        "Prompts ansehen",
+        "查看提示词",
+    ),
+    (
         "provider_credentials.create",
         "Add provider keys",
         "Anbieter-Schlüssel hinzufügen",

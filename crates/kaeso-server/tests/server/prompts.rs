@@ -339,12 +339,12 @@ async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_
 
     let cases: &[(&str, &[(&str, &str)], &str)] = &[
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt", "support-reply")],
             "kaeso-prompt-variables.company",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[
                 ("kaeso-prompt", "support-reply"),
                 ("kaeso-prompt-variables", r#"{"company":"A","tone":"warm"}"#),
@@ -352,7 +352,7 @@ async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_
             "kaeso-prompt-variables.tone",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[
                 ("kaeso-prompt", "support-reply"),
                 ("kaeso-prompt-variables", r#"{"company":1}"#),
@@ -360,7 +360,7 @@ async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_
             "kaeso-prompt-variables.company",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[
                 ("kaeso-prompt", "support-reply"),
                 ("kaeso-prompt-variables", "[]"),
@@ -368,39 +368,39 @@ async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_
             "kaeso-prompt-variables",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt", "Support Reply")],
             "kaeso-prompt",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt", "nobody")],
             "kaeso-prompt",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt", "support-reply@9")],
             "kaeso-prompt",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt", "support-reply@beta")],
             "kaeso-prompt",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt", "empty@latest")],
             "kaeso-prompt",
         ),
         (
-            "/v1/messages",
+            "/v1/chat/completions",
             &[("kaeso-prompt-variables", r#"{"company":"A"}"#)],
             "kaeso-prompt-variables",
         ),
     ];
     let before = env.mock.received().len();
     for (path, headers, param) in cases {
-        let r = send(&env, path, headers, messages("claude-haiku-4-5", "Hi")).await;
+        let r = send(&env, path, headers, chat("claude-haiku-4-5", "Hi")).await;
         assert_eq!(
             r.status,
             StatusCode::BAD_REQUEST,
@@ -413,8 +413,21 @@ async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_
             "{}",
             r.text()
         );
-        assert!(r.text().contains(param), "{headers:?}: {}", r.text());
+        assert_eq!(
+            r.json()["error"]["param"],
+            *param,
+            "{headers:?}: {}",
+            r.text()
+        );
     }
+    let r = send(
+        &env,
+        "/v1/messages",
+        &[("kaeso-prompt", "support-reply")],
+        messages("claude-haiku-4-5", "Hi"),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
 
     let r = send(
         &env,
@@ -514,11 +527,10 @@ async fn the_log_names_the_prompt_and_version_and_filters_and_exports_by_them() 
     };
     let all = list(String::new()).await;
     assert_eq!(all.len(), 4);
-    assert_eq!(all[0]["prompt"], Value::Null);
-    assert_eq!(
-        all[1]["prompt"],
-        json!({ "id": id, "name": "support-reply", "version": 2 })
-    );
+    let prompts: Vec<&Value> = all.iter().map(|l| &l["prompt"]).collect();
+    assert_eq!(prompts.iter().filter(|p| p.is_null()).count(), 1);
+    let v2 = json!({ "id": id, "name": "support-reply", "version": 2 });
+    assert_eq!(prompts.iter().filter(|p| ***p == v2).count(), 2);
     assert_eq!(list("?prompt=support-reply".into()).await.len(), 3);
     assert_eq!(
         list(format!("?prompt={id}&prompt_version=2")).await.len(),
@@ -540,13 +552,9 @@ async fn the_log_names_the_prompt_and_version_and_filters_and_exports_by_them() 
         header.ends_with(",feedback,prompt,prompt_version"),
         "{header}"
     );
-    assert!(
-        csv.lines()
-            .nth(2)
-            .unwrap()
-            .ends_with(",\"support-reply\",2"),
-        "{csv}"
-    );
+    let ending = |end: &str| csv.lines().filter(|l| l.ends_with(end)).count();
+    assert_eq!(ending(",\"support-reply\",2"), 2, "{csv}");
+    assert_eq!(ending(",\"\","), 1, "{csv}");
 
     let usage = env
         .app
