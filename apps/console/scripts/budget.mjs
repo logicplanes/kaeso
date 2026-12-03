@@ -58,7 +58,11 @@ export function steadyNames(manifest, sourcesOf) {
     if (!HASH.test(hash)) throw new Error(`budget: can't tell the content hash in ${file}; teach scripts/budget.mjs the file name pattern`);
     const library = !kind && prefix !== undefined && LIBRARY_CHUNK.test(key) && basename(key, ".js") === prefix;
     const identity = () => {
-      const own = key.startsWith("_") ? `${chunk.name ?? ""}|${sourcesOf(chunk.file).map(withoutLibraryHash).sort().join("|")}` : withoutLibraryHash(key);
+      if (!key.startsWith("_")) return kind ? `${withoutLibraryHash(key)}|${kind}|${i}` : withoutLibraryHash(key);
+      const modules = sourcesOf(chunk.file);
+      // Rolldown names a shared chunk after one of its modules, which may be a library chunk with its hash.
+      const named = modules.find((s) => LIBRARY_CHUNK.test(s) && basename(s, ".js") === chunk.name);
+      const own = `${named ? basename(withoutLibraryHash(named), ".js") : (chunk.name ?? "")}|${modules.map(withoutLibraryHash).sort().join("|")}`;
       return kind ? `${own}|${kind}|${i}` : own;
     };
     files.set(base, { prefix, library, length: hash.length, ext: base.slice(dot), identity });

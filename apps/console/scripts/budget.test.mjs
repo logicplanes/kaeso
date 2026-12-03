@@ -135,6 +135,16 @@ describe("the bundle budgets", () => {
     expect(steady(named("BqiVeANN", "DrD3H3o"))).toMatch(/^import\("\.\/date-popup-[\w-]{8}-[\w-]{7}\.js"\)$/);
   });
 
+  it("measure a shared chunk the same when the library module it's named after gets a new hash", () => {
+    const shared = (library, own) => ({
+      manifest: { [`_${own}.js`]: { file: `assets/${own}.js`, name: `list-${library}` } },
+      sources: [`../../packages/ui/dist/chunks/list-${library}.js`, "../../src/kaeso/rows.tsx"],
+      code: `import{t as e}from"./${own}.js";`,
+    });
+    const steady = ({ manifest, sources, code }) => steadyNames(manifest, () => sources)(code);
+    expect(steady(shared("C0C5HKfy", "Dk2Lm9p"))).toEqual(steady(shared("Bw-7Tq2a", "CzR4n8x")));
+  });
+
   it("keep a stand-in's length and draw its letters as Rolldown draws a hash", () => {
     const drawn = Array.from({ length: 4000 }, (_, i) => standIn(`file ${i}`, 7));
     expect(drawn.every((h) => /^[\w-]{7}$/.test(h))).toBe(true);
