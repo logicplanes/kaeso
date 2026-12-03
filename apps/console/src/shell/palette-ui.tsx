@@ -15,7 +15,7 @@ import { readLast } from "./last";
 import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
 import { readRecent, recentHint, type RecentIcons } from "./recent";
-import { ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
+import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
 import { openShortcutSheet } from "./shortcuts-store";
 import { useProjectRights } from "~/auth/rights";
 import { portalUrl } from "~/kaeso/mcp-servers";
@@ -294,6 +294,14 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
             onSelect: go(`/settings/instance/${p.path}`),
           }))
         : []),
+      ...ABOUT_PAGES.map((p) => ({
+        id: `settings:${p.id}`,
+        label: p.label(),
+        icon: p.icon,
+        hint: t("common.settings", "Settings"),
+        keywords: [t("shell.keyword.version", "version"), t("shell.keyword.whatsNew", "what's new"), t("shell.keyword.license", "license")],
+        onSelect: go(`/settings/${p.path}`),
+      })),
     ];
     const groups: CommandGroup[] = [];
     const recent = open ? readRecent() : [];

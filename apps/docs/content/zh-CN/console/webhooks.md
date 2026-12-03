@@ -82,7 +82,7 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 | `project.content_logging_changed` | `on`、`by`（更改者） |
 | `mcp_server.signed_out` | `server_id`、`server`（服务器名称） |
 | `mcp_server.tool_held` | `server_id`、`server`、`tool`：已变更并等待批准的工具 |
-| `organization.security_changed` | `change`（`sign_in_rules`、`single_sign_on`、`agent_policy`、`key_policy`、`platform_key_created` 或 `platform_key_rotated`）、`platform_key`（后两种情况下的密钥名称）、`by` |
+| `organization.security_changed` | `change`（`sign_in_rules`、`single_sign_on`、`agent_policy`、`key_policy`、`allowed_networks`、`shared_link_created`、`platform_key_created` 或 `platform_key_rotated`）、`platform_key`（后两种情况下的密钥名称）、`by` |
 | `share.created` | `title`（链接的标题）、`audience`（`anyone` 或 `members`）、`by`（[分享用量](share-usage.md)） |
 | `organization.member_joined` | `person`、`sso`（是否通过单点登录加入） |
 | `organization.member_left` | `person`、`removed_by`（本人离开时为 `null`） |

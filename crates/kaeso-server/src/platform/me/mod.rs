@@ -79,6 +79,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Session, routes!(mcp_connections::list)))
         .routes(s.route(Access::Session, routes!(mcp_connections::connect, mcp_connections::disconnect)))
         .routes(s.route(Access::Session, routes!(sessions::list)))
+        .routes(s.route(Access::Session, routes!(sessions::address)))
         .routes(s.route(Access::Session, routes!(sessions::revoke)))
         .routes(s.route(Access::Session, routes!(sessions::revoke_all)))
         .routes(s.route(Access::Me(AccountKeysManage), routes!(keys::rename)))

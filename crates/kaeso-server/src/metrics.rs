@@ -33,6 +33,7 @@ pub const VALKEY_FAILURES: &str = "kaeso_valkey_failures_total";
 pub const FAIL_OPEN: &str = "kaeso_limits_fail_open_total";
 pub const JOB_RUNS: &str = "kaeso_job_runs_total";
 pub const AUTH_FAILURES: &str = "kaeso_auth_failures_total";
+pub const IP_ALLOWLIST_REFUSALS: &str = "kaeso_ip_allowlist_refusals_total";
 pub const KEY_FAILURE_BLOCKS: &str = "kaeso_key_failure_blocks_total";
 pub const EMAILS: &str = "kaeso_emails_total";
 pub const BUILD_INFO: &str = "kaeso_build_info";
@@ -149,6 +150,10 @@ pub fn describe() {
     );
     describe_counter!(JOB_RUNS, "Background job runs by job and outcome.");
     describe_counter!(AUTH_FAILURES, "Sign-in failures by method and reason.");
+    describe_counter!(
+        IP_ALLOWLIST_REFUSALS,
+        "Requests refused because the caller's address is outside an allowlist, by list."
+    );
     describe_counter!(
         KEY_FAILURE_BLOCKS,
         "Client addresses blocked from API key lookups after too many failed ones, once per instance and block."

@@ -14,7 +14,7 @@ let preview = "";
 
 async function openKeys(page: Page) {
   await signInToProject(page);
-  await page.getByRole("link", { name: "API keys" }).click();
+  await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "API keys" }).click();
   await expect(page).toHaveTitle(/^API keys · /);
 }
 

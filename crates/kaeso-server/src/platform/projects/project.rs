@@ -14,6 +14,7 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::project_to_store;
 use crate::platform::json::Body;
+use crate::platform::networks;
 use crate::platform::orgs::security::validate_lifetime;
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
@@ -34,6 +35,9 @@ pub struct ProjectView {
     pub content_logging: bool,
     #[doc = "The longest lifetime of new keys in days; `null` for the org's limit."]
     pub max_key_lifetime_days: Option<i32>,
+    #[doc = "The networks its API keys may be used from, in CIDR notation, within the\n\
+        organization's; empty for no list of its own."]
+    pub allowed_networks: Vec<String>,
     #[doc = "How many times a request that names a model, and an alias step that sets\n\
         no `retries`, tries the model again when it can't be reached, answers 5xx or\n\
         is overloaded: 0 to 3."]
@@ -60,6 +64,7 @@ impl ProjectView {
             name: p.name.clone(),
             content_logging: p.content_logging,
             max_key_lifetime_days: p.max_key_lifetime_days,
+            allowed_networks: networks::shown(&p.allowed_networks),
             retries: u8::try_from(p.retries).unwrap_or(0),
             archived_at: p.archived_at,
             avatar_url: crate::platform::views::avatar_url(p.avatar.as_deref()),
@@ -318,6 +323,36 @@ pub async fn key_policy(
         Ok(())
     })
     .await?;
+    Ok(Json(ProjectView::from_row(&after)))
+}
+
+#[utoipa::path(
+    put,
+    path = "/orgs/{org}/projects/{project}/allowed-networks",
+    summary = "Sets the networks the project's API keys may be used from, within the\n\
+    organization's; an empty list leaves the organization's alone. Only with a console session.",
+    tag = "projects",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
+    request_body = networks::AllowedNetworks,
+    responses((status = 200, body = ProjectView))
+)]
+pub async fn allowed_networks(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_p): Path<(String, String)>,
+    Body(req): Body<networks::AllowedNetworks>,
+) -> ApiResult<Json<ProjectView>> {
+    let nets = networks::parse(&req.allowed_networks)?;
+    networks::inside(
+        &nets,
+        &[(networks::Parent::Org, &ctx.org()?.org.allowed_networks)],
+    )?;
+    let after = change(&state, &ctx, Action::ProjectAllowedNetworks, |p| {
+        p.allowed_networks = nets;
+        Ok(())
+    })
+    .await?;
+    crate::services::keys::forget_project(&state, after.id).await;
     Ok(Json(ProjectView::from_row(&after)))
 }
 

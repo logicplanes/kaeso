@@ -104,6 +104,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.securityKeyPolicyManage.name", "Set key lifetime"),
     t("rights.securityKeyPolicyManage.description", "Set the organization's maximum key lifetime."),
   ],
+  "security.allowed_networks.manage": () => [
+    t("rights.securityAllowedNetworksManage.name", "Set allowed networks"),
+    t("rights.securityAllowedNetworksManage.description", "Set the networks the organization's API keys may be used from."),
+  ],
   "guardrails.view": () => [
     t("rights.guardrailsView.name", "View guardrails"),
     t("rights.guardrailsView.description", "See the organization's guardrails and the projects that use them (never their secrets)."),
@@ -233,6 +237,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
   "keys.platform_access.grant": () => [
     t("rights.keysPlatformAccessGrant.name", "Give keys platform access"),
     t("rights.keysPlatformAccessGrant.description", "Give a new key access to the Platform API."),
+  ],
+  "security.allowed_networks.project.manage": () => [
+    t("rights.securityAllowedNetworksProjectManage.name", "Set allowed networks"),
+    t("rights.securityAllowedNetworksProjectManage.description", "Set the networks the project's API keys may be used from."),
   ],
   "security.key_policy.project.manage": () => [
     t("rights.securityKeyPolicyProjectManage.name", "Set key lifetime"),

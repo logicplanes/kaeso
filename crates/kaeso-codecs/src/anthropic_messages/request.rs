@@ -591,6 +591,8 @@ pub(crate) fn encode_request(
         .tools
         .iter()
         .rposition(|t| matches!(t, ToolDef::Function(_)));
+    let eager =
+        !own && !count_only && !r.stream.is_off() && ctx.messages_profile.eager_input_streaming;
     for (i, t) in r.tools.iter().enumerate() {
         match t {
             ToolDef::Function(f) => {
@@ -609,7 +611,14 @@ pub(crate) fn encode_request(
                     strict: f.strict,
                     ..ToolW::default()
                 };
-                w.tools.push(to_raw(&own_ext(w_tool, &f.extras))?);
+                let mut tool = own_ext(w_tool, &f.extras);
+                if eager {
+                    tool.extra.insert(
+                        "eager_input_streaming".to_owned(),
+                        RawJson::from_serialize(&true).map_err(internal)?,
+                    );
+                }
+                w.tools.push(to_raw(&tool)?);
             }
             ToolDef::Unknown(item) => w.tools.push(enc.passed_through(&item.raw)),
             _ => {

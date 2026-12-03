@@ -99,6 +99,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         }
         A::SecurityRequireSso | A::SecurityRequire2fa => &[Kind::OrgSecurity, Kind::SignInRequired],
         A::SecurityAgentsPolicy
+        | A::SecurityAllowedNetworks
         | A::SecurityKeyPolicy
         | A::SecuritySsoDelete
         | A::SecuritySsoDomainVerify
@@ -198,6 +199,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::OrgOwnerAppointedByInstanceAdmin
         | A::OrgRestore
         | A::OrgUpdate
+        | A::KeyAllowedNetworks
+        | A::PlatformKeyAllowedNetworks
+        | A::ProjectAllowedNetworks
         | A::PlatformKeyArchive
         | A::PlatformKeyDisable
         | A::PlatformKeyEnable

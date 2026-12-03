@@ -68,6 +68,8 @@ Die Menüs der Seitenleiste und der Kalender laden außerdem, sobald die Seite u
 - Geben Sie Code, den der Einstiegspunkt importiert, den aber erst spätere Seiten nutzen, ein eigenes Modul.
 - Laden Sie, was das erste Zeichnen nicht braucht, erst bei Gebrauch oder sobald die Seite untätig ist.
 
+Die Prüfung zählt das gzip-komprimierte JavaScript, das eine Route zuerst lädt. Jeden Inhalts-Hash in einem Dateinamen misst sie als Platzhalter gleicher Länge, der nur von der Datei abhängt, auf die der Name zeigt: Der Hash eines Chunks ändert sich, sobald sich ein Chunk ändert, den er importiert, und neue Hashes komprimieren etwas anders, sodass eine Änderung an anderer Stelle die Zahl einer Route um bis zu 0,1 kB verschieben würde. Jede Zeile nennt, wie viele Bytes bis zur Obergrenze bleiben oder wie viele darüber liegen.
+
 ## Fehler
 
 Jeder Fehler ist ein Toast; Fehler erscheinen nie im Seiteninhalt.

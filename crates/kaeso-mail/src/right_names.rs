@@ -457,6 +457,18 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "要求双重验证",
     ),
     (
+        "security.allowed_networks.manage",
+        "Set allowed networks",
+        "Erlaubte Netzwerke festlegen",
+        "设置允许的网络",
+    ),
+    (
+        "security.allowed_networks.project.manage",
+        "Set allowed networks",
+        "Erlaubte Netzwerke festlegen",
+        "设置允许的网络",
+    ),
+    (
         "security.key_policy.manage",
         "Set key lifetime",
         "Schlüssellaufzeit festlegen",
