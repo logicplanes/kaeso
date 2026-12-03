@@ -20,10 +20,14 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await dialog.getByRole("textbox", { name: "Name attribute" }).fill("displayName");
   const domains = dialog.getByRole("combobox", { name: "Email domains" });
   await stepTo(dialog, domains);
-  await domains.click();
-  await domains.fill("saml.example");
-  await domains.press("Enter");
-  await expect(dialog.getByText("saml.example", { exact: true })).toBeVisible();
+  const domain = dialog.getByText("saml.example", { exact: true });
+  // A second run edits the first run's provider: Enter on a domain that's already chosen would take it out again.
+  if ((await domain.count()) === 0) {
+    await domains.click();
+    await domains.fill("saml.example");
+    await domains.press("Enter");
+  }
+  await expect(domain).toBeVisible();
   await stepTo(dialog, dialog.getByRole("combobox", { name: "People without an invitation" }));
   await dialog.getByRole("combobox", { name: "People without an invitation" }).click();
   await page.getByRole("option", { name: /Join as Member/ }).click();

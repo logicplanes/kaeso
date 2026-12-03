@@ -1838,6 +1838,18 @@
 [data-resizing] [data-resize-clip] {
   overflow-y: hidden;
 }
+/* While a dialog's box resizes, its frame already has the size and place it ends at, and the box's edges move over
+   it. A footer that rode the moving bottom edge slid out from under a press, and the click went nowhere. The box clips
+   rather than hides: a hidden overflow scrolls, so focus or scrollIntoView moved the frame and it slid back. */
+[data-resizing]:has(> [data-dialog-frame]) {
+  overflow: clip;
+}
+[data-resizing] > [data-dialog-frame] {
+  flex: none;
+}
+[data-resizing]:not(.dialog-limits-top):has(> [data-dialog-frame]) {
+  justify-content: center;
+}
 @keyframes k-row-fresh {
   from {
     background-color: var(--k-fill-2);
