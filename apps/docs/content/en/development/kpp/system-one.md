@@ -129,7 +129,7 @@ A body without `detail` is read like an OpenAI error, which covers OpenRouter's 
 
 ## Models
 
-TypeSafe's `GET /v1/models` answers `{"models": [{name, description, release_date}]}`, and no header tells TypeSafe's SDK from OpenAI's. This codec reads and writes OpenAI's listing, as described under [models](openai-chat.md#models) on the OpenAI Chat Completions page. From a provider it also reads TypeSafe's own listing: each `name` is a model id, and `description` and `release_date` stay in extras. TypeSafe has no `GET /v1/models/{model}`.
+TypeSafe's `GET /v1/models` answers `{"models": [{name, description, release_date}]}`, and no header tells TypeSafe's SDK from OpenAI's. This codec reads and writes OpenAI's listing, as described under [OpenAI model listings](openai-models.md). From a provider it also reads TypeSafe's own listing: each `name` is a model id, and `description` and `release_date` stay in extras. TypeSafe has no `GET /v1/models/{model}`.
 
 ## Providers that use this format
 

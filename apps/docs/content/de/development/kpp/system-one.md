@@ -129,7 +129,7 @@ Ein Body ohne `detail` wird wie ein OpenAI-Fehler gelesen; das deckt die `error`
 
 ## Modelle
 
-`GET /v1/models` von TypeSafe antwortet mit `{"models": [{name, description, release_date}]}`, und kein Header unterscheidet das SDK von TypeSafe von dem von OpenAI. Dieser Codec liest und schreibt die Modellliste von OpenAI, wie unter [Modelle](openai-chat.md#modelle) auf der Seite zu OpenAI Chat Completions beschrieben. Von einem Anbieter liest er auch die eigene Modellliste von TypeSafe: Jeder `name` ist eine Modell-ID, `description` und `release_date` bleiben in den Extras. TypeSafe hat kein `GET /v1/models/{model}`.
+`GET /v1/models` von TypeSafe antwortet mit `{"models": [{name, description, release_date}]}`, und kein Header unterscheidet das SDK von TypeSafe von dem von OpenAI. Dieser Codec liest und schreibt die Modellliste von OpenAI, wie unter [OpenAI-Modelllisten](openai-models.md) beschrieben. Von einem Anbieter liest er auch die eigene Modellliste von TypeSafe: Jeder `name` ist eine Modell-ID, `description` und `release_date` bleiben in den Extras. TypeSafe hat kein `GET /v1/models/{model}`.
 
 ## Anbieter, die dieses Format verwenden
 

@@ -305,6 +305,7 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [OpenAI Responses](openai-responses.md)：查找 Responses 格式的每个字段在 KPP 中的位置。
 - [Responses 服务商](openai-responses-providers.md)：查看 Responses 编解码器如何适配使用该格式的每个服务商。
 - [OpenAI Embeddings](openai-embeddings.md)：查找 Embeddings 格式的每个字段在 KPP 中的位置。
+- [OpenAI 模型列表](openai-models.md)：查找 OpenAI 模型列表的每个字段在 KPP 中的位置，适用于每个 OpenAI 编解码器。
 - [Gemini API](gemini.md)：查找 Gemini API 的每个字段在 KPP 中的位置，包括嵌入。
 - [Amazon Bedrock Converse](bedrock-converse.md)：了解生成请求如何映射到 Bedrock 的 Converse API 及其二进制流。
 - [OpenAI Images](openai-images.md)：查找 OpenAI Images API 的每个字段在 KPP 中的位置，以及各服务商如何接收它。
