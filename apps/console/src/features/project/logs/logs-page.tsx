@@ -5,6 +5,7 @@ import {
   AppFrame,
   Button,
   DataTable,
+  DialogScope,
   DisplayOptions,
   Empty,
   Toolbar,
@@ -34,6 +35,7 @@ import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
 import { COLUMNS, columnLabel, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
 import { ExportDialog } from "./export-dialog";
+import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows } from "./running";
@@ -295,6 +297,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const [density, setDensity] = useState<Density>("default");
   const [squeezed, setSqueezed] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [copying, setCopying] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
   const width = useWidth(scroller);
 
@@ -495,9 +498,23 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             >
               {common.export()}
             </Button>
+            {rights.has("datasets.logs.add") && (
+              <Button
+                size="sm"
+                leadingIcon={icons.database}
+                disabled={nothingToExport}
+                {...(nothingToExport ? { disabledReason: t("logs.noMatch", "No requests match these filters") } : {})}
+                onClick={() => setCopying(true)}
+              >
+                {t("logs.addToDataset", "Add to dataset")}
+              </Button>
+            )}
           </>
         }
       />
+      <DialogScope open={copying}>
+        <FromLogsDialog org={org} project={project} filters={filters} open={copying} onClose={() => setCopying(false)} />
+      </DialogScope>
       {canExport && (
         <ExportDialog
           org={org}

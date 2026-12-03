@@ -11,6 +11,7 @@ pub mod continuity;
 pub mod cooldowns;
 pub mod credentials;
 pub mod custom_providers;
+pub mod datasets;
 pub mod dns;
 pub mod exchange_rates;
 pub mod feedback;

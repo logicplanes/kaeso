@@ -265,6 +265,9 @@ rights!(
         SourcesManage = "sources.manage", Logs, "Manage sources", false, false, false, [SourcesView], "Add, change, disable and archive the project's sources and replace their keys.";
         PromptsView = "prompts.view", Prompts, "View prompts", false, false, false, [], "See the project's prompts, their versions and labels, and how each version is used.";
         PromptsManage = "prompts.manage", Prompts, "Manage prompts", false, false, false, [PromptsView], "Add prompts and versions, move labels and archive prompts.";
+        DatasetsView = "datasets.view", Prompts, "View datasets", true, false, false, [], "See the project's datasets and their items, which hold prompts and replies, and export them.";
+        DatasetsManage = "datasets.manage", Prompts, "Manage datasets", true, false, false, [DatasetsView], "Add, change, upload and archive datasets and their items.";
+        DatasetsLogsAdd = "datasets.logs.add", Prompts, "Add logged requests to datasets", true, false, false, [DatasetsView, LogsContentView], "Copy logged requests and their replies into the project's datasets.";
         UsageView = "usage.view", UsageCosts, "View usage", false, false, false, [], "See the project's usage.";
         CostsView = "costs.view", UsageCosts, "View costs", false, false, false, [UsageView], "See the project's costs.";
         ProjectAuditLogView = "project.audit_log.view", Audit, "View project audit log", false, false, false, [], "Read the audit log of changes in this project.";

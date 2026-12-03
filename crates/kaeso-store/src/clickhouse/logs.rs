@@ -111,6 +111,8 @@ pub struct ContentRow {
     pub expires_at: OffsetDateTime,
     /// How many placeholders for parts `request_body` holds; 0 for a body stored whole.
     pub request_parts: u32,
+    /// The values the request gave its prompt's variables, as JSON; empty without a prompt.
+    pub prompt_variables: String,
 }
 
 pub async fn insert_logs<'a>(

@@ -233,6 +233,13 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::PromptLabelRemove
         | A::PromptUpdate
         | A::PromptVersionCreate
+        | A::DatasetArchive
+        | A::DatasetCreate
+        | A::DatasetExport
+        | A::DatasetItemDelete
+        | A::DatasetItemUpdate
+        | A::DatasetItemsAdd
+        | A::DatasetUpdate
         | A::SourceRotate
         | A::SourceUpdate
         | A::ToolApprove

@@ -1095,5 +1095,21 @@
   "errors.modelApi.promptNoVariable": "Der Prompt `{prompt}` hat keine Variable `{name}`.",
   "errors.notFound.prompt": "Prompt nicht gefunden oder nicht sichtbar.",
   "errors.notFound.version": "Version nicht gefunden oder nicht sichtbar.",
-  "errors.notFound.label": "Label nicht gefunden oder nicht sichtbar."
+  "errors.notFound.label": "Label nicht gefunden oder nicht sichtbar.",
+  "errors.dataset.tooMany": "Ein Projekt hat höchstens 100 Datensätze; archivieren Sie zuerst einen.",
+  "errors.dataset.archived": "Der Datensatz ist archiviert und kann nicht mehr geändert werden.",
+  "errors.dataset.inputObject": "`input` ist der Body einer Chat-Completions-Anfrage: ein JSON-Objekt mit `messages`.",
+  "errors.dataset.inputModel": "Lassen Sie `model` in `input` weg; jeder Kandidat eines Evals nennt sein eigenes.",
+  "errors.dataset.inputUnreadable": "Kaeso kann das nicht als Chat-Completions-Anfrage lesen; prüfen Sie das genannte Feld.",
+  "errors.dataset.variables": "`variables` ist ein JSON-Objekt aus bis zu 64 Zeichenketten.",
+  "errors.dataset.metadata": "`metadata` ist ein JSON-Objekt mit bis zu 32 Schlüsseln.",
+  "errors.dataset.itemTooLarge": "Ein Eintrag hat höchstens 256 KiB, Anfrage und Erwartung zusammen.",
+  "errors.dataset.tooManyItems": "Ein Datensatz hat höchstens 10.000 Einträge; legen Sie einen weiteren an.",
+  "errors.dataset.uploadTooLarge": "Ein Upload hat höchstens 32 MiB; teilen Sie die Datei auf.",
+  "errors.dataset.uploadUtf8": "Der Upload ist JSON Lines in UTF-8.",
+  "errors.dataset.uploadLine": "Jede Zeile ist ein JSON-Objekt mit `input` und optional `expected`, `variables` und `metadata`.",
+  "errors.dataset.uploadEmpty": "Der Upload enthält keine Einträge.",
+  "errors.dataset.requestIds": "`request_ids` nennt 1 bis 1.000 Anfragen.",
+  "errors.notFound.dataset": "Datensatz nicht gefunden oder nicht sichtbar.",
+  "errors.notFound.item": "Eintrag nicht gefunden oder nicht sichtbar."
 }

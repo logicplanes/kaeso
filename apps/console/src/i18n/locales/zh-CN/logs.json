@@ -403,5 +403,8 @@
   "logs.inspector.prompt": "提示词",
   "logs.inspector.onlyPrompt": "仅显示使用此提示词版本的请求",
   "logs.inspector.promptVersion": "{name} 版本 {version}",
-  "logs.filter.promptVersionValue": "版本 {version}"
+  "logs.filter.promptVersionValue": "版本 {version}",
+  "logs.inspector.promptVariables": "提示词变量",
+  "logs.inspector.addToDataset": "添加到数据集",
+  "logs.addToDataset": "添加到数据集"
 }

@@ -187,6 +187,8 @@ public_id!(SharedLinkId, "shl_");
 public_id!(SourceId, "src_");
 public_id!(PromptId, "prompt_");
 public_id!(PromptVersionId, "pver_");
+public_id!(DatasetId, "dset_");
+public_id!(DatasetItemId, "ditem_");
 
 #[cfg(test)]
 mod tests {

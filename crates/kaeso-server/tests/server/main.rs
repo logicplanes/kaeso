@@ -21,6 +21,7 @@ mod continuity;
 mod cors;
 mod credentials;
 mod custom_providers;
+mod datasets;
 mod dashscope;
 mod decisions;
 mod deepseek;

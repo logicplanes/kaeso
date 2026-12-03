@@ -54,7 +54,7 @@ order: 4
 | 项目角色 | 权限 |
 | --- | --- |
 | 管理员 | 所有项目权限 |
-| 开发者 | 查看者的权限，以及 `api.request`、`playground.use`、`keys.own.create`、`keys.own.manage`、`logs.content.view`、`logs.feedback.manage`、`tools.manage`、`sources.manage`、`prompts.manage` |
+| 开发者 | 查看者的权限，以及 `api.request`、`playground.use`、`keys.own.create`、`keys.own.manage`、`logs.content.view`、`logs.feedback.manage`、`tools.manage`、`sources.manage`、`prompts.manage`、`datasets.view`、`datasets.manage`、`datasets.logs.add` |
 | 查看者 | `project.view`、`project.members.view`、`service_accounts.view`、`keys.all.view`、`models.view`、`tools.view`、`tools.use`、`limits.view`、`logs.metadata.view`、`sources.view`、`prompts.view`、`usage.view`、`costs.view` |
 
 有两项组织权限还会延伸到每个项目中。`projects.view.all` 授予 `project.view`，`projects.archive.any` 授予 `project.view` 和 `project.archive`。
@@ -272,6 +272,9 @@ order: 4
 | --- | --- | --- | --- |
 | `prompts.view` | 查看提示词 | 查看项目的提示词、其版本和标签，以及每个版本的使用情况。 |  |
 | `prompts.manage` | 管理提示词 | 添加提示词和版本、移动标签并归档提示词。 | 需要 `prompts.view` |
+| `datasets.view` | 查看数据集 | 查看项目的数据集及其条目（包含提示词和回复），并导出它们。 | 敏感 |
+| `datasets.manage` | 管理数据集 | 添加、更改、上传和归档数据集及其条目。 | 敏感；需要 `datasets.view` |
+| `datasets.logs.add` | 将记录的请求添加到数据集 | 将记录的请求及其回复复制到项目的数据集中。 | 敏感；需要 `datasets.view`、`logs.content.view` |
 
 ### 用量与费用
 
@@ -327,7 +330,7 @@ order: 4
 | 预设 | 组织权限 | 项目权限 | 账户权限 | 实例预设 |
 | --- | --- | --- | --- | --- |
 | 观察者 | `org.view`、`members.view`、`projects.view.all`、`mcp_servers.view`、`guardrails.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`audit_log.view`、`org.limits.view` | `project.view`、`models.view`、`tools.view`、`limits.view`、`logs.metadata.view`、`prompts.view`、`usage.view`、`costs.view`、`project.audit_log.view` | `account.view` | 只读 |
-| 构建者 | 开发者角色的权限 | 开发者角色的权限去掉 `logs.content.view` 和 `tools.use`，再加上 `models.manage` | `account.view`、`account.keys.view` | 无 |
+| 构建者 | 开发者角色的权限 | 开发者角色的权限去掉 `logs.content.view`、`tools.use` 和 `datasets.*` 权限，再加上 `models.manage` | `account.view`、`account.keys.view` | 无 |
 | 运维者 | 管理员角色的权限，去掉不会授予智能体的权限 | 除 `tools.use` 外的全部 | 除 `account.keys.manage` 和 `account.memberships.leave` 外的全部 | 配置 |
 | 完全访问 | 除不会授予智能体的权限外的全部 | 除 `tools.use` 外的全部 | 全部 | 管理员 |
 

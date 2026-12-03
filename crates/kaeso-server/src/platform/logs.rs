@@ -1675,6 +1675,9 @@ pub struct ContentView {
     #[doc = "The reply in KPP form, including what the app's format could not show."]
     #[schema(value_type = Object)]
     pub reply: Box<RawValue>,
+    #[doc = "The values the request gave the variables of its library prompt, by name; `null` without a prompt or variables."]
+    #[schema(value_type = Object)]
+    pub prompt_variables: Box<RawValue>,
 }
 
 /// Logged JSON as it was written, so an object's keys keep their order: System One and Gemini
@@ -1693,6 +1696,7 @@ fn content_view(c: &ch::ContentRow) -> ContentView {
     ContentView {
         request: stored_json(&c.request_body),
         reply: stored_json(&c.reply),
+        prompt_variables: stored_json(&c.prompt_variables),
     }
 }
 

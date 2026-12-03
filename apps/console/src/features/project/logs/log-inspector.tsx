@@ -9,6 +9,7 @@ import {
   CodeBlock,
   Collapsible,
   CopyButton,
+  DialogScope,
   Empty,
   JsonView,
   KeyValue,
@@ -60,6 +61,7 @@ import { CodeText } from "~/kaeso/code-text";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { FeedbackSection } from "./feedback";
+import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
 import { toast } from "~/shell/toast";
@@ -138,7 +140,10 @@ export function LogInspector({
   // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
   const head = e ?? (summary?.id === logId ? summary : undefined);
   const playground = rights.has("logs.content.view") && rights.has("playground.use");
+  const toDataset = rights.has("datasets.logs.add");
+  const [copying, setCopying] = useState(false);
   return (
+    <>
     <Sheet
       open={!!logId}
       onOpenChange={(o) => !o && onClose()}
@@ -156,9 +161,12 @@ export function LogInspector({
       }
       subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
       actions={
-        head?.stream || playground ? (
+        head?.stream || playground || toDataset ? (
           <span className="flex items-center gap-8">
             {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
+            {toDataset && (
+              <Button size="sm" variant="ghost" icon={icons.database} aria-label={t("logs.inspector.addToDataset", "Add to a dataset")} onClick={() => setCopying(true)} />
+            )}
             {playground &&
               (e ? (
                 <OpenInPlayground org={org} project={project} e={e} />
@@ -178,6 +186,10 @@ export function LogInspector({
           <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />
         ))}
     </Sheet>
+    <DialogScope open={copying}>
+      <FromLogsDialog org={org} project={project} requestId={logId} open={copying} onClose={() => setCopying(false)} />
+    </DialogScope>
+    </>
   );
 }
 
@@ -1140,6 +1152,13 @@ function RawTab({ e, canContent }: { e: LogEntryView; canContent: boolean }) {
         <>
           <CodeBlock title={t("logs.inspector.request", "Request")} lang="json" code={request} />
           <CodeBlock title={t("logs.inspector.reply", "Reply")} lang="json" code={reply} />
+          {content.prompt_variables != null && (
+            <CodeBlock
+              title={t("logs.inspector.promptVariables", "Prompt variables")}
+              lang="json"
+              code={JSON.stringify(content.prompt_variables, null, 2)}
+            />
+          )}
         </>
       )}
     </div>

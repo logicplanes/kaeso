@@ -2,6 +2,7 @@ pub mod access;
 pub mod aliases;
 pub mod audit;
 pub mod bounds;
+pub mod datasets;
 pub mod keys;
 pub mod lifecycle;
 pub mod limits;
@@ -77,6 +78,18 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::set_label)))
         .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::remove_label)))
         .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::usage)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::list)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::create)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::get)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::update)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::archive)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::list_items)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::create_item)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::upload)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::update_item)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::delete_item)))
+        .routes(s.route(Access::Project(R::DatasetsLogsAdd), routes!(datasets::from_logs)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::export)))
         .routes(s.route(Access::Project(R::KeysOwnCreate), routes!(keys::create)))
         .routes(s.route(Access::Project(R::ServiceAccountsKeysCreate), routes!(keys::create_for_service_account)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::list)))

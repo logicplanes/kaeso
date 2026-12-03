@@ -186,6 +186,9 @@ impl ProjectPreset {
                     R::ToolsManage,
                     R::SourcesManage,
                     R::PromptsManage,
+                    R::DatasetsView,
+                    R::DatasetsManage,
+                    R::DatasetsLogsAdd,
                 ]
                 .into_iter()
                 .collect(),

@@ -1095,5 +1095,21 @@
   "errors.modelApi.promptNoVariable": "提示词 `{prompt}` 没有变量 `{name}`。",
   "errors.notFound.prompt": "提示词不存在，或您无权查看。",
   "errors.notFound.version": "版本不存在，或您无权查看。",
-  "errors.notFound.label": "标签不存在，或您无权查看。"
+  "errors.notFound.label": "标签不存在，或您无权查看。",
+  "errors.dataset.tooMany": "一个项目最多有 100 个数据集；请先归档一个。",
+  "errors.dataset.archived": "该数据集已归档，无法更改。",
+  "errors.dataset.inputObject": "`input` 是 Chat Completions 请求体：包含 `messages` 的 JSON 对象。",
+  "errors.dataset.inputModel": "请在 `input` 中省略 `model`；评估的每个候选项会指定自己的模型。",
+  "errors.dataset.inputUnreadable": "Kaeso 无法将其读取为 Chat Completions 请求；请检查所指出的字段。",
+  "errors.dataset.variables": "`variables` 是最多包含 64 个字符串的 JSON 对象。",
+  "errors.dataset.metadata": "`metadata` 是最多包含 32 个键的 JSON 对象。",
+  "errors.dataset.itemTooLarge": "一个条目最多 256 KiB，请求和预期合计。",
+  "errors.dataset.tooManyItems": "一个数据集最多有 10,000 个条目；请新建一个数据集。",
+  "errors.dataset.uploadTooLarge": "一次上传最多 32 MiB；请拆分文件。",
+  "errors.dataset.uploadUtf8": "上传内容须为 UTF-8 编码的 JSON Lines。",
+  "errors.dataset.uploadLine": "每行都是包含 `input` 的 JSON 对象，可另含 `expected`、`variables` 和 `metadata`。",
+  "errors.dataset.uploadEmpty": "上传内容中没有条目。",
+  "errors.dataset.requestIds": "`request_ids` 须指定 1 到 1,000 个请求。",
+  "errors.notFound.dataset": "数据集不存在，或您无权查看。",
+  "errors.notFound.item": "条目不存在，或您无权查看。"
 }

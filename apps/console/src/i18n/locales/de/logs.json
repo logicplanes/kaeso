@@ -403,5 +403,8 @@
   "logs.inspector.prompt": "Prompt",
   "logs.inspector.onlyPrompt": "Nur Anfragen mit dieser Prompt-Version zeigen",
   "logs.inspector.promptVersion": "{name} v{version}",
-  "logs.filter.promptVersionValue": "v{version}"
+  "logs.filter.promptVersionValue": "v{version}",
+  "logs.inspector.promptVariables": "Prompt-Variablen",
+  "logs.inspector.addToDataset": "Zu einem Datensatz hinzufügen",
+  "logs.addToDataset": "Zu Datensatz hinzufügen"
 }

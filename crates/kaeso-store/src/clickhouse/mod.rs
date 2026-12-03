@@ -166,6 +166,14 @@ const MIGRATIONS: &[Migration] = &[
         name: "prompts",
         sql: include_str!("../../migrations/clickhouse/0025_prompts.sql"),
     },
+    // The values a request gave its prompt's variables, as JSON; kept with the content, so a
+    // dataset item copied from the request can fill the prompt in again. Empty for requests
+    // without a prompt, those logged before and those whose content isn't kept.
+    Migration {
+        version: 26,
+        name: "prompt_variables",
+        sql: include_str!("../../migrations/clickhouse/0026_prompt_variables.sql"),
+    },
 ];
 
 #[derive(Clone)]
@@ -318,7 +326,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 47);
+        assert_eq!(all.len(), 48);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

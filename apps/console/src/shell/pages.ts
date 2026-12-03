@@ -77,6 +77,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     key: "y",
     group: "use",
   },
+  { id: "datasets", label: () => t("shell.page.datasets", "Datasets"), icon: icons.database, path: "datasets", right: "datasets.view", key: "d", group: "use" },
   { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k", group: "gateway" },
   { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m", group: "gateway" },
   { id: "prompts", label: () => t("shell.page.prompts", "Prompts"), icon: icons.pdf, path: "prompts", right: "prompts.view", key: "n", group: "gateway" },
