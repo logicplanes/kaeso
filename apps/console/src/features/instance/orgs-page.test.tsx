@@ -8,7 +8,12 @@ import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, json, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
-const fieldClear = () => screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"))!;
+/** The search field's own clear circle, which shares its name with the empty state's Clear search. */
+function fieldClear() {
+  const button = screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"));
+  if (!button) throw new Error("the search field has no clear button");
+  return button;
+}
 
 atFixtureTime();
 
