@@ -1013,7 +1013,6 @@ mod tests {
                     base_url: "https://api.liquid.example".into(),
                     auth: CustomAuth::Bearer,
                     generation: DialectId::OpenAiChat,
-                    eval_run: None,
                     embeddings: None,
                     count_tokens: None,
                     server: None,

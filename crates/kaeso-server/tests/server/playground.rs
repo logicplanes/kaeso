@@ -1159,6 +1159,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
         _feedback,
         prompt,
         prompt_version,
+        _eval_run,
     ] = rest.split(',').collect::<Vec<_>>()[..]
     else {
         panic!("{row}");

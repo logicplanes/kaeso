@@ -243,7 +243,7 @@ pub fn judge_request(rubric: &str, asked: &str, expected: Option<&Value>, reply:
         "messages": [
             {
                 "role": "system",
-                "content": "You grade a reply of an AI model. Read the rubric, the request, what a good reply holds and the reply. Answer with only a JSON object: {\"score\": a number from 0 to 1, \"reason\": one short sentence}"
+                "content": include_str!("judge.txt").trim_end()
             },
             {
                 "role": "user",

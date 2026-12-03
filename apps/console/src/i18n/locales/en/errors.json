@@ -1015,7 +1015,7 @@
   "errors.sourceNoMember": "No member who can see this project has that id.",
   "errors.sourceNoServiceAccount": "No active service account of this project has that id.",
   "errors.sourceNobody": "Choose the member or service account the source counts for.",
-  "errors.sourceValues": "`source` must be `api`, `playground` or `observed`.",
+  "errors.sourceValues": "`source` must be `api`, `playground`, `eval` or `observed`.",
   "errors.spendAmountRange": "The amount must be positive and worth at most 1,000,000,000 USD.",
   "errors.spendDecimals": "A spend budget has at most 9 decimals.",
   "errors.ssoCannotConfirm": "The identity provider can't confirm a recent sign-in; use your password or an email link.",

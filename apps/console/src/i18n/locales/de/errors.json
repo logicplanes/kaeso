@@ -408,7 +408,7 @@
   "errors.signInLinkInvalid": "Dieser Anmeldelink ist ungültig, verwendet oder abgelaufen; einen neuen anfordern.",
   "errors.signupLinkInvalid": "Dieser Registrierungslink ist ungültig, verwendet oder abgelaufen; einen neuen anfordern.",
   "errors.somethingWrong": "Etwas ist schiefgelaufen; bitte erneut versuchen.",
-  "errors.sourceValues": "`source` muss `api`, `playground` oder `observed` sein.",
+  "errors.sourceValues": "`source` muss `api`, `playground`, `eval` oder `observed` sein.",
   "errors.spendAmountRange": "Der Betrag muss positiv sein und höchstens 1.000.000.000 USD wert.",
   "errors.spendDecimals": "Ein Ausgabenbudget hat höchstens 9 Nachkommastellen.",
   "errors.ssoDomains": "Die SSO dieser Organisation meldet nur Adressen von {domains} an.",

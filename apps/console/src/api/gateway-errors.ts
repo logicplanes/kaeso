@@ -474,7 +474,7 @@ const messages = (): Rule[] => [
   rule("errors.projectArchivedResponseCache", () => t("errors.projectArchivedResponseCache", "The project is archived; its response cache cannot change.")),
   rule("errors.responseCacheTtlRange", () => t("errors.responseCacheTtlRange", "Must be 60 to 604800 seconds (1 minute to 7 days).")),
   rule("errors.noProjectInOrg", () => t("errors.noProjectInOrg", "No such project in this org.")),
-  rule("errors.sourceValues", () => t("errors.sourceValues", "`source` must be `api`, `playground` or `observed`.")),
+  rule("errors.sourceValues", () => t("errors.sourceValues", "`source` must be `api`, `playground`, `eval` or `observed`.")),
   rule("errors.exportFormat", () => t("errors.exportFormat", "Use `jsonl` or `csv`.")),
   rule("errors.csvMetadataOnly", () => t("errors.csvMetadataOnly", "CSV exports carry metadata only.")),
   rule("errors.exportContentRight", () => t("errors.exportContentRight", "Exporting content needs the right `logs.content.view`.")),

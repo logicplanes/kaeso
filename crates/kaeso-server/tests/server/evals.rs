@@ -11,6 +11,9 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+// The mock's Anthropic reply; gpt-4o's, through the Responses API, is a short story.
+const HAIKU_REPLY: &str = "Hello! It's nice to meet you. How can I help you today?";
+
 async fn env() -> Env {
     let e = common::v1::env(None, Some(&[])).await;
     e.app
@@ -132,10 +135,7 @@ async fn an_eval_sends_each_item_to_each_candidate_and_scores_the_replies() {
     let set = dataset(
         &env,
         &[
-            item(
-                "Where is my parcel?",
-                Some("Hello! How can I assist you today?"),
-            ),
+            item("Where is my parcel?", Some(HAIKU_REPLY)),
             item("Hi", None),
         ],
     )
@@ -160,8 +160,8 @@ async fn an_eval_sends_each_item_to_each_candidate_and_scores_the_replies() {
             "candidates": [{ "model": "gpt-4o" }, { "model": "claude-haiku-4-5" }],
             "scorers": [
                 { "type": "exact_match" },
-                { "type": "contains", "text": "assist" },
-                { "type": "regex", "pattern": "^Hello" },
+                { "type": "contains", "text": "Hello" },
+                { "type": "regex", "pattern": "^In a" },
                 { "type": "valid_json" }
             ],
             "concurrency": 2
@@ -193,14 +193,15 @@ async fn an_eval_sends_each_item_to_each_candidate_and_scores_the_replies() {
         )
     };
     assert_eq!(
-        summary(gpt, 0),
+        summary(haiku, 0),
         (json!(1), json!(1)),
         "exact match scores only the item that expects something"
     );
-    assert_eq!(summary(gpt, 1), (json!(2), json!(2)));
-    assert_eq!(summary(haiku, 0), (json!(1), json!(0)));
-    assert_eq!(summary(haiku, 1), (json!(2), json!(0)));
-    assert_eq!(summary(haiku, 2), (json!(2), json!(2)));
+    assert_eq!(summary(gpt, 0), (json!(1), json!(0)));
+    assert_eq!(summary(haiku, 1), (json!(2), json!(2)));
+    assert_eq!(summary(gpt, 1), (json!(2), json!(0)));
+    assert_eq!(summary(gpt, 2), (json!(2), json!(2)));
+    assert_eq!(summary(haiku, 2), (json!(2), json!(0)));
     assert_eq!(summary(gpt, 3), (json!(2), json!(0)));
     assert!(gpt["input_tokens"].as_i64().unwrap() > 0);
     assert!(gpt["mean_latency_ms"].is_u64());
@@ -221,19 +222,17 @@ async fn an_eval_sends_each_item_to_each_candidate_and_scores_the_replies() {
         first["input"]["messages"][0]["content"],
         "Where is my parcel?"
     );
-    assert_eq!(first["expected"], "Hello! How can I assist you today?");
-    assert_eq!(
-        first["results"][0]["text"],
-        "Hello! How can I assist you today?"
-    );
-    assert_eq!(first["results"][0]["state"], "done");
+    assert_eq!(first["expected"], HAIKU_REPLY);
     assert!(
-        first["results"][1]["text"]
+        first["results"][0]["text"]
             .as_str()
             .unwrap()
-            .contains("nice to meet you")
+            .starts_with("In a peaceful grove")
     );
-    assert_eq!(first["results"][0]["scores"][0]["passed"], true);
+    assert_eq!(first["results"][0]["state"], "done");
+    assert_eq!(first["results"][1]["text"], HAIKU_REPLY);
+    assert_eq!(first["results"][0]["scores"][0]["passed"], false);
+    assert_eq!(first["results"][1]["scores"][0]["passed"], true);
     let request = first["results"][0]["request_id"]
         .as_str()
         .unwrap()
@@ -331,12 +330,11 @@ async fn a_prompt_candidate_fills_in_its_version_with_each_items_variables() {
     env.mock.clear();
     let done = run(&env, id).await;
     assert_eq!(done["candidates"][0]["done"], 1, "{done}");
-    let sent = env.mock.last().unwrap().json();
-    assert_eq!(
-        sent["messages"][0]["content"],
-        "You answer mail for Zoë & Söhne."
-    );
-    assert_eq!(sent["messages"][1]["content"], "Where is my parcel?");
+    // gpt-4o is asked through the Responses API, whose body holds the system message apart.
+    let sent = env.mock.last().unwrap().json().to_string();
+    let system = sent.find("You answer mail for Zoë & Söhne.").expect(&sent);
+    let asked = sent.find("Where is my parcel?").expect(&sent);
+    assert!(system < asked, "{sent}");
 }
 
 #[tokio::test]
@@ -358,7 +356,7 @@ async fn a_judge_scores_with_a_model_and_says_when_its_answer_is_no_score() {
             "candidates": [{ "model": "gpt-4o" }],
             "scorers": [
                 { "type": "judge", "model": "gpt-4o", "rubric": "Says when the parcel comes." },
-                { "type": "judge", "model": "claude-haiku-4-5", "rubric": "Says when.", "threshold": 0.9 }
+                { "type": "judge", "model": "claude-haiku-4-5", "rubric": "[mock:fixture=text-simple] Says when.", "threshold": 0.9 }
             ]
         }),
     )

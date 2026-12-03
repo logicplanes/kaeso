@@ -975,9 +975,7 @@ pub async fn export(
                         ));
                     }
                 };
-                let Some(last) = rows.last().map(|r| r.item_id) else {
-                    return None;
-                };
+                let last = rows.last().map(|r| r.item_id)?;
                 let items = rows
                     .iter()
                     .map(|r| r.item_id)

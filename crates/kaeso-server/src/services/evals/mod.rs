@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::IntoResponse;
 use kaeso_core::id::RequestId;
 use kaeso_kpp::{DialectId, ErrorKind, Retry};
 use kaeso_store::pg::datasets as items;
@@ -338,7 +338,9 @@ async fn judge(
         item.expected.as_ref(),
         reply,
     );
-    body["model"] = Value::String(model.clone());
+    if let Some(fields) = body.as_object_mut() {
+        fields.insert("model".into(), Value::String(model.clone()));
+    }
     let called = call(
         state,
         run,

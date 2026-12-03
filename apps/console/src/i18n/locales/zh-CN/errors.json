@@ -408,7 +408,7 @@
   "errors.signInLinkInvalid": "此登录链接无效、已使用或已过期，请重新获取。",
   "errors.signupLinkInvalid": "此注册链接无效、已使用或已过期，请重新获取。",
   "errors.somethingWrong": "出现问题，请重试。",
-  "errors.sourceValues": "`source` 必须为 `api`、`playground` 或 `observed`。",
+  "errors.sourceValues": "`source` 必须为 `api`、`playground`、`eval` 或 `observed`。",
   "errors.spendAmountRange": "数额必须为正数，且价值不超过 1,000,000,000 USD。",
   "errors.spendDecimals": "支出预算最多 9 位小数。",
   "errors.ssoDomains": "此组织的 SSO 仅允许 {domains} 的地址登录。",
