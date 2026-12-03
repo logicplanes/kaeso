@@ -58,7 +58,7 @@ Jina AI 以 `{"detail", "code", "request_id"}` 回复，422 时带有 `errors`�
 
 ## 模型
 
-Jina AI 的 `GET /v1/models` 公开可用，采用 OpenRouter 的格式，ID 为 `jina-ai/<id>`；`GET /v1/models/{id}` 可按短 ID 找到模型。编解码器以 OpenAI 的格式读写模型列表（[模型](openai-chat.md#模型)）。
+Jina AI 的 `GET /v1/models` 公开可用，采用 OpenRouter 的格式，ID 为 `jina-ai/<id>`；`GET /v1/models/{id}` 可按短 ID 找到模型。编解码器以 OpenAI 的格式读写模型列表（[模型](openai-models.md)）。
 
 ## 使用此格式的服务商
 

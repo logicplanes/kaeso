@@ -1280,6 +1280,11 @@ expression: outcomes
     "param": null,
     "unsupported": "enable_thinking"
   },
+  "providers/alibaba/doc-asr-data-url": {
+    "message": "`audio block` is not supported by OpenAI Responses. Its input has no audio content part; send a transcript of the audio as text, or route the request to a Chat Completions or Gemini model.",
+    "param": "messages[0].blocks[0]",
+    "unsupported": "audio block"
+  },
   "providers/alibaba/embeddings-model": {
     "message": "`max_completion_tokens 10` is not supported by OpenAI Responses. OpenAI Responses needs an output limit of at least 16 tokens; raise it or route the request to another model.",
     "param": "max_completion_tokens",

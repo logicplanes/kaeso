@@ -129,7 +129,7 @@ Perplexity 计算评分题置信度时，以到最可能级别的距离为基准
 
 ## 模型
 
-TypeSafe 的 `GET /v1/models` 返回 `{"models": [{name, description, release_date}]}`，没有任何请求头能区分 TypeSafe 的 SDK 和 OpenAI 的 SDK。本编解码器读写 OpenAI 的模型列表，如 OpenAI Chat Completions 页面的[模型](openai-chat.md#模型)一节所述。从服务商读取时，它也能读取 TypeSafe 自己的模型列表：每个 `name` 是一个模型 ID，`description` 和 `release_date` 保留在 extras 中。TypeSafe 没有 `GET /v1/models/{model}`。
+TypeSafe 的 `GET /v1/models` 返回 `{"models": [{name, description, release_date}]}`，没有任何请求头能区分 TypeSafe 的 SDK 和 OpenAI 的 SDK。本编解码器读写 OpenAI 的模型列表，如 [OpenAI 模型列表](openai-models.md)所述。从服务商读取时，它也能读取 TypeSafe 自己的模型列表：每个 `name` 是一个模型 ID，`description` 和 `release_date` 保留在 extras 中。TypeSafe 没有 `GET /v1/models/{model}`。
 
 ## 使用此格式的服务商
 

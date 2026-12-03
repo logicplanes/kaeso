@@ -34,6 +34,13 @@ pub(crate) fn wav_part(ms: u32) -> Value {
     json!({ "data": data, "format": "wav" })
 }
 
+// QwenCloud's own form for inline audio: a data URL in `data`, without `format`.
+pub(crate) fn data_url_part(ms: u32) -> Value {
+    use base64::Engine as _;
+    let data = base64::engine::general_purpose::STANDARD.encode(super::audio::wav(ms));
+    json!({ "data": format!("data:audio/wav;base64,{data}") })
+}
+
 fn fixture(folder: &str, name: &str) -> String {
     format!("[mock:fixture=../providers/alibaba/{folder}/{name}]")
 }
@@ -171,6 +178,26 @@ async fn an_asr_model_at_chat_completions_is_priced_by_the_seconds_of_audio_it_h
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.header("kaeso-cost"), Some("0.000105"));
 
+    // QwenCloud's own form is priced alike and reaches QwenCloud as it came.
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(heard(ASR, data_url_part(3_000), "")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-cost"), Some("0.000105"));
+    let o = env.outcomes().await.into_iter().last().unwrap();
+    let media = o.media.clone().unwrap();
+    assert_eq!((media.input_ms, media.measured), (3_000, true));
+    let sent = sent_to_alibaba(&env, "/v1/chat/completions", ASR);
+    assert_eq!(
+        sent["messages"][1]["content"][0]["input_audio"],
+        data_url_part(3_000)
+    );
+
     // `/v1/audio/transcriptions` prices the same model alike.
     let clip = super::audio::wav(2_000);
     let r = super::audio::upload_file(
@@ -189,7 +216,7 @@ async fn an_asr_model_at_chat_completions_is_priced_by_the_seconds_of_audio_it_h
         "0.00007".parse::<rust_decimal::Decimal>().unwrap()
     );
 
-    // QwenCloud's own `input_audio` without `format` can't be read, so its length is unknown.
+    // Audio sent as a link isn't read, so its length is unknown.
     let r = call(
         &env,
         "/v1/chat/completions",

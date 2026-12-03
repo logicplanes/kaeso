@@ -9,6 +9,7 @@ Alibaba Cloud Model Studio's OpenAI-compatible API in the international (Singapo
 | OpenAI compatibility: parameters, `stream_options`, region-bound keys | https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope |
 | Deep thinking: `enable_thinking`, `thinking_budget`, `reasoning_content`, models that think only, models that only stream | https://www.alibabacloud.com/help/en/model-studio/deep-thinking |
 | API keys: keys start with `sk-`, keys made after the workspace upgrade with `sk-ws` | https://www.alibabacloud.com/help/en/model-studio/get-api-key |
+| Qwen-ASR, OpenAI compatible (read 2026-12-03): `input_audio.data` takes a link or a base64 data URL, without `format` | https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api-reference |
 
 Every file under `responses/`, `streams/` and `errors/` was recorded live with `cargo xtask record` on 2026-10-30 (`RECORDED.md` in each folder names the request and model), except the four model-listing files named below, recorded the same day with `curl`. `errors/recorded-invalid-api-key.json` and `errors/list-invalid-api-key.json` were recorded with a placeholder key of zeros. The key on this account is on the free tier, which is why `qwen-plus` answered 403. Nothing in a recording was changed.
 
@@ -53,6 +54,7 @@ Model Studio takes `max_completion_tokens` (`responses/recorded-output-limit`), 
 | `requests/user-hints.json`, `responses/recorded-user-hints.json` | `user`, `safety_identifier` and `prompt_cache_key` |
 | `requests/functions-field.json`, `responses/recorded-functions-field.json` | legacy `functions`, answered with `function_call` |
 | `requests/logit-bias-field.json`, `requests/store-metadata-fields.json`, `requests/prediction-field.json`, `requests/audio-fields.json`, `requests/web-search-options-field.json` and their `responses/recorded-*.json` | fields Model Studio ignores with 200 |
+| `requests/doc-asr-data-url.json` | `qwen3-asr-flash` with the audio as a data URL in `input_audio.data` and no `format`: the request body of the Qwen-ASR reference's cURL example (`stream: false`, `asr_options`), with the data URL its "Input: Base64-encoded audio file" section describes; the WAV is the tiny one of `openai_chat/requests/input-audio.json`, as the reference's sample is cut short |
 | `requests/developer-role.json`, `errors/recorded-developer-role.json` | 400 for the `developer` role |
 | `requests/invalid-api-key.json`, `errors/recorded-invalid-api-key.json` | 401 `invalid_api_key` for a wrong key |
 | `requests/unknown-model.json`, `errors/recorded-unknown-model.json` | 404 `model_not_found` |

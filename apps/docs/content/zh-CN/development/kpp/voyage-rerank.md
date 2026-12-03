@@ -57,7 +57,7 @@ Voyage AI 以 `{"detail": "<文本>"}` 回复，不带错误码。状态码决�
 
 ## 模型
 
-Voyage AI 不提供模型列表：`GET /v1/models` 和 `GET /v1/models/{model}` 返回 404（2026-11-14 录制），因此**检查可用性**会将它的模型判为无法确定。编解码器以 OpenAI 的格式读写模型列表（[模型](openai-chat.md#模型)）。
+Voyage AI 不提供模型列表：`GET /v1/models` 和 `GET /v1/models/{model}` 返回 404（2026-11-14 录制），因此**检查可用性**会将它的模型判为无法确定。编解码器以 OpenAI 的格式读写模型列表（[模型](openai-models.md)）。
 
 ## 使用此格式的服务商
 

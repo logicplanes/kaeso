@@ -370,14 +370,17 @@ fn decode_audio_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError>
     else {
         return unknown();
     };
-    let Some(media_type) = crate::media::audio_media_type(&audio.format) else {
-        return unknown();
+    let data = audio.data.as_str();
+    let url = parse_data_url(data).filter(|d| crate::media::is_audio(d.media_type));
+    let source = match (&url, audio.format.as_deref()) {
+        (Some(url), _) => from_base64(url.media_type, url.data, "input_audio.data")?,
+        (None, Some(format)) => match crate::media::audio_media_type(format) {
+            Some(media_type) => from_base64(media_type, data, "input_audio.data")?,
+            None => return unknown(),
+        },
+        (None, None) => return unknown(),
     };
-    let mut block = AudioBlock::new(from_base64(
-        media_type,
-        audio.data.as_str(),
-        "input_audio.data",
-    )?);
+    let mut block = AudioBlock::new(source);
     block.cache = known
         .prompt_cache_breakpoint
         .map(|bp| decode_breakpoint(bp, origin));
@@ -388,7 +391,28 @@ fn decode_audio_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError>
         audio_extra,
         audio_verbatim,
     );
+    if let Some(url) = url {
+        mark_header(&mut block.extras, url.header);
+        block.extras.form.insert(
+            FORM_AUDIO_DATA_URL.to_owned(),
+            audio.format.map_or(Value::Null, Value::String),
+        );
+    }
     Ok(Block::Audio(block))
+}
+
+// QwenCloud's ASR models take inline audio as a data URL in `input_audio.data`, without
+// `format`; such a part goes back as a data URL with the `format` it came with, or none.
+pub(crate) const FORM_AUDIO_DATA_URL: &str = "audio_url";
+
+pub(crate) fn written_audio_format(block: &AudioBlock) -> Option<&str> {
+    match block.extras.form_value(DIALECT, FORM_AUDIO_DATA_URL) {
+        Some(sent) => sent.as_str(),
+        None => block
+            .source
+            .media_type()
+            .and_then(crate::media::chat_audio_format),
+    }
 }
 
 // OpenRouter's and Moonshot's `video_url` part, which OpenAI's API doesn't have.
@@ -522,19 +546,29 @@ pub(crate) fn encode_audio_part(
     let Source::Base64(b) = &block.source else {
         return Err(source_unsupported("audio", &block.source));
     };
-    let Some(format) = crate::media::chat_audio_format(&b.media_type) else {
+    let as_url = block
+        .extras
+        .form_value(DIALECT, FORM_AUDIO_DATA_URL)
+        .is_some();
+    let format = written_audio_format(block);
+    if format.is_none() && !as_url {
         return Err(KppError::unsupported_by(
             format!("audio media type `{}`", b.media_type),
             DIALECT,
             "Its `input_audio.format` has no value for this media type; send WAV or MP3 audio.",
         ));
+    }
+    let data = if as_url {
+        data_url_for(&block.extras, b, media)
+    } else {
+        media.base64_string(b)
     };
     let part = AudioPart {
         ty: "input_audio".to_owned(),
         input_audio: ext_nested(
             InputAudio {
-                data: media.base64_string(b),
-                format: format.to_owned(),
+                data,
+                format: format.map(str::to_owned),
             },
             &block.extras,
             "input_audio",
