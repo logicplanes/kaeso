@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Avatar, Badge, Button, Empty, FilterRow, List, Input, Select, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { orgUsageQuery } from "~/api/queries/usage";
@@ -14,6 +14,7 @@ import { resolvePeriod } from "~/format/presets";
 import { OrgHeader } from "~/shell/org-header";
 import { projectPath } from "~/shell/pages";
 import { CreateProjectDialog } from "./create-project-dialog";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
 import { Skeleton } from "@logicplanes/kaeso-ui";
@@ -169,7 +170,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
               textValue: p.name,
               title: p.name,
               subtitle: requests(p.id),
-              leading: <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />,
+              leading: <ProjectPicture org={org} project={p} />,
               meta: p.archived_at ? <Badge>{t("common.archived", "Archived")}</Badge> : undefined,
               date: p.archived_at
                 ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })

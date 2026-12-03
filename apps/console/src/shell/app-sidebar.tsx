@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
-import { Sidebar, icons } from "@logicplanes/kaeso-ui";
+import { Sidebar } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
@@ -8,8 +8,9 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { Picture, ProjectSwitcher } from "./project-switcher";
+import { ProjectSwitcher } from "./project-switcher";
 import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 
 export function AppSidebar() {
@@ -25,10 +26,10 @@ export function AppSidebar() {
       <Sidebar.Brand lead={org && project && !gone ? <ProjectSwitcher org={org} project={project} /> : org ? <OrgSwitcher org={org} /> : undefined}>
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
+      <Sidebar.Search label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
       <Sidebar.Content>{org && project && !gone ? <ProjectArea org={org} project={project} /> : org && <OrgArea org={org} />}</Sidebar.Content>
       <Sidebar.Footer>
         <AccountSwitcher />
-        <Sidebar.Action icon={icons.search} label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
       </Sidebar.Footer>
     </Sidebar>
   );
@@ -99,7 +100,7 @@ function Projects({ org }: { org: string }) {
     <Sidebar.Group label={t("common.projects", "Projects")} id="projects">
       {projects.isPending && <Sidebar.Loading rows={2} />}
       {list.map((p) => (
-        <Sidebar.Item key={p.id} leading={<Picture project={p} />} href={projectPath(org, p.id)}>
+        <Sidebar.Item key={p.id} leading={<ProjectPicture org={org} project={p} />} href={projectPath(org, p.id)}>
           {p.name}
         </Sidebar.Item>
       ))}

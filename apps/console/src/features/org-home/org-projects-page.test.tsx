@@ -22,7 +22,7 @@ describe("organization projects", () => {
     const { user, router } = await renderApp(PATH);
     const zeta = await within(await list()).findByRole("gridcell", { name: /Zeta/ });
     expect(zeta.querySelector('img[src="/avatars/zeta.webp"]')).not.toBeNull();
-    expect(await titles()).toEqual(["AAlphaCreated 15 Oct 2026", "CCheckout assistantCreated 15 Oct 2026", "ZetaCreated 15 Oct 2026"]);
+    expect(await titles()).toEqual(["AlphaCreated 15 Oct 2026", "Checkout assistantCreated 15 Oct 2026", "ZetaCreated 15 Oct 2026"]);
     expect(within(await list()).queryByRole("button")).not.toBeInTheDocument();
     expect(requests("GET", PROJECTS)[0]?.query.get("include_archived")).toBe("true");
     await user.click(within(await list()).getByRole("gridcell", { name: /Alpha/ }));
@@ -223,7 +223,7 @@ describe("organization projects", () => {
       project({ id: "proj_c", name: "Charlie" }),
       project({ id: "proj_d", name: "Delta", archived_at: "2026-09-01T00:00:00Z" }),
     ];
-    const names = async () => (await titles()).map((t) => t?.replace(/^.|(\d[\d,]* requests?|No requests) in 30 days.*$/g, ""));
+    const names = async () => (await titles()).map((t) => t?.replace(/^D(?=Delta)|(\d[\d,]* requests?|No requests) in 30 days.*$/g, ""));
 
     function usage() {
       on("GET", PROJECTS, page(FOUR));
@@ -279,7 +279,7 @@ describe("organization projects", () => {
       on("GET", PROJECTS, page(FOUR));
       await renderApp(`${PATH}?sort=requests`);
       await within(await list()).findByRole("gridcell", { name: /Charlie/ });
-      expect((await titles()).map((t) => t?.slice(1, 6))).toEqual(["Alpha", "Bravo", "Charl"]);
+      expect((await titles()).map((t) => t?.slice(0, 5))).toEqual(["Alpha", "Bravo", "Charl"]);
       expect(screen.queryByRole("combobox", { name: "Sort" })).not.toBeInTheDocument();
     });
   });

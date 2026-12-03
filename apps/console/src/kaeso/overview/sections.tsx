@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { BarChart, Button, CellInset, Dashboard, DashboardCell, RankList, Readout, ShareBar, Text, UsageBreakdown, type RankItem } from "@logicplanes/kaeso-ui";
+import { useProjectColors } from "~/kaeso/project-picture";
 import { formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketLabel, spansYears } from "~/format/buckets";
@@ -277,12 +278,14 @@ function ForecastCell({ o }: { o: Overview }) {
 }
 
 function CostSplitCell({ o }: { o: Overview }) {
+  const colors = useProjectColors(o.org);
   const q = o.project ? o.grouped.model : o.grouped.project;
   const priced = [...(q?.data ?? [])].filter((r) => Number(r.converted_cost ?? 0) > 0).sort((a, b) => Number(b.converted_cost) - Number(a.converted_cost));
   const top = priced.slice(0, 4).map((r) => ({
     id: r.key,
     label: o.project ? o.modelName(r.key, r.name) : (o.projectOf(r.key)?.name ?? r.key),
     value: Number(r.converted_cost),
+    ...(o.project ? {} : { color: colors.get(r.key) }),
   }));
   const rest = priced.slice(4).reduce((a, r) => a + Number(r.converted_cost), 0);
   const slices = rest > 0 ? [...top, { id: "other", label: t("kaeso.overview.other", "Other"), value: rest, color: "var(--k-fill-3)" }] : top;

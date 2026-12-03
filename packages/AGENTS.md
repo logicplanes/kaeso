@@ -16,7 +16,7 @@ The root definition of done covers the library. `pnpm build` builds both package
 ## Design rules
 
 1. **Pure white and pure black.** Light mode on `#ffffff`, dark mode on `#000000`; text one step off pure.
-2. **Monochrome interface.** Colour only in data and in status marks that sit next to a word or an icon. Never colour alone.
+2. **Monochrome interface.** Colour only in data, in status marks that sit next to a word or an icon, and in a release's accent beside an announcement's words (`Announcement accent`), never under them. Never colour alone.
 3. **Pills** for every single-line control; concentric radii for containers.
 4. **Tokens only.** Components use role names (`bg-panel`, `text-fg-secondary`, `h-36`, `rounded-pill`). No hex or rgb literals, no arbitrary Tailwind values or variants, no `dark:`, no `border` on controls (rings are shadows), no length off the scale, no duration off the motion table. `pnpm lint` enforces it (`packages/ui/scripts/lint.mjs`). A finding that applies everywhere changes a token in `packages/tokens/src/tokens.ts`, or a base value in `packages/tokens/src/brand/tokens.json`, not a component.
 5. **One gutter, boxes on it.** Every box (a control, a selected tab, a row's hover fill, a group) starts and ends on the gutter, 24px in the content panel and 16px below 640px (`px-gutter`); text inside a box sits 12px further in. Nothing bleeds into the gutter through a negative margin. The rule and its exceptions are in `packages/ui/foundations/layout.md`.

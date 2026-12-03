@@ -2009,6 +2009,23 @@
 @utility mark-fill {
   background-color: var(--k-fill-control, var(--k-fill-2));
 }
+/* A release's accent beside an announcement's words: its light rises from the lower right and fades out before the
+   words' surface, and Kaeso's squares take its tint. The shades are the mode's; the hue is the release's
+   (--k-accent-hue), so they resolve here, on the element, not on :root. */
+@utility release-accent {
+  --k-accent-glow: oklch(var(--k-accent-glow-l) var(--k-accent-glow-c) var(--k-accent-hue) / var(--k-accent-glow-a));
+  --k-accent-square: oklch(var(--k-accent-square-l) var(--k-accent-square-c) var(--k-accent-hue) / var(--k-accent-square-a));
+  --k-accent-edge: oklch(var(--k-accent-edge-l) var(--k-accent-edge-c) var(--k-accent-hue) / var(--k-accent-edge-a));
+  background-image: radial-gradient(farthest-corner at 100% 100% in oklab, var(--k-accent-glow), transparent 80%);
+  /* The motif fades in from the words' surface, so the column has no edge of its own. */
+  mask-image: linear-gradient(to right, transparent, black 45%);
+  & rect {
+    fill: var(--k-accent-square);
+    stroke: var(--k-accent-edge);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+}
 @utility grid-cols-kv {
   grid-template-columns: fit-content(var(--k-width-field-label)) minmax(0, 1fr);
 }
