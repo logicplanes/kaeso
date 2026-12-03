@@ -1,6 +1,6 @@
 ---
 title: Evals
-description: Senden Sie einen Datensatz an Modelle und Prompt-Versionen, bewerten Sie die Antworten und vergleichen Sie sie, bevor Sie ändern, was Apps erhalten.
+description: Senden Sie einen Datensatz an Modelle und Prompt-Versionen und vergleichen Sie die Antworten, bevor Sie ändern, was Apps erhalten.
 order: 7
 ---
 

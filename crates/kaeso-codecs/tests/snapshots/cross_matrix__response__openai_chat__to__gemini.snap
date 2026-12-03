@@ -146,6 +146,29 @@ expression: outcomes
       "totalTokenCount": 180
     }
   },
+  "judge-score": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"score\": 0.8, \"reason\": \"Friendly, but it doesn't say when.\"}"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gpt-6-astra",
+    "responseId": "chatcmpl-judge0001",
+    "usageMetadata": {
+      "candidatesTokenCount": 10,
+      "promptTokenCount": 19,
+      "totalTokenCount": 29
+    }
+  },
   "logprobs-top-logprobs-doc": {
     "candidates": [
       {
