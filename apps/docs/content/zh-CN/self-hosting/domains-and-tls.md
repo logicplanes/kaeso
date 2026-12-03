@@ -39,7 +39,7 @@ Caddy 首先提供混合后量子密钥交换 `X25519MLKEM768`（把 ML-KEM-768 
 docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
 ```
 
-它会打印 TLS 版本、密钥交换、是否为后量子，以及证书的密钥。不给地址时，它检查设置中出现的每个地址：KPMR、版本源、ClickHouse、Valkey、追踪收集器、使用隐式 TLS 的邮件服务器，以及每个服务商的基础 URL。`--ca` 添加一个包含额外受信任证书颁发机构的 PEM 文件；加上 `--require-post-quantum` 后，只要有一个地址没有协商出后量子密钥交换，它就以 1 退出。[`kaeso_tls_key_exchanges_total`](monitoring.md#指标) 统计网关所建立连接的密钥交换。
+它会打印 TLS 版本、密钥交换、是否为后量子，以及证书的密钥。不给地址时，它检查设置中出现的每个地址：KPMR、版本源、ClickHouse、Valkey、追踪收集器、使用隐式 TLS 的邮件服务器，以及每个服务商的基础 URL。`--ca` 添加一个包含额外受信任证书颁发机构的 PEM 文件；加上 `--require-post-quantum` 后，只要有一个地址没有协商出后量子密钥交换，它就以 1 退出。[`kaeso_tls_key_exchanges_total`](monitoring.md#指标) 统计网关所建立连接的密钥交换。[后量子密码学](post-quantum.md)说明了这能保护什么、哪些部分取决于他人，以及如何检查。
 
 ## 使用自己的反向代理
 

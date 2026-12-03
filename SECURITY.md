@@ -38,6 +38,7 @@ Kaeso holds provider keys, API keys, sessions and request logs, and it decodes u
 - secrets (provider keys, master keys, API key secrets, session ids, sign-in tokens, TOTP secrets, passwords) appearing in logs, metrics, error messages, API responses, ClickHouse, the browser's storage or history, or a referrer;
 - spending past a hard budget, or calling a model outside a key's access;
 - server-side request forgery through OIDC discovery or provider base URLs;
+- a KPMR catalogue or a release accepted without a signature a trusted key requires, or a connection Kaeso opens that settles on a classical key exchange while its peer offers ML-KEM;
 - input that makes the gateway or a KPP codec panic, use unbounded memory or time, carry data from one format to another against KPP's rules, or leak data from one request into another;
 - cross-site scripting or markup injection through anything the console, the UI library or the documentation site renders, such as Markdown, code blocks, model output or a page's content;
 - weaknesses of the container images, the Compose package, the Helm chart or the console's Caddy configuration.
