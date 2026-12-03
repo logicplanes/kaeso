@@ -141,6 +141,7 @@ mod robots;
 mod roles;
 mod route_access;
 mod route_rights;
+mod running_requests;
 mod saml;
 mod scim;
 mod session_routes;

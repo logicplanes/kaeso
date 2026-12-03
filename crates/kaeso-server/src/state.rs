@@ -45,6 +45,7 @@ pub struct Inner {
     /// The clients webhook deliveries go through.
     pub webhooks: crate::services::webhooks::Http,
     pub in_flight: crate::model_api::in_flight::InFlight,
+    pub running: crate::services::running::Running,
     pub recent_input: crate::services::recent_input::RecentInput,
     pub translating: crate::model_api::memory::Budget,
     pub availability: crate::services::availability::Recall,
@@ -146,6 +147,7 @@ impl AppState {
             otel,
             webhooks,
             in_flight: crate::model_api::in_flight::InFlight::default(),
+            running: crate::services::running::Running::default(),
             recent_input: crate::services::recent_input::RecentInput::default(),
             translating,
             availability: crate::services::availability::Recall::default(),

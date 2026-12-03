@@ -187,6 +187,9 @@ const messages = (): Rule[] => [
   rule("errors.addressInUse", () => t("errors.addressInUse", "Another account uses this address.")),
   rule("errors.addressInUseNow", () => t("errors.addressInUseNow", "Another account uses this address now.")),
   rule("errors.tooManyEmails", () => t("errors.tooManyEmails", "Too many emails to this address; try again later.")),
+  rule("errors.tooManyRunningWatchers", () =>
+    t("errors.tooManyRunningWatchers", "Too many consoles are watching running requests on this gateway; try again in a minute."),
+  ),
   rule("errors.transferBeforeDeleteAccount", (v) => t("errors.transferBeforeDeleteAccount", "Transfer ownership of {orgs} before you delete the account.", v)),
   rule("errors.lastOwnerLeaving", () => t("errors.lastOwnerLeaving", "You are this organization's last owner; transfer ownership before leaving.")),
   rule("errors.invalidEmail", (v) => t("errors.invalidEmail", "`{value}` is not a valid email address.", v)),

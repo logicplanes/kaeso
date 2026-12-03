@@ -32,7 +32,7 @@ import {
 import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { LogEntryView, LogView } from "~/api/generated/types";
+import type { LogEntryView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
@@ -46,6 +46,8 @@ import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
 import { inputTokens, totalTokens } from "~/kaeso/tokens";
 import { cachedShare, isEmbedding, isRerank, sentWithoutBreakpoint } from "./columns";
+import type { LiveRow, Output } from "./running";
+import { RunningStatus, RunningSummary } from "./running-cells";
 import { ReportedBy } from "../sources/reported-by";
 import { NotLogged } from "./not-logged";
 import { mediaCount, mediaLabel } from "./media";
@@ -106,6 +108,7 @@ export function LogInspector({
   project,
   logId,
   summary,
+  output,
   keyName,
   onClose,
   onFilter,
@@ -114,16 +117,20 @@ export function LogInspector({
   project: string;
   logId: string | undefined;
   /** The list's row of the request, when it was opened from the list: it has everything the header shows. */
-  summary?: LogView | undefined;
+  summary?: LiveRow | undefined;
+  /** Output so far of the requests that still run. */
+  output: ReadonlyMap<string, Output>;
   keyName: (id: string) => string;
   onClose: () => void;
   /** Narrows the list to the requests that share a value; the inspector stays open. */
   onFilter: (filter: InspectorFilter) => void;
 }) {
-  const entry = useQuery({ ...logEntryQuery(org, project, logId ?? ""), enabled: !!logId });
+  // A request that still runs has no log entry yet; its row stands in until the entry lands.
+  const running = summary?.id === logId ? summary?.running : undefined;
+  const entry = useQuery({ ...logEntryQuery(org, project, logId ?? ""), enabled: !!logId && !running });
   const modelName = useModelName(org, project);
   const rights = useProjectRights(org, project);
-  const e = entry.data;
+  const e = running ? undefined : entry.data;
   // The header is drawn from the list's row while the request loads, so it's final from the first frame: on a phone the
   // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
   const head = e ?? (summary?.id === logId ? summary : undefined);
@@ -137,7 +144,7 @@ export function LogInspector({
       title={
         head ? (
           <span className="flex min-w-0 items-center gap-8">
-            <StatusCode code={head.status} />
+            {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
             <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
           </span>
         ) : (
@@ -161,7 +168,12 @@ export function LogInspector({
         ) : undefined
       }
     >
-      {logId && <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />}
+      {logId &&
+        (running && summary ? (
+          <RunningSummary key={logId} row={summary} output={output} />
+        ) : (
+          <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />
+        ))}
     </Sheet>
   );
 }

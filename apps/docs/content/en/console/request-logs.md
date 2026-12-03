@@ -15,7 +15,7 @@ Open a project's **Request logs** page. It lists requests newest first, from the
 
 - **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground or **Observed**, the requests that [sources](../sources/index.md) reported), **Reported by** (one source), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount. **Fell back** keeps the requests whose alias route fell back to a later step. Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile. **Tag** keeps the requests an app tagged with `kaeso-tags` ([Model API](../api/model-api.md)), offering the tags of the requests shown; a tag in a request's **Sent by** section sets it too. **Error message** keeps the requests whose error message contains the text you type, in any case. **Client** keeps the requests from one client app, named from the start of the user agent, such as Codex or the OpenAI Python SDK; a request's **Sent by** section names its client and version. **Guardrail** keeps the requests a [guardrail](guardrails.md) allowed, blocked or rewrote; the inspector lists each guardrail's verdict under **Guardrails**, and for built-in rules how many values each kind found. Built-in rules with **Mask in the request log** keep the values they find out of the stored request and reply ([built-in rules](guardrails.md#built-in-rules)).
 - **App format** and **Provider format** narrow it to one route, such as OpenAI Responses to Anthropic Messages. Caching, overhead and errors often differ between routes.
-- **Live** adds new requests as they arrive. Once you have scrolled down, a button says how many are new.
+- **Live** adds new requests as they arrive, and shows the ones still running ([watch running requests](#watch-running-requests)). Once you have scrolled down, a button says how many are new.
 - The display options choose the columns and the density. Besides the ones shown at first, they offer the request id, user agent, client IP, alias, formats (the app's, and the provider's after an arrow when Kaeso translated), the response cache's answer, the number of fallbacks, the provider's request id and the [feedback scores](#score-a-request). The console remembers the choice.
 - **Open a request by id** finds the request whose `kaeso-request-id` header your app received.
 
@@ -24,6 +24,17 @@ A request that a source reported, such as one Claude Code sent to Anthropic dire
 With the outcome set to **Failed**, **Most common errors** above the list shows the period's ten most frequent failures: requests with the same error kind, status, provider and message once its numbers and ids are left out, each with how many requests failed that way and the newest message. Choosing one sets those filters, with the message up to its first number or id.
 
 Reading the logs needs the right **View request logs**.
+
+## Watch running requests
+
+With **Live** on, a request appears the moment it arrives, while it still runs. Its row says **Running** where its status will be, with the time it has run so far, and what it does now: **Starting**, **Waiting for the provider**, **Streaming**, **Thinking**, **Writing a tool call**, **Trying again** or **Falling back**. A stream counts its output tokens as they arrive, with the tokens a second; the input is Kaeso's estimate of what it sent. When the request ends, its row shows its status and duration, then fills in with its log entry in the same place.
+
+- The filters that a request matches before it ends apply, such as key, member, model, provider, endpoint and tag. Filters on how a request ended, such as status, cost or duration, show no running requests.
+- Choosing a running request opens it with the time, output and tries so far; the rest appears when it ends.
+- The page shows the 100 newest running requests, also those on the other gateways of an install that runs several. It stops watching while its tab is in the background.
+- A screen reader hears how many requests are running, at most every ten seconds.
+
+The page reads them from `logs/running`, a stream of server-sent events with no content ([Platform API](../api/platform-api.md#routes)).
 
 ## Find a tool call
 

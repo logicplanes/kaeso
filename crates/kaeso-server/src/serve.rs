@@ -268,6 +268,7 @@ pub async fn run(
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
     state.caches.spawn_keep_warm(shutdown.clone());
+    crate::services::running::publish::spawn(state.clone(), shutdown.clone());
 
     crate::setup::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.
@@ -282,10 +283,12 @@ pub async fn run(
     let app = crate::app::router(state.clone());
     let metrics_app = crate::metrics::router(metrics);
     let trigger = shutdown.clone();
+    let closing = state.running.closing();
     tokio::spawn(async move {
         signal.await;
         tracing::info!("shutting down: no new connections; waiting for in-flight requests");
         trigger.cancel();
+        closing.cancel();
     });
     let header_read_timeout = config.server.header_read_timeout;
     let (public, internal) = tokio::join!(
