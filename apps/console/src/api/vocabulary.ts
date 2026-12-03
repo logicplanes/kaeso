@@ -298,6 +298,18 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.promptsManage.name", "Manage prompts"),
     t("rights.promptsManage.description", "Add prompts and versions, move labels and archive prompts."),
   ],
+  "datasets.view": () => [
+    t("rights.datasetsView.name", "View datasets"),
+    t("rights.datasetsView.description", "See the project's datasets and their items, which hold prompts and replies, and export them."),
+  ],
+  "datasets.manage": () => [
+    t("rights.datasetsManage.name", "Manage datasets"),
+    t("rights.datasetsManage.description", "Add, change, upload and archive datasets and their items."),
+  ],
+  "datasets.logs.add": () => [
+    t("rights.datasetsLogsAdd.name", "Add logged requests to datasets"),
+    t("rights.datasetsLogsAdd.description", "Copy logged requests and their replies into the project's datasets."),
+  ],
   "usage.view": () => [t("rights.usageView.name", "View usage"), t("rights.usageView.description", "See the project's usage.")],
   "costs.view": () => [t("rights.costsView.name", "View costs"), t("rights.costsView.description", "See the project's costs.")],
   "project.audit_log.view": () => [

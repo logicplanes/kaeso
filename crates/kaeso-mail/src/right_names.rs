@@ -77,6 +77,24 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
     ),
     ("costs.view", "View costs", "Kosten ansehen", "查看费用"),
     (
+        "datasets.logs.add",
+        "Add logged requests to datasets",
+        "Protokollierte Anfragen zu Datensätzen hinzufügen",
+        "将记录的请求添加到数据集",
+    ),
+    (
+        "datasets.manage",
+        "Manage datasets",
+        "Datensätze verwalten",
+        "管理数据集",
+    ),
+    (
+        "datasets.view",
+        "View datasets",
+        "Datensätze ansehen",
+        "查看数据集",
+    ),
+    (
         "guardrails.manage",
         "Manage guardrails",
         "Guardrails verwalten",

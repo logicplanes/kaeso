@@ -28,6 +28,9 @@ pub struct Applied {
     pub prompt_id: Uuid,
     pub name: String,
     pub version: i32,
+    /// The values the request gave the variables, as a JSON object; kept with the request's
+    /// content.
+    pub variables: Option<String>,
 }
 
 fn head_key(project: Uuid, name_or_id: &str) -> String {
@@ -294,10 +297,14 @@ pub async fn apply(
         kaeso_codecs::openai_responses::without_prompt(g);
     }
     fill(&template, g, &asked, &head)?;
+    let variables = (!asked.values.0.is_empty())
+        .then(|| serde_json::to_string(&asked.values.0).ok())
+        .flatten();
     Ok(Some(Applied {
         prompt_id: head.id,
         name: head.name,
         version,
+        variables,
     }))
 }
 

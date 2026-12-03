@@ -15870,6 +15870,1404 @@
         "x-kaeso-access": "right:project.update"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The project's datasets, newest first.",
+        "description": "**Right:** `datasets.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectDatasets",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include_archived",
+            "in": "query",
+            "description": "Include archived datasets (default false).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_DatasetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.view"
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Adds an empty dataset.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectDatasets",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "One dataset.",
+        "description": "**Right:** `datasets.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectDatasetsDataset",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.view"
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Archives a dataset: its items stay for the evals that ran on it but can no longer change. Permanent.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectDatasetsDataset",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Renames a dataset or changes its description.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "patchOrgsOrgProjectsProjectDatasetsDataset",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/export": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "A dataset's items as JSON Lines, one item per line as an upload takes it.",
+        "description": "**Right:** `datasets.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectDatasetsDatasetExport",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "A dataset's items, oldest first.",
+        "description": "**Right:** `datasets.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectDatasetsDatasetItems",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_DatasetItemView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.view"
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Adds an item to a dataset.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectDatasetsDatasetItems",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetItemView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items/from-logs": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Copies logged requests into a dataset: each request in Chat Completions form, its reply's text as what it expects, and the values of a prompt's variables.",
+        "description": "Takes the requests named in `request_ids`, or else the newest 1,000 that the query's filters keep, the same filters as listing the request log. Requests without logged content are left out and counted; masked values stay masked.\n\n**Right:** `datasets.logs.add` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectDatasetsDatasetItemsFromLogs",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "From (inclusive), RFC 3339.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "To (exclusive), RFC 3339.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Only this key's requests, or `source:<id>` for a source's, as usage grouped by `key` names them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "Only this user's requests.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          },
+          {
+            "name": "service_account",
+            "in": "query",
+            "description": "Only this service account's requests.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ServiceAccountId"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only this provider model id, such as `gpt-5`, without its provider\n(filter that with `provider`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only this provider.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderId"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only this HTTP status.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "failed",
+            "in": "query",
+            "description": "Only failed (`true`) or successful (`false`) requests.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "error_kind",
+            "in": "query",
+            "description": "Only this error kind, e.g. `rate_limited`, `stream_interrupted` or\n`client_disconnected`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "description": "Only streamed (`true`) or complete (`false`) requests.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "description": "Only requests this source reported.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceId"
+            }
+          },
+          {
+            "name": "ingress_dialect",
+            "in": "query",
+            "description": "Only requests the app sent in this format.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestFormat"
+            }
+          },
+          {
+            "name": "egress_dialect",
+            "in": "query",
+            "description": "Only requests Kaeso sent to the provider in this format.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestFormat"
+            }
+          },
+          {
+            "name": "response_cache",
+            "in": "query",
+            "description": "Only requests the response cache answered (`hit`), sent on (`miss`)\nor passed by (`bypass`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResponseCacheResult"
+            }
+          },
+          {
+            "name": "min_duration_ms",
+            "in": "query",
+            "description": "Only requests that took at least this many milliseconds in total\n(`duration_ms`), such as the `duration_p95_ms` of a timeline bucket.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "alias",
+            "in": "query",
+            "description": "Only requests to this alias, by its exact name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fell_back",
+            "in": "query",
+            "description": "Only requests where an alias route fell back to a later step (`true`), or\nwhere none did (`false`). A step that only tried its model again doesn't count.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "endpoint",
+            "in": "query",
+            "description": "Only requests to this endpoint, as the log names it.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LoggedEndpoint"
+            }
+          },
+          {
+            "name": "min_cost",
+            "in": "query",
+            "description": "Only requests that cost at least this much in the organization's\n`currency`, as a decimal string such as `0.5`; turned into USD at the\nlatest ECB rate.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requested_model",
+            "in": "query",
+            "description": "Only requests that named this model or alias, exactly as the app sent it,\n`provider/model` included. Unlike `alias`, it also finds requests whose name\ndidn't resolve, such as an alias that was deleted.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only requests the app tagged with this tag in the `kaeso-tags` header.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error_message",
+            "in": "query",
+            "description": "Only requests whose error message contains this text, in any case: 1 to\n200 characters, such as `quota`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "description": "Only requests from this client app, as Kaeso names it from the user agent.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ClientApp"
+            }
+          },
+          {
+            "name": "guardrail_action",
+            "in": "query",
+            "description": "Only requests a guardrail allowed, blocked or rewrote.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "Only requests filled in from this prompt of the library, by its id or by the\nname it had when the request was made.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "support-reply"
+          },
+          {
+            "name": "prompt_version",
+            "in": "query",
+            "description": "With `prompt`, only requests filled in from this version of it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromLogs"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FromLogsAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.logs.add"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items/upload": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Adds items from JSON Lines: one item per line, as `POST …/items` takes it and the export writes it. All or nothing: one bad line adds none.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectDatasetsDatasetItemsUpload",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items/{item}": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Removes an item. Results of evals that ran on it keep its reply and scores.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectDatasetsDatasetItemsItem",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetItemId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Changes an item.",
+        "description": "**Right:** `datasets.manage` on the project in the path.",
+        "operationId": "patchOrgsOrgProjectsProjectDatasetsDatasetItemsItem",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetId"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetItemId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetItemUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetItemView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:datasets.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/deprecations": {
       "get": {
         "tags": [
@@ -33395,9 +34793,14 @@
         "description": "Request and reply bodies.",
         "required": [
           "request",
-          "reply"
+          "reply",
+          "prompt_variables"
         ],
         "properties": {
+          "prompt_variables": {
+            "type": "object",
+            "description": "The values the request gave the variables of its library prompt, by name; `null` without a prompt or variables."
+          },
           "reply": {
             "type": "object",
             "description": "The reply in KPP form, including what the app's format could not show."
@@ -34611,6 +36014,307 @@
             "type": "string",
             "format": "date-time",
             "description": "Last changed."
+          }
+        }
+      },
+      "DatasetCreate": {
+        "type": "object",
+        "description": "A new dataset.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it is for; up to 300 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "A name, 1 to 100 characters.",
+            "example": "Support mail, December"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DatasetId": {
+        "type": "string",
+        "examples": [
+          "dset_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^dset_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "DatasetItemCreate": {
+        "type": "object",
+        "description": "A new item, or a line of a JSON Lines upload.",
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "expected": {
+            "description": "What a good reply holds: text, or any JSON."
+          },
+          "input": {
+            "type": "object",
+            "description": "The request: an OpenAI Chat Completions body without `model`, such as\n`{\"messages\": [{\"role\": \"user\", \"content\": \"Where is my parcel?\"}]}`. Tools,\nimages and settings such as `temperature` are kept; `stream` is left out.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Anything else to keep with it, as a JSON object of up to 32 keys.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values for the variables of a prompt an eval fills in, by name; strings only.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DatasetItemId": {
+        "type": "string",
+        "examples": [
+          "ditem_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^ditem_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "DatasetItemUpdate": {
+        "type": "object",
+        "description": "Changes to an item; `expected: null` removes what it expects.",
+        "properties": {
+          "expected": {
+            "description": "What a good reply holds; `null` for nothing."
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A new request.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "New metadata.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "New values for a prompt's variables.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DatasetItemView": {
+        "type": "object",
+        "description": "One item of a dataset.",
+        "required": [
+          "id",
+          "dataset_id",
+          "input",
+          "expected",
+          "variables",
+          "metadata",
+          "bytes",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its size in bytes, as JSON."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserId",
+                "description": "Who added it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset_id": {
+            "$ref": "#/components/schemas/DatasetId",
+            "description": "The dataset."
+          },
+          "expected": {
+            "description": "What a good reply holds, for the eval's scorers: text, or any JSON; `null` for none."
+          },
+          "id": {
+            "$ref": "#/components/schemas/DatasetItemId",
+            "description": "Id."
+          },
+          "input": {
+            "type": "object",
+            "description": "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Anything else to keep with it, such as where it came from.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "source_request_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestId",
+                "description": "The logged request it was copied from."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last changed."
+          },
+          "variables": {
+            "type": "object",
+            "description": "Values for the variables of a prompt an eval fills in, by name.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DatasetUpdate": {
+        "type": "object",
+        "description": "Changes to a dataset.",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new description."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new name."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DatasetView": {
+        "type": "object",
+        "description": "A dataset: test cases an eval runs, each a request with what a good reply holds.",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "description",
+          "item_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When archived; its items can no longer change."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserId",
+                "description": "Who added it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "What it is for."
+          },
+          "id": {
+            "$ref": "#/components/schemas/DatasetId",
+            "description": "Id."
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many items it holds."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name.",
+            "example": "Support mail, December"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last changed, its items included."
           }
         }
       },
@@ -36043,6 +37747,72 @@
           }
         },
         "additionalProperties": false
+      },
+      "FromLogs": {
+        "type": "object",
+        "description": "The logged requests to copy; without `request_ids`, the newest 1,000 that the query's log filters keep.",
+        "properties": {
+          "request_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RequestId"
+            },
+            "description": "Up to 1,000 request ids, `req_…`."
+          }
+        },
+        "additionalProperties": false
+      },
+      "FromLogsAdded": {
+        "type": "object",
+        "description": "What copying logged requests did.",
+        "required": [
+          "added",
+          "no_content",
+          "not_text",
+          "unwritable",
+          "too_large",
+          "not_found",
+          "capped"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "description": "Items added.",
+            "minimum": 0
+          },
+          "capped": {
+            "type": "boolean",
+            "description": "Whether the filters kept more than 1,000 requests, of which the newest 1,000 were\ncopied."
+          },
+          "no_content": {
+            "type": "integer",
+            "description": "Requests left out because their content wasn't kept, or has expired.",
+            "minimum": 0
+          },
+          "not_found": {
+            "type": "integer",
+            "description": "Request ids the project's log doesn't hold.",
+            "minimum": 0
+          },
+          "not_text": {
+            "type": "integer",
+            "description": "Requests left out because they generate no text, such as embeddings.",
+            "minimum": 0
+          },
+          "too_large": {
+            "type": "integer",
+            "description": "Requests left out because their item would be larger than 256 KiB.",
+            "minimum": 0
+          },
+          "unwritable": {
+            "type": "integer",
+            "description": "Requests left out because Chat Completions can't hold what they sent.",
+            "minimum": 0
+          }
+        }
       },
       "FutureGrantBody": {
         "type": "object",
@@ -37964,6 +39734,20 @@
             "type": "string",
             "description": "`pending`, `accepted`, `revoked` or `expired`.",
             "example": "pending"
+          }
+        }
+      },
+      "ItemsAdded": {
+        "type": "object",
+        "description": "How many items a call added.",
+        "required": [
+          "added"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "description": "Items added.",
+            "minimum": 0
           }
         }
       },
@@ -39902,6 +41686,213 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "Last changed."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_DatasetItemView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One item of a dataset.",
+              "required": [
+                "id",
+                "dataset_id",
+                "input",
+                "expected",
+                "variables",
+                "metadata",
+                "bytes",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Its size in bytes, as JSON."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Created."
+                },
+                "created_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserId",
+                      "description": "Who added it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dataset_id": {
+                  "$ref": "#/components/schemas/DatasetId",
+                  "description": "The dataset."
+                },
+                "expected": {
+                  "description": "What a good reply holds, for the eval's scorers: text, or any JSON; `null` for none."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/DatasetItemId",
+                  "description": "Id."
+                },
+                "input": {
+                  "type": "object",
+                  "description": "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it.",
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                },
+                "metadata": {
+                  "type": "object",
+                  "description": "Anything else to keep with it, such as where it came from.",
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                },
+                "source_request_id": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestId",
+                      "description": "The logged request it was copied from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Last changed."
+                },
+                "variables": {
+                  "type": "object",
+                  "description": "Values for the variables of a prompt an eval fills in, by name.",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_DatasetView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A dataset: test cases an eval runs, each a request with what a good reply holds.",
+              "required": [
+                "id",
+                "project_id",
+                "name",
+                "description",
+                "item_count",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "archived_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When archived; its items can no longer change."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Created."
+                },
+                "created_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserId",
+                      "description": "Who added it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "What it is for."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/DatasetId",
+                  "description": "Id."
+                },
+                "item_count": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "How many items it holds."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name.",
+                  "example": "Support mail, December"
+                },
+                "project_id": {
+                  "$ref": "#/components/schemas/ProjectId",
+                  "description": "The project."
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Last changed, its items included."
                 }
               }
             },

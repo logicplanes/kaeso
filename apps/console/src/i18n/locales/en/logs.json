@@ -1,5 +1,6 @@
 {
   "logs.addFilter": "Add filter",
+  "logs.addToDataset": "Add to dataset",
   "logs.cache.bypass": "Bypass",
   "logs.cache.hit": "Hit",
   "logs.cache.miss": "Miss",
@@ -132,6 +133,7 @@
   "logs.filter.yes": "yes",
   "logs.filtersLabel": "Filter requests",
   "logs.fromModel": "from {model}",
+  "logs.inspector.addToDataset": "Add to a dataset",
   "logs.inspector.alias": "Alias",
   "logs.inspector.audio": "Audio",
   "logs.inspector.audioMade": "{duration} made",
@@ -213,6 +215,7 @@
   "logs.inspector.playgroundNotLogged": "This request's content wasn't logged",
   "logs.inspector.playgroundUnsupported": "The Playground can't open this kind of request",
   "logs.inspector.prompt": "Prompt",
+  "logs.inspector.promptVariables": "Prompt variables",
   "logs.inspector.promptVersion": "{name} v{version}",
   "logs.inspector.raw": "Raw",
   "logs.inspector.rawHint": "The log entry as the API returns it.",

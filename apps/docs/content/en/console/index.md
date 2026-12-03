@@ -32,6 +32,7 @@ The page ends with links to the website, the documentation, the changelog and th
 - [Guardrails](guardrails.md): Have services of your own check requests before a model gets them, and the replies before apps do.
 - [Models and aliases](models-and-aliases.md): Choose the models a project may call, and give them names of your own.
 - [Prompts](prompts.md): Keep a project's prompts in versions and label the one apps get.
+- [Datasets](datasets.md): Collect test requests with what a good reply holds, by hand, from a file or from the request log.
 - [API keys](api-keys.md): Create keys for apps and scripts, limit them, and turn them off.
 - [Tools](tools.md): Choose the MCP tools a project's portal offers, decide who may call them, and connect clients.
 - [Limits and budgets](limits-and-budgets.md): Cap the requests, tokens and spending of a project, a member or a key.

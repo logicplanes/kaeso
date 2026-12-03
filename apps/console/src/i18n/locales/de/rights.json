@@ -255,5 +255,11 @@
   "rights.promptsView.description": "Die Prompts des Projekts, ihre Versionen und Labels sehen und wie jede Version genutzt wird.",
   "rights.promptsManage.name": "Prompts verwalten",
   "rights.promptsManage.description": "Prompts und Versionen hinzufügen, Labels verschieben und Prompts archivieren.",
-  "rights.category.prompts": "Prompts & Evals"
+  "rights.category.prompts": "Prompts & Evals",
+  "rights.datasetsView.name": "Datensätze ansehen",
+  "rights.datasetsView.description": "Die Datensätze des Projekts und ihre Einträge mit Prompts und Antworten sehen und exportieren.",
+  "rights.datasetsManage.name": "Datensätze verwalten",
+  "rights.datasetsManage.description": "Datensätze und ihre Einträge hinzufügen, ändern, hochladen und archivieren.",
+  "rights.datasetsLogsAdd.name": "Protokollierte Anfragen zu Datensätzen hinzufügen",
+  "rights.datasetsLogsAdd.description": "Protokollierte Anfragen und ihre Antworten in die Datensätze des Projekts kopieren."
 }

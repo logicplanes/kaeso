@@ -341,5 +341,14 @@
   "format.audit.action.promptUpdate": "提示词描述已更改",
   "format.audit.action.promptVersionCreate": "提示词版本已添加",
   "format.audit.kind.prompt": "提示词",
-  "format.targetKind.prompt": "提示词"
+  "format.targetKind.prompt": "提示词",
+  "format.audit.kind.dataset": "数据集",
+  "format.audit.action.datasetArchive": "数据集已归档",
+  "format.audit.action.datasetCreate": "已添加数据集",
+  "format.audit.action.datasetExport": "数据集已导出",
+  "format.audit.action.datasetItemDelete": "数据集条目已移除",
+  "format.audit.action.datasetItemUpdate": "数据集条目已更改",
+  "format.audit.action.datasetItemsAdd": "已添加数据集条目",
+  "format.audit.action.datasetUpdate": "数据集已重命名或更改描述",
+  "format.targetKind.dataset": "数据集"
 }

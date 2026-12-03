@@ -129,7 +129,16 @@ impl AgentPreset {
             // Prompts and outputs stay out of the default preset: granting them needs a fresh sign-in.
             AgentPreset::Builder => ProjectPreset::Developer
                 .rights()
-                .minus(ProjectRights::EMPTY.with(R::LogsContentView))
+                .minus(
+                    [
+                        R::LogsContentView,
+                        R::DatasetsView,
+                        R::DatasetsManage,
+                        R::DatasetsLogsAdd,
+                    ]
+                    .into_iter()
+                    .collect(),
+                )
                 .with(R::ModelsManage)
                 .intersect(grantable_project_rights()),
             AgentPreset::Operator | AgentPreset::Full => ProjectPreset::Admin

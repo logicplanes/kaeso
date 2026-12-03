@@ -166,5 +166,6 @@
   "shell.settings.guardrails": "防护规则",
   "shell.settings.sharedLinks": "共享链接",
   "shell.settings.limits": "限额",
-  "shell.page.prompts": "提示词"
+  "shell.page.prompts": "提示词",
+  "shell.page.datasets": "数据集"
 }

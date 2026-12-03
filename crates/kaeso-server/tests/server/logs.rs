@@ -1307,6 +1307,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             reply: "{}".into(),
             expires_at: at + time::Duration::days(30),
             request_parts: 0,
+            prompt_variables: String::new(),
         },
     )
 }

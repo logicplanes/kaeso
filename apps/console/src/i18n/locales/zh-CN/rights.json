@@ -255,5 +255,11 @@
   "rights.promptsView.description": "查看项目的提示词、其版本和标签，以及每个版本的使用情况。",
   "rights.promptsManage.name": "管理提示词",
   "rights.promptsManage.description": "添加提示词和版本、移动标签并归档提示词。",
-  "rights.category.prompts": "提示词与评估"
+  "rights.category.prompts": "提示词与评估",
+  "rights.datasetsView.name": "查看数据集",
+  "rights.datasetsView.description": "查看项目的数据集及其条目（包含提示词和回复），并导出它们。",
+  "rights.datasetsManage.name": "管理数据集",
+  "rights.datasetsManage.description": "添加、更改、上传和归档数据集及其条目。",
+  "rights.datasetsLogsAdd.name": "将记录的请求添加到数据集",
+  "rights.datasetsLogsAdd.description": "将记录的请求及其回复复制到项目的数据集中。"
 }

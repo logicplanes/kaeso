@@ -1035,6 +1035,39 @@
             "cloud_only": false,
             "owner_only": false,
             "needs": ["project.view", "prompts.view"]
+          },
+          {
+            "id": "datasets.view",
+            "scope": "project",
+            "name": "View datasets",
+            "description": "See the project's datasets and their items, which hold prompts and replies, and export them.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view"]
+          },
+          {
+            "id": "datasets.manage",
+            "scope": "project",
+            "name": "Manage datasets",
+            "description": "Add, change, upload and archive datasets and their items.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "datasets.view"]
+          },
+          {
+            "id": "datasets.logs.add",
+            "scope": "project",
+            "name": "Add logged requests to datasets",
+            "description": "Copy logged requests and their replies into the project's datasets.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "datasets.view", "logs.content.view"]
           }
         ]
       },
