@@ -6,7 +6,7 @@ This chart runs the gateway and the console on Kubernetes 1.30 or later, with He
 
 ## What it creates
 
-- The gateway, 2 replicas, non-root with a read-only root file system, ready on `/readyz`, and a metrics Service on port 9100 that no Ingress reaches. A `ServiceMonitor` and a HorizontalPodAutoscaler are optional.
+- The gateway, 2 replicas, non-root with a read-only root file system, ready on `/readyz`, and a metrics Service on port 9100 that no Ingress reaches. Its usage spool, where a stopping gateway keeps usage PostgreSQL can't take, is an `emptyDir`, or a claim you name in `gateway.usageSpool.existingClaim`. A `ServiceMonitor` and a HorizontalPodAutoscaler are optional.
 - The console.
 - A migration Job that runs once, as a Helm hook, before every upgrade, and before an install with your own stores, reaches the gateways.
 - An Ingress, or an HTTPRoute for the Gateway API, that sends the APIs to the gateway and every other path to the console.
@@ -33,7 +33,7 @@ Read the release notes and back up the stores, then run `helm upgrade` with `--r
 
 ## Documentation
 
-[Kubernetes](https://docs.kaeso.app/self-hosting/platforms/kubernetes) walks through the install step by step: the Secrets, master keys, routing and long streams, settings, scaling, metrics, upgrades and uninstalling.
+[Kubernetes](https://docs.kaeso.app/self-hosting/platforms/kubernetes) walks through the install step by step: the Secrets, master keys, routing and long streams, settings, the usage spool, scaling, metrics, upgrades and uninstalling.
 
 ## License
 
