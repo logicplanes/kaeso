@@ -341,6 +341,22 @@ for (const viewport of [
       expect(held.moved).toBeLessThanOrEqual(0.5);
     });
 
+    test("Continue focused and clicked while the dialog still grows into a taller step stays put and moves on", async ({ page }) => {
+      const dialog = await openExample(page, "step-heights");
+      const focused = await dialog.evaluate(async (box) => {
+        const button = () => [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((b) => b.innerText.trim() === "Continue")!;
+        button().click();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const next = button();
+        const before = next.getBoundingClientRect().y;
+        next.focus();
+        return { resizing: box.hasAttribute("data-resizing"), scrolled: box.scrollTop, moved: next.getBoundingClientRect().y - before };
+      });
+      expect(focused).toEqual({ resizing: true, scrolled: 0, moved: 0 });
+      await press(dialog, "Continue");
+      await expect(dialog.getByRole("heading", { name: "Which models does it cover?" })).toBeVisible();
+    });
+
     test("Done pressed as soon as it shows, while the dialog still grows, closes the dialog", async ({ page }) => {
       const dialog = await openExample(page, "result");
       await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
