@@ -23,6 +23,7 @@ import { orgProjectsQuery } from "~/api/queries/projects";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { useOrgRights, useSession } from "~/auth/session";
 import { shiftDay, utcDay } from "~/format/period";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { t } from "~/i18n";
 import { grantLabel } from "~/kaeso/grant";
 import { statusWord } from "~/kaeso/mcp-servers";
@@ -74,7 +75,7 @@ function ProjectsCell({ org }: { org: string }) {
     id: p.id,
     label: (
       <>
-        <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />
+        <ProjectPicture org={org} project={p} />
         <span className="min-w-0 truncate">{p.name}</span>
       </>
     ),

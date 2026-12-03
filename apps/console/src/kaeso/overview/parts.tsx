@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
-import { Avatar, BarChart, ModelLabel, Text, TimeseriesChart, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import { BarChart, ModelLabel, Text, TimeseriesChart, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { formatPercent } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketAxisLabel, bucketLabel, partialBuckets, spansYears } from "~/format/buckets";
@@ -118,7 +119,7 @@ function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow
     const p = o.projectOf(key);
     return (
       <>
-        <Avatar name={p?.name ?? key} {...(p?.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />
+        <ProjectPicture org={o.org} project={p ?? { id: key, name: key }} />
         <span className="min-w-0 truncate">{p?.name ?? key}</span>
       </>
     );

@@ -1,0 +1,81 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Avatar, SWATCHES } from "@logicplanes/kaeso-ui";
+import type { ProjectView } from "~/api/generated/types";
+import { orgProjectsQuery } from "~/api/queries/projects";
+
+const swatch = (i: number) => SWATCHES[i % SWATCHES.length] ?? "";
+type Listed = Pick<ProjectView, "id" | "created_at"> & { avatar_url?: string | null | undefined };
+
+/**
+ * One colour per project, the same in its tile, the sidebar and every chart, given out in order of creation among all of
+ * the organization's projects, archived ones too: each takes the swatch of its place, or with a picture the swatch
+ * nearest the picture's colour, unless an older project holds it, and then the next free one. A newer project never
+ * takes an older one's colour, so creating or archiving a project moves no other.
+ */
+export function projectColors(
+  projects: readonly Listed[] | undefined,
+  nearOf: (url: string) => readonly number[] | undefined = () => undefined,
+): Map<string, string> {
+  const sorted = [...(projects ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  const out = new Map<string, string>();
+  const taken = new Set<number>();
+  const n = SWATCHES.length;
+  for (const [i, p] of sorted.entries()) {
+    const near = (p.avatar_url ? nearOf(p.avatar_url) : undefined) ?? [];
+    const wanted = near.length ? near : Array.from({ length: n }, (_, k) => (i + k) % n);
+    const pick = wanted.find((k) => !taken.has(k)) ?? wanted[0] ?? i % n;
+    taken.add(pick);
+    out.set(p.id, swatch(pick));
+  }
+  return out;
+}
+
+// The swatches nearest each picture's colour; null while it loads, or for one whose colour can't be read.
+const nearest = new Map<string, readonly number[] | null>();
+const listeners = new Set<() => void>();
+let measured = 0;
+
+function measure(url: string) {
+  if (nearest.has(url) || typeof Image === "undefined") return;
+  nearest.set(url, null);
+  void import("./picture-swatch")
+    .then((m) => m.pictureSwatches(url))
+    .then((near) => {
+      if (!near?.length) return;
+      nearest.set(url, near);
+      measured += 1;
+      for (const l of listeners) l();
+    });
+}
+
+const measuredSoFar = () => measured;
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export function useProjectColors(org: string): Map<string, string> {
+  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !!org }).data;
+  const urls = (projects ?? []).flatMap((p) => (p.avatar_url ? [p.avatar_url] : []));
+  const key = urls.join(" ");
+  useEffect(() => {
+    for (const url of key.split(" ")) if (url) measure(url);
+  }, [key]);
+  useSyncExternalStore(subscribe, measuredSoFar);
+  return projectColors(projects, (url) => nearest.get(url) ?? undefined);
+}
+
+export function ProjectPicture({ org, project }: { org: string; project: Pick<ProjectView, "id" | "name" | "avatar_url"> | undefined }) {
+  const color = useProjectColors(org).get(project?.id ?? "");
+  return (
+    <Avatar
+      name={project?.name ?? ""}
+      {...(project?.avatar_url ? { src: project.avatar_url } : {})}
+      {...(color ? { color } : {})}
+      kind="org"
+      size={20}
+      decorative
+    />
+  );
+}
