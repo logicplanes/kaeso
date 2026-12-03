@@ -111,7 +111,12 @@ async fn run(env: &Env, id: &str) -> Value {
             return v;
         }
     }
-    panic!("the eval didn't end: {}", get(env, id).await);
+    let v = get(env, id).await;
+    assert!(
+        !matches!(v["state"].as_str(), Some("queued" | "running")),
+        "the eval didn't end: {v}"
+    );
+    v
 }
 
 async fn raw(env: &Env, path: &str) -> (StatusCode, String) {
@@ -330,11 +335,13 @@ async fn a_prompt_candidate_fills_in_its_version_with_each_items_variables() {
     env.mock.clear();
     let done = run(&env, id).await;
     assert_eq!(done["candidates"][0]["done"], 1, "{done}");
-    // gpt-4o is asked through the Responses API, whose body holds the system message apart.
-    let sent = env.mock.last().unwrap().json().to_string();
-    let system = sent.find("You answer mail for Zoë & Söhne.").expect(&sent);
-    let asked = sent.find("Where is my parcel?").expect(&sent);
-    assert!(system < asked, "{sent}");
+    // gpt-4o is asked through the Responses API: the system message becomes `instructions`.
+    let sent = env.mock.last().unwrap().json();
+    assert_eq!(
+        sent["instructions"], "You answer mail for Zoë & Söhne.",
+        "{sent}"
+    );
+    assert_eq!(sent["input"][0]["content"], "Where is my parcel?", "{sent}");
 }
 
 #[tokio::test]

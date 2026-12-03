@@ -129,6 +129,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
         ]}
       />
       <Meter
+        tone="neutral"
         value={total ? ended / total : 0}
         label={t("project.evals.progress", "Calls")}
         valueLabel={t("project.evals.calls", "{ended} of {total}", { ended: formatNumber(ended), total: formatNumber(total) })}
@@ -196,7 +197,7 @@ function Summary({ run }: { run: EvalView }) {
                 {scorers.map((_, i) => {
                   const s = c.scorers.find((x) => x.scorer === i);
                   return (
-                    <Table.Cell key={i}>
+                    <Table.Cell key={i} className="whitespace-nowrap">
                       {s && s.scored
                         ? t("project.evals.scoreCell", "{rate} passed, mean {mean}", {
                             rate: passRate(s.passed, s.scored),

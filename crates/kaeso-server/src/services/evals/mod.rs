@@ -541,7 +541,7 @@ mod tests {
     fn header_json_escapes_everything_outside_ascii() {
         assert_eq!(
             ascii_json(&json!({"name": "Zoë 😀"})),
-            r#"{"name":"Zoë 😀"}"#
+            r#"{"name":"Zo\u00eb \ud83d\ude00"}"#
         );
         let back: Value = serde_json::from_str(&ascii_json(&json!({"name": "Zoë 😀"}))).unwrap();
         assert_eq!(back["name"], "Zoë 😀");
