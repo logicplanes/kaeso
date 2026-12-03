@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
-use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -17,8 +17,8 @@ pub mod publish;
 // Each request takes one shard's lock twice, to come and to go; the consoles that watch take each
 // briefly a few times a second. Enough shards that the two never wait on each other.
 const SHARDS: usize = 64;
-// An ended request stays known this long, so a console that looks a moment later still learns how
-// it ended, also one that reads it from another gateway through Valkey.
+// While a console watches, an ended request stays known this long, so it still learns how the
+// request ended a moment later, also through Valkey from another gateway.
 const ENDED_FOR: Duration = Duration::from_secs(10);
 const ENDED_PER_SHARD: usize = 128;
 /// Consoles one gateway streams running requests to at once.
@@ -256,6 +256,15 @@ impl Shard {
 struct Registry {
     shards: [Shard; SHARDS],
     watchers: AtomicUsize,
+    watched_elsewhere: AtomicBool,
+}
+
+impl Registry {
+    /// Ended requests are kept only for a console that watches, here or on another gateway;
+    /// otherwise every request would leave its record behind for nobody.
+    fn keeps_ended(&self) -> bool {
+        self.watchers.load(Ordering::Relaxed) > 0 || self.watched_elsewhere.load(Ordering::Relaxed)
+    }
 }
 
 impl Registry {
@@ -283,6 +292,7 @@ impl Default for Running {
             registry: Arc::new(Registry {
                 shards: std::array::from_fn(|_| Shard::default()),
                 watchers: AtomicUsize::new(0),
+                watched_elsewhere: AtomicBool::new(false),
             }),
             replica: Uuid::new_v4(),
             closing: CancellationToken::new(),
@@ -310,6 +320,14 @@ impl Running {
     /// instead of holding the shutdown for its whole grace period.
     pub fn closing(&self) -> CancellationToken {
         self.closing.clone()
+    }
+
+    /// Whether a console on another gateway watches a project with requests here, as Valkey said
+    /// last.
+    pub fn watched_elsewhere(&self, watched: bool) {
+        self.registry
+            .watched_elsewhere
+            .store(watched, Ordering::Relaxed);
     }
 
     pub fn watch(&self) -> Option<Watcher> {
@@ -476,10 +494,13 @@ impl Drop for Live {
         let _ = e
             .status
             .compare_exchange(0, 499, Ordering::Relaxed, Ordering::Relaxed);
+        let keep = self.registry.keeps_ended();
         let mut held = self.registry.shard(e.id).lock();
         held.live.remove(&e.id);
         prune(&mut held.ended, now);
-        held.ended.push_back(e.clone());
+        if keep {
+            held.ended.push_back(e.clone());
+        }
     }
 }
 

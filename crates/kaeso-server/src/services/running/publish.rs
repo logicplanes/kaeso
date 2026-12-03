@@ -142,6 +142,7 @@ pub async fn publish_once(
 ) -> Result<(), Unreachable> {
     let mut projects: Vec<(Uuid, Uuid)> = running.projects(at).into_iter().collect();
     if projects.is_empty() && published.is_empty() {
+        running.watched_elsewhere(false);
         return Ok(());
     }
     projects.sort_unstable();
@@ -161,6 +162,7 @@ pub async fn publish_once(
             }
         }
     }
+    running.watched_elsewhere(!watched.is_empty());
     let mut pipe = redis::pipe();
     for (org, project) in &watched {
         let w = Written {

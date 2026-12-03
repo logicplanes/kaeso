@@ -28,6 +28,7 @@ fn ids(snaps: &[Snap]) -> Vec<Uuid> {
 #[test]
 fn a_request_is_running_until_its_live_is_dropped_and_then_says_how_it_ended() {
     let running = Running::default();
+    let _watcher = running.watch();
     let (org, project) = (Uuid::now_v7(), Uuid::now_v7());
     let o = outcome(org, project);
     let started = Instant::now();
@@ -54,6 +55,7 @@ fn a_request_is_running_until_its_live_is_dropped_and_then_says_how_it_ended() {
 #[test]
 fn a_request_dropped_without_an_end_counts_as_the_app_leaving() {
     let running = Running::default();
+    let _watcher = running.watch();
     let (org, project) = (Uuid::now_v7(), Uuid::now_v7());
     drop(running.start(&outcome(org, project), Instant::now()));
     let snaps = running.project(org, project, Instant::now());
@@ -75,6 +77,7 @@ fn a_request_without_a_caller_belongs_to_no_project() {
 #[test]
 fn ended_requests_are_forgotten_after_a_while_and_never_pile_up() {
     let running = Running::default();
+    let _watcher = running.watch();
     let (org, project) = (Uuid::now_v7(), Uuid::now_v7());
     let started = Instant::now();
     for _ in 0..(ENDED_PER_SHARD * SHARDS + 500) {
@@ -88,6 +91,35 @@ fn ended_requests_are_forgotten_after_a_while_and_never_pile_up() {
     let later = Instant::now() + ENDED_FOR + Duration::from_secs(1);
     assert!(running.project(org, project, later).is_empty());
     assert!(running.projects(later).is_empty());
+}
+
+#[test]
+fn ended_requests_are_kept_only_while_a_console_watches_here_or_elsewhere() {
+    let running = Running::default();
+    let (org, project) = (Uuid::now_v7(), Uuid::now_v7());
+    let end = |running: &Running| {
+        running
+            .start(&outcome(org, project), Instant::now())
+            .unwrap()
+            .end(200)
+    };
+    end(&running);
+    assert!(running.project(org, project, Instant::now()).is_empty());
+    assert!(running.projects(Instant::now()).is_empty());
+
+    let watcher = running.watch();
+    end(&running);
+    assert_eq!(running.project(org, project, Instant::now()).len(), 1);
+    drop(watcher);
+    end(&running);
+    assert_eq!(running.project(org, project, Instant::now()).len(), 1);
+
+    running.watched_elsewhere(true);
+    end(&running);
+    assert_eq!(running.project(org, project, Instant::now()).len(), 2);
+    running.watched_elsewhere(false);
+    end(&running);
+    assert_eq!(running.project(org, project, Instant::now()).len(), 2);
 }
 
 #[test]
@@ -229,6 +261,7 @@ async fn requests_from_many_threads_at_once_all_leave() {
 #[tokio::test]
 async fn a_request_whose_work_panics_leaves() {
     let running = Running::default();
+    let _watcher = running.watch();
     let (org, project) = (Uuid::now_v7(), Uuid::now_v7());
     let o = outcome(org, project);
     let held = running.clone();
