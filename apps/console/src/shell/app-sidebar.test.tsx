@@ -55,7 +55,7 @@ describe("the sidebar in a project", () => {
     const all = within(nav)
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(all.slice(0, 7)).toEqual(["All projects", "Overview", "Analytics", "Request logs", "Playground", "Datasets", "Evals"]);
+    expect(all.slice(0, 6)).toEqual(["All projects", "Overview", "Analytics", "Request logs", "Playground", "Evals"]);
   });
 
   it("leaves out the heading of a group none of whose pages the person may see", async () => {

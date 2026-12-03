@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "@logicplanes/kaeso-ui";
@@ -19,13 +19,7 @@ import { progress, stateLabel, stateTone } from "./text";
 
 export type EvalsSearch = { eval?: string; add?: boolean; dataset?: string };
 
-export const evalsSearch = (s: Record<string, unknown>): EvalsSearch => ({
-  ...(typeof s.eval === "string" ? { eval: s.eval } : {}),
-  ...(s.add === true || s.add === "true" ? { add: true } : {}),
-  ...(typeof s.dataset === "string" ? { dataset: s.dataset } : {}),
-});
-
-export function EvalsPage({ org, project, search }: { org: string; project: string; search: EvalsSearch }) {
+export function EvalsPage({ org, project, search, tabs }: { org: string; project: string; search: EvalsSearch; tabs?: ReactNode }) {
   const navigate = useNavigate();
   const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
@@ -79,7 +73,7 @@ export function EvalsPage({ org, project, search }: { org: string; project: stri
   const bare = evals.isSuccess && items.length === 0;
   return (
     <>
-      <ProjectHeader org={org} project={project} page={t("project.evals.title", "Evals")} path="evals" actions={bare ? undefined : addButton("sm")} />
+      <ProjectHeader org={org} project={project} page={t("project.evals.title", "Evals")} path="evals" tabs={tabs} actions={bare ? undefined : addButton("sm")} />
       <AppFrame.Body padding="list">
         {evals.isPending ? (
           <List aria-label={t("project.evals.title", "Evals")} items={[]} loading />

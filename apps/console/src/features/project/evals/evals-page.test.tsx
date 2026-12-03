@@ -248,10 +248,10 @@ describe("EvalsPage", () => {
     await hoverReason(user, startButton, /Give it a name/);
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Fresh");
     await hoverReason(user, startButton, /Choose every model/);
-    await user.click(within(dialog).getByRole("combobox", { name: "Candidate 1" }));
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
     await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add candidate" }));
-    await user.click(within(dialog).getByRole("combobox", { name: "Candidate 2" }));
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 2" }));
     await user.click(await screen.findByRole("option", { name: /claude-haiku-4-5/ }));
     const prompts = within(dialog).getAllByRole("combobox", { name: "Prompt" });
     await user.click(prompts[1] as HTMLElement);
@@ -264,7 +264,7 @@ describe("EvalsPage", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Scorer 3" }));
     await user.click(await screen.findByRole("option", { name: "Model as judge" }));
     await hoverReason(user, startButton, /fill in every scorer/);
-    await user.click(within(dialog).getByRole("combobox", { name: "Model that judges" }));
+    await user.click(within(dialog).getByRole("button", { name: "Model that judges" }));
     await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
     await user.type(within(dialog).getByRole("textbox", { name: "Rubric" }), "Kind.");
     expect(await within(dialog).findByText("At least $0.02 for 4 calls; some models have no price")).toBeInTheDocument();
@@ -305,7 +305,7 @@ describe("EvalsPage", () => {
     on("GET", `${EVAL}/export`, () => new Response("item_id\n", { status: 200, headers: { "content-type": "text/csv" } }));
     const { user } = await renderApp(projectPath("evals?eval=eval_one"));
     const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
-    expect(await within(sheet).findByRole("link", { name: "Support mail" })).toHaveAttribute("href", expect.stringContaining("datasets?dataset=dset_support"));
+    expect(await within(sheet).findByRole("link", { name: "Support mail" })).toHaveAttribute("href", expect.stringContaining("evals?tab=datasets&dataset=dset_support"));
     const table = within(sheet).getByRole("table", { name: "How the candidates did" });
     expect(table).toHaveTextContent("openai/gpt-4o");
     expect(table).toHaveTextContent("50% passed, mean 0.5");
@@ -326,7 +326,7 @@ describe("EvalsPage", () => {
     expect(dialog).toHaveTextContent("helpful");
     expect(within(dialog).getByRole("link", { name: "req_0001" })).toHaveAttribute("href", expect.stringContaining("logs?log=req_0001"));
     expect(dialog).toHaveTextContent("The item was removed from the dataset.");
-    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Where is my parcel?" })).not.toBeInTheDocument());
 
     await user.click(within(list).getByText("An item removed from the dataset"));

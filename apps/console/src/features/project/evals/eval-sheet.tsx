@@ -106,7 +106,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
           { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(e.state)}>{stateLabel(e.state)}</Badge> },
           {
             label: t("project.evals.dataset", "Dataset"),
-            value: <Link href={`/orgs/${org}/projects/${project}/datasets?dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,
+            value: <Link href={`/orgs/${org}/projects/${project}/evals?tab=datasets&dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,
           },
           { label: t("project.evals.startedBy", "Started by"), value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }), wrap: true },
           ...(estimate
@@ -114,8 +114,8 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
                 {
                   label: t("project.evals.estimateLabel", "Estimate"),
                   value: e.estimate_complete
-                    ? estimate.money.request(estimate.amount)
-                    : t("project.evals.atLeast", "At least {cost}", { cost: estimate.money.request(estimate.amount) }),
+                    ? estimate.money.cost(estimate.amount)
+                    : t("project.evals.atLeast", "At least {cost}", { cost: estimate.money.cost(estimate.amount) }),
                 },
               ]
             : []),
@@ -197,7 +197,7 @@ function Summary({ run }: { run: EvalView }) {
                   );
                 })}
                 <Table.Cell>{formatNumber(c.failed)}</Table.Cell>
-                <Table.Cell>{shown.money.request(shown.amount)}</Table.Cell>
+                <Table.Cell>{shown.money.cost(shown.amount)}</Table.Cell>
                 <Table.Cell>{c.mean_latency_ms != null ? formatDuration(c.mean_latency_ms) : passRate(0, 0)}</Table.Cell>
               </Table.Row>
             );

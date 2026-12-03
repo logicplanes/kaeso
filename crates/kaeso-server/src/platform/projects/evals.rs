@@ -68,7 +68,7 @@ pub struct EvalCreate {
         (`pattern`), `valid_json`, `json_schema` (`schema`) and `judge` (`model`, `rubric`),\n\
         each with an optional `threshold` from 0 to 1 to pass (1, and 0.5 for `judge`)."]
     #[serde(default)]
-    #[schema(value_type = Vec<Object>)]
+    #[schema(value_type = Vec<std::collections::HashMap<String, serde_json::Value>>)]
     pub scorers: Vec<Value>,
     #[doc = "How many calls it makes at once, 1 to 16; 4 when left out."]
     pub concurrency: Option<i32>,
@@ -84,7 +84,7 @@ pub struct EvalEstimateRequest {
     pub candidates: Vec<CandidateCreate>,
     #[doc = "The scorers; a `judge` adds a call for each reply."]
     #[serde(default)]
-    #[schema(value_type = Vec<Object>)]
+    #[schema(value_type = Vec<std::collections::HashMap<String, serde_json::Value>>)]
     pub scorers: Vec<Value>,
 }
 
@@ -181,7 +181,7 @@ pub struct EvalView {
     #[doc = "Why it stopped, for `budget_exhausted` and `failed`; empty otherwise."]
     pub state_reason: String,
     #[doc = "The scorers, as given."]
-    #[schema(value_type = Vec<Object>)]
+    #[schema(value_type = Vec<std::collections::HashMap<String, serde_json::Value>>)]
     pub scorers: Value,
     #[doc = "Calls at once."]
     pub concurrency: i32,
@@ -767,11 +767,11 @@ pub struct ResultView {
     #[doc = "The reply's text."]
     pub text: Option<String>,
     #[doc = "The reply's message as Chat Completions writes it, tool calls included."]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub message: Option<Value>,
     #[doc = "Each scorer's score from 0 to 1, whether it passed and why; `score` is `null`\n\
         where it couldn't score."]
-    #[schema(value_type = Vec<Object>)]
+    #[schema(value_type = Vec<std::collections::HashMap<String, serde_json::Value>>)]
     pub scores: Value,
     #[doc = "Its cost in USD with its judging, as a decimal string."]
     pub cost: Option<String>,
@@ -793,13 +793,13 @@ pub struct EvalItemView {
     #[doc = "The item."]
     pub item_id: DatasetItemId,
     #[doc = "The item's request; `null` once it was removed from the dataset."]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub input: Option<Value>,
     #[doc = "What the item expects; `null` for nothing."]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = serde_json::Value)]
     pub expected: Option<Value>,
     #[doc = "The values the item gives a prompt's variables."]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, String>>)]
     pub variables: Option<Value>,
     #[doc = "Each candidate's result, in the candidates' order."]
     pub results: Vec<ResultView>,

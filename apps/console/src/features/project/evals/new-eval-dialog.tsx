@@ -353,11 +353,11 @@ export function NewEvalDialog({
               : shown
                 ? (estimate.data.complete
                     ? t("project.evals.estimate", "About {cost} for {calls, plural, one {# call} other {# calls}}", {
-                        cost: shown.money.request(shown.amount),
+                        cost: shown.money.cost(shown.amount),
                         calls: estimate.data.calls,
                       })
                     : t("project.evals.estimateAtLeast", "At least {cost} for {calls, plural, one {# call} other {# calls}}; some models have no price", {
-                        cost: shown.money.request(shown.amount),
+                        cost: shown.money.cost(shown.amount),
                         calls: estimate.data.calls,
                       }))
                 : t("project.evals.estimating", "Estimating the cost…")}

@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DialogScope, Empty, FilterRow, Link, List, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -16,11 +16,12 @@ import { ProjectHeader } from "~/shell/project-header";
 import { NewDatasetDialog } from "./dataset-dialogs";
 import { DatasetSheet } from "./dataset-sheet";
 
-export type DatasetsSearch = { dataset?: string; scope?: "archived" | "all"; add?: boolean };
+export type DatasetsSearch = { tab?: "datasets"; dataset?: string; scope?: "archived" | "all"; add?: boolean };
 
 export const itemCount = (n: number) => t("project.datasets.items", "{count, plural, one {# item} other {# items}}", { count: n });
 
-export function DatasetsPage({ org, project, search }: { org: string; project: string; search: DatasetsSearch }) {
+// The Datasets tab of the Evals page; drawn alone, with its own title, for someone who may see datasets but not evals.
+export function DatasetsPage({ org, project, search, tabs }: { org: string; project: string; search: DatasetsSearch; tabs?: ReactNode }) {
   const navigate = useNavigate();
   const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
@@ -33,7 +34,7 @@ export function DatasetsPage({ org, project, search }: { org: string; project: s
 
   const setSearch = (patch: SearchPatch<DatasetsSearch>) => {
     void navigate({
-      to: "/orgs/$org/projects/$project/datasets",
+      to: "/orgs/$org/projects/$project/evals",
       params: { org, project },
       search: patchSearch(search, patch, ["add"]),
       replace: true,
@@ -74,14 +75,17 @@ export function DatasetsPage({ org, project, search }: { org: string; project: s
       <ProjectHeader
         org={org}
         project={project}
-        page={t("project.datasets.title", "Datasets")}
-        path="datasets"
-        tabs={
-          <ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />
-        }
+        page={tabs ? t("project.evals.title", "Evals") : t("project.datasets.title", "Datasets")}
+        path="evals"
+        tabs={tabs}
         actions={bare ? undefined : addButton("sm")}
       />
       <AppFrame.Body padding="list">
+        {!(datasets.isSuccess && datasets.data.length === 0) && (
+          <FilterRow
+            tabs={<ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
+          />
+        )}
         {datasets.isPending ? (
           <List aria-label={t("project.datasets.title", "Datasets")} items={[]} loading />
         ) : datasets.isError ? (
