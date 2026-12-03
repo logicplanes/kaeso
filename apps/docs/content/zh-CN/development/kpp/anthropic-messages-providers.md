@@ -9,7 +9,7 @@ nav: Messages 服务商
 
 提供 Messages 的其他服务商（Anthropic 以外）会录制到 `fixtures/anthropic_messages/providers/<id>/`（[fixture](fixtures.md)）。它们的额外字段遵循 [Anthropic Messages](anthropic-messages.md) 的规则；本页列出每个服务商增加的内容。
 
-`PROVIDERS` 中的每个服务商都在其 `messages` 字段中指定一个 `kaeso_codecs::anthropic_messages::MessagesProfile`，网关通过 `EgressCtx::with_messages_profile` 把它交给编码器，编码器将它应用于每个请求，无论应用发送的是哪种格式。默认的 `MessagesProfile::ANTHROPIC` 按应用原样发送请求；`MessagesProfile::compatible(name)` 与之相同，只是带上服务商的名称。自定义服务商使用 `ANTHROPIC`。
+`PROVIDERS` 中的每个服务商都在其 `messages` 字段中指定一个 `kaeso_codecs::anthropic_messages::MessagesProfile`，网关通过 `EgressCtx::with_messages_profile` 把它交给编码器，编码器将它应用于每个请求，无论应用发送的是哪种格式。默认的 `MessagesProfile::ANTHROPIC` 按应用原样发送请求；`MessagesProfile::compatible(name)` 与之相同，只是带上服务商的名称，且工具按 Anthropic 缓冲的方式流式发送（见下方 `with_eager_input_streaming()`）。自定义服务商使用 `ANTHROPIC`。
 
 | 设置 | 编码器的行为 | 为什么允许 |
 |---|---|---|
@@ -19,6 +19,7 @@ nav: Messages 服务商
 | `with_video(media_types)` | 把 `Block::Video` 作为 `video` 块发送；其他媒体类型的 base64 来源为 `Unsupported`。 | 只有在文档中写明该块的服务商才会收到它。 |
 | `forced_tool_without_thinking()` | 当请求的 `tool_choice` 强制使用某个工具（`any` 或指定的工具）时，以 `thinking: {"type": "disabled"}` 发送，并在 `kaeso-adapted` 中注明应用的推理字段；来自其他格式的推理强度 `none` 也同样处理。声明了 `deepseek_web_search` 等服务端工具时的 `any` 按原样发送，因为 DeepSeek 在思考时将其视为 `auto`。 | 该服务商会拒绝在模型思考时强制使用工具，而其模型除非被告知不要思考，否则都会思考。 |
 | `without_custom_tool_type()` | 发送应用的工具时不带 `type: "custom"`，解码器把它保存为形式标记。 | 没有 `type` 的工具本来就是 `custom`；只把 `type` 当作服务端工具来读的服务商会拒绝它。 |
+| `with_eager_input_streaming()` | 在来自其他格式的流式请求的函数工具上设置 `eager_input_streaming: true`；Anthropic 应用自己的工具按原样发送。`ANTHROPIC` 带有它，Amazon Bedrock 和 Gemini Enterprise Agent Platform 也带有。 | 没有它，Claude 会把每个参数扣住直到写完，模型写的文件会在几分钟的静默之后一次性到达 Chat Completions 或 Responses 应用。这些平台会在 Claude 写出工具输入的同时流式发送它（[细粒度工具流式传输](https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming)）。 |
 | `raw_predict()` | 将生成请求发送到 `{base_path}/{model}:rawPredict`（流式时为 `:streamRawPredict`），不含 `model`；将 Token 计数发送到 `{base_path}/count-tokens:rawPredict`，保留 `model`；两者都带上 `anthropic_version` `vertex-2023-10-16`，除非应用自己发送了。Google 格式的错误按 Gemini 错误读取。 | Google 平台提供 Claude 的方式（[使用 Claude](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/use-claude)、[计算 Token](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/count-tokens)、Anthropic 的 SDK）。Gemini Enterprise Agent Platform 使用它，并拒绝 [Anthropic 列为](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed)不可用的 `mcp_servers` 和 `container`。 |
 
 拒绝发生在为目标调整请求时、编码之前，因此不会发送任何内容，拒绝以应用自己的格式送达。
@@ -50,7 +51,7 @@ QwenCloud 的 Messages API 以 DashScope 的错误体 `{"request_id", "code", "m
 
 | 服务商 | 设置 | 来源 |
 |---|---|---|
-| Amazon Bedrock（`amazon-bedrock`） | 拒绝 `mcp_servers` 和 `container` | Anthropic 关于 bedrock-runtime 的 [Claude on Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy) 页面，2026-11-14 阅读，其中列出 MCP 连接器和 Agent Skills 不受支持 |
+| Amazon Bedrock（`amazon-bedrock`） | 拒绝 `mcp_servers` 和 `container`；`with_eager_input_streaming()` | Anthropic 关于 bedrock-runtime 的 [Claude on Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy) 页面，2026-11-14 阅读，其中列出 MCP 连接器和 Agent Skills 不受支持 |
 | DeepSeek（`deepseek`） | 拒绝 `container` 和 `mcp_servers`，省略 `top_k`；`without_custom_tool_type()`, `forced_tool_without_thinking()` | DeepSeek 的 [Anthropic API](https://api-docs.deepseek.com/guides/anthropic_api) 页面，2026-11-27 阅读，其中将这三个字段列为被忽略，并说明客户端工具带 `type: "custom"` 会返回 422 |
 | MiniMax（`minimax`） | 拒绝 `stop_sequences`、`mcp_servers`、`container` 和 `context_management`，省略 `top_k`；`sampling_fixed_at([("temperature", 1), ("top_p", 0.95)])`；`auto_tool_choice_only()`；`with_video(MINIMAX_VIDEO_MEDIA_TYPES)` | MiniMax 的 [Anthropic API 兼容性](https://platform.minimax.io/docs/api-reference/text-anthropic-api)页面（2026-11-08 阅读），其表格将 `temperature`、`top_p`、`top_k`、`stop_sequences`、`mcp_servers`、`context_management` 和 `container` 列为被忽略，说明 MiniMax 始终使用 1 的 `temperature` 和 0.95 的 `top_p`，并且 `tool_choice` 只支持 `auto` |
 | Ollama Cloud（`ollama-cloud`） | `auto_tool_choice_only()` | Ollama 的 [Anthropic 兼容性](https://docs.ollama.com/api/anthropic-compatibility.md)页面，2026-11-25 阅读，其中将 `tool_choice` 列为不支持 |

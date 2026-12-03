@@ -318,7 +318,22 @@ fn reply_audio(resp: &Response, created: u64) -> Result<Option<RawJson>, KppErro
 pub(crate) enum ReasoningOutput {
     Default,
     Include,
+    /// Another format's reasoning as `reasoning_content`, for an app that sent `reasoning_effort`.
+    Content,
     Exclude,
+}
+
+impl ReasoningOutput {
+    pub(crate) fn foreign_field(self) -> &'static str {
+        match self {
+            ReasoningOutput::Content => REASONING_CONTENT,
+            _ => "reasoning",
+        }
+    }
+
+    pub(crate) fn shows_foreign(self) -> bool {
+        matches!(self, ReasoningOutput::Include | ReasoningOutput::Content)
+    }
 }
 
 pub(crate) fn chat_reasoning_output(ctx: &EncodeCtx) -> ReasoningOutput {
@@ -332,6 +347,8 @@ pub(crate) fn chat_reasoning_output(ctx: &EncodeCtx) -> ReasoningOutput {
         ReasoningOutput::Exclude
     } else if super::request::is_reasoning_object(cfg) {
         ReasoningOutput::Include
+    } else if crate::cross::wants_chat_reasoning_content(cfg) {
+        ReasoningOutput::Content
     } else {
         ReasoningOutput::Default
     }
@@ -368,7 +385,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
                         joined.push_str(&thought);
                     }
                 }
-                ReasoningOutput::Include => {
+                out if out.shows_foreign() => {
                     let thought = r
                         .summary
                         .iter()
@@ -378,14 +395,16 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
                         .collect::<Vec<_>>()
                         .join("\n\n");
                     if !thought.is_empty() {
-                        let joined = reasoning.entry("reasoning".to_owned()).or_default();
+                        let joined = reasoning
+                            .entry(reasoning_out.foreign_field().to_owned())
+                            .or_default();
                         if !joined.is_empty() {
                             joined.push_str("\n\n");
                         }
                         joined.push_str(&thought);
                     }
                 }
-                ReasoningOutput::Default => {}
+                _ => {}
             },
             Block::Text(t) => {
                 if as_parts {

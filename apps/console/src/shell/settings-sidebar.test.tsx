@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, PROJECT, membership, signedIn, user as person, whoAmI } from "~/test/fixtures";
-import { instanceOrg, me, orgUsage } from "~/test/fixtures/instance-account";
+import { instanceOrg, me, orgUsage, updates } from "~/test/fixtures/instance-account";
 import { member } from "~/test/fixtures/org";
 import { on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -93,8 +93,26 @@ describe("the settings sidebar", () => {
       "General",
       "Security",
       "Logging",
+      "About",
     ]);
     expect(within(nav).getByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}`);
+  });
+
+  it("ends with About, after the instance's pages, and finds it by name", async () => {
+    signedIn();
+    on("GET", "me", me());
+    on("GET", "instance/updates", updates());
+    const { user, router } = await renderApp(PROFILE);
+    const nav = await sidebar();
+    await within(nav).findByRole("link", { name: "System" });
+    expect(links(nav).at(-1)).toBe("About");
+    expect(within(nav).getByRole("link", { name: "About" })).toHaveAttribute("href", "/settings/about");
+    const search = within(nav).getByRole("searchbox", { name: "Search settings" });
+    await user.type(search, "abo");
+    expect(links(nav)).toEqual(["Back to app", "About"]);
+    await user.type(search, "{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/about"));
+    expect(within(nav).getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
   });
 
   it("filters the pages by name and opens the first match with Enter", async () => {

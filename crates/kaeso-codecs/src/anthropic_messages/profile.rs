@@ -46,6 +46,13 @@ pub struct MessagesProfile {
     /// as Anthropic's API does. A provider that reads `type` only as a server tool's, as
     /// DeepSeek does, gets the app's tools without it; they mean the same.
     pub custom_tool_type: bool,
+    /// Whether the provider streams a tool's input as Claude writes it when a tool sets
+    /// `eager_input_streaming`, as Anthropic's API, Amazon Bedrock and Google Cloud do
+    /// (<https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming>).
+    /// Kaeso then sets it on the tools of a streamed request from another format, whose apps
+    /// expect a call's arguments as they are written, as OpenAI's APIs stream them. A
+    /// provider without it buffers each argument until Claude has written all of it.
+    pub eager_input_streaming: bool,
 }
 
 /// The video media types MiniMax takes in a `video` block's base64 source: `MediaSource`'s
@@ -101,14 +108,26 @@ impl MessagesProfile {
         video_media_types: &[],
         forced_tool_without_thinking: false,
         custom_tool_type: true,
+        eager_input_streaming: true,
     };
 
-    /// Another provider's Messages API, as Anthropic's until a setting says otherwise.
+    /// Another provider's Messages API, as Anthropic's until a setting says otherwise, except
+    /// that tools are sent without `eager_input_streaming`
+    /// ([`MessagesProfile::eager_input_streaming`]).
     pub const fn compatible(provider: &'static str) -> Self {
         MessagesProfile {
             provider,
+            eager_input_streaming: false,
             ..MessagesProfile::ANTHROPIC
         }
+    }
+
+    /// The provider streams a tool's input as Claude writes it
+    /// ([`MessagesProfile::eager_input_streaming`]).
+    #[must_use]
+    pub const fn with_eager_input_streaming(mut self) -> Self {
+        self.eager_input_streaming = true;
+        self
     }
 
     /// Refuses these fields; each call replaces the list.

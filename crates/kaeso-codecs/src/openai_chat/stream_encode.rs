@@ -47,6 +47,7 @@ struct Chunk {
     has_choice: bool,
     content: Option<String>,
     reasoning: Option<String>,
+    foreign_reasoning_field: Option<&'static str>,
     refusal: Option<String>,
     tool_calls: Vec<Entry>,
     audio: Option<Obj>,
@@ -247,10 +248,13 @@ impl ChatStreamEncoder {
                 Delta::ReasoningText(text) => {
                     let keep = match self.reasoning_output {
                         ReasoningOutput::Exclude => false,
-                        ReasoningOutput::Include => !own || delta.extras.is_from(DIALECT),
+                        ReasoningOutput::Include | ReasoningOutput::Content => {
+                            !own || delta.extras.is_from(DIALECT)
+                        }
                         ReasoningOutput::Default => own && delta.extras.is_from(DIALECT),
                     };
                     if keep {
+                        chunk.foreign_reasoning_field = Some(self.reasoning_output.foreign_field());
                         if !text.is_empty() {
                             self.reasoning_written = true;
                         }
@@ -262,9 +266,10 @@ impl ChatStreamEncoder {
                     }
                 }
                 Delta::ReasoningSummary(summary)
-                    if !own && self.reasoning_output == ReasoningOutput::Include =>
+                    if !own && self.reasoning_output.shows_foreign() =>
                 {
                     if !summary.text.is_empty() {
+                        chunk.foreign_reasoning_field = Some(self.reasoning_output.foreign_field());
                         let buf = chunk.reasoning.get_or_insert_with(String::new);
                         if self.reasoning_written
                             && self.last_summary_index != Some(summary.summary_index)
@@ -847,7 +852,7 @@ fn choice<'a>(chunk: &'a Chunk, role_pending: bool) -> Result<J<'a>, KppError> {
         let field = if own {
             chunk.form.get(FORM_REASONING_FIELD).and_then(Value::as_str)
         } else {
-            Some("reasoning")
+            Some(chunk.foreign_reasoning_field.unwrap_or("reasoning"))
         };
         if let Some(field) = field {
             delta.insert(Cow::Borrowed(field), J::Str(reasoning));

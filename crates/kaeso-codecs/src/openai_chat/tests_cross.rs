@@ -763,3 +763,139 @@ fn chat_replies_and_streams_include_or_exclude_reasoning_according_to_openrouter
     assert!(!extra_out.contains("secret"), "{extra_out}");
     assert!(extra_out.contains(r#""content":"Hi""#), "{extra_out}");
 }
+
+fn chat_request(reasoning: serde_json::Value) -> Request {
+    let mut body = json!({
+        "model": "m",
+        "max_tokens": 4096,
+        "stream": true,
+        "messages": [{ "role": "user", "content": "Is 91 prime?" }]
+    });
+    for (k, v) in reasoning.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    OpenAiChat::decode_request(
+        RequestKind::Generate,
+        &serde_json::to_vec(&body).unwrap(),
+        &HeaderList::new(),
+    )
+    .unwrap()
+}
+
+fn sent_to(dialect: DialectId, req: &Request, family: Option<&str>) -> serde_json::Value {
+    let mut ctx = EgressCtx::new(req);
+    if let Some(family) = family {
+        ctx = ctx.with_family(family);
+    }
+    crate::dispatch::check(dialect, req, &ctx).unwrap();
+    let enc = crate::dispatch::encode_request(dialect, req, &mut ctx).unwrap();
+    serde_json::from_slice(&enc.body).unwrap()
+}
+
+#[test]
+fn reasoning_effort_asks_claude_for_thinking_it_can_show_and_no_one_else() {
+    let effort = chat_request(json!({ "reasoning_effort": "high" }));
+    let claude = sent_to(DialectId::AnthropicMessages, &effort, Some("claude-sonnet"));
+    assert_eq!(
+        claude["thinking"],
+        json!({"type": "adaptive", "display": "summarized"})
+    );
+    let deepseek = sent_to(
+        DialectId::AnthropicMessages,
+        &effort,
+        Some("deepseek-flash"),
+    );
+    assert_eq!(deepseek["thinking"], json!({"type": "adaptive"}));
+    let unknown = sent_to(DialectId::AnthropicMessages, &effort, None);
+    assert_eq!(unknown["thinking"], json!({"type": "adaptive"}));
+    let responses = sent_to(DialectId::OpenAiResponses, &effort, Some("gpt"));
+    assert_eq!(responses["reasoning"], json!({"effort": "high"}));
+
+    for quiet in [json!({}), json!({ "reasoning_effort": "none" })] {
+        let req = chat_request(quiet.clone());
+        let body = sent_to(DialectId::AnthropicMessages, &req, Some("claude-sonnet"));
+        assert!(body["thinking"].get("display").is_none(), "{quiet}: {body}");
+    }
+}
+
+fn anthropic_events(name: &str, ext: &str) -> (Vec<kaeso_kpp::StreamEvent>, Reply) {
+    let read = |folder: &str, ext: &str| {
+        fixtures("anthropic_messages", folder, ext)
+            .into_iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, body)| body)
+            .unwrap()
+    };
+    let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+    let mut decoder = crate::dispatch::stream_decoder(DialectId::AnthropicMessages, &ctx).unwrap();
+    let mut events = decoder.feed(&read("streams", "sse"));
+    events.extend(decoder.finish());
+    let reply = crate::dispatch::decode_response(
+        DialectId::AnthropicMessages,
+        200,
+        &HeaderList::new(),
+        &read("responses", ext),
+        &EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off),
+    )
+    .unwrap();
+    (events, reply)
+}
+
+fn reasoning_fields_for(app: &Request) -> (Vec<String>, Vec<String>) {
+    let (events, reply) = anthropic_events("thinking-enabled-budget", "json");
+    let ectx = EncodeCtx::for_request(app.clone());
+    let mut encoder = crate::dispatch::stream_encoder(DialectId::OpenAiChat, &ectx).unwrap();
+    let mut out = Vec::new();
+    for event in &events {
+        out.extend(encoder.encode(event).unwrap());
+    }
+    out.extend(encoder.finish().unwrap());
+    let mut streamed: Vec<String> = String::from_utf8(out)
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .filter_map(|d| serde_json::from_str::<serde_json::Value>(d).ok())
+        .flat_map(|c| c["choices"].as_array().cloned().unwrap_or_default())
+        .flat_map(|c| c["delta"].as_object().cloned().unwrap_or_default())
+        .map(|(k, _)| k)
+        .filter(|k| k.starts_with("reasoning"))
+        .collect();
+    streamed.dedup();
+    let mut unstreamed = EncodeCtx::for_request(app.clone());
+    unstreamed.stream = StreamMode::Off;
+    let whole = OpenAiChat::encode_response(&reply, &unstreamed).unwrap();
+    let whole: serde_json::Value = serde_json::from_slice(&whole).unwrap();
+    let kept = whole["choices"][0]["message"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| k.starts_with("reasoning"))
+        .cloned()
+        .collect();
+    (streamed, kept)
+}
+
+#[test]
+fn claudes_thinking_reaches_a_chat_app_in_the_field_its_request_asked_in() {
+    let effort = chat_request(json!({ "reasoning_effort": "high" }));
+    assert_eq!(
+        reasoning_fields_for(&effort),
+        (
+            vec!["reasoning_content".to_owned()],
+            vec!["reasoning_content".to_owned()]
+        )
+    );
+    let object = chat_request(json!({ "reasoning": { "effort": "high" } }));
+    assert_eq!(
+        reasoning_fields_for(&object),
+        (vec!["reasoning".to_owned()], vec!["reasoning".to_owned()])
+    );
+    for quiet in [
+        json!({}),
+        json!({ "reasoning_effort": "none" }),
+        json!({ "reasoning": { "effort": "high", "exclude": true } }),
+    ] {
+        let app = chat_request(quiet.clone());
+        assert_eq!(reasoning_fields_for(&app), (vec![], vec![]), "{quiet}");
+    }
+}
