@@ -44,7 +44,7 @@ const fresh = (): Draft => ({
 /** A draft that starts from a version, for its next one. */
 export const draftOf = (v: PromptVersionView): Draft => ({
   messages: v.messages.map((m) => ({ role: m.role, content: m.content })),
-  defaults: Object.fromEntries(v.variables.filter((x) => x.default !== undefined && x.default !== null).map((x) => [x.name, x.default ?? ""])),
+  defaults: Object.fromEntries(v.variables.flatMap((x) => (x.default == null ? [] : [[x.name, x.default]]))),
   model: v.settings.model ?? "",
   temperature: v.settings.temperature?.toString() ?? "",
   topP: v.settings.top_p?.toString() ?? "",

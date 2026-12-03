@@ -280,6 +280,17 @@ describe("LogsPage", () => {
 
     await router.navigate({ href: projectPath("logs?prompt_version=2") });
     await waitFor(() => expect(lastQuery().prompt_version).toBeUndefined());
+
+    await router.navigate({ href: projectPath("logs?prompt=support-reply") });
+    await waitFor(() => expect(lastQuery()).toMatchObject({ prompt: "support-reply" }));
+    expect(lastQuery().prompt_version).toBeUndefined();
+    await screen.findByRole("row", { name: /key_web/ });
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(within(await screen.findByRole("menu", { name: "Add filter" })).getByRole("menuitem", { name: "Prompt version" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "v1" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ prompt: "support-reply", prompt_version: 1 }));
+    await user.click(screen.getByRole("button", { name: "Remove the Prompt version filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ prompt: "support-reply" }));
   });
 
   it("removes a filter from the URL and the request", async () => {

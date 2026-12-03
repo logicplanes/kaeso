@@ -334,4 +334,93 @@ describe("PromptsPage", () => {
     await router.navigate({ href: projectPath("prompts?prompt=prompt_other") });
     expect(await screen.findByText("Couldn't load this prompt.")).toBeInTheDocument();
   });
+
+  it("opens, closes and submits its dialogs from the keyboard, and reads every page of prompts", async () => {
+    signedIn();
+    projectData();
+    const empty = prompt({ id: "prompt_empty", name: "empty", description: "", latest_version: 0, labels: [{ label: "staging", version: 1 }] });
+    on("GET", PROMPTS, ({ query }: { query: URLSearchParams }) => (query.get("after") ? page([empty]) : page([prompt()], "prompt_support")));
+    on("GET", PROMPT, ({ params }: { params: Record<string, string> }) => (params.prompt === "prompt_empty" ? empty : prompt()));
+    const answered = version({
+      messages: [
+        { role: "system", content: "You answer mail for {{company}}." },
+        { role: "assistant", content: "Gladly." },
+      ],
+    });
+    on("GET", `${PROMPT}/versions`, ({ query }: { query: URLSearchParams }) => (query.get("after") ? page([answered]) : page([two], "pver_2")));
+    on("GET", `${PROMPT}/usage`, { ...usage, versions: [] });
+    on("POST", PROMPTS, prompt({ id: "prompt_new", name: "welcome" }));
+    on("GET", `${PROMPTS}/prompt_new`, prompt({ id: "prompt_new", name: "welcome" }));
+    on("POST", `${PROMPT}/versions`, () => apiError(400, "invalid_request", "A version needs at least one message.", { param: "messages" }));
+    on("PUT", `${PROMPT}/labels/:label`, prompt());
+    const { user, router } = await renderApp(projectPath("prompts"));
+    const grid = await screen.findByRole("grid", { name: "Prompts" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(2));
+
+    await user.keyboard("c");
+    let dialog = await screen.findByRole("dialog", { name: /New prompt/ });
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "{Enter}");
+    expect(requests("POST", PROMPTS)).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New prompt/ })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "New prompt" }));
+    dialog = await screen.findByRole("dialog", { name: /New prompt/ });
+    await user.type(within(dialog).getByRole("textbox", { name: "Description" }), "Greets people.");
+    await user.click(within(dialog).getByRole("combobox", { name: "Message 2" }));
+    await user.click(await screen.findByRole("option", { name: "Assistant" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Hi");
+    await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Hello");
+    await user.click(within(dialog).getByRole("button", { name: "Remove message 2" }));
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Remove message 1" }), /A version needs one message/);
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "welcome{Enter}");
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ prompt: "prompt_new" }));
+    expect(body("POST", PROMPTS)).toMatchObject({ description: "Greets people.", version: { messages: [{ role: "system", content: "Hi" }] } });
+
+    await router.navigate({ href: projectPath("prompts?prompt=prompt_empty") });
+    let sheet = await screen.findByRole("dialog", { name: "empty" });
+    expect(await within(sheet).findByText("No description")).toBeInTheDocument();
+    expect(within(sheet).getByText("staging · v1")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "New version" }));
+    dialog = await screen.findByRole("dialog", { name: "New version of empty" });
+    expect(dialog).toHaveTextContent("Versions never change, so a change is the next version.");
+    await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Be brief.");
+    await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Hi");
+    await user.type(within(dialog).getByRole("textbox", { name: "What changed" }), "{Enter}");
+    expect(await within(dialog).findByText("A version needs at least one message.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New version of empty" })).not.toBeInTheDocument());
+
+    await router.navigate({ href: projectPath("prompts?prompt=prompt_support") });
+    sheet = await screen.findByRole("dialog", { name: "support-reply" });
+    expect(await within(sheet).findByText("You answer mail for {{company}}.")).toBeInTheDocument();
+    expect(within(sheet).getByText("Assistant · 2")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("combobox", { name: "Version" }));
+    await user.click(await screen.findByRole("option", { name: "v2" }));
+    await user.click(await within(sheet).findByRole("button", { name: "New version" }));
+    dialog = await screen.findByRole("dialog", { name: "New version of support-reply" });
+    expect(within(dialog).getByRole("textbox", { name: "Model" })).toHaveValue("");
+    expect(within(dialog).getByRole("textbox", { name: "Maximum output tokens" })).toHaveValue("");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New version of support-reply" })).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole("button", { name: "Label v2" }));
+    dialog = await screen.findByRole("dialog", { name: "Label v2" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Label" }), "{Enter}");
+    await waitFor(() => expect(requests("PUT", `${PROMPT}/labels/production`)).toHaveLength(1));
+    await user.click(await within(sheet).findByRole("button", { name: "Label v2" }));
+    dialog = await screen.findByRole("dialog", { name: "Label v2" });
+    await user.clear(within(dialog).getByRole("textbox", { name: "Label" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Label" }), "{Enter}");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Label v2" })).not.toBeInTheDocument());
+    expect(requests("PUT", `${PROMPT}/labels/:label`)).toHaveLength(1);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("prompt"));
+    await user.click(screen.getByRole("tab", { name: "Archived" }));
+    await user.click(screen.getByRole("tab", { name: "Active" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("scope"));
+    await user.click(await within(screen.getByRole("grid", { name: "Prompts" })).findByText("empty"));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ prompt: "prompt_empty" }));
+  });
 });

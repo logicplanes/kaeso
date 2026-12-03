@@ -4,7 +4,7 @@ import { Badge, Banner, Button, CodeBlock, DialogScope, Empty, KeyValue, Section
 import { formatDate, formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import type { PromptVersionView, PromptView } from "~/api/generated/types";
+import type { PromptRole, PromptVersionView, PromptView } from "~/api/generated/types";
 import { promptQuery, promptUsageQuery, promptVersionsQuery, promptsKey } from "~/api/queries/prompts";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -284,12 +284,12 @@ function VersionDetails({
   );
 }
 
-const roleName = (r: string): string =>
-  r === "system"
-    ? t("project.prompts.roleSystem", "System")
-    : r === "user"
-      ? t("project.prompts.roleUser", "User")
-      : t("project.prompts.roleAssistant", "Assistant");
+const roleName = (r: PromptRole): string =>
+  ({
+    system: () => t("project.prompts.roleSystem", "System"),
+    user: () => t("project.prompts.roleUser", "User"),
+    assistant: () => t("project.prompts.roleAssistant", "Assistant"),
+  })[r]();
 
 function Usage({ org, project, prompt }: { org: string; project: string; prompt: PromptView }) {
   const usage = useQuery(promptUsageQuery(org, project, prompt.id));

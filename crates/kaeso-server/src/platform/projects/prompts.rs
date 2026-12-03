@@ -1004,25 +1004,23 @@ pub async fn usage(
         let cost = kaeso_core::cost::cost_from_raw(d.cost);
         let day = OffsetDateTime::from_unix_timestamp(d.day_unix).map_or(to.date(), |t| t.date());
         let converted = money.on(cost, day);
-        let i = match sums.iter().position(|s| s.version == d.version) {
-            Some(i) => i,
-            None => {
-                sums.push(Sum {
-                    version: d.version,
-                    requests: 0,
-                    failed: 0,
-                    input_tokens: 0,
-                    output_tokens: 0,
-                    cost: Decimal::ZERO,
-                    converted: Some(Decimal::ZERO),
-                    duration_ms: 0,
-                    timed: 0,
-                    last_at: d.last_at,
-                });
-                sums.len() - 1
-            }
+        if !sums.iter().any(|s| s.version == d.version) {
+            sums.push(Sum {
+                version: d.version,
+                requests: 0,
+                failed: 0,
+                input_tokens: 0,
+                output_tokens: 0,
+                cost: Decimal::ZERO,
+                converted: Some(Decimal::ZERO),
+                duration_ms: 0,
+                timed: 0,
+                last_at: d.last_at,
+            });
+        }
+        let Some(s) = sums.iter_mut().find(|s| s.version == d.version) else {
+            continue;
         };
-        let s = &mut sums[i];
         s.requests += d.requests;
         s.failed += d.failed;
         s.input_tokens += d.input_tokens;
@@ -1057,7 +1055,7 @@ pub async fn usage(
                 .collect(),
         })
         .collect();
-    versions.sort_by(|a, b| b.version.cmp(&a.version));
+    versions.sort_by_key(|v| std::cmp::Reverse(v.version));
     Ok(Json(PromptUsage { from, to, versions }))
 }
 
