@@ -1984,6 +1984,48 @@ async fn a_releases_artwork_is_kept_as_the_feed_first_gave_it() {
     s.cleanup().await;
 }
 
+#[tokio::test]
+async fn after_an_update_the_list_is_read_whole_once_so_artwork_an_earlier_version_dropped_is_kept()
+{
+    let s = TestServices::start().await;
+    let (gh, url) = github(stable()).await;
+    let glow = json!({ "version": 1, "seed": 2_516_674_756_u32, "style": "glow", "palette": 11 });
+    gh.lock().unwrap().art = vec![(next_patch(), glow.clone())];
+    let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
+    let owner = app.setup().await;
+    app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+        .await;
+
+    sqlx::query("UPDATE update_releases SET art = NULL")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE update_settings SET etag_version = '0.0.1'")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+        .await;
+    let rows = updates::releases(&app.state.pg).await.unwrap();
+    assert_eq!(
+        art_of(&rows, &next_patch()),
+        Some(glow.clone()),
+        "the artwork a gateway that didn't know its style left out"
+    );
+
+    app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+        .await;
+    let requests = gh.lock().unwrap().requests.clone();
+    assert_eq!(
+        requests,
+        [None, None, Some(etag_of(&stable()))],
+        "the list is read whole once after an update, then conditionally again"
+    );
+    let rows = updates::releases(&app.state.pg).await.unwrap();
+    assert_eq!(art_of(&rows, &next_patch()), Some(glow));
+    s.cleanup().await;
+}
+
 async fn announced(app: &App) -> kaeso_mail::Rendered {
     run_update_check(app).await;
     app.state.mailer.flush().await;

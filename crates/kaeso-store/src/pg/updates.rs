@@ -9,6 +9,7 @@ pub struct Settings {
     pub channel: String,
     pub mode: String,
     pub etag: Option<String>,
+    pub etag_version: Option<String>,
     pub last_checked_at: Option<OffsetDateTime>,
     pub last_success_at: Option<OffsetDateTime>,
     pub last_error: Option<String>,
@@ -48,7 +49,7 @@ pub async fn seed(db: impl PgExecutor<'_>, defaults: &Choices) -> Result<(), Sto
 pub async fn settings(db: impl PgExecutor<'_>) -> Result<Settings, StoreError> {
     sqlx::query_as!(
         Settings,
-        "SELECT channel, mode, etag, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
+        "SELECT channel, mode, etag, etag_version, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
          auto_frequency, auto_weekday, auto_hour, auto_window_at \
          FROM update_settings WHERE id = 1"
     )
@@ -60,7 +61,7 @@ pub async fn settings(db: impl PgExecutor<'_>) -> Result<Settings, StoreError> {
 pub async fn settings_for_update(db: &mut sqlx::PgConnection) -> Result<Settings, StoreError> {
     sqlx::query_as!(
         Settings,
-        "SELECT channel, mode, etag, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
+        "SELECT channel, mode, etag, etag_version, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
          auto_frequency, auto_weekday, auto_hour, auto_window_at \
          FROM update_settings WHERE id = 1 FOR NO KEY UPDATE"
     )
@@ -166,6 +167,7 @@ pub async fn replace_releases(
     tx: &mut sqlx::PgConnection,
     rows: &[ReleaseRow],
     etag: Option<&str>,
+    version: &str,
 ) -> Result<(), StoreError> {
     sqlx::query!("DELETE FROM update_releases")
         .execute(&mut *tx)
@@ -187,8 +189,9 @@ pub async fn replace_releases(
         .await?;
     }
     sqlx::query!(
-        "UPDATE update_settings SET etag = $1, updated_at = now() WHERE id = 1",
-        etag
+        "UPDATE update_settings SET etag = $1, etag_version = $2, updated_at = now() WHERE id = 1",
+        etag,
+        version
     )
     .execute(&mut *tx)
     .await?;
