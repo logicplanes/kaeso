@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "~/api/client";
+import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { LogView, RunningEvent, RunningPhase, RunningView } from "~/api/generated/types";
 import { logsParams, type LogFilters } from "~/api/queries/logs";
@@ -182,10 +182,12 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
       const { from: _from, to: _to, ...rest } = logsParams(f);
       let found: LogView[] = [];
       try {
-        const { data } = await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs", {
-          params: { path: { org, project }, query: { ...rest, from: first, to: new Date(Date.parse(last) + 1).toISOString(), limit: 100 } },
-        });
-        found = (data?.data ?? []).filter((r) => landing.has(r.id));
+        const logged = data(
+          await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs", {
+            params: { path: { org, project }, query: { ...rest, from: first, to: new Date(Date.parse(last) + 1).toISOString(), limit: 100 } },
+          }),
+        );
+        found = logged.data.filter((r) => landing.has(r.id));
       } catch {
         found = [];
       }
@@ -205,8 +207,6 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
       const entry = entries.get(id);
       if (!entry?.row.running || entry.row.running.ended) return false;
       entries.set(id, { ...entry, row: { ...entry.row, running: { ...entry.row.running, ended: { status, durationMs } } } });
-      const was = counts.get(id);
-      if (was) counts.set(id, { ...was, from: was.to, at: -Infinity });
       if (!landing.size) landTimer = setTimeout(() => void land(1), LAND_AFTER_MS);
       landing.set(id, { started: entry.started });
       return true;
@@ -249,13 +249,13 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
       controller = new AbortController();
       const signal = controller.signal;
       try {
-        const { data, response } = await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs/running", {
+        const { data: body, response } = await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs/running", {
           params: { path: { org, project }, query: logsParams(f) },
           parseAs: "stream",
           signal,
         });
-        if (!data || !(response.headers.get("content-type") ?? "").includes("text/event-stream")) throw new Error("not an event stream");
-        for await (const event of readSse(data, signal)) {
+        if (!body || !(response.headers.get("content-type") ?? "").includes("text/event-stream")) throw new Error("not an event stream");
+        for await (const event of readSse(body, signal)) {
           if (event.event !== "snapshot" && event.event !== "update") continue;
           failures = 0;
           apply(JSON.parse(event.data) as RunningEvent, performance.now());
@@ -310,7 +310,8 @@ export function mergeRunning(rows: LiveRow[], running: LiveRow[], landed: LogVie
   if (!running.length && !landed.length) return rows;
   const have = new Set(rows.map((r) => r.id));
   const landedIds = new Set(landed.map((r) => r.id));
-  const extra = [...landed.filter((r) => !have.has(r.id)), ...running.filter((r) => !have.has(r.id) && !landedIds.has(r.id) && !held.has(r.id))];
+  const shown = (r: { id: string }) => !have.has(r.id) && !held.has(r.id);
+  const extra = [...landed.filter(shown), ...running.filter((r) => shown(r) && !landedIds.has(r.id))];
   if (!extra.length) return rows;
   const later = (a: LiveRow, b: LiveRow) => (a.started_at === b.started_at ? a.id > b.id : a.started_at > b.started_at);
   extra.sort((a, b) => (later(a, b) ? -1 : 1));

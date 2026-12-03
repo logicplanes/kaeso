@@ -103,8 +103,6 @@ function ConversationPending({ messages }: { messages: number }) {
 /** One filter of the request log, set from a value the inspector shows. */
 export type InspectorFilter = Pick<LogFilters, "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id">;
 
-const NO_OUTPUT: ReadonlyMap<string, Output> = new Map();
-
 export function LogInspector({
   org,
   project,
@@ -121,7 +119,7 @@ export function LogInspector({
   /** The list's row of the request, when it was opened from the list: it has everything the header shows. */
   summary?: LiveRow | undefined;
   /** Output so far of the requests that still run. */
-  output?: ReadonlyMap<string, Output> | undefined;
+  output: ReadonlyMap<string, Output>;
   keyName: (id: string) => string;
   onClose: () => void;
   /** Narrows the list to the requests that share a value; the inspector stays open. */
@@ -172,7 +170,7 @@ export function LogInspector({
     >
       {logId &&
         (running && summary ? (
-          <RunningSummary key={logId} row={summary} output={output ?? NO_OUTPUT} />
+          <RunningSummary key={logId} row={summary} output={output} />
         ) : (
           <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />
         ))}

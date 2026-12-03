@@ -291,7 +291,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
   const watching = !!live && runningMatch(filters, formatISODate(new Date(), { utc: !!filters.utc }));
   const running = useRunningRows({ org, project, filters, enabled: watching });
-  const { held, fresh, showHeld } = useNewRunning(running.rows, freshLogged, scroller);
+  const ran = useMemo(() => [...running.rows, ...running.landed], [running.rows, running.landed]);
+  const { held, fresh, showHeld } = useNewRunning(ran, freshLogged, scroller);
   const rows = useMemo(() => mergeRunning(logged, running.rows, running.landed, held), [logged, running.rows, running.landed, held]);
   const waiting = pending.length + [...held].filter((id) => !pending.some((p) => p.id === id)).length;
   const showPending = () => {
@@ -590,8 +591,8 @@ const FRESH_MS = 1000;
 const NO_IDS: ReadonlySet<string> = new Set();
 
 // A request that starts while the list is scrolled down waits behind "Show new requests", as a logged one does, so no row
-// moves under the reader; one that starts with the list at its top comes in with the new-row highlight. A request that
-// ran in view already completed in place, so its log entry coming in later isn't new.
+// moves under the reader, also once it ended and its entry landed; one that starts with the list at its top comes in with
+// the new-row highlight. A request that ran in view already completed in place, so its log entry coming in later isn't new.
 interface NewRunning {
   held: ReadonlySet<string>;
   started: ReadonlySet<string>;
@@ -612,7 +613,7 @@ function useNewRunning(running: { id: string }[], logged: ReadonlySet<string>, s
     setSeen((s) => {
       const kept = [...s.held].filter((id) => ids.has(id));
       return {
-        held: scrolled ? new Set([...kept, ...arrived]) : kept.length === s.held.size ? s.held : new Set(kept),
+        held: new Set(scrolled ? [...kept, ...arrived] : kept),
         started: arrived.length && !scrolled ? new Set(arrived) : s.started,
         ran: arrived.length ? new Set([...s.ran, ...arrived]) : s.ran,
       };

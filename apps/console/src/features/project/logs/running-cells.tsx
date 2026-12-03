@@ -73,7 +73,7 @@ export function RunningDuration({ running, bare }: { running: RunningState; bare
 // Counts are written several times a second in every running row; one formatter per language serves them all.
 const counters = new Map<string, Intl.NumberFormat>();
 function count(n: number): string {
-  const tag = locale() === "en" ? "en-US" : locale();
+  const tag = locale();
   let f = counters.get(tag);
   if (!f) counters.set(tag, (f = new Intl.NumberFormat(tag, { maximumFractionDigits: 0 })));
   return f.format(n);

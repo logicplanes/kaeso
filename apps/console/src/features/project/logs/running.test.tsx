@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogView } from "~/api/generated/types";
 import { queryClient } from "~/query";
 import { ORG, PROJECT } from "~/test/fixtures";
-import { liveStream, logRow, runningView } from "~/test/fixtures/project-logs";
+import { eventStream, liveStream, logRow, runningView } from "~/test/fixtures/project-logs";
 import { apiError, json, on, page, requests } from "~/test/network";
 import { mergeRunning, outputRate, runningMatch, shownOutput, useRunningRows, view, type LiveRow } from "./running";
 
@@ -50,6 +50,7 @@ describe("a running request's row", () => {
     expect(ids(mergeRunning(logged, running, landed, new Set()))).toEqual(["req_4", "req_3", "req_2", "req_1", "req_0"]);
     expect(mergeRunning(logged, running, landed, new Set()).find((r) => r.id === "req_2")?.status).toBe(201);
     expect(ids(mergeRunning(logged, running, [], new Set(["req_4"])))).toEqual(["req_3", "req_2", "req_1", "req_0"]);
+    expect(ids(mergeRunning(logged, running, landed, new Set(["req_2"])))).toEqual(["req_4", "req_3", "req_1", "req_0"]);
     expect(mergeRunning(logged, [], [], new Set())).toBe(logged);
     expect(mergeRunning(logged, [live("req_3", "2026-10-15T11:59:30Z")], [], new Set())).toBe(logged);
     const same = [live("req_b", "2026-10-15T11:59:00Z"), live("req_a", "2026-10-15T11:59:00Z")];
@@ -143,7 +144,7 @@ describe("watching running requests", () => {
       total: 1,
     });
     await waitFor(() => expect(result.current.rows[0]?.running?.ended).toEqual({ status: 200, durationMs: 4100 }));
-    expect(result.current.output.get("req_live")).toMatchObject({ at: -Infinity, to: 120 });
+    expect(result.current.output.get("req_live")).toMatchObject({ to: 120 });
     await act(() => vi.advanceTimersByTimeAsync(1200));
     await waitFor(() => expect(result.current.landed.map((r) => r.id)).toEqual(["req_live"]));
     expect(result.current.rows.map((r) => r.id)).toEqual(["req_old"]);
@@ -186,6 +187,87 @@ describe("watching running requests", () => {
     const asked = requests("GET", LOGS).length;
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(requests("GET", LOGS)).toHaveLength(asked);
+  });
+
+  it("orders requests that started together by id, and lands those that ended together with one question", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const at = (id: string, started_at: string) => runningView({ id, started_at });
+    const { result } = watch();
+    s.send("snapshot", {
+      running: [
+        at("req_a", "2026-10-15T11:59:00Z"),
+        at("req_c", "2026-10-15T11:59:00Z"),
+        at("req_b", "2026-10-15T11:59:00Z"),
+        runningView({ id: "req_early", started_at: "2026-10-15T11:58:00Z", input_tokens: null }),
+        at("req_late", "2026-10-15T11:59:30Z"),
+      ],
+      total: 5,
+    });
+    await waitFor(() => expect(result.current.rows.map((r) => r.id)).toEqual(["req_late", "req_c", "req_b", "req_a", "req_early"]));
+    expect(result.current.rows.at(-1)?.running?.inputTokens).toBeNull();
+
+    on("GET", LOGS, apiError(500, "internal", "Something went wrong."));
+    s.send("update", {
+      ended: [
+        { id: "req_a", status: 200, duration_ms: 10 },
+        { id: "req_late", status: 200, duration_ms: 10 },
+        { id: "req_early" },
+        { id: "req_c", status: 499, duration_ms: 10 },
+      ],
+      total: 1,
+    });
+    await waitFor(() => expect(result.current.rows.find((r) => r.id === "req_early")?.running?.ended).toEqual({ status: null, durationMs: null }));
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    await waitFor(() => expect(requests("GET", LOGS)).toHaveLength(1));
+    expect(Object.fromEntries(requests("GET", LOGS)[0]?.query ?? [])).toMatchObject({ from: "2026-10-15T11:58:00Z", to: "2026-10-15T11:59:30.001Z" });
+    expect(result.current.landed).toEqual([]);
+
+    on("GET", LOGS, page(["req_a", "req_late", "req_early", "req_c"].map((id) => logRow({ id }))));
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    await waitFor(() => expect(result.current.rows.map((r) => r.id)).toEqual(["req_b"]));
+    expect(result.current.landed).toHaveLength(4);
+    s.end();
+  });
+
+  it("forgets what it was asking for once the page closes", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    let answer: (r: unknown) => void = () => {};
+    on("GET", LOGS, () => new Promise<unknown>((resolve) => (answer = resolve)));
+    const { result, unmount } = watch();
+    s.send("snapshot", { running: [runningView()], total: 1 });
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    s.send("update", { ended: [{ id: "req_live", status: 200, duration_ms: 10 }], total: 0 });
+    await act(() => vi.advanceTimersByTimeAsync(1200));
+    await waitFor(() => expect(requests("GET", LOGS)).toHaveLength(1));
+    unmount();
+    answer(page([logRow({ id: "req_live" })]));
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(requests("GET", LOGS)).toHaveLength(1);
+
+    let refuse: (e: Error) => void = () => {};
+    on("GET", RUNNING, () => new Promise<Response>((_resolve, reject) => (refuse = reject)));
+    const closing = watch();
+    await waitFor(() => expect(requests("GET", RUNNING)).toHaveLength(2));
+    closing.unmount();
+    refuse(new DOMException("The page closed.", "AbortError"));
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(requests("GET", RUNNING)).toHaveLength(2);
+  });
+
+  it("skips events it doesn't know, and takes an answer that isn't an event stream as a failure", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    on("GET", RUNNING, eventStream('event: ping\ndata: {}\n\nevent: snapshot\ndata: {"kind":"snapshot","running":[],"progress":[],"ended":[],"total":3}\n\n'));
+    const { result } = watch();
+    await waitFor(() => expect(result.current.total).toBe(3));
+    on("GET", RUNNING, () => new Response(new ReadableStream({ start: (c) => c.close() })));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    await waitFor(() => expect(requests("GET", RUNNING)).toHaveLength(2));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    await waitFor(() => expect(requests("GET", RUNNING)).toHaveLength(3));
   });
 
   it("opens the stream again when it ends, and takes a request the new snapshot lacks as ended", async () => {

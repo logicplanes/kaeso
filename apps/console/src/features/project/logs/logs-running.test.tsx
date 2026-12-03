@@ -108,6 +108,60 @@ describe("Running requests in the request log", () => {
     s.end();
   });
 
+  it("keeps held requests behind the button with the new log entries, also once they ended, and shows them all on a click", async () => {
+    signedIn();
+    projectData();
+    const landed = logRow({ id: "req_live", started_at: "2026-10-15T11:59:58Z", model: "claude-sonnet-4-5", provider: "anthropic" });
+    let polled = [logRow()];
+    on("GET", LOGS, ({ query }: ApiRequest) => listPage(query.get("to") ? [landed] : polled));
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const { user } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    const body = table().closest<HTMLElement>(".overflow-y-auto");
+    if (!body) throw new Error("no scrolling body");
+    body.style.overflowY = "auto";
+    body.scrollTop = 400;
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await goLive(user);
+    s.send("snapshot", { running: [runningView()], total: 1 });
+    await screen.findByRole("button", { name: "Show 1 new request" });
+
+    polled = [logRow({ id: "req_new", started_at: "2026-10-15T11:59:59Z", model: "gpt-5.4" }), logRow()];
+    await vi.advanceTimersByTimeAsync(5000);
+    await screen.findByRole("button", { name: "Show 2 new requests" });
+    s.send("update", { running: [runningView({ id: "req_two", started_at: "2026-10-15T11:59:59.500Z", model: "claude-haiku-5-5" })], total: 2 });
+    await screen.findByRole("button", { name: "Show 3 new requests" });
+
+    s.send("update", { ended: [{ id: "req_live", status: 200, duration_ms: 1500 }], total: 1 });
+    await waitFor(() => expect(requests("GET", LOGS).some((r) => r.query.get("to") === "2026-10-15T11:59:58.001Z")).toBe(true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.getByRole("button", { name: "Show 3 new requests" })).toBeInTheDocument();
+    expect(within(table()).getAllByRole("row")).toHaveLength(2);
+
+    body.scrollTop = 0;
+    s.send("update", { running: [runningView({ id: "req_three", started_at: "2026-10-15T12:00:00Z", model: "gpt-6-sol", provider: "openai" })], total: 2 });
+    expect(await screen.findByRole("row", { name: /gpt-6-sol/ })).toHaveTextContent("Running");
+    expect(screen.getByRole("button", { name: "Show 3 new requests" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show 3 new requests" }));
+    await waitFor(() => expect(within(table()).getAllByRole("row")).toHaveLength(6));
+    const shown = within(table())
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => /\d\d:\d\d:\d\d(?:Running|\d{3})/.exec(r.textContent ?? "")?.[0]);
+    expect(shown).toEqual(["12:00:00Running", "11:59:59200", "11:59:59Running", "11:59:58200", "11:58:30200"]);
+    expect(screen.queryByRole("button", { name: /new request/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Live" }));
+    await waitFor(() => expect(within(table()).queryByText("Running")).not.toBeInTheDocument());
+    const kept = within(table())
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => /\d\d:\d\d:\d\d(?:Running|\d{3})/.exec(r.textContent ?? "")?.[0]);
+    expect(kept).toEqual(["11:59:59200", "11:59:58200", "11:58:30200"]);
+  });
+
   it("watches nothing for filters that only an ended request can match", async () => {
     signedIn();
     projectData();

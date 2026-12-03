@@ -156,7 +156,10 @@ describe("a running request's cells", () => {
     );
     expect(container).toHaveTextContent("Waiting for the provider. Its details appear here when it ends.");
     expect(container).toHaveTextContent(/Duration.*First output—Waiting for the provider.*Tokens.*Cost—Once it ends/);
-    rerender(<RunningSummary row={row(state({ tries: 2 }))} output={output} />);
+    const now = performance.now();
+    const streamed = new Map<string, Output>([["req_live", { from: 300, to: 300, at: now, firstAt: now - 3000 }]]);
+    rerender(<RunningSummary row={row(state({ tries: 2 }))} output={streamed} />);
+    expect(container).toHaveTextContent("≈ 1,200 / 300100 a second");
     expect(container).toHaveTextContent("First output400 msFrom the provider");
     expect(container).toHaveTextContent("2 tries");
     rerender(<RunningSummary row={row(state({ ended: { status: 200, durationMs: 900 } }))} output={output} />);
