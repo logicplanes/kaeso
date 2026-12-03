@@ -294,7 +294,9 @@ export function ItemDialog({
     },
   });
   const remove = useApiMutation({
-    mutationFn: async () => data(await api.DELETE("/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items/{item}", { params: { path } })),
+    mutationFn: async () => {
+      await api.DELETE("/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items/{item}", { params: { path } });
+    },
     invalidates: [datasetsKey(org, project)],
     onSuccess: () => {
       toast(t("project.datasets.itemRemoved", "Item removed"));

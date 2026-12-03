@@ -78,16 +78,16 @@ pub struct DatasetItemView {
     #[doc = "The dataset."]
     pub dataset_id: DatasetId,
     #[doc = "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it."]
-    #[schema(value_type = Object)]
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub input: Value,
     #[doc = "What a good reply holds, for the eval's scorers: text, or any JSON; `null` for none."]
-    #[schema(value_type = Object)]
+    #[schema(value_type = serde_json::Value)]
     pub expected: Value,
     #[doc = "Values for the variables of a prompt an eval fills in, by name."]
-    #[schema(value_type = Object)]
+    #[schema(value_type = std::collections::HashMap<String, String>)]
     pub variables: Value,
     #[doc = "Anything else to keep with it, such as where it came from."]
-    #[schema(value_type = Object)]
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub metadata: Value,
     #[doc = "The logged request it was copied from."]
     pub source_request_id: Option<RequestId>,
@@ -392,19 +392,19 @@ pub struct DatasetItemCreate {
     #[doc = "The request: an OpenAI Chat Completions body without `model`, such as\n\
         `{\"messages\": [{\"role\": \"user\", \"content\": \"Where is my parcel?\"}]}`. Tools,\n\
         images and settings such as `temperature` are kept; `stream` is left out."]
-    #[schema(value_type = Object)]
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub input: Value,
     #[doc = "What a good reply holds: text, or any JSON."]
     #[serde(default)]
-    #[schema(value_type = Object)]
+    #[schema(value_type = serde_json::Value)]
     pub expected: Option<Value>,
     #[doc = "Values for the variables of a prompt an eval fills in, by name; strings only."]
     #[serde(default)]
-    #[schema(value_type = Object)]
+    #[schema(value_type = Option<std::collections::HashMap<String, String>>)]
     pub variables: Option<Value>,
     #[doc = "Anything else to keep with it, as a JSON object of up to 32 keys."]
     #[serde(default)]
-    #[schema(value_type = Object)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub metadata: Option<Value>,
 }
 
@@ -414,19 +414,19 @@ pub struct DatasetItemCreate {
 pub struct DatasetItemUpdate {
     #[doc = "A new request."]
     #[serde(default)]
-    #[schema(value_type = Object)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub input: Option<Value>,
     #[doc = "What a good reply holds; `null` for nothing."]
     #[serde(default, deserialize_with = "present")]
-    #[schema(value_type = Object)]
+    #[schema(value_type = serde_json::Value)]
     pub expected: Option<Value>,
     #[doc = "New values for a prompt's variables."]
     #[serde(default)]
-    #[schema(value_type = Object)]
+    #[schema(value_type = Option<std::collections::HashMap<String, String>>)]
     pub variables: Option<Value>,
     #[doc = "New metadata."]
     #[serde(default)]
-    #[schema(value_type = Object)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub metadata: Option<Value>,
 }
 
