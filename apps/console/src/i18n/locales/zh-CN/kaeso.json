@@ -632,5 +632,15 @@
   "kaeso.limitEditor.periodHintInstance": "按实例时区的自然周期计算；总计永不重置。",
   "kaeso.limitPreview.usedLittle": "此窗口内已用 {used}，不到此金额的 1%。",
   "kaeso.limitEditor.resetDayRange": "每月重置日为 1 到 28。",
-  "kaeso.moreLimits.addedSome": "{count, plural, other {已添加 # 个限额；其余的仍在此处}}"
+  "kaeso.moreLimits.addedSome": "{count, plural, other {已添加 # 个限额；其余的仍在此处}}",
+  "kaeso.networks.edit": "编辑允许的网络",
+  "kaeso.networks.excludesYou": "您的地址 {address} 不在此列表中，您从这里使用的 API 密钥将停止工作。",
+  "kaeso.networks.excludesYouTitle": "保存不含您的地址的列表？",
+  "kaeso.networks.field": "网络",
+  "kaeso.networks.invalid": "`{entry}` 不是网络；请填写类似 `203.0.113.0/24` 的网络。",
+  "kaeso.networks.saveAnyway": "仍然保存",
+  "kaeso.networks.saved": "已保存允许的网络",
+  "kaeso.networks.title": "允许的网络",
+  "kaeso.networks.tooMany": "一个列表最多包含 {max} 个网络。",
+  "kaeso.networks.none": "未设置列表"
 }

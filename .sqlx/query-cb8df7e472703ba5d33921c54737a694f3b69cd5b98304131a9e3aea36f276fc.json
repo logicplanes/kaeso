@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at FROM org_platform_keys k JOIN organizations o ON o.id = k.org_id WHERE k.secret_hash = $1",
+  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, o.allowed_networks AS org_allowed_networks, k.allowed_networks FROM org_platform_keys k JOIN organizations o ON o.id = k.org_id WHERE k.secret_hash = $1",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,28 @@
             "name": "last_used_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "org_allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "allowed_networks"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "org_platform_keys",
+            "name": "allowed_networks"
+          }
+        }
       }
     ],
     "parameters": {
@@ -105,8 +127,10 @@
       true,
       true,
       true,
-      true
+      true,
+      false,
+      false
     ]
   },
-  "hash": "e9bace46cfa76af5ca0772289163364ebbf3674bb4c2fb41d9911d95f0fd15dd"
+  "hash": "cb8df7e472703ba5d33921c54737a694f3b69cd5b98304131a9e3aea36f276fc"
 }

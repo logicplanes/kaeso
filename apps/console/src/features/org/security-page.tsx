@@ -37,6 +37,7 @@ import { OrgAgents } from "./agents-section";
 import { Provisioning } from "./provisioning-section";
 import { SsoGroups } from "./sso-groups-section";
 import { SharedLinksPolicy } from "./shared-links-policy";
+import { lazyReady } from "~/shell/lazy-ready";
 import { useOrgGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import {
@@ -55,6 +56,11 @@ import {
   samlDraft,
   type Protocol,
 } from "./sso-saml";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 const INVITE_ONLY = "invite-only";
 const looksLikeDomain = (s: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
@@ -81,6 +87,7 @@ export function OrgSecurityPage({ org }: { org: string }) {
           {s.sso && <SsoGroups org={org} />}
           <Requirements org={org} security={s} />
           <KeyPolicy org={org} days={s.max_key_lifetime_days ?? null} />
+          <OrgNetworks org={org} networks={s.allowed_networks} />
           <SharedLinksPolicy org={org} policy={s.shared_links} />
           <OrgAgents org={org} />
         </>
@@ -706,6 +713,25 @@ function Require2faDialog({ org, open, onOpenChange }: { org: string; open: bool
       confirmLabel={t("org.twoFactor.require", "Require two-factor authentication")}
       loading={require2fa.isPending}
       onConfirm={() => require2fa.mutateAsync(true)}
+    />
+  );
+}
+
+function OrgNetworks({ org, networks }: { org: string; networks: string[] }) {
+  const rights = useOrgRights(org);
+  return (
+    <AllowedNetworksSection
+      spacing="settings"
+      networks={networks}
+      description={t("org.networks.description", "Where the organization's API keys work from; sign-ins aren't checked.")}
+      empty={t("org.networks.empty", "API keys work from every address.")}
+      hint={t("org.networks.hint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
+      canEdit={rights.has("security.allowed_networks.manage")}
+      warnsOwnAddress
+      invalidates={[securityQuery(org).queryKey, orgViewKey(org)]}
+      save={async (allowed_networks) =>
+        data(await api.PUT("/platform/v1/orgs/{org}/security/allowed-networks", { params: { path: { org } }, body: { allowed_networks } }))
+      }
     />
   );
 }

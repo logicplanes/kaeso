@@ -66,6 +66,7 @@ export function serviceAccount(overrides: Partial<ServiceAccountView> = {}): Ser
 
 export function apiKey(overrides: Partial<KeyView> = {}): KeyView {
   return {
+    allowed_networks: [],
     id: "key_web",
     name: "checkout-web",
     redacted: "sk-kso-AbC123…wxyz",

@@ -119,6 +119,7 @@ export function myMembership(overrides: Partial<MyMembership> = {}): MyMembershi
 
 export function project(overrides: Partial<ProjectView> = {}): ProjectView {
   return {
+    allowed_networks: [],
     id: PROJECT,
     org_id: ORG,
     name: "Checkout assistant",
@@ -134,6 +135,7 @@ export function project(overrides: Partial<ProjectView> = {}): ProjectView {
 
 export function org(overrides: Partial<OrgView> = {}): OrgView {
   return {
+    allowed_networks: [],
     id: ORG,
     name: "Northwind Labs",
     state: "active",

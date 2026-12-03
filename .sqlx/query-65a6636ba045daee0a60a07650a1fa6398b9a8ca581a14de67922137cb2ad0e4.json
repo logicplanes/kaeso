@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH old AS (UPDATE api_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() WHERE project_id = $1 AND id = $2 AND archived_at IS NULL AND disabled_at IS NULL AND replaced_by IS NULL RETURNING allowed_networks) UPDATE api_keys n SET allowed_networks = old.allowed_networks FROM old WHERE n.project_id = $1 AND n.id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "65a6636ba045daee0a60a07650a1fa6398b9a8ca581a14de67922137cb2ad0e4"
+}

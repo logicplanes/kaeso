@@ -39,8 +39,14 @@ import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
+import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 const keyQuery = (org: string, project: string, key: string) => ({
   queryKey: ["orgs", org, "projects", project, "keys", "one", key],
@@ -249,6 +255,21 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
           empty={t("keys.noLimits", "No limits on this key; its owner's and the project's limits apply.")}
         />
       )}
+      <AllowedNetworksSection
+        networks={k.allowed_networks}
+        empty={t("keys.networksEmpty", "No list of its own; the project's and the organization's networks apply.")}
+        hint={t("keys.networksHint", "One network per line, inside the project's and the organization's lists; empty leaves just those.")}
+        canEdit={rights.has("keys.all.manage") && k.state !== "archived"}
+        invalidates={[["orgs", org, "projects", project, "keys"]]}
+        save={async (allowed_networks) =>
+          data(
+            await api.PUT("/platform/v1/orgs/{org}/projects/{project}/keys/{key}/allowed-networks", {
+              params: { path: { org, project, key: k.id } },
+              body: { allowed_networks },
+            }),
+          )
+        }
+      />
       <DialogScope open={archiving}>
         <ArchiveKeyDialog org={org} project={project} k={k} archive={() => act("archive")} onArchived={onClose} open={archiving} onOpenChange={setArchiving} />
       </DialogScope>

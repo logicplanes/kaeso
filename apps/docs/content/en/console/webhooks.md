@@ -82,7 +82,7 @@ A JSON delivery is a `POST` with `content-type: application/json` and a body lik
 | `project.content_logging_changed` | `on`, `by` (who changed it) |
 | `mcp_server.signed_out` | `server_id`, `server` (its name) |
 | `mcp_server.tool_held` | `server_id`, `server`, `tool`: a tool that changed and waits for approval |
-| `organization.security_changed` | `change` (`sign_in_rules`, `single_sign_on`, `agent_policy`, `key_policy`, `platform_key_created` or `platform_key_rotated`), `platform_key` (its name, for the last two), `by` |
+| `organization.security_changed` | `change` (`sign_in_rules`, `single_sign_on`, `agent_policy`, `key_policy`, `allowed_networks`, `shared_link_created`, `platform_key_created` or `platform_key_rotated`), `platform_key` (its name, for the last two), `by` |
 | `share.created` | `title` (the link's), `audience` (`anyone` or `members`), `by` ([share usage](share-usage.md)) |
 | `organization.member_joined` | `person`, `sso` (whether they arrived through single sign-on) |
 | `organization.member_left` | `person`, `removed_by` (`null` when they left) |

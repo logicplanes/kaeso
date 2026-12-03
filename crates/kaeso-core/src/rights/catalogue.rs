@@ -201,6 +201,7 @@ rights!(
         SecuritySsoRequire = "security.sso.require", Security, "Require SSO", true, true, false, [], "Require the accounts this organization manages to sign in only through its SSO.";
         Security2faRequire = "security.2fa.require", Security, "Require two-factor", false, true, false, [], "Require two-factor authentication for members.";
         SecurityKeyPolicyManage = "security.key_policy.manage", Security, "Set key lifetime", false, false, false, [], "Set the organization's maximum key lifetime.";
+        SecurityAllowedNetworksManage = "security.allowed_networks.manage", Security, "Set allowed networks", false, true, false, [], "Set the networks the organization's API keys may be used from.";
         GuardrailsView = "guardrails.view", Security, "View guardrails", false, false, false, [], "See the organization's guardrails and the projects that use them (never their secrets).";
         GuardrailsManage = "guardrails.manage", Security, "Manage guardrails", true, true, false, [GuardrailsView], "Add, change, test and delete guardrails, and choose the projects that use them.";
         PlatformKeysView = "platform_keys.view", Keys, "View platform keys", false, false, false, [], "See the organization's platform keys (metadata).";
@@ -244,6 +245,7 @@ rights!(
         ServiceAccountsKeysCreate = "service_accounts.keys.create", Keys, "Create service account keys", false, false, false, [ServiceAccountsView], "Create and rotate keys for the project's service accounts.";
         KeysPlatformAccessGrant = "keys.platform_access.grant", Keys, "Give keys platform access", true, true, false, [], "Give a new key access to the Platform API.";
         SecurityKeyPolicyProjectManage = "security.key_policy.project.manage", Keys, "Set key lifetime", false, false, false, [], "Set the project's maximum key lifetime.";
+        SecurityAllowedNetworksProjectManage = "security.allowed_networks.project.manage", Keys, "Set allowed networks", false, true, false, [], "Set the networks the project's API keys may be used from.";
         ModelsView = "models.view", Models, "View models", false, false, false, [], "See the project's models, aliases and routing.";
         ModelsManage = "models.manage", Models, "Manage models", false, false, false, [ModelsView], "Add, change and remove models and aliases.";
         ToolsView = "tools.view", Tools, "View tools", false, false, false, [], "See the project's MCP servers and tools, and the clients connected to its portal.";

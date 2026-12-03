@@ -491,6 +491,7 @@ fn typed(fact: &Fact<'_>) -> Option<(&'static str, Value)> {
                 Security::SingleSignOn => ("single_sign_on", None),
                 Security::AgentPolicy => ("agent_policy", None),
                 Security::KeyPolicy => ("key_policy", None),
+                Security::AllowedNetworks => ("allowed_networks", None),
                 Security::PlatformKeyCreated(name) => ("platform_key_created", Some(*name)),
                 Security::PlatformKeyRotated(name) => ("platform_key_rotated", Some(*name)),
                 Security::SharedLinkCreated { .. } => ("shared_link_created", None),

@@ -17,6 +17,7 @@ use crate::platform::json::Body;
 use crate::platform::keys::{
     CreatedKey, ExpiryRequest, KeyRotate, OrgKeyView, creator_of, new_secret, validate_name,
 };
+use crate::platform::networks::{self, AllowedNetworks, Parent};
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
 use crate::state::AppState;
@@ -30,6 +31,10 @@ pub struct OrgKeyCreate {
     #[doc = "When it expires."]
     #[serde(flatten)]
     pub expiry: ExpiryRequest,
+    #[doc = "The networks it may be used from, in CIDR notation: at most 50; absent or\n\
+        empty for no list of its own."]
+    #[serde(default)]
+    pub allowed_networks: Vec<String>,
     #[serde(flatten)]
     #[schema(ignore)]
     pub other: crate::platform::json::NoOtherFields,
@@ -56,7 +61,12 @@ pub async fn create(
     let expires_at = req
         .expiry
         .resolve(ctx.now, ctx.org()?.org.max_key_lifetime_days)?;
-    mint(&state, &ctx, &name, expires_at, None).await
+    let networks = networks::parse(&req.allowed_networks)?;
+    networks::inside(
+        &networks,
+        &[(Parent::Org, &ctx.org()?.org.allowed_networks)],
+    )?;
+    mint(&state, &ctx, &name, expires_at, &networks, None).await
 }
 
 fn may_mint(ctx: &Ctx) -> ApiResult<()> {
@@ -76,6 +86,7 @@ async fn mint(
     ctx: &Ctx,
     name: &str,
     expires_at: Option<OffsetDateTime>,
+    networks: &[ipnet::IpNet],
     rotation: Option<(&keys::OrgKeyRow, OffsetDateTime)>,
 ) -> ApiResult<(StatusCode, Json<CreatedKey<OrgKeyView>>)> {
     let scope = ctx.org()?;
@@ -96,9 +107,17 @@ async fn mint(
             created_by_kind: kind,
             created_by_id: by,
             rotated_from: rotation.map(|(old, _)| old.id),
+            allowed_networks: networks,
         },
     )
     .await?;
+    if let Some((old, stops_at)) = rotation
+        && !keys::retire_org(&mut *tx, scope.org.id, old.id, id.uuid(), stops_at).await?
+    {
+        return Err(ApiError::Conflict(
+            "The key changed meanwhile; reload and try again.".into(),
+        ));
+    }
     let row = keys::get_org(&mut *tx, scope.org.id, id.uuid())
         .await?
         .ok_or_else(|| ApiError::internal("new key vanished"))?;
@@ -111,12 +130,7 @@ async fn mint(
                 .write(&mut tx)
                 .await?;
         }
-        Some((old, stops_at)) => {
-            if !keys::retire_org(&mut *tx, scope.org.id, old.id, id.uuid(), stops_at).await? {
-                return Err(ApiError::Conflict(
-                    "The key changed meanwhile; reload and try again.".into(),
-                ));
-            }
+        Some((old, _)) => {
             let retired = keys::get_org(&mut *tx, scope.org.id, old.id)
                 .await?
                 .ok_or_else(|| ApiError::not_found("platform key"))?;
@@ -221,6 +235,55 @@ async fn act(state: &AppState, ctx: &Ctx, id: &str, action: Action) -> ApiResult
         .await?
         .ok_or_else(|| ApiError::not_found("platform key"))?;
     Ok(Json(OrgKeyView::from_row(&row, ctx.now)))
+}
+
+#[utoipa::path(
+    put,
+    path = "/orgs/{org}/platform-keys/{key}/allowed-networks",
+    summary = "Sets the networks an org platform key may be used from, within the\n\
+    organization's; an empty list removes the key's own. Only with a console session.",
+    description = "The caller must hold every right of the admin role, as for creating a \
+    platform key: a list decides where a key that acts as an admin works.",
+    tag = "orgs",
+    params(("org" = OrgId, Path), ("key" = OrgPlatformKeyId, Path)),
+    request_body = AllowedNetworks,
+    responses((status = 200, body = OrgKeyView))
+)]
+pub async fn allowed_networks(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, id)): Path<(String, String)>,
+    Body(req): Body<AllowedNetworks>,
+) -> ApiResult<Json<OrgKeyView>> {
+    may_mint(&ctx)?;
+    let scope = ctx.org()?;
+    let id: OrgPlatformKeyId = id
+        .parse()
+        .map_err(|_| ApiError::not_found("platform key"))?;
+    let nets = networks::parse(&req.allowed_networks)?;
+    networks::inside(&nets, &[(Parent::Org, &scope.org.allowed_networks)])?;
+    let mut tx = state.pg.begin().await?;
+    let before = keys::get_org(&mut *tx, scope.org.id, id.uuid())
+        .await?
+        .ok_or_else(|| ApiError::not_found("platform key"))?;
+    if !keys::set_org_allowed_networks(&mut *tx, scope.org.id, id.uuid(), &nets).await? {
+        return Err(ApiError::Conflict(
+            "The key is archived and cannot change.".into(),
+        ));
+    }
+    let after = keys::get_org(&mut *tx, scope.org.id, id.uuid())
+        .await?
+        .ok_or_else(|| ApiError::not_found("platform key"))?;
+    let view = OrgKeyView::from_row(&after, ctx.now);
+    ctx.audit(Some(scope.id()), Action::PlatformKeyAllowedNetworks)
+        .target("platform_key", id)
+        .before(OrgKeyView::from_row(&before, ctx.now))
+        .after(&view)
+        .write(&mut tx)
+        .await?;
+    tx.commit().await?;
+    crate::services::keys::forget_org_key(&state, id.uuid()).await;
+    Ok(Json(view))
 }
 
 #[utoipa::path(
@@ -347,5 +410,13 @@ pub async fn rotate(
     let expires_at = req
         .expiry
         .resolve(ctx.now, scope.org.max_key_lifetime_days)?;
-    mint(&state, &ctx, &old.name, expires_at, Some((&old, stops_at))).await
+    mint(
+        &state,
+        &ctx,
+        &old.name,
+        expires_at,
+        &old.allowed_networks,
+        Some((&old, stops_at)),
+    )
+    .await
 }

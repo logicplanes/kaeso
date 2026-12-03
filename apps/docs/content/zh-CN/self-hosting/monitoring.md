@@ -77,6 +77,7 @@ services:
 | `kaeso_kpmr_last_attempt_timestamp_seconds`、`kaeso_kpmr_last_attempt_failed` | 网关上次尝试获取 KPMR 数据的时间；该次尝试失败时为 1，成功后为 0。同步未到期的运行不算尝试。如需得知同步失败，可在 `kaeso_kpmr_last_attempt_failed == 1` 持续数小时时告警；有多个网关时请对它们取 `max()`。`kaeso-gateway kpmr sync` 会立即重试，并打印失败原因 |
 | `kaeso_auth_failures_total{method, reason}` | 登录或密钥失败突增。`reason="throttled"` 统计被 [API 密钥限流](configuration.md#api-密钥限流)拒绝的请求 |
 | `kaeso_key_failure_blocks_total` | 任何增长：有地址在猜测 API 密钥 |
+| `kaeso_ip_allowlist_refusals_total{list}` | 因位于 `org`、`project` 或 `key` 列表的[允许的网络](../console/api-keys.md#允许的网络)之外而被拒绝的请求。突然增长：密钥泄露，或 `KAESO_TRUSTED_PROXIES` 设置有误 |
 | `kaeso_emails_total{kind, outcome}` | `outcome="failed"` 或 `dropped`：检查[邮件](email.md)设置 |
 | `kaeso_webhook_deliveries_total{outcome}` | 投递 [Webhook](../console/webhooks.md) 事件的尝试：`delivered`，失败后会重试的尝试为 `retried`，最后一次尝试失败为 `failed`，已关闭的 Webhook 的事件为 `dropped`。`failed` 增长时：检查接收方 |
 | `kaeso_build_info{version}` | 正在运行的版本 |

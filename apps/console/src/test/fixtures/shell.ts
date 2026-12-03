@@ -3,6 +3,7 @@ import { NOW, PROJECT, USER } from "../fixtures";
 
 function key(overrides: Partial<KeyView> = {}): KeyView {
   return {
+    allowed_networks: [],
     id: "key_web",
     name: "checkout-web",
     redacted: "sk-kso-ab…cd",

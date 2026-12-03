@@ -333,6 +333,17 @@
             "needs": ["org.view"]
           },
           {
+            "id": "security.allowed_networks.manage",
+            "scope": "org",
+            "name": "Set allowed networks",
+            "description": "Set the networks the organization's API keys may be used from.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["org.view"]
+          },
+          {
             "id": "guardrails.view",
             "scope": "org",
             "name": "View guardrails",
@@ -802,6 +813,17 @@
             "scope": "project",
             "name": "Set key lifetime",
             "description": "Set the project's maximum key lifetime.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view"]
+          },
+          {
+            "id": "security.allowed_networks.project.manage",
+            "scope": "project",
+            "name": "Set allowed networks",
+            "description": "Set the networks the project's API keys may be used from.",
             "sensitive": false,
             "recent_sign_in": false,
             "cloud_only": false,
