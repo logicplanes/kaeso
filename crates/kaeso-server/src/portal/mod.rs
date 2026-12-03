@@ -1,5 +1,6 @@
 pub mod auth;
 mod call;
+mod prompts;
 mod resources;
 pub mod snapshot;
 
@@ -28,7 +29,8 @@ use crate::state::AppState;
 // interval, so a shorter time would only add requests.
 const LIST_TTL_MS: u64 = 300_000;
 const INSTRUCTIONS: &str = "These are the tools of the MCP servers this Kaeso project uses. Each \
-    tool's name starts with its server's handle and two underscores, as in `x__create_post`.";
+    tool's name starts with its server's handle and two underscores, as in `x__create_post`. The \
+    prompts are the project's own, from its prompt library.";
 
 pub fn router(state: &AppState) -> Router<AppState> {
     let limit = state.config.body_limits.platform_api.as_usize();
@@ -75,7 +77,11 @@ fn server_info() -> serde_json::Value {
 }
 
 fn capabilities() -> serde_json::Value {
-    json!({ "tools": { "listChanged": false }, "resources": { "listChanged": false } })
+    json!({
+        "tools": { "listChanged": false },
+        "resources": { "listChanged": false },
+        "prompts": { "listChanged": false },
+    })
 }
 
 fn discover() -> String {
@@ -222,6 +228,8 @@ async fn handle(
         "resources/list" => ok(&resources::list(&snapshot, &caller, version)),
         "resources/templates/list" => ok(&resources::templates(version)),
         "resources/read" => resources::read(&state, &caller, &snapshot, version, &message).await,
+        "prompts/list" => prompts::list(&state, &caller, version, &message).await,
+        "prompts/get" => prompts::get(&state, &caller, version, &message).await,
         "tools/call" => {
             call::call(
                 &state,
@@ -296,6 +304,7 @@ pub async fn playground_call(
         user: Some(user),
         service_account: None,
         client: Some(PLAYGROUND_CLIENT.to_owned()),
+        prompts: false,
     };
     let answer = call::call(
         state,

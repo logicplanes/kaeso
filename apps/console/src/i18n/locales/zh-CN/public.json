@@ -131,7 +131,7 @@
   "public.toSignIn": "前往登录",
   "public.withoutPassword": "没有密码时，您将通过邮件链接登录。发给 {email} 的邀请将在 {when}过期。",
   "public.connectPortalTitle": "将 {client} 连接到 {project}",
-  "public.connectPortalLead": "它以您的身份、按您的访问权限调用此项目的工具。",
+  "public.connectPortalLead": "它以您的身份、按您的访问权限调用此项目的工具并读取其提示词。",
   "public.portalLocalTitle": "它会返回到这台电脑",
   "public.portalLocal": "仅当您是从此设备上的应用发起时才继续。",
   "public.portalTools": "它可以调用的工具",

@@ -35,6 +35,10 @@ Ein Prompt hat bis zu 1.000 Versionen und 20 Labels, ein Projekt bis zu 500 Prom
 
 Das Anfrageprotokoll nennt Prompt und Version jeder Anfrage, die es gefüllt hat, und seine Filter **Prompt** und **Prompt-Version** finden sie ([Anfrageprotokolle](request-logs.md)).
 
+## Prompts in MCP-Clients nutzen
+
+Clients, die mit dem MCP-Portal des Projekts verbunden sind, etwa Claude Code, bekommen jeden Prompt mit einem Label `production` als MCP-Prompt: einen Befehl, der die Nachrichten der Version ausfüllt, mit ihren Variablen als Argumenten. Nur Personen und Schlüssel, die Prompts ansehen dürfen, sehen sie ([MCP-Portal-API](../api/mcp-portal.md#prompts)).
+
 ## Einen Prompt archivieren
 
 **Prompt archivieren** stoppt ihn endgültig: Anfragen, die ihn nennen, werden abgelehnt, und sein Name wird frei für einen neuen Prompt. Seine Versionen und ihre Nutzung bleiben unter **Archiviert** lesbar. Das Audit-Protokoll hält jede Änderung an Prompts, Versionen und Labels fest.

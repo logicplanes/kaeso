@@ -1,6 +1,6 @@
 ---
 title: MCP 门户 API
-description: 通过 MCP 调用项目的工具，并查阅门户的登录方式、版本和错误。
+description: 通过 MCP 调用项目的工具并使用其提示词，并查阅门户的登录方式、版本和错误。
 order: 11
 ---
 
@@ -64,7 +64,7 @@ console.log(tools.map((tool) => tool.name));
 
 ## 版本和方法
 
-门户通过 Streamable HTTP 使用 MCP 版本 `2025-03-26`、`2025-06-18`、`2025-11-25` 和 `2026-07-28`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本，与 [MCP 服务器](mcp.md#协议)相同。`server/discover` 会列出门户支持的版本。较早的版本以 `initialize` 开始，没有该请求头的请求按 `2025-03-26` 处理。
+门户通过 Streamable HTTP 使用 MCP 版本 `2025-03-26`、`2025-06-18`、`2025-11-25` 和 `2026-07-28`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call`、`resources/read` 和 `prompts/get` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本，与 [MCP 服务器](mcp.md#协议)相同。`server/discover` 会列出门户支持的版本。较早的版本以 `initialize` 开始，没有该请求头的请求按 `2025-03-26` 处理。
 
 | 方法 | 作用 |
 | --- | --- |
@@ -74,6 +74,7 @@ console.log(tools.map((tool) => tool.name));
 | `tools/call` | 用工具的 `arguments` 调用一个工具。服务器的流式回答会以事件形式传递 |
 | `resources/list`、`resources/read` | 您可以调用的工具的 [MCP Apps 视图](#mcp-apps-视图)，以及某个视图的 HTML |
 | `resources/templates/list` | 始终为空 |
+| `prompts/list`、`prompts/get` | 项目的[提示词](#提示词)，以及填入参数后的某个提示词 |
 
 通知会收到 202，没有正文。其他方法会收到 `-32601`，在版本 `2026-07-28` 中状态码为 HTTP 404。缺少请求头或请求头与请求不符时，会收到 HTTP 400 和 `-32020`；门户不支持的版本会收到 `-32022`。
 
@@ -86,6 +87,15 @@ console.log(tools.map((tool) => tool.name));
 - 视图会用服务器自己的名称调用其服务器的工具。只有一个带视图的服务器有该名称的工具时，门户会把该名称视为这个工具，调用会经过与其他调用相同的检查、限额和日志。
 
 每次客户端读取视图时，视图的 HTML 都来自服务器；对已变更工具的审核涵盖其定义，而不涵盖其视图。
+
+## 提示词
+
+门户把项目自己的[提示词](../console/prompts.md)作为 MCP 提示词提供，Claude Code 等客户端会把它们作为命令提供。门户列出未归档且带有 `production` 标签的提示词，仅提供给在项目中拥有 `prompts.view` 的调用方。对其他调用方，列表为空，每个名称都视为不存在。
+
+- **参数。** `production` 版本的每个变量都是一个参数。没有默认值的参数为必填；其他参数的说明会写出其默认值。
+- **消息。** `prompts/get` 按请求中 `kaeso-prompt-variables` 的方式填入参数，并返回该版本的消息。MCP 提示词只包含用户和助手消息，因此系统消息会作为用户消息出现在原来的位置。
+- **版本。** 移动 `production` 后，下一次 `prompts/get` 得到的内容随之改变。版本的模型和设置不包含在内：客户端会把消息发送给它自己的模型。
+- **错误。** 名称不存在、缺少参数或参数未知，或值不是字符串时，返回 `-32602`，并说明需要修改什么。
 
 ## 错误
 

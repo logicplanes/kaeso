@@ -289,6 +289,19 @@ impl Template {
         Ok(())
     }
 
+    /// This version's messages with the values filled in, as an MCP client gets them.
+    pub fn turns(&self, values: &Values) -> Result<Vec<Turn>, Unfilled> {
+        let value = self.values(values)?;
+        Ok(self
+            .messages
+            .iter()
+            .map(|m| Turn {
+                role: m.role,
+                content: render(&m.content, |name| value.get(name).cloned()),
+            })
+            .collect())
+    }
+
     fn values(&self, given: &Values) -> Result<BTreeMap<String, String>, Unfilled> {
         if let Some(name) = given
             .0
@@ -722,6 +735,26 @@ mod tests {
             Err(Unfilled::Unknown("nope".into()))
         );
         assert!(req.messages.is_empty() && req.system.is_empty());
+    }
+
+    #[test]
+    fn turns_are_the_messages_filled_in_once() {
+        assert_eq!(
+            template().turns(&values(&[("company", "{{example}} Ltd")])),
+            Ok(vec![
+                turn(TurnRole::System, "You write for {{example}} Ltd."),
+                turn(TurnRole::User, "Example: a refund"),
+                turn(TurnRole::Assistant, "Understood."),
+            ])
+        );
+        assert_eq!(
+            template().turns(&Values::default()),
+            Err(Unfilled::Missing("company".into()))
+        );
+        assert_eq!(
+            template().turns(&values(&[("company", "A"), ("nope", "B")])),
+            Err(Unfilled::Unknown("nope".into()))
+        );
     }
 
     #[test]
