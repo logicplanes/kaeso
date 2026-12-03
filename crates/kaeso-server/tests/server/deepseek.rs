@@ -335,6 +335,42 @@ async fn a_forced_tool_reaches_deepseek_with_thinking_off_from_every_format() {
     assert_eq!(deepseek.last().unwrap().json()["reasoning_effort"], "none");
 }
 
+// A tool turn another model wrote, after an alias fell back from DeepSeek in the middle of a tool
+// loop or the app switched models, has no reasoning DeepSeek can take back, and DeepSeek refuses
+// a thinking request without it (400 "The `reasoning_content` in the thinking mode must be
+// passed back to the API").
+#[tokio::test]
+async fn a_tool_turn_another_model_wrote_reaches_deepseek_with_empty_reasoning() {
+    let (env, deepseek) = env_with_deepseek().await;
+    let chat_turn = json!({"model": FLASH, "max_tokens": 50,
+        "tools": [{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}}],
+        "messages": [
+            {"role": "user", "content": "Weather in Paris?"},
+            {"role": "assistant", "content": null, "tool_calls": [{"id": "toolu_01", "type": "function",
+                "function": {"name": "get_weather", "arguments": "{\"city\":\"Paris\"}"}}]},
+            {"role": "tool", "tool_call_id": "toolu_01", "content": "Sunny, 21 °C"}]});
+    let messages_turn = json!({"model": FLASH, "max_tokens": 50,
+        "tools": [{"name": "get_weather", "input_schema": {"type": "object"}}],
+        "messages": [
+            {"role": "user", "content": "Weather in Paris?"},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01", "name": "get_weather",
+                "input": {"city": "Paris"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_01", "content": "Sunny, 21 °C"}]}]});
+    for (path, body) in [
+        ("/v1/chat/completions", chat_turn),
+        ("/v1/messages", messages_turn),
+    ] {
+        let r = call(&env, path, Some(&env.key), false, Some(body)).await;
+        assert_eq!(r.status, StatusCode::OK, "{path}: {}", r.text());
+        let sent = deepseek.last().unwrap().json();
+        assert_eq!(
+            sent["messages"][1]["reasoning_content"], "",
+            "{path}: {sent}"
+        );
+        assert_eq!(sent["messages"][1]["tool_calls"][0]["id"], "toolu_01");
+    }
+}
+
 #[tokio::test]
 async fn a_json_schema_reaches_deepseek_as_json_mode_with_the_schema_in_the_system_prompt() {
     let (env, deepseek) = env_with_deepseek().await;

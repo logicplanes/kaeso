@@ -76,6 +76,11 @@ pub struct RequestProfile {
     /// Whether a model of the provider can't think while a tool is forced, as DeepSeek's
     /// models can't; Kaeso then sends such a request with thinking off.
     pub forced_tool_without_thinking: bool,
+    /// Whether the provider needs the reasoning of every assistant message with tool calls in
+    /// its reasoning field while it thinks, as DeepSeek does (400 "The `reasoning_content` in
+    /// the thinking mode must be passed back to the API"). A message whose reasoning it didn't
+    /// write, such as another model's after a switch or an alias fallback, gets an empty one.
+    pub reasoning_on_tool_calls: bool,
     /// Whether the provider has a JSON mode, `response_format: {"type": "json_object"}`, for
     /// models without structured output, as DeepSeek has; the gateway then serves a JSON schema
     /// for such a model as JSON mode plus the schema in the system prompt.
@@ -182,6 +187,7 @@ impl RequestProfile {
         stream_options: true,
         separate_reasoning: false,
         forced_tool_without_thinking: false,
+        reasoning_on_tool_calls: false,
         json_mode: false,
         option_defaults: &[],
     };
@@ -447,6 +453,14 @@ impl ChatProfile {
     #[must_use]
     pub const fn forced_tool_without_thinking(mut self) -> Self {
         self.request.forced_tool_without_thinking = true;
+        self
+    }
+
+    /// The provider needs reasoning on every assistant message with tool calls
+    /// ([`RequestProfile::reasoning_on_tool_calls`]).
+    #[must_use]
+    pub const fn reasoning_on_tool_calls(mut self) -> Self {
+        self.request.reasoning_on_tool_calls = true;
         self
     }
 

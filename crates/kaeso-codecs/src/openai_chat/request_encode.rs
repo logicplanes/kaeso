@@ -966,6 +966,15 @@ fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<RawJson,
             }
         }
     }
+    if profile.request.reasoning_on_tool_calls
+        && !wire.tool_calls.is_empty()
+        && let Some(field) = profile.reply.reasoning_fields.first()
+    {
+        wrapped
+            .extra
+            .entry((*field).to_owned())
+            .or_insert(to_raw(&"")?);
+    }
     wrapped.known = wire;
     to_raw(&wrapped)
 }
