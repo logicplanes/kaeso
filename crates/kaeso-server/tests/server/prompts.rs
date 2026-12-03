@@ -329,6 +329,9 @@ async fn a_responses_prompt_that_names_a_library_prompt_is_filled_in_and_any_oth
     assert_eq!(r.json()["error"]["param"], "kaeso-prompt");
 }
 
+/// A path, the prompt headers sent to it and the field the refusal names.
+type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a str);
+
 #[tokio::test]
 async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_sent() {
     let env = env().await;
@@ -337,7 +340,7 @@ async fn a_request_that_fills_a_prompt_in_wrongly_is_refused_before_anything_is_
     add_prompt(&env, "support-reply", first).await;
     add_prompt(&env, "empty", Value::Null).await;
 
-    let cases: &[(&str, &[(&str, &str)], &str)] = &[
+    let cases: &[Case] = &[
         (
             "/v1/chat/completions",
             &[("kaeso-prompt", "support-reply")],
