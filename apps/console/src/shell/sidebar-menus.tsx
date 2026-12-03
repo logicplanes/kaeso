@@ -10,7 +10,7 @@ import { t } from "~/i18n";
 import { deletionCaption } from "./org-switcher";
 import { orgPath, projectPath } from "./pages";
 import { forgetUserData } from "~/auth/user-data";
-import { Picture } from "./project-switcher";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { anyLegalLink } from "./legal-links";
 
 const PERIOD = ["period", "from", "to", "by", "metric"] as const;
@@ -52,7 +52,7 @@ export function ProjectMenu({
           }
         >
           {list.map((p) => (
-            <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<Picture project={p} />}>
+            <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<ProjectPicture org={org} project={p} />}>
               {p.name}
             </Menu.RadioItem>
           ))}

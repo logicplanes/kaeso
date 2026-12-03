@@ -1,6 +1,6 @@
 # Color
 
-A monochrome interface on pure white and pure black. Color appears only in data, in small status marks next to a word, and in highlighted code. Values: `../ai/tokens.md`.
+A monochrome interface on pure white and pure black. Color appears only in data, in small status marks next to a word, in highlighted code, and in a release's accent beside an announcement's words. Values: `../ai/tokens.md`.
 
 ## Neutrals
 
@@ -56,11 +56,12 @@ Each role is a `--k-code-<role>` variable and a `text-code-<role>` class. In hig
 
 ## Data
 
-Eight series in a fixed order, balanced in lightness so none shouts. Token kinds always take the same series: input blue, output emerald, cache read a soft blue edged in input's blue, cache write amber, reasoning violet. A soft tint is too faint to stand on the panel alone, so it always carries a 1px edge in its series colour. Partial periods draw faint with a dashed edge, on bars and lines alike. Marks thinner than 2px use a darker shade in light mode to keep 3:1.
+Eight series in a fixed order, balanced in lightness so none shouts. Things people name, such as projects, take one of ten swatches instead and keep it in every chart, legend and tile: `--k-swatch-1` to `--k-swatch-10`, given out in order (by creation, for projects), so the first few differ in lightness as well as hue and stay apart for every kind of colour vision. Token kinds always take the same series: input blue, output emerald, cache read a soft blue edged in input's blue, cache write amber, reasoning violet. A soft tint is too faint to stand on the panel alone, so it always carries a 1px edge in its series colour. Partial periods draw faint with a dashed edge, on bars and lines alike. Marks thinner than 2px use a darker shade in light mode to keep 3:1.
 
 ## Rules
 
-- The interface is monochrome. A color that is not data, status or highlighted code is a bug.
+- The interface is monochrome. A color that is not data, status, highlighted code or a release's accent is a bug.
+- A release's accent is one hue, its artwork's (`releaseArtHue`), drawn in the mode's shades (`--k-accent-*`): tinted on a light card, lit on a dark one. It stays beside the words; they keep a flat surface.
 - A status mark sits next to a word or an icon; color alone never carries meaning.
 - Dark mode is designed on its own: the panel is the darkest surface, controls are lifted with a ring, and weights render twenty units lighter.
 - Lines are rings drawn with box-shadow, one device pixel, and rarer than space or tone.

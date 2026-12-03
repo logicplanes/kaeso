@@ -18,6 +18,7 @@ import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/u
 import { useOrgMoney } from "~/kaeso/org-money";
 import { columnWidth } from "~/format/text-width";
 import { GroupBy } from "~/kaeso/group-by";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { t } from "~/i18n";
 
 export type OrgBreakdown = "project" | "model" | "member" | "billed_to";
@@ -109,7 +110,7 @@ export function OrgUsageBreakdown({
       if (!p) return <Id value={r.key} />;
       return (
         <span className="flex min-w-0 items-center gap-8">
-          {!phone && <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />}
+          {!phone && <ProjectPicture org={org} project={p} />}
           <Link href={projectPath(org, p.id)} className="min-w-0 truncate">
             {p.name}
           </Link>

@@ -135,7 +135,11 @@ export const Donut = forwardRef<
     .innerRadius(D / 2 - STROKE)
     .outerRadius(D / 2)
     .padRadius(mid);
-  const palette = seriesColors(data.map((d) => d.id));
+  const palette = seriesColors(
+    data.filter((d) => !d.color).map((d) => d.id),
+    false,
+    data.flatMap((d) => (d.color ? [d.color] : [])),
+  );
   const color = (s: Slice) => s.color ?? palette.get(s.id)!;
   const shares = wholeShares(
     data.map((d) => d.value),
@@ -234,7 +238,11 @@ export const ShareBar = forwardRef<
   if (loading) return <ShareBarLoading ref={ref} legend={legend} entries={entries} className={className} />;
   const formatValue = chosenFormat ?? f.formatNumber;
   const sum = slices.reduce((a, s) => a + s.value, 0) || 1;
-  const palette = seriesColors(slices.map((s) => s.id));
+  const palette = seriesColors(
+    slices.filter((s) => !s.color).map((s) => s.id),
+    false,
+    slices.flatMap((s) => (s.color ? [s.color] : [])),
+  );
   const color = (s: Slice) => s.color ?? palette.get(s.id)!;
   const shares = wholeShares(
     slices.map((s) => s.value),

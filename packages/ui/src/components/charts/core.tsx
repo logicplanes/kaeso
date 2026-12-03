@@ -51,10 +51,14 @@ export function seriesIndex(id: string): number {
   return hash(id) % VIZ.length;
 }
 
-export function assignSeries(ids: string[]): Map<string, number> {
+export function assignSeries(ids: string[], taken: Iterable<string> = []): Map<string, number> {
   const out = new Map<string, number>();
-  if (new Set(ids).size === 1) return new Map([[ids[0]!, 0]]);
   const used = new Set<number>();
+  for (const color of taken) {
+    const i = (VIZ as readonly string[]).indexOf(color);
+    if (i >= 0) used.add(i);
+  }
+  if (new Set(ids).size === 1 && !used.size) return new Map([[ids[0]!, 0]]);
   const clash = (k: number) => used.has(k) || (NEAR[k] !== undefined && used.has(NEAR[k]!));
   for (const id of ids) {
     if (out.has(id)) continue;
@@ -69,8 +73,12 @@ export function assignSeries(ids: string[]): Map<string, number> {
   return out;
 }
 
-export function seriesColors(ids: string[], thin = false): Map<string, string> {
-  return new Map([...assignSeries(ids)].map(([id, i]) => [id, (thin ? VIZ_THIN : VIZ)[i]!]));
+/**
+ * A colour for each series id, the same for an id whatever else a chart holds where it can be. Colours in `taken`, the
+ * ones some series already carry, are given to no other.
+ */
+export function seriesColors(ids: string[], thin = false, taken: Iterable<string> = []): Map<string, string> {
+  return new Map([...assignSeries(ids, taken)].map(([id, i]) => [id, (thin ? VIZ_THIN : VIZ)[i]!]));
 }
 
 export const seriesColor = (id: string, thin = false) => (thin ? VIZ_THIN : VIZ)[seriesIndex(id)]!;
