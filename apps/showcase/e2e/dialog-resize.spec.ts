@@ -287,6 +287,88 @@ for (const viewport of [
   }
 }
 
+interface Held {
+  moved: number;
+  frames: number;
+}
+
+// In every frame while the box resizes after the action: how far the footer button is from where it ends up.
+async function footerDuring(page: Page, dialog: Locator, button: string, act: () => Promise<unknown>): Promise<Held> {
+  await dialog.evaluate((box, name) => {
+    const w = window as unknown as { held: { x: number; y: number; resizing: boolean }[]; holding: boolean };
+    w.held = [];
+    w.holding = true;
+    const sample = () => {
+      if (!w.holding) return;
+      const b = [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((x) => x.innerText.trim() === name);
+      const r = b?.getBoundingClientRect();
+      if (r) w.held.push({ x: r.x, y: r.y, resizing: box.hasAttribute("data-resizing") });
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }, button);
+  await act();
+  await still(page);
+  return page.evaluate(() => {
+    const w = window as unknown as { held: { x: number; y: number; resizing: boolean }[]; holding: boolean };
+    w.holding = false;
+    const end = w.held.at(-1) ?? { x: 0, y: 0 };
+    const resizing = w.held.filter((s) => s.resizing);
+    return { moved: Math.max(0, ...resizing.map((s) => Math.hypot(s.x - end.x, s.y - end.y))), frames: resizing.length };
+  });
+}
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 375, height: 812 },
+]) {
+  test.describe(viewport.name, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("the result's footer is where it ends up while the dialog grows into the result", async ({ page }) => {
+      const dialog = await openExample(page, "result");
+      await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
+      await record(page, () => press(dialog, "Continue"));
+      const held = await footerDuring(page, dialog, "Done", () => press(dialog, "Create key"));
+      expect(held.frames).toBeGreaterThan(3);
+      expect(held.moved).toBeLessThanOrEqual(0.5);
+    });
+
+    test("a centered dialog's footer is where it ends up while the dialog grows around revealed fields", async ({ page }) => {
+      const dialog = await openExample(page, "changing");
+      const held = await footerDuring(page, dialog, "Send invitation", () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
+      expect(held.frames).toBeGreaterThan(3);
+      expect(held.moved).toBeLessThanOrEqual(0.5);
+    });
+
+    test("Done pressed as soon as it shows, while the dialog still grows, closes the dialog", async ({ page }) => {
+      const dialog = await openExample(page, "result");
+      await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
+      await record(page, () => press(dialog, "Continue"));
+      const point = await dialog.evaluate(async (box) => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const button = (name: string) => [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((b) => b.innerText.trim() === name);
+        button("Create key")?.click();
+        for (;;) {
+          await frame();
+          const done = button("Done");
+          const r = done?.getBoundingClientRect();
+          const at = r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          if (done && at && done.contains(document.elementFromPoint(at.x, at.y))) return box.hasAttribute("data-resizing") ? at : null;
+        }
+      });
+      expect(point, "Done could be pressed only after the dialog had stopped growing").not.toBeNull();
+      await page.mouse.move(point!.x, point!.y);
+      await page.mouse.down();
+      await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      await page.mouse.up();
+      await expect(dialog).toBeHidden();
+    });
+  });
+}
+
 test("the command palette keeps its top while its results shrink and grow smoothly, without a policy violation", async ({ page }) => {
   await open(page, "/components/command-palette/examples");
   const trigger = page.locator("#ex-basic .pv-stage button").first();
