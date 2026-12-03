@@ -9,7 +9,7 @@ import { keyLogFilter, useSourceNames } from "./sources/names";
 import { ReportedBy } from "./sources/reported-by";
 import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
-import { costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost } from "~/kaeso/media-usage";
+import { costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { bucketLabel, lastDay, type Granularity } from "~/format/buckets";
 import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/usage-table";
 import { useOrgMoney } from "~/kaeso/org-money";
@@ -196,11 +196,7 @@ export function Breakdown({
     {
       id: "cache",
       header: cacheHeader,
-      size: fit(
-        cacheHeader,
-        sorted.map((r) => (r.cache_hit_rate == null ? "—" : formatPercent(r.cache_hit_rate, 0))),
-        NUMBER_WIDTH,
-      ),
+      size: fit(cacheHeader, [widest.percent(), ...sorted.map((r) => (r.cache_hit_rate == null ? "—" : formatPercent(r.cache_hit_rate, 0)))], NUMBER_WIDTH),
       priority: by === "route" ? 1 : 3,
     },
     (r: UsageRow) => r.cache_hit_rate ?? null,
@@ -217,11 +213,7 @@ export function Breakdown({
       {
         id: "requests",
         header: common.requests(),
-        size: fit(
-          common.requests(),
-          sorted.map((r) => formatNumber(r.requests)),
-          NUMBER_WIDTH,
-        ),
+        size: fit(common.requests(), [widest.count(), ...sorted.map((r) => formatNumber(r.requests))], NUMBER_WIDTH),
         priority: 1,
       },
       (r: UsageRow) => r.requests,
@@ -234,11 +226,7 @@ export function Breakdown({
       {
         id: "errors",
         header: errorsHeader,
-        size: fit(
-          errorsHeader,
-          sorted.map((r) => formatNumber(r.errors)),
-          NUMBER_WIDTH,
-        ),
+        size: fit(errorsHeader, [widest.count(), ...sorted.map((r) => formatNumber(r.errors))], NUMBER_WIDTH),
         priority: 2,
         tone: (r: UsageRow) => (r.errors > 0 && r.errors / r.requests >= NOTABLE_ERROR_RATE ? "danger" : undefined),
       },
@@ -259,11 +247,7 @@ export function Breakdown({
       {
         id: "tokens",
         header: common.tokens(),
-        size: fit(
-          common.tokens(),
-          sorted.map((r) => formatTokens(totalTokens(r))),
-          NUMBER_WIDTH,
-        ),
+        size: fit(common.tokens(), [widest.tokens(), ...sorted.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
         priority: 2,
       },
       (r: UsageRow) => totalTokens(r),
@@ -279,11 +263,7 @@ export function Breakdown({
             {
               id: "cost",
               header: common.cost(),
-              size: fit(
-                common.cost(),
-                sorted.map((r) => money.period(r.converted_cost)),
-                costWidth(sorted, COST_WIDTH, phone),
-              ),
+              size: fit(common.cost(), [widest.money(money), ...sorted.map((r) => money.period(r.converted_cost))], costWidth(COST_WIDTH, phone)),
               priority: 1,
             },
             (r: UsageRow) => r.converted_cost ?? "",
@@ -293,15 +273,13 @@ export function Breakdown({
         ]
       : []),
     ...(by === "route" ? [cache] : []),
-    ...(hasMedia(sorted)
-      ? [
-          col.custom(
-            { id: "media", header: t("kaeso.usage.media.header", "Media"), size: MEDIA_WIDTH, priority: 3 },
-            (r: UsageRow) => mediaSummary(r.media),
-            (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
-          ),
-        ]
-      : []),
+    // Media is there from the first frame, a dash for rows without any, rather than arriving with the first row that has some;
+    // it's the first to give way when the table is short of room, so it never hides a metric.
+    col.custom(
+      { id: "media", header: t("kaeso.usage.media.header", "Media"), size: MEDIA_WIDTH, priority: 4 },
+      (r: UsageRow) => mediaSummary(r.media),
+      (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
+    ),
   ].map((c) => ({ ...c, enableSorting: sortsUsage(String(c.id)), enableResizing: false }));
   const download = () =>
     saveCsv(

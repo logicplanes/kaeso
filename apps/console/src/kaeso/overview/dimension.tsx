@@ -23,7 +23,7 @@ import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { ProjectPicture, useProjectColors } from "~/kaeso/project-picture";
 import { totalTokens } from "~/kaeso/tokens";
-import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost } from "~/kaeso/media-usage";
+import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
@@ -207,11 +207,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       {
         id: "requests",
         header: heads.requests,
-        size: fit(
-          heads.requests,
-          entities.map((e) => formatNumber(e.requests)),
-          96,
-        ),
+        size: fit(heads.requests, [widest.count(), ...entities.map((e) => formatNumber(e.requests))], 96),
         priority: 1,
       },
       (e: Entity) => e.requests,
@@ -255,11 +251,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       {
         id: "tokens",
         header: heads.tokens,
-        size: fit(
-          heads.tokens,
-          entities.map((e) => formatTokens(e.tokens)),
-          96,
-        ),
+        size: fit(heads.tokens, [widest.tokens(), ...entities.map((e) => formatTokens(e.tokens))], 96),
         priority: 3,
       },
       (e: Entity) => e.tokens,
@@ -268,11 +260,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       {
         id: "per",
         header: heads.per,
-        size: fit(
-          heads.per,
-          entities.map((e) => formatTokens(e.requests ? Math.round(e.tokens / e.requests) : 0)),
-          112,
-        ),
+        size: fit(heads.per, [widest.tokens(), ...entities.map((e) => formatTokens(e.requests ? Math.round(e.tokens / e.requests) : 0))], 112),
         priority: 4,
       },
       (e: Entity) => (e.requests ? e.tokens / e.requests : 0),
@@ -291,11 +279,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             {
               id: "cost",
               header: heads.cost,
-              size: fit(
-                heads.cost,
-                entities.map((e) => o.money.period(e.row.converted_cost)),
-                costWidth(rows, 96, phone),
-              ),
+              size: fit(heads.cost, [widest.money(o.money), ...entities.map((e) => o.money.period(e.row.converted_cost))], costWidth(96, phone)),
               priority: 1,
             },
             (e: Entity) => (e.known ? e.cost : -1),
@@ -310,15 +294,13 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           ),
         ]
       : []),
-    ...(hasMedia(rows)
-      ? [
-          col.custom(
-            { id: "media", header: t("kaeso.usage.media.header", "Media"), size: 180, minWidth: 120, priority: 3 },
-            (e: Entity) => mediaSummary(e.row.media),
-            (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
-          ),
-        ]
-      : []),
+    // Media is there from the first frame, a dash for rows without any, rather than arriving with the first row that has some;
+    // it's the first to give way when the table is short of room, so it never hides a metric.
+    col.custom(
+      { id: "media", header: t("kaeso.usage.media.header", "Media"), size: 180, minWidth: 120, priority: 6 },
+      (e: Entity) => mediaSummary(e.row.media),
+      (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
+    ),
   ];
 
   return (

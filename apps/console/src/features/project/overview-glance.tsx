@@ -70,9 +70,11 @@ function ModelsCell({ org, project }: { org: string; project: string }) {
         </Button>
       }
     >
+      {/* Ranked by the period's requests, the rows wait for those too: drawn with the catalogue alone they came in its
+          order and slid into place when the usage landed. */}
       <RankList
         aria-label={t("common.models", "Models")}
-        loading={models.isPending}
+        loading={models.isPending || usage.isPending}
         error={models.isError}
         onRetry={models.refetch}
         items={sorted.slice(0, 5).map((m) => ({

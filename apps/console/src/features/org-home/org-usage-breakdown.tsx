@@ -13,7 +13,7 @@ import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
-import { costWidth, PHONE_NAME_MIN_WIDTH, UsageCost } from "~/kaeso/media-usage";
+import { costWidth, PHONE_NAME_MIN_WIDTH, UsageCost, widest } from "~/kaeso/media-usage";
 import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/usage-table";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { columnWidth } from "~/format/text-width";
@@ -189,11 +189,7 @@ export function OrgUsageBreakdown({
       {
         id: "requests",
         header: t("common.requests", "Requests"),
-        size: fit(
-          t("common.requests", "Requests"),
-          rows.map((r) => formatNumber(r.requests)),
-          phone ? NUMBER_WIDTH : REQUESTS_WIDTH,
-        ),
+        size: fit(t("common.requests", "Requests"), [widest.count(), ...rows.map((r) => formatNumber(r.requests))], phone ? NUMBER_WIDTH : REQUESTS_WIDTH),
         priority: 1,
       },
       (r: UsageRow) => r.requests,
@@ -204,7 +200,7 @@ export function OrgUsageBreakdown({
       {
         id: "errors",
         header: t("orgHome.errors", "Errors"),
-        size: fit(t("orgHome.errors", "Errors"), rows.map(errorsText), ERRORS_WIDTH),
+        size: fit(t("orgHome.errors", "Errors"), [errorsText(WIDEST_ERRORS), ...rows.map(errorsText)], ERRORS_WIDTH),
         priority: 2,
         tone: (r: UsageRow) => (notable(r) ? "danger" : undefined),
       },
@@ -216,11 +212,7 @@ export function OrgUsageBreakdown({
       {
         id: "tokens",
         header: t("common.tokens", "Tokens"),
-        size: fit(
-          t("common.tokens", "Tokens"),
-          rows.map((r) => formatTokens(totalTokens(r))),
-          NUMBER_WIDTH,
-        ),
+        size: fit(t("common.tokens", "Tokens"), [widest.tokens(), ...rows.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
         priority: 2,
       },
       (r: UsageRow) => totalTokens(r),
@@ -233,11 +225,7 @@ export function OrgUsageBreakdown({
             {
               id: "cost",
               header: t("common.cost", "Cost"),
-              size: fit(
-                t("common.cost", "Cost"),
-                rows.map((r) => money.period(r.converted_cost)),
-                costWidth(rows, NUMBER_WIDTH, phone),
-              ),
+              size: fit(t("common.cost", "Cost"), [widest.money(money), ...rows.map((r) => money.period(r.converted_cost))], costWidth(NUMBER_WIDTH, phone)),
               priority: 1,
             },
             (r: UsageRow) => r.converted_cost ?? "",
@@ -310,7 +298,9 @@ const errorRate = (r: Pick<UsageRow, "errors" | "requests">) => {
   return formatNumber(rate, rate === 1 ? { style: "percent" } : { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 };
 // The errors cell as text, to size its column: the rate and the count beside it.
-const errorsText = (r: UsageRow) => (r.errors === 0 ? "0" : `${errorRate(r)} ${formatNumber(r.errors)}`);
+const errorsText = (r: Pick<UsageRow, "errors" | "requests">) => (r.errors === 0 ? "0" : `${errorRate(r)} ${formatNumber(r.errors)}`);
+// The widest errors cell the column is sized for, whatever rows are in view.
+const WIDEST_ERRORS = { errors: 9_999, requests: 99_999 };
 const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
 
 const notable = (r: UsageRow) => r.errors > 0 && r.requests > 0 && r.errors / r.requests >= NOTABLE_ERROR_RATE;

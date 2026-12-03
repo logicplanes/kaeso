@@ -22,6 +22,7 @@ import { SettingsLoading } from "~/shell/settings-page";
 import { api, data } from "~/api/client";
 import type { SecurityView, SsoView } from "~/api/generated/types";
 import { membersWithout2faQuery, orgViewKey, securityQuery } from "~/api/queries/orgs";
+import { awaitingFirst } from "~/api/first-answer";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
@@ -34,7 +35,7 @@ import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { OrgAgents } from "./agents-section";
-import { Provisioning } from "./provisioning-section";
+import { Provisioning, scimQuery } from "./provisioning-section";
 import { SsoGroups } from "./sso-groups-section";
 import { SharedLinksPolicy } from "./shared-links-policy";
 import { lazyReady } from "~/shell/lazy-ready";
@@ -67,6 +68,9 @@ const looksLikeDomain = (s: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
 
 export function OrgSecurityPage({ org }: { org: string }) {
   const security = useQuery(securityQuery(org));
+  // Provisioning's base URL row only has its control once the SCIM status is in; on a phone the control takes a line of its
+  // own, so drawn without it everything under it dropped when it came. The page waits for both; they load side by side.
+  const scim = useQuery(scimQuery(org));
   const s = security.data;
   return (
     <OrgPage
@@ -78,7 +82,7 @@ export function OrgSecurityPage({ org }: { org: string }) {
     >
       {security.isError ? (
         <LoadFailed query={security} title={t("org.security.loadFailed", "The security settings couldn't load")} />
-      ) : !s ? (
+      ) : !s || awaitingFirst(scim) ? (
         <SettingsLoading rows={4} />
       ) : (
         <>

@@ -2,6 +2,7 @@ import { useSourceNames } from "~/features/project/sources/names";
 import { useQuery, type QueryKey } from "@tanstack/react-query";
 import type { UsageRow } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
+import { awaitingFirst } from "~/api/first-answer";
 import { limitsQuery } from "~/api/queries/limits";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { catalogueQuery } from "~/api/queries/models";
@@ -210,6 +211,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     hourly,
     failures: hourly && !failures.isError ? failures : undefined,
     spend: limits.data?.find((l) => l.kind === "spend_budget"),
+    /** The project's limits haven't answered yet: whether a spend budget's meter belongs under the forecast isn't known. */
+    spendPending: !!project && can("limits.view") && awaitingFirst(limits),
     limits,
     showErrors,
     providers,

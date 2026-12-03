@@ -241,6 +241,12 @@ describe("RankList", () => {
     rerender(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" />);
     expect(screen.getByText("Nothing in this period")).toBeInTheDocument();
     expect(room(container)).toBe(5);
+    // The empty line is one row tall, also where rows that open grow on a touch screen.
+    expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36");
+    rerender(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" onOpen={() => {}} />);
+    expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36", "coarse:min-h-44");
+    rerender(<RankList aria-label="Keys" items={[]} empty="Nothing in this period" />);
+    expect(screen.getByText("Nothing in this period")).toHaveClass("py-8");
     rerender(<RankList aria-label="Keys" items={items} rows={5} />);
     expect(room(container)).toBe(2);
   });

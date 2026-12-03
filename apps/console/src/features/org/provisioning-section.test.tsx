@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { ScimStatus } from "~/api/generated/types";
 import { ORG, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, notifications, security, sso } from "~/test/fixtures/org";
-import { on, requests } from "~/test/network";
+import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/security`;
@@ -22,6 +22,32 @@ const on_: ScimStatus = {
 };
 
 describe("provisioning", () => {
+  it("is drawn only with its status, so the base URL row has its control from the first frame", async () => {
+    signedIn();
+    on("GET", "orgs/:org/security", security({ sso: sso() }));
+    const held: ((s: ScimStatus) => void)[] = [];
+    on("GET", "orgs/:org/scim", () => new Promise((r) => held.push(r)));
+    await renderApp(PATH);
+    await waitFor(() => expect(requests("GET", "orgs/:org/scim")).toHaveLength(1));
+    await waitFor(() => expect(requests("GET", "orgs/:org/security")).toHaveLength(1));
+    expect(screen.queryByText("SCIM base URL")).not.toBeInTheDocument();
+    held.splice(0).forEach((r) => r(off));
+    expect(await screen.findByText("SCIM base URL")).toBeInTheDocument();
+    expect(screen.getAllByText(BASE)).toHaveLength(1);
+  });
+
+  it("draws the page when the status fails, and stays drawn when the section asks for it again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/security", security({ sso: sso() }));
+    on("GET", "orgs/:org/scim", apiError(404, "not_found", "No SCIM here."));
+    await renderApp(PATH);
+    expect(await screen.findByText("SCIM base URL")).toBeInTheDocument();
+    await waitFor(() => expect(requests("GET", "orgs/:org/scim")).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(requests("GET", "orgs/:org/scim")).toHaveLength(2);
+    expect(screen.getByText("SCIM base URL")).toBeInTheDocument();
+  });
+
   it("creates a token, shows it once, and deletes it", async () => {
     signedIn();
     on("GET", "orgs/:org/security", security({ sso: sso() }));
