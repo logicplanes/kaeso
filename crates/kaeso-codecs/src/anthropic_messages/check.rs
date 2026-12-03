@@ -33,6 +33,9 @@ pub(crate) fn check(
         ))
         .with_param(field));
     }
+    if !r.extras.is_from(D) {
+        check_cache_lifetimes(r)?;
+    }
     if generate {
         crate::cross::check_text_only(r, D, "Anthropic Messages replies")?;
         check_sampling(r)?;
@@ -271,4 +274,89 @@ fn check_block(block: &Block, param: &str, profile: &MessagesProfile) -> Result<
         }
         _ => Ok(()),
     }
+}
+
+// Anthropic takes one-hour cache breakpoints before five-minute ones in tools, system and
+// messages order, and refuses the whole request otherwise
+// (fixtures/anthropic_messages/errors/recorded-full-params.json). Another format's app can set
+// each breakpoint's lifetime, so Kaeso names the one out of order among those Claude receives.
+fn check_cache_lifetimes(r: &GenerateRequest) -> Result<(), KppError> {
+    let mixed = |hints: &[(String, bool)]| {
+        hints.iter().any(|(_, long)| *long) && hints.iter().any(|(_, long)| !*long)
+    };
+    if !mixed(&breakpoints(r, false)) {
+        return Ok(());
+    }
+    // Claude receives the breakpoints the encoder keeps: none on empty text, and the last four.
+    let sent = super::request::app_hints_for_anthropic(r);
+    let mut short_before = false;
+    for (path, long) in breakpoints(&sent, true) {
+        if long && short_before {
+            let field = format!("{path}.cache_control");
+            return Err(KppError::invalid_request(format!(
+                "`{field}` keeps its cache for an hour after a breakpoint that keeps it for five minutes, and Claude takes one-hour breakpoints first; give the earlier breakpoints `ttl: \"1h\"` too, or leave this one's `ttl` out."
+            ))
+            .with_param(field));
+        }
+        short_before |= !long;
+    }
+    Ok(())
+}
+
+// Each cache breakpoint in the order Claude reads the prompt (a tool result's content before the
+// tool result), and whether it keeps its cache for an hour. `sent` leaves out the ones the encoder
+// doesn't send.
+fn breakpoints(r: &GenerateRequest, sent: bool) -> Vec<(String, bool)> {
+    let long_default = crate::cross::openai_cache_outlives_five_minutes(&r.extras);
+    let lasts_an_hour = |ttl: Option<&kaeso_kpp::CacheTtl>| match ttl {
+        Some(kaeso_kpp::CacheTtl::OneHour) => Some(true),
+        Some(kaeso_kpp::CacheTtl::FiveMinutes) => Some(false),
+        None => Some(long_default),
+        Some(_) => None,
+    };
+    fn walk(
+        list: &[Block],
+        prefix: &str,
+        sent: bool,
+        lasts_an_hour: &dyn Fn(Option<&kaeso_kpp::CacheTtl>) -> Option<bool>,
+        out: &mut Vec<(String, bool)>,
+    ) {
+        for (j, b) in list.iter().enumerate() {
+            if let Block::ToolResult(t) = b {
+                walk(
+                    &t.content,
+                    &format!("{prefix}[{j}].content"),
+                    sent,
+                    lasts_an_hour,
+                    out,
+                );
+            }
+            if let Some(long) = b
+                .cache()
+                .filter(|_| !sent || super::request::takes_cache_control(b))
+                .and_then(|hint| lasts_an_hour(hint.ttl.as_ref()))
+            {
+                out.push((format!("{prefix}[{j}]"), long));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (i, t) in r.tools.iter().enumerate() {
+        if let ToolDef::Function(f) = t
+            && let Some(long) = f.cache.as_ref().and_then(|h| lasts_an_hour(h.ttl.as_ref()))
+        {
+            out.push((format!("tools[{i}]"), long));
+        }
+    }
+    walk(&r.system, "system", sent, &lasts_an_hour, &mut out);
+    for (i, m) in r.messages.iter().enumerate() {
+        walk(
+            &m.blocks,
+            &format!("messages[{i}].blocks"),
+            sent,
+            &lasts_an_hour,
+            &mut out,
+        );
+    }
+    out
 }

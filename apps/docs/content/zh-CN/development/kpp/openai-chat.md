@@ -38,6 +38,7 @@ nav: OpenAI Chat
 | `n` | 为 `1` 时记为形式标记 `n` | `n > 1`：`Unsupported`（`n`，见[采样参数](sampling.md)），作为 Kaeso 自身的限制：每个请求一个选项，需要更多时由应用发送多个请求；`0`：`InvalidRequest`。 |
 | `reasoning_effort` | `reasoning.effort`（类型化） | 来自其他方言时（[推理强度与预算](reasoning.md#推理强度与预算)）：显式的推理强度保持不变；Anthropic `thinking.disabled` 变为 `none`；预算变为 `low`（低于 4,096）、`medium`（4,096 到 16,383）或 `high`（16,384 及以上）。取值为 `none` 到 `max`；未知值保留为 `ReasoningEffort::Other`，对 Chat 应用原样透传，而对来自其他方言的请求，`check()` 会拒绝规范枚举之外的值（`reasoning.effort`）。 |
 | `reasoning` `{effort, max_tokens, enabled, exclude}`（OpenRouter） | `reasoning`（类型化：`effort`、`budget_tokens`、`mode`、`exclude`） | OpenRouter 的统一推理对象。`max_tokens`（正整数）设置 `mode = Enabled` 和 `budget_tokens`；`enabled: true` 设置 `Adaptive` 而不强制指定强度；`enabled: false` 设置 `Disabled`；`exclude: true` 在回复和流中隐藏推理，同时保留 `reasoning_tokens`。冲突组合（`reasoning_effort` 与 `reasoning.effort` 不同、`effort` 与 `max_tokens` 共存、`enabled: false` 与强度或预算共存、`enabled: true` 与 `effort: "none"` 共存、`max_tokens: 0`）为 `InvalidRequest`。未知键为 extras `reasoning.<key>`，对没有 `with_reasoning_object()` 的服务商和跨方言时都会被拒绝。带 `with_reasoning_object()` 的服务商（OpenRouter、Vercel、Ollama Cloud）收回 `reasoning` 对象；OpenAI 和其他 Chat 服务商改为收到 `reasoning_effort`（或各自的思考开关）。 |
+| `output_config` `{effort}`（Anthropic 的） | `reasoning.effort`（类型化） | Grok Build（原 Cursor）会为 Claude 模型发送它及下文的 Anthropic 形式。同 `reasoning_effort`；值不同 → `InvalidRequest`；其他键 → `Unsupported`。 |
 | `response_format` `{type: text}` | `output = Text`（类型化） | 形式标记 `response_format_text`；未知键为 extras `response_format.<key>`。 |
 | `response_format` `{type: json_object}` | `output = JsonObject`（类型化） | 未知键为 extras `response_format.<key>`。 |
 | `response_format` `{type: json_schema, json_schema: {name, description, schema, strict}}` | `output = JsonSchema`（类型化） | 未知键为 extras（嵌套的为 `json_schema.<key>`）。缺少 `schema`：`{}` + 形式标记 `schema_absent`；缺少 `json_schema` 对象：`InvalidRequest`。来自其他方言、没有名称的 schema 以 `name: "response"` 发送（[结构化输出](cross-format.md#结构化输出)）。 |
@@ -46,6 +47,7 @@ nav: OpenAI Chat
 | `tools[]` 其他类型（`custom`） | `ToolDef::Unknown` | 仅限同一方言。 |
 | `tool_choice` `"auto"`、`"none"`、`"required"` | `ToolChoice::Auto`、`None`、`Required`（类型化） | |
 | `tool_choice` `{type: function, function: {name}}` | `ToolChoice::Tool(name)`（类型化） | 带有未知键时：`ToolChoice::Unknown`。 |
+| `tool_choice` `{type: auto \| none \| any}`、`{type: tool, name}`（Anthropic 的） | `ToolChoice::Auto`、`None`、`Required`、`Tool(name)`（类型化） | 其他键，或 `name` 用错类型 → `InvalidRequest`。 |
 | `tool_choice` `allowed_tools`、`custom`、其他字符串 | `ToolChoice::Unknown` | 仅限同一方言。 |
 | `parallel_tool_calls` | `parallel_tool_calls`（类型化） | |
 | `safety_identifier` | `user`（类型化） | KPP `user` 是用于滥用监测的最终用户 ID，这正是 `safety_identifier` 的含义。 |
@@ -96,6 +98,7 @@ nav: OpenAI Chat
 |---|---|---|
 | `text` | `Block::Text` | 未知键：块的 extras。 |
 | `prompt_cache_breakpoint`（文本、图像和文件部分） | `cache: CacheHint { ttl: None }`，绑定到 Chat | 两者都标记可复用前缀的结尾；TTL 来自 `prompt_cache_options`。只有来自 Chat 的提示会被发回；来自其他方言的提示会被丢弃（[缓存提示](cross-format.md#缓存提示)）。`mode` 不是 `explicit` 时：形式标记 `mode`。 |
+| 文本部分上的 `cache_control` `{type: ephemeral, ttl?}`（OpenRouter 的、Anthropic 的） | `TextBlock.cache` | Chat 服务商原样收到该部分；其他值对其他格式 → `Unsupported`。 |
 | `image_url.url`（`https:`） | `Block::Image { source: Url }` | |
 | `image_url.url`（`data:<type>[;params];base64,<data>`，RFC 2397，协议名和 `base64` 大小写均可） | `Block::Image { source: Base64 }` | 不是 `data:<type>;base64` 的头部，例如带参数（`;name=a.png`）或大写，会在形式标记 `data_url` 中原样保留，`file.file_data` 也一样。不是 base64 或没有媒体类型的 data URL 仍为 `Url`。 |
 | `image_url.detail` | extras `image_url.detail` | 在 [Extras 允许列表](cross-format.md#extras)中：对其他方言静默丢弃。 |

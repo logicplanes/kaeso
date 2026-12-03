@@ -729,7 +729,7 @@ fn cache_slot(b: &mut Block) -> Option<&mut Option<CacheHint>> {
     }
 }
 
-fn takes_cache_control(b: &Block) -> bool {
+pub(super) fn takes_cache_control(b: &Block) -> bool {
     match b {
         Block::Text(t) => !t.text.is_empty(),
         Block::Image(_) | Block::Document(_) | Block::ToolCall(_) | Block::ToolResult(_) => true,
@@ -802,7 +802,7 @@ fn move_hints_off_empty_text(blocks: &mut [Block]) {
     }
 }
 
-fn app_hints_for_anthropic(r: &GenerateRequest) -> GenerateRequest {
+pub(super) fn app_hints_for_anthropic(r: &GenerateRequest) -> GenerateRequest {
     let mut r = r.clone();
     move_hints_off_empty_text(&mut r.system);
     for m in &mut r.messages {

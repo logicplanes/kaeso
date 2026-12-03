@@ -326,6 +326,9 @@ pub fn is_droppable_value(origin: DialectId, scope: &str, key: &str, value: &Raw
             matches!(value.parse::<String>().as_deref(), Ok("low" | "high"))
         }
         (DialectId::OpenAiChat, "image", "providerOptions") => grok_build_options(value),
+        (DialectId::OpenAiChat, "text", "cache_control") => {
+            crate::openai_chat::cache_control_hint(value).is_some()
+        }
         _ => false,
     }
 }
