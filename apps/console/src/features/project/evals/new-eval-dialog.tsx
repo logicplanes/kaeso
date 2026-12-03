@@ -158,7 +158,13 @@ export function NewEvalDialog({
           <Dialog.Close>
             <Button>{common.cancel()}</Button>
           </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={start.isPending} onClick={() => start.mutate()}>
+          <Button
+            variant="primary"
+            disabled={!!reason}
+            {...(reason ? { disabledReason: reason } : {})}
+            loading={start.isPending}
+            onClick={() => start.mutate()}
+          >
             {t("project.evals.start", "Start eval")}
           </Button>
         </>
@@ -170,7 +176,10 @@ export function NewEvalDialog({
           fullWidth
           label={t("project.evals.dataset", "Dataset")}
           placeholder={t("project.evals.noDatasets", "No dataset with items")}
-          options={usable.map((d) => ({ value: d.id, label: t("project.evals.datasetOption", "{name} ({count} items)", { name: d.name, count: d.item_count }) }))}
+          options={usable.map((d) => ({
+            value: d.id,
+            label: t("project.evals.datasetOption", "{name} ({count} items)", { name: d.name, count: d.item_count }),
+          }))}
           value={dataset ?? ""}
           onValueChange={(v) => setPicked(v)}
           error={err("dataset_id")}
@@ -210,7 +219,10 @@ export function NewEvalDialog({
                 <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
                   <Select
                     label={t("project.evals.prompt", "Prompt")}
-                    options={[{ value: NONE, label: t("project.evals.noPrompt", "None: the item's own messages") }, ...activePrompts.map((p) => ({ value: p.id, label: p.name }))]}
+                    options={[
+                      { value: NONE, label: t("project.evals.noPrompt", "None: the item's own messages") },
+                      ...activePrompts.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
                     value={c.prompt}
                     onValueChange={(v) => setCandidate(i, { prompt: v, version: PRODUCTION })}
                     error={err(`candidates[${i}].prompt`)}
@@ -219,8 +231,13 @@ export function NewEvalDialog({
                     <Select
                       label={t("project.evals.version", "Version")}
                       options={[
-                        ...(production ? [{ value: PRODUCTION, label: t("project.evals.production", "Production ({version})", { version: versionName(production) }) }] : []),
-                        ...Array.from({ length: prompt.latest_version }, (_, k) => prompt.latest_version - k).map((v) => ({ value: String(v), label: versionName(v) })),
+                        ...(production
+                          ? [{ value: PRODUCTION, label: t("project.evals.production", "Production ({version})", { version: versionName(production) }) }]
+                          : []),
+                        ...Array.from({ length: prompt.latest_version }, (_, k) => prompt.latest_version - k).map((v) => ({
+                          value: String(v),
+                          label: versionName(v),
+                        })),
                       ]}
                       value={c.version === PRODUCTION && !production ? String(prompt.latest_version) : c.version}
                       onValueChange={(v) => setCandidate(i, { version: v })}
@@ -351,15 +368,15 @@ export function NewEvalDialog({
             {estimate.isError
               ? estimate.error.message
               : shown
-                ? (estimate.data.complete
-                    ? t("project.evals.estimate", "About {cost} for {calls, plural, one {# call} other {# calls}}", {
-                        cost: shown.money.cost(shown.amount),
-                        calls: estimate.data.calls,
-                      })
-                    : t("project.evals.estimateAtLeast", "At least {cost} for {calls, plural, one {# call} other {# calls}}; some models have no price", {
-                        cost: shown.money.cost(shown.amount),
-                        calls: estimate.data.calls,
-                      }))
+                ? estimate.data.complete
+                  ? t("project.evals.estimate", "About {cost} for {calls, plural, one {# call} other {# calls}}", {
+                      cost: shown.money.cost(shown.amount),
+                      calls: estimate.data.calls,
+                    })
+                  : t("project.evals.estimateAtLeast", "At least {cost} for {calls, plural, one {# call} other {# calls}}; some models have no price", {
+                      cost: shown.money.cost(shown.amount),
+                      calls: estimate.data.calls,
+                    })
                 : t("project.evals.estimating", "Estimating the cost…")}
           </Text>
         )}

@@ -55,7 +55,14 @@ const run = (e: Partial<EvalView> = {}): EvalView => ({
   cancel_requested_at: null,
   candidates: [
     candidate(),
-    candidate({ id: "cand_haiku", position: 1, model: "anthropic/claude-haiku-4-5", prompt: { id: "prompt_support", name: "support-reply", version: 3 }, mean_latency_ms: null, scorers: [] }),
+    candidate({
+      id: "cand_haiku",
+      position: 1,
+      model: "anthropic/claude-haiku-4-5",
+      prompt: { id: "prompt_support", name: "support-reply", version: 3 },
+      mean_latency_ms: null,
+      scorers: [],
+    }),
   ],
   ...e,
 });
@@ -109,7 +116,18 @@ const items: EvalItemView[] = [
         output_tokens: 20,
         latency_ms: 800,
         error: null,
-        feedback: [{ name: "helpful", score: 1, kind: "numeric", comment: null, user: null, author_kind: "user", author_id: "usr_owner", updated_at: "2026-10-14T09:02:00Z" }],
+        feedback: [
+          {
+            name: "helpful",
+            score: 1,
+            kind: "numeric",
+            comment: null,
+            user: null,
+            author_kind: "user",
+            author_id: "usr_owner",
+            updated_at: "2026-10-14T09:02:00Z",
+          },
+        ],
       },
       {
         candidate_id: "cand_haiku",
@@ -150,14 +168,32 @@ const items: EvalItemView[] = [
         error: null,
         feedback: [],
       },
-      { candidate_id: "cand_haiku", state: "pending", request_id: null, text: null, message: null, scores: [], cost: null, input_tokens: null, output_tokens: null, latency_ms: null, error: null, feedback: [] },
+      {
+        candidate_id: "cand_haiku",
+        state: "pending",
+        request_id: null,
+        text: null,
+        message: null,
+        scores: [],
+        cost: null,
+        input_tokens: null,
+        output_tokens: null,
+        latency_ms: null,
+        error: null,
+        feedback: [],
+      },
     ],
   },
 ];
 
 function evalsApi(list: EvalView[] = [run()]) {
   on("GET", EVALS, page(list));
-  on("GET", EVAL, ({ params }: { params: Record<string, string> }) => list.find((e) => e.id === params.eval) ?? apiError(404, "not_found", "No such eval, or you cannot see it."));
+  on(
+    "GET",
+    EVAL,
+    ({ params }: { params: Record<string, string> }) =>
+      list.find((e) => e.id === params.eval) ?? apiError(404, "not_found", "No such eval, or you cannot see it."),
+  );
   on("GET", `${EVAL}/results`, page(items));
   on("GET", DATASETS, page([dataset(), dataset({ id: "dset_empty", name: "Empty", item_count: 0 })]));
   on("GET", "orgs/:org/projects/:project/prompts", page([prompt(), prompt({ id: "prompt_none", name: "unlabelled", labels: [], latest_version: 1 })]));
@@ -230,7 +266,12 @@ describe("EvalsPage", () => {
 
   it("starts an eval with candidates, a prompt version and scorers, and shows the estimate", async () => {
     signedIn();
-    projectData({ models: [catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-4o" }), catalogueModel({ id: "cm_haiku", provider: "anthropic", model_id: "claude-haiku-4-5" })] });
+    projectData({
+      models: [
+        catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-4o" }),
+        catalogueModel({ id: "cm_haiku", provider: "anthropic", model_id: "claude-haiku-4-5" }),
+      ],
+    });
     evalsApi([]);
     on("POST", `${EVALS}/estimate`, { calls: 4, cost: "0.02", converted_cost: "0.02", currency: "USD", complete: false });
     let refuse = true;
@@ -300,12 +341,18 @@ describe("EvalsPage", () => {
     Object.defineProperty(window, "showSaveFilePicker", {
       configurable: true,
       writable: true,
-      value: async () => ({ name: "eval.csv", createWritable: async () => new WritableStream<Uint8Array>({ write: (c) => void written.push(decoder.decode(c)) }) }),
+      value: async () => ({
+        name: "eval.csv",
+        createWritable: async () => new WritableStream<Uint8Array>({ write: (c) => void written.push(decoder.decode(c)) }),
+      }),
     });
     on("GET", `${EVAL}/export`, () => new Response("item_id\n", { status: 200, headers: { "content-type": "text/csv" } }));
     const { user } = await renderApp(projectPath("evals?eval=eval_one"));
     const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
-    expect(await within(sheet).findByRole("link", { name: "Support mail" })).toHaveAttribute("href", expect.stringContaining("evals?tab=datasets&dataset=dset_support"));
+    expect(await within(sheet).findByRole("link", { name: "Support mail" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("evals?tab=datasets&dataset=dset_support"),
+    );
     const table = within(sheet).getByRole("table", { name: "How the candidates did" });
     expect(table).toHaveTextContent("openai/gpt-4o");
     expect(table).toHaveTextContent("50% passed, mean 0.5");
@@ -349,7 +396,10 @@ describe("EvalsPage", () => {
     signedIn();
     projectData();
     const running = run({ state: "running", finished_at: null, estimate_complete: false, started_by_user: null, started_by_service_account: "sa_ci" });
-    evalsApi([running, run({ id: "eval_budget", state: "budget_exhausted", state_reason: "Budget used up: the project's 1 request per month.", estimate: null })]);
+    evalsApi([
+      running,
+      run({ id: "eval_budget", state: "budget_exhausted", state_reason: "Budget used up: the project's 1 request per month.", estimate: null }),
+    ]);
     on("POST", `${EVAL}/cancel`, run({ state: "cancelled" }));
     const { user, router } = await renderApp(projectPath("evals?eval=eval_one"));
     const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });

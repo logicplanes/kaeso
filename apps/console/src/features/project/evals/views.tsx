@@ -23,7 +23,14 @@ export function EvalsViews({ org, project, search }: { org: string; project: str
   if (!runs || search.tab === "datasets") {
     const scope: Pick<DatasetsSearch, "scope"> = search.scope === "archived" || search.scope === "all" ? { scope: search.scope } : {};
     const tabs = runs ? <ViewTabs value="datasets" onChange={go} /> : undefined;
-    return <DatasetsPage org={org} project={project} search={{ ...(runs ? { tab: "datasets" } : {}), ...(dataset ? { dataset } : {}), ...scope, ...add }} tabs={tabs} />;
+    return (
+      <DatasetsPage
+        org={org}
+        project={project}
+        search={{ ...(runs ? { tab: "datasets" } : {}), ...(dataset ? { dataset } : {}), ...scope, ...add }}
+        tabs={tabs}
+      />
+    );
   }
   const run = text(search.eval);
   return (

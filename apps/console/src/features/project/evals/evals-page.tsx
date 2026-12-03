@@ -73,7 +73,14 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
   const bare = evals.isSuccess && items.length === 0;
   return (
     <>
-      <ProjectHeader org={org} project={project} page={t("project.evals.title", "Evals")} path="evals" tabs={tabs} actions={bare ? undefined : addButton("sm")} />
+      <ProjectHeader
+        org={org}
+        project={project}
+        page={t("project.evals.title", "Evals")}
+        path="evals"
+        tabs={tabs}
+        actions={bare ? undefined : addButton("sm")}
+      />
       <AppFrame.Body padding="list">
         {evals.isPending ? (
           <List aria-label={t("project.evals.title", "Evals")} items={[]} loading />

@@ -761,16 +761,16 @@ function Overview({
                         label: t("logs.filter.source", "Source"),
                         value: targets.eval ? <Opens href={targets.eval}>{t("logs.source.eval", "Eval")}</Opens> : t("logs.source.eval", "Eval"),
                       }
-                  : {
-                      label: t("logs.column.key", "Key"),
-                      value: e.key_id ? (
-                        <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
-                          <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
-                        </Filtered>
-                      ) : (
-                        "—"
-                      ),
-                    },
+                    : {
+                        label: t("logs.column.key", "Key"),
+                        value: e.key_id ? (
+                          <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
+                            <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
+                          </Filtered>
+                        ) : (
+                          "—"
+                        ),
+                      },
             { label: t("logs.inspector.clientIp", "Client IP"), value: <Long mono>{e.client_ip}</Long> },
             ...(e.client
               ? [

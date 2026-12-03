@@ -47,7 +47,9 @@ type Score = { scorer: number; name: string; score: number | null; passed: boole
 const scoresOf = (r: ResultView): Score[] => (Array.isArray(r.scores) ? (r.scores as unknown as Score[]) : []);
 
 export const candidateName = (c: CandidateView): string =>
-  c.prompt ? t("project.evals.withPrompt", "{model} with {prompt} {version}", { model: c.model, prompt: c.prompt.name, version: versionName(c.prompt.version) }) : c.model;
+  c.prompt
+    ? t("project.evals.withPrompt", "{model} with {prompt} {version}", { model: c.model, prompt: c.prompt.name, version: versionName(c.prompt.version) })
+    : c.model;
 
 export function EvalSheet({ org, project, evalId, onClose }: { org: string; project: string; evalId: string | undefined; onClose: () => void }) {
   const run = useQuery({ ...evalQuery(org, project, evalId ?? ""), enabled: !!evalId });
@@ -93,14 +95,14 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
   const { ended, total } = progress(e);
   const dataset = datasets.data?.find((d) => d.id === e.dataset_id);
   const canRun = rights.has("evals.run");
-  const by = e.started_by_user
-    ? partyName({ kind: "user", id: e.started_by_user })
-    : partyName({ kind: "service_account", id: e.started_by_service_account });
+  const by = e.started_by_user ? partyName({ kind: "user", id: e.started_by_user }) : partyName({ kind: "service_account", id: e.started_by_service_account });
   const estimate = e.estimate && shownCost({ cost: e.estimate, currency: "USD" });
 
   return (
     <div className="flex flex-col gap-24">
-      {(e.state === "budget_exhausted" || e.state === "failed") && e.state_reason && <Banner tone={stateTone(e.state) === "danger" ? "danger" : "warning"}>{e.state_reason}</Banner>}
+      {(e.state === "budget_exhausted" || e.state === "failed") && e.state_reason && (
+        <Banner tone={stateTone(e.state) === "danger" ? "danger" : "warning"}>{e.state_reason}</Banner>
+      )}
       <KeyValue
         items={[
           { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(e.state)}>{stateLabel(e.state)}</Badge> },
@@ -108,7 +110,11 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
             label: t("project.evals.dataset", "Dataset"),
             value: <Link href={`/orgs/${org}/projects/${project}/evals?tab=datasets&dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,
           },
-          { label: t("project.evals.startedBy", "Started by"), value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }), wrap: true },
+          {
+            label: t("project.evals.startedBy", "Started by"),
+            value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }),
+            wrap: true,
+          },
           ...(estimate
             ? [
                 {
@@ -134,7 +140,11 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
             variant="danger"
             leadingIcon={icons.stop}
             disabled={!canRun || !!e.cancel_requested_at}
-            {...(!canRun ? { disabledReason: needs("evals.run") } : e.cancel_requested_at ? { disabledReason: t("project.evals.cancelling", "Cancelling") } : {})}
+            {...(!canRun
+              ? { disabledReason: needs("evals.run") }
+              : e.cancel_requested_at
+                ? { disabledReason: t("project.evals.cancelling", "Cancelling") }
+                : {})}
             onClick={() => setCancelling(true)}
           >
             {t("project.evals.cancel", "Cancel eval")}
@@ -266,9 +276,17 @@ function ResultBadge({ n, result }: { n: number; result: ResultView }) {
 function ResultDialog({ org, project, run, item, onClose }: { org: string; project: string; run: EvalView; item: EvalItemView; onClose: () => void }) {
   const expected = expectedText(item.expected);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" anchor="top" title={item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset")}>
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="lg"
+      anchor="top"
+      title={item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset")}
+    >
       <div className="flex flex-col gap-24">
-        {item.input ? <CodeBlock title={t("project.evals.request", "Request")} lang="json" code={JSON.stringify(item.input, null, 2)} collapseAfter={8} /> : null}
+        {item.input ? (
+          <CodeBlock title={t("project.evals.request", "Request")} lang="json" code={JSON.stringify(item.input, null, 2)} collapseAfter={8} />
+        ) : null}
         {expected && <CodeBlock title={t("project.evals.expected", "Expected reply")} lang="text" code={expected} wrap />}
         {item.results.map((r) => {
           const c = run.candidates.find((x) => x.id === r.candidate_id);

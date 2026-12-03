@@ -83,7 +83,9 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
       <AppFrame.Body padding="list">
         {!(datasets.isSuccess && datasets.data.length === 0) && (
           <FilterRow
-            tabs={<ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
+            tabs={
+              <ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />
+            }
           />
         )}
         {datasets.isPending ? (
