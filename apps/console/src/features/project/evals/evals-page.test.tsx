@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import type { CandidateView, DatasetView, EvalItemView, EvalView, PromptView } from "~/api/generated/types";
+import type { CandidateView, DatasetView, EvalItemView, EvalView, PromptView, ResultView } from "~/api/generated/types";
 import { signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { catalogueModel, projectData, projectPath } from "~/test/fixtures/project";
@@ -203,7 +204,7 @@ const body = (method: string, path: string) => requests(method, path).at(-1)?.bo
 
 describe("eval text", () => {
   it("names states, scorers and progress", () => {
-    expect(stateLabel("budget_exhausted")).toBe("Budget used up");
+    expect(["budget_exhausted", "cancelled", "failed"].map(stateLabel)).toEqual(["Budget used up", "Cancelled", "Failed"]);
     expect(stateLabel("other")).toBe("other");
     expect(scorerName("json_schema")).toBe("JSON Schema");
     expect(scorerName("other")).toBe("other");
@@ -254,6 +255,8 @@ describe("EvalsPage", () => {
     await renderApp(projectPath("evals"));
     expect(await screen.findByText("No evals yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Read about evals/ })).toHaveAttribute("href", expect.stringContaining("/console/evals"));
+    await userEvent.click(screen.getByRole("button", { name: "New eval" }));
+    expect(await screen.findByRole("dialog", { name: /New eval/ })).toBeInTheDocument();
   });
 
   it("says why the evals couldn't load", async () => {
@@ -440,5 +443,208 @@ describe("EvalsPage", () => {
     const sheet = await screen.findByRole("dialog", { name: /gpt/i });
     expect(await within(sheet).findByRole("link", { name: "Eval" })).toHaveAttribute("href", expect.stringContaining("evals?eval=eval_one"));
     expect(screen.getByRole("row", { name: /req_0003|Eval/ })).toHaveTextContent("Eval");
+  });
+});
+
+const result = (r: Partial<ResultView> = {}): ResultView => ({
+  candidate_id: "cand_gpt",
+  state: "done",
+  request_id: null,
+  text: "Yes.",
+  message: null,
+  scores: [],
+  cost: null,
+  input_tokens: null,
+  output_tokens: null,
+  latency_ms: null,
+  error: null,
+  feedback: [],
+  ...r,
+});
+const ctrlEnter = "{Control>}{Enter}{/Control}";
+
+describe("the eval forms and sheets", () => {
+  it("open and close from the keyboard, and open a run from the list", async () => {
+    signedIn();
+    projectData();
+    evalsApi();
+    const { user, router } = await renderApp(projectPath("evals"));
+    const grid = await screen.findByRole("grid", { name: "Evals" });
+    await user.keyboard("c");
+    await screen.findByRole("dialog", { name: /New eval/ });
+    await user.keyboard(ctrlEnter);
+    expect(requests("POST", EVALS)).toHaveLength(0);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New eval/ })).not.toBeInTheDocument());
+    await user.click(within(grid).getByText("GPT against Haiku"));
+    await screen.findByRole("dialog", { name: "GPT against Haiku" });
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ eval: "eval_one" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("eval"));
+    await user.click(screen.getByRole("tab", { name: "Datasets" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "datasets" }));
+    await user.click(await screen.findByRole("tab", { name: "Evals" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("tab"));
+  });
+
+  it("fills in every kind of field and shows the estimate as it changes", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-4o" })] });
+    evalsApi([]);
+    on("GET", DATASETS, page([dataset(), dataset({ id: "dset_billing", name: "Billing", item_count: 3 })]));
+    let estimates = 0;
+    on("POST", `${EVALS}/estimate`, () =>
+      ++estimates === 1
+        ? apiError(400, "invalid_request", "That scorer can't run here.")
+        : { calls: 3, cost: "0.03", converted_cost: "0.03", currency: "USD", complete: true },
+    );
+    let refuse = true;
+    on("POST", EVALS, () => {
+      if (refuse) {
+        refuse = false;
+        return apiError(400, "invalid_request", "An eval compares candidates that differ.", { param: "candidates" });
+      }
+      return run({ id: "eval_new", name: "Every scorer" });
+    });
+    on("GET", `${EVALS}/eval_new`, run({ id: "eval_new", name: "Every scorer" }));
+    const { user, router } = await renderApp(projectPath("evals?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    await user.click(within(dialog).getByRole("combobox", { name: "Dataset" }));
+    await user.click(await screen.findByRole("option", { name: /Billing/ }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Every scorer");
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
+    await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
+    expect(await within(dialog).findByText("That scorer can't run here.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Prompt" }));
+    await user.click(await screen.findByRole("option", { name: "unlabelled" }));
+    expect(within(dialog).getByRole("combobox", { name: "Version" })).toHaveTextContent("v1");
+    await user.type(within(dialog).getByRole("textbox", { name: "Passes at" }), "0.9");
+    await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Scorer 2" }));
+    await user.click(await screen.findByRole("option", { name: "Regular expression" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Pattern" }), "^Hi");
+    await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Scorer 3" }));
+    await user.click(await screen.findByRole("option", { name: "JSON Schema" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "JSON Schema" }), '{{"type": "object"}');
+    await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
+    await user.click(within(dialog).getByRole("button", { name: "Remove scorer 4" }));
+    await user.clear(within(dialog).getByRole("textbox", { name: "Calls at once" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Calls at once" }), "2");
+    expect(await within(dialog).findByText("About $0.03 for 3 calls")).toBeInTheDocument();
+    await user.keyboard(ctrlEnter);
+    expect(await within(dialog).findByText("An eval compares candidates that differ.")).toBeInTheDocument();
+    await user.keyboard(ctrlEnter);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ eval: "eval_new" }));
+    expect(body("POST", EVALS)).toEqual({
+      name: "Every scorer",
+      dataset_id: "dset_billing",
+      candidates: [{ model: "openai/gpt-4o", prompt: "prompt_none" }],
+      scorers: [
+        { type: "exact_match", threshold: 0.9 },
+        { type: "regex", pattern: "^Hi" },
+        { type: "json_schema", schema: { type: "object" } },
+      ],
+      concurrency: 2,
+    });
+  });
+
+  it("asks for a dataset with items, and holds candidates and scorers to their limits", async () => {
+    signedIn();
+    projectData();
+    evalsApi([]);
+    on("GET", DATASETS, page([dataset({ item_count: 0 })]));
+    const { user } = await renderApp(projectPath("evals?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Nothing to run");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Start eval" }), /Add a dataset with items first/);
+    const addCandidate = within(dialog).getByRole("button", { name: "Add candidate" });
+    for (let i = 1; i < 8; i++) await user.click(addCandidate);
+    await hoverReason(user, addCandidate, /at most 8 candidates/);
+    await user.click(within(dialog).getByRole("button", { name: "Remove candidate 8" }));
+    expect(within(dialog).queryByRole("button", { name: "Candidate 8" })).not.toBeInTheDocument();
+    const addScorer = within(dialog).getByRole("button", { name: "Add scorer" });
+    for (let i = 1; i < 16; i++) await user.click(addScorer);
+    await hoverReason(user, addScorer, /at most 16 scorers/);
+  });
+
+  it("shows a failed run, a dataset no longer listed, more results and each candidate's verdicts", async () => {
+    signedIn();
+    projectData();
+    const failed = run({
+      state: "failed",
+      state_reason: "The person who started it can no longer call these models.",
+      dataset_id: "dset_gone",
+      item_count: 0,
+      candidates: [candidate({ done: 0, open: 0, failed: 0, scorers: [{ scorer: 0, name: "exact_match", scored: 1, passed: 0, mean: null }] })],
+    });
+    evalsApi([failed, run({ id: "eval_two", name: "Stopping", state: "running", finished_at: null, cancel_requested_at: "2026-10-14T09:00:30Z" })]);
+    const more: EvalItemView[] = [
+      {
+        item_id: "ditem_3",
+        input: { messages: [{ role: "user", content: "Refund?" }] },
+        expected: null,
+        variables: {},
+        results: [
+          result({ scores: [{ scorer: 0, name: "exact_match", score: 1, passed: true, reason: "Good." }] }),
+          result({ candidate_id: "cand_gone", text: "No.", scores: [{ scorer: 0, name: "exact_match", score: 0.2, passed: false }] }),
+        ],
+      },
+    ];
+    on("GET", `${EVAL}/results`, ({ query }: { query: URLSearchParams }) => (query.get("after") ? page(more) : page(items, "cur_2")));
+    const { user, router } = await renderApp(projectPath("evals?eval=eval_one"));
+    const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
+    expect(await within(sheet).findByText("The person who started it can no longer call these models.")).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: "dset_gone" })).toBeInTheDocument();
+    expect(within(sheet).getByText("0 of 0")).toBeInTheDocument();
+    expect(within(sheet).getByRole("table", { name: "How the candidates did" })).toHaveTextContent("0% passed, mean 0");
+    await user.click(await within(sheet).findByRole("button", { name: "Show more" }));
+    const list = within(sheet).getByRole("grid", { name: "Items" });
+    expect(await within(list).findByText("Refund?")).toBeInTheDocument();
+    expect(list).toHaveTextContent("1: 1 of 1");
+    expect(list).toHaveTextContent("2: 0 of 1");
+    await user.click(within(list).getByText("Refund?"));
+    const dialog = await screen.findByRole("dialog", { name: "Refund?" });
+    expect(dialog).toHaveTextContent("1, passed: Good.");
+    expect(dialog).toHaveTextContent("cand_gone");
+    expect(dialog).toHaveTextContent("0.2, not passed");
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    await router.navigate({ href: projectPath("evals?eval=eval_two") });
+    const stopping = await screen.findByRole("dialog", { name: "Stopping" });
+    await hoverReason(user, await within(stopping).findByRole("button", { name: "Cancel eval" }), /Cancelling/);
+  });
+
+  it("shows only the datasets to someone who may not see evals, and pages through many evals", async () => {
+    signedIn({ projectRights: without("evals.view", "evals.run") });
+    projectData();
+    evalsApi([]);
+    await renderApp(projectPath("evals"));
+    expect(await screen.findByRole("heading", { name: "Datasets", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Evals" })).not.toBeInTheDocument();
+  });
+
+  it("lists evals across pages, naming a dataset it can't find by its id", async () => {
+    signedIn();
+    projectData();
+    evalsApi();
+    on("GET", EVALS, ({ query }: { query: URLSearchParams }) =>
+      query.get("after") ? page([run({ id: "eval_old", name: "Older", dataset_id: "dset_gone" })]) : page([run()], "cur_2"),
+    );
+    await renderApp(projectPath("evals"));
+    const grid = await screen.findByRole("grid", { name: "Evals" });
+    expect(await within(grid).findByText("Older")).toBeInTheDocument();
+    expect(grid).toHaveTextContent("dset_gone ·");
+  });
+
+  it("names an eval's calls without a link for someone who may not see evals", async () => {
+    signedIn({ projectRights: without("evals.view", "evals.run") });
+    projectData();
+    const row = logRow({ id: "req_0003", source: "eval", key_id: null, eval_run_id: "eval_one" });
+    logsData({ rows: [row], entries: [logEntry(row)] });
+    await renderApp(projectPath("logs?log=req_0003"));
+    const sheet = await screen.findByRole("dialog", { name: /gpt/i });
+    await within(sheet).findAllByText("Eval");
+    expect(within(sheet).queryByRole("link", { name: "Eval" })).not.toBeInTheDocument();
   });
 });

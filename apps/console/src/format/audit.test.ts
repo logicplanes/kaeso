@@ -76,6 +76,7 @@ describe("audit actions", () => {
     expect(targetKindLabel("webhook")).toBe("Webhook");
     expect(targetKindLabel("prompt")).toBe("Prompt");
     expect(targetKindLabel("dataset")).toBe("Dataset");
+    expect(targetKindLabel("eval")).toBe("Eval");
     expect(targetKindLabel("source")).toBe("Source");
     expect(auditActionOptions().find((o) => o.value === "source.")?.label).toBe("Sources: every action");
     expect(["mcp_server", "tool", "portal_grant", "guardrail"].map(targetKindLabel)).toEqual(["MCP server", "Tool", "Portal client", "Guardrail"]);

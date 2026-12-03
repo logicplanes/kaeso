@@ -44,7 +44,7 @@ import { isOpen, passRate, progress, scorerName, stateLabel, stateTone } from ".
 
 type Score = { scorer: number; name: string; score: number | null; passed: boolean | null; reason?: string };
 
-const scoresOf = (r: ResultView): Score[] => (Array.isArray(r.scores) ? (r.scores as unknown as Score[]) : []);
+const scoresOf = (r: ResultView): Score[] => r.scores as unknown as Score[];
 
 export const candidateName = (c: CandidateView): string =>
   c.prompt
@@ -173,7 +173,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
 }
 
 function Summary({ run }: { run: EvalView }) {
-  const scorers = (Array.isArray(run.scorers) ? run.scorers : []) as unknown as { type: string }[];
+  const scorers = run.scorers as unknown as { type: string }[];
   return (
     <Section title={t("project.evals.summary", "How the candidates did")} spacing="none">
       <Table aria-label={t("project.evals.summary", "How the candidates did")}>
