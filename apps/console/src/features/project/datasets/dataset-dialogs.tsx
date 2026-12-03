@@ -10,6 +10,9 @@ import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { expectedText, uploadLine } from "./text";
 
+// JSON, the same in every language.
+const VARIABLES_EXAMPLE = '{"company": "Acme"}';
+
 type Refusal = { message: string; param?: string | null | undefined } | null;
 
 /** Text that reads as JSON is kept as JSON, anything else as text. */
@@ -244,7 +247,7 @@ export function AddItemDialog({ org, project, dataset, open, onClose }: { org: s
         <Textarea
           label={t("project.datasets.variables", "Prompt variables")}
           description={t("project.datasets.variablesHint", "Values for the variables of a library prompt an eval fills in.")}
-          placeholder='{"company": "Acme"}'
+          placeholder={VARIABLES_EXAMPLE}
           value={variables}
           onChange={(e) => setVariables(e.target.value)}
           error={err("variables") ?? (vars ? undefined : notAnObject())}
@@ -347,7 +350,7 @@ export function ItemDialog({
           />
           <Textarea
             label={t("project.datasets.variables", "Prompt variables")}
-            placeholder='{"company": "Acme"}'
+            placeholder={VARIABLES_EXAMPLE}
             value={variables}
             onChange={(e) => setVariables(e.target.value)}
             error={fieldError(save.error, "variables") ?? (vars ? undefined : notAnObject())}
