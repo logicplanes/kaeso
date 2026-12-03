@@ -6,6 +6,7 @@ pub mod audio_length;
 mod cloudflare;
 mod codec;
 pub mod continuity;
+mod cost;
 pub mod cross;
 mod decisions;
 pub mod dispatch;
@@ -56,6 +57,7 @@ pub mod openai_chat;
 pub mod openai_decisions;
 pub mod openai_embeddings;
 pub mod openai_images;
+pub mod openai_realtime;
 pub mod openai_responses;
 pub mod openai_speech;
 pub mod openai_transcriptions;
@@ -80,6 +82,7 @@ pub use codec::{
     FORWARDED_HEADERS, HeaderList, JSON_MEDIA_TYPE, SHOULD_RETRY_HEADER, StreamDecoder,
     StreamEncoder, is_forwarded_header, parse_retry_after, should_retry,
 };
+pub use cost::{Amount, Cost, LocalCost, Pricer};
 pub use keepalive::HIDDEN_TEXT_PER_KEEPALIVE;
 pub use passthrough::{PassthroughStep, PassthroughSummary, PassthroughTally, StreamPassthrough};
 pub use tool_patterns::ToolPatterns;

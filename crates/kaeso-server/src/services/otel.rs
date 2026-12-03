@@ -1291,6 +1291,7 @@ mod tests {
             transcription: None,
             elevenlabs: None,
             realtime: None,
+            settled: None,
             media: None,
             video: None,
             generation: None,

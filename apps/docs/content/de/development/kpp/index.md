@@ -91,6 +91,7 @@ Beide Crates sind auf crates.io veröffentlicht. Ihr Bibliothekscode darf nur vo
 | `minimax_speech` | Text to Speech von MiniMax (`/v1/t2a_v2`) ([MiniMax Speech](minimax-speech.md)) |
 | `elevenlabs` | Die Endpunkte von ElevenLabs zum Erzeugen, Transkribieren, für Videos und zum Auflisten ([ElevenLabs](elevenlabs.md)) |
 | `openai_videos` | Die Videos API von OpenAI (`/v1/videos`) und die Form von Together AI ([OpenAI Videos](openai-videos.md)) |
+| `openai_realtime` | Die Ereignisse der Realtime-API von OpenAI über WebSocket, gelesen, aber nicht übersetzt ([OpenAI Realtime](openai-realtime.md)) |
 | `xai_videos` | Die Video-API von SpaceX ([SpaceX Videos](xai-videos.md)) |
 | `minimax_videos` | Die Video-APIs Hailuo und H3 von MiniMax ([MiniMax Videos](minimax-videos.md)) |
 | `zai_videos` | Die CogVideoX-API von Z.ai ([Z.ai Videos](zai-videos.md)) |
@@ -313,6 +314,7 @@ Verändert ein Pull Request die Ausgabe über Dialekte hinweg, prüfen Sie den S
 - [OpenAI Transcriptions](openai-transcriptions.md): Finden Sie, wohin jedes Feld der Transkriptions- und Übersetzungs-API von OpenAI in KPP gehört.
 - [ElevenLabs](elevenlabs.md): Sehen Sie, wie die Endpunkte von ElevenLabs für Sprache, Sound, Musik, Transkription und Video auf KPP abgebildet werden.
 - [OpenAI Videos](openai-videos.md): Finden Sie, wohin jedes Feld der Videos API von OpenAI in KPP gehört.
+- [OpenAI Realtime](openai-realtime.md): Sehen Sie, wie Kaeso die Ereignisse der Realtime-API von OpenAI liest.
 - [SpaceX Videos](xai-videos.md): Sehen Sie, wie Videojobs auf die Video-API Grok Imagine von SpaceX abgebildet werden.
 - [MiniMax Videos](minimax-videos.md): Sehen Sie, wie Videojobs auf die Video-APIs Hailuo und H3 von MiniMax abgebildet werden.
 - [Z.ai Videos](zai-videos.md): Sehen Sie, wie Videojobs auf die CogVideoX-API von Z.ai abgebildet werden.

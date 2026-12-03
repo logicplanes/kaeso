@@ -181,6 +181,8 @@ Schema `Message`。
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | Anthropic 按次计费的搜索；流的最后一次用量统计该回复的所有搜索。 |
 | 整个 `usage`（含 `server_tool_use`、`service_tier`、`inference_geo`、`iterations` 和未知键） | `usage.raw`（绑定到其来源） | 对 Anthropic 回复会以相同的键和值重新写出。 |
 
+`EncodeCtx` 中有 pricer 时，编码器把请求的费用以 `cost`、`cost_partial`、`cost_currency`、`cost_in_currency` 写入 `usage`，流式回复则写入最后一个用量事件（见[用量中的费用](cross-format.md#用量中的费用)）。
+
 来自其他方言的回复（`encode_response`）会得到 `type: "message"`、`role: "assistant"`、`stop_sequence: null`（或相应的序列）以及 `stop_details: null`。用量由类型化字段构建：`cache_creation` 来自细分数据或为 `null`，已知 `reasoning_tokens` 时会写出 `output_tokens_details`。
 
 - **停止原因。** `ContentFilter` 变为 `refusal`，因为 Anthropic 没有内容过滤类的停止原因。若 `Other(s)` 是 Anthropic 文档中的值，则写为 `s`；否则 `length`、`max_output_tokens` 和 `max_completion_tokens` 变为 `max_tokens`，`function_call` 和 `tool_calls` 变为 `tool_use`，`content_filter` 变为 `refusal`，其余一律变为 `end_turn`。自有的 `Other` 值按收到时的原样写出。

@@ -1,0 +1,18 @@
+{
+  "type": "session.update",
+  "session": {
+    "type": "transcription",
+    "audio": {
+      "input": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "transcription": {
+          "model": "gpt-4o-transcribe",
+          "language": "en"
+        }
+      }
+    }
+  }
+}

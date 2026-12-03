@@ -17,6 +17,7 @@ use super::parts::{
 use super::request::echo_body;
 use super::wire;
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
+use crate::cost::{Pricer, SNAKE};
 use crate::cross::{ReplyPolicy, reasoning_reply_policy};
 use crate::inline_media::Media;
 use crate::web_search;
@@ -111,6 +112,20 @@ pub(super) fn usage_node(u: &Usage) -> Node {
     if let Some(Value::Object(raw)) = u.raw_for(DIALECT) {
         for (k, v) in raw {
             node.insert(k, Node::Val(v.clone()));
+        }
+    }
+    node
+}
+
+pub(super) fn priced_usage_node(u: &Usage, pricer: Option<&Pricer>, last: bool) -> Node {
+    let mut node = usage_node(u);
+    if let Some(pricer) = pricer {
+        for name in SNAKE.names() {
+            node.remove(name);
+        }
+        let cost = if last { pricer.price(u) } else { None };
+        for (name, value) in cost.iter().flat_map(|c| SNAKE.fields(c)) {
+            node.insert(name, Node::Val(value));
         }
     }
     node
@@ -384,7 +399,7 @@ pub(super) fn decode_object(raw: &RawValue, origin: &Origin) -> Result<Response,
             None,
         )
     } else {
-        canonical(&resp, None, &Namespaces::default(), false)
+        canonical(&resp, None, &Namespaces::default(), false, None)
     };
     Overrides::diff_entries(&canon, raw, fields, &["output"]).record(&mut resp.extras, "");
     Ok(resp)
@@ -608,6 +623,7 @@ fn canonical(
     echo: Option<(&[(String, Node)], u64)>,
     namespaces: &Namespaces,
     exclude_reasoning: bool,
+    pricer: Option<&Pricer>,
 ) -> Node {
     let (status, incomplete) = status_for(&resp.stop);
     response_object(
@@ -616,7 +632,7 @@ fn canonical(
         status,
         incomplete,
         Node::Arr(output_items(resp, namespaces, exclude_reasoning)),
-        usage_node(&resp.usage),
+        priced_usage_node(&resp.usage, pricer, true),
         echo,
     )
 }
@@ -634,6 +650,7 @@ pub(super) fn encode(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError
                 echo.as_deref().map(|e| (e, created)),
                 &namespaces,
                 exclude_reasoning,
+                ctx.pricer.as_ref(),
             );
             apply(&resp.extras, DIALECT, "", &[], &mut node);
             to_body(&node)

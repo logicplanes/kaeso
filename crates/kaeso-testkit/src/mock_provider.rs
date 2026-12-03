@@ -166,6 +166,10 @@ pub(crate) struct Ctx {
 }
 
 impl Ctx {
+    pub(crate) fn fixtures(&self) -> &Path {
+        &self.fixtures
+    }
+
     pub(crate) fn record(&self, r: Received) {
         let mut list = self
             .shared
@@ -219,6 +223,10 @@ impl MockProvider {
             .route(
                 "/v1/speech-to-text/realtime",
                 axum::routing::get(crate::mock_realtime::socket),
+            )
+            .route(
+                "/v1/realtime",
+                axum::routing::get(crate::mock_realtime::openai_socket),
             )
             .fallback(handle)
             // Anthropic takes request bodies up to 32 MB, more than axum's default.

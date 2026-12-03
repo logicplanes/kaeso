@@ -168,6 +168,7 @@ Any format reaches any generation model in the project's catalogue, so a Gemini 
 | `POST /v1/images/generations`, `POST /v1/images/edits`, `POST /v1/images/variations` | OpenAI Images ([Images API](images.md)) |
 | `POST /v1/audio/speech` | OpenAI Speech ([Audio API](audio.md)) |
 | `POST /v1/audio/transcriptions`, `POST /v1/audio/translations` | OpenAI Transcriptions ([Audio API](audio.md)) |
+| `GET /v1/realtime`, a WebSocket | OpenAI Realtime ([realtime sessions](#realtime-sessions)) |
 | `POST /v1/videos`, `GET /v1/videos`, `GET /v1/videos/{video_id}`, `DELETE /v1/videos/{video_id}`, `GET /v1/videos/{video_id}/content`, `POST /v1/videos/{video_id}/remix` | OpenAI Videos ([Videos API](videos.md)) |
 | `POST /v1/files`, `GET /v1/files/{file_id}`, `DELETE /v1/files/{file_id}`, `GET /v1/files/{file_id}/content`, `POST /v1/batches`, `GET /v1/batches`, `GET /v1/batches/{batch_id}`, `POST /v1/batches/{batch_id}/cancel` | OpenAI Batch and Files ([Batches API](batches.md)) |
 | `POST /v1/messages/batches`, `GET /v1/messages/batches`, `GET /v1/messages/batches/{message_batch_id}`, `POST /v1/messages/batches/{message_batch_id}/cancel`, `DELETE /v1/messages/batches/{message_batch_id}`, `GET /v1/messages/batches/{message_batch_id}/results` | Anthropic Message Batches ([Message Batches API](message-batches.md)) |
@@ -273,6 +274,55 @@ A Gemini app calls `:streamGenerateContent?alt=sse` instead, as `google-genai` d
 - **Keepalives.** After 15 seconds without output, Kaeso writes a keepalive that the SDKs ignore: an SSE comment line in the OpenAI formats, a `ping` event in the Anthropic format, and a blank line in the Gemini format, because `google-genai` reads every other line as JSON. `KAESO_STREAMS_KEEPALIVE_INTERVAL` changes the interval or turns these off ([streams to apps](../self-hosting/configuration.md#streams-to-apps)). Kaeso also writes one, whatever the interval, while the provider streams something the app's format can't show, such as Claude's thinking for an OpenAI Chat app, once 1,024 bytes of it have built up.
 - **Failures.** Kaeso starts the stream at the provider's first output, or when the first keepalive is due. When the provider's stream fails before that, the app gets the error with its status, such as 429, as for a request that isn't streamed. A stream can't change its status once it has started: when the provider fails later, or ends the stream before the reply is complete, the stream ends with an error event in the app's format.
 - **Disconnects.** When the app disconnects before the stream's last event, Kaeso stops the provider's request at once and charges what was used. A stream whose last event reached the app counts as finished, even when the app disconnects right after it.
+
+## Realtime sessions
+
+Kaeso serves OpenAI's Realtime API over WebSocket, `GET /v1/realtime?model=…`, for OpenAI's realtime models such as `gpt-realtime-2.1`. The OpenAI SDKs' realtime clients work against Kaeso as they are:
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(base_url="https://kaeso.example.com/v1", api_key=os.environ["KAESO_API_KEY"])
+
+with client.realtime.connect(model="gpt-realtime-2.1") as connection:
+    connection.session.update(session={"type": "realtime", "output_modalities": ["text"]})
+    connection.conversation.item.create(
+        item={
+            "type": "message",
+            "role": "user",
+            "content": [{"type": "input_text", "text": "Say hello in one short sentence."}],
+        }
+    )
+    connection.response.create()
+    for event in connection:
+        if event.type == "response.output_text.delta":
+            print(event.delta, end="")
+        elif event.type == "response.done":
+            break
+```
+
+- **Key.** Send the Kaeso key as `Authorization: Bearer`. A browser, whose WebSocket can't set headers, sends it in the `openai-insecure-api-key.<key>` subprotocol next to `realtime`; Kaeso answers with `realtime` and never passes the key on. Kaeso opens OpenAI's socket with the project's OpenAI API key, which never reaches the app. A ChatGPT account can't open sessions, so the project needs an API key for OpenAI.
+- **Model.** Name the model in `model`; a socket without one gets 400. The name goes through the project's catalogue and the key's model access, like any request. An alias works: its route chooses a model and falls back while the session opens, and the model whose socket opens serves the whole session. A [best step](../concepts/alias-routes.md#best) takes its branches in the route's order, since sessions aren't measured. A `session.update` may name only that model or the name the session opened with. Any other gets an `error` event, isn't sent, and the session goes on.
+- **Limits.** A session counts as one request against the key's request rates, also when its alias falls back. When it opens, Kaeso reserves one response at its worst: the model's output limit and the rest of its context window, at the audio prices. These are KPMR's limits when a project set lower ones, since OpenAI isn't held to them. A budget with less room refuses the session with 429.
+- **While it runs.** After every response and every 30 seconds, Kaeso adds what the session used to the day's usage and its budgets. Other requests and sessions under the same budgets see it at once. When a hard spend budget runs out, Kaeso sends an `error` event with `insufficient_quota` and closes the session. It also closes it when its key is disabled, deleted or expires. A session ends after it is idle for `upstream.stream_idle_timeout`, after one hour, or when Kaeso restarts.
+- **Events.** Events pass between the app and OpenAI as they are written. Kaeso reads every event, in both directions, as a JSON object with a `type` of at most 16 MiB; one that isn't ends the session. Binary messages are refused.
+- **Errors.** What Kaeso refuses before the socket opens comes back over HTTP in OpenAI's error format. Later, Kaeso sends an `error` event, `{"type": "error", "error": {"type", "code", "message", "param", "event_id"}}`, whose `event_id` names the app's event it answers. When the session ends with it, Kaeso closes with 1008 for what the app can fix and 1011 otherwise. OpenAI's own `error` events reach the app with key fragments masked.
+- **Logs and costs.** The [request log](../console/request-logs.md) shows a session as one `realtime` request with its tokens, the seconds of audio sent and received, its duration and its cost. The cost is the sum of every `response.done`'s usage at KPMR's prices: text, audio and cached tokens in, text and audio tokens out. With content logging on, the entry keeps the session's instructions, the text the app sent and the transcripts OpenAI made, never audio. The last response is its reply. `kaeso-log-content: off` keeps a session's content out, as for any request.
+
+> [!NOTE]
+> OpenAI bills input audio transcription (`audio.input.transcription`) at the transcription model's price, outside `response.done`. Kaeso passes that usage on but doesn't add it to the session's cost.
+
+Kaeso doesn't serve these parts of the Realtime API and answers them with an OpenAI-format 400:
+
+| Not served | How an app asks for it |
+| --- | --- |
+| WebRTC | `POST /v1/realtime/calls` |
+| Ephemeral client secrets | `POST /v1/realtime/client_secrets`, `/v1/realtime/sessions`, `/v1/realtime/transcription_sessions`, or an `ek_…` secret as the key |
+| SIP | `/v1/realtime/calls/{call_id}/accept`, `reject`, `refer` and `hangup`, or `call_id` in the socket's address |
+| Transcription-only sessions | `session.update` with `"type": "transcription"`, answered with an `error` event |
+| Translation sessions | `/v1/realtime/translations` |
+| The beta interface | `OpenAI-Beta: realtime=v1` or the `openai-beta.realtime-v1` subprotocol |
 
 ## Keeping content out of the log
 
@@ -406,6 +456,24 @@ Chat Completions has no field for a model's reasoning, and the Gemini format has
 ## Response cache
 
 A project can answer a repeated identical request from a stored reply ([response cache](../console/response-cache.md)). Send `Cache-Control: no-cache` to ask the provider again and store the new reply, `Cache-Control: no-store` to skip the cache for that request, `Cache-Control: max-age=60` to take only a reply stored in the last minute, or `Cache-Control: only-if-cached` to answer from the cache or with 504, never calling the provider.
+
+## Cost in replies
+
+A reply's usage object says what the request cost, so coding tools, SDKs and evaluation tools show what Kaeso charged instead of pricing the tokens themselves. Chat Completions and Responses carry it as `usage.cost`, as OpenRouter does, the Messages API in `usage` and Gemini's API in `usageMetadata`.
+
+A stream says it once, in the usage it ends with: the Chat Completions chunk that `stream_options.include_usage` asks for, `response.completed`, `message_delta`, or Gemini's last chunk. With `stream_options.continuous_usage_stats`, the usage on each chunk has no cost, and the usage chunk at the end has it.
+
+| Member | Value |
+| --- | --- |
+| `cost` | The amount in USD as a number, as the request log entry says it; `0` for a response cache hit |
+| `cost_partial` | `true` when a part of the request had no price, so `cost` is less than the whole cost; absent otherwise |
+| `cost_currency`, `cost_in_currency` | The organization's currency and the amount in it at today's rate, when the currency isn't USD ([currencies](../concepts/currencies.md)) |
+
+Gemini's API spells the last three `costPartial`, `costCurrency` and `costInCurrency`. There is no `cost` when the model has no price at all. When the provider reports no usage, Kaeso estimates the tokens. A reply that isn't streamed then says the estimate's cost; a stream says none, as Kaeso estimates only after it ends. Embeddings, images, audio, reranking and decisions say their cost in the `kaeso-cost` header only.
+
+The playground and keys whose owner holds `costs.view` in the project get these members; other keys get none. A cost that a provider such as OpenRouter wrote into its own usage never reaches the app. The OpenAI and Anthropic SDKs keep the members as extra fields, such as `usage.cost` in Python. Google's Gen AI SDK leaves out members its types don't define; there, the raw body and the `kaeso-cost` header say the cost.
+
+Every project has these members on. A project whose apps refuse members their provider's API doesn't define turns them off with **Cost in replies** in its settings ([project settings](../console/organizations-and-projects.md#change-project-settings)). The `kaeso-cost` header and the request log stay.
 
 ## Response headers
 

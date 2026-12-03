@@ -231,6 +231,13 @@ describe("the sidebar in an organization", () => {
     await user.click(search);
     expect(await screen.findByPlaceholderText("Search pages, projects and members")).toBeInTheDocument();
   });
+
+  it("opens the command palette from the search row on the welcome page, outside every organization", async () => {
+    signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
+    const { user } = await renderApp("/");
+    await user.click(await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", { name: "Search" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
 });
 
 describe("the organization switcher", () => {

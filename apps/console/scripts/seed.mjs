@@ -132,7 +132,6 @@ async function buildOrg() {
 
   const projects = [];
   for (const project of PROJECTS) projects.push({ ...project, id: (await owner.post(`orgs/${org}/projects`, { name: project.name })).id });
-  for (const [i, project] of projects.entries()) await owner.put(`orgs/${org}/projects/${project.id}/avatar`, pictureUpload(i + 2));
 
   await owner.post(`orgs/${org}/credentials`, { provider: "openai", name: "Production", secret: "sk-proj-mock-0000000000000000openai" });
   await owner.post(`orgs/${org}/credentials`, { provider: "anthropic", name: "Production", secret: "sk-ant-mock-00000000000000anthropic" });

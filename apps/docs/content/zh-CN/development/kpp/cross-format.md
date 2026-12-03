@@ -261,6 +261,18 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 
 `Usage::input_tokens` 不含缓存读取和缓存写入，它们是单独的字段。这与 KPMR 目录中的价格一致，因此费用就是每项计数乘以其价格之和。服务商的原始用量对象总会保留。
 
+## 用量中的费用
+
+`kaeso_codecs::Cost` 表示网关收取的费用：以十进制字符串表示的美元金额（`Amount`）、是否有一部分没有价格（`partial`），以及以另一种货币表示的同一金额（`LocalCost`）。它不属于 KPP 的 `Usage`，因为没有任何服务商的回复会给出它：解码器从不填写它，OpenRouter 等服务商写入的 `cost` 保留在 `usage.raw` 中。
+
+编码器从 `EncodeCtx::pricer` 取得费用，它是一个 `Pricer`，编码器用回复结束时的用量调用它。有 pricer 时，每个编码器都会从每个用量对象中移除服务商写入的费用成员，并只把 pricer 给出的费用写入最后一个：回复的用量，或流结束时的用量。它转发的同方言服务商流也是如此。运行中的用量，例如 Chat Completions 在 `finish_reason` 之前的用量或 Gemini 较早数据块上的用量，不含费用。没有 pricer 时，用量按原样写出。金额最多有 15 位有效数字时才作为 JSON 数字写出，双精度浮点数能精确表示这样的数字；位数更多的金额不写出。
+
+| 线上格式 | KPP |
+|---|---|
+| `cost` | `Cost::usd`，为 JSON 数字，遵循 OpenRouter 的[用量统计](https://openrouter.ai/docs/cookbook/administration/usage-accounting) |
+| `cost_partial`（Gemini：`costPartial`） | `Cost::partial`；仅在为 `true` 时写出 |
+| `cost_currency`、`cost_in_currency`（Gemini：`costCurrency`、`costInCurrency`） | `Cost::local`；仅在设置时写出 |
+
 ## 系统消息
 
 对话开始之后的系统消息保存为 `Role::System` 消息。

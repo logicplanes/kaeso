@@ -1679,6 +1679,31 @@ expression: outcomes
       }
     }
   },
+  "usage-cost": {
+    "content": [
+      {
+        "text": "In a peaceful grove beneath a silver moon, a unicorn named Lumina discovered a hidden pool that reflected the stars. As she dipped her horn into the water, the pool began to shimmer, revealing a pathway to a magical realm of endless night skies. Filled with wonder, Lumina whispered a wish for all who dream to find their own hidden magic, and as she glanced back, her hoofprints sparkled like stardust.",
+        "type": "text"
+      }
+    ],
+    "id": "resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b",
+    "model": "gpt-6-astra",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 36,
+      "output_tokens": 87,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
   "web-search": {
     "content": [
       {
