@@ -1761,6 +1761,9 @@ impl Pump {
             o.usage = Some(estimate::complete(&reported, &self.tally, input));
             o.usage_estimated = true;
             count_estimate(EstimateReason::Cancelled, o.provider.unwrap_or_default());
+            if count {
+                self.rec.price_estimate_as_cached();
+            }
         }
         if self.app.stalled {
             let provider = self.rec.outcome().provider.unwrap_or_default();
