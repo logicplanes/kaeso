@@ -27,18 +27,19 @@ const expectedValue = (s: string): unknown => {
   }
 };
 
-/** A JSON object written in a field; `undefined` when it isn't one. */
-const objectValue = (s: string): Record<string, unknown> | undefined => {
+/** Prompt variables written in a field as a JSON object; `undefined` when it isn't one. The gateway refuses a value that
+ * isn't text and names the variable. */
+const objectValue = (s: string): Record<string, string> | undefined => {
   if (!s.trim()) return {};
   try {
     const v: unknown = JSON.parse(s);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : undefined;
   } catch {
     return undefined;
   }
 };
 
-const notAnObject = () => t("project.datasets.notAnObject", "Write a JSON object, such as {example}", { example: '{"company": "Acme"}' });
+const notAnObject = () => t("project.datasets.notAnObject", "Write a JSON object, such as {example}", { example: VARIABLES_EXAMPLE });
 
 export function NewDatasetDialog({ org, project, open, onClose }: { org: string; project: string; open: boolean; onClose: (created?: string) => void }) {
   const [name, setName] = useState("");

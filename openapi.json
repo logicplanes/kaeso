@@ -36051,20 +36051,39 @@
         ],
         "properties": {
           "expected": {
-            "type": "object",
             "description": "What a good reply holds: text, or any JSON."
           },
           "input": {
             "type": "object",
-            "description": "The request: an OpenAI Chat Completions body without `model`, such as\n`{\"messages\": [{\"role\": \"user\", \"content\": \"Where is my parcel?\"}]}`. Tools,\nimages and settings such as `temperature` are kept; `stream` is left out."
+            "description": "The request: an OpenAI Chat Completions body without `model`, such as\n`{\"messages\": [{\"role\": \"user\", \"content\": \"Where is my parcel?\"}]}`. Tools,\nimages and settings such as `temperature` are kept; `stream` is left out.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "metadata": {
-            "type": "object",
-            "description": "Anything else to keep with it, as a JSON object of up to 32 keys."
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Anything else to keep with it, as a JSON object of up to 32 keys.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "variables": {
-            "type": "object",
-            "description": "Values for the variables of a prompt an eval fills in, by name; strings only."
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values for the variables of a prompt an eval fills in, by name; strings only.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -36081,20 +36100,42 @@
         "description": "Changes to an item; `expected: null` removes what it expects.",
         "properties": {
           "expected": {
-            "type": "object",
             "description": "What a good reply holds; `null` for nothing."
           },
           "input": {
-            "type": "object",
-            "description": "A new request."
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A new request.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "metadata": {
-            "type": "object",
-            "description": "New metadata."
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "New metadata.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "variables": {
-            "type": "object",
-            "description": "New values for a prompt's variables."
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "New values for a prompt's variables.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -36140,7 +36181,6 @@
             "description": "The dataset."
           },
           "expected": {
-            "type": "object",
             "description": "What a good reply holds, for the eval's scorers: text, or any JSON; `null` for none."
           },
           "id": {
@@ -36149,11 +36189,19 @@
           },
           "input": {
             "type": "object",
-            "description": "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it."
+            "description": "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "metadata": {
             "type": "object",
-            "description": "Anything else to keep with it, such as where it came from."
+            "description": "Anything else to keep with it, such as where it came from.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "source_request_id": {
             "oneOf": [
@@ -36173,7 +36221,13 @@
           },
           "variables": {
             "type": "object",
-            "description": "Values for the variables of a prompt an eval fills in, by name."
+            "description": "Values for the variables of a prompt an eval fills in, by name.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },
@@ -41701,7 +41755,6 @@
                   "description": "The dataset."
                 },
                 "expected": {
-                  "type": "object",
                   "description": "What a good reply holds, for the eval's scorers: text, or any JSON; `null` for none."
                 },
                 "id": {
@@ -41710,11 +41763,19 @@
                 },
                 "input": {
                   "type": "object",
-                  "description": "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it."
+                  "description": "The request: an OpenAI Chat Completions body without `model`, as Kaeso writes it.",
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  }
                 },
                 "metadata": {
                   "type": "object",
-                  "description": "Anything else to keep with it, such as where it came from."
+                  "description": "Anything else to keep with it, such as where it came from.",
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  }
                 },
                 "source_request_id": {
                   "oneOf": [
@@ -41734,7 +41795,13 @@
                 },
                 "variables": {
                   "type": "object",
-                  "description": "Values for the variables of a prompt an eval fills in, by name."
+                  "description": "Values for the variables of a prompt an eval fills in, by name.",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  }
                 }
               }
             },
