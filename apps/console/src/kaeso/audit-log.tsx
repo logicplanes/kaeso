@@ -294,7 +294,7 @@ export function AuditLog({
                     set({
                       actor: undefined,
                       action: undefined,
-                      ...(about ? {} : { target: undefined }),
+                      target: undefined,
                       from: undefined,
                       to: undefined,
                       by_agents: undefined,

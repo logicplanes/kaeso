@@ -4,6 +4,7 @@ import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, project, signedIn, withRights } fro
 import { hoverReason, notifications, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+const fieldClear = () => screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"))!;
 
 const PATH = `/orgs/${ORG}/projects`;
 const PROJECTS = "orgs/:org/projects";
@@ -57,6 +58,9 @@ describe("organization projects", () => {
     expect(await screen.findByText("No projects match “billing”")).toBeInTheDocument();
     expect(screen.getByText("Search by another project name.")).toBeInTheDocument();
     await user.click(within(await list()).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    await user.type(search, "billing");
+    await user.click(fieldClear());
     expect(search).toHaveValue("");
     expect(await within(await list()).findByRole("gridcell", { name: /Support triage/ })).toBeInTheDocument();
   });

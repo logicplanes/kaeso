@@ -7,6 +7,7 @@ import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { atFixtureTime } from "~/test/clock";
 import { renderApp } from "~/test/render";
+const fieldClear = () => screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"))!;
 
 const PATH = "/settings/instance/users";
 const GRACE = instanceUser();
@@ -128,6 +129,10 @@ describe("instance users list", () => {
     expect(userQueries().at(-1)).toEqual({ limit: "100", search: "Nobody" });
     await user.click(within(table()).getByRole("button", { name: "Clear search" }));
     expect(search).toHaveValue("");
+    await user.type(search, "Nobody{Enter}");
+    await user.click(fieldClear());
+    expect(search).toHaveValue("");
+    await waitFor(() => expect(window.location.search).toBe(""));
     expect(await within(table()).findByText("Grace Hopper")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

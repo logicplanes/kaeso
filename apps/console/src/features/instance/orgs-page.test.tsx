@@ -8,6 +8,7 @@ import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, json, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
+const fieldClear = () => screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"))!;
 
 atFixtureTime();
 
@@ -82,6 +83,9 @@ describe("instance organizations list", () => {
     expect(orgQueries().at(-1)).toEqual({ limit: "100", search: "Nobody" });
     await user.click(within(table()).getByRole("button", { name: "Clear filters" }));
     expect(screen.getByRole("searchbox", { name: "Search organizations" })).toHaveValue("");
+    await user.type(screen.getByRole("searchbox", { name: "Search organizations" }), "Nobody{Enter}");
+    await user.click(fieldClear());
+    await waitFor(() => expect(window.location.search).toBe(""));
     expect(await within(table()).findByText("Northwind Labs")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

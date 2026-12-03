@@ -8,6 +8,7 @@ import { showTooltipsAtOnce } from "~/test/tooltip-delay";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { queryClient } from "~/query";
+const fieldClear = () => screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"))!;
 
 const PATH = `/orgs/${ORG}/providers`;
 const CREDENTIALS = "orgs/:org/credentials";
@@ -739,6 +740,9 @@ describe("organization providers", () => {
       expect(await screen.findByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       expect(screen.getByText("Search by another provider, key or project name.")).toBeInTheDocument();
       await user.click(within(await table()).getByRole("button", { name: "Clear search" }));
+      expect(search).toHaveValue("");
+      await user.type(search, "nothing like it");
+      await user.click(fieldClear());
       expect(search).toHaveValue("");
       expect(await row("Staging")).toBeInTheDocument();
     });

@@ -153,6 +153,16 @@ describe("Project › Tools", () => {
     expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
   });
 
+  it("names a server from the address that the project no longer uses by its id, and clears the filter", async () => {
+    signedIn();
+    tools();
+    const { user } = await renderApp(projectPath("tools?server=mcp_gone"));
+    expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Filter: Server" })).getByText("mcp_gone")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
+  });
+
   it("filters through the chips", async () => {
     signedIn();
     tools({ list: [post, getMe, changed] });

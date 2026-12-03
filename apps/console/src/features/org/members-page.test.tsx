@@ -4,6 +4,7 @@ import { ORG, membership, roles, signedIn, whoAmI, withRights } from "~/test/fix
 import { OTHER_USER, THIRD_USER, hoverReason, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+const fieldClear = () => screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"))!;
 
 const PATH = `/settings/orgs/${ORG}/members`;
 
@@ -82,6 +83,9 @@ describe("organization members", () => {
     expect(await screen.findByText("No members match “nobody”")).toBeInTheDocument();
     expect(screen.getByText("Search by another name or email address.")).toBeInTheDocument();
     await user.click(within(screen.getByRole("grid", { name: "Members" })).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    await user.type(search, "nobody");
+    await user.click(fieldClear());
     expect(search).toHaveValue("");
     await waitFor(() => expect(rowNames(screen.getByRole("grid", { name: "Members" }))).toHaveLength(3));
   });
