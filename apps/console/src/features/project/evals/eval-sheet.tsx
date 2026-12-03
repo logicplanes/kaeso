@@ -83,7 +83,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
     return isApiError(run.error) && run.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.success}
         title={t("project.evals.notFound", "This eval doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.evals.back", "Back to evals")}</Button>}
       />

@@ -283,13 +283,32 @@ export function AuditLog({
         error={log.isError && rows.length === 0 ? t("kaeso.audit.loadFailed", "The audit log couldn't load") : undefined}
         onRetry={() => void log.refetch()}
         empty={
-          <Empty
-            icon={filtered ? icons.search : icons.audit}
-            title={filtered ? t("kaeso.audit.noMatch", "No events match") : t("kaeso.audit.empty", "No events yet")}
-            description={
-              filtered ? t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.") : t("kaeso.audit.emptyHint", "Every change is recorded here.")
-            }
-          />
+          filtered ? (
+            <Empty
+              title={t("kaeso.audit.noMatch", "No events match these filters")}
+              description={t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.")}
+              actions={
+                <Button
+                  onClick={() => {
+                    setTarget("");
+                    set({
+                      actor: undefined,
+                      action: undefined,
+                      ...(about ? {} : { target: undefined }),
+                      from: undefined,
+                      to: undefined,
+                      by_agents: undefined,
+                      event: undefined,
+                    });
+                  }}
+                >
+                  {t("kaeso.audit.clearFilters", "Clear filters")}
+                </Button>
+              }
+            />
+          ) : (
+            <Empty title={t("kaeso.audit.empty", "No events yet")} description={t("kaeso.audit.emptyHint", "Every change is recorded here.")} />
+          )
         }
         hasMore={log.hasNextPage}
         loadingMore={log.isFetchingNextPage}
@@ -427,7 +446,7 @@ function AuditEventSheet({
       ) : !e ? (
         <Empty
           size="md"
-          {...(isApiError(event.error) && event.error.type === "not_found" ? { icon: icons.search } : { icon: icons.warning, tone: "error" as const })}
+          {...(isApiError(event.error) && event.error.type === "not_found" ? { icon: icons.audit } : { icon: icons.warning, tone: "error" as const })}
           title={
             isApiError(event.error) && event.error.type === "not_found"
               ? t("kaeso.audit.eventMissing", "This event doesn't exist")

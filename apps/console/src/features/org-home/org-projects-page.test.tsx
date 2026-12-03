@@ -54,9 +54,10 @@ describe("organization projects", () => {
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Projects" })).getAllByRole("gridcell")).toHaveLength(1));
     await user.clear(search);
     await user.type(search, "billing");
-    expect(await screen.findByText("No projects match")).toBeInTheDocument();
+    expect(await screen.findByText("No projects match “billing”")).toBeInTheDocument();
     expect(screen.getByText("Search by another project name.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await user.click(within(await list()).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
     expect(await within(await list()).findByRole("gridcell", { name: /Support triage/ })).toBeInTheDocument();
   });
 
@@ -196,7 +197,7 @@ describe("organization projects", () => {
     await user.click(await screen.findByRole("tab", { name: "All" }));
     await user.type(await screen.findByRole("searchbox", { name: "Search projects" }), "zzz");
     await user.click(screen.getByRole("tab", { name: "Active" }));
-    expect(await screen.findByRole("heading", { name: "No projects match" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No projects match “zzz”" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Search projects" })).toHaveValue("zzz");
     expect(screen.getByRole("button", { name: "Create project" })).toBeInTheDocument();
   });

@@ -736,9 +736,9 @@ describe("organization providers", () => {
       expect(await row("Staging")).toHaveTextContent("OpenAI");
       await user.clear(search);
       await user.type(search, "nothing like it");
-      expect(await screen.findByText("No provider keys match")).toBeInTheDocument();
+      expect(await screen.findByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       expect(screen.getByText("Search by another provider, key or project name.")).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Clear search" }));
+      await user.click(within(await table()).getByRole("button", { name: "Clear search" }));
       expect(search).toHaveValue("");
       expect(await row("Staging")).toBeInTheDocument();
     });
@@ -762,10 +762,10 @@ describe("organization providers", () => {
       keys(many);
       const { user } = await renderApp(PATH);
       await user.type(await screen.findByRole("searchbox", { name: "Search provider keys" }), "nothing like it");
-      expect(await screen.findByText("No provider keys match")).toBeInTheDocument();
+      expect(await screen.findByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       on("GET", CREDENTIALS, apiError(503, "unavailable", "Down for a moment."));
       await act(() => queryClient.invalidateQueries({ queryKey: ["orgs", ORG, "credentials"] }));
-      expect(screen.getByText("No provider keys match")).toBeInTheDocument();
+      expect(screen.getByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       expect(screen.queryByText("The provider keys couldn't load")).not.toBeInTheDocument();
     });
   });

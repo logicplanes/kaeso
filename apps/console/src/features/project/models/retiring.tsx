@@ -70,19 +70,19 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
   const shown = list.find((m) => m.id === open);
   return (
     <>
-      {retiring.isPending ? (
-        <List aria-label={t("models.retiring.title", "Retiring")} items={[]} loading />
-      ) : retiring.isError ? (
+      {retiring.isError ? (
         <LoadFailed query={retiring} title={t("models.retiring.loadFailed", "The retiring models couldn't load")} />
-      ) : list.length === 0 ? (
-        <Empty
-          size="lg"
-          title={t("models.retiring.empty", "No model of this project is retiring")}
-          description={t("models.retiring.emptyHint", "When a provider announces a shutdown date for one of them, it shows here.")}
-        />
       ) : (
         <List
           aria-label={t("models.retiring.title", "Retiring")}
+          loading={retiring.isPending}
+          ghost={{ meta: 1 }}
+          empty={
+            <Empty
+              title={t("models.retiring.empty", "No model of this project is retiring")}
+              description={t("models.retiring.emptyHint", "When a provider announces a shutdown date for one of them, it shows here.")}
+            />
+          }
           onOpen={(item) => setOpen(item.id)}
           items={list.map((m) => ({
             id: m.id,

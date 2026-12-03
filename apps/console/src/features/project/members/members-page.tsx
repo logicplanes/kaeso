@@ -48,6 +48,10 @@ export function MembersPage({ org, project, search }: { org: string; project: st
   const roles = rolesOfScope(useRoles(org), "project");
   const [query, setQuery] = useState("");
   const words = query.trim().toLocaleLowerCase();
+  const clearFilters = () => {
+    setQuery("");
+    setSearch({ role: undefined });
+  };
   const list = useMemo(() => [...(members.data ?? [])].sort((a, b) => compareNames(a.user.name, b.user.name)), [members.data]);
   const shown = list.filter(
     (m) =>
@@ -114,33 +118,36 @@ export function MembersPage({ org, project, search }: { org: string; project: st
             />
           </div>
         </FilterRow>
-        {members.isPending ? (
-          <List aria-label={common.members()} items={[]} loading />
-        ) : members.isError ? (
+        {members.isError ? (
           <LoadFailed query={members} title={t("project.members.listFailed", "The members couldn't load")} size="md" />
-        ) : list.length === 0 ? (
-          <Empty
-            size="lg"
-            title={t("project.members.none", "No members")}
-            description={t("project.members.noneHint", "Add organization members to give them rights in this project.")}
-          />
-        ) : shown.length === 0 ? (
-          <Empty
-            size="lg"
-            title={t("project.members.noneMatch", "No members match")}
-            actions={
-              <Button
-                onClick={() => {
-                  setQuery("");
-                  setSearch({ role: undefined });
-                }}
-              >
-                {t("project.members.clearFilters", "Clear search and role")}
-              </Button>
+        ) : (
+          <List
+            aria-label={common.members()}
+            items={items}
+            loading={members.isPending}
+            onOpen={(item) => setSearch({ member: item.id })}
+            ghost={{ leading: true, meta: 1 }}
+            empty={
+              list.length === 0 ? (
+                <Empty
+                  title={t("project.members.none", "No members")}
+                  description={t("project.members.noneHint", "Add organization members to give them rights in this project.")}
+                />
+              ) : search.role ? (
+                <Empty
+                  title={t("project.members.noneMatch", "No members match these filters")}
+                  description={t("project.members.noneMatchHint", "Choose another role or clear the search to see more members.")}
+                  actions={<Button onClick={clearFilters}>{t("project.members.clearFilters", "Clear filters")}</Button>}
+                />
+              ) : (
+                <Empty
+                  title={t("project.members.noneForSearch", "No members match “{query}”", { query: query.trim() })}
+                  description={t("project.members.noneForSearchHint", "Search by another name or email address.")}
+                  actions={<Button onClick={clearFilters}>{t("project.members.clearSearch", "Clear search")}</Button>}
+                />
+              )
             }
           />
-        ) : (
-          <List aria-label={common.members()} items={items} onOpen={(item) => setSearch({ member: item.id })} />
         )}
       </AppFrame.Body>
       <MemberSheet org={org} project={project} userId={search.member} onClose={() => setSearch({ member: undefined })} />

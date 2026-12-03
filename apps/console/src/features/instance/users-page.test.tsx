@@ -122,11 +122,12 @@ describe("instance users list", () => {
     await within(table()).findByText("Grace Hopper");
     const search = screen.getByRole("searchbox", { name: "Search users" });
     await user.type(search, "  Nobody {Enter}");
-    expect(await screen.findByText("No users match")).toBeInTheDocument();
+    expect(await screen.findByText("No users match “Nobody”")).toBeInTheDocument();
     expect(screen.getByText("Search by another name or email address.")).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get("q")).toBe("Nobody");
     expect(userQueries().at(-1)).toEqual({ limit: "100", search: "Nobody" });
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await user.click(within(table()).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
     expect(await within(table()).findByText("Grace Hopper")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

@@ -119,7 +119,7 @@ describe("organization audit log", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.search).toEqual({ target: "key_web" }));
     await waitFor(() => expect(requests("GET", "orgs/:org/audit-log").map((r) => r.query.get("target"))).toContain("key_web"));
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
   });
 
   it("offers an export to people who may export the log", async () => {

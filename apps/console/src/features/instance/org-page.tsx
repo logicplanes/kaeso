@@ -20,6 +20,7 @@ import {
   Stat,
   StepDialog,
   Text,
+  icons,
 } from "@logicplanes/kaeso-ui";
 import { formatBytes, formatDate, formatNumber, formatTokens, formatUSD } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -48,6 +49,7 @@ export function InstanceOrgPage({ org }: { org: string }) {
     return (
       <InstancePage title={t("common.organization", "Organization")}>
         <Empty
+          icon={icons.organization}
           title={
             gone
               ? t("instance.orgGone", "This organization doesn't exist or was removed.")

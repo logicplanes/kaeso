@@ -145,7 +145,7 @@ describe("Project › Tools", () => {
     await user.click(screen.getByRole("button", { name: "Remove the Server filter" }));
     await waitFor(() => expect(window.location.search).toBe(""));
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
-    expect(await screen.findByText("No tools match")).toBeInTheDocument();
+    expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
@@ -167,7 +167,7 @@ describe("Project › Tools", () => {
       await user.click(await screen.findByRole("menuitemradio", { name: option }));
       await waitFor(() => expect(window.location.search).toContain(param));
     }
-    expect(await screen.findByText("No tools match")).toBeInTheDocument();
+    expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
   });
 
   it("says the tools couldn't load when the project's servers didn't, and loads both again", async () => {

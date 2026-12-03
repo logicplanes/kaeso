@@ -52,7 +52,7 @@ export function MetricChart({ o, id, height, previous = true }: { o: Overview; i
       error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
       onRetry={() => void o.daily.refetch()}
       empty={!o.daily.isPending && o.rows.length === 0}
-      emptyText={t("kaeso.usage.noRequests", "No requests in this period.")}
+      emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
       timeZone="UTC"
       {...(o.step
         ? { tickAt: "time" as const, formatTime: hourLabel, partial: { ongoing: o.live } }
@@ -91,7 +91,7 @@ export function DayContext({ o, context, metric, height }: { o: Overview; contex
       formatValue={(v) => m.format(v, o.money)}
       loading={context.query.isPending}
       empty={!context.query.isPending && days.every((d) => !d.row)}
-      emptyText={t("kaeso.usage.noRequests", "No requests in this period.")}
+      emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
     />
   );
 }

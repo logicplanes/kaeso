@@ -290,7 +290,7 @@ function Body({
     return isApiError(entry.error) && entry.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.requestLog}
         title={t("logs.inspector.notFound", "This request doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("logs.inspector.back", "Back to requests")}</Button>}
       />

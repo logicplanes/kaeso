@@ -19,6 +19,7 @@ import { Icon } from "../icon/icon.js";
 import { CheckboxBox } from "../checkbox/checkbox.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
+import { ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { Button } from "../button/button.js";
 import { Pagination } from "../pagination/pagination.js";
 import { ContextMenu } from "../menu/menu.js";
@@ -161,6 +162,8 @@ function rowTone(raised: boolean, on: boolean) {
     );
   return raised ? "hover:bg-raised-hover active:bg-raised-pressed hover:controls-on-fill" : "hover:bg-fill-1 active:bg-fill-2 hover:controls-on-fill";
 }
+
+const GHOST_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const growMin = (c: { size: number; minWidth: number | undefined }) => Math.min(c.size, c.minWidth ?? DATA_TABLE_GROW_MIN);
 
@@ -815,7 +818,27 @@ function DataTableInner<T>(
           ) : rows.length === 0 ? (
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
-                <GutterContent>{empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />}</GutterContent>
+                <GutterContent>
+                  {inset || !padded
+                    ? ghostAround(
+                        GHOST_ROWS.slice(0, inset ? 3 : 10).map((r, _, all) => (
+                          <div
+                            key={r}
+                            aria-hidden
+                            className={cn("grid", !inset && "row-rule", KAESO_DATA_TABLE_VARIANTS.density[density].classes)}
+                            style={{ ...gridStyle, opacity: ghostOpacity(r, all.length) }}
+                          >
+                            {cols.map((c, i) => (
+                              <div key={c.id} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
+                                <span className="h-8 rounded-bar bg-fill-2" style={{ width: `${30 + ((r * 7 + i * 13) % 40)}%` }} />
+                              </div>
+                            ))}
+                          </div>
+                        )),
+                        empty ?? <Empty title={t("dataTable.noRows", "No rows")} />,
+                      )
+                    : (empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />)}
+                </GutterContent>
               </div>
             </div>
           ) : virtual ? (

@@ -167,14 +167,13 @@ export function WebhooksPage({ org }: { org: string }) {
         aria-label={t("org.webhooks.title", "Webhooks")}
         items={items}
         loading={hooks.isPending}
+        ghost={!hooks.isError && { meta: 1 }}
         onOpen={(item) => setOpen(item.id)}
         empty={
           hooks.isError ? (
             <LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
           ) : (
             <Empty
-              icon={icons.send}
-              size="md"
               title={t("org.webhooks.none", "No webhooks yet")}
               description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
             />
@@ -242,6 +241,7 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         aria-label={t("org.webhooks.lastDeliveries", "Last deliveries")}
         density="compact"
         loading={list.isPending}
+        ghost={!list.isError && {}}
         items={(list.data ?? []).map((d) => ({
           id: d.id,
           textValue: d.type,
