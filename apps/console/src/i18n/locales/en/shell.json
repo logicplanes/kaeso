@@ -70,6 +70,7 @@
   "shell.page.mcpServers": "MCP servers",
   "shell.page.overview": "Overview",
   "shell.page.playground": "Playground",
+  "shell.page.prompts": "Prompts",
   "shell.page.providers": "Providers",
   "shell.page.requestLogs": "Request logs",
   "shell.page.serviceAccounts": "Service accounts",

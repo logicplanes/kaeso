@@ -40,6 +40,7 @@ export function logRow(overrides: Partial<LogView> = {}): LogView {
     guardrails: [],
     currency: "USD",
     route_choices: [],
+    prompt: null,
     ...overrides,
     converted_cost: overrides.converted_cost !== undefined ? overrides.converted_cost : (overrides.cost ?? "0.000420"),
   };

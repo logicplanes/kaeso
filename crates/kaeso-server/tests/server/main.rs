@@ -80,6 +80,7 @@ mod playground;
 mod playground_media;
 mod portal_signin;
 mod project_people;
+mod prompts;
 mod provider_alibaba;
 mod provider_amazon_bedrock;
 mod provider_assemblyai;

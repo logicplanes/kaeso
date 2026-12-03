@@ -265,6 +265,23 @@ describe("LogsPage", () => {
     expect(within(toolbar).getByRole("combobox", { name: "Time range" })).toHaveTextContent("Last 7 days");
   });
 
+  it("narrows to a prompt and its version, and offers the version only with a prompt", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ prompt: { id: "prompt_support", name: "support-reply", version: 1 } })] });
+    const { user, router } = await renderApp(projectPath("logs?prompt=support-reply&prompt_version=2"));
+    const toolbar = await screen.findByRole("toolbar", { name: "Filter requests" });
+    await waitFor(() => expect(lastQuery()).toMatchObject({ prompt: "support-reply", prompt_version: "2" }));
+    expect(within(toolbar).getByRole("group", { name: "Filter: Prompt" })).toHaveTextContent("support-reply");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Prompt version" })).toHaveTextContent("v2");
+    await user.click(screen.getByRole("button", { name: "Remove the Prompt filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(within(toolbar).queryByRole("group", { name: "Filter: Prompt version" })).not.toBeInTheDocument();
+
+    await router.navigate({ href: projectPath("logs?prompt_version=2") });
+    await waitFor(() => expect(lastQuery().prompt_version).toBeUndefined());
+  });
+
   it("removes a filter from the URL and the request", async () => {
     signedIn();
     projectData({ members: [projectMember()] });

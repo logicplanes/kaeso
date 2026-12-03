@@ -1132,7 +1132,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
     let mut lines = csv.lines();
     assert!(
         lines.next().unwrap().ends_with(
-            ",usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback"
+            ",usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version"
         )
     );
     let row = lines.next().unwrap();
@@ -1157,6 +1157,8 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
         guardrails,
         reasoning_effort,
         _feedback,
+        prompt,
+        prompt_version,
     ] = rest.split(',').collect::<Vec<_>>()[..]
     else {
         panic!("{row}");
@@ -1184,6 +1186,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
         "the console's user agent is no known client: {row}"
     );
     assert_eq!(guardrails, "\"\"", "the project uses no guardrails: {row}");
+    assert_eq!((prompt, prompt_version), ("\"\"", ""), "no prompt: {row}");
     assert_eq!(
         reasoning_effort, "\"\"",
         "the request asked for no effort: {row}"

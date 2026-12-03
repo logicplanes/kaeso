@@ -45,7 +45,7 @@ order: 7
 
 | 线路字段 | KPP | 说明 |
 | --- | --- | --- |
-| `model` | `model` 类型化 | 对 `/v1/responses` 是必填项；对 `/v1/responses/input_tokens` 是可选项（缺失时 KPP `model` 为空，编码时再次省略）。 |
+| `model` | `model` 类型化 | 对 `/v1/responses` 是必填项，除非设置了 `prompt`，因为 OpenAI 接受由可复用提示词指定模型的请求；对 `/v1/responses/input_tokens` 是可选项。缺失时 KPP `model` 为空，编码时再次省略（form `no_model`）。网关会从[项目库中的提示词](../../api/prompts.md#openai-responses)填入模型，否则拒绝请求。 |
 | `input`（字符串） | 一条 `Role::User` 消息，含一个文本块，类型化 | 形式标记 `input: "string"`。其他方言总是得到 item 列表。 |
 | `input`（item 列表） | `system` + `messages` 类型化 | 参见[输入项](#输入项inputitem)。没有 `input`（配合 `prompt` 时允许）：没有消息；形式标记 `unset input`。 |
 | `instructions` | `system[0]` 文本块，类型化 | 来自其他方言时，单个文本块变为 `instructions`；多个文本块变为一个开头的 `developer` 消息 item，其中包含 `input_text` 部分。这样保留了块的边界，但不再区分 `instructions` 和系统消息（API 把两者都视为开发者指令）。`null`：形式标记。 |
@@ -88,7 +88,7 @@ order: 7
 
 - 不是 JSON 对象；
 - 含有重复的键；
-- 缺少 `model`（针对 `/v1/responses`）；
+- 缺少 `model`（针对 `/v1/responses`）且没有 `prompt`；
 - 某个已知字段类型错误。
 
 错误会指明该字段，从不给出解析器位置，并设置 `param`：`` The request body is not a valid OpenAI Responses request: `max_output_tokens` must be a non-negative integer. ``

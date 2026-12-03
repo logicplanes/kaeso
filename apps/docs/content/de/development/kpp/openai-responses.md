@@ -45,7 +45,7 @@ Eingabe-Items einer Anfrage werden stattdessen an ihren Schlüsseln verglichen. 
 
 | Wire-Feld | KPP | Anmerkungen |
 | --- | --- | --- |
-| `model` | `model` typisiert | Pflicht für `/v1/responses`; optional für `/v1/responses/input_tokens` (fehlt es, ist das KPP-`model` leer und wird wieder weggelassen). |
+| `model` | `model` typisiert | Pflicht für `/v1/responses`, außer `prompt` ist gesetzt, da OpenAI eine Anfrage nimmt, deren wiederverwendbarer Prompt das Modell nennt; optional für `/v1/responses/input_tokens`. Fehlt es, ist das KPP-`model` leer und wird wieder weggelassen (Form `no_model`). Das Gateway füllt es aus einem [Prompt der Bibliothek des Projekts](../../api/prompts.md#openai-responses) oder lehnt die Anfrage ab. |
 | `input` (String) | eine `Role::User`-Nachricht mit einem Textblock, typisiert | Form `input: "string"`. Andere Dialekte bekommen immer eine Item-Liste. |
 | `input` (Items) | `system` + `messages` typisiert | Siehe [Eingabe-Items](#eingabe-items-inputitem). Fehlendes `input` (mit `prompt` erlaubt): keine Nachrichten; Form `unset input`. |
 | `instructions` | Textblock `system[0]` typisiert | Aus anderen Dialekten wird ein einzelner Textblock zu `instructions`; mehrere Blöcke werden zu einem führenden `developer`-Nachrichten-Item mit `input_text`-Parts. Das erhält die Blockgrenzen, aber nicht den Unterschied zwischen `instructions` und einer Systemnachricht (die API behandelt beide als Developer-Anweisungen). `null`: Form. |
@@ -88,7 +88,7 @@ Ein Body ist `InvalidRequest`, wenn er:
 
 - kein JSON-Objekt ist;
 - doppelte Schlüssel hat;
-- kein `model` enthält (bei `/v1/responses`);
+- kein `model` und kein `prompt` enthält (bei `/v1/responses`);
 - ein bekanntes Feld mit falschem Typ hat.
 
 Der Fehler nennt das Feld, nie eine Parser-Position, und setzt `param`: `` The request body is not a valid OpenAI Responses request: `max_output_tokens` must be a non-negative integer. ``

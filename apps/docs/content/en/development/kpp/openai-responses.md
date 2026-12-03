@@ -45,7 +45,7 @@ Request input items are compared by their keys instead. A message, its text and 
 
 | Wire field | KPP | Notes |
 | --- | --- | --- |
-| `model` | `model` typed | Required for `/v1/responses`; optional for `/v1/responses/input_tokens` (missing: empty KPP `model`, left out again). |
+| `model` | `model` typed | Required for `/v1/responses` unless `prompt` is set, as OpenAI takes a request whose reusable prompt names the model; optional for `/v1/responses/input_tokens`. Missing: empty KPP `model`, left out again (form `no_model`). The gateway fills it from a [prompt of the project's library](../../api/prompts.md#openai-responses) or refuses the request. |
 | `input` (string) | one `Role::User` message with one text block, typed | Form `input: "string"`. Other dialects always get an item list. |
 | `input` (items) | `system` + `messages` typed | See [input items](#input-items-inputitem). Absent `input` (allowed with `prompt`): no messages; form `unset input`. |
 | `instructions` | `system[0]` text block typed | From other dialects, a single text block becomes `instructions`; several blocks become one leading `developer` message item with `input_text` parts, which keeps the block boundaries but not the difference between `instructions` and a system message (the API treats both as developer instructions). `null`: form. |
@@ -88,7 +88,7 @@ A body is `InvalidRequest` when it:
 
 - is not a JSON object;
 - has duplicate keys;
-- lacks `model` (for `/v1/responses`);
+- lacks `model` (for `/v1/responses`) and has no `prompt`;
 - has a known field of the wrong type.
 
 The error names the field, never a parser position, and sets `param`: `` The request body is not a valid OpenAI Responses request: `max_output_tokens` must be a non-negative integer. ``

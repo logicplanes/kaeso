@@ -250,5 +250,10 @@
   "rights.securityAllowedNetworksProjectManage.description": "设置可以使用项目 API 密钥的网络。",
   "rights.securityAllowedNetworksProjectManage.name": "设置允许的网络",
   "rights.logsFeedbackManage.name": "为请求评分",
-  "rights.logsFeedbackManage.description": "为已记录的请求添加和移除反馈评分。"
+  "rights.logsFeedbackManage.description": "为已记录的请求添加和移除反馈评分。",
+  "rights.promptsView.name": "查看提示词",
+  "rights.promptsView.description": "查看项目的提示词、其版本和标签，以及每个版本的使用情况。",
+  "rights.promptsManage.name": "管理提示词",
+  "rights.promptsManage.description": "添加提示词和版本、移动标签并归档提示词。",
+  "rights.category.prompts": "提示词与评估"
 }

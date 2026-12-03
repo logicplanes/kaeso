@@ -334,6 +334,8 @@ Kaeso 不提供 Realtime API 的以下部分，并以 OpenAI 格式的 400 应�
 
 应用可以用请求头 `kaeso-tags` 为请求加标签，取值为逗号分隔的列表，例如 `kaeso-tags: checkout,eval-42`，以便在密钥之下区分流量：区分不同功能，或区分评估运行与生产流量。一个请求最多带 10 个标签，每个标签由 1 到 64 个小写字母、数字、`.`、`_`、`:` 和 `-` 组成；其他取值会以应用的格式返回状态 400 并指明该请求头，因此标签绝不会被悄悄丢弃。[请求日志](../console/request-logs.md)会把标签与请求元数据一同保存，其 `tag` 筛选可找出带某个标签的请求，导出中也包含标签。有权查看日志元数据的人都能看到标签，因此不要在其中放入个人数据。
 
+应用可以用请求头 `kaeso-prompt` 和 `kaeso-prompt-variables`，或在 Responses 请求的 `prompt` 字段中指定项目库中的提示词，Kaeso 会将其填入请求（见[请求中的提示词](prompts.md)）。
+
 ## 反馈评分
 
 应用通过 `POST /v1/feedback` 告诉 Kaeso 某个回复的质量，并用回复的 `kaeso-request-id` 标头中的 ID 指明请求。项目中任何可以调用模型的密钥都可以为该项目的任何请求评分，包括 Playground 的请求和上报的请求。使用 OpenAI SDK：
@@ -499,7 +501,7 @@ Gemini API 将后三个写作 `costPartial`、`costCurrency` 和 `costInCurrency
 只有当另一个源以 CORS 响应头应答时，浏览器才允许网页调用它。在 `KAESO_CORS_ALLOWED_ORIGINS` 列出您的 Web 应用的源（例如 `https://app.example.com,http://localhost:5173`）之前，Kaeso 不发送任何 CORS 响应头（[浏览器应用](../self-hosting/configuration.md#浏览器应用)）。列出之后，以下规则仅适用于 `/v1`、`/v1beta` 和 `/v2`：
 
 - **精确匹配源。** 协议、主机和端口都必须一致：`https://app.example.com` 既不放行 `http://app.example.com`，也不放行 `https://www.app.example.com`。Kaeso 会在启动时拒绝 `*`，因为它会让任何网站都能用访问者持有的密钥发送请求。
-- **预检请求。** 来自已列出源、带有 `Origin` 和 `Access-Control-Request-Method` 的 `OPTIONS` 请求无需密钥即返回 204。响应带有值为该源的 `Access-Control-Allow-Origin`、`Access-Control-Allow-Methods: GET, POST, DELETE` 和 `Access-Control-Max-Age: 7200`。`Access-Control-Allow-Headers` 列出所请求的请求头里官方 SDK 会发送的那些：`authorization`、`x-api-key`、`content-type`、`accept`、`user-agent`、`anthropic-version`、`anthropic-beta`、`anthropic-dangerous-direct-browser-access`、`openai-organization`、`openai-project`、`openai-beta`、`idempotency-key`、`x-goog-api-key`、`x-goog-api-client`、`xi-api-key` 和 `x-stainless-…`，以及[响应缓存](#响应缓存)读取的 `cache-control` 、`kaeso-timeout`（[超时](#超时)）、`kaeso-log-content`（[不记录内容](#不记录内容)）、`kaeso-tags`、`traceparent` 和 `tracestate`（[追踪](../self-hosting/monitoring.md#追踪)），另加 `KAESO_CORS_ALLOWED_HEADERS` 中的名称（[配置](../self-hosting/configuration.md#浏览器应用)）。预检请求不是模型请求：不记录日志、不计费，也不计入限额。
+- **预检请求。** 来自已列出源、带有 `Origin` 和 `Access-Control-Request-Method` 的 `OPTIONS` 请求无需密钥即返回 204。响应带有值为该源的 `Access-Control-Allow-Origin`、`Access-Control-Allow-Methods: GET, POST, DELETE` 和 `Access-Control-Max-Age: 7200`。`Access-Control-Allow-Headers` 列出所请求的请求头里官方 SDK 会发送的那些：`authorization`、`x-api-key`、`content-type`、`accept`、`user-agent`、`anthropic-version`、`anthropic-beta`、`anthropic-dangerous-direct-browser-access`、`openai-organization`、`openai-project`、`openai-beta`、`idempotency-key`、`x-goog-api-key`、`x-goog-api-client`、`xi-api-key` 和 `x-stainless-…`，以及[响应缓存](#响应缓存)读取的 `cache-control` 、`kaeso-timeout`（[超时](#超时)）、`kaeso-log-content`（[不记录内容](#不记录内容)）、`kaeso-tags`、`kaeso-prompt` 和 `kaeso-prompt-variables`（[请求中的提示词](prompts.md)）、`traceparent` 和 `tracestate`（[追踪](../self-hosting/monitoring.md#追踪)），另加 `KAESO_CORS_ALLOWED_HEADERS` 中的名称（[配置](../self-hosting/configuration.md#浏览器应用)）。预检请求不是模型请求：不记录日志、不计费，也不计入限额。
 - **响应。** 发往已列出源的每个响应（包括错误响应）都带有值为该源的 `Access-Control-Allow-Origin`，以及 `Access-Control-Expose-Headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry`，以便应用读取这些响应头。
 - **其他源**得不到 CORS 响应头，因此浏览器会拦截调用，它们的预检请求得到空的 204。`/v1`、`/v1beta` 和 `/v2` 上的每个响应都带有 `Vary: Origin`，以便缓存区分这些响应。
 - **不使用 Cookie。** 由于密钥通过请求头传递，Kaeso 从不发送 `Access-Control-Allow-Credentials`。Platform API、健康检查和指标从不响应跨源请求。

@@ -305,3 +305,29 @@ def test_feedback_scores_a_request(an, install):
     assert [(s["name"], s["score"], s["author_kind"]) for s in scores] == [("accuracy", 0.8, "key")]
     with pytest.raises(anthropic.BadRequestError):
         an.post("/v1/feedback", body={"request_id": request_id, "score": 1, "extra": True}, cast_to=object)
+
+
+def test_a_library_prompt_fills_in_a_messages_request(an, install, mock):
+    install.post(
+        f"{install.base}/prompts",
+        {
+            "name": "e2e-reviewer",
+            "version": {
+                "messages": [
+                    {"role": "system", "content": "Review {{language}} code."},
+                    {"role": "user", "content": "Be brief."},
+                    {"role": "assistant", "content": "Understood."},
+                ],
+                "labels": ["production"],
+            },
+        },
+    )
+    an.messages.create(
+        model="claude-haiku-4-5",
+        max_tokens=100,
+        messages=[{"role": "user", "content": "fn main() {}"}],
+        extra_headers={"kaeso-prompt": "e2e-reviewer@1", "kaeso-prompt-variables": '{"language": "Rust"}'},
+    )
+    sent = mock.last()["body"]
+    assert sent["system"][0]["text"] == "Review Rust code."
+    assert [m["role"] for m in sent["messages"]] == ["user", "assistant", "user"]

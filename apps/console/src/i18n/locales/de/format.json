@@ -333,5 +333,13 @@
   "format.guardrail.endpoint.soundEffect": "Soundeffekt",
   "format.guardrail.endpoint.music": "Musik",
   "format.audit.action.logsFeedbackSet": "Anfrage bewertet",
-  "format.audit.action.logsFeedbackDelete": "Bewertung einer Anfrage entfernt"
+  "format.audit.action.logsFeedbackDelete": "Bewertung einer Anfrage entfernt",
+  "format.audit.action.promptArchive": "Prompt archiviert",
+  "format.audit.action.promptCreate": "Prompt hinzugefügt",
+  "format.audit.action.promptLabelMove": "Prompt-Label verschoben",
+  "format.audit.action.promptLabelRemove": "Prompt-Label entfernt",
+  "format.audit.action.promptUpdate": "Prompt-Beschreibung geändert",
+  "format.audit.action.promptVersionCreate": "Prompt-Version hinzugefügt",
+  "format.audit.kind.prompt": "Prompts",
+  "format.targetKind.prompt": "Prompt"
 }

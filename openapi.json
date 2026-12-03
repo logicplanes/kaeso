@@ -18788,6 +18788,27 @@
               "type": "number",
               "format": "double"
             }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "Only requests filled in from this prompt of the library, by its id or by the\nname it had when the request was made.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "support-reply"
+          },
+          {
+            "name": "prompt_version",
+            "in": "query",
+            "description": "With `prompt`, only requests filled in from this version of it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
@@ -19141,6 +19162,27 @@
             "schema": {
               "type": "number",
               "format": "double"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "Only requests filled in from this prompt of the library, by its id or by the\nname it had when the request was made.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "support-reply"
+          },
+          {
+            "name": "prompt_version",
+            "in": "query",
+            "description": "With `prompt`, only requests filled in from this version of it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
             }
           }
         ],
@@ -19502,6 +19544,27 @@
             "schema": {
               "type": "number",
               "format": "double"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "Only requests filled in from this prompt of the library, by its id or by the\nname it had when the request was made.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "support-reply"
+          },
+          {
+            "name": "prompt_version",
+            "in": "query",
+            "description": "With `prompt`, only requests filled in from this version of it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
             }
           }
         ],
@@ -24347,6 +24410,1043 @@
           }
         ],
         "x-kaeso-access": "right:tools.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prompts": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The project's prompts, newest first.",
+        "description": "**Right:** `prompts.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPrompts",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include_archived",
+            "in": "query",
+            "description": "Include archived prompts (default false).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.view"
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Adds a prompt, with its first version if given.",
+        "description": "**Right:** `prompts.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectPrompts",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prompts/{prompt}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "One prompt, by id or by the name of one that isn't archived.",
+        "description": "**Right:** `prompts.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPromptsPrompt",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.view"
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Archives a prompt: requests can no longer use it and its name is free again. Its versions and their usage stay readable. Permanent.",
+        "description": "**Right:** `prompts.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectPromptsPrompt",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.manage"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Changes a prompt's description.",
+        "description": "**Right:** `prompts.manage` on the project in the path.",
+        "operationId": "patchOrgsOrgProjectsProjectPromptsPrompt",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prompts/{prompt}/labels/{label}": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Points a label at a version, adding the label or moving it. Requests that name the label get that version from then on.",
+        "description": "**Right:** `prompts.manage` on the project in the path.",
+        "operationId": "putOrgsOrgProjectsProjectPromptsPromptLabelsLabel",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "description": "The label, such as `production`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptLabelSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.manage"
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Removes a label. Requests that name it are refused from then on.",
+        "description": "**Right:** `prompts.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectPromptsPromptLabelsLabel",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "description": "The label.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prompts/{prompt}/usage": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "What each version of a prompt served: requests, failures, tokens, cost, duration and feedback scores.",
+        "description": "**Right:** `prompts.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPromptsPromptUsage",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "From (inclusive), RFC 3339; default 30 days before `to`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "To (exclusive), RFC 3339; default now. At most 400 days after `from`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptUsage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prompts/{prompt}/versions": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "A prompt's versions, newest first.",
+        "description": "**Right:** `prompts.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPromptsPromptVersions",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many versions to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_PromptVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.view"
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Adds the next version of a prompt.",
+        "description": "**Right:** `prompts.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectPromptsPromptVersions",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptVersionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prompts/{prompt}/versions/{version}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "One version of a prompt, by its number, a label or `latest`.",
+        "description": "**Right:** `prompts.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPromptsPromptVersionsVersion",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "description": "A version number, a label or `latest`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prompts.view"
       }
     },
     "/platform/v1/orgs/{org}/projects/{project}/response-cache": {
@@ -40211,6 +41311,17 @@
                   "type": "string",
                   "description": "`user` or `service_account`."
                 },
+                "prompt": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/LogPromptView",
+                      "description": "The prompt of the project's library the request was filled in from; `null`\nfor a request without one."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "provider": {
                   "type": "string",
                   "description": "The provider."
@@ -42094,6 +43205,207 @@
           }
         }
       },
+      "List_PromptVersionView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One version of a prompt. Versions never change; a change is a new version.",
+              "required": [
+                "id",
+                "prompt_id",
+                "version",
+                "messages",
+                "variables",
+                "settings",
+                "note",
+                "labels",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Created."
+                },
+                "created_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserId",
+                      "description": "Who added it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "$ref": "#/components/schemas/PromptVersionId",
+                  "description": "Id."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The labels that point to it."
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromptMessage"
+                  },
+                  "description": "The messages: system messages first, then the turns."
+                },
+                "note": {
+                  "type": "string",
+                  "description": "What changed, in a few words."
+                },
+                "prompt_id": {
+                  "$ref": "#/components/schemas/PromptId",
+                  "description": "The prompt."
+                },
+                "settings": {
+                  "$ref": "#/components/schemas/PromptSettings",
+                  "description": "Settings for the requests it fills in."
+                },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromptVariable"
+                  },
+                  "description": "The variables the messages use, in the order they first appear."
+                },
+                "version": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Its number: 1, 2, …",
+                  "example": 3
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_PromptView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A prompt of the project's library: a name that model requests use, numbered versions that never change, and labels that point at one version each.",
+              "required": [
+                "id",
+                "project_id",
+                "name",
+                "description",
+                "latest_version",
+                "labels",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "archived_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When archived; requests can no longer use it, and its name is free again."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Created."
+                },
+                "created_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserId",
+                      "description": "Who added it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "What it is for."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/PromptId",
+                  "description": "Id."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromptLabelView"
+                  },
+                  "description": "Its labels, by name. A request that names no version gets `production`."
+                },
+                "latest_version": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "The newest version, which `latest` means; 0 before the first.",
+                  "example": 3
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name requests use: lowercase letters, digits and single hyphens.",
+                  "example": "support-reply"
+                },
+                "project_id": {
+                  "$ref": "#/components/schemas/ProjectId",
+                  "description": "The project."
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Last changed: a new version, a label or the description."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
       "List_ProviderView": {
         "type": "object",
         "description": "A page of results.",
@@ -43654,6 +44966,33 @@
           }
         }
       },
+      "LogPromptView": {
+        "type": "object",
+        "description": "The prompt a request was filled in from.",
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PromptId",
+            "description": "The prompt's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name when the request was made.",
+            "example": "support-reply"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version filled in.",
+            "example": 3,
+            "minimum": 0
+          }
+        }
+      },
       "LogView": {
         "type": "object",
         "description": "A request log entry.",
@@ -43877,6 +45216,17 @@
           "principal_kind": {
             "type": "string",
             "description": "`user` or `service_account`."
+          },
+          "prompt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LogPromptView",
+                "description": "The prompt of the project's library the request was filled in from; `null`\nfor a request without one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "provider": {
             "type": "string",
@@ -49225,6 +50575,530 @@
           }
         },
         "additionalProperties": false
+      },
+      "PromptCreate": {
+        "type": "object",
+        "description": "A new prompt, with its first version if given.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it is for; up to 300 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name requests use: lowercase letters, digits and single hyphens, up to 64\ncharacters, unique among the project's prompts that aren't archived.",
+            "example": "support-reply"
+          },
+          "version": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptVersionCreate",
+                "description": "Its first version."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptId": {
+        "type": "string",
+        "examples": [
+          "prompt_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^prompt_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "PromptLabelSet": {
+        "type": "object",
+        "description": "The version a label points to.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version number.",
+            "example": 3
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptLabelView": {
+        "type": "object",
+        "description": "A label and the version it points to.",
+        "required": [
+          "label",
+          "version"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The label, such as `production`.",
+            "example": "production"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version.",
+            "example": 3
+          }
+        }
+      },
+      "PromptMessage": {
+        "type": "object",
+        "description": "One message of a prompt. Its text may use variables written as `{{name}}`, which a request fills in.",
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The text.",
+            "example": "You answer questions about {{product}} in a friendly tone."
+          },
+          "role": {
+            "$ref": "#/components/schemas/PromptRole",
+            "description": "`system` messages come first; `user` and `assistant` turns follow."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptRole": {
+        "type": "string",
+        "description": "Who speaks in a prompt's message.",
+        "enum": [
+          "system",
+          "user",
+          "assistant"
+        ]
+      },
+      "PromptScoreView": {
+        "type": "object",
+        "description": "The feedback scores one version's requests got under one name.",
+        "required": [
+          "name",
+          "count",
+          "mean"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many requests have it.",
+            "minimum": 0
+          },
+          "mean": {
+            "type": "number",
+            "format": "double",
+            "description": "Their mean, from 0 to 1."
+          },
+          "name": {
+            "type": "string",
+            "description": "The score's name.",
+            "example": "helpful"
+          }
+        }
+      },
+      "PromptSettings": {
+        "type": "object",
+        "description": "Settings a version gives the requests it fills in. A request's own setting wins; the model counts only for an OpenAI Responses request that names none.",
+        "properties": {
+          "max_output_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most output tokens.",
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model or alias to call when the request names none.",
+            "example": "claude-haiku-4-5"
+          },
+          "reasoning_effort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.",
+            "example": "low"
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Sampling temperature, 0 to 2."
+          },
+          "top_p": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Nucleus sampling, above 0 and at most 1."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptUpdate": {
+        "type": "object",
+        "description": "Changes to a prompt.",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is for; up to 300 characters."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptUsage": {
+        "type": "object",
+        "description": "What a prompt's versions served in a range, from the request log.",
+        "required": [
+          "from",
+          "to",
+          "versions"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "From."
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "To."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptVersionUsage"
+            },
+            "description": "Each version that served a request in the range, newest first."
+          }
+        }
+      },
+      "PromptVariable": {
+        "type": "object",
+        "description": "A variable a version's messages use.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "default": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The value a request that gives none gets; without one, every request must give\na value."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name inside the braces: a letter or `_`, then letters, digits or `_`.",
+            "example": "product"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptVersionCreate": {
+        "type": "object",
+        "description": "A new version of a prompt.",
+        "required": [
+          "messages"
+        ],
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Labels to point at the new version, such as `production`, moved from the\nversion they point to now."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptMessage"
+            },
+            "description": "The messages: system messages first, then `user` and `assistant` turns; 1 to 64,\nat most 128 KiB of text together."
+          },
+          "note": {
+            "type": "string",
+            "description": "What changed, in a few words; up to 300 characters."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PromptSettings",
+            "description": "Settings for the requests it fills in."
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptVariable"
+            },
+            "description": "Defaults for variables the messages use. Variables left out here need a value in\nevery request."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromptVersionId": {
+        "type": "string",
+        "examples": [
+          "pver_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^pver_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "PromptVersionUsage": {
+        "type": "object",
+        "description": "What one version of a prompt served in a range.",
+        "required": [
+          "version",
+          "requests",
+          "failed",
+          "input_tokens",
+          "output_tokens",
+          "cost",
+          "currency",
+          "last_used_at",
+          "feedback"
+        ],
+        "properties": {
+          "converted_cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cost in the organization's currency, at each day's rate; `null` when a\nday's rate is missing."
+          },
+          "cost": {
+            "type": "string",
+            "description": "Cost in USD, as a decimal string.",
+            "example": "0.0421"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The organization's currency.",
+            "example": "USD"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of those, the ones that failed.",
+            "minimum": 0
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptScoreView"
+            },
+            "description": "The feedback scores of its requests, by name."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Input tokens.",
+            "minimum": 0
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Its latest request in the range."
+          },
+          "mean_duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The mean duration in milliseconds; `null` without a measured request.",
+            "minimum": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output tokens.",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Requests filled in from it.",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version.",
+            "minimum": 0
+          }
+        }
+      },
+      "PromptVersionView": {
+        "type": "object",
+        "description": "One version of a prompt. Versions never change; a change is a new version.",
+        "required": [
+          "id",
+          "prompt_id",
+          "version",
+          "messages",
+          "variables",
+          "settings",
+          "note",
+          "labels",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserId",
+                "description": "Who added it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/PromptVersionId",
+            "description": "Id."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The labels that point to it."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptMessage"
+            },
+            "description": "The messages: system messages first, then the turns."
+          },
+          "note": {
+            "type": "string",
+            "description": "What changed, in a few words."
+          },
+          "prompt_id": {
+            "$ref": "#/components/schemas/PromptId",
+            "description": "The prompt."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PromptSettings",
+            "description": "Settings for the requests it fills in."
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptVariable"
+            },
+            "description": "The variables the messages use, in the order they first appear."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its number: 1, 2, …",
+            "example": 3
+          }
+        }
+      },
+      "PromptView": {
+        "type": "object",
+        "description": "A prompt of the project's library: a name that model requests use, numbered versions that never change, and labels that point at one version each.",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "description",
+          "latest_version",
+          "labels",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When archived; requests can no longer use it, and its name is free again."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserId",
+                "description": "Who added it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "What it is for."
+          },
+          "id": {
+            "$ref": "#/components/schemas/PromptId",
+            "description": "Id."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptLabelView"
+            },
+            "description": "Its labels, by name. A request that names no version gets `production`."
+          },
+          "latest_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The newest version, which `latest` means; 0 before the first.",
+            "example": 3
+          },
+          "name": {
+            "type": "string",
+            "description": "The name requests use: lowercase letters, digits and single hyphens.",
+            "example": "support-reply"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last changed: a new version, a label or the description."
+          }
+        }
       },
       "ProviderId": {
         "type": "string",

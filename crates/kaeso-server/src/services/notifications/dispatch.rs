@@ -227,6 +227,12 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::ServiceAccountUpdate
         | A::SourceArchive
         | A::SourceCreate
+        | A::PromptArchive
+        | A::PromptCreate
+        | A::PromptLabelMove
+        | A::PromptLabelRemove
+        | A::PromptUpdate
+        | A::PromptVersionCreate
         | A::SourceRotate
         | A::SourceUpdate
         | A::ToolApprove

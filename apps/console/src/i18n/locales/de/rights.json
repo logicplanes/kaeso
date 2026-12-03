@@ -250,5 +250,10 @@
   "rights.securityAllowedNetworksProjectManage.description": "Die Netzwerke festlegen, aus denen die API-Schlüssel des Projekts genutzt werden dürfen.",
   "rights.securityAllowedNetworksProjectManage.name": "Erlaubte Netzwerke festlegen",
   "rights.logsFeedbackManage.name": "Anfragen bewerten",
-  "rights.logsFeedbackManage.description": "Einer protokollierten Anfrage Feedback-Bewertungen geben und sie entfernen."
+  "rights.logsFeedbackManage.description": "Einer protokollierten Anfrage Feedback-Bewertungen geben und sie entfernen.",
+  "rights.promptsView.name": "Prompts ansehen",
+  "rights.promptsView.description": "Die Prompts des Projekts, ihre Versionen und Labels sehen und wie jede Version genutzt wird.",
+  "rights.promptsManage.name": "Prompts verwalten",
+  "rights.promptsManage.description": "Prompts und Versionen hinzufügen, Labels verschieben und Prompts archivieren.",
+  "rights.category.prompts": "Prompts & Evals"
 }

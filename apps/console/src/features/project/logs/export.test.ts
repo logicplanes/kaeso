@@ -77,6 +77,10 @@ describe("exportFilters", () => {
     expect(exportFilters({ tag: "checkout" })).toEqual([{ label: "Tag", value: "checkout" }]);
     expect(exportFilters({ client: "codex" })).toEqual([{ label: "Client", value: "Codex" }]);
     expect(exportFilters({ error_message: "quota" })).toEqual([{ label: "Error message", value: "contains “quota”" }]);
+    expect(exportFilters({ prompt: "support-reply", prompt_version: 2 })).toEqual([
+      { label: "Prompt", value: "support-reply" },
+      { label: "Prompt version", value: "2" },
+    ]);
   });
 
   it("names observed requests and the source that reported them", () => {

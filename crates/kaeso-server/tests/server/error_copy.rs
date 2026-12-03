@@ -20,6 +20,7 @@ const SCANNED: &[&str] = &[
     "crates/kaeso-server/src/services/limits.rs",
     "crates/kaeso-server/src/services/managed.rs",
     "crates/kaeso-server/src/services/orgs.rs",
+    "crates/kaeso-server/src/services/prompts.rs",
     "crates/kaeso-server/src/services/users.rs",
     "crates/kaeso-core/src/catalogue/capability.rs",
     "crates/kaeso-core/src/catalogue/mod.rs",
@@ -27,6 +28,7 @@ const SCANNED: &[&str] = &[
     "crates/kaeso-core/src/email.rs",
     "crates/kaeso-core/src/keys.rs",
     "crates/kaeso-core/src/limits.rs",
+    "crates/kaeso-core/src/prompts.rs",
     "crates/kaeso-core/src/rights/mod.rs",
     "crates/kaeso-core/src/rights/presets.rs",
     "crates/kaeso-crypto/src/password.rs",
@@ -377,6 +379,7 @@ const SHOWN_IN_REQUEST_LOGS: &[&str] = &[
     "crates/kaeso-server/src/model_api",
     "crates/kaeso-core/src/catalogue/resolve.rs",
     "crates/kaeso-server/src/services/credentials.rs",
+    "crates/kaeso-server/src/services/prompts.rs",
 ];
 
 const SHOWN_BY_CODE: &[&str] = &["crates/kaeso-server/src/platform/projects/model_check.rs"];

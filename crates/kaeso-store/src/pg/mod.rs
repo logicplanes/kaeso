@@ -34,6 +34,7 @@ pub mod oidc;
 pub mod orgs;
 pub mod portal_grants;
 pub mod projects;
+pub mod prompts;
 pub mod response_cache;
 pub mod roles;
 pub mod saml;

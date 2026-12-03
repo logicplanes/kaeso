@@ -119,6 +119,7 @@ impl AgentPreset {
                 R::ToolsView,
                 R::LimitsView,
                 R::LogsMetadataView,
+                R::PromptsView,
                 R::UsageView,
                 R::CostsView,
                 R::ProjectAuditLogView,

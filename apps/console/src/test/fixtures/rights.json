@@ -1011,6 +1011,34 @@
         ]
       },
       {
+        "id": "prompts",
+        "name": "Prompts & evals",
+        "rights": [
+          {
+            "id": "prompts.view",
+            "scope": "project",
+            "name": "View prompts",
+            "description": "See the project's prompts, their versions and labels, and how each version is used.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view"]
+          },
+          {
+            "id": "prompts.manage",
+            "scope": "project",
+            "name": "Manage prompts",
+            "description": "Add prompts and versions, move labels and archive prompts.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "prompts.view"]
+          }
+        ]
+      },
+      {
         "id": "usage",
         "name": "Usage & costs",
         "rights": [

@@ -333,5 +333,13 @@
   "format.guardrail.endpoint.soundEffect": "音效",
   "format.guardrail.endpoint.music": "音乐",
   "format.audit.action.logsFeedbackSet": "已为请求评分",
-  "format.audit.action.logsFeedbackDelete": "已移除请求评分"
+  "format.audit.action.logsFeedbackDelete": "已移除请求评分",
+  "format.audit.action.promptArchive": "提示词已归档",
+  "format.audit.action.promptCreate": "提示词已添加",
+  "format.audit.action.promptLabelMove": "提示词标签已移动",
+  "format.audit.action.promptLabelRemove": "提示词标签已删除",
+  "format.audit.action.promptUpdate": "提示词描述已更改",
+  "format.audit.action.promptVersionCreate": "提示词版本已添加",
+  "format.audit.kind.prompt": "提示词",
+  "format.targetKind.prompt": "提示词"
 }

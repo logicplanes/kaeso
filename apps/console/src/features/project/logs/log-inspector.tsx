@@ -101,7 +101,10 @@ function ConversationPending({ messages }: { messages: number }) {
 }
 
 /** One filter of the request log, set from a value the inspector shows. */
-export type InspectorFilter = Pick<LogFilters, "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id">;
+export type InspectorFilter = Pick<
+  LogFilters,
+  "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id" | "prompt" | "prompt_version"
+>;
 
 export function LogInspector({
   org,
@@ -379,6 +382,7 @@ function useTargets(org: string, project: string, e: LogEntryView, keyName: (id:
     key: e.key_id && keyName(e.key_id) !== e.key_id ? `${base}/keys?key=${e.key_id}` : undefined,
     sender: sender ? (user ? `${base}/members?member=${e.principal_id}` : `${base}/service-accounts?account=${e.principal_id}`) : undefined,
     source: e.source_id && rights.has("sources.view") ? `${base}/sources?source=${e.source_id}` : undefined,
+    prompt: e.prompt && rights.has("prompts.view") ? `${base}/prompts?prompt=${e.prompt.id}` : undefined,
   };
 }
 
@@ -612,6 +616,23 @@ function Overview({
                       <Filtered label={t("logs.inspector.onlyAlias", "Show only requests to this alias")} onFilter={only({ alias: e.alias })}>
                         <Opens href={targets.alias} mono>
                           {e.alias}
+                        </Opens>
+                      </Filtered>
+                    ),
+                  },
+                ]
+              : []),
+            ...(e.prompt
+              ? [
+                  {
+                    label: t("logs.inspector.prompt", "Prompt"),
+                    value: (
+                      <Filtered
+                        label={t("logs.inspector.onlyPrompt", "Show only requests with this prompt version")}
+                        onFilter={only({ prompt: e.prompt.id, prompt_version: e.prompt.version })}
+                      >
+                        <Opens href={targets.prompt} mono>
+                          {t("logs.inspector.promptVersion", "{name} v{version}", { name: e.prompt.name, version: e.prompt.version })}
                         </Opens>
                       </Filtered>
                     ),

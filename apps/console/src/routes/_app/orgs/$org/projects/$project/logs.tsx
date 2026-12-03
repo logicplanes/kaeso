@@ -55,6 +55,8 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
     ...text("feedback", s.feedback),
     ...(minScore !== undefined ? { min_score: minScore } : {}),
     ...(maxScore !== undefined ? { max_score: maxScore } : {}),
+    ...text("prompt", s.prompt),
+    ...(Number.isInteger(Number(s.prompt_version)) && Number(s.prompt_version) > 0 ? { prompt_version: Number(s.prompt_version) } : {}),
     ...text("error_message", s.error_message),
     ...text("client", s.client),
     ...(s.guardrail_action === "allow" || s.guardrail_action === "block" || s.guardrail_action === "replace" ? { guardrail_action: s.guardrail_action } : {}),

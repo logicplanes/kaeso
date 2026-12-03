@@ -185,6 +185,8 @@ public_id!(BatchFileId, "file_");
 public_id!(BatchId, "batch_");
 public_id!(SharedLinkId, "shl_");
 public_id!(SourceId, "src_");
+public_id!(PromptId, "prompt_");
+public_id!(PromptVersionId, "pver_");
 
 #[cfg(test)]
 mod tests {

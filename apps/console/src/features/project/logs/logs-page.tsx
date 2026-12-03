@@ -16,7 +16,7 @@ import {
 import { useModelGroups } from "@logicplanes/kaeso-ui/playground";
 import { isApiError } from "~/api/errors";
 import { ENDPOINTS, logErrorsQuery, logsInfiniteQuery, type LogFilters } from "~/api/queries/logs";
-import type { CatalogueModelView, ErrorGroupView } from "~/api/generated/types";
+import type { CatalogueModelView, ErrorGroupView, LogView } from "~/api/generated/types";
 import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
 import { CLIENT_IDS, clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
@@ -97,6 +97,8 @@ type FilterId =
   | "feedback"
   | "min_score"
   | "max_score"
+  | "prompt"
+  | "prompt_version"
   | "error_message"
   | "client"
   | "guardrail_action"
@@ -129,6 +131,8 @@ const FILTER_IDS: FilterId[] = [
   "feedback",
   "min_score",
   "max_score",
+  "prompt",
+  "prompt_version",
   "guardrail_action",
 ];
 // Scores a request's feedback may reach at least or stay at most, from 0 to 1.
@@ -147,6 +151,8 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   feedback: (feedback) => ({ feedback }),
   min_score: (v) => ({ min_score: scoreOf(v) }),
   max_score: (v) => ({ max_score: scoreOf(v) }),
+  prompt: (prompt) => ({ prompt, prompt_version: undefined }),
+  prompt_version: (v) => ({ prompt_version: v ? Number(v) : undefined }),
   error_message: (error_message) => ({ error_message }),
   client: (client) => ({ client }),
   guardrail_action: (v) => ({ guardrail_action: GUARDRAIL_ACTIONS.find((a) => a === v) }),
@@ -175,6 +181,8 @@ const filterLabel = (id: FilterId): string =>
     feedback: t("logs.filter.feedback", "Feedback"),
     min_score: t("logs.filter.minScore", "Score at least"),
     max_score: t("logs.filter.maxScore", "Score at most"),
+    prompt: t("logs.filter.prompt", "Prompt"),
+    prompt_version: t("logs.filter.promptVersion", "Prompt version"),
     error_message: t("logs.filter.errorMessage", "Error message"),
     client: t("logs.filter.client", "Client"),
     guardrail_action: t("logs.filter.guardrail", "Guardrail"),
@@ -218,6 +226,19 @@ function feedbackChoices(rows: readonly { feedback: { name: string }[] }[], curr
   const names = new Set(rows.flatMap((r) => r.feedback.map((f) => f.name)));
   if (current) names.add(current);
   return [...names].sort().map((name) => ({ value: name, label: name }));
+}
+
+// As with tags: the prompts of the requests loaded, and the one in the address.
+function promptChoices(rows: readonly LogView[], current: string | undefined): FilterChipChoice[] {
+  const named = new Map(rows.flatMap((r) => (r.prompt ? [[r.prompt.id, r.prompt.name] as const] : [])));
+  if (current && !named.has(current)) named.set(current, current);
+  return [...named].map(([value, label]) => ({ value, label }));
+}
+
+function promptVersions(rows: readonly LogView[], prompt: string | undefined, current: number | undefined): FilterChipChoice[] {
+  const versions = new Set(rows.flatMap((r) => (r.prompt && (r.prompt.id === prompt || r.prompt.name === prompt) ? [r.prompt.version] : [])));
+  if (current) versions.add(current);
+  return [...versions].sort((a, b) => b - a).map((v) => ({ value: String(v), label: t("logs.filter.promptVersionValue", "v{version}", { version: v }) }));
 }
 
 function requestedNames(models: { provider: string; model_id: string }[], aliases: { name: string }[]): FilterChipChoice[] {
@@ -354,39 +375,43 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     ? tagChoices(rows, filters.tag)
                     : id === "feedback"
                       ? feedbackChoices(rows, filters.feedback)
-                      : id === "min_score" || id === "max_score"
-                        ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
-                        : id === "error_message"
-                          ? messageChoices(commonErrors.data ?? [], filters.error_message)
-                          : id === "client"
-                            ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
-                            : id === "guardrail_action"
-                              ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                              : id === "endpoint"
-                                ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                                : id === "min_cost"
-                                  ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                                  : id === "failed"
-                                    ? [
-                                        { value: "true", label: outcomeLabel(true) },
-                                        { value: "false", label: outcomeLabel(false) },
-                                      ]
-                                    : id === "response_cache"
-                                      ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                      : id === "min_duration_ms"
-                                        ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                        : id === "stream"
-                                          ? [
-                                              { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                              { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                            ]
-                                          : id === "source_id"
-                                            ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                            : [
-                                                { value: "api", label: "API" },
-                                                { value: "playground", label: t("logs.source.playground", "Playground") },
-                                                { value: "observed", label: t("logs.source.observed", "Observed") },
-                                              ];
+                      : id === "prompt"
+                        ? promptChoices(rows, filters.prompt)
+                        : id === "prompt_version"
+                          ? promptVersions(rows, filters.prompt, filters.prompt_version)
+                          : id === "min_score" || id === "max_score"
+                            ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
+                            : id === "error_message"
+                              ? messageChoices(commonErrors.data ?? [], filters.error_message)
+                              : id === "client"
+                                ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
+                                : id === "guardrail_action"
+                                  ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                  : id === "endpoint"
+                                    ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                    : id === "min_cost"
+                                      ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                      : id === "failed"
+                                        ? [
+                                            { value: "true", label: outcomeLabel(true) },
+                                            { value: "false", label: outcomeLabel(false) },
+                                          ]
+                                        : id === "response_cache"
+                                          ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                          : id === "min_duration_ms"
+                                            ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                            : id === "stream"
+                                              ? [
+                                                  { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                  { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                ]
+                                              : id === "source_id"
+                                                ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                : [
+                                                    { value: "api", label: "API" },
+                                                    { value: "playground", label: t("logs.source.playground", "Playground") },
+                                                    { value: "observed", label: t("logs.source.observed", "Observed") },
+                                                  ];
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
@@ -403,7 +428,9 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             ? sources.name(value)
             : (choice(id).find((c) => c.value === value)?.label ?? value);
   // Reported by offers the project's sources, so it shows where there are some, or one is chosen.
-  const filterIds = FILTER_IDS.filter((id) => id !== "source_id" || sources.sources.length > 0 || filters.source_id);
+  const filterIds = FILTER_IDS.filter(
+    (id) => (id !== "source_id" || sources.sources.length > 0 || filters.source_id) && (id !== "prompt_version" || filters.prompt),
+  );
   const filterDefs: FilterDef[] = filterIds.map((id) =>
     !isChoice(id)
       ? { id, label: filterLabel(id), flag: true, value: filters[id] ? "true" : undefined }
@@ -431,6 +458,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     id === "requested_model" ||
                     id === "tag" ||
                     id === "feedback" ||
+                    id === "prompt" ||
                     id === "source_id",
                   ...(id === "error_message"
                     ? {

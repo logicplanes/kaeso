@@ -79,6 +79,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k", group: "gateway" },
   { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m", group: "gateway" },
+  { id: "prompts", label: () => t("shell.page.prompts", "Prompts"), icon: icons.stack, path: "prompts", right: "prompts.view", key: "n", group: "gateway" },
   { id: "tools", label: () => t("shell.page.tools", "Tools"), icon: icons.tools, path: "tools", right: "tools.view", key: "t", group: "gateway" },
   { id: "sources", label: () => t("shell.page.sources", "Sources"), icon: icons.source, path: "sources", right: "sources.view", key: "r", group: "gateway" },
   { id: "limits", label: () => t("shell.page.limits", "Limits"), icon: icons.limit, path: "limits", right: "limits.view", key: "i", group: "gateway" },

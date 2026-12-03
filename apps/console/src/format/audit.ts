@@ -23,6 +23,7 @@ const KIND_LABELS: Record<string, () => string> = {
   platform_key: () => t("format.audit.kind.platformKey", "Platform keys"),
   portal_grant: () => t("format.audit.kind.portalGrant", "Portal clients"),
   project: () => t("format.audit.kind.project", "Projects"),
+  prompt: () => t("format.audit.kind.prompt", "Prompts"),
   response_cache: () => t("format.audit.kind.responseCache", "Response cache"),
   role: () => t("format.audit.kind.role", "Roles"),
   security: () => t("format.audit.kind.security", "Security"),
@@ -167,6 +168,12 @@ const ACTION_LABELS: Record<string, () => string> = {
   "shared_link.create": () => t("format.audit.action.sharedLinkCreate", "Link shared"),
   "shared_link.open": () => t("format.audit.action.sharedLinkOpen", "Shared link opened"),
   "shared_link.revoke": () => t("format.audit.action.sharedLinkRevoke", "Shared link revoked"),
+  "prompt.archive": () => t("format.audit.action.promptArchive", "Prompt archived"),
+  "prompt.create": () => t("format.audit.action.promptCreate", "Prompt added"),
+  "prompt.label_move": () => t("format.audit.action.promptLabelMove", "Prompt label moved"),
+  "prompt.label_remove": () => t("format.audit.action.promptLabelRemove", "Prompt label removed"),
+  "prompt.update": () => t("format.audit.action.promptUpdate", "Prompt description changed"),
+  "prompt.version_create": () => t("format.audit.action.promptVersionCreate", "Prompt version added"),
   "source.archive": () => t("format.audit.action.sourceArchive", "Source archived"),
   "source.create": () => t("format.audit.action.sourceCreate", "Source added"),
   "source.rotate": () => t("format.audit.action.sourceRotate", "Source key replaced"),
@@ -262,6 +269,7 @@ const TARGET_KINDS: Record<string, () => string> = {
   webhook: () => t("format.targetKind.webhook", "Webhook"),
   shared_link: () => t("format.targetKind.sharedLink", "Shared link"),
   source: () => t("format.targetKind.source", "Source"),
+  prompt: () => t("format.targetKind.prompt", "Prompt"),
 };
 export const targetKindLabel = (kind: string) => TARGET_KINDS[kind]?.() ?? kind;
 

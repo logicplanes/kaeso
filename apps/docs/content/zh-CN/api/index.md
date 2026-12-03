@@ -9,6 +9,7 @@ order: 5
 ## 下一步
 
 - [模型 API](model-api.md)：用 OpenAI、Anthropic 和 Google Gen AI 的 SDK 调用模型，并查阅端点、请求头和模型名称。
+- [请求中的提示词](prompts.md)：按名称把项目库中的提示词填入任意模型请求。
 - [图片 API](images.md)：使用 OpenAI 的 Images API，在所有能生成图片的服务商上生成和编辑图片。
 - [音频 API](audio.md)：使用 OpenAI 的音频 API，在所有提供该功能的服务商上生成语音、转写或翻译音频。
 - [视频 API](videos.md)：使用 OpenAI 的 Videos API，在每个提供视频生成的服务商处生成视频。

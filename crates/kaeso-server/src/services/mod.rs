@@ -38,6 +38,7 @@ pub mod notifications;
 pub mod observed;
 pub mod orgs;
 pub mod otel;
+pub mod prompts;
 pub mod provider_accounts;
 pub mod provider_detection;
 pub mod recent_input;

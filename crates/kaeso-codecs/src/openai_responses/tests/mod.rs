@@ -76,6 +76,7 @@ mod foreign;
 mod keys;
 mod malformed;
 mod plan;
+mod prompt;
 mod replies;
 mod requests;
 mod sealed;

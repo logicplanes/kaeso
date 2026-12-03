@@ -20,6 +20,7 @@ pub mod limits;
 pub mod masking;
 pub mod net;
 pub mod notifications;
+pub mod prompts;
 pub mod provider;
 pub mod providers;
 pub mod rights;

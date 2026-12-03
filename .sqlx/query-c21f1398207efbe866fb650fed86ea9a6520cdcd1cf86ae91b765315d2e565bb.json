@@ -1,0 +1,125 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.prompt_id, v.version, v.messages, v.variables, v.settings, v.note, v.created_by, v.created_at FROM prompt_labels l JOIN prompt_versions v ON v.id = l.version_id WHERE l.prompt_id = $1 AND l.label = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "prompt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "prompt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "messages",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "messages"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "variables",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "variables"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "settings",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "settings"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "prompt_versions",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "c21f1398207efbe866fb650fed86ea9a6520cdcd1cf86ae91b765315d2e565bb"
+}

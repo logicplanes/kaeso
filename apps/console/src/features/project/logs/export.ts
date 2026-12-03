@@ -58,6 +58,8 @@ export function exportFilters(f: LogFilters, names: ExportNames = {}): { label: 
     { label: t("logs.filter.feedback", "Feedback"), value: f.feedback },
     { label: t("logs.filter.minScore", "Score at least"), value: f.min_score !== undefined && formatNumber(f.min_score) },
     { label: t("logs.filter.maxScore", "Score at most"), value: f.max_score !== undefined && formatNumber(f.max_score) },
+    { label: t("logs.filter.prompt", "Prompt"), value: f.prompt },
+    { label: t("logs.filter.promptVersion", "Prompt version"), value: f.prompt_version !== undefined && String(f.prompt_version) },
     { label: t("logs.filter.client", "Client"), value: f.client && clientLabel(f.client) },
     {
       label: t("logs.filter.errorMessage", "Error message"),

@@ -86,6 +86,13 @@ pub struct LogRow {
     pub reasoning_effort: String,
     /// What the `best` steps of the alias's route chose, as JSON; empty without one.
     pub route_choices: String,
+    /// The library prompt the request was filled in from; the nil id without one.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub prompt_id: Uuid,
+    /// That prompt's name when the request was made; empty without one.
+    pub prompt_name: String,
+    /// The version filled in; 0 without one.
+    pub prompt_version: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -176,6 +183,12 @@ pub struct Filter {
     pub source_id: Option<Uuid>,
     /// Only requests with a feedback score that matches.
     pub score: Option<ScoreFilter>,
+    /// Only requests filled in from this library prompt.
+    pub prompt_id: Option<Uuid>,
+    /// Only requests filled in from a prompt of this name.
+    pub prompt_name: Option<String>,
+    /// Only requests filled in from this version of the prompt.
+    pub prompt_version: Option<u32>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -416,6 +429,18 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(c) = &f.client {
         sql.push_str(&format!(" AND {} = ?", CLIENT_SQL.as_str()));
         binds.push(Bind::Str(c.clone()));
+    }
+    if let Some(p) = f.prompt_id {
+        sql.push_str(" AND prompt_id = ?");
+        binds.push(Bind::Uuid(p));
+    }
+    if let Some(p) = &f.prompt_name {
+        sql.push_str(" AND prompt_name = ?");
+        binds.push(Bind::Str(p.clone()));
+    }
+    if let Some(v) = f.prompt_version {
+        sql.push_str(" AND prompt_version = ?");
+        binds.push(Bind::I64(i64::from(v)));
     }
     if let Some(score) = &f.score {
         sql.push_str(
