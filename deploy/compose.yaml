@@ -18,7 +18,19 @@ services:
     mem_limit: 64m
     pids_limit: 32
     logging: *logging
-    command: ["chown", "-R", "65532:65532", "/data", "/config"]
+    # Caddy refuses TLS settings on a plain HTTP site (`--domain :80`), so the key exchange
+    # groups are written only for a domain Caddy serves with TLS.
+    command:
+      - sh
+      - -c
+      - |
+        case "$$KAESO_DOMAIN" in
+          :*|http://*|*:80) : > /site/tls.caddy ;;
+          *) printf 'tls {\n\tcurves x25519mlkem768 x25519 secp256r1 secp384r1\n}\n' > /site/tls.caddy ;;
+        esac
+        exec chown -R 65532:65532 /data /config
+    environment:
+      KAESO_DOMAIN: ${KAESO_DOMAIN:?set KAESO_DOMAIN in .env}
     configs:
       - source: caddyfile
         target: /site/Caddyfile
@@ -342,6 +354,7 @@ configs:
       }
 
       {$$KAESO_DOMAIN} {
+      	import tls*.caddy
       	header {
       		Strict-Transport-Security "max-age=31536000"
       		-Server

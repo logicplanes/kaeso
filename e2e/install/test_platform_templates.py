@@ -240,6 +240,11 @@ def test_the_aws_health_check_runs_a_name_the_pinned_image_and_this_build_both_h
     assert "ln -s kaeso-gateway /bin-out/kaeso" in dockerfile and "COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/" in dockerfile
 
 
+def test_aws_offers_hybrid_post_quantum_key_exchange_at_the_load_balancer(managed_aws):
+    listeners = [r["Properties"] for r in managed_aws["Resources"].values() if r["Type"] == "AWS::ElasticLoadBalancingV2::Listener"]
+    assert [l.get("SslPolicy") for l in listeners if l["Protocol"] == "HTTPS"] == ["ELBSecurityPolicy-TLS13-1-2-PQ-2025-09"]
+
+
 def test_aws_routes_api_paths_to_the_gateway_and_keeps_the_data_stores_private(managed_aws):
     resources = managed_aws["Resources"]
     rules = [r for r in resources.values() if r["Type"] == "AWS::ElasticLoadBalancingV2::ListenerRule"]

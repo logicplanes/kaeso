@@ -29,6 +29,18 @@ Caddy 获取证书期间，HTTPS 请求可能会失败一分钟左右。运行 `
 
 Caddy 把证书保存在 `caddy_data` 卷中。设置 `KAESO_DOMAIN=localhost` 时，它改用自己的本地证书颁发机构签发证书（[在自己的电脑上试用](installation.md#在自己的电脑上试用)）。
 
+## 密钥交换
+
+Caddy 首先提供混合后量子密钥交换 `X25519MLKEM768`（把 ML-KEM-768 与 X25519 结合），然后是 `x25519`、`secp256r1` 和 `secp384r1`。支持 ML-KEM 的浏览器和 SDK 会使用它，因此它们的流量即使被录下，日后也无法用量子计算机解密；其他所有客户端仍然可以连接。网关为它建立的每个连接也这样做：连接服务商、KPMR、更新检查、Webhook、MCP 服务器、身份提供方以及它的数据库。
+
+使用与网关相同的 TLS 设置，检查某个地址协商出的结果：
+
+```bash
+docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+```
+
+它会打印 TLS 版本、密钥交换、是否为后量子，以及证书的密钥。不给地址时，它检查设置中出现的每个地址：KPMR、版本源、ClickHouse、Valkey、追踪收集器、使用隐式 TLS 的邮件服务器，以及每个服务商的基础 URL。`--ca` 添加一个包含额外受信任证书颁发机构的 PEM 文件；加上 `--require-post-quantum` 后，只要有一个地址没有协商出后量子密钥交换，它就以 1 退出。[`kaeso_tls_key_exchanges_total`](monitoring.md#指标) 统计网关所建立连接的密钥交换。
+
 ## 使用自己的反向代理
 
 要在已有的代理或负载均衡器后面运行 Kaeso，请关闭 Caddy，并在回环地址上发布网关和控制台：

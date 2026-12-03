@@ -5,6 +5,7 @@ use kaeso_updater::config::{Config, healthcheck_address};
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    kaeso_crypto::tls::install();
     if std::env::args().nth(1).as_deref() == Some("compose") {
         let args: Vec<String> = std::env::args().skip(2).collect();
         let bin = std::path::Path::new(compose_cli::COMPOSE_BIN);

@@ -4,6 +4,7 @@ pub mod guard;
 pub mod mcp;
 pub mod memory;
 pub mod sigv4;
+pub mod tls;
 pub mod ws;
 
 use std::collections::HashMap;
@@ -803,6 +804,10 @@ impl Stream for ByteStream {
 #[cfg(test)]
 #[path = "tests/load.rs"]
 mod load;
+
+#[cfg(test)]
+#[path = "tests/post_quantum.rs"]
+mod post_quantum;
 
 #[cfg(test)]
 mod tests {

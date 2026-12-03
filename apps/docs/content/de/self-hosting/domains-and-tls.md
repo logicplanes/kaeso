@@ -29,6 +29,18 @@ HTTPS-Anfragen können eine Minute lang scheitern, während Caddy das Zertifikat
 
 Caddy bewahrt seine Zertifikate im Volume `caddy_data` auf. Mit `KAESO_DOMAIN=localhost` signiert er stattdessen eines mit seiner eigenen lokalen Zertifizierungsstelle ([Auf dem eigenen Rechner ausprobieren](installation.md#auf-dem-eigenen-rechner-ausprobieren)).
 
+## Schlüsselaustausch
+
+Caddy bietet zuerst den hybriden Post-Quanten-Schlüsselaustausch `X25519MLKEM768` an, der ML-KEM-768 mit X25519 verbindet, und danach `x25519`, `secp256r1` und `secp384r1`. Browser und SDKs mit ML-KEM nutzen ihn, sodass ein Mitschnitt ihres Verkehrs später nicht mit einem Quantencomputer entschlüsselt werden kann; alle anderen Clients verbinden sich weiterhin. Das Gateway macht es bei jeder Verbindung, die es öffnet, genauso: zu Anbietern, KPMR, der Update-Prüfung, Webhooks, MCP-Servern, Identitätsanbietern und seinen Datenbanken.
+
+Mit denselben TLS-Einstellungen, die das Gateway verwendet, prüfen Sie, worauf sich eine Adresse einigt:
+
+```bash
+docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+```
+
+Es gibt die TLS-Version, den Schlüsselaustausch, ob er Post-Quanten-sicher ist, und den Schlüssel des Zertifikats aus. Ohne Adressen prüft es jede Adresse, die die Einstellungen nennen: KPMR, den Release-Feed, ClickHouse, Valkey, den Trace-Collector, Mail mit implizitem TLS und die Basis-URL jedes Anbieters. `--ca` fügt eine PEM-Datei mit Zertifizierungsstellen hinzu, denen es vertraut, und mit `--require-post-quantum` endet es mit 1, wenn sich nicht jede Adresse auf einen Post-Quanten-Schlüsselaustausch geeinigt hat. [`kaeso_tls_key_exchanges_total`](monitoring.md#metriken) zählt die Schlüsselaustausche der Verbindungen, die das Gateway öffnet.
+
 ## Eigenen Reverse Proxy verwenden
 
 Um Kaeso hinter einem Proxy oder Load Balancer zu betreiben, den Sie schon haben, schalten Sie Caddy ab und veröffentlichen Gateway und Konsole auf der Loopback-Adresse:
