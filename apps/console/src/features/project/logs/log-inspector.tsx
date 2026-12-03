@@ -144,51 +144,57 @@ export function LogInspector({
   const [copying, setCopying] = useState(false);
   return (
     <>
-    <Sheet
-      open={!!logId}
-      onOpenChange={(o) => !o && onClose()}
-      modal={false}
-      size="lg"
-      title={
-        head ? (
-          <span className="flex min-w-0 items-center gap-8">
-            {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
-            <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
-          </span>
-        ) : (
-          t("logs.inspector.title", "Request")
-        )
-      }
-      subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
-      actions={
-        head?.stream || playground || toDataset ? (
-          <span className="flex items-center gap-8">
-            {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
-            {toDataset && (
-              <Button size="sm" variant="ghost" icon={icons.list} aria-label={t("logs.inspector.addToDataset", "Add to a dataset")} onClick={() => setCopying(true)} />
-            )}
-            {playground &&
-              (e ? (
-                <OpenInPlayground org={org} project={project} e={e} />
-              ) : (
-                <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
-                  {t("logs.inspector.openInPlayground", "Open in Playground")}
-                </Button>
-              ))}
-          </span>
-        ) : undefined
-      }
-    >
-      {logId &&
-        (running && summary ? (
-          <RunningSummary key={logId} row={summary} output={output} />
-        ) : (
-          <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />
-        ))}
-    </Sheet>
-    <DialogScope open={copying}>
-      <FromLogsDialog org={org} project={project} requestId={logId} open={copying} onClose={() => setCopying(false)} />
-    </DialogScope>
+      <Sheet
+        open={!!logId}
+        onOpenChange={(o) => !o && onClose()}
+        modal={false}
+        size="lg"
+        title={
+          head ? (
+            <span className="flex min-w-0 items-center gap-8">
+              {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
+              <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
+            </span>
+          ) : (
+            t("logs.inspector.title", "Request")
+          )
+        }
+        subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
+        actions={
+          head?.stream || playground || toDataset ? (
+            <span className="flex items-center gap-8">
+              {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
+              {toDataset && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={icons.list}
+                  aria-label={t("logs.inspector.addToDataset", "Add to a dataset")}
+                  onClick={() => setCopying(true)}
+                />
+              )}
+              {playground &&
+                (e ? (
+                  <OpenInPlayground org={org} project={project} e={e} />
+                ) : (
+                  <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
+                    {t("logs.inspector.openInPlayground", "Open in Playground")}
+                  </Button>
+                ))}
+            </span>
+          ) : undefined
+        }
+      >
+        {logId &&
+          (running && summary ? (
+            <RunningSummary key={logId} row={summary} output={output} />
+          ) : (
+            <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />
+          ))}
+      </Sheet>
+      <DialogScope open={copying}>
+        <FromLogsDialog org={org} project={project} requestId={logId} open={copying} onClose={() => setCopying(false)} />
+      </DialogScope>
     </>
   );
 }
@@ -1153,11 +1159,7 @@ function RawTab({ e, canContent }: { e: LogEntryView; canContent: boolean }) {
           <CodeBlock title={t("logs.inspector.request", "Request")} lang="json" code={request} />
           <CodeBlock title={t("logs.inspector.reply", "Reply")} lang="json" code={reply} />
           {content.prompt_variables != null && (
-            <CodeBlock
-              title={t("logs.inspector.promptVariables", "Prompt variables")}
-              lang="json"
-              code={JSON.stringify(content.prompt_variables, null, 2)}
-            />
+            <CodeBlock title={t("logs.inspector.promptVariables", "Prompt variables")} lang="json" code={JSON.stringify(content.prompt_variables, null, 2)} />
           )}
         </>
       )}

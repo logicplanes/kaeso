@@ -72,7 +72,13 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
           <Dialog.Close>
             <Button>{common.cancel()}</Button>
           </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={create.isPending} onClick={() => create.mutate()}>
+          <Button
+            variant="primary"
+            disabled={!!reason}
+            {...(reason ? { disabledReason: reason } : {})}
+            loading={create.isPending}
+            onClick={() => create.mutate()}
+          >
             {t("project.datasets.addSubmit", "Add dataset")}
           </Button>
         </>
@@ -100,7 +106,19 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
   );
 }
 
-export function EditDatasetDialog({ org, project, dataset, open, onClose }: { org: string; project: string; dataset: DatasetView; open: boolean; onClose: () => void }) {
+export function EditDatasetDialog({
+  org,
+  project,
+  dataset,
+  open,
+  onClose,
+}: {
+  org: string;
+  project: string;
+  dataset: DatasetView;
+  open: boolean;
+  onClose: () => void;
+}) {
   const [name, setName] = useState(dataset.name);
   const [description, setDescription] = useState(dataset.description);
   const save = useApiMutation({
@@ -150,7 +168,19 @@ export function EditDatasetDialog({ org, project, dataset, open, onClose }: { or
   );
 }
 
-export function ArchiveDatasetDialog({ org, project, dataset, open, onClose }: { org: string; project: string; dataset: DatasetView; open: boolean; onClose: () => void }) {
+export function ArchiveDatasetDialog({
+  org,
+  project,
+  dataset,
+  open,
+  onClose,
+}: {
+  org: string;
+  project: string;
+  dataset: DatasetView;
+  open: boolean;
+  onClose: () => void;
+}) {
   const archive = useApiMutation({
     mutationFn: async () =>
       data(await api.DELETE("/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}", { params: { path: { org, project, dataset: dataset.id } } })),
@@ -174,7 +204,19 @@ export function ArchiveDatasetDialog({ org, project, dataset, open, onClose }: {
   );
 }
 
-export function AddItemDialog({ org, project, dataset, open, onClose }: { org: string; project: string; dataset: DatasetView; open: boolean; onClose: () => void }) {
+export function AddItemDialog({
+  org,
+  project,
+  dataset,
+  open,
+  onClose,
+}: {
+  org: string;
+  project: string;
+  dataset: DatasetView;
+  open: boolean;
+  onClose: () => void;
+}) {
   const [system, setSystem] = useState("");
   const [message, setMessage] = useState("");
   const [expected, setExpected] = useState("");
@@ -231,13 +273,7 @@ export function AddItemDialog({ org, project, dataset, open, onClose }: { org: s
           value={system}
           onChange={(e) => setSystem(e.target.value)}
         />
-        <Textarea
-          label={t("project.datasets.message", "Message")}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          error={inputError}
-          autoFocus
-        />
+        <Textarea label={t("project.datasets.message", "Message")} value={message} onChange={(e) => setMessage(e.target.value)} error={inputError} autoFocus />
         <Textarea
           label={t("project.datasets.expected", "Expected reply")}
           description={t("project.datasets.expectedHint", "What a good reply holds; text, or JSON for replies with structure.")}
@@ -333,7 +369,13 @@ export function ItemDialog({
             <Dialog.Close>
               <Button>{common.cancel()}</Button>
             </Dialog.Close>
-            <Button variant="primary" disabled={!!blocked} {...(blocked ? { disabledReason: blocked } : {})} loading={save.isPending} onClick={() => save.mutate()}>
+            <Button
+              variant="primary"
+              disabled={!!blocked}
+              {...(blocked ? { disabledReason: blocked } : {})}
+              loading={save.isPending}
+              onClick={() => save.mutate()}
+            >
               {common.save()}
             </Button>
           </>
@@ -377,7 +419,19 @@ export function ItemDialog({
 
 const UPLOAD_MAX = 32 * 1024 * 1024;
 
-export function UploadDialog({ org, project, dataset, open, onClose }: { org: string; project: string; dataset: DatasetView; open: boolean; onClose: () => void }) {
+export function UploadDialog({
+  org,
+  project,
+  dataset,
+  open,
+  onClose,
+}: {
+  org: string;
+  project: string;
+  dataset: DatasetView;
+  open: boolean;
+  onClose: () => void;
+}) {
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; text: string } | undefined>(undefined);
   const [tooLarge, setTooLarge] = useState(false);
@@ -413,7 +467,13 @@ export function UploadDialog({ org, project, dataset, open, onClose }: { org: st
           <Dialog.Close>
             <Button>{common.cancel()}</Button>
           </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={upload.isPending} onClick={() => upload.mutate()}>
+          <Button
+            variant="primary"
+            disabled={!!reason}
+            {...(reason ? { disabledReason: reason } : {})}
+            loading={upload.isPending}
+            onClick={() => upload.mutate()}
+          >
             {t("project.datasets.uploadSubmit", "Upload")}
           </Button>
         </>
@@ -443,9 +503,7 @@ export function UploadDialog({ org, project, dataset, open, onClose }: { org: st
         </div>
         {tooLarge && <Text tone="danger">{t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")}</Text>}
         {error && (
-          <Text tone="danger">
-            {line ? t("project.datasets.lineError", "Line {line}: {message}", { line, message: error.message }) : error.message}
-          </Text>
+          <Text tone="danger">{line ? t("project.datasets.lineError", "Line {line}: {message}", { line, message: error.message }) : error.message}</Text>
         )}
       </div>
     </Dialog>

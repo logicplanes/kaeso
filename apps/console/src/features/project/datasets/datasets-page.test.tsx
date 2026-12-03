@@ -31,7 +31,12 @@ const dataset = (d: Partial<DatasetView> = {}): DatasetView => ({
 const item = (i: Partial<DatasetItemView> = {}): DatasetItemView => ({
   id: "ditem_1",
   dataset_id: "dset_support",
-  input: { messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "Where is my parcel?" }] },
+  input: {
+    messages: [
+      { role: "system", content: "Be brief." },
+      { role: "user", content: "Where is my parcel?" },
+    ],
+  },
   expected: "It arrives tomorrow.",
   variables: { company: "Acme" },
   metadata: { request_id: "req_0001" },
@@ -43,7 +48,13 @@ const item = (i: Partial<DatasetItemView> = {}): DatasetItemView => ({
   ...i,
 });
 
-const second = item({ id: "ditem_2", input: { messages: [{ role: "user", content: [{ type: "text", text: "Refund?" }] }] }, expected: { refund: true }, variables: {}, metadata: {} });
+const second = item({
+  id: "ditem_2",
+  input: { messages: [{ role: "user", content: [{ type: "text", text: "Refund?" }] }] },
+  expected: { refund: true },
+  variables: {},
+  metadata: {},
+});
 
 function datasetsApi(list: DatasetView[] = [dataset()], items: DatasetItemView[] = [item(), second]) {
   on("GET", DATASETS, page(list));
@@ -186,7 +197,11 @@ describe("DatasetsPage", () => {
     signedIn();
     projectData();
     datasetsApi();
-    on("POST", ITEMS, () => apiError(400, "invalid_request", "Kaeso can't read this as a Chat Completions request; check the field it names.", { param: "input.messages[1].content" }));
+    on("POST", ITEMS, () =>
+      apiError(400, "invalid_request", "Kaeso can't read this as a Chat Completions request; check the field it names.", {
+        param: "input.messages[1].content",
+      }),
+    );
     on("PATCH", ITEM, item());
     on("DELETE", ITEM, undefined);
     const { user } = await renderApp(projectPath("datasets?dataset=dset_support"));
@@ -211,7 +226,12 @@ describe("DatasetsPage", () => {
     await user.click(add);
     expect(await within(dialog).findByText(/can't read this as a Chat Completions request/)).toBeInTheDocument();
     expect(body("POST", ITEMS)).toEqual({
-      input: { messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "When?" }] },
+      input: {
+        messages: [
+          { role: "system", content: "Be brief." },
+          { role: "user", content: "When?" },
+        ],
+      },
       expected: { when: "tomorrow" },
       variables: { company: "Acme" },
     });
@@ -524,7 +544,10 @@ describe("the dataset dialogs", () => {
   it("open, close and send from the keyboard", async () => {
     signedIn();
     projectData();
-    datasetsApi([dataset(), dataset({ id: "dset_bare", name: "Bare", description: "" })], [item(), item({ id: "ditem_4", input: { messages: [{ role: "user", content: "Any news?" }] }, expected: null })]);
+    datasetsApi(
+      [dataset(), dataset({ id: "dset_bare", name: "Bare", description: "" })],
+      [item(), item({ id: "ditem_4", input: { messages: [{ role: "user", content: "Any news?" }] }, expected: null })],
+    );
     on("POST", DATASETS, dataset({ id: "dset_bare", name: "Bare", description: "" }));
     on("PATCH", DATASET, dataset());
     on("POST", ITEMS, item({ id: "ditem_3" }));

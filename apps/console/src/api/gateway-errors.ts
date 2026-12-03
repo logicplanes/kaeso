@@ -414,14 +414,18 @@ const messages = (): Rule[] => [
   rule("errors.dataset.inputObject", () => t("errors.dataset.inputObject", "`input` is a Chat Completions request body: a JSON object with `messages`.")),
   rule("errors.dataset.inputModel", () => t("errors.dataset.inputModel", "Leave `model` out of `input`; each candidate of an eval names its own.")),
   rule("errors.dataset.noMessages", () => t("errors.dataset.noMessages", "`input` needs a user or assistant message.")),
-  rule("errors.dataset.inputUnreadable", () => t("errors.dataset.inputUnreadable", "Kaeso can't read this as a Chat Completions request; check the field it names.")),
+  rule("errors.dataset.inputUnreadable", () =>
+    t("errors.dataset.inputUnreadable", "Kaeso can't read this as a Chat Completions request; check the field it names."),
+  ),
   rule("errors.dataset.variables", () => t("errors.dataset.variables", "`variables` is a JSON object of strings, up to 64 of them.")),
   rule("errors.dataset.metadata", () => t("errors.dataset.metadata", "`metadata` is a JSON object of up to 32 keys.")),
   rule("errors.dataset.itemTooLarge", () => t("errors.dataset.itemTooLarge", "An item holds at most 256 KiB, its request and what it expects together.")),
   rule("errors.dataset.tooManyItems", () => t("errors.dataset.tooManyItems", "A dataset holds at most 10,000 items; start another dataset.")),
   rule("errors.dataset.uploadTooLarge", () => t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")),
   rule("errors.dataset.uploadUtf8", () => t("errors.dataset.uploadUtf8", "The upload is JSON Lines in UTF-8.")),
-  rule("errors.dataset.uploadLine", () => t("errors.dataset.uploadLine", "Each line is a JSON object with `input`, and maybe `expected`, `variables` and `metadata`.")),
+  rule("errors.dataset.uploadLine", () =>
+    t("errors.dataset.uploadLine", "Each line is a JSON object with `input`, and maybe `expected`, `variables` and `metadata`."),
+  ),
   rule("errors.dataset.uploadEmpty", () => t("errors.dataset.uploadEmpty", "The upload holds no items.")),
   rule("errors.dataset.requestIds", () => t("errors.dataset.requestIds", "`request_ids` names 1 to 1,000 requests.")),
 

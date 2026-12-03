@@ -76,7 +76,9 @@ export function DatasetsPage({ org, project, search }: { org: string; project: s
         project={project}
         page={t("project.datasets.title", "Datasets")}
         path="datasets"
-        tabs={<ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
+        tabs={
+          <ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />
+        }
         actions={bare ? undefined : addButton("sm")}
       />
       <AppFrame.Body padding="list">

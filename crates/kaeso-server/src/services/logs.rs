@@ -1175,9 +1175,9 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
     };
     let size = held::<Entry>()
         + held::<LogRow>()
-        + content
-            .as_ref()
-            .map_or(0, |c| held::<ContentRow>() + c.prompt_variables.len() as u64)
+        + content.as_ref().map_or(0, |c| {
+            held::<ContentRow>() + c.prompt_variables.len() as u64
+        })
         + parts.len() as u64 * held::<PartRow>()
         + logical
         + text_bytes(&log);

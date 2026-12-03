@@ -56,12 +56,18 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
   return (
     <div className="flex flex-col gap-24">
       {archived && d.archived_at && (
-        <Banner tone="neutral">{t("project.datasets.archivedOn", "Archived {date}. Its items stay but can't change.", { date: formatDate(d.archived_at) })}</Banner>
+        <Banner tone="neutral">
+          {t("project.datasets.archivedOn", "Archived {date}. Its items stay but can't change.", { date: formatDate(d.archived_at) })}
+        </Banner>
       )}
       <KeyValue
         items={[
           { label: common.name(), value: d.name, wrap: true },
-          { label: t("project.datasets.description", "Description"), value: d.description || t("project.datasets.noDescription", "No description"), wrap: true },
+          {
+            label: t("project.datasets.description", "Description"),
+            value: d.description || t("project.datasets.noDescription", "No description"),
+            wrap: true,
+          },
           { label: t("project.datasets.id", "Id"), value: d.id, mono: true, copy: d.id },
           { label: t("project.datasets.size", "Items"), value: itemCount(d.item_count) },
           { label: t("project.datasets.changed", "Changed"), value: formatRelative(d.updated_at) },
@@ -73,10 +79,24 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
         </Button>
         <Export org={org} project={project} dataset={d} />
       </div>
-      <Items org={org} project={project} dataset={d} reason={reason} onOpen={(i) => setOpen({ item: i })} onAdd={() => setOpen("add")} onUpload={() => setOpen("upload")} />
+      <Items
+        org={org}
+        project={project}
+        dataset={d}
+        reason={reason}
+        onOpen={(i) => setOpen({ item: i })}
+        onAdd={() => setOpen("add")}
+        onUpload={() => setOpen("upload")}
+      />
       {!archived && (
         <div>
-          <Button variant="danger" leadingIcon={icons.delete} disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={() => setOpen("archive")}>
+          <Button
+            variant="danger"
+            leadingIcon={icons.delete}
+            disabled={!canManage}
+            {...(reason ? { disabledReason: reason } : {})}
+            onClick={() => setOpen("archive")}
+          >
             {t("project.datasets.archive", "Archive dataset")}
           </Button>
         </div>
@@ -192,7 +212,12 @@ function Export({ org, project, dataset }: { org: string; project: string; datas
       const path = datasetPath(org, project, dataset.id);
       const done = await saveExport(
         `${path}/export`,
-        { name: `kaeso-dataset-${dataset.id}.jsonl`, description: t("project.datasets.jsonLines", "JSON Lines"), mime: "application/x-ndjson", extension: "jsonl" },
+        {
+          name: `kaeso-dataset-${dataset.id}.jsonl`,
+          description: t("project.datasets.jsonLines", "JSON Lines"),
+          mime: "application/x-ndjson",
+          extension: "jsonl",
+        },
         { check: path, signal: abort.current.signal, onSaving: () => undefined, onProgress: () => undefined },
       );
       if (done.kind === "saved") toast(t("project.datasets.exported", "Dataset saved as {name}", { name: done.name }));
@@ -203,7 +228,14 @@ function Export({ org, project, dataset }: { org: string; project: string; datas
     }
   };
   return (
-    <Button size="sm" leadingIcon={icons.download} loading={busy} disabled={dataset.item_count === 0} {...(dataset.item_count === 0 ? { disabledReason: t("project.datasets.nothingToExport", "The dataset holds no items") } : {})} onClick={() => void run()}>
+    <Button
+      size="sm"
+      leadingIcon={icons.download}
+      loading={busy}
+      disabled={dataset.item_count === 0}
+      {...(dataset.item_count === 0 ? { disabledReason: t("project.datasets.nothingToExport", "The dataset holds no items") } : {})}
+      onClick={() => void run()}
+    >
       {common.export()}
     </Button>
   );

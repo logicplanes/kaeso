@@ -18,7 +18,8 @@ const NEW = "new";
 export function leftOut(r: FromLogsAdded): string | undefined {
   const parts = [
     r.no_content > 0 && t("project.datasets.leftNoContent", "{count} without logged content", { count: r.no_content }),
-    r.not_text > 0 && t("project.datasets.leftNotText", "{count, plural, one {# that generates no text} other {# that generate no text}}", { count: r.not_text }),
+    r.not_text > 0 &&
+      t("project.datasets.leftNotText", "{count, plural, one {# that generates no text} other {# that generate no text}}", { count: r.not_text }),
     r.unwritable > 0 && t("project.datasets.leftUnwritable", "{count} Chat Completions can't hold", { count: r.unwritable }),
     r.too_large > 0 && t("project.datasets.leftTooLarge", "{count} larger than 256 KiB", { count: r.too_large }),
     r.not_found > 0 && t("project.datasets.leftNotFound", "{count} not in the log", { count: r.not_found }),
@@ -111,7 +112,14 @@ export function FromLogsDialog({
             onValueChange={(v) => setPicked(v)}
           />
           {target === NEW && (
-            <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={fieldError(copy.error, "name")} maxLength={100} autoFocus />
+            <Input
+              label={common.name()}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              error={fieldError(copy.error, "name")}
+              maxLength={100}
+              autoFocus
+            />
           )}
           {copy.error && !fieldError(copy.error, "name") && <Text tone="danger">{copy.error.message}</Text>}
         </div>

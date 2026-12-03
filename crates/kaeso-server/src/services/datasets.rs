@@ -1,7 +1,9 @@
 use kaeso_codecs::EgressCtx;
 use kaeso_codecs::HeaderList;
 use kaeso_codecs::gemini::GeminiAction;
-use kaeso_kpp::{Block, DialectId, GenerateRequest, KppError, Request, RequestKind, Response, StreamMode};
+use kaeso_kpp::{
+    Block, DialectId, GenerateRequest, KppError, Request, RequestKind, Response, StreamMode,
+};
 use serde_json::{Map, Value};
 
 pub const DATASETS_MAX: i64 = 100;
@@ -148,8 +150,7 @@ pub fn from_log(
     };
     let mut variables = Map::new();
     if let Ok(Some(reference)) = kaeso_codecs::openai_responses::prompt_reference(&g)
-        && (kaeso_core::prompts::valid_name(&reference.id)
-            || reference.id.starts_with("prompt_"))
+        && (kaeso_core::prompts::valid_name(&reference.id) || reference.id.starts_with("prompt_"))
     {
         if let Some(Value::Object(v)) = reference.variables {
             variables = v;
@@ -302,12 +303,18 @@ mod tests {
             "",
         )
         .unwrap();
-        assert_eq!(gemini.input["messages"], json!([{"role": "user", "content": "Hi"}]));
+        assert_eq!(
+            gemini.input["messages"],
+            json!([{"role": "user", "content": "Hi"}])
+        );
     }
 
     #[test]
     fn the_size_counts_every_part() {
         let m = obj(json!({"a": 1}));
-        assert_eq!(bytes(&m, Some(&json!("xy")), &Map::new(), &Map::new()), 7 + 4 + 2 + 2);
+        assert_eq!(
+            bytes(&m, Some(&json!("xy")), &Map::new(), &Map::new()),
+            7 + 4 + 2 + 2
+        );
     }
 }

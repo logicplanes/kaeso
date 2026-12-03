@@ -148,7 +148,11 @@ pub async fn update(
     Ok(())
 }
 
-pub async fn archive(db: impl PgExecutor<'_>, id: Uuid, at: OffsetDateTime) -> Result<(), StoreError> {
+pub async fn archive(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    at: OffsetDateTime,
+) -> Result<(), StoreError> {
     sqlx::query!(
         "UPDATE datasets SET archived_at = $2, updated_at = $2 WHERE id = $1",
         id,

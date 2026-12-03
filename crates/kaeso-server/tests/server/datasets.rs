@@ -47,12 +47,21 @@ async fn send(env: &Env, path: &str, headers: &[(&str, &str)], body: Value) -> A
         .app
         .router
         .clone()
-        .oneshot(req.body(Body::from(serde_json::to_vec(&body).unwrap())).unwrap())
+        .oneshot(
+            req.body(Body::from(serde_json::to_vec(&body).unwrap()))
+                .unwrap(),
+        )
         .await
         .unwrap();
     let status = resp.status();
     let headers = resp.headers().clone();
-    let body = resp.into_body().collect().await.unwrap().to_bytes().to_vec();
+    let body = resp
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec();
     Answer {
         status,
         headers,
@@ -65,14 +74,25 @@ async fn raw(env: &Env, method: Method, path: &str, body: &str) -> (StatusCode, 
     let req = Request::builder()
         .method(method)
         .uri(format!("/platform/v1{}{path}", base(env)))
-        .header("cookie", format!("__Host-kaeso_session={}", env.owner.cookie))
+        .header(
+            "cookie",
+            format!("__Host-kaeso_session={}", env.owner.cookie),
+        )
         .header("origin", common::ORIGIN)
         .header("content-type", "application/x-ndjson")
         .body(Body::from(body.to_owned()))
         .unwrap();
     let resp = env.app.router.clone().oneshot(req).await.unwrap();
     let status = resp.status();
-    (status, resp.into_body().collect().await.unwrap().to_bytes().to_vec())
+    (
+        status,
+        resp.into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
 }
 
 async fn dataset(env: &Env, name: &str) -> String {
@@ -92,7 +112,10 @@ async fn dataset(env: &Env, name: &str) -> String {
 
 async fn items(env: &Env, id: &str) -> Vec<Value> {
     env.app
-        .get(&format!("{}/datasets/{id}/items?limit=100", base(env)), &env.owner.cookie)
+        .get(
+            &format!("{}/datasets/{id}/items?limit=100", base(env)),
+            &env.owner.cookie,
+        )
         .await
         .expect_status(StatusCode::OK)
         .body["data"]
@@ -197,7 +220,10 @@ async fn a_dataset_holds_items_written_as_chat_requests_and_counts_them() {
         .await
         .expect_status(StatusCode::OK);
     assert_eq!(renamed.body["name"], "Support mail, December");
-    assert_eq!(renamed.body["description"], "Mail the support team answered.");
+    assert_eq!(
+        renamed.body["description"],
+        "Mail the support team answered."
+    );
 
     let audit = env
         .app
@@ -232,7 +258,10 @@ async fn an_item_that_isnt_a_chat_request_is_refused_with_its_field() {
     let id = dataset(&env, "Support mail").await;
     for (body, param) in [
         (json!({ "input": "Hi" }), "input"),
-        (json!({ "input": { "model": "gpt-4o", "messages": [] } }), "input.model"),
+        (
+            json!({ "input": { "model": "gpt-4o", "messages": [] } }),
+            "input.model",
+        ),
         (json!({ "input": { "messages": [] } }), "input"),
         (
             json!({ "input": { "messages": [{ "role": "user", "content": "x" }] }, "variables": { "a": 1 } }),
@@ -257,7 +286,10 @@ async fn an_item_that_isnt_a_chat_request_is_refused_with_its_field() {
             .await;
         assert_eq!(r.status, StatusCode::BAD_REQUEST, "{param}: {:?}", r.body);
         assert!(
-            r.body["error"]["param"].as_str().unwrap().starts_with(param),
+            r.body["error"]["param"]
+                .as_str()
+                .unwrap()
+                .starts_with(param),
             "{param}: {:?}",
             r.body
         );
@@ -292,40 +324,73 @@ async fn an_upload_adds_every_line_or_none_and_the_export_reads_back_the_same() 
         .collect::<Vec<_>>()
         .join("\n");
     let bad = format!("{good}\n\n{{\"input\": {{\"messages\": []}}}}\n");
-    let (status, body) = raw(&env, Method::POST, &format!("/datasets/{id}/items/upload"), &bad).await;
+    let (status, body) = raw(
+        &env,
+        Method::POST,
+        &format!("/datasets/{id}/items/upload"),
+        &bad,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let body: Value = serde_json::from_slice(&body).unwrap();
     assert!(
-        body["error"]["param"].as_str().unwrap().starts_with("lines[4].input"),
+        body["error"]["param"]
+            .as_str()
+            .unwrap()
+            .starts_with("lines[4].input"),
         "{body}"
     );
     assert!(items(&env, &id).await.is_empty());
     for nothing in ["", "\n\n", "not json"] {
-        let (status, _) = raw(&env, Method::POST, &format!("/datasets/{id}/items/upload"), nothing).await;
+        let (status, _) = raw(
+            &env,
+            Method::POST,
+            &format!("/datasets/{id}/items/upload"),
+            nothing,
+        )
+        .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{nothing:?}");
     }
 
-    let (status, body) = raw(&env, Method::POST, &format!("/datasets/{id}/items/upload"), &good).await;
+    let (status, body) = raw(
+        &env,
+        Method::POST,
+        &format!("/datasets/{id}/items/upload"),
+        &good,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
     assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["added"], 3);
 
     let (status, exported) = raw(&env, Method::GET, &format!("/datasets/{id}/export"), "").await;
     assert_eq!(status, StatusCode::OK);
     let exported = String::from_utf8(exported).unwrap();
-    let lines: Vec<Value> = exported.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let lines: Vec<Value> = exported
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
     assert_eq!(lines.len(), 3);
     assert_eq!(lines[2]["variables"], json!({ "company": "Acme" }));
     assert_eq!(lines[0]["expected"], "Tomorrow.");
 
     let copy = dataset(&env, "Copy").await;
-    let (status, _) = raw(&env, Method::POST, &format!("/datasets/{copy}/items/upload"), &exported).await;
+    let (status, _) = raw(
+        &env,
+        Method::POST,
+        &format!("/datasets/{copy}/items/upload"),
+        &exported,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     let strip = |v: Vec<Value>| -> Vec<Value> {
         v.into_iter()
             .map(|i| json!([i["input"], i["expected"], i["variables"], i["metadata"]]))
             .collect()
     };
-    assert_eq!(strip(items(&env, &copy).await), strip(items(&env, &id).await));
+    assert_eq!(
+        strip(items(&env, &copy).await),
+        strip(items(&env, &id).await)
+    );
 }
 
 #[tokio::test]
@@ -353,7 +418,13 @@ async fn logged_requests_become_items_with_their_reply_and_prompt_variables() {
     )
     .await;
     assert_eq!(prompted.status, StatusCode::OK, "{}", prompted.text());
-    let anthropic = send(&env, "/v1/messages", &[], messages("claude-haiku-4-5", "When?")).await;
+    let anthropic = send(
+        &env,
+        "/v1/messages",
+        &[],
+        messages("claude-haiku-4-5", "When?"),
+    )
+    .await;
     let embedding = send(
         &env,
         "/v1/embeddings",
@@ -424,7 +495,13 @@ async fn logged_requests_become_items_with_their_reply_and_prompt_variables() {
         )
         .await
         .expect_status(StatusCode::OK);
-    let unkept = send(&env, "/v1/messages", &[], messages("claude-haiku-4-5", "No content")).await;
+    let unkept = send(
+        &env,
+        "/v1/messages",
+        &[],
+        messages("claude-haiku-4-5", "No content"),
+    )
+    .await;
     flush(&env).await;
     let r = env
         .app
@@ -435,7 +512,10 @@ async fn logged_requests_become_items_with_their_reply_and_prompt_variables() {
         )
         .await
         .expect_status(StatusCode::OK);
-    assert_eq!((&r.body["added"], &r.body["no_content"]), (&json!(0), &json!(1)));
+    assert_eq!(
+        (&r.body["added"], &r.body["no_content"]),
+        (&json!(0), &json!(1))
+    );
     let r = env
         .app
         .post(
@@ -489,7 +569,10 @@ async fn an_archived_dataset_keeps_its_items_and_takes_no_more() {
     assert!(listed.body["data"].as_array().unwrap().is_empty());
     let all = env
         .app
-        .get(&format!("{}/datasets?include_archived=true", base(&env)), &env.owner.cookie)
+        .get(
+            &format!("{}/datasets?include_archived=true", base(&env)),
+            &env.owner.cookie,
+        )
         .await
         .expect_status(StatusCode::OK);
     assert_eq!(all.body["data"].as_array().unwrap().len(), 1);
@@ -504,7 +587,13 @@ async fn a_full_dataset_takes_no_more_items() {
         .await
         .unwrap();
     let two = format!("{}\n{}", item("One"), item("Two"));
-    let (status, _) = raw(&env, Method::POST, &format!("/datasets/{id}/items/upload"), &two).await;
+    let (status, _) = raw(
+        &env,
+        Method::POST,
+        &format!("/datasets/{id}/items/upload"),
+        &two,
+    )
+    .await;
     assert_eq!(status, StatusCode::CONFLICT);
     env.app
         .post(

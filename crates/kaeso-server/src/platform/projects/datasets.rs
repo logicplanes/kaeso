@@ -29,8 +29,10 @@ use crate::state::AppState;
 pub const DATASET_ARCHIVED: &str = "The dataset is archived and can't change.";
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(description = "A dataset: test cases an eval runs, each a request with what a good \
-    reply holds.")]
+#[schema(
+    description = "A dataset: test cases an eval runs, each a request with what a good \
+    reply holds."
+)]
 pub struct DatasetView {
     #[doc = "Id."]
     pub id: DatasetId,
@@ -377,7 +379,12 @@ pub async fn list_items(
     let mut db = state.pg.acquire().await?;
     let dataset = find(&mut db, &ctx, &id).await?;
     let rows = store::items(&mut *db, dataset.id, page.after, page.fetch()).await?;
-    Ok(Json(List::from_rows(&page, rows, |i| i.id, |i| item_view(&i))))
+    Ok(Json(List::from_rows(
+        &page,
+        rows,
+        |i| i.id,
+        |i| item_view(&i),
+    )))
 }
 
 /// Accepts JSON `null` as a value, where `Option` would read it as left out.
@@ -461,7 +468,10 @@ fn check_input(at: &str, input: &Value) -> ApiResult<Map<String, Value>> {
             "`input` needs a user or assistant message.",
         ),
         BadInput::Unreadable(field) => ApiError::invalid(
-            &param(at, &field.map_or_else(|| "input".to_owned(), |f| format!("input.{f}"))),
+            &param(
+                at,
+                &field.map_or_else(|| "input".to_owned(), |f| format!("input.{f}")),
+            ),
             "Kaeso can't read this as a Chat Completions request; check the field it names.",
         ),
     })
@@ -476,7 +486,9 @@ fn check_variables(at: &str, v: Option<&Value>) -> ApiResult<Map<String, Value>>
     };
     match v {
         None | Some(Value::Null) => Ok(Map::new()),
-        Some(Value::Object(m)) if m.len() <= items::VARIABLES_MAX && m.values().all(Value::is_string) => {
+        Some(Value::Object(m))
+            if m.len() <= items::VARIABLES_MAX && m.values().all(Value::is_string) =>
+        {
             Ok(m.clone())
         }
         Some(_) => Err(refused()),
@@ -615,7 +627,9 @@ pub async fn upload(
     ensure_active(&ctx, ARCHIVED)?;
     let bytes: Bytes = crate::http::body::read(body, items::UPLOAD_BYTES_MAX)
         .await
-        .map_err(|e| super::playground::body_error(&e, "An upload holds at most 32 MiB; split the file."))?;
+        .map_err(|e| {
+            super::playground::body_error(&e, "An upload holds at most 32 MiB; split the file.")
+        })?;
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| ApiError::invalid("body", "The upload is JSON Lines in UTF-8."))?;
     let mut new = Vec::new();
@@ -652,9 +666,13 @@ pub async fn upload(
 }
 
 async fn lock_item(tx: &mut PgConnection, dataset: &Dataset, id: &str) -> ApiResult<Item> {
-    store::item(&mut *tx, dataset.id, id_param::<DatasetItemId>(id, "item")?.uuid())
-        .await?
-        .ok_or_else(|| ApiError::not_found("item"))
+    store::item(
+        &mut *tx,
+        dataset.id,
+        id_param::<DatasetItemId>(id, "item")?.uuid(),
+    )
+    .await?
+    .ok_or_else(|| ApiError::not_found("item"))
 }
 
 #[utoipa::path(
@@ -762,8 +780,10 @@ pub async fn delete_item(
 
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(description = "The logged requests to copy; without `request_ids`, the newest 1,000 \
-    that the query's log filters keep.")]
+#[schema(
+    description = "The logged requests to copy; without `request_ids`, the newest 1,000 \
+    that the query's log filters keep."
+)]
 pub struct FromLogs {
     #[doc = "Up to 1,000 request ids, `req_…`."]
     #[serde(default)]
@@ -863,7 +883,11 @@ pub async fn from_logs(
             rows
         }
     };
-    let ids: Vec<Uuid> = rows.iter().filter(|r| r.has_content).map(|r| r.request_id).collect();
+    let ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|r| r.has_content)
+        .map(|r| r.request_id)
+        .collect();
     let mut contents = Vec::new();
     for chunk in ids.chunks(100) {
         contents.extend(
@@ -930,7 +954,11 @@ pub async fn from_logs(
             out.too_large += 1;
             continue;
         }
-        new.push(new_item(c, i32::try_from(size).unwrap_or(i32::MAX), Some(r.request_id)));
+        new.push(new_item(
+            c,
+            i32::try_from(size).unwrap_or(i32::MAX),
+            Some(r.request_id),
+        ));
     }
     let mut tx = state.pg.begin().await?;
     let dataset = lock_active(&mut tx, &ctx, &id).await?;
@@ -998,7 +1026,10 @@ pub async fn export(
                 let _ = serde_json::to_writer(&mut chunk, &line);
                 chunk.push(b'\n');
             }
-            Some((Ok::<_, std::io::Error>(Bytes::from(chunk)), (last, rows.len() < 200)))
+            Some((
+                Ok::<_, std::io::Error>(Bytes::from(chunk)),
+                (last, rows.len() < 200),
+            ))
         }
     });
     let mut resp = Response::new(HttpBody::from_stream(stream));
