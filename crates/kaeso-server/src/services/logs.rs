@@ -821,12 +821,19 @@ pub fn cost_basis(o: &Outcome) -> &'static str {
 }
 
 fn media_detail(m: &kaeso_core::cost::MediaUnits) -> String {
-    [&m.size, &m.quality, &m.resolution, &m.format]
-        .into_iter()
-        .flatten()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(" ")
+    [
+        &m.size,
+        &m.quality,
+        &m.resolution,
+        &m.mode,
+        &m.style,
+        &m.format,
+    ]
+    .into_iter()
+    .flatten()
+    .map(String::as_str)
+    .collect::<Vec<_>>()
+    .join(" ")
 }
 
 fn logged_cost(cost: Decimal, request_id: RequestId) -> i128 {

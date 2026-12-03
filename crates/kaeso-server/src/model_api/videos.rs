@@ -120,17 +120,21 @@ fn resolution_of(r: Option<&str>, size: Option<&ImageSize>) -> Option<String> {
     })
 }
 
-/// What the request asks for: its videos, their length and resolution. The job is billed by
-/// what the provider reports when it ends.
+/// What the request asks for: its videos, their length, resolution, sound and mode, whether it
+/// names voices or sends a video. The job is billed by what the provider reports when it ends.
 pub(super) fn units_of_request(r: &VideoRequest) -> MediaUnits {
     let count = u64::from(r.count.unwrap_or(1).max(1));
+    let settings = kaeso_core::cost::video_settings(r);
     MediaUnits {
         input_images: r.images.len() as u64,
         output_videos: count,
         output_ms: seconds_ms(r.seconds).saturating_mul(count),
         size: r.size.as_ref().map(|s| s.as_wire().to_owned()),
         resolution: resolution_of(r.resolution.as_deref(), r.size.as_ref()),
-        audio: r.audio,
+        audio: settings.audio,
+        mode: settings.mode,
+        voice_control: settings.voice_control,
+        input_video: settings.input_video,
         ..MediaUnits::default()
     }
 }
@@ -148,16 +152,20 @@ pub(super) struct Started<'a> {
 
 fn params_of(r: &VideoRequest, remix: Option<&RemixSource>) -> Value {
     let source_seconds = remix.filter(|s| s.link.is_some()).and_then(|s| s.seconds);
+    let settings = kaeso_core::cost::video_settings(r);
     json!({
         "prompt": r.prompt,
         "seconds": r.seconds,
         "size": r.size.as_ref().map(ImageSize::as_wire),
         "resolution": r.resolution,
         "aspect_ratio": r.aspect_ratio,
-        "audio": r.audio,
+        "audio": settings.audio,
         "count": r.count,
         "images": r.images.len(),
         "source_seconds": source_seconds,
+        "mode": settings.mode,
+        "voice_control": settings.voice_control,
+        "input_video": settings.input_video || remix.is_some(),
     })
 }
 
@@ -1146,6 +1154,7 @@ fn units_of_job(row: &VideoRow, job: &VideoJob) -> MediaUnits {
         .or_else(|| param_str(row, "resolution"))
         .or_else(|| resolution_of(None, size.as_deref().map(ImageSize::from_wire).as_ref()))
         .map(|r| r.to_ascii_lowercase());
+    let flag = |key: &str| row.params.get(key).and_then(Value::as_bool) == Some(true);
     MediaUnits {
         input_images: param_u32(&row.params, "images").map_or(0, u64::from),
         input_ms: seconds_ms(param_u32(&row.params, "source_seconds")),
@@ -1156,6 +1165,12 @@ fn units_of_job(row: &VideoRow, job: &VideoJob) -> MediaUnits {
         audio: job
             .audio
             .or_else(|| row.params.get("audio").and_then(Value::as_bool)),
+        mode: param_str(row, "mode"),
+        voice_control: flag("voice_control"),
+        input_video: flag("input_video"),
+        // Providers that bill video by the token, such as Seedance, count the input video's
+        // tokens into the output they report (`usage.completion_tokens`).
+        video_tokens: job.usage.as_ref().map_or(0, |u| u.output_tokens),
         ..MediaUnits::default()
     }
 }
@@ -1538,6 +1553,85 @@ mod tests {
         assert_eq!(byte_range("items=0-1", 100), None);
         assert_eq!(byte_range("bytes=5-1", 100), None);
         assert_eq!(byte_range("bytes=-0", 100), None);
+    }
+
+    #[test]
+    fn a_jobs_mode_voices_sound_input_video_and_video_tokens_reach_its_bill() {
+        let mut r = VideoRequest::new(
+            "klingai/kling-v3.0-t2v",
+            kaeso_kpp::VideoOperation::Generate,
+        )
+        .with_prompt("fox");
+        r.seconds = Some(10);
+        let mut extras = kaeso_kpp::Extras::new(kaeso_kpp::Origin::new(DialectId::OpenAiVideos));
+        extras.fields.insert(
+            "providerOptions".into(),
+            kaeso_kpp::RawJson::from_serialize(&json!({
+                "klingai": { "mode": "pro", "sound": "on", "voiceList": [{ "voice_id": "v1" }] }
+            }))
+            .unwrap(),
+        );
+        r.extras = extras;
+        let asked = units_of_request(&r);
+        assert_eq!(
+            (
+                asked.mode.as_deref(),
+                asked.audio,
+                asked.voice_control,
+                asked.input_video
+            ),
+            (Some("pro"), Some(true), true, false)
+        );
+        let row = VideoRow {
+            id: uuid::Uuid::nil(),
+            org_id: uuid::Uuid::nil(),
+            project_id: uuid::Uuid::nil(),
+            api_key_id: None,
+            user_id: None,
+            playground: false,
+            service_account_id: None,
+            provider: "vercel".into(),
+            credential_id: uuid::Uuid::nil(),
+            catalogue_model_id: None,
+            model: r.model.clone(),
+            upstream_model: r.model.clone(),
+            dialect: DialectId::OpenAiVideos.as_str().into(),
+            upstream_id: "job".into(),
+            request_id: uuid::Uuid::nil(),
+            params: params_of(&r, None),
+            prices: None,
+            status: "queued".into(),
+            progress: 0,
+            error: None,
+            remixed_from: None,
+            units: None,
+            cost: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
+            completed_at: None,
+            expires_at: None,
+            accounted_at: None,
+            tags: Vec::new(),
+            user_agent: None,
+            alias: None,
+            line: None,
+        };
+        let mut job = VideoJob::new("job", VideoStatus::Completed);
+        job.usage = Some(kaeso_kpp::Usage::new(12, 108_900));
+        let billed = units_of_job(&row, &job);
+        assert_eq!(
+            (
+                billed.mode.as_deref(),
+                billed.audio,
+                billed.voice_control,
+                billed.input_video,
+                billed.output_ms,
+                billed.video_tokens
+            ),
+            (Some("pro"), Some(true), true, false, 10_000, 108_900),
+            "the job is billed by what the request asked and the tokens the provider reports"
+        );
+        r.remix_of = Some("earlier".into());
+        assert!(units_of_request(&r).input_video, "a remix sends a video");
     }
 
     #[test]

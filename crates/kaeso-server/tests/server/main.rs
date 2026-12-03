@@ -156,6 +156,7 @@ mod time_zone;
 mod togetherai;
 mod tool_arguments;
 mod tool_call_logs;
+mod unit_conditions;
 mod updates;
 mod usage;
 mod usage_cost;

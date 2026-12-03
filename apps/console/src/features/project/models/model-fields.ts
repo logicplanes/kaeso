@@ -56,17 +56,42 @@ export function unitPriceLabels(f: Fields, prices: Prices): string[] {
       hour: () => t("models.unit.hour", "hour"),
       million_characters: () => t("models.unit.millionCharacters", "million characters"),
       video: () => t("models.unit.video", "video"),
+      million_video_tokens: () => t("models.unit.millionVideoTokens", "million video tokens"),
     };
     const unit = units[u.per]?.() ?? u.per;
-    const side = u.of === "input" ? t("models.unit.input", "input") : t("models.unit.output", "output");
+    const sides: Record<string, () => string> = {
+      input: () => t("models.unit.input", "input"),
+      output: () => t("models.unit.output", "output"),
+      session: () => t("models.unit.session", "session"),
+    };
+    const side = sides[u.of]?.() ?? u.of;
     const sound = u.audio === true ? t("models.unit.withSound", "with sound") : u.audio === false ? t("models.unit.withoutSound", "without sound") : undefined;
+    const voices =
+      u.voice_control === true
+        ? t("models.unit.withVoices", "with voice control")
+        : u.voice_control === false
+          ? t("models.unit.withoutVoices", "without voice control")
+          : undefined;
+    const video =
+      u.input_video === true
+        ? t("models.unit.withVideo", "with an input video")
+        : u.input_video === false
+          ? t("models.unit.withoutVideo", "without an input video")
+          : undefined;
     const minimum = u.minimum_seconds ? t("models.unit.minimumSeconds", "at least {seconds} s", { seconds: formatNumber(u.minimum_seconds) }) : undefined;
     const length = u.duration ? t("models.unit.duration", "{seconds} s long", { seconds: formatNumber(u.duration) }) : undefined;
-    const conditions = [u.size, u.quality, u.resolution, length, sound, minimum].filter((c): c is string => !!c);
+    const pixels = u.max_pixels ? t("models.unit.maxPixels", "up to {megapixels} MP", { megapixels: formatNumber(u.max_pixels / 1_000_000) }) : undefined;
+    const longer =
+      u.duration_above !== null && u.duration_above !== undefined
+        ? t("models.unit.longerThan", "longer than {seconds} s", { seconds: formatNumber(u.duration_above) })
+        : undefined;
+    const conditions = [u.size, u.quality, u.resolution, u.mode, u.style, length, longer, pixels, sound, voices, video, minimum].filter(
+      (c): c is string => !!c,
+    );
     const label =
       u.per === "search"
-        ? t("models.unitPriceSearch", "{price} per web search", { price: prices.unit(u.usd) })
-        : t("models.unitPrice", "{price} per {unit} of {side}", { price: prices.unit(u.usd), unit, side });
+        ? t("models.unitPriceSearch", "{price} per web search", { price: prices.price(u.usd) })
+        : t("models.unitPrice", "{price} per {unit} of {side}", { price: prices.price(u.usd), unit, side });
     const shown = conditions.length ? `${label} (${conditions.join(t("models.listSeparator", ", "))})` : label;
     return u.estimate ? t("models.unitPriceEstimate", "{price}, estimated", { price: shown }) : shown;
   });

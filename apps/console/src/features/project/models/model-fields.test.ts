@@ -86,10 +86,10 @@ describe("unitPriceLabels", () => {
     };
     expect(unitPriceLabels(f, dollars)).toEqual([
       "$15.00 per million characters of input",
-      "$0.11 per hour of input (at least 10 s)",
+      "$0.111 per hour of input (at least 10 s)",
       "$0.12 per minute of output",
       "$0.05 per second of output (720p, with sound)",
-      "$0.03 per second of output (without sound)",
+      "$0.025 per second of output (without sound)",
       "$1.00 per frame of output",
       "$0.01 per web search",
     ]);
@@ -102,6 +102,31 @@ describe("unitPriceLabels", () => {
     expect(dialectPill("deepgram")).toBe("deepgram");
     expect(dialectPill("cartesia")).toBe("cartesia");
     expect(dialectPill("assemblyai")).toBe("assemblyai");
+  });
+
+  it("names modes, styles, voices, input videos, pixel limits, longer clips, video tokens and sessions", () => {
+    const f = {
+      unit_prices: [
+        { per: "second", of: "output", usd: "0.392", mode: "pro", audio: true, voice_control: true },
+        { per: "second", of: "output", usd: "0.336", mode: "pro", audio: true, voice_control: false },
+        { per: "image", of: "output", usd: "0.08", style: "vector_illustration" },
+        { per: "image", of: "output", usd: "0.045", max_pixels: 2_610_000 },
+        { per: "second", of: "output", usd: "0.08", resolution: "1080p", mode: "reference_to_video", duration_above: 15 },
+        { per: "million_video_tokens", of: "output", usd: "4.3", resolution: "720p", input_video: true },
+        { per: "million_video_tokens", of: "output", usd: "7", input_video: false },
+        { per: "second", of: "session", usd: "0.0008334" },
+      ],
+    };
+    expect(unitPriceLabels(f, dollars)).toEqual([
+      "$0.392 per second of output (pro, with sound, with voice control)",
+      "$0.336 per second of output (pro, with sound, without voice control)",
+      "$0.08 per image of output (vector_illustration)",
+      "$0.045 per image of output (up to 2.61 MP)",
+      "$0.08 per second of output (1080p, reference_to_video, longer than 15 s)",
+      "$4.30 per million video tokens of output (720p, with an input video)",
+      "$7.00 per million video tokens of output (without an input video)",
+      "$0.000833 per second of session",
+    ]);
   });
 
   it("names prices per video by their length", () => {

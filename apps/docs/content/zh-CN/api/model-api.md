@@ -308,7 +308,7 @@ with client.realtime.connect(model="gpt-realtime-2.1") as connection:
 - **运行期间。** 每次响应之后以及每 30 秒，Kaeso 把会话已用的量计入当天的用量和它的预算。同一预算下的其他请求和会话会立即看到。硬性支出预算用尽时，Kaeso 发送带 `insufficient_quota` 的 `error` 事件并关闭会话。会话的密钥被停用、删除或过期时，Kaeso 也会关闭会话。会话在空闲达到 `upstream.stream_idle_timeout`、满一小时或 Kaeso 重启时结束。
 - **事件。** 事件按原样在应用和 OpenAI 之间传递。Kaeso 在两个方向上都把每个事件读作带 `type` 的 JSON 对象，最大 16 MiB；不符合的事件会结束会话。二进制消息会被拒绝。
 - **错误。** Socket 打开之前被 Kaeso 拒绝的请求，通过 HTTP 以 OpenAI 的错误格式返回。之后，Kaeso 发送 `error` 事件 `{"type": "error", "error": {"type", "code", "message", "param", "event_id"}}`，其 `event_id` 指明它所回应的应用事件。会话因此结束时，对应用可以修复的问题以 1008 关闭，其他情况以 1011 关闭。OpenAI 自己的 `error` 事件到达应用时，其中的密钥片段已被遮盖。
-- **日志和费用。** [请求日志](../console/request-logs.md)把一个会话显示为一条 `realtime` 请求，包含其令牌数、发送和接收的音频秒数、时长和费用。费用是每个 `response.done` 的用量按 KPMR 价格计算的总和：输入的文本、音频和缓存令牌，输出的文本和音频令牌。开启内容日志时，条目保留会话的指令、应用发送的文本和 OpenAI 生成的转写文本，绝不保留音频。最后一次响应作为条目的回复。与其他请求一样，`kaeso-log-content: off` 让会话的内容不进入日志。
+- **日志和费用。** [请求日志](../console/request-logs.md)把一个会话显示为一条 `realtime` 请求，包含其令牌数、发送和接收的音频秒数、时长和费用。费用是每个 `response.done` 的用量按 KPMR 价格计算的总和：输入的文本、音频和缓存令牌，输出的文本和音频令牌。按会话时长定价的模型（例如 GPT Live 1）在会话持续期间按每秒价格计费，并与其余用量一起每 30 秒结算一次。开启内容日志时，条目保留会话的指令、应用发送的文本和 OpenAI 生成的转写文本，绝不保留音频。最后一次响应作为条目的回复。与其他请求一样，`kaeso-log-content: off` 让会话的内容不进入日志。
 
 > [!NOTE]
 > OpenAI 按转写模型的价格对输入音频转写（`audio.input.transcription`）计费，不计入 `response.done`。Kaeso 会转发这部分用量，但不把它计入会话费用。
