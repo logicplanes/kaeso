@@ -167,5 +167,13 @@
   "shell.settings.sharedLinks": "共享链接",
   "shell.settings.limits": "限额",
   "shell.page.prompts": "提示词",
-  "shell.page.evals": "评估"
+  "shell.page.evals": "评估",
+  "shell.usageReport.title": "Kaeso 现在会发送匿名使用报告",
+  "shell.usageReport.description": "由您决定是否保持开启",
+  "shell.usageReport.turnOff": "关闭",
+  "shell.usageReport.keep": "保持开启",
+  "shell.usageReport.text": "Kaeso 每天一次告知 {host} 此处运行的版本及其大致使用量，让维护者了解哪些版本仍在使用。它从不发送名称、地址、模型、密钥或内容。",
+  "shell.usageReport.preview": "这就是它发送的全部内容",
+  "shell.usageReport.later": "在您做出选择之前，一周内不会发送任何内容。您可以随时在“实例 › 更新”中更改。",
+  "shell.usageReport.failed": "无法保存您的选择；请重试。"
 }

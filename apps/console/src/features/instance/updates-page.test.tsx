@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { signedIn } from "~/test/fixtures";
-import { available, release, updateJob, updateSettings, updates } from "~/test/fixtures/instance-account";
+import { available, release, updateJob, updateSettings, updates, usageReport } from "~/test/fixtures/instance-account";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -482,7 +482,7 @@ describe("instance updates page", () => {
     await choose(user, "Releases", "Stable releases");
     await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(2));
     expect(requests("PATCH", "instance/updates/settings").map((r) => r.body)).toEqual([{ channel: "prerelease" }, { channel: "stable" }]);
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("switch").map((s) => s.getAttribute("aria-label"))).toEqual(["Send the usage report"]);
     expect(screen.queryByText("Updater")).not.toBeInTheDocument();
   });
 
@@ -675,5 +675,78 @@ describe("instance updates page", () => {
     const nav = await screen.findByRole("navigation", { name: "Settings" }).catch(() => screen.findByRole("complementary", { name: "Settings" }));
     const link = await within(nav).findByRole("link", { name: /Updates/ });
     await waitFor(() => expect(within(link).getByText("New")).toBeInTheDocument());
+  });
+
+  it("shows the usage report exactly as it would be sent, and turns it off", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on("PATCH", "instance/usage-report", usageReport({ enabled: false, sending: false, next_at: null }));
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByRole("heading", { name: "Anonymous usage report" })).toBeInTheDocument();
+    expect(await screen.findByText("What Kaeso sends update.kaeso.app next")).toBeInTheDocument();
+    const preview = screen.getByText("What Kaeso sends update.kaeso.app next").closest("figure, section, div")?.parentElement as HTMLElement;
+    expect(preview).toHaveTextContent('"schema": 1');
+    expect(preview).toHaveTextContent('"install_id": "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f"');
+    expect(screen.getByText(/^Next 16 Oct 2026/)).toBeInTheDocument();
+    expect(screen.getByText("Not yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /What's sent/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/usage-report");
+    const toggle = screen.getByRole("switch", { name: "Send the usage report" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: false }]));
+    expect(await notifications().findByText("Kaeso no longer sends a usage report")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["config", "Off in the gateway's configuration (KAESO_USAGE_REPORT)."],
+    ["update_checks", "Off while release checks are off in the gateway's configuration."],
+    ["release_server", "Off: the release list comes from GitHub, which takes no reports."],
+  ] as const)("says when %s turns the usage report off besides the switch", async (stopped_by, text) => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on(
+      "GET",
+      "instance/usage-report",
+      usageReport({ stopped_by, sending: false, next_at: null, destination: stopped_by === "release_server" ? null : "https://update.kaeso.app/v1/reports" }),
+    );
+    await renderApp(PATH);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    const toggle = screen.getByRole("switch", { name: "Send the usage report" });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("names a mirror that gets the report, the last report and why it wasn't taken", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on(
+      "GET",
+      "instance/usage-report",
+      usageReport({
+        destination: "https://mirror.example.com/v1/reports",
+        last_sent_at: "2026-10-14T12:20:00Z",
+        last_error: "mirror.example.com answered 404",
+      }),
+    );
+    await renderApp(PATH);
+    expect(await screen.findByText("What Kaeso sends mirror.example.com next")).toBeInTheDocument();
+    expect(screen.getByText("The last report wasn't taken: mirror.example.com answered 404")).toBeInTheDocument();
+    expect(screen.getByText(/^14 Oct 2026/)).toBeInTheDocument();
+  });
+
+  it("gives the install a new id on request", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    const renewed = usageReport();
+    renewed.next = { ...renewed.next, install_id: "0123456789abcdef0123456789abcdef" };
+    on("POST", "instance/usage-report/install-id", renewed);
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "New install id" }));
+    await waitFor(() => expect(requests("POST", "instance/usage-report/install-id")).toHaveLength(1));
+    expect(await notifications().findByText("New install id saved")).toBeInTheDocument();
   });
 });

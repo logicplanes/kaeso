@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM gateway_replicas WHERE seen_at < $1::timestamptz - interval '1 hour'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3251dc97c3b98d6837716dbf90ce0d7b39c1a2820666b07efd2016caa2311dd9"
+}
