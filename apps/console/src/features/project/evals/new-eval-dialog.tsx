@@ -77,7 +77,7 @@ export function NewEvalDialog({
   const [scorers, setScorers] = useState<ScorerDraft[]>([freshScorer()]);
   const [concurrency, setConcurrency] = useState("4");
   const dataset = picked ?? usable[0]?.id;
-  const models = catalogue.data ?? [];
+  const models = useMemo(() => catalogue.data ?? [], [catalogue.data]);
   const options = useMemo(() => models.map((m) => catalogueModelOption(m, prices)), [models, prices]);
   const providers = useModelPickerProviders(
     org,
