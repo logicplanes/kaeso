@@ -1311,8 +1311,7 @@ async fn agents_stop_when_every_session_of_their_user_ends() {
         None,
     )
     .await;
-    app.wait_for_mail("owner@example.com", mails + 1).await;
-    let reset = app.last_token("owner@example.com");
+    let reset = app.wait_for_token("owner@example.com", mails).await;
     app.post(
         "/auth/password-reset/verify",
         json!({ "token": reset, "password": "a brand new passphrase" }),
