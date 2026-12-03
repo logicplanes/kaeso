@@ -380,5 +380,22 @@
   "logs.feedback.score": "Bewertung",
   "logs.feedback.number": "Zahl",
   "logs.feedback.numberLabel": "Bewertung von 0 bis 1",
-  "logs.feedback.comment": "Kommentar"
+  "logs.feedback.comment": "Kommentar",
+  "logs.running.starting": "Startet",
+  "logs.running.waiting": "Wartet auf den Anbieter",
+  "logs.running.retrying": "Neuer Versuch",
+  "logs.running.fallingBack": "Weicht aus",
+  "logs.running.streaming": "Streamt",
+  "logs.running.thinking": "Denkt nach",
+  "logs.running.toolCall": "Schreibt einen Tool-Aufruf",
+  "logs.running.phaseAfterTries": "{phase} · Versuch {count}",
+  "logs.running.running": "Läuft",
+  "logs.running.rate": "· {rate}/s",
+  "logs.running.endedNote": "Diese Anfrage ist beendet; ihre Details kommen gleich.",
+  "logs.running.note": "{phase}. Ihre Details erscheinen hier, wenn sie endet.",
+  "logs.running.startedAt": "Gestartet {time}",
+  "logs.running.firstOutput": "Erste Ausgabe",
+  "logs.running.tries": "{count} Versuche",
+  "logs.running.costLater": "Wenn sie endet",
+  "logs.running.count": "{count, plural, =0 {Keine Anfrage läuft} one {# Anfrage läuft} other {# Anfragen laufen}}"
 }

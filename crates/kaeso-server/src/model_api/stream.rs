@@ -11,7 +11,7 @@ use kaeso_codecs::{StreamDecoder, StreamEncoder, StreamPassthrough};
 use kaeso_core::assembler::Assembler;
 use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::provider::AccountSignIn;
-use kaeso_kpp::{DialectId, KppError, Reply, RequestKind, StopReason, StreamEvent};
+use kaeso_kpp::{BlockHeader, DialectId, KppError, Reply, RequestKind, StopReason, StreamEvent};
 use kaeso_upstream::memory::AnswerMemory;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::mpsc::{Receiver, Sender};
@@ -31,6 +31,7 @@ use super::pipeline::{
     upstream_error,
 };
 use crate::services::continuity::StreamCarry;
+use crate::services::running::Phase;
 
 // A streamed image or speech reply as the request log keeps it. Its media is gathered only
 // where media is kept and while it fits the request's allowance; otherwise only the start of
@@ -976,7 +977,13 @@ struct Pump {
     done: bool,
     initial: Option<Initial>,
     passthrough_initial: Option<PassthroughInitial>,
+    // When a passthrough stream's output is next counted for the consoles watching it.
+    next_count: Option<Instant>,
+    saw_output: bool,
 }
+
+// A passthrough stream's counts take a copy of its summary, so they're read at most this often.
+const COUNT_PASSTHROUGH_EVERY: Duration = Duration::from_millis(250);
 
 impl Pump {
     fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Pump {
@@ -1076,7 +1083,46 @@ impl Pump {
             done: false,
             initial,
             passthrough_initial,
+            next_count: None,
+            saw_output: false,
         }
+    }
+
+    // What the consoles watching running requests see of the stream: its output so far, and when
+    // it began. A media stream has no tokens; its first bytes to the app are its first output.
+    fn report_progress(&mut self) {
+        if self.rec.live.is_none() {
+            return;
+        }
+        let media = self.app.progress.first_byte.is_some()
+            && self.rec.outcome().kind != RequestKind::Generate;
+        let tokens = match &self.engine {
+            StreamEngine::Codec { .. } => self.tally.output_tokens(),
+            StreamEngine::Passthrough(pass) => {
+                let now = Instant::now();
+                if self.next_count.is_some_and(|at| now < at) {
+                    return;
+                }
+                self.next_count = Some(now + COUNT_PASSTHROUGH_EVERY);
+                let t = pass.summary().tally;
+                Tally::from_counts(
+                    t.deltas,
+                    t.bytes,
+                    t.reasoning_deltas,
+                    t.reasoning_bytes,
+                    t.final_usage,
+                )
+                .output_tokens()
+            }
+        };
+        let Some(live) = self.rec.live.as_ref() else {
+            return;
+        };
+        if !self.saw_output && (tokens > 0 || media) {
+            self.saw_output = true;
+            live.first_output(Instant::now().into_std());
+        }
+        live.output_tokens(tokens);
     }
 
     fn record_event_errors(&mut self, events: &mut [StreamEvent]) -> bool {
@@ -1227,6 +1273,13 @@ impl Pump {
         };
         let mut stop = false;
         for event in &events {
+            if let (StreamEvent::BlockStart(b), Some(live)) = (event, self.rec.live.as_ref()) {
+                live.streaming(match b.block {
+                    BlockHeader::ToolCall(_) => Phase::ToolCall,
+                    BlockHeader::Reasoning(_) => Phase::Thinking,
+                    _ => Phase::Streaming,
+                });
+            }
             asm.feed(event);
             if self.output_cap.is_none() || !is_output(event) {
                 self.tally.feed(event);
@@ -1431,6 +1484,7 @@ impl Pump {
             last = chunk_last;
             stop = chunk_stop;
         }
+        self.report_progress();
         if last
             && !stop
             && !capped

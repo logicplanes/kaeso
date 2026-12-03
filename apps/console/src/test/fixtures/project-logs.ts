@@ -1,4 +1,4 @@
-import type { ErrorGroupView, LogEntryView, LogView, PlaygroundModel } from "~/api/generated/types";
+import type { ErrorGroupView, LogEntryView, LogView, PlaygroundModel, RunningEvent, RunningView } from "~/api/generated/types";
 import { USER } from "../fixtures";
 import { apiError, on, page } from "../network";
 
@@ -114,4 +114,47 @@ export function errorGroup(overrides: Partial<ErrorGroupView> = {}): ErrorGroupV
 
 export function logContent(request: unknown, reply: unknown): NonNullable<LogEntryView["content"]> {
   return { request, reply } as NonNullable<LogEntryView["content"]>;
+}
+
+export function runningView(overrides: Partial<RunningView> = {}): RunningView {
+  return {
+    id: "req_live",
+    started_at: "2026-10-15T11:59:58Z",
+    elapsed_ms: 2000,
+    phase: "streaming",
+    tries: 1,
+    key_id: "key_web",
+    source: "api",
+    principal_kind: "user",
+    principal_id: "usr_ada",
+    client: "claude-code",
+    endpoint: "messages",
+    ingress_dialect: "anthropic_messages",
+    egress_dialect: "anthropic_messages",
+    provider: "anthropic",
+    requested_model: "claude-sonnet-4-5",
+    model: "claude-sonnet-4-5",
+    alias: null,
+    stream: true,
+    tags: [],
+    first_output_ms: 400,
+    input_tokens: 1200,
+    output_tokens: 40,
+    ...overrides,
+  };
+}
+
+const event = (kind: RunningEvent["kind"], e: Partial<RunningEvent> = {}) =>
+  `event: ${kind}\ndata: ${JSON.stringify({ kind, running: [], progress: [], ended: [], total: 0, ...e })}\n\n`;
+
+/** An event stream of running requests that a test writes into while the console reads it. */
+export function liveStream() {
+  let push: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (push = c) });
+  const encoder = new TextEncoder();
+  return {
+    response: new Response(body, { headers: { "content-type": "text/event-stream" } }),
+    send: (kind: RunningEvent["kind"], e: Partial<RunningEvent> = {}) => push?.enqueue(encoder.encode(event(kind, e))),
+    end: () => push?.close(),
+  };
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -21,7 +21,7 @@ import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
 import { CLIENT_IDS, clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
-import { formatDuration, formatNumber, formatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatISODate, formatNumber, formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { DIALECTS, ERROR_KIND_IDS, dialectLabel, errorKindLabel } from "~/format/labels";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -35,7 +35,9 @@ import { useSourceNames } from "../sources/names";
 import { COLUMNS, columnLabel, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
 import { ExportDialog } from "./export-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
-import { useLiveLogs } from "./live";
+import { scrollParentOf, useLiveLogs } from "./live";
+import { mergeRunning, runningMatch, useRunningRows } from "./running";
+import { RunningAnnouncer } from "./running-cells";
 import { LogInspector } from "./log-inspector";
 import { KindSwitch } from "./tool-calls";
 import {
@@ -280,7 +282,22 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   };
 
   const base = useMemo(() => logs.data?.pages.flatMap((p) => p.data) ?? [], [logs.data]);
-  const { rows, pending, fresh, cut, showPending } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
+  const {
+    rows: logged,
+    pending,
+    fresh: freshLogged,
+    cut,
+    showPending: showPendingLogged,
+  } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
+  const watching = !!live && runningMatch(filters, formatISODate(new Date(), { utc: !!filters.utc }));
+  const running = useRunningRows({ org, project, filters, enabled: watching });
+  const { held, fresh, showHeld } = useNewRunning(running.rows, freshLogged, scroller);
+  const rows = useMemo(() => mergeRunning(logged, running.rows, running.landed, held), [logged, running.rows, running.landed, held]);
+  const waiting = pending.length + [...held].filter((id) => !pending.some((p) => p.id === id)).length;
+  const showPending = () => {
+    showHeld();
+    showPendingLogged();
+  };
   // Shown above the failures, and the message filter's choices; the same query either way.
   const commonErrors = useQuery({ ...logErrorsQuery(org, project, filters), enabled: filters.failed === true });
   const hasNextPage = logs.hasNextPage && !cut;
@@ -296,9 +313,20 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   // table hands back the rows it drew instead of drawing every one again. The time zone is in the time column's header.
   const timeZone = formatTimeZone();
   const shownColumns = useMemo(() => {
-    const all = logColumns({ spansDays, layout, withProvider, keyName, partyName, providerName: catalog.name, sourceOf: sources.source, errors, timeZone });
+    const all = logColumns({
+      spansDays,
+      layout,
+      withProvider,
+      keyName,
+      partyName,
+      providerName: catalog.name,
+      sourceOf: sources.source,
+      errors,
+      timeZone,
+      output: running.output,
+    });
     return COLUMNS.filter((c) => columns.includes(c) && !(withProvider && c === "provider")).map((c) => all[c]);
-  }, [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone]);
+  }, [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone, running.output]);
 
   const requested = useMemo(() => requestedNames(catalogue.data ?? [], aliases.data ?? []), [catalogue.data, aliases.data]);
   const modelLabel = (id: string) => {
@@ -486,13 +514,14 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
       </Toolbar>
       <AppFrame.Body padding="none">
         <div ref={scroller} className="flex min-h-0 flex-col">
-          {pending.length > 0 && (
+          {waiting > 0 && (
             <div className="my-8 flex justify-center">
               <Button size="sm" onClick={showPending}>
-                {t("logs.showNew", "{count, plural, one {Show # new request} other {Show # new requests}}", { count: pending.length })}
+                {t("logs.showNew", "{count, plural, one {Show # new request} other {Show # new requests}}", { count: waiting })}
               </Button>
             </div>
           )}
+          <RunningAnnouncer count={running.total} on={running.ready} />
           {filters.failed === true && (
             <div className="mx-16 my-12">
               <CommonErrors
@@ -548,12 +577,43 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         project={project}
         logId={log}
         summary={rows.find((r) => r.id === log)}
+        output={running.output}
         keyName={keyName}
         onClose={() => setSearch({ log: undefined })}
         onFilter={(filter) => setSearch(filter)}
       />
     </>
   );
+}
+
+const FRESH_MS = 1000;
+const NO_IDS: ReadonlySet<string> = new Set();
+
+// A request that starts while the list is scrolled down waits behind "Show new requests", as a logged one does, so no row
+// moves under the reader; one that starts with the list at its top comes in with the new-row highlight.
+function useNewRunning(running: { id: string }[], logged: ReadonlySet<string>, scroller: RefObject<HTMLElement | null>) {
+  const known = useRef(new Set<string>());
+  const [held, setHeld] = useState<ReadonlySet<string>>(NO_IDS);
+  const [started, setStarted] = useState<ReadonlySet<string>>(NO_IDS);
+  useEffect(() => {
+    const ids = new Set(running.map((r) => r.id));
+    const arrived = running.filter((r) => !known.current.has(r.id)).map((r) => r.id);
+    known.current = ids;
+    setHeld((h) => {
+      const kept = [...h].filter((id) => ids.has(id));
+      return kept.length === h.size && !arrived.length ? h : new Set(kept);
+    });
+    if (!arrived.length) return;
+    if (scrollParentOf(scroller.current)?.scrollTop) setHeld((h) => new Set([...h, ...arrived]));
+    else setStarted(new Set(arrived));
+  }, [running, scroller]);
+  useEffect(() => {
+    if (!started.size) return;
+    const timer = setTimeout(() => setStarted(NO_IDS), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [started]);
+  const fresh = useMemo(() => (started.size ? new Set([...logged, ...started]) : logged), [logged, started]);
+  return { held, fresh, showHeld: () => setHeld(NO_IDS) };
 }
 
 function useWidth(ref: RefObject<HTMLElement | null>): number {

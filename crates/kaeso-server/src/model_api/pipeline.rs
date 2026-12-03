@@ -121,6 +121,10 @@ pub(super) struct Recording {
     // When the attempt saw its stream's first output, or had its whole reply.
     first_output: Option<Instant>,
     replied: Option<Instant>,
+    // The request as the consoles watching running requests see it, until it ends.
+    pub(super) live: Option<crate::services::running::Live>,
+    // Every try of every step, so a later one knows it retries or falls back.
+    attempts: u8,
 }
 
 impl Recording {
@@ -207,7 +211,16 @@ impl Recording {
         resp.headers_mut().insert(TIMING_HEADER, timing);
     }
 
+    fn learn(&self) {
+        if let (Some(live), Some(o)) = (&self.live, &self.outcome) {
+            live.learn(o);
+        }
+    }
+
     pub(super) async fn finish(mut self, status: u16) {
+        if let Some(live) = self.live.take() {
+            live.end(status);
+        }
         let elapsed = self.started.elapsed();
         if let Some(mut o) = self.outcome.take() {
             o.status = status;
@@ -568,11 +581,13 @@ async fn serve_attached(
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
     outcome.trace = crate::services::otel::TraceParent::from_headers(&inc.headers);
+    let started = Instant::now();
+    let live = state.running.start(&outcome, started);
     let mut rec = Recording {
         state: state.clone(),
         sink: state.sink.clone(),
         outcome: Some(outcome),
-        started: Instant::now(),
+        started,
         sent_at: None,
         waited: Duration::ZERO,
         reservation: Reservation::default(),
@@ -589,6 +604,8 @@ async fn serve_attached(
         measuring: None,
         first_output: None,
         replied: None,
+        live,
+        attempts: 0,
     };
     let cut = state.in_flight.cut();
     let done = tokio::select! {
@@ -1587,6 +1604,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let stream = !req.stream_mode().is_off();
     rec.outcome().stream = stream;
     rec.outcome().requested_model = Some(req.model().to_owned());
+    rec.learn();
     if stream_only && !stream {
         return Err(Failure::new(
             error(
@@ -1973,6 +1991,7 @@ fn sent_effort(req: &Request) -> Option<String> {
 }
 
 fn begin_attempt(rec: &mut Recording) {
+    rec.attempts = rec.attempts.saturating_add(1);
     rec.sent_input = None;
     rec.sent_at = None;
     rec.busy = None;
@@ -3108,6 +3127,15 @@ async fn attempt(
     let sent_at = Instant::now();
     rec.sent_at = Some(sent_at);
     rec.outcome().overhead = Some(rec.own_time(sent_at));
+    if let (Some(live), Some(o)) = (&rec.live, &rec.outcome) {
+        use crate::services::running::Phase;
+        let phase = match (again, rec.attempts) {
+            (Some(_), _) => Phase::Retrying,
+            (None, 0 | 1) => Phase::Waiting,
+            (None, _) => Phase::FallingBack,
+        };
+        live.sending(o, phase, estimate::tokens_of_bytes(sent));
+    }
     rec.busy = Some(state.in_flight.serve(measurements::busy_key(
         caller.org_id,
         &entry.provider,
@@ -3484,6 +3512,8 @@ async fn attempt(
                 measuring: rec.measuring.take(),
                 first_output: rec.first_output,
                 replied: None,
+                live: rec.live.take(),
+                attempts: rec.attempts,
             };
             let keepalive = state.config.streams.keepalive_interval;
             let carry = carry.map(|c| continuity::StreamCarry::new(state.clone(), c));

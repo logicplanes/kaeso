@@ -968,6 +968,7 @@
   "errors.toAfterFrom": "`to` must be after `from`.",
   "errors.tooManyAttempts": "Too many attempts from your address; try again in {wait}.",
   "errors.tooManyEmails": "Too many emails to this address; try again later.",
+  "errors.tooManyRunningWatchers": "Too many consoles are watching running requests on this gateway; try again in a minute.",
   "errors.tooManySignIns": "Too many failed sign-ins; try again in {wait} or use a sign-in link.",
   "errors.toolCalls.status": "`status` must be `ok`, `error` or `refused`.",
   "errors.toolChoice.named": "a named function in `tool_choice`",

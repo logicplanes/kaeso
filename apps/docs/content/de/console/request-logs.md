@@ -15,7 +15,7 @@ Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, To
 
 - **Filter hinzufügen** grenzt die Liste nach Schlüssel, Mitglied, Modell, dem Modell- oder Aliasnamen, den die App sendete (auch einem, den es nicht mehr gibt), Anbieter, Alias, App- und Anbieterformat, Endpunkt, Status, Ergebnis (**Fehlgeschlagen** oder **Erfolgreich**), Fehlerart, Streaming, Quelle (die API, der Playground oder **Beobachtet**, die Anfragen, die [Quellen](../sources/index.md) gemeldet haben), **Gemeldet von** (eine Quelle), der Antwort des [Antwort-Caches](response-cache.md), einer Dauer ab **Langsamer als** und Kosten ab einem Betrag ein. **Zurückgefallen** behält die Anfragen, deren Alias-Route auf einen späteren Schritt zurückfiel. Eine Stunde unter **Langsamste Stunden** in der Übersicht öffnet die Anfragen dieses Tages, die mindestens so langsam waren wie das 95. Perzentil der Stunde. **Tag** behält die Anfragen, die eine App mit `kaeso-tags` markiert hat ([Model API](../api/model-api.md)), und bietet die Tags der angezeigten Anfragen an; ein Tag im Abschnitt **Gesendet von** einer Anfrage setzt ihn ebenfalls. **Fehlermeldung** behält die Anfragen, deren Fehlermeldung den eingegebenen Text enthält, gleich in welcher Schreibweise. **Client** behält die Anfragen einer Client-App, benannt nach dem Anfang des User-Agents, etwa Codex oder das OpenAI Python SDK; der Abschnitt **Gesendet von** einer Anfrage nennt ihren Client und seine Version. **Guardrail** behält die Anfragen, die eine [Guardrail](guardrails.md) durchließ, blockierte oder umschrieb; der Inspektor nennt das Urteil jeder Guardrail unter **Guardrails** und bei eingebauten Regeln, wie viele Werte jede Art fand. Eingebaute Regeln mit **Im Anfrageprotokoll maskieren** halten die gefundenen Werte aus der gespeicherten Anfrage und Antwort heraus ([eingebaute Regeln](guardrails.md#eingebaute-regeln)).
 - **Format der App** und **Format des Anbieters** grenzen sie auf eine Route ein, etwa OpenAI Responses zu Anthropic Messages. Caching, Overhead und Fehler unterscheiden sich oft zwischen Routen.
-- **Live** fügt neue Anfragen hinzu, sobald sie eintreffen. Wenn Sie nach unten gescrollt haben, nennt ein Button die Zahl der neuen.
+- **Live** fügt neue Anfragen hinzu, sobald sie eintreffen, und zeigt die, die noch laufen ([laufende Anfragen beobachten](#laufende-anfragen-beobachten)). Wenn Sie nach unten gescrollt haben, nennt ein Button die Zahl der neuen.
 - Die Anzeigeoptionen wählen die Spalten und die Dichte. Neben den anfangs gezeigten bieten sie die Anfrage-ID, den User-Agent, die Client-IP, den Alias, die Formate (das der App, und das des Anbieters nach einem Pfeil, wenn Kaeso übersetzt hat), die Antwort des Antwort-Caches, die Zahl der Ausweichschritte, die Anfrage-ID des Anbieters und die [Feedback-Bewertungen](#eine-anfrage-bewerten). Die Konsole merkt sich die Auswahl.
 - **Anfrage per ID öffnen** findet die Anfrage, deren Header `kaeso-request-id` Ihre App erhalten hat.
 
@@ -24,6 +24,17 @@ Eine Anfrage, die eine Quelle gemeldet hat, etwa eine, die Claude Code direkt an
 Ist das Ergebnis auf **Fehlgeschlagen** gesetzt, zeigt **Häufigste Fehler** über der Liste die zehn häufigsten Fehler des Zeitraums: Anfragen mit derselben Fehlerart, demselben Status, Anbieter und derselben Meldung ohne ihre Zahlen und IDs, jeweils mit der Zahl der so fehlgeschlagenen Anfragen und der neuesten Meldung. Die Wahl eines Eintrags setzt diese Filter, die Meldung bis zu ihrer ersten Zahl oder ID.
 
 Die Protokolle zu lesen erfordert das Recht **Anfrageprotokolle ansehen**.
+
+## Laufende Anfragen beobachten
+
+Mit **Live** erscheint eine Anfrage in dem Moment, in dem sie eintrifft, solange sie noch läuft. Ihre Zeile zeigt ein Ladesymbol, wo ihr Status stehen wird, wie lange sie bisher läuft und was sie gerade tut: **Startet**, **Wartet auf den Anbieter**, **Streamt**, **Denkt nach**, **Schreibt einen Tool-Aufruf**, **Neuer Versuch** oder **Weicht aus**. Ein Stream zählt seine Ausgabe-Tokens, während sie eintreffen, mit den Tokens pro Sekunde; die Eingabe ist Kaesos Schätzung dessen, was es gesendet hat. Wenn die Anfrage endet, zeigt ihre Zeile Status und Dauer und füllt sich dann an derselben Stelle mit ihrem Protokolleintrag.
+
+- Es gelten die Filter, auf die eine Anfrage schon vor ihrem Ende passt, etwa Schlüssel, Mitglied, Modell, Anbieter, Endpunkt und Tag. Filter darauf, wie eine Anfrage endete, etwa Status, Kosten oder Dauer, zeigen keine laufenden Anfragen.
+- Wenn Sie eine laufende Anfrage wählen, öffnet sie sich mit Zeit, Ausgabe und Versuchen bis jetzt; der Rest erscheint, wenn sie endet.
+- Die Seite zeigt die 100 neuesten laufenden Anfragen, auch die auf den anderen Gateways einer Installation, die mehrere betreibt. Sie hört auf zu beobachten, solange ihr Tab im Hintergrund liegt.
+- Ein Screenreader hört höchstens alle zehn Sekunden, wie viele Anfragen laufen.
+
+Die Seite liest sie aus `logs/running`, einem Stream von Server-Sent Events ohne Inhalte ([Platform API](../api/platform-api.md#routen)).
 
 ## Tool-Aufruf finden
 

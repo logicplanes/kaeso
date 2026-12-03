@@ -19551,6 +19551,357 @@
         "x-kaeso-access": "right:logs.export"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/logs/running": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "The project's requests that are running now, as a stream of server-sent events.",
+        "description": "The requests the gateways of the install serve now, with the request log's\nfilters; filters on how a request ended (`status`, `failed`, cost, duration, cache,\nfeedback, guardrails, `fell_back`) keep none. The first event, `snapshot`, names\nthem all; then an `update` event comes at most four times a second, and only when\nsomething changed: requests that started or changed, the output of streams, and\nrequests that ended with their status. Events name the 100 newest requests. No\ncontent is sent. The stream ends after two minutes; open it again to go on.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectLogsRunning",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "From (inclusive), RFC 3339.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "To (exclusive), RFC 3339.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Only this key's requests, or `source:<id>` for a source's, as usage grouped by `key` names them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "Only this user's requests.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          },
+          {
+            "name": "service_account",
+            "in": "query",
+            "description": "Only this service account's requests.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ServiceAccountId"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only this provider model id, such as `gpt-5`, without its provider\n(filter that with `provider`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only this provider.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderId"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only this HTTP status.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "failed",
+            "in": "query",
+            "description": "Only failed (`true`) or successful (`false`) requests.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "error_kind",
+            "in": "query",
+            "description": "Only this error kind, e.g. `rate_limited`, `stream_interrupted` or\n`client_disconnected`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "description": "Only streamed (`true`) or complete (`false`) requests.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "description": "Only requests this source reported.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceId"
+            }
+          },
+          {
+            "name": "ingress_dialect",
+            "in": "query",
+            "description": "Only requests the app sent in this format.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestFormat"
+            }
+          },
+          {
+            "name": "egress_dialect",
+            "in": "query",
+            "description": "Only requests Kaeso sent to the provider in this format.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestFormat"
+            }
+          },
+          {
+            "name": "response_cache",
+            "in": "query",
+            "description": "Only requests the response cache answered (`hit`), sent on (`miss`)\nor passed by (`bypass`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResponseCacheResult"
+            }
+          },
+          {
+            "name": "min_duration_ms",
+            "in": "query",
+            "description": "Only requests that took at least this many milliseconds in total\n(`duration_ms`), such as the `duration_p95_ms` of a timeline bucket.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "alias",
+            "in": "query",
+            "description": "Only requests to this alias, by its exact name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fell_back",
+            "in": "query",
+            "description": "Only requests where an alias route fell back to a later step (`true`), or\nwhere none did (`false`). A step that only tried its model again doesn't count.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "endpoint",
+            "in": "query",
+            "description": "Only requests to this endpoint, as the log names it.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LoggedEndpoint"
+            }
+          },
+          {
+            "name": "min_cost",
+            "in": "query",
+            "description": "Only requests that cost at least this much in the organization's\n`currency`, as a decimal string such as `0.5`; turned into USD at the\nlatest ECB rate.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requested_model",
+            "in": "query",
+            "description": "Only requests that named this model or alias, exactly as the app sent it,\n`provider/model` included. Unlike `alias`, it also finds requests whose name\ndidn't resolve, such as an alias that was deleted.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only requests the app tagged with this tag in the `kaeso-tags` header.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error_message",
+            "in": "query",
+            "description": "Only requests whose error message contains this text, in any case: 1 to\n200 characters, such as `quota`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "description": "Only requests from this client app, as Kaeso names it from the user agent.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ClientApp"
+            }
+          },
+          {
+            "name": "guardrail_action",
+            "in": "query",
+            "description": "Only requests a guardrail allowed, blocked or rewrote.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`snapshot` and `update` events, each a `RunningEvent`.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "description": "Too many consoles watch this gateway's running requests (`rate_limited`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.metadata.view"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/logs/settings": {
       "get": {
         "tags": [
@@ -50665,6 +51016,272 @@
           "used",
           "not_used"
         ]
+      },
+      "RunningEndView": {
+        "type": "object",
+        "description": "A request that left the running requests.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How long it ran, in milliseconds; `null` with `status`.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "The request id."
+          },
+          "status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The status it ended with, as its log entry will say; `null` when it only left\nthe list: it is no longer among the newest, or its gateway stopped saying.",
+            "minimum": 0
+          }
+        }
+      },
+      "RunningEvent": {
+        "type": "object",
+        "description": "One event of the running requests' stream.",
+        "required": [
+          "kind",
+          "running",
+          "progress",
+          "ended",
+          "total"
+        ],
+        "properties": {
+          "ended": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunningEndView"
+            },
+            "description": "Requests that ended or left the list."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RunningEventKind",
+            "description": "`snapshot` for the first event, which names every running request that\nmatches; `update` for what changed since the event before."
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunningProgressView"
+            },
+            "description": "Requests whose output alone grew."
+          },
+          "running": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunningView"
+            },
+            "description": "Requests that started, or changed more than their output, newest first."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many matching requests run now on every gateway of the install; the\nevents name the 100 newest.",
+            "minimum": 0
+          }
+        }
+      },
+      "RunningEventKind": {
+        "type": "string",
+        "enum": [
+          "snapshot",
+          "update"
+        ]
+      },
+      "RunningPhase": {
+        "type": "string",
+        "description": "What a running request is doing now.",
+        "enum": [
+          "starting",
+          "waiting",
+          "retrying",
+          "falling_back",
+          "streaming",
+          "thinking",
+          "tool_call"
+        ]
+      },
+      "RunningProgressView": {
+        "type": "object",
+        "description": "A running request whose output grew, and nothing else about it changed.",
+        "required": [
+          "id",
+          "output_tokens"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The request id."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output tokens streamed so far, estimated.",
+            "minimum": 0
+          }
+        }
+      },
+      "RunningView": {
+        "type": "object",
+        "description": "A request the gateway is serving now. Its log entry has the same id once it ends.",
+        "required": [
+          "id",
+          "started_at",
+          "elapsed_ms",
+          "phase",
+          "tries",
+          "source",
+          "principal_kind",
+          "principal_id",
+          "endpoint",
+          "ingress_dialect",
+          "egress_dialect",
+          "provider",
+          "requested_model",
+          "model",
+          "stream",
+          "tags",
+          "output_tokens"
+        ],
+        "properties": {
+          "alias": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The alias the app named, whose route chooses the model."
+          },
+          "client": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClientApp",
+                "description": "The client app the user agent names, as in the request log; `null` without one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "egress_dialect": {
+            "type": "string",
+            "description": "The format Kaeso sends to the provider; empty until a model is chosen."
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long the request has run, in milliseconds, when the event was written.",
+            "minimum": 0
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/LoggedEndpoint",
+            "description": "The endpoint, as the request log names it."
+          },
+          "first_output_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Time from arrival to the first output of the current try, in milliseconds;\n`null` before it.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "The request id (also in `kaeso-request-id`).",
+            "example": "req_01m7h88803ep3sk3rt84ynzy2c"
+          },
+          "ingress_dialect": {
+            "type": "string",
+            "description": "The format the app sent."
+          },
+          "input_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Input tokens of the current try, estimated from what Kaeso sent; `null` before\nit sends.",
+            "minimum": 0
+          },
+          "key_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ApiKeyId",
+                "description": "The key; `null` for requests without one, such as the Playground's."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "The provider model the current try calls; empty until a model is chosen."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output tokens streamed so far, estimated from the text; 0 for a reply that\nisn't streamed until it ends.",
+            "minimum": 0
+          },
+          "phase": {
+            "$ref": "#/components/schemas/RunningPhase",
+            "description": "What it does now: `starting` while Kaeso reads it and picks its model, `waiting`\nfor the provider's first output, `retrying` the same model after a failed try,\n`falling_back` to a later step of its alias's route, and while the reply streams\n`streaming`, `thinking` (reasoning) or `tool_call` (a tool call's arguments)."
+          },
+          "principal_id": {
+            "type": "string",
+            "description": "The user or service account."
+          },
+          "principal_kind": {
+            "type": "string",
+            "description": "`user` or `service_account`."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The provider; empty until a model is chosen."
+          },
+          "requested_model": {
+            "type": "string",
+            "description": "The model the app named; empty until the request is read."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the request came from: `api` or `playground`.",
+            "example": "api"
+          },
+          "started_at": {
+            "type": "string",
+            "description": "Arrival."
+          },
+          "stream": {
+            "type": "boolean",
+            "description": "Streamed."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The app's own tags from the `kaeso-tags` header."
+          },
+          "tries": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Tries sent to a provider so far; more than 1 after a retry or a fallback.",
+            "minimum": 0
+          }
+        }
       },
       "SamlCertificate": {
         "type": "object",

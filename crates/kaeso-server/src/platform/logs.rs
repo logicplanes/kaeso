@@ -802,7 +802,7 @@ fn bad_key() -> ApiError {
 }
 
 impl LogFilter {
-    fn filter(&self, money: &Money) -> ApiResult<Filter> {
+    pub(crate) fn filter(&self, money: &Money) -> ApiResult<Filter> {
         if let Some(s) = &self.source
             && !SOURCES.contains(&s.as_str())
         {

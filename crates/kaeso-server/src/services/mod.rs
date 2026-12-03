@@ -43,6 +43,7 @@ pub mod provider_detection;
 pub mod recent_input;
 pub mod regional;
 pub mod response_cache;
+pub mod running;
 pub mod saml_metadata;
 pub mod sso;
 pub mod sso_groups;

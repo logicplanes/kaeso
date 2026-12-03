@@ -380,5 +380,22 @@
   "logs.feedback.score": "评分",
   "logs.feedback.number": "数字",
   "logs.feedback.numberLabel": "评分（0 到 1）",
-  "logs.feedback.comment": "备注"
+  "logs.feedback.comment": "备注",
+  "logs.running.starting": "正在开始",
+  "logs.running.waiting": "等待服务商",
+  "logs.running.retrying": "正在重试",
+  "logs.running.fallingBack": "正在回退",
+  "logs.running.streaming": "正在流式输出",
+  "logs.running.thinking": "正在思考",
+  "logs.running.toolCall": "正在编写工具调用",
+  "logs.running.phaseAfterTries": "{phase} · 第 {count} 次尝试",
+  "logs.running.running": "运行中",
+  "logs.running.rate": "· {rate}/秒",
+  "logs.running.endedNote": "此请求已结束，详细信息即将显示。",
+  "logs.running.note": "{phase}。请求结束后，详细信息会显示在这里。",
+  "logs.running.startedAt": "开始于 {time}",
+  "logs.running.firstOutput": "首次输出",
+  "logs.running.tries": "{count} 次尝试",
+  "logs.running.costLater": "结束后显示",
+  "logs.running.count": "{count, plural, =0 {没有正在运行的请求} other {# 个请求正在运行}}"
 }

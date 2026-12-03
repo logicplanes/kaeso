@@ -1046,5 +1046,6 @@
   "errors.modelApi.feedbackFields": "Feedback hat nur die Felder `request_id`, `score`, `name`, `comment` und `user`.",
   "errors.modelApi.feedbackRequestId": "`request_id` muss die Anfrage-ID aus dem Header `kaeso-request-id` einer Antwort sein, `req_…`.",
   "errors.modelApi.feedbackNotYet": "Die Anfrage `{id}` steht noch nicht im Anfrageprotokoll des Projekts dieses Schlüssels; senden Sie die Bewertung, sobald ihre Antwort beendet ist.",
-  "errors.modelApi.feedbackNoRequest": "Die Anfrage `{id}` steht nicht im Anfrageprotokoll des Projekts dieses Schlüssels."
+  "errors.modelApi.feedbackNoRequest": "Die Anfrage `{id}` steht nicht im Anfrageprotokoll des Projekts dieses Schlüssels.",
+  "errors.tooManyRunningWatchers": "Zu viele Konsolen beobachten gerade laufende Anfragen auf diesem Gateway; versuchen Sie es in einer Minute erneut."
 }
