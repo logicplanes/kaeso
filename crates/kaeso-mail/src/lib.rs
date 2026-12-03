@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod assets;
+pub mod glow;
 mod layout;
 mod locale;
 mod mailer;

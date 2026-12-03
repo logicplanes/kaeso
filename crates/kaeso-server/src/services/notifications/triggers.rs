@@ -209,13 +209,12 @@ pub(crate) async fn update(
     subject: String,
 ) -> ApiResult<usize> {
     let releases = kaeso_store::pg::updates::releases(&state.pg).await?;
-    let notes = releases
-        .iter()
-        .find(|r| r.version == version)
-        .map(|r| Notes {
-            markdown: &r.notes,
-            url: &r.url,
-        });
+    let release = releases.iter().find(|r| r.version == version);
+    let notes = release.map(|r| Notes {
+        markdown: &r.notes,
+        url: &r.url,
+    });
+    let glow = release.and_then(|r| r.art.as_ref()).and_then(glow_of);
     let send = Send {
         kind: Kind::InstanceUpdates,
         org: None,
@@ -233,10 +232,22 @@ pub(crate) async fn update(
             version,
             change,
             notes,
+            glow,
         },
         to,
     )
     .await
+}
+
+// The artwork update.kaeso.app gave the release, when it is a glow the email's cover can be.
+fn glow_of(art: &Value) -> Option<kaeso_mail::glow::Glow> {
+    if art.get("version")?.as_u64()? != 1 || art.get("style")?.as_str()? != "glow" {
+        return None;
+    }
+    Some(kaeso_mail::glow::Glow {
+        seed: u32::try_from(art.get("seed")?.as_u64()?).ok()?,
+        palette: u8::try_from(art.get("palette")?.as_u64()?).ok()?,
+    })
 }
 
 async fn people(state: &AppState, e: &Event) -> ApiResult<usize> {

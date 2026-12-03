@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { BANDS, COVERS, band, bandFile, cover, file } from "./mail-covers.mjs";
+import { BANDS, COVERS, band, bandFile, cover, file, glows, glowsFile, samples, samplesFile } from "./mail-covers.mjs";
 
 test("each email cover is its release art drawn with the wordmark, as committed", () => {
   for (const c of COVERS) {
@@ -34,4 +34,10 @@ test("each band is a strip of a glow with the wordmark at its left, as committed
   }
   const lights = [...COVERS, ...BANDS].map((c) => c.art.palette);
   assert.equal(new Set(lights).size, lights.length);
+});
+
+test("the lights and the sample covers the gateway's own drawing is held to are current", () => {
+  assert.equal(readFileSync(glowsFile, "utf8"), glows(), "run node scripts/mail-covers.mjs");
+  assert.equal(readFileSync(samplesFile, "utf8"), samples(), "run node scripts/mail-covers.mjs");
+  assert.equal(JSON.parse(samples()).length, 12 * 8);
 });

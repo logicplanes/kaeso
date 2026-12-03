@@ -1,6 +1,9 @@
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 
+use std::borrow::Cow;
+
 use crate::assets;
+use crate::glow::Glow;
 use crate::locale::Locale;
 use crate::style::{self, class};
 
@@ -248,6 +251,7 @@ fn footer(lang: Locale) -> (&'static str, &'static str) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Cover {
     Release,
+    Glow(Glow),
     Welcome,
     Summary,
     Costs,
@@ -258,6 +262,12 @@ impl Cover {
     pub(crate) fn image(self) -> assets::Image {
         match self {
             Cover::Release => assets::COVER_RELEASE,
+            Cover::Glow(glow) => {
+                crate::glow::cover_jpeg(glow).map_or(assets::COVER_RELEASE, |jpeg| assets::Image {
+                    jpeg: Cow::Owned(jpeg),
+                    ..assets::COVER_RELEASE
+                })
+            }
             Cover::Welcome => assets::COVER_WELCOME,
             Cover::Summary => assets::COVER_SUMMARY,
             Cover::Costs => assets::COVER_COSTS,
@@ -265,8 +275,8 @@ impl Cover {
         }
     }
 
-    pub(crate) fn alt(self, lang: Locale) -> &'static str {
-        match (lang, self) {
+    pub(crate) fn alt(self, lang: Locale) -> Cow<'static, str> {
+        Cow::Borrowed(match (lang, self) {
             (Locale::En, Cover::Release) => "The Kaeso wordmark on black, lit by a blue glow",
             (Locale::En, Cover::Welcome) => "The Kaeso wordmark on black, lit by a green glow",
             (Locale::En, Cover::Summary) => "The Kaeso wordmark on black, lit by a violet glow",
@@ -292,7 +302,72 @@ impl Cover {
             (Locale::ZhCn, Cover::Summary) => "黑色背景上的 Kaeso 字标，被紫色光晕照亮",
             (Locale::ZhCn, Cover::Costs) => "黑色背景上的 Kaeso 字标，被橙色光晕照亮",
             (Locale::ZhCn, Cover::Apps) => "黑色背景上的 Kaeso 字标，被青色光晕照亮",
-        }
+            (_, Cover::Glow(glow)) => return Cow::Owned(glow_alt(lang, glow)),
+        })
+    }
+}
+
+const GLOW_COLOURS: [[&str; 12]; 3] = [
+    [
+        "a green",
+        "a blue",
+        "an orange",
+        "a violet",
+        "a cyan",
+        "a coral",
+        "a teal",
+        "an amber",
+        "a magenta",
+        "an indigo",
+        "a red-orange",
+        "a pink",
+    ],
+    [
+        "grünen",
+        "blauen",
+        "orangen",
+        "violetten",
+        "türkisen",
+        "korallenroten",
+        "blaugrünen",
+        "bernsteinfarbenen",
+        "magentafarbenen",
+        "indigoblauen",
+        "rotorangen",
+        "rosafarbenen",
+    ],
+    [
+        "绿色",
+        "蓝色",
+        "橙色",
+        "紫色",
+        "青色",
+        "珊瑚色",
+        "蓝绿色",
+        "琥珀色",
+        "品红色",
+        "靛蓝色",
+        "橙红色",
+        "粉色",
+    ],
+];
+
+fn glow_alt(lang: Locale, glow: Glow) -> String {
+    let light = usize::from(glow.palette) % 12;
+    let colour = |l: usize| {
+        GLOW_COLOURS
+            .get(l)
+            .and_then(|c| c.get(light))
+            .copied()
+            .unwrap_or_default()
+    };
+    match lang {
+        Locale::En => format!("The Kaeso wordmark on black, lit by {} glow", colour(0)),
+        Locale::De => format!(
+            "Der Kaeso-Schriftzug auf Schwarz, von einem {} Leuchten erhellt",
+            colour(1)
+        ),
+        Locale::ZhCn => format!("黑色背景上的 Kaeso 字标，被{}光晕照亮", colour(2)),
     }
 }
 
@@ -1041,6 +1116,10 @@ mod tests {
         for lang in Locale::ALL {
             for cover in [
                 Cover::Release,
+                Cover::Glow(Glow {
+                    seed: 2_516_674_756,
+                    palette: 11,
+                }),
                 Cover::Welcome,
                 Cover::Summary,
                 Cover::Costs,
@@ -1056,10 +1135,51 @@ mod tests {
                 )));
                 assert!(!html.contains("cid:band-"));
                 assert!(cover.alt(lang).contains("Kaeso"));
-                assert_eq!(content.images(), vec![image]);
+                assert_eq!(content.images(), vec![image.clone()]);
                 assert!(html.find(image.cid) < html.find("<h1"));
             }
         }
+    }
+
+    #[test]
+    fn a_releases_own_cover_is_its_glow_in_the_release_covers_place_named_by_its_light() {
+        let glow = |seed, palette| Cover::Glow(Glow { seed, palette });
+        let own = glow(2_516_674_756, 11).image();
+        assert_eq!(own.cid, assets::COVER_RELEASE.cid);
+        assert_eq!(
+            (own.width, own.height),
+            (assets::COVER_RELEASE.width, assets::COVER_RELEASE.height)
+        );
+        assert_ne!(own.jpeg, assets::COVER_RELEASE.jpeg);
+        for lang in Locale::ALL {
+            for (fixed, light) in [
+                (Cover::Welcome, 0),
+                (Cover::Release, 1),
+                (Cover::Costs, 2),
+                (Cover::Summary, 3),
+                (Cover::Apps, 4),
+            ] {
+                assert_eq!(
+                    glow(1, light).alt(lang),
+                    fixed.alt(lang),
+                    "{lang:?} {light}"
+                );
+            }
+            let all: std::collections::HashSet<_> = (0..12).map(|l| glow(1, l).alt(lang)).collect();
+            assert_eq!(all.len(), 12, "{lang:?}: every light has its own words");
+        }
+        assert_eq!(
+            glow(1, 11).alt(Locale::En),
+            "The Kaeso wordmark on black, lit by a pink glow"
+        );
+        assert_eq!(
+            glow(1, 9).alt(Locale::De),
+            "Der Kaeso-Schriftzug auf Schwarz, von einem indigoblauen Leuchten erhellt"
+        );
+        assert_eq!(
+            glow(1, 7).alt(Locale::ZhCn),
+            "黑色背景上的 Kaeso 字标，被琥珀色光晕照亮"
+        );
     }
 
     #[test]
