@@ -168,6 +168,81 @@ async fn an_app_scores_its_request_and_a_score_with_the_same_name_replaces_the_f
 }
 
 #[tokio::test]
+async fn a_request_is_scored_while_its_log_entry_is_being_written() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let held = tokio::spawn(crate::logs::hold_the_first_log_insert(proxy, upstream));
+    let env = common::v1::env(None, Some(&[("KAESO_CLICKHOUSE_URL", url.as_str())])).await;
+    let state = &env.app.state;
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&state.pg)
+        .await
+        .unwrap();
+    let id = request(&env, "Scored while it is written").await;
+    state.in_flight.settled().await;
+    let rows = state.logs.len();
+    assert!(rows > 0);
+    // The writer takes the request's log entry, and ClickHouse never answers its insert.
+    let writer = {
+        let state = state.clone();
+        tokio::spawn(async move {
+            kaeso_server::services::logs::flush_within(&state, Duration::from_secs(4)).await
+        })
+    };
+    common::eventually("the writer took the rows", || async {
+        state.logs.is_empty()
+    })
+    .await;
+
+    let (status, body) = send(&env, &env.key, json!({ "request_id": id, "score": 0.5 })).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let path = format!("{}/logs/{id}/feedback", base(&env));
+    let r = env
+        .app
+        .post(
+            &path,
+            json!({ "score": true, "name": "helpful" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let list = scores(&env, &id, &env.owner.cookie).await;
+    assert_eq!(
+        names(&list),
+        [("helpful".to_owned(), 1.0), ("score".to_owned(), 0.5)]
+    );
+    assert!(
+        !writer.is_finished(),
+        "the entry was still being written while it was scored"
+    );
+
+    assert_eq!(writer.await.unwrap().unwrap(), 0);
+    assert_eq!(state.logs.len(), rows, "the entry is queued again");
+    env.app.clock.advance(time::Duration::seconds(1));
+    let (status, body) = send(&env, &env.key, json!({ "request_id": id, "score": 0.75 })).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    flush(&env).await;
+    assert_eq!(state.logs.held(), 0);
+    let list = scores(&env, &id, &env.owner.cookie).await;
+    assert_eq!(
+        names(&list),
+        [("helpful".to_owned(), 1.0), ("score".to_owned(), 0.75)]
+    );
+    held.abort();
+}
+
+#[tokio::test]
 async fn feedback_an_app_cannot_send_is_refused_in_openais_error_format_naming_the_field() {
     let env = env().await;
     let id = request(&env, "Hi").await;

@@ -2167,7 +2167,7 @@ async fn the_last_flush_at_shutdown_waits_for_the_write_under_way() {
 
 // Passes everything through to ClickHouse but the first insert into the request log, which it
 // holds without an answer.
-async fn hold_the_first_log_insert(listener: tokio::net::TcpListener, upstream: String) {
+pub(crate) async fn hold_the_first_log_insert(listener: tokio::net::TcpListener, upstream: String) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let held = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     while let Ok((client, _)) = listener.accept().await {
