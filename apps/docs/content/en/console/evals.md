@@ -6,7 +6,7 @@ order: 7
 
 An eval sends each item of a [dataset](datasets.md) to each candidate, a model with an optional [prompt](prompts.md) version, and scores the replies. Its results show, per candidate, how many replies passed each scorer, the mean score, the cost and the time, and per item every candidate's reply side by side.
 
-You need the right **View evals** to see the **Evals** page and **Run evals** to start or cancel one. Both are sensitive, as results hold prompts and replies, and need **View datasets**; the Developer and Admin roles have them.
+You need the right **View evals** to see the evals on the **Evals** page and **Run evals** to start or cancel one. Both are sensitive, as results hold prompts and replies, and need **View datasets**; the Developer and Admin roles have them.
 
 ## Start an eval
 

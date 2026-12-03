@@ -6,7 +6,7 @@ order: 7
 
 Ein Eval sendet jeden Eintrag eines [Datensatzes](datasets.md) an jeden Kandidaten, ein Modell mit optional einer [Prompt](prompts.md)-Version, und bewertet die Antworten. Seine Ergebnisse zeigen je Kandidat, wie viele Antworten jeden Bewerter bestanden haben, die mittlere Bewertung, die Kosten und die Dauer, und je Eintrag die Antworten aller Kandidaten nebeneinander.
 
-Sie benötigen das Recht **Evals ansehen**, um die Seite **Evals** zu sehen, und **Evals ausführen**, um eines zu starten oder abzubrechen. Beide sind sensibel, da Ergebnisse Prompts und Antworten enthalten, und setzen **Datensätze ansehen** voraus; die Rollen Entwickler und Admin haben sie.
+Sie benötigen das Recht **Evals ansehen**, um die Evals auf der Seite **Evals** zu sehen, und **Evals ausführen**, um eines zu starten oder abzubrechen. Beide sind sensibel, da Ergebnisse Prompts und Antworten enthalten, und setzen **Datensätze ansehen** voraus; die Rollen Entwickler und Admin haben sie.
 
 ## Ein Eval starten
 
