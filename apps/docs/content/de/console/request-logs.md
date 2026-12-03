@@ -120,6 +120,8 @@ Bewertungen werden mit ihrer Anfrage gelöscht, durch die [Aufbewahrung](#aufbew
 
 Exportieren erfordert das Recht **Protokolle exportieren**, mit Inhalt zusätzlich **Prompts und Ausgaben ansehen**.
 
+**Zu Datensatz hinzufügen** kopiert die Anfragen, die zu den Filtern passen, höchstens die neuesten 1.000, in einen [Datensatz](datasets.md) für Evals; dieselbe Schaltfläche im Inspektor einer Anfrage kopiert diese Anfrage. Dafür ist das Recht **Protokollierte Anfragen zu Datensätzen hinzufügen** nötig.
+
 Unter **Tools** lädt **Exportieren** die Tool-Aufrufe herunter, die zu den Filtern dort passen, in denselben drei Formaten; mit Inhalt trägt jeder Aufruf seine gespeicherten Argumente und sein Ergebnis. Die Datei heißt `kaeso-tool-calls-…`.
 
 In CSV setzt Kaeso jeden Textwert in doppelte Anführungszeichen. Ein `'` setzt es vor jeden Wert, der mit `=`, `+`, `-`, `@`, einem Tabulator oder einem Wagenrücklauf beginnt. Dasselbe gilt für einen Wert mit `;`, `|` oder einem Tabulator und nach einem solchen Trennzeichen, wenn eines dieser Zeichen folgt. Eine Tabellenkalkulation zeigt den Wert dann als Text, statt ihn als Formel auszuführen, an welchem Trennzeichen sie auch teilt.

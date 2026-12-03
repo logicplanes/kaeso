@@ -120,6 +120,8 @@ Scores are deleted with their request, by [retention](#retention) and by [deleti
 
 Exporting needs the right **Export logs**, and with content also **View prompts and outputs**.
 
+**Add to dataset** copies the requests that match the filters, up to the newest 1,000, into a [dataset](datasets.md) for evals; the same button in a request's inspector copies that request. It needs the right **Add logged requests to datasets**.
+
 On **Tools**, **Export** downloads the tool calls that match the filters there, in the same three formats; with content, each call carries its stored arguments and result. The file is named `kaeso-tool-calls-…`.
 
 In CSV, Kaeso puts every text value in double quotes. It adds a `'` in front of a value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return. It does the same for a value that holds `;`, `|` or a tab, and after such a separator when one of those characters follows. A spreadsheet then shows the value as text instead of running it as a formula, whichever separator it splits on.
