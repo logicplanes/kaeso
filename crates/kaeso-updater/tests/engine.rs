@@ -506,6 +506,83 @@ async fn an_image_without_the_release_workflows_signature_is_never_pulled() {
 }
 
 #[tokio::test]
+async fn once_release_keys_are_trusted_only_a_release_signed_with_both_of_them_is_applied() {
+    let signer = ReleaseSigner::new(9);
+    let other = ReleaseSigner::new(10);
+    type Sign<'a> = Box<dyn Fn(&[u8]) -> Option<String> + 'a>;
+    let cases: Vec<(&str, Sign<'_>, Option<&str>)> = vec![
+        (
+            "hybrid",
+            Box::new(|m| Some(format!("{}, {}\n", signer.ed25519(m), signer.ml_dsa_87(m)))),
+            None,
+        ),
+        (
+            "unsigned",
+            Box::new(|_| None),
+            Some("release.json is refused: it is not signed"),
+        ),
+        (
+            "classical-only",
+            Box::new(|m| Some(signer.ed25519(m))),
+            Some("it lacks the ML-DSA-87 signature of `kaeso-release-1`"),
+        ),
+        (
+            "forged-ml-dsa",
+            Box::new(|m| Some(format!("{}, {}", signer.ed25519(m), other.ml_dsa_87(m)))),
+            Some("the ML-DSA-87 signature of `kaeso-release-1` does not match it"),
+        ),
+    ];
+    for (name, sign, refused) in cases {
+        let dir = std::env::temp_dir().join(format!(
+            "kaeso-updater-signed-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("maintenance")).unwrap();
+        std::fs::create_dir_all(dir.join("state")).unwrap();
+        std::fs::write(dir.join("compose.yaml"), compose_text(FROM)).unwrap();
+        let mut releases = Releases::standard();
+        let release = releases.by_version.get_mut(TO).unwrap();
+        release.signature = sign(&release.manifest).map(String::into_bytes);
+        let mut settings = settings(&dir);
+        settings.release_keys = signer.keys();
+        let world = World::configured(
+            dir,
+            Daemon::install(),
+            releases,
+            Verifier::default(),
+            settings,
+        )
+        .await;
+        let job = update(&world, TO).await;
+        match refused {
+            None => assert_eq!(job.state, JobState::Succeeded, "{name}: {job:?}"),
+            Some(why) => {
+                assert_eq!(job.state, JobState::Failed, "{name}: {job:?}");
+                assert_eq!(job.reason, Some(Reason::Unverified), "{name}");
+                assert!(
+                    job.detail.as_deref().unwrap_or_default().contains(why),
+                    "{name}: {job:?}"
+                );
+                assert!(world.calls("POST images/create").is_empty(), "{name}");
+                assert_eq!(world.compose(), compose_text(FROM), "{name}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn without_trusted_release_keys_a_release_needs_no_signature_file() {
+    let world = World::new("no-release-keys", Daemon::install(), Verifier::default()).await;
+    assert!(
+        world.releases.lock().unwrap().by_version[TO]
+            .signature
+            .is_none()
+    );
+    assert_eq!(update(&world, TO).await.state, JobState::Succeeded);
+}
+
+#[tokio::test]
 async fn a_compose_file_pinned_to_the_running_release_is_pinned_to_the_new_one() {
     let world = World::new("pinned", Daemon::install(), Verifier::default()).await;
     let old = format!("sha256:{}", "0".repeat(64));

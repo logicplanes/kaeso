@@ -6,6 +6,7 @@ pub mod policy;
 pub mod protocol;
 pub mod schedule;
 pub mod settings;
+pub mod signature;
 
 pub use semver::Version;
 

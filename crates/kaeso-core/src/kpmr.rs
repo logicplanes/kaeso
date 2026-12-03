@@ -1,9 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use kaeso_kpp::DialectId;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -25,11 +22,15 @@ pub const MEDIA_TYPE: &str = "application/vnd.kaeso.kpmr+json; version=1";
 
 pub const SIGNATURE_HEADER: &str = "kpmr-signature";
 
+// Every signature in the `<algorithm>=<key id>:<base64>` form, ML-DSA-87 among them. KPMR keeps
+// `kpmr-signature` exactly as older gateways and published verifiers match it.
+pub const SIGNATURES_HEADER: &str = "kpmr-signatures";
+
 pub const PRICE_UNIT: &str = "usd_per_million_tokens";
 
-pub const BUILT_IN_KEY_ID: &str = "kpmr-2026-10";
-
-pub const BUILT_IN_PUBLIC_KEY: &str = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8=";
+// The keys every gateway trusts, in the key list form: `<key id>:<base64 Ed25519 key>`, or
+// `<key id>:ml-dsa-87:<base64 key>` beside it to require KPMR's ML-DSA-87 signature too.
+pub const BUILT_IN_KEYS: &[&str] = &["kpmr-2026-10:EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8="];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Modalities {
@@ -734,96 +735,41 @@ impl IdSetting {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TrustedKey {
-    pub id: String,
-    key: VerifyingKey,
+pub use kaeso_crypto::signature::{
+    Algorithm, KeyError, PublicKey as TrustedKey, SignatureError, Verified,
+};
+
+pub fn built_in_keys() -> Vec<TrustedKey> {
+    BUILT_IN_KEYS
+        .iter()
+        .filter_map(|k| TrustedKey::parse(k).ok())
+        .collect()
 }
 
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
-pub enum KeyError {
-    #[error("`{0}` is not `<key id>:<base64 Ed25519 public key>`")]
-    Form(String),
-    #[error("the key `{0}` is not a base64 Ed25519 public key of 32 bytes")]
-    Key(String),
-}
-
-impl TrustedKey {
-    pub fn new(id: &str, public_key: &str) -> Result<TrustedKey, KeyError> {
-        let id = id.trim();
-        if id.is_empty() || id.contains([',', ' ', '=']) {
-            return Err(KeyError::Form(format!("{id}:{public_key}")));
-        }
-        let bytes: [u8; 32] = STANDARD
-            .decode(public_key.trim())
-            .ok()
-            .and_then(|b| b.try_into().ok())
-            .ok_or_else(|| KeyError::Key(id.to_owned()))?;
-        let key = VerifyingKey::from_bytes(&bytes).map_err(|_| KeyError::Key(id.to_owned()))?;
-        Ok(TrustedKey {
-            id: id.to_owned(),
-            key,
-        })
-    }
-
-    pub fn parse(entry: &str) -> Result<TrustedKey, KeyError> {
-        let (id, key) = entry
-            .split_once(':')
-            .ok_or_else(|| KeyError::Form(entry.to_owned()))?;
-        TrustedKey::new(id, key)
-    }
-
-    pub fn built_in() -> Result<TrustedKey, KeyError> {
-        TrustedKey::new(BUILT_IN_KEY_ID, BUILT_IN_PUBLIC_KEY)
-    }
-}
-
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
-pub enum SignatureError {
-    #[error("the catalogue is not signed")]
-    Missing,
-    #[error("the signature header is not `keyid=<id>, ed25519=<base64>`")]
-    Malformed,
-    #[error("the catalogue is signed with `{0}`, a key this gateway does not trust")]
-    UnknownKey(String),
-    #[error("the signature of `{0}` does not match the catalogue")]
-    Mismatch(String),
+// The two signature headers as one signature line, for `verify`.
+pub fn signature_line(signature: Option<&str>, signatures: Option<&str>) -> Option<String> {
+    let parts: Vec<&str> = [signature, signatures]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
 }
 
 pub fn verify(
     body: &[u8],
     header: Option<&str>,
     keys: &[TrustedKey],
-) -> Result<(), SignatureError> {
+) -> Result<Verified, SignatureError> {
     let header = header.ok_or(SignatureError::Missing)?;
-    let mut key_id = None;
-    let mut signature = None;
-    for part in header.split(',') {
-        match part.trim().split_once('=') {
-            Some(("keyid", v)) => key_id = Some(v.trim()),
-            Some(("ed25519", v)) => signature = Some(v.trim()),
-            _ => {}
-        }
-    }
-    let (Some(key_id), Some(signature)) = (key_id, signature) else {
-        return Err(SignatureError::Malformed);
-    };
-    let signature: [u8; 64] = STANDARD
-        .decode(signature)
-        .ok()
-        .and_then(|b| b.try_into().ok())
-        .ok_or(SignatureError::Malformed)?;
-    let key = keys
-        .iter()
-        .find(|k| k.id == key_id)
-        .ok_or_else(|| SignatureError::UnknownKey(key_id.to_owned()))?;
-    key.key
-        .verify(body, &Signature::from_bytes(&signature))
-        .map_err(|_| SignatureError::Mismatch(key_id.to_owned()))
+    kaeso_crypto::signature::verify(body, &kaeso_crypto::signature::parse_line(header)?, keys)
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
     use ed25519_dalek::{Signer, SigningKey};
     use rust_decimal_macros::dec;
 
@@ -1340,12 +1286,18 @@ mod tests {
         let body = catalogue("{}");
         let sig = STANDARD.encode(key.sign(&body).to_bytes());
         let header = format!("keyid=test-1, ed25519={sig}");
-        assert_eq!(verify(&body, Some(&header), &trusted), Ok(()));
+        assert_eq!(
+            verify(&body, Some(&header), &trusted).unwrap().key_id,
+            "test-1"
+        );
         let mut changed = body.clone();
         changed.push(b' ');
         assert_eq!(
             verify(&changed, Some(&header), &trusted),
-            Err(SignatureError::Mismatch("test-1".into()))
+            Err(SignatureError::Mismatch(
+                "test-1".into(),
+                Algorithm::Ed25519
+            ))
         );
         assert_eq!(verify(&body, None, &trusted), Err(SignatureError::Missing));
         assert_eq!(
@@ -1375,16 +1327,40 @@ mod tests {
                 Some(&format!("keyid=test-1, ed25519={forged}")),
                 &trusted
             ),
-            Err(SignatureError::Mismatch("test-1".into()))
+            Err(SignatureError::Mismatch(
+                "test-1".into(),
+                Algorithm::Ed25519
+            ))
         );
     }
 
     #[test]
-    fn trusted_keys_are_an_id_and_a_32_byte_ed25519_key() {
-        assert_eq!(TrustedKey::built_in().unwrap().id, BUILT_IN_KEY_ID);
+    fn both_signature_headers_make_one_line() {
+        assert_eq!(signature_line(None, None), None);
+        assert_eq!(signature_line(Some(" "), None), None);
+        assert_eq!(
+            signature_line(Some("keyid=k, ed25519=A"), Some("ml-dsa-87=k:B")).as_deref(),
+            Some("keyid=k, ed25519=A, ml-dsa-87=k:B")
+        );
+        assert_eq!(
+            signature_line(None, Some("ed25519=k:A")).as_deref(),
+            Some("ed25519=k:A")
+        );
+    }
+
+    #[test]
+    fn every_built_in_key_parses_and_kpmrs_ed25519_key_is_one_of_them() {
+        let keys = built_in_keys();
+        assert_eq!(keys.len(), BUILT_IN_KEYS.len());
+        assert!(
+            keys.iter()
+                .any(|k| k.id() == "kpmr-2026-10" && k.algorithm() == Algorithm::Ed25519)
+        );
         let (_, public) = signing_key(3);
         assert_eq!(
-            TrustedKey::parse(&format!(" mirror :{public}")).unwrap().id,
+            TrustedKey::parse(&format!(" mirror :{public}"))
+                .unwrap()
+                .id(),
             "mirror"
         );
         assert!(matches!(
@@ -1397,7 +1373,7 @@ mod tests {
         ));
         assert!(matches!(
             TrustedKey::parse("short:AAAA"),
-            Err(KeyError::Key(_))
+            Err(KeyError::Key(..))
         ));
     }
 }

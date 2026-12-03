@@ -445,8 +445,7 @@ pub async fn sync(state: &AppState) -> Result<Synced, SyncError> {
 }
 
 pub fn trusted_keys(state: &AppState) -> Vec<TrustedKey> {
-    TrustedKey::built_in()
-        .inspect_err(|e| tracing::error!(error = %e, "the built-in KPMR key does not parse"))
+    kpmr::built_in_keys()
         .into_iter()
         .chain(state.config.kpmr.public_keys.iter().cloned())
         .collect()
@@ -576,7 +575,10 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
             .map(str::to_owned)
     };
     let etag = header(reqwest::header::ETAG.as_str());
-    let signature = header(kpmr::SIGNATURE_HEADER);
+    let signature = kpmr::signature_line(
+        header(kpmr::SIGNATURE_HEADER).as_deref(),
+        header(kpmr::SIGNATURES_HEADER).as_deref(),
+    );
     let mut bytes = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
         if bytes.len() + chunk.len() > MAX_DOCUMENT {

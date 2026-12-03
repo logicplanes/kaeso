@@ -1035,6 +1035,12 @@ jobs:
         with:
           name: release-manifest
           path: ${{ runner.temp }}/assets
+      # Updaters that trust release keys refuse a release.json without a valid signature of each
+      # key in crates/kaeso-update/data/release-keys.txt; the script refuses to sign without all of them.
+      - name: Sign release.json
+        env:
+          KAESO_RELEASE_SIGNING_KEYS: ${{ secrets.KAESO_RELEASE_SIGNING_KEYS }}
+        run: node scripts/release-signature.mjs sign "$RUNNER_TEMP/assets/release.json"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-compose

@@ -6,6 +6,7 @@ mod mac;
 pub mod password;
 mod random;
 mod rs256;
+pub mod signature;
 pub mod totp;
 
 pub use envelope::{Sealed, open, rewrap, seal};

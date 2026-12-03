@@ -152,6 +152,19 @@ Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Rele
 
 `gh attestation verify` und der Updater prüfen die Attestierungen der Images und von `release.json`. Sie nennen den Commit, auf dem der Lauf begann, denn GitHub signiert sie für den Lauf, und `release.json` nennt denselben Commit. Die Build-Provenienz in jedem Image, die BuildKit schreibt, nennt den Commit des Tags als Quelle. Der Commit des Tags ist also der attestierte Commit oder ein Release-Commit direkt darauf, der nur Version und Changelog ändert.
 
+### Releases signieren
+
+Der Job für das GitHub-Release signiert `release.json` mit jedem Schlüssel in `crates/kaeso-update/data/release-keys.txt` und hängt die Signaturen als `release.json.sig` an (`scripts/release-signature.mjs`). Jede Zeile der Liste ist `<key id>:<base64 Ed25519 key>` oder `<key id>:ml-dsa-87:<base64 ML-DSA-87 key>`, und die privaten Schlüssel sind das Secret `KAESO_RELEASE_SIGNING_KEYS` der Umgebung release, in PEM. Der Job bricht ab, wenn dem Secret der private Schlüssel eines genannten Schlüssels fehlt, damit kein Release ohne eine Signatur erscheint, die Updater verlangen. Updater, in die ein Schlüssel der Liste eingebaut ist, lehnen ein `release.json` ohne gültige Signatur jedes Schlüssels ab; solange die Liste leer ist, signiert der Job nichts.
+
+Erzeugen Sie ein Schlüsselpaar, halten Sie die private Datei aus dem Repository heraus und legen Sie sie ins Secret:
+
+```bash
+node scripts/release-signature.mjs keygen kaeso-release-1 ~/kaeso-release-1.pem
+gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso < ~/kaeso-release-1.pem
+```
+
+Der Befehl gibt die beiden Zeilen der öffentlichen Schlüssel für `release-keys.txt` aus. Fügen Sie sie per Pull Request hinzu und setzen Sie das Secret vor dem nächsten Release, das die ersten Updater mit den Schlüsseln dann prüfen.
+
 ## Vorabversion erstellen
 
 Starten Sie den Release-Workflow auf `prod` mit einer Version wie `0.2.0-rc.1`. Eine Vorabversion bekommt auf npm den Tag `next` und als Image-Tag nur ihre Version, und GitHub markiert sie nie als neuestes Release. Die Websites danach zu verteilen ist optional.
