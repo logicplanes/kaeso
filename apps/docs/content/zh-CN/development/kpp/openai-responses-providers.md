@@ -32,7 +32,7 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | 根部联合的分支并非都是内联对象、或根部带有 `allOf` 的工具参数（请求） | 一个对象 schema（`tool_schema_root(ToolSchemaRoot::ObjectUnions)`） | SpaceX 会以 `invalid_client_tool_schema` 拒绝它们（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）。 |
 | 发回的 `reasoning` 项上的 `content: null`（请求） | 省略（`without_null_reasoning_content()`） | Codex 以这种方式发回之前的推理项。带着这个 `null` 时，SpaceX 无法读取该项的 `encrypted_content`（`Could not decode the compaction blob`）。 |
 | `usage.num_sources_used`、`num_server_side_tools_used`、`server_side_tool_usage_details`、`cost_in_usd_ticks`、`context_details` | 用量的 `raw` | Responses 应用会收到它们；Token 数按 OpenAI 的类型化字段处理。 |
-| 输入 item 类型（请求） | 仅 `XAI_INPUT_ITEMS`（`xai_input_items()`） | SpaceX 以 422 拒绝其他类型，并列出它接受的类型（`errors/recorded-codex-agent-message.json`）；它也接受该列表遗漏的 `custom_tool_call_output`（`responses/recorded-codex-gpt-history.json`）。Codex 的 `agent_message` 变为一条消息，`local_shell_call` 和 `local_shell_call_output` 变为函数调用及其输出；其他类型在发送前即为 `Unsupported`。 |
+| 输入 item 类型（请求） | 仅 `XAI_INPUT_ITEMS`（`xai_input_items()`） | SpaceX 以 422 拒绝其他类型，并列出它接受的类型（`errors/recorded-codex-agent-message.json`）；它也接受该列表遗漏的 `custom_tool_call_output`（`responses/recorded-codex-gpt-history.json`）。Codex 的 `agent_message` 变为一条消息，`custom_tool_call`、`local_shell_call` 及其输出变为函数调用及其输出（参见 [Codex 工具历史](cross-format.md#codex-工具历史)）；其他类型在发送前即为 `Unsupported`。 |
 | 没有工具的请求中的 `tool_choice`（请求） | 省略 | SpaceX 拒绝它（`A tool_choice was set on the request but no tools were specified`），Codex 的辅助调用会这样发送（[省略的工具](cross-format.md#省略的工具)）。 |
 | `presence_penalty`（请求） | extras | SpaceX 会忽略它，并回显 `0.0`。 |
 | `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-providers.md#spacex) 相同。 |

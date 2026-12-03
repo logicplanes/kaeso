@@ -1548,8 +1548,23 @@ fn freeform_calls_in_the_conversation_carry_their_input() {
     );
     let sent = send(R, &req, &mut xai(&req)).unwrap();
     assert_eq!(
-        sent["input"][2]["type"], "custom_tool_call",
-        "SpaceX reads the item itself"
+        sent["input"].as_array().unwrap()[2..4],
+        [
+            json!({
+                "type": "function_call",
+                "call_id": "call_ap1",
+                "name": "apply_patch",
+                "arguments": serde_json::to_string(&json!({
+                    "input": "*** Begin Patch\n*** Add File: hello.py\n+def greet():\n+    return \"hi\"\n*** End Patch\n"
+                })).unwrap(),
+            }),
+            json!({
+                "type": "function_call_output",
+                "call_id": "call_ap1",
+                "output": "Success. Updated the following files:\nA hello.py\n",
+            }),
+        ],
+        "SpaceX gets apply_patch as the function it declares"
     );
 }
 
@@ -1880,16 +1895,271 @@ fn a_replayed_freeform_call_reaches_responses_providers_without_kaesos_item_id()
         {"type": "custom_tool_call_output", "call_id": call["call_id"], "output": "Success."},
     ]);
     let req = decode(&body);
-    for (who, mut ctx) in [("OpenAI", openai(&req)), ("SpaceX", xai(&req))] {
-        let sent = send(R, &req, &mut ctx).unwrap();
-        let mut want = call.clone();
-        want.as_object_mut().unwrap().remove("id");
-        let replayed: Vec<&Value> = sent["input"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|i| i["type"] == "custom_tool_call")
-            .collect();
-        assert_eq!(replayed, [&want], "{who}");
+    let sent = send(R, &req, &mut openai(&req)).unwrap();
+    let mut want = call.clone();
+    want.as_object_mut().unwrap().remove("id");
+    let replayed: Vec<&Value> = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["type"] == "custom_tool_call")
+        .collect();
+    assert_eq!(replayed, [&want], "OpenAI");
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    assert!(!sent.to_string().contains("ctc_kaeso_"), "{sent}");
+    let calls: Vec<&Value> = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["type"].as_str().unwrap_or_default().ends_with("call"))
+        .collect();
+    assert_eq!(
+        calls,
+        [&json!({
+            "type": "function_call",
+            "call_id": call["call_id"],
+            "name": "apply_patch",
+            "arguments": serde_json::to_string(&json!({ "input": PATCH })).unwrap(),
+        })],
+        "SpaceX"
+    );
+}
+
+// xAI's Responses API reads `custom_tool_call` items only with an `id`, which Kaeso leaves out
+// of its own (422 `invalid "custom_tool_call" item: missing field id`), and the request declares
+// the freeform tool as a function anyway.
+fn assert_sent_as_functions(sent: &Value, calls: &[(&Value, &str)]) {
+    let input = sent["input"].as_array().unwrap();
+    for (ty, _) in items(sent) {
+        assert!(
+            kaeso_codecs::openai_responses::XAI_INPUT_ITEMS.contains(&ty.as_str())
+                && !ty.starts_with("custom_tool_call"),
+            "SpaceX gets a `{ty}` item: {sent}"
+        );
     }
+    assert!(!sent.to_string().contains("ctc_kaeso_"), "{sent}");
+    let sent_calls: Vec<&Value> = input
+        .iter()
+        .filter(|i| i["type"] == "function_call" && i["name"] == "apply_patch")
+        .collect();
+    let want: Vec<Value> = calls
+        .iter()
+        .map(|(call_id, patch)| {
+            json!({
+                "type": "function_call",
+                "call_id": call_id,
+                "name": "apply_patch",
+                "arguments": serde_json::to_string(&json!({ "input": patch })).unwrap(),
+            })
+        })
+        .collect();
+    assert_eq!(sent_calls, want.iter().collect::<Vec<_>>(), "{sent}");
+    for (call_id, _) in calls {
+        let at = |ty: &str| {
+            input
+                .iter()
+                .position(|i| i["type"] == ty && &&i["call_id"] == call_id)
+                .unwrap_or_else(|| panic!("no {ty} for {call_id}: {sent}"))
+        };
+        assert!(at("function_call") < at("function_call_output"), "{sent}");
+    }
+}
+
+fn xai_apply_patch_stream(patch: &str) -> String {
+    let args = r#"{\"city\":\"Boston\",\"unit\":\"celsius\"}"#;
+    let input = serde_json::to_string(&json!({ "input": patch })).unwrap();
+    String::from_utf8(fixture(
+        R,
+        "providers/xai/streams/recorded-function-call-stream.sse",
+    ))
+    .unwrap()
+    .replace("get_weather", "apply_patch")
+    .replace(
+        &format!("\"{args}\""),
+        &serde_json::to_string(&input).unwrap(),
+    )
+}
+
+fn custom_call(items: &[Value]) -> Value {
+    let call = items
+        .iter()
+        .find(|i| i["type"] == "custom_tool_call")
+        .unwrap_or_else(|| panic!("no custom_tool_call in {items:?}"))
+        .clone();
+    assert!(
+        call["id"].as_str().unwrap().starts_with("ctc_kaeso_"),
+        "{call}"
+    );
+    call
+}
+
+fn patch_output(call: &Value, n: u32) -> Value {
+    json!({
+        "type": "custom_tool_call_output",
+        "id": format!("ctco_019a0e5c-7e0{n}-7000-8000-00000000000{n}"),
+        "call_id": call["call_id"],
+        "output": "Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nM hello.py\n",
+    })
+}
+
+fn user_turn(text: &str) -> Value {
+    json!({"type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]})
+}
+
+#[test]
+fn codex_continues_on_grok_after_grok_called_apply_patch() {
+    let mut body = codex("codex-freeform-apply-patch");
+    body["model"] = json!("grok-4.7");
+    body["input"] = json!([
+        body["input"][0].clone(),
+        user_turn("Fix the greeting in hello.py."),
+    ]);
+    let app = Arc::new(decode(&body));
+    let mut ctx = xai(&app);
+    send(R, &app, &mut ctx).unwrap();
+    let done = done_items(&stream_events(
+        R,
+        xai_apply_patch_stream(PATCH).as_bytes(),
+        &app,
+        &ctx,
+    ));
+    let call = custom_call(&done);
+    assert_eq!(call["input"], PATCH);
+
+    let input = body["input"].as_array_mut().unwrap();
+    input.extend(done.iter().cloned());
+    input.push(patch_output(&call, 1));
+    let req = decode(&body);
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    assert_sent_as_functions(&sent, &[(&call["call_id"], PATCH)]);
+
+    input_push(&mut body, user_turn("Run the tests."));
+    let req = decode(&body);
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    assert_sent_as_functions(&sent, &[(&call["call_id"], PATCH)]);
+}
+
+fn input_push(body: &mut Value, item: Value) {
+    body["input"].as_array_mut().unwrap().push(item);
+}
+
+const PATCH_TWO: &str = "*** Begin Patch\n*** Update File: hello.py\n@@\n def greet(name):\n-    return f\"hi {name}\"\n+    return f\"Hello, {name}!\"\n*** End Patch\n";
+
+#[test]
+fn a_codex_thread_moves_from_grok_to_claude_and_back_with_its_patches() {
+    let mut body = codex("codex-freeform-apply-patch");
+    body["input"] = json!([body["input"][0].clone(), user_turn("Greet by name.")]);
+
+    body["model"] = json!("grok-4.7");
+    let app = Arc::new(decode(&body));
+    let mut ctx = xai(&app);
+    let sent = send(R, &app, &mut ctx).unwrap();
+    assert_eq!(sent["tools"][1]["type"], "function");
+    let done = done_items(&stream_events(
+        R,
+        xai_apply_patch_stream(PATCH).as_bytes(),
+        &app,
+        &ctx,
+    ));
+    let grok_call = custom_call(&done);
+    for item in done {
+        input_push(&mut body, item);
+    }
+    input_push(&mut body, patch_output(&grok_call, 1));
+    input_push(&mut body, user_turn("Now say hello."));
+
+    body["model"] = json!("claude-sonnet-5-5");
+    let app = Arc::new(decode(&body));
+    let mut ctx = EgressCtx::new(&app).with_provider("anthropic");
+    let sent = send(A, &app, &mut ctx).unwrap();
+    let uses: Vec<(&Value, &Value)> = sent["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|m| m["content"].as_array().unwrap())
+        .filter(|b| b["type"] == "tool_use")
+        .map(|b| (&b["id"], &b["input"]["input"]))
+        .collect();
+    assert_eq!(uses, [(&grok_call["call_id"], &json!(PATCH))], "{sent}");
+    let mut reply: Value =
+        serde_json::from_slice(&fixture(A, "responses/tools-single.json")).unwrap();
+    for b in reply["content"].as_array_mut().unwrap() {
+        if b["type"] == "tool_use" {
+            b["name"] = json!("apply_patch");
+            b["input"] = json!({ "input": PATCH_TWO });
+        }
+    }
+    let items = reply_items(A, &serde_json::to_vec(&reply).unwrap(), &app, &ctx);
+    let items = items.as_array().unwrap();
+    let claude_call = custom_call(items);
+    assert_eq!(claude_call["input"], PATCH_TWO);
+    for item in items {
+        input_push(&mut body, item.clone());
+    }
+    input_push(&mut body, patch_output(&claude_call, 2));
+    input_push(&mut body, user_turn("Thanks. Anything left?"));
+
+    body["model"] = json!("grok-4.7");
+    let req = decode(&body);
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    assert_sent_as_functions(
+        &sent,
+        &[
+            (&grok_call["call_id"], PATCH),
+            (&claude_call["call_id"], PATCH_TWO),
+        ],
+    );
+
+    let sent = send(R, &req, &mut openai(&req)).unwrap();
+    let replayed: Vec<(&Value, &Value, bool)> = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["type"] == "custom_tool_call")
+        .map(|i| (&i["call_id"], &i["input"], i.get("id").is_none()))
+        .collect();
+    assert_eq!(
+        replayed,
+        [
+            (&grok_call["call_id"], &json!(PATCH), true),
+            (&claude_call["call_id"], &json!(PATCH_TWO), true),
+        ],
+        "OpenAI gets the calls as Codex sent them, without Kaeso's ids"
+    );
+    let outputs = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["type"] == "custom_tool_call_output")
+        .count();
+    assert_eq!(outputs, 2, "{sent}");
+}
+
+#[test]
+fn a_converted_call_keeps_its_namespace_and_fields_kaeso_does_not_know() {
+    let mut body = codex("codex-freeform-apply-patch");
+    body["input"][2]["namespace"] = json!("files");
+    body["input"][2]["phase"] = json!("commentary");
+    body["input"][2]["id"] = json!("ctc_0992021c1dd245b3016addf907047887d2b589ae84d5e2e8a9");
+    body["input"][2]["status"] = json!("completed");
+    body["input"][3]["id"] = json!("ctco_019a0e5c-7d07-7000-8000-000000000007");
+    body["input"][3]["output"] = json!([{"type": "input_text", "text": "Success."}]);
+    let req = decode(&body);
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    let call = &sent["input"][2];
+    assert_eq!(call["type"], "function_call");
+    assert_eq!(call["name"], "files__apply_patch");
+    assert_eq!(call["phase"], "commentary");
+    assert!(
+        call.get("id").is_none() && call.get("status").is_none(),
+        "{call}"
+    );
+    assert_eq!(
+        sent["input"][3],
+        json!({
+            "type": "function_call_output",
+            "call_id": "call_ap1",
+            "output": [{"type": "input_text", "text": "Success."}],
+        })
+    );
 }

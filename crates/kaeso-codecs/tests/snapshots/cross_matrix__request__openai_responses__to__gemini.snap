@@ -2183,6 +2183,118 @@ expression: outcomes
     },
     "path": "/v1beta/models/kaeso-example%2Fno-such-model:generateContent"
   },
+  "providers/xai/codex-freeform-after-apply-patch": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Make greet() in hello.py take a name."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "input": "*** Begin Patch\n*** Update File: hello.py\n@@\n-def greet():\n-    return \"hi\"\n+def greet(name):\n+    return f\"hi {name}\"\n*** End Patch\n"
+                },
+                "id": "call-0d3b1c52-6f0e-4a7b-9c21-5e8a4f7d2b10-0",
+                "name": "apply_patch"
+              },
+              "thoughtSignature": "skip_thought_signature_validator"
+            },
+            {
+              "text": "Updating hello.py."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call-0d3b1c52-6f0e-4a7b-9c21-5e8a4f7d2b10-0",
+                "name": "apply_patch",
+                "response": {
+                  "output": "Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nM hello.py\n"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "MEDIUM"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding agent. Edit files with apply_patch and run commands with exec_command."
+          },
+          {
+            "text": "<permissions instructions>Commands run without a sandbox.</permissions instructions>"
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "description": "Shell command to execute.",
+                    "type": "string"
+                  },
+                  "workdir": {
+                    "description": "Working directory for the command. Defaults to the turn cwd.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "The `apply_patch` tool can be used to edit files. This is a FREEFORM tool, so do not wrap the patch in JSON.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n",
+              "name": "apply_patch",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "description": "The tool's whole input text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "input"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/grok-4.7:streamGenerateContent?alt=sse"
+  },
   "providers/xai/codex-gpt-history": {
     "body": {
       "contents": [

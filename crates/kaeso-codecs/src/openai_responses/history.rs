@@ -1,13 +1,16 @@
-use kaeso_kpp::{Block, KppError, Message, RawItem, RawJson, Role, ToolCallBlock, ToolResultBlock};
+use kaeso_kpp::{
+    Block, Extras, KppError, Message, RawItem, RawJson, Role, ToolCallBlock, ToolResultBlock,
+};
 use serde::Deserialize;
-use serde_json::json;
 use serde_json::value::RawValue;
+use serde_json::{Value, json};
 
 use super::DIALECT;
 use super::namespaces::flat_name;
+use super::overrides::{CANON, SET};
 use super::parts::decode_function_call_output;
 use crate::adapt::Draft;
-use crate::wire::type_tag;
+use crate::wire::{entries_of, type_tag};
 
 pub(crate) const LOCAL_SHELL: &str = "local_shell";
 
@@ -120,6 +123,88 @@ pub(crate) fn as_function_calls(d: &mut Draft<'_>) -> Result<(), KppError> {
                 out.messages.push(m);
                 last_joins = join;
             }
+        }
+    }
+    Ok(())
+}
+
+fn is_custom_item(item: &RawItem) -> bool {
+    matches!(
+        item_type(item).as_deref(),
+        Some("custom_tool_call" | "custom_tool_call_output")
+    )
+}
+
+// What a `custom_tool_call` carries that its function call holds elsewhere or doesn't take: the
+// arguments hold `input`, and `id` and `status` describe the custom item.
+const CUSTOM_CALL_KEYS: &[&str] = &["type", "id", "status", "call_id", "name", "input"];
+
+fn as_function_call(item: &RawItem) -> Result<Option<Block>, KppError> {
+    let Ok(c) = item.raw.parse::<CustomCall>() else {
+        return Ok(None);
+    };
+    let args = RawJson::from_serialize(&json!({ "input": c.input })).map_err(|e| {
+        KppError::invalid_request(format!("`custom_tool_call` cannot be sent: {e}."))
+    })?;
+    let mut call = ToolCallBlock::new(c.call_id, c.name, args);
+    call.extras = Extras::new(item.origin.clone());
+    for (key, value) in entries_of(item.raw.as_raw()).unwrap_or_default() {
+        if !CUSTOM_CALL_KEYS.contains(&key.as_ref()) {
+            call.extras
+                .fields
+                .insert(key.into_owned(), RawJson::from(value));
+        }
+    }
+    Ok(Some(Block::ToolCall(call)))
+}
+
+// A converted output is a `function_call_output`; the type and id it was read with name the
+// custom item.
+fn as_function_call_output(item: &RawItem) -> Option<Block> {
+    let mut result = decode_function_call_output(item.raw.as_raw(), &item.origin)?;
+    for map in [SET, CANON] {
+        if let Some(Value::Object(m)) = result.extras.form.get_mut(map) {
+            m.remove("type");
+            m.remove("id");
+            if m.is_empty() {
+                result.extras.form.shift_remove(map);
+            }
+        }
+    }
+    Some(Block::ToolResult(result))
+}
+
+/// For a Responses provider without freeform tools, which gets them as function tools: Codex's
+/// `custom_tool_call` and `custom_tool_call_output` items become `function_call` and
+/// `function_call_output` items, so the conversation calls the function the request declares.
+/// Each item stays where it was, and replies turn the calls back into `custom_tool_call` items.
+pub(crate) fn custom_calls_as_function_calls(d: &mut Draft<'_>) -> Result<(), KppError> {
+    let any = d.get().messages.iter().any(|m| {
+        m.blocks
+            .iter()
+            .any(|b| matches!(b, Block::Unknown(item) if is_custom_item(item)))
+    });
+    if !any {
+        return Ok(());
+    }
+    for m in &mut d.edit().messages {
+        let mut changed = false;
+        for block in &mut m.blocks {
+            let Block::Unknown(item) = block else {
+                continue;
+            };
+            let converted = match item_type(item).as_deref() {
+                Some("custom_tool_call") => as_function_call(item)?,
+                Some("custom_tool_call_output") => as_function_call_output(item),
+                _ => None,
+            };
+            if let Some(b) = converted {
+                *block = b;
+                changed = true;
+            }
+        }
+        if changed {
+            m.extras.form.shift_remove(super::input::RAW_ITEM);
         }
     }
     Ok(())

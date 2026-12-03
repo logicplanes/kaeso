@@ -128,7 +128,7 @@ Ein `custom`-Tool von OpenAI Responses nimmt freien Text statt JSON-Argumenten a
 
 - **Tools.** Die Funktion behält den Namen des Tools und nimmt ein String-Argument an, `input`. Ihre Beschreibung ist die des Tools, dann ein Satz, der den ganzen Text in `input` verlangt, dann die Grammatik, damit das Modell die Syntax weiter kennt. Der Anbieter erzwingt die Grammatik nicht.
 - **Auswahl.** `tool_choice: {type: "custom", name}` erzwingt die Funktion dieses Namens.
-- **Aufrufe im Gespräch.** Ein `custom_tool_call` wird zu einem Aufruf mit dem Argument `input` ([Tool-Verlauf von Codex](#tool-verlauf-von-codex)).
+- **Aufrufe im Gespräch.** Ein `custom_tool_call` wird zu einem Aufruf mit dem Argument `input`, für Responses-Anbieter zu einem `function_call`-Item ([Tool-Verlauf von Codex](#tool-verlauf-von-codex)).
 - **Antworten.** Eine Responses-Antwort oder ein Stream macht aus dem Aufruf einer solchen Funktion wieder ein `custom_tool_call`-Item mit dem Text aus `input` und einer `id`, die mit `ctc_` beginnt. Ein Stream sendet die Eingabe ganz, sobald der Aufruf vollständig ist: ein `response.custom_tool_call_input.delta`, dann `.done`. Argumente ohne genau einen String `input` werden so, wie sie geschrieben sind, zur Eingabe.
 - **Abgelehnt.** Ein `custom`-Tool mit anderen Schlüsseln als `type`, `name`, `description` und `format`, etwa `defer_loading`, und ein `custom`-`tool_choice` mit anderen Schlüsseln als `type` und `name`.
 
@@ -214,7 +214,7 @@ Streams senden eine Suche, sobald ihr Item fertig ist: den Start von `server_too
 
 ## Tool-Verlauf von Codex
 
-Ein Codex-Thread, der auf einem GPT-Modell begann, enthält Items, die nur OpenAI Responses kennt. Läuft der Thread auf Anthropic oder Chat Completions weiter, werden sie zu gewöhnlichen Tool-Aufrufen und -Ergebnissen, sodass das Modell den Verlauf behält:
+Ein Codex-Thread, der auf einem GPT-Modell begann oder ein Freiform-Tool aufrief, enthält Items, die nur OpenAI Responses kennt. Läuft der Thread in einem anderen Format weiter, werden sie zu gewöhnlichen Tool-Aufrufen und -Ergebnissen, sodass das Modell den Verlauf behält; andere Responses-Anbieter bekommen einige davon ebenso, wie unter der Tabelle beschrieben:
 
 | Responses-Item | KPP |
 | --- | --- |
@@ -225,7 +225,7 @@ Ein Codex-Thread, der auf einem GPT-Modell begann, enthält Items, die nur OpenA
 
 Ein umgewandelter Aufruf wird Teil der Assistentenrunde daneben und ein umgewandeltes Ergebnis Teil der Benutzerrunde daneben, wie bei `function_call`- und `function_call_output`-Items. Parallele Aufrufe bleiben eine Runde, und ihre Ergebnisse folgen direkt darauf, wie Chat Completions es verlangt.
 
-OpenAI bekommt die Items wie gesendet, SpaceX seine `custom_tool_call`- und `custom_tool_call_output`-Items: SpaceX antwortet aus einem solchen Verlauf (`openai_responses/providers/xai/responses/recorded-codex-gpt-history.json`). `local_shell_call` und `local_shell_call_output` bekommt SpaceX wie oben als Tool-Aufrufe und Ergebnisse, weil es stattdessen `shell_call`-Items annimmt. Die Reasoning-Items von GPT fallen für SpaceX weg, weil SpaceX OpenAIs `encrypted_content` nicht entschlüsseln kann und die Anfrage ablehnen würde ([SpaceX](openai-responses-providers.md#spacex)). Ein Item, das nicht die Form oben hat, bleibt ein unbekannter Block und wird wie einer abgelehnt.
+OpenAI bekommt die Items wie gesendet. Responses-Anbieter ohne Freiform-Tools, etwa SpaceX, bekommen `custom_tool_call` und `custom_tool_call_output` an derselben Stelle als `function_call`- und `function_call_output`-Items, die das Funktions-Tool aufrufen, zu dem das Freiform-Tool wurde; `id` und `status` der Items beschreiben die Custom-Items und fallen weg. SpaceX lehnt einen `custom_tool_call` ohne `id` mit einem 422 ab, und Kaeso sendet seine eigenen `ctc_kaeso_…`-IDs nie (`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`). `local_shell_call` und `local_shell_call_output` bekommt SpaceX wie oben als Tool-Aufrufe und Ergebnisse, weil es stattdessen `shell_call`-Items annimmt. Die Reasoning-Items von GPT fallen für SpaceX weg, weil SpaceX OpenAIs `encrypted_content` nicht entschlüsseln kann und die Anfrage ablehnen würde ([SpaceX](openai-responses-providers.md#spacex)). Ein Item, das nicht die Form oben hat, bleibt ein unbekannter Block und wird wie einer abgelehnt.
 
 ## Agentennachrichten von Codex
 
