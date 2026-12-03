@@ -261,5 +261,9 @@
   "rights.datasetsManage.name": "Datensätze verwalten",
   "rights.datasetsManage.description": "Datensätze und ihre Einträge hinzufügen, ändern, hochladen und archivieren.",
   "rights.datasetsLogsAdd.name": "Protokollierte Anfragen zu Datensätzen hinzufügen",
-  "rights.datasetsLogsAdd.description": "Protokollierte Anfragen und ihre Antworten in die Datensätze des Projekts kopieren."
+  "rights.datasetsLogsAdd.description": "Protokollierte Anfragen und ihre Antworten in die Datensätze des Projekts kopieren.",
+  "rights.evalsView.name": "Evals ansehen",
+  "rights.evalsView.description": "Die Evals des Projekts mit Antworten, Bewertungen und Kosten sehen und exportieren.",
+  "rights.evalsRun.name": "Evals ausführen",
+  "rights.evalsRun.description": "Evals starten und abbrechen; sie rufen Modelle als Sie auf und zählen gegen Ihre Limits."
 }

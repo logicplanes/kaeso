@@ -385,6 +385,7 @@ async fn send_as(
         elevenlabs: call.elevenlabs,
         video: call.video,
         generation: None,
+        eval_run: None,
     };
     Ok(pipeline::serve_with(state, incoming, answer_with(ask)).await)
 }
@@ -1012,6 +1013,7 @@ mod tests {
                     base_url: "https://api.liquid.example".into(),
                     auth: CustomAuth::Bearer,
                     generation: DialectId::OpenAiChat,
+                    eval_run: None,
                     embeddings: None,
                     count_tokens: None,
                     server: None,

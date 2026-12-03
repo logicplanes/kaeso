@@ -413,6 +413,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                                                 : [
                                                     { value: "api", label: "API" },
                                                     { value: "playground", label: t("logs.source.playground", "Playground") },
+                                                    { value: "eval", label: t("logs.source.eval", "Eval") },
                                                     { value: "observed", label: t("logs.source.observed", "Observed") },
                                                   ];
   const current = (id: ChoiceFilterId): string | undefined => {

@@ -54,7 +54,7 @@ An organization role also holds rights in every project, on top of the member's 
 | Project role | Rights |
 | --- | --- |
 | Admin | All project rights |
-| Developer | The Viewer's, and `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage`, `datasets.view`, `datasets.manage`, `datasets.logs.add` |
+| Developer | The Viewer's, and `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage`, `datasets.view`, `datasets.manage`, `datasets.logs.add`, `evals.view`, `evals.run` |
 | Viewer | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `prompts.view`, `usage.view`, `costs.view` |
 
 Two organization rights also reach into every project. `projects.view.all` gives `project.view`, and `projects.archive.any` gives `project.view` and `project.archive`.
@@ -275,6 +275,8 @@ Every change of roles and rights follows these rules:
 | `datasets.view` | View datasets | See the project's datasets and their items, which hold prompts and replies, and export them. | sensitive |
 | `datasets.manage` | Manage datasets | Add, change, upload and archive datasets and their items. | sensitive; needs `datasets.view` |
 | `datasets.logs.add` | Add logged requests to datasets | Copy logged requests and their replies into the project's datasets. | sensitive; needs `datasets.view`, `logs.content.view` |
+| `evals.view` | View evals | See the project's evals with their replies, scores and costs, and export them. | sensitive; needs `datasets.view` |
+| `evals.run` | Run evals | Start and cancel evals, which call models as you and count against your limits. | sensitive; needs `evals.view`, `datasets.view` |
 
 ### Usage & costs
 
@@ -330,7 +332,7 @@ The console offers four presets for an agent. Each is a starting point, and you 
 | Preset | Organization rights | Project rights | Account rights | Instance preset |
 | --- | --- | --- | --- | --- |
 | Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `prompts.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
-| Builder | The Developer role's | The Developer role's without `logs.content.view`, `tools.use` and the `datasets.*` rights, and `models.manage` | `account.view`, `account.keys.view` | None |
+| Builder | The Developer role's | The Developer role's without `logs.content.view`, `tools.use` and the `datasets.*` and `evals.*` rights, and `models.manage` | `account.view`, `account.keys.view` | None |
 | Operator | The Admin role's, without the rights never given to agents | All but `tools.use` | All but `account.keys.manage` and `account.memberships.leave` | Configure |
 | Full access | All but the rights never given to agents | All but `tools.use` | All | Admin |
 

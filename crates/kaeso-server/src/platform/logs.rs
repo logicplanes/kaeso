@@ -8,7 +8,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bytes::Bytes;
 use kaeso_core::cost::cost_from_raw;
 use kaeso_core::id::{
-    ApiKeyId, CatalogueModelId, GuardrailId, OrgId, ProjectId, PromptId, RequestId,
+    ApiKeyId, CatalogueModelId, EvalRunId, GuardrailId, OrgId, ProjectId, PromptId, RequestId,
     ServiceAccountId, SourceId, UserId,
 };
 use kaeso_core::rights::ProjectRight;
@@ -666,7 +666,7 @@ pub struct LogFilter {
     #[doc = "Only streamed (`true`) or complete (`false`) requests."]
     pub stream: Option<bool>,
     #[doc = "Only requests from the model API (`api`), the console's\n\
-        Playground (`playground`) or reported by a source (`observed`)."]
+        Playground (`playground`), an eval run (`eval`) or reported by a source (`observed`)."]
     pub source: Option<String>,
     #[doc = "Only requests this source reported."]
     pub source_id: Option<SourceId>,
@@ -722,6 +722,8 @@ pub struct LogFilter {
     pub prompt: Option<String>,
     #[doc = "With `prompt`, only requests filled in from this version of it."]
     pub prompt_version: Option<u32>,
+    #[doc = "Only the requests of this eval run, its judge's included."]
+    pub eval: Option<EvalRunId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -814,7 +816,7 @@ impl LogFilter {
         {
             return Err(ApiError::invalid(
                 "source",
-                "`source` must be `api`, `playground` or `observed`.",
+                "`source` must be `api`, `playground`, `eval` or `observed`.",
             ));
         }
         let (key, key_source) = match self.key.as_deref().map(str::trim) {
@@ -890,6 +892,7 @@ impl LogFilter {
             prompt_id: self.prompt_id(),
             prompt_name: self.prompt.clone().filter(|_| self.prompt_id().is_none()),
             prompt_version: self.prompt_version()?,
+            eval_run_id: self.eval.map(|e| e.uuid()),
         })
     }
 
@@ -1005,7 +1008,7 @@ fn cost_filter(c: &str, money: &Money) -> ApiResult<String> {
         })
 }
 
-const SOURCES: [&str; 3] = ["api", "playground", "observed"];
+const SOURCES: [&str; 4] = ["api", "playground", "eval", "observed"];
 
 fn dialect_filter(field: &str, d: &str) -> ApiResult<String> {
     DialectId::ALL
@@ -1082,8 +1085,8 @@ pub struct LogView {
         (`source` `playground`) and those a source reported (`observed`)."]
     pub key_id: Option<ApiKeyId>,
     #[doc = "Where the request came from: `api` (the model API, with a key),\n\
-        `playground` (the console's Playground, as the member) or `observed` (a source\n\
-        reported it; Kaeso didn't make it)."]
+        `playground` (the console's Playground, as the member), `eval` (an eval run, as\n\
+        the member who started it) or `observed` (a source reported it; Kaeso didn't make it)."]
     #[schema(example = "api")]
     pub source: String,
     #[doc = "The source that reported an observed request; `null` for the gateway's own."]
@@ -1116,6 +1119,8 @@ pub struct LogView {
     #[doc = "The prompt of the project's library the request was filled in from; `null`\n\
         for a request without one."]
     pub prompt: Option<LogPromptView>,
+    #[doc = "The eval run the request was part of; `null` for every other request."]
+    pub eval_run_id: Option<EvalRunId>,
     #[doc = "Streamed."]
     pub stream: bool,
     #[doc = "The request's status: the HTTP status sent to the app; for a stream\n\
@@ -1479,7 +1484,7 @@ fn feedback_view(r: &FeedbackRow, comments: bool) -> FeedbackView {
 }
 
 /// The scores of these requests, each with the uuid of the request it belongs to.
-async fn feedback_of(
+pub(crate) async fn feedback_of(
     clickhouse: &ClickHouse,
     org: Uuid,
     project: Uuid,
@@ -1580,6 +1585,7 @@ fn view(r: &LogRow) -> LogView {
             name: r.prompt_name.clone(),
             version: r.prompt_version,
         }),
+        eval_run_id: (!r.eval_run_id.is_nil()).then(|| EvalRunId::from_uuid(r.eval_run_id)),
         media: (!r.media_unit.is_empty()).then(|| MediaView {
             unit: r.media_unit.clone(),
             input: r.media_input,
@@ -1843,7 +1849,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -1993,6 +1999,7 @@ fn csv_line(v: &LogView, money: &Money) -> String {
                 .unwrap_or_default(),
         ),
         number(v.prompt.as_ref().map(|p| u64::from(p.version))),
+        Text(v.eval_run_id.map(|e| e.to_string()).unwrap_or_default()),
     ])
     .collect::<Vec<_>>();
     let mut line = cells

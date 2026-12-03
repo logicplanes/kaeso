@@ -453,6 +453,7 @@ async fn video_request(
             elevenlabs: None,
             video: Some(video),
             generation: None,
+            eval_run: None,
         },
     )
     .await

@@ -67,6 +67,7 @@
   "shell.page.apiKeys": "API keys",
   "shell.page.auditLog": "Audit log",
   "shell.page.datasets": "Datasets",
+  "shell.page.evals": "Evals",
   "shell.page.limits": "Limits",
   "shell.page.mcpServers": "MCP servers",
   "shell.page.overview": "Overview",

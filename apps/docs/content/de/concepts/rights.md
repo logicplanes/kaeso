@@ -54,7 +54,7 @@ Eine Organisationsrolle enthält auch Rechte in jedem Projekt, zusätzlich zur e
 | Projektrolle | Rechte |
 | --- | --- |
 | Admin | Alle Projektrechte |
-| Entwickler | Die des Betrachters und `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage`, `datasets.view`, `datasets.manage`, `datasets.logs.add` |
+| Entwickler | Die des Betrachters und `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage`, `datasets.view`, `datasets.manage`, `datasets.logs.add`, `evals.view`, `evals.run` |
 | Betrachter | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `prompts.view`, `usage.view`, `costs.view` |
 
 Zwei Organisationsrechte reichen ebenfalls in jedes Projekt. `projects.view.all` gibt `project.view`, und `projects.archive.any` gibt `project.view` und `project.archive`.
@@ -275,6 +275,8 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `datasets.view` | Datensätze ansehen | Die Datensätze des Projekts und ihre Einträge mit Prompts und Antworten sehen und exportieren. | sensibel |
 | `datasets.manage` | Datensätze verwalten | Datensätze und ihre Einträge hinzufügen, ändern, hochladen und archivieren. | sensibel; erfordert `datasets.view` |
 | `datasets.logs.add` | Protokollierte Anfragen zu Datensätzen hinzufügen | Protokollierte Anfragen und ihre Antworten in die Datensätze des Projekts kopieren. | sensibel; erfordert `datasets.view`, `logs.content.view` |
+| `evals.view` | Evals ansehen | Die Evals des Projekts mit Antworten, Bewertungen und Kosten sehen und exportieren. | sensibel; erfordert `datasets.view` |
+| `evals.run` | Evals ausführen | Evals starten und abbrechen; sie rufen Modelle als Sie auf und zählen gegen Ihre Limits. | sensibel; erfordert `evals.view`, `datasets.view` |
 
 ### Nutzung & Kosten
 
@@ -330,7 +332,7 @@ Die Konsole bietet vier Vorlagen für einen Agenten. Jede ist ein Ausgangspunkt,
 | Vorlage | Organisationsrechte | Projektrechte | Kontorechte | Instanz-Vorlage |
 | --- | --- | --- | --- | --- |
 | Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `prompts.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
-| Builder | Die der Rolle Entwickler | Die der Rolle Entwickler ohne `logs.content.view`, `tools.use` und die Rechte `datasets.*`, und `models.manage` | `account.view`, `account.keys.view` | Keine |
+| Builder | Die der Rolle Entwickler | Die der Rolle Entwickler ohne `logs.content.view`, `tools.use` und die Rechte `datasets.*` und `evals.*`, und `models.manage` | `account.view`, `account.keys.view` | Keine |
 | Operator | Die der Rolle Admin, ohne die Rechte, die Agenten nie erhalten | Alle außer `tools.use` | Alle außer `account.keys.manage` und `account.memberships.leave` | Konfigurieren |
 | Vollzugriff | Alle außer den Rechten, die Agenten nie erhalten | Alle außer `tools.use` | Alle | Admin |
 

@@ -102,6 +102,7 @@ async fn serve_call(
             elevenlabs: None,
             video: None,
             generation: None,
+            eval_run: None,
         },
     )
     .await

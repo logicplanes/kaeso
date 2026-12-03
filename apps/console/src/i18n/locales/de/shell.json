@@ -167,5 +167,6 @@
   "shell.settings.sharedLinks": "Geteilte Links",
   "shell.settings.limits": "Limits",
   "shell.page.prompts": "Prompts",
-  "shell.page.datasets": "Datensätze"
+  "shell.page.datasets": "Datensätze",
+  "shell.page.evals": "Evals"
 }

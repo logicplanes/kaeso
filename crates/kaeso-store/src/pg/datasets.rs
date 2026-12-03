@@ -308,3 +308,42 @@ pub async fn delete_item(
     .rows_affected()
         > 0)
 }
+
+/// Each item's size and the most output tokens its request asks for, for an eval's estimate.
+pub async fn sizes(
+    db: impl PgExecutor<'_>,
+    dataset: Uuid,
+) -> Result<Vec<(i32, Option<i64>)>, StoreError> {
+    Ok(sqlx::query!(
+        r#"SELECT bytes, COALESCE(
+             CASE WHEN jsonb_typeof(input -> 'max_completion_tokens') = 'number'
+               THEN (input ->> 'max_completion_tokens')::numeric END,
+             CASE WHEN jsonb_typeof(input -> 'max_tokens') = 'number'
+               THEN (input ->> 'max_tokens')::numeric END
+           )::bigint AS max_out
+           FROM dataset_items WHERE dataset_id = $1"#,
+        dataset
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(|r| (r.bytes, r.max_out))
+    .collect())
+}
+
+pub async fn items_by_id(
+    db: impl PgExecutor<'_>,
+    dataset: Uuid,
+    ids: &[Uuid],
+) -> Result<Vec<Item>, StoreError> {
+    Ok(sqlx::query_as!(
+        Item,
+        "SELECT id, dataset_id, input, expected, variables, metadata, source_request_id, bytes, created_by, \
+           created_at, updated_at \
+         FROM dataset_items WHERE dataset_id = $1 AND id = ANY($2)",
+        dataset,
+        ids
+    )
+    .fetch_all(db)
+    .await?)
+}

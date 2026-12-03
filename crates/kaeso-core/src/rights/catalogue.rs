@@ -268,6 +268,8 @@ rights!(
         DatasetsView = "datasets.view", Prompts, "View datasets", true, false, false, [], "See the project's datasets and their items, which hold prompts and replies, and export them.";
         DatasetsManage = "datasets.manage", Prompts, "Manage datasets", true, false, false, [DatasetsView], "Add, change, upload and archive datasets and their items.";
         DatasetsLogsAdd = "datasets.logs.add", Prompts, "Add logged requests to datasets", true, false, false, [DatasetsView, LogsContentView], "Copy logged requests and their replies into the project's datasets.";
+        EvalsView = "evals.view", Prompts, "View evals", true, false, false, [DatasetsView], "See the project's evals with their replies, scores and costs, and export them.";
+        EvalsRun = "evals.run", Prompts, "Run evals", true, false, false, [EvalsView, DatasetsView], "Start and cancel evals, which call models as you and count against your limits.";
         UsageView = "usage.view", UsageCosts, "View usage", false, false, false, [], "See the project's usage.";
         CostsView = "costs.view", UsageCosts, "View costs", false, false, false, [UsageView], "See the project's costs.";
         ProjectAuditLogView = "project.audit_log.view", Audit, "View project audit log", false, false, false, [], "Read the audit log of changes in this project.";

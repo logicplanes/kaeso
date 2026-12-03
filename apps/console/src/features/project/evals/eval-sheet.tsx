@@ -1,0 +1,352 @@
+import { useRef, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  AlertDialog,
+  Badge,
+  Banner,
+  Button,
+  CodeBlock,
+  Dialog,
+  DialogScope,
+  Empty,
+  KeyValue,
+  Link,
+  List,
+  Meter,
+  Section,
+  Sheet,
+  Skeleton,
+  Table,
+  Text,
+  icons,
+} from "@logicplanes/kaeso-ui";
+import { formatDate, formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { api, data } from "~/api/client";
+import { saveExport } from "~/api/download";
+import { isApiError } from "~/api/errors";
+import { translateMessage } from "~/api/gateway-errors";
+import type { CandidateView, EvalItemView, EvalView, ResultView } from "~/api/generated/types";
+import { datasetsQuery } from "~/api/queries/datasets";
+import { evalPath, evalQuery, evalResultsQuery, evalsKey } from "~/api/queries/evals";
+import { toastApiError } from "~/api/toast-error";
+import { useApiMutation } from "~/auth/mutation";
+import { useNeedsRight } from "~/auth/needs-right";
+import { useProjectRights } from "~/auth/rights";
+import { LoadFailed } from "~/features/org/load-failed";
+import { shownCost } from "~/format/currency";
+import { t } from "~/i18n";
+import { common } from "~/i18n/common";
+import { toast } from "~/shell/toast";
+import { expectedText, itemTitle } from "../datasets/text";
+import { usePartyName } from "../keys/party";
+import { versionName } from "../prompts/text";
+import { isOpen, passRate, progress, scorerName, stateLabel, stateTone } from "./text";
+
+type Score = { scorer: number; name: string; score: number | null; passed: boolean | null; reason?: string };
+
+const scoresOf = (r: ResultView): Score[] => (Array.isArray(r.scores) ? (r.scores as unknown as Score[]) : []);
+
+export const candidateName = (c: CandidateView): string =>
+  c.prompt ? t("project.evals.withPrompt", "{model} with {prompt} {version}", { model: c.model, prompt: c.prompt.name, version: versionName(c.prompt.version) }) : c.model;
+
+export function EvalSheet({ org, project, evalId, onClose }: { org: string; project: string; evalId: string | undefined; onClose: () => void }) {
+  const run = useQuery({ ...evalQuery(org, project, evalId ?? ""), enabled: !!evalId });
+  return (
+    <Sheet open={!!evalId} onOpenChange={(o) => !o && onClose()} modal={false} size="lg" title={run.data?.name ?? t("project.evals.one", "Eval")}>
+      {evalId && <EvalBody key={evalId} org={org} project={project} evalId={evalId} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function EvalBody({ org, project, evalId, onClose }: { org: string; project: string; evalId: string; onClose: () => void }) {
+  const needs = useNeedsRight(org, project);
+  const rights = useProjectRights(org, project);
+  const run = useQuery(evalQuery(org, project, evalId));
+  const datasets = useQuery(datasetsQuery(org, project));
+  const partyName = usePartyName(org, project);
+  const [cancelling, setCancelling] = useState(false);
+  const [opened, setOpened] = useState<EvalItemView | undefined>(undefined);
+  const cancel = useApiMutation({
+    mutationFn: async () =>
+      data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/evals/{eval}/cancel", { params: { path: { org, project, eval: evalId } } })),
+    invalidates: [evalsKey(org, project)],
+    onSuccess: () => {
+      toast(t("project.evals.cancelled", "Eval cancelled"));
+      setCancelling(false);
+    },
+  });
+
+  if (run.isPending) return <Skeleton announce shape="fields" />;
+  if (run.isError) {
+    return isApiError(run.error) && run.error.type === "not_found" ? (
+      <Empty
+        size="md"
+        icon={icons.search}
+        title={t("project.evals.notFound", "This eval doesn't exist or was removed.")}
+        actions={<Button onClick={onClose}>{t("project.evals.back", "Back to evals")}</Button>}
+      />
+    ) : (
+      <LoadFailed size="md" query={run} title={t("project.evals.loadFailed", "Couldn't load this eval.")} />
+    );
+  }
+  const e = run.data;
+  const { ended, total } = progress(e);
+  const dataset = datasets.data?.find((d) => d.id === e.dataset_id);
+  const canRun = rights.has("evals.run");
+  const by = e.started_by_user
+    ? partyName({ kind: "user", id: e.started_by_user })
+    : partyName({ kind: "service_account", id: e.started_by_service_account });
+  const estimate = e.estimate && shownCost({ cost: e.estimate, currency: "USD" });
+
+  return (
+    <div className="flex flex-col gap-24">
+      {(e.state === "budget_exhausted" || e.state === "failed") && e.state_reason && <Banner tone={stateTone(e.state) === "danger" ? "danger" : "warning"}>{e.state_reason}</Banner>}
+      <KeyValue
+        items={[
+          { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(e.state)}>{stateLabel(e.state)}</Badge> },
+          {
+            label: t("project.evals.dataset", "Dataset"),
+            value: <Link href={`/orgs/${org}/projects/${project}/datasets?dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,
+          },
+          { label: t("project.evals.startedBy", "Started by"), value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }), wrap: true },
+          ...(estimate
+            ? [
+                {
+                  label: t("project.evals.estimateLabel", "Estimate"),
+                  value: e.estimate_complete
+                    ? estimate.money.request(estimate.amount)
+                    : t("project.evals.atLeast", "At least {cost}", { cost: estimate.money.request(estimate.amount) }),
+                },
+              ]
+            : []),
+          ...(e.finished_at ? [{ label: t("project.evals.ended", "Ended"), value: formatDate(e.finished_at, { time: true }) }] : []),
+        ]}
+      />
+      <Meter
+        value={total ? ended / total : 0}
+        label={t("project.evals.progress", "Calls")}
+        valueLabel={t("project.evals.calls", "{ended} of {total}", { ended: formatNumber(ended), total: formatNumber(total) })}
+      />
+      <div className="flex flex-wrap gap-8">
+        {isOpen(e) && (
+          <Button
+            size="sm"
+            variant="danger"
+            leadingIcon={icons.stop}
+            disabled={!canRun || !!e.cancel_requested_at}
+            {...(!canRun ? { disabledReason: needs("evals.run") } : e.cancel_requested_at ? { disabledReason: t("project.evals.cancelling", "Cancelling") } : {})}
+            onClick={() => setCancelling(true)}
+          >
+            {t("project.evals.cancel", "Cancel eval")}
+          </Button>
+        )}
+        <Export org={org} project={project} run={e} />
+      </div>
+      <Summary run={e} />
+      <Results org={org} project={project} run={e} onOpen={setOpened} />
+      <AlertDialog
+        open={cancelling}
+        onOpenChange={setCancelling}
+        tone="danger"
+        title={t("project.evals.cancelTitle", "Cancel {name}?", { name: e.name })}
+        description={t("project.evals.cancelHint", "Calls in flight end and no more start; the results so far stay.")}
+        confirmLabel={t("project.evals.cancel", "Cancel eval")}
+        loading={cancel.isPending}
+        onConfirm={() => cancel.mutate()}
+      />
+      <DialogScope open={!!opened}>
+        {opened && <ResultDialog org={org} project={project} run={e} item={opened} onClose={() => setOpened(undefined)} />}
+      </DialogScope>
+    </div>
+  );
+}
+
+function Summary({ run }: { run: EvalView }) {
+  const scorers = (Array.isArray(run.scorers) ? run.scorers : []) as unknown as { type: string }[];
+  return (
+    <Section title={t("project.evals.summary", "How the candidates did")} spacing="none">
+      <Table aria-label={t("project.evals.summary", "How the candidates did")}>
+        <Table.Head>
+          <Table.Row>
+            <Table.HeaderCell>{t("project.evals.candidates", "Candidates")}</Table.HeaderCell>
+            {scorers.map((s, i) => (
+              <Table.HeaderCell key={i}>{scorerName(s.type)}</Table.HeaderCell>
+            ))}
+            <Table.HeaderCell>{t("project.evals.failedCalls", "Failed")}</Table.HeaderCell>
+            <Table.HeaderCell>{common.cost()}</Table.HeaderCell>
+            <Table.HeaderCell>{t("project.evals.latency", "Mean time")}</Table.HeaderCell>
+          </Table.Row>
+        </Table.Head>
+        <Table.Body>
+          {run.candidates.map((c) => {
+            const shown = shownCost({ cost: c.cost, converted_cost: c.converted_cost, currency: run.currency });
+            return (
+              <Table.Row key={c.id}>
+                <Table.Cell className="whitespace-nowrap">{candidateName(c)}</Table.Cell>
+                {scorers.map((_, i) => {
+                  const s = c.scorers.find((x) => x.scorer === i);
+                  return (
+                    <Table.Cell key={i}>
+                      {s && s.scored
+                        ? t("project.evals.scoreCell", "{rate} passed, mean {mean}", {
+                            rate: passRate(s.passed, s.scored),
+                            mean: formatNumber(s.mean ?? 0, { maximumFractionDigits: 2 }),
+                          })
+                        : passRate(0, 0)}
+                    </Table.Cell>
+                  );
+                })}
+                <Table.Cell>{formatNumber(c.failed)}</Table.Cell>
+                <Table.Cell>{shown.money.request(shown.amount)}</Table.Cell>
+                <Table.Cell>{c.mean_latency_ms != null ? formatDuration(c.mean_latency_ms) : passRate(0, 0)}</Table.Cell>
+              </Table.Row>
+            );
+          })}
+        </Table.Body>
+      </Table>
+    </Section>
+  );
+}
+
+function Results({ org, project, run, onOpen }: { org: string; project: string; run: EvalView; onOpen: (item: EvalItemView) => void }) {
+  const results = useInfiniteQuery(evalResultsQuery(org, project, run.id));
+  const rows = results.data?.pages.flatMap((p) => p.data) ?? [];
+  return (
+    <Section title={t("project.evals.items", "Items")} spacing="none">
+      {results.isPending ? (
+        <Skeleton announce shape="fields" />
+      ) : results.isError ? (
+        <LoadFailed size="sm" query={results} title={t("project.evals.resultsFailed", "The results couldn't load")} />
+      ) : (
+        <div className="flex flex-col gap-12">
+          <List
+            aria-label={t("project.evals.items", "Items")}
+            density="compact"
+            items={rows.map((item) => ({
+              id: item.item_id,
+              title: item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset"),
+              meta: (
+                <span className="flex flex-wrap items-center justify-end gap-4">
+                  {item.results.map((r, i) => (
+                    <ResultBadge key={r.candidate_id} n={i + 1} result={r} />
+                  ))}
+                </span>
+              ),
+            }))}
+            onOpen={(row) => {
+              const found = rows.find((i) => i.item_id === row.id);
+              if (found) onOpen(found);
+            }}
+          />
+          {results.hasNextPage && (
+            <div>
+              <Button size="sm" loading={results.isFetchingNextPage} onClick={() => void results.fetchNextPage()}>
+                {t("project.evals.showMore", "Show more")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function ResultBadge({ n, result }: { n: number; result: ResultView }) {
+  const scores = scoresOf(result).filter((s) => s.passed !== null);
+  const passed = scores.filter((s) => s.passed).length;
+  if (result.state === "failed") return <Badge tone="danger">{t("project.evals.badgeFailed", "{n}: failed", { n })}</Badge>;
+  if (result.state !== "done") return <Badge>{t("project.evals.badgeWaiting", "{n}: waiting", { n })}</Badge>;
+  return (
+    <Badge tone={scores.length === 0 ? "neutral" : passed === scores.length ? "success" : passed === 0 ? "danger" : "warning"}>
+      {t("project.evals.badgePassed", "{n}: {passed} of {count}", { n, passed, count: scores.length })}
+    </Badge>
+  );
+}
+
+function ResultDialog({ org, project, run, item, onClose }: { org: string; project: string; run: EvalView; item: EvalItemView; onClose: () => void }) {
+  const expected = expectedText(item.expected);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" anchor="top" title={item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset")}>
+      <div className="flex flex-col gap-24">
+        {item.input ? <CodeBlock title={t("project.evals.request", "Request")} lang="json" code={JSON.stringify(item.input, null, 2)} collapseAfter={8} /> : null}
+        {expected && <CodeBlock title={t("project.evals.expected", "Expected reply")} lang="text" code={expected} wrap />}
+        {item.results.map((r) => {
+          const c = run.candidates.find((x) => x.id === r.candidate_id);
+          return (
+            <Section key={r.candidate_id} title={c ? candidateName(c) : r.candidate_id} spacing="none">
+              <div className="flex flex-col gap-12">
+                {r.error ? (
+                  <Text tone="danger">{translateMessage(r.error)}</Text>
+                ) : r.text !== null && r.text !== undefined ? (
+                  <CodeBlock lang="text" code={r.text || t("project.evals.emptyReply", "An empty reply")} wrap />
+                ) : (
+                  <Text tone="secondary">{t("project.evals.notYet", "Not sent yet.")}</Text>
+                )}
+                <KeyValue
+                  items={[
+                    ...scoresOf(r).map((s) => ({
+                      label: scorerName(s.name),
+                      value:
+                        s.score === null
+                          ? s.reason
+                            ? translateMessage(s.reason)
+                            : t("project.evals.notScored", "Not scored")
+                          : s.reason
+                            ? t("project.evals.scoreWhy", "{score}, {verdict}: {reason}", {
+                                score: formatNumber(s.score, { maximumFractionDigits: 2 }),
+                                verdict: s.passed ? t("project.evals.passed", "passed") : t("project.evals.notPassed", "not passed"),
+                                reason: translateMessage(s.reason),
+                              })
+                            : t("project.evals.scoreValue", "{score}, {verdict}", {
+                                score: formatNumber(s.score, { maximumFractionDigits: 2 }),
+                                verdict: s.passed ? t("project.evals.passed", "passed") : t("project.evals.notPassed", "not passed"),
+                              }),
+                      wrap: true,
+                    })),
+                    ...r.feedback.map((f) => ({ label: f.name, value: formatNumber(f.score, { maximumFractionDigits: 2 }) })),
+                    ...(r.latency_ms != null ? [{ label: t("project.evals.time", "Time"), value: formatDuration(r.latency_ms) }] : []),
+                    ...(r.request_id
+                      ? [
+                          {
+                            label: t("project.evals.requestLog", "Request"),
+                            value: <Link href={`/orgs/${org}/projects/${project}/logs?log=${r.request_id}`}>{r.request_id}</Link>,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </div>
+            </Section>
+          );
+        })}
+      </div>
+    </Dialog>
+  );
+}
+
+function Export({ org, project, run }: { org: string; project: string; run: EvalView }) {
+  const [busy, setBusy] = useState(false);
+  const abort = useRef<AbortController | null>(null);
+  const go = async () => {
+    abort.current = new AbortController();
+    setBusy(true);
+    try {
+      const path = evalPath(org, project, run.id);
+      const done = await saveExport(
+        `${path}/export`,
+        { name: `kaeso-eval-${run.id}.csv`, description: t("project.evals.csv", "CSV"), mime: "text/csv", extension: "csv" },
+        { check: path, signal: abort.current.signal, onSaving: () => undefined, onProgress: () => undefined },
+      );
+      if (done.kind === "saved") toast(t("project.evals.exported", "Results saved as {name}", { name: done.name }));
+    } catch (err) {
+      toastApiError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button size="sm" leadingIcon={icons.download} loading={busy} onClick={() => void go()}>
+      {common.export()}
+    </Button>
+  );
+}

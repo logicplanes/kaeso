@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_runs SET state = 'running', started_at = $2 WHERE id = $1 AND state = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "480b09191610ed4eb4c015a9283ea220959b32636655dddc269602e26a81bf3d"
+}

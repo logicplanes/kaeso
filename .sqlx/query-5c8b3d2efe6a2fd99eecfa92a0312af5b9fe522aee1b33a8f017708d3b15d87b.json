@@ -1,0 +1,187 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_results r SET state = 'running', lease_until = $4, attempts = r.attempts + 1 FROM (SELECT run_id, item_id, candidate_id FROM eval_results WHERE run_id = $1 AND ((state = 'pending' AND (not_before IS NULL OR not_before <= $3)) OR (state = 'running' AND lease_until <= $3)) ORDER BY item_id, candidate_id LIMIT $2 FOR UPDATE SKIP LOCKED) picked WHERE r.run_id = picked.run_id AND r.item_id = picked.item_id AND r.candidate_id = picked.candidate_id RETURNING r.run_id, r.candidate_id, r.item_id, r.state, r.attempts, r.request_id, r.reply, r.scores, r.cost, r.input_tokens, r.output_tokens, r.latency_ms, r.error, r.finished_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "run_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "candidate_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "attempts"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "request_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "request_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "reply",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "reply"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "scores",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "scores"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "cost",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "cost"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "input_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "input_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "output_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "output_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "latency_ms",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "latency_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "error"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "finished_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "finished_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "5c8b3d2efe6a2fd99eecfa92a0312af5b9fe522aee1b33a8f017708d3b15d87b"
+}

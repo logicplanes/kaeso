@@ -29,6 +29,7 @@ mod demo;
 mod drills;
 mod edge;
 mod error_copy;
+mod evals;
 mod exchange_rates;
 mod feedback;
 mod gateway_overhead;

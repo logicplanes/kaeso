@@ -93,6 +93,9 @@ pub struct LogRow {
     pub prompt_name: String,
     /// The version filled in; 0 without one.
     pub prompt_version: u32,
+    /// The eval run the request was part of; the nil id for every other request.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub eval_run_id: Uuid,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -191,6 +194,8 @@ pub struct Filter {
     pub prompt_name: Option<String>,
     /// Only requests filled in from this version of the prompt.
     pub prompt_version: Option<u32>,
+    /// Only requests of this eval run.
+    pub eval_run_id: Option<Uuid>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -443,6 +448,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(v) = f.prompt_version {
         sql.push_str(" AND prompt_version = ?");
         binds.push(Bind::I64(i64::from(v)));
+    }
+    if let Some(r) = f.eval_run_id {
+        sql.push_str(" AND eval_run_id = ?");
+        binds.push(Bind::Uuid(r));
     }
     if let Some(score) = &f.score {
         sql.push_str(

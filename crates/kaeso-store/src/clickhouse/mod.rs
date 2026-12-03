@@ -174,6 +174,12 @@ const MIGRATIONS: &[Migration] = &[
         name: "prompt_variables",
         sql: include_str!("../../migrations/clickhouse/0026_prompt_variables.sql"),
     },
+    // The eval run a request was part of; nil for every other request.
+    Migration {
+        version: 27,
+        name: "eval_runs",
+        sql: include_str!("../../migrations/clickhouse/0027_eval_runs.sql"),
+    },
 ];
 
 #[derive(Clone)]
@@ -326,7 +332,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 48);
+        assert_eq!(all.len(), 49);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

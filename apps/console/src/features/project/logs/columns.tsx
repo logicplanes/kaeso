@@ -277,7 +277,16 @@ export function logColumns({
     source: col.custom(
       { id: "source", header: columnLabel("source"), size: 184, priority: 5 },
       (r: LiveRow) => r.source_id ?? r.source,
-      (_v, r) => (r.source_id ? <ReportedBy source={sourceOf(r.source_id)} /> : r.source === "playground" ? t("logs.source.playground", "Playground") : "API"),
+      (_v, r) =>
+        r.source_id ? (
+          <ReportedBy source={sourceOf(r.source_id)} />
+        ) : r.source === "playground" ? (
+          t("logs.source.playground", "Playground")
+        ) : r.source === "eval" ? (
+          t("logs.source.eval", "Eval")
+        ) : (
+          "API"
+        ),
     ),
     principal: col.custom(
       { id: "principal", header: columnLabel("principal"), size: 152, priority: 4 },
@@ -366,9 +375,9 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
           {t("logs.source.observed", "Observed")}
         </Tag>
       )}
-      {row.source === "playground" && (
+      {(row.source === "playground" || row.source === "eval") && (
         <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
-          {t("logs.source.playground", "Playground")}
+          {row.source === "eval" ? t("logs.source.eval", "Eval") : t("logs.source.playground", "Playground")}
         </Tag>
       )}
       {aliased && (

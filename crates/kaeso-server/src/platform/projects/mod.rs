@@ -3,6 +3,7 @@ pub mod aliases;
 pub mod audit;
 pub mod bounds;
 pub mod datasets;
+pub mod evals;
 pub mod keys;
 pub mod lifecycle;
 pub mod limits;
@@ -90,6 +91,13 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::delete_item)))
         .routes(s.route(Access::Project(R::DatasetsLogsAdd), routes!(datasets::from_logs)))
         .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::export)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::list)))
+        .routes(s.route(Access::Project(R::EvalsRun), routes!(evals::create)))
+        .routes(s.route(Access::Project(R::EvalsRun), routes!(evals::estimate)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::get)))
+        .routes(s.route(Access::Project(R::EvalsRun), routes!(evals::cancel)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::results)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::export)))
         .routes(s.route(Access::Project(R::KeysOwnCreate), routes!(keys::create)))
         .routes(s.route(Access::Project(R::ServiceAccountsKeysCreate), routes!(keys::create_for_service_account)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::list)))

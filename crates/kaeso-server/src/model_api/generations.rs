@@ -230,6 +230,7 @@ pub(super) async fn create(
             elevenlabs: None,
             video: None,
             generation: Some(GenerationCall::Create),
+            eval_run: None,
         },
     )
     .await

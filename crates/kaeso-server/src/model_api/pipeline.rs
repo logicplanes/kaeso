@@ -79,6 +79,8 @@ pub struct Incoming {
     pub elevenlabs: Option<kaeso_codecs::elevenlabs::ElevenLabsCall>,
     pub video: Option<super::videos::VideoIncoming>,
     pub generation: Option<super::hooks::GenerationCall>,
+    /// The eval run the request is part of.
+    pub eval_run: Option<uuid::Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -456,6 +458,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         reasoning_effort: None,
         sources_noted: false,
         prompt: None,
+        eval_run_id: None,
     }
 }
 
@@ -582,6 +585,7 @@ async fn serve_attached(
     outcome.video = inc.video.as_ref().map(|v| v.call);
     outcome.generation = inc.generation;
     outcome.source = inc.source;
+    outcome.eval_run_id = inc.eval_run;
     outcome.caller.clone_from(&inc.caller);
     outcome.started_at = now;
     outcome.client_ip = inc.client_ip;
@@ -635,7 +639,7 @@ async fn serve_attached(
             rec.stamp_limits(&mut resp);
             let outcome = rec.outcome();
             // The start of a video job or an image generation is billed when the job ends.
-            if (outcome.source == super::hooks::Source::Playground || outcome.sees_cost)
+            if (outcome.source.from_console() || outcome.sees_cost)
                 && !crate::services::usage::billed_when_done(outcome)
             {
                 outcome.status = status;
@@ -683,7 +687,7 @@ async fn shown_cost(
     cached: bool,
 ) -> Option<crate::services::usage::ShownCost> {
     use crate::services::exchange_rates::Money;
-    let sees = outcome.source == super::hooks::Source::Playground || outcome.sees_cost;
+    let sees = outcome.source.from_console() || outcome.sees_cost;
     let caller = outcome.caller.as_ref().filter(|_| sees)?;
     let currency = response_cache::usage_cost_currency(state, caller.project_id).await?;
     let local = Some(Money::of(state, &currency)).filter(|m| !m.is_usd());
@@ -1372,7 +1376,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let encoding = match source {
         Source::Api => decompress::encoding(&headers)
             .map_err(|r| Failure::new(unread_encoding(r), Stage::Request))?,
-        Source::Playground | Source::Observed => Encoding::Identity,
+        Source::Playground | Source::Eval | Source::Observed => Encoding::Identity,
     };
     let decision_upload = kind == RequestKind::Decide
         && headers
@@ -4078,7 +4082,7 @@ async fn route(
     let shows_cost = {
         let o = rec.outcome();
         o.chose.clear();
-        o.sees_cost || o.source == Source::Playground
+        o.sees_cost || o.source.from_console()
     };
     let mut failed: Vec<FellBack> = Vec::new();
     let mut walked: Vec<Walked> = Vec::new();

@@ -94,6 +94,8 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "Datensätze ansehen",
         "查看数据集",
     ),
+    ("evals.run", "Run evals", "Evals ausführen", "运行评估"),
+    ("evals.view", "View evals", "Evals ansehen", "查看评估"),
     (
         "guardrails.manage",
         "Manage guardrails",

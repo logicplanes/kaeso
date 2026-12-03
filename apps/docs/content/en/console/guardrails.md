@@ -118,7 +118,7 @@ Kaeso posts JSON to the guardrail's address:
 
 - `phase` is `request` or `reply`. A reply check adds `reply`, one `assistant` message with the reply's parts.
 - `endpoint` says what the request asks for: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` or `music`. A service written before this field existed sees the same messages and parts as before.
-- `model` is the name the app sent, an alias included. `format` is the app's format, and `source` is `api`, `playground`, `batch` or `test`; a test names no project, and the format most apps send its endpoint in.
+- `model` is the name the app sent, an alias included. `format` is the app's format, and `source` is `api`, `playground`, `eval`, `batch` or `test`; a test names no project, and the format most apps send its endpoint in.
 - A part is `text`, `refusal`, `tool_call` (with `id`, `name` and `arguments` as JSON text), `tool_result` (with `call_id`, `is_error` and its own `content`), `json`, `reasoning` or `other`. Images, audio, video and documents are `image`, `audio`, `video` and `document` with their `media_type` and `size` in bytes, never their bytes.
 
 Requests other than chat arrive as messages too:

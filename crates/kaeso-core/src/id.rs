@@ -189,6 +189,8 @@ public_id!(PromptId, "prompt_");
 public_id!(PromptVersionId, "pver_");
 public_id!(DatasetId, "dset_");
 public_id!(DatasetItemId, "ditem_");
+public_id!(EvalRunId, "eval_");
+public_id!(EvalCandidateId, "cand_");
 
 #[cfg(test)]
 mod tests {

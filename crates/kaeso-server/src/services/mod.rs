@@ -13,6 +13,7 @@ pub mod credentials;
 pub mod custom_providers;
 pub mod datasets;
 pub mod dns;
+pub mod evals;
 pub mod exchange_rates;
 pub mod feedback;
 pub mod google_auth;
