@@ -68,6 +68,7 @@ prost.workspace = true
 workspace = true
 
 [dev-dependencies]
+aws-lc-rs.workspace = true
 ed25519-dalek.workspace = true
 tokio-tungstenite.workspace = true
 insta.workspace = true

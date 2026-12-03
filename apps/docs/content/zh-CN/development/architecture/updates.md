@@ -180,6 +180,7 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 - 它能根据自身容器的标签找到所属 Compose 项目的网关和控制台容器，并且没有以前更新留下的 `…-previous` 容器。
 - 当前运行版本（来自网关镜像的 `org.opencontainers.image.version`）比该版本旧，且该版本不是新的主版本。
 - `manual` 和 `manual_since` 都没有要求在当前运行版本之后进行手动操作。
+- 一旦 `crates/kaeso-update/data/release-keys.txt` 列出了密钥，版本中的 `release.json.sig` 必须包含列出的每个密钥对 `release.json` 字节的有效签名，例如同一密钥 ID 下的 Ed25519 和 ML-DSA-87（[为版本签名](../releasing.md#为版本签名)）。GitHub 的证明使用经典密钥签名，因此面对量子计算机时仍然成立的是这一项。列表为空时，不需要签名文件。
 - 从 `api.github.com/repos/logicplanes/kaeso/attestations/sha256:…` 获取的每份证明都是 Sigstore bundle，并由 [sigstore-rs](https://github.com/sigstore/sigstore-rs) 根据 `data/trusted_root.json` 中的信任根验证。这涵盖到 Fulcio 的证书链、SCT、DSSE 签名和透明日志条目。
 - 证书指明 `https://github.com/logicplanes/kaeso/.github/workflows/release.yml@refs/heads/prod`，由 `https://token.actions.githubusercontent.com` 签发。
 - 日志的签名条目时间戳能用 Rekor 密钥验证，这一步由更新器自己完成。没有签名条目时间戳的 bundle（Rekor v2 就是这样写的）会被拒绝，并附上说明这一点的消息。

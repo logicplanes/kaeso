@@ -58,7 +58,7 @@ A Platform API request authenticates with a session cookie, an API key with plat
 | `kaeso-core` | Domain rules without I/O: ids, rights and roles, the key format, model resolution, the catalogue, capabilities, limits, costs and the stream reply assembler. `data/` holds the model data each release ships |
 | `kaeso-store` | PostgreSQL through sqlx, ClickHouse, the Valkey connections (one for limit checks and counters, two for cache entries and kept reasoning) with the cache invalidation, and the migrations of both databases |
 | `kaeso-upstream` | Provider transport: HTTP clients, auth headers, base URLs, timeouts, streaming bodies and cancellation |
-| `kaeso-crypto` | Envelope encryption (AES-256-GCM), the master key ring, passwords, TOTP, the redacting secret types, and the TLS settings of every connection Kaeso opens, hybrid post-quantum key exchange first |
+| `kaeso-crypto` | Envelope encryption (AES-256-GCM), the master key ring, passwords, TOTP, the redacting secret types, the TLS settings of every connection Kaeso opens, hybrid post-quantum key exchange first, and the Ed25519 and ML-DSA-87 signature checks of the KPMR catalogue and releases |
 | `kaeso-mail` | SMTP delivery and every email, in three languages ([emails](emails.md)) |
 | `kaeso-update` | Updates without I/O: the release manifest, the update policy, the updater's protocol and the gateway settings a release refuses that an earlier one took ([updates](updates.md)) |
 | `kaeso-mcp` | MCP messages without I/O: the JSON-RPC envelope that keeps every member as written, protocol versions, request metadata, header checks, error codes and the names tools get outside Kaeso |

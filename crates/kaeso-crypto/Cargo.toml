@@ -1,6 +1,6 @@
 [package]
 name = "kaeso-crypto"
-description = "Kaeso gateway envelope encryption, master key ring, secret wrapper types and TLS settings."
+description = "Kaeso gateway envelope encryption, master key ring, secret wrapper types, TLS settings and signature checks."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -28,6 +28,7 @@ zeroize.workspace = true
 [dev-dependencies]
 metrics-exporter-prometheus.workspace = true
 rcgen.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

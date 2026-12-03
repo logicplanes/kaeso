@@ -152,6 +152,19 @@ Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败�
 
 `gh attestation verify` 和更新器会检查镜像和 `release.json` 的证明。这些证明指明运行开始时的提交，因为 GitHub 是为这次运行签名的；`release.json` 也指明同一个提交。每个镜像内由 BuildKit 写入的构建来源，则把标签的提交指明为来源。因此，标签的提交要么就是被证明的提交，要么是紧挨其上的版本提交，且只修改版本号和更新日志。
 
+### 为版本签名
+
+GitHub 版本作业会用 `crates/kaeso-update/data/release-keys.txt` 中的每个密钥为 `release.json` 签名，并把签名作为 `release.json.sig` 附上（`scripts/release-signature.mjs`）。列表的每一行是 `<key id>:<base64 Ed25519 key>` 或 `<key id>:ml-dsa-87:<base64 ML-DSA-87 key>`，私钥则是 release 环境的机密 `KAESO_RELEASE_SIGNING_KEYS`，格式为 PEM。只要该机密缺少某个列出密钥的私钥，作业就会停止，这样就不会有缺少更新器所需签名的版本发布出去。内置了列表中密钥的更新器，会拒绝没有每个密钥有效签名的 `release.json`；列表为空时，作业不签名。
+
+生成一对密钥，把私钥文件放在代码仓库之外，并存入机密：
+
+```bash
+node scripts/release-signature.mjs keygen kaeso-release-1 ~/kaeso-release-1.pem
+gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso < ~/kaeso-release-1.pem
+```
+
+该命令会打印两行公钥，供写入 `release-keys.txt`。请通过拉取请求加入它们，并在下一个版本之前设置好机密；首批带有这些密钥的更新器会验证该版本。
+
 ## 制作预发布版本
 
 在 `prod` 上用 `0.2.0-rc.1` 这样的版本号运行 Release 工作流。预发布版本在 npm 上使用 `next` 标签，镜像只使用其版本号作为标签，GitHub 也从不把它标记为最新版本。之后是否部署网站可自行决定。

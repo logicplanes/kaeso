@@ -618,6 +618,74 @@ async fn sync(app: &App) -> Result<kaeso_server::services::kpmr::Synced, String>
 }
 
 #[tokio::test]
+async fn once_kpmrs_ml_dsa_key_is_trusted_a_catalogue_needs_both_signatures() {
+    let s = TestServices::start().await;
+    let mut data = common::kpmr::built_in();
+    common::kpmr::model(&mut data, "anthropic", "claude-haiku-4-5")["pricing"]["input"] =
+        json!("1.25");
+    let served = common::kpmr::Served::new(data.to_string());
+    served.lock().unwrap().ml_dsa = true;
+    let url = common::kpmr::serve(served.clone()).await;
+    let both = format!(
+        "{},{}",
+        common::kpmr::PUBLIC_KEYS.as_str(),
+        common::kpmr::ML_DSA_KEY.as_str()
+    );
+    let hybrid = App::start_with(
+        &s,
+        &[
+            ("KAESO_KPMR_URL", url.as_str()),
+            ("KAESO_KPMR_PUBLIC_KEYS", both.as_str()),
+        ],
+    )
+    .await;
+    assert!(
+        matches!(
+            sync(&hybrid).await,
+            Ok(kaeso_server::services::kpmr::Synced::Applied(_))
+        ),
+        "a catalogue with both signatures applies"
+    );
+
+    common::kpmr::model(&mut data, "anthropic", "claude-haiku-4-5")["pricing"]["input"] =
+        json!("0");
+    {
+        let mut s = served.lock().unwrap();
+        s.body = data.to_string();
+        s.ml_dsa = false;
+    }
+    assert_eq!(
+        sync(&hybrid).await.unwrap_err(),
+        "refused the KPMR catalogue: it lacks the ML-DSA-87 signature of `kaeso-tests`, which this install requires"
+    );
+    let price = |app: &App| {
+        app.state
+            .kpmr
+            .current()
+            .snapshot
+            .model("anthropic", "claude-haiku-4-5")
+            .unwrap()
+            .pricing
+            .as_ref()
+            .unwrap()
+            .input
+            .map(|d| d.to_string())
+    };
+    assert_eq!(
+        price(&hybrid).as_deref(),
+        Some("1.25"),
+        "the refused catalogue changed nothing"
+    );
+
+    let classical = App::start_with(&s, &[("KAESO_KPMR_URL", url.as_str())]).await;
+    assert!(
+        sync(&classical).await.is_ok(),
+        "a gateway that trusts only the Ed25519 key reads the Ed25519 signature as before"
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn syncs_audit_price_changes_and_keep_delisted_models() {
     let s = TestServices::start().await;
     let mut data = common::kpmr::built_in();
@@ -801,7 +869,7 @@ async fn syncs_audit_price_changes_and_keep_delisted_models() {
     }
     assert_eq!(
         sync(&app).await.unwrap_err(),
-        "refused the KPMR catalogue: the catalogue is not signed"
+        "refused the KPMR catalogue: it is not signed"
     );
     refused(&app);
     {

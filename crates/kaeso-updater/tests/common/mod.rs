@@ -683,6 +683,7 @@ async fn daemon(
 pub struct Release {
     pub manifest: Vec<u8>,
     pub compose: Vec<u8>,
+    pub signature: Option<Vec<u8>>,
 }
 
 #[derive(Default)]
@@ -698,6 +699,7 @@ impl Releases {
             Release {
                 manifest: manifest_for(version, &compose, shape),
                 compose,
+                signature: None,
             },
         );
     }
@@ -709,6 +711,7 @@ impl Releases {
             Release {
                 manifest: manifest_for(version, &compose, shape),
                 compose,
+                signature: None,
             },
         );
     }
@@ -747,6 +750,13 @@ async fn release_server(
         return match (r.by_version.get(version), file) {
             (Some(rel), "release.json") => rel.manifest.clone().into_response(),
             (Some(rel), "compose.yaml") => rel.compose.clone().into_response(),
+            (
+                Some(Release {
+                    signature: Some(sig),
+                    ..
+                }),
+                "release.json.sig",
+            ) => sig.clone().into_response(),
             _ => StatusCode::NOT_FOUND.into_response(),
         };
     }
@@ -887,6 +897,59 @@ pub fn settings(dir: &std::path::Path) -> Settings {
         docker_wait: Duration::from_millis(400),
         compose_timeout: Duration::from_millis(400),
         stop_seconds: 0,
+        release_keys: Vec::new(),
+    }
+}
+
+// The release workflow's keys in a test: an Ed25519 and an ML-DSA-87 key under one id.
+pub struct ReleaseSigner {
+    ed: aws_lc_rs::signature::Ed25519KeyPair,
+    pq: aws_lc_rs::signature::PqdsaKeyPair,
+}
+
+impl ReleaseSigner {
+    pub fn new(seed: u8) -> ReleaseSigner {
+        ReleaseSigner {
+            ed: aws_lc_rs::signature::Ed25519KeyPair::from_seed_unchecked(&[seed; 32]).unwrap(),
+            pq: aws_lc_rs::signature::PqdsaKeyPair::from_seed(
+                &aws_lc_rs::signature::ML_DSA_87_SIGNING,
+                &[seed; 32],
+            )
+            .unwrap(),
+        }
+    }
+
+    pub fn keys(&self) -> Vec<kaeso_crypto::signature::PublicKey> {
+        use aws_lc_rs::signature::KeyPair as _;
+        use base64::Engine as _;
+        let b64 = base64::engine::general_purpose::STANDARD;
+        [
+            format!("kaeso-release-1:{}", b64.encode(self.ed.public_key())),
+            format!(
+                "kaeso-release-1:ml-dsa-87:{}",
+                b64.encode(self.pq.public_key())
+            ),
+        ]
+        .iter()
+        .map(|k| kaeso_crypto::signature::PublicKey::parse(k).unwrap())
+        .collect()
+    }
+
+    pub fn ed25519(&self, manifest: &[u8]) -> String {
+        use base64::Engine as _;
+        let b64 = base64::engine::general_purpose::STANDARD;
+        format!(
+            "ed25519=kaeso-release-1:{}",
+            b64.encode(self.ed.sign(manifest))
+        )
+    }
+
+    pub fn ml_dsa_87(&self, manifest: &[u8]) -> String {
+        use base64::Engine as _;
+        let b64 = base64::engine::general_purpose::STANDARD;
+        let mut sig = vec![0; 4627];
+        let n = self.pq.sign(manifest, &mut sig).unwrap();
+        format!("ml-dsa-87=kaeso-release-1:{}", b64.encode(&sig[..n]))
     }
 }
 

@@ -152,6 +152,19 @@ The Tag job pushes the tag and then fast-forwards `prod` to the release commit, 
 
 `gh attestation verify` and the updater check the attestations of the images and of `release.json`. They name the commit the run started on, since GitHub signs them for the run, and `release.json` names the same commit. The build provenance inside each image, which BuildKit writes, names the tag's commit as its source. The tag's commit is therefore the attested commit, or a release commit directly on top of it that changes only the version and the changelog.
 
+### Signing releases
+
+The GitHub release job signs `release.json` with every key in `crates/kaeso-update/data/release-keys.txt` and attaches the signatures as `release.json.sig` (`scripts/release-signature.mjs`). Each line of the list is `<key id>:<base64 Ed25519 key>` or `<key id>:ml-dsa-87:<base64 ML-DSA-87 key>`, and the private keys are the release environment's secret `KAESO_RELEASE_SIGNING_KEYS`, in PEM. The job stops when the secret lacks the private key of a listed key, so no release goes out without a signature that updaters require. Updaters built with a key in the list refuse a `release.json` without a valid signature of each one; while the list is empty, the job signs nothing.
+
+Make a key pair, keep the private file off the repository and put it in the secret:
+
+```bash
+node scripts/release-signature.mjs keygen kaeso-release-1 ~/kaeso-release-1.pem
+gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso < ~/kaeso-release-1.pem
+```
+
+The command prints the two public key lines for `release-keys.txt`. Add them in a pull request, and set the secret before the next release, which the first updaters with the keys will then verify.
+
 ## Make a pre-release
 
 Run the Release workflow on `prod` with a version such as `0.2.0-rc.1`. A pre-release gets the `next` tag on npm and only its version as an image tag, and GitHub never marks it as the latest release. Deploying the sites after it is optional.

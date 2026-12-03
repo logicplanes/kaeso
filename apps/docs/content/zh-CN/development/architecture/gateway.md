@@ -58,7 +58,7 @@ Platform API 请求通过会话 Cookie、具有平台访问权限的 API 密钥�
 | `kaeso-core` | 不含 I/O 的领域规则：ID、权限和角色、密钥格式、模型解析、目录、能力、限额、费用和流式回复组装器。`data/` 保存每个版本附带的模型数据 |
 | `kaeso-store` | 通过 sqlx 访问的 PostgreSQL、ClickHouse、Valkey 连接（一条用于限额检查和计数器，两条用于缓存条目和保留的推理内容）及缓存失效机制，以及两个数据库的迁移 |
 | `kaeso-upstream` | 与服务商之间的传输：HTTP 客户端、认证请求头、基础 URL、超时、流式请求体和取消 |
-| `kaeso-crypto` | 信封加密（AES-256-GCM）、主密钥环、密码、TOTP、自动脱敏的机密类型，以及 Kaeso 所建每个连接的 TLS 设置（优先使用混合后量子密钥交换） |
+| `kaeso-crypto` | 信封加密（AES-256-GCM）、主密钥环、密码、TOTP、自动脱敏的机密类型，Kaeso 所建每个连接的 TLS 设置（优先使用混合后量子密钥交换），以及对 KPMR 目录和版本的 Ed25519 与 ML-DSA-87 签名的验证 |
 | `kaeso-mail` | SMTP 发送和每一封邮件，支持三种语言（[邮件](emails.md)） |
 | `kaeso-update` | 不含 I/O 的更新逻辑：版本清单、更新策略、更新器协议，以及早期版本接受而新版本会拒绝的网关设置（[更新](updates.md)） |
 | `kaeso-mcp` | 不含 I/O 的 MCP 消息处理：原样保留每个成员的 JSON-RPC 信封、协议版本、请求元数据、请求头检查、错误码，以及工具在 Kaeso 之外使用的名称 |

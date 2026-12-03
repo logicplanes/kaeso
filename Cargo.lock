@@ -2824,6 +2824,7 @@ dependencies = [
  "insta",
  "jiff 1.0.3",
  "kaeso-codecs",
+ "kaeso-crypto",
  "kaeso-kpp",
  "proptest",
  "regex",
@@ -2857,6 +2858,7 @@ dependencies = [
  "rcgen",
  "rustls",
  "secrecy",
+ "serde_json",
  "sha2 0.11.0",
  "thiserror 2.0.21",
  "totp-rs",
@@ -2934,6 +2936,7 @@ dependencies = [
 name = "kaeso-server"
 version = "0.7.5-rc.9"
 dependencies = [
+ "aws-lc-rs",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -3058,7 +3061,10 @@ dependencies = [
 name = "kaeso-update"
 version = "0.7.5-rc.9"
 dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
  "jiff 1.0.3",
+ "kaeso-crypto",
  "proptest",
  "semver",
  "serde",
