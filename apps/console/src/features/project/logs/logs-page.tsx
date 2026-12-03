@@ -501,7 +501,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             {rights.has("datasets.logs.add") && (
               <Button
                 size="sm"
-                leadingIcon={icons.database}
+                leadingIcon={icons.list}
                 disabled={nothingToExport}
                 {...(nothingToExport ? { disabledReason: t("logs.noMatch", "No requests match these filters") } : {})}
                 onClick={() => setCopying(true)}

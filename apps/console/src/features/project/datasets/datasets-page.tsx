@@ -18,12 +18,6 @@ import { DatasetSheet } from "./dataset-sheet";
 
 export type DatasetsSearch = { dataset?: string; scope?: "archived" | "all"; add?: boolean };
 
-export const datasetsSearch = (s: Record<string, unknown>): DatasetsSearch => ({
-  ...(typeof s.dataset === "string" ? { dataset: s.dataset } : {}),
-  ...(s.scope === "archived" || s.scope === "all" ? { scope: s.scope } : {}),
-  ...(s.add === true || s.add === "true" ? { add: true } : {}),
-});
-
 export const itemCount = (n: number) => t("project.datasets.items", "{count, plural, one {# item} other {# items}}", { count: n });
 
 export function DatasetsPage({ org, project, search }: { org: string; project: string; search: DatasetsSearch }) {
@@ -94,7 +88,7 @@ export function DatasetsPage({ org, project, search }: { org: string; project: s
           <Empty size="md" title={t("project.datasets.noneArchived", "No archived datasets")} />
         ) : list.length === 0 ? (
           <Empty
-            icon={icons.database}
+            icon={icons.list}
             title={t("project.datasets.none", "No datasets yet")}
             description={t("project.datasets.noneHint", "Collect test requests with what a good reply holds, then run evals on them.")}
             actions={

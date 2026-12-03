@@ -165,7 +165,7 @@ export function LogInspector({
           <span className="flex items-center gap-8">
             {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
             {toDataset && (
-              <Button size="sm" variant="ghost" icon={icons.database} aria-label={t("logs.inspector.addToDataset", "Add to a dataset")} onClick={() => setCopying(true)} />
+              <Button size="sm" variant="ghost" icon={icons.list} aria-label={t("logs.inspector.addToDataset", "Add to a dataset")} onClick={() => setCopying(true)} />
             )}
             {playground &&
               (e ? (
