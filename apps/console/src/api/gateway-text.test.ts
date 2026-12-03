@@ -241,7 +241,7 @@ describe("the gateway's words in its answers", () => {
       expect(name, id).toBeTruthy();
       expect(description, id).toBeTruthy();
     }
-    expect(knownRights()).toHaveLength(86);
+    expect(knownRights()).toHaveLength(89);
     for (const id of agentRightIds()) expect(rightEnglish(id)[0], id).toBeTruthy();
     expect(agentRightIds()).toHaveLength(16);
   });
