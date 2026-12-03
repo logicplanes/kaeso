@@ -2400,6 +2400,10 @@ mod tests {
                 "An MCP client known by its metadata document signs in again after registration churn trimmed its registration.",
             ]
         );
+        let (items, _) = crate::notices::highlights(
+            "- Batch lines are recorded once ([#1672](https://github.com/logicplanes/kaeso/pull/1672), [#1673](https://github.com/logicplanes/kaeso/pull/1673))\n",
+        );
+        assert_eq!(items, ["Batch lines are recorded once."]);
         assert_eq!(crate::notices::highlights("No list here.\n"), (vec![], 0));
         let long = format!("- {}\n", "word ".repeat(60));
         let (items, _) = crate::notices::highlights(&long);
@@ -2408,6 +2412,22 @@ mod tests {
             "{}",
             items[0]
         );
+    }
+
+    #[test]
+    fn release_highlights_read_a_real_releases_notes_without_titles_or_pull_request_lists() {
+        let (items, more) =
+            crate::notices::highlights(include_str!("../tests/fixtures/release-notes.md"));
+        assert_eq!(
+            items,
+            [
+                "Projects keep versioned prompts that requests name, datasets of test requests, and evals that score a dataset against prompt versions or models.",
+                "Every TLS connection Kaeso opens prefers hybrid post-quantum key exchange, and KPMR and release signatures can carry ML-DSA-87.",
+                "Usage held while a gateway stops is spooled and counted once, and OpenAI-format batch lines are recorded exactly once.",
+                "In Live mode the request log shows the requests running now as rows of the log, with what each is doing (such as Starting, Streaming, Thinking or Falling…",
+            ]
+        );
+        assert_eq!(more, 14);
     }
 
     #[test]

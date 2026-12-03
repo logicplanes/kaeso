@@ -354,8 +354,10 @@ pub fn highlights(markdown: &str) -> (Vec<String>, usize) {
 fn plain(line: &str) -> String {
     let mut out = String::new();
     let mut rest = line.trim();
-    if let Some(after) = rest.strip_prefix("**").and_then(|r| r.split_once(":**")) {
-        rest = after.1.trim_start();
+    if let Some((lead, after)) = rest.strip_prefix("**").and_then(|r| r.split_once("**"))
+        && lead.ends_with([':', '.'])
+    {
+        rest = after.trim_start();
     }
     while let Some(open) = rest.find('[') {
         out.push_str(&rest[..open]);
@@ -365,7 +367,10 @@ fn plain(line: &str) -> String {
             .and_then(|(text, after)| after.split_once(')').map(|(_, after)| (text, after)))
         {
             Some((text, after)) => {
-                if !text.starts_with('#') {
+                if text.starts_with('#') {
+                    let kept = out.trim_end().trim_end_matches(',').len();
+                    out.truncate(kept);
+                } else {
                     out.push_str(text);
                 }
                 rest = after;
