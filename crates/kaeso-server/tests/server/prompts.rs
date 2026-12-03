@@ -559,6 +559,7 @@ async fn the_log_names_the_prompt_and_version_and_filters_and_exports_by_them() 
     assert_eq!(ending(",\"support-reply\",2"), 2, "{csv}");
     assert_eq!(ending(",\"\","), 1, "{csv}");
 
+    env.app.clock.advance(time::Duration::seconds(1));
     let usage = env
         .app
         .get(
