@@ -106,6 +106,7 @@ nav: OpenAI Chat
 | `file.file_id` | `Block::Document { source: FileId }`，绑定到 OpenAI 的文件存储（[文件](cross-format.md#文件)） | 同时有 `file_data` 时：extras `file.file_id`。 |
 | `file.filename` | extras `file.filename` | 这是 OpenAI 要求随内联 `file_data` 一起提供的文件名，而不是展示给模型的标题，因此从不成为 `DocumentBlock::title`。在 [Extras 允许列表](cross-format.md#extras)中。来自其他方言的内联文档会得到 `document.<subtype>`（例如 `document.pdf`），因为 OpenAI [文件输入指南](https://developers.openai.com/api/docs/guides/file-inputs)中的每个示例都随 `file_data` 发送文件名。 |
 | `input_audio` `{data, format}`（用户） | `Block::Audio { source: Base64 }` | `wav` ↔ `audio/wav`，`mp3` ↔ `audio/mpeg`（`ChatCompletionRequestMessageContentPartAudio`）；OpenRouter 转发的 `aiff`、`aac`、`ogg`、`flac` 和 `m4a` ↔ `audio/aiff`、`audio/aac`、`audio/ogg`、`audio/flac`、`audio/m4a`。`prompt_cache_breakpoint` → `cache`。其他格式，或 Mistral 的纯 base64 字符串 → `Block::Unknown`。 |
+| 带音频 base64 data URL 的 `input_audio` `{data}`（用户） | `Block::Audio { source: Base64 }`，媒体类型取自 URL | QwenCloud 的 ASR 模型以这种方式接收请求中的音频，不带 `format`（[Qwen-ASR](https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api-reference)，`providers/alibaba/requests/doc-asr-data-url`）。按收到的样子写回：data URL，只有发送了 `format` 时才带 `format`。`data` 中的链接 → `Block::Unknown`。 |
 | `video_url.url`（用户；OpenRouter 和 Moonshot，OpenAI 没有） | `Block::Video { source: Url / Base64 }` | data URL 的处理与 `image_url` 相同。 |
 | `refusal`（助手） | `Block::Refusal` + 形式标记 `part` | |
 | 其他类型，以及用户消息之外的 `image_url` 和 `file` 部分、助手消息之外的 `refusal` 部分 | `Block::Unknown` | 仅限同一方言。 |

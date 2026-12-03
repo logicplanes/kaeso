@@ -1576,6 +1576,11 @@ expression: outcomes
     "param": null,
     "unsupported": "enable_thinking"
   },
+  "providers/alibaba/doc-asr-data-url": {
+    "message": "`asr_options` comes from an OpenAI Chat Completions request and has no equivalent in Gemini API. Remove it, or send the request to a model served through its original format.",
+    "param": null,
+    "unsupported": "asr_options"
+  },
   "providers/alibaba/embeddings-model": {
     "body": {
       "contents": [

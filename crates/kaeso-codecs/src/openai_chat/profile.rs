@@ -574,11 +574,7 @@ impl ChatProfile {
         for (i, message) in req.messages.iter().enumerate() {
             for (j, block) in message.blocks.iter().enumerate() {
                 let Block::Audio(audio) = block else { continue };
-                let Some(format) = audio
-                    .source
-                    .media_type()
-                    .and_then(crate::media::chat_audio_format)
-                else {
+                let Some(format) = super::convert::written_audio_format(audio) else {
                     continue;
                 };
                 if !formats.contains(&format) {
