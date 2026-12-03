@@ -230,3 +230,90 @@ fn a_null_thread_reaches_no_provider() {
         assert_eq!(ctx.left_out, ["thread"], "{provider}");
     }
 }
+
+fn eager_flags(body: &Value) -> Vec<Value> {
+    body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            t.get("eager_input_streaming")
+                .cloned()
+                .unwrap_or(Value::Null)
+        })
+        .collect()
+}
+
+fn chat_with_tools(stream: bool) -> Value {
+    json!({
+        "model": "m",
+        "max_completion_tokens": 64,
+        "stream": stream,
+        "messages": [{ "role": "user", "content": "Write notes.md" }],
+        "tools": [
+            { "type": "function", "function": { "name": "Write", "parameters": { "type": "object" } } },
+            { "type": "function", "function": { "name": "Read", "parameters": { "type": "object" } } }
+        ]
+    })
+}
+
+#[test]
+fn a_streamed_request_from_another_format_gets_tool_input_as_claude_writes_it() {
+    let responses = json!({
+        "model": "m",
+        "max_output_tokens": 64,
+        "stream": true,
+        "input": "Write notes.md",
+        "tools": [{ "type": "function", "name": "Write", "parameters": { "type": "object" } }]
+    });
+    let streaming = MessagesProfile::compatible("Example Cloud").with_eager_input_streaming();
+    for (dialect, body, profile) in [
+        (CHAT, chat_with_tools(true), MessagesProfile::ANTHROPIC),
+        (CHAT, chat_with_tools(true), streaming),
+        (
+            DialectId::OpenAiResponses,
+            responses,
+            MessagesProfile::ANTHROPIC,
+        ),
+    ] {
+        let (sent, _) = sent_with(dialect, body, profile).unwrap();
+        assert_eq!(sent["stream"], true, "{sent}");
+        let flags = eager_flags(&sent);
+        assert!(flags.iter().all(|f| *f == true), "{dialect}: {sent}");
+    }
+}
+
+#[test]
+fn tool_input_streams_as_written_only_where_it_streams_and_the_provider_takes_it() {
+    let (whole, _) = sent_with(CHAT, chat_with_tools(false), MessagesProfile::ANTHROPIC).unwrap();
+    assert_eq!(eager_flags(&whole), [Value::Null, Value::Null], "{whole}");
+    let (elsewhere, _) = sent_with(
+        CHAT,
+        chat_with_tools(true),
+        MessagesProfile::compatible("DeepSeek"),
+    )
+    .unwrap();
+    assert_eq!(
+        eager_flags(&elsewhere),
+        [Value::Null, Value::Null],
+        "{elsewhere}"
+    );
+}
+
+#[test]
+fn an_anthropic_app_keeps_its_own_tool_definitions() {
+    let tools = json!({
+        "stream": true,
+        "tools": [
+            { "name": "a", "input_schema": { "type": "object" } },
+            { "name": "b", "input_schema": { "type": "object" }, "eager_input_streaming": false },
+            { "name": "c", "input_schema": { "type": "object" }, "eager_input_streaming": true }
+        ]
+    });
+    let (body, _) = sent_with(A, request(tools), MessagesProfile::ANTHROPIC).unwrap();
+    assert_eq!(
+        eager_flags(&body),
+        [Value::Null, json!(false), json!(true)],
+        "{body}"
+    );
+}
