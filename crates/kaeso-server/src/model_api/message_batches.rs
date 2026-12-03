@@ -28,13 +28,13 @@ use kaeso_core::provider::AuthMethod;
 use kaeso_core::providers::ProviderRef;
 use kaeso_kpp::{DialectId, ErrorKind, KppError, Reply, Request, RequestKind, StreamMode, Usage};
 use kaeso_store::pg::batches::{self as store, BatchRow, Cursor, FileRow, MESSAGES_ENDPOINT};
-use kaeso_upstream::{Call, Outgoing, ResponseBody, Timeouts};
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::batch_limits::Demand;
 use super::batches::{
-    Sent, caller, caller_of, current, reach, send, store_error, translating_busy,
+    RECORDED_AT_ONCE, SETTLING_LEASE, Sent, caller, caller_of, current, reach, send, settle_leased,
+    store_error, stream_lines, translating_busy,
 };
 use super::errors::{Served, error, respond, stamp};
 use super::hooks::Caller;
@@ -46,11 +46,6 @@ use crate::state::AppState;
 const D: DialectId = DialectId::AnthropicMessages;
 const ID_PREFIX: &str = "msgbatch_";
 const DEFAULT_PAGE: u32 = 20;
-// Results are noted as recorded this many at a time, one statement each.
-const RECORDED_AT_ONCE: usize = 500;
-// How long a gateway reading a batch's results keeps others out; renewed after every group, so
-// it only runs out when that gateway stopped.
-const SETTLING_LEASE: time::Duration = time::Duration::minutes(15);
 
 /// The `processing_status` of a batch the provider is done with.
 pub(super) const ENDED: &str = "ended";
@@ -477,6 +472,7 @@ async fn create(
         demand: Some(demand.into_value()),
         created_at: now,
         expires_at: None,
+        guarded_by: None,
     };
     let held = super::batch_limits::admit_batch(
         state,
@@ -644,10 +640,10 @@ fn result_ctx(provider: &ProviderRef) -> EgressCtx {
         .with_messages_profile(provider.messages())
 }
 
-type Chunks = BoxStream<'static, Result<Bytes, KppError>>;
+pub(super) type Chunks = BoxStream<'static, Result<Bytes, KppError>>;
 
 /// The lines of a JSONL body as its chunks arrive, each at most `max` bytes long.
-struct Lines {
+pub(super) struct Lines {
     chunks: Chunks,
     buf: BytesMut,
     scanned: usize,
@@ -656,7 +652,7 @@ struct Lines {
 }
 
 impl Lines {
-    fn new(chunks: Chunks, max: usize) -> Self {
+    pub(super) fn new(chunks: Chunks, max: usize) -> Self {
         Lines {
             chunks,
             buf: BytesMut::new(),
@@ -666,7 +662,7 @@ impl Lines {
         }
     }
 
-    async fn next(&mut self) -> Option<Result<Bytes, KppError>> {
+    pub(super) async fn next(&mut self) -> Option<Result<Bytes, KppError>> {
         loop {
             let found = self
                 .buf
@@ -707,13 +703,13 @@ impl Lines {
         }
     }
 
-    fn fail(&mut self) {
+    pub(super) fn fail(&mut self) {
         self.ended = true;
         self.buf.clear();
         self.scanned = 0;
     }
 
-    async fn whole(mut self) -> Result<Bytes, KppError> {
+    pub(super) async fn whole(mut self) -> Result<Bytes, KppError> {
         while let Some(chunk) = self.chunks.next().await {
             self.buf.extend_from_slice(&chunk?);
             if self.buf.len() > self.max {
@@ -724,66 +720,21 @@ impl Lines {
     }
 }
 
-/// The batch's results as the provider streams them, line by line; a batch's results can be far
-/// larger than any one answer Kaeso reads whole.
+/// The batch's results as the provider streams them, line by line.
 async fn results_of(
     state: &AppState,
     provider: &ProviderRef,
     credential: &crate::services::credentials::Resolved,
     upstream_id: &str,
 ) -> Result<Lines, KppError> {
-    let base = pipeline::base_url(state, provider).ok_or_else(|| {
-        error(
-            ErrorKind::ProviderError,
-            500,
-            "No base URL is configured for this provider.",
-        )
-    })?;
-    let request = wire::results_request(upstream_id);
-    let u = &state.config.upstream;
-    let max = state.config.body_limits.provider_response.as_usize();
-    let resp = state
-        .upstream
-        .send(Call {
-            base_url: base,
-            auth: provider.auth(),
-            guard: pipeline::guard_for(provider),
-            credential: &credential.secret,
-            sigv4: None,
-            request: Outgoing {
-                method: request.method,
-                path: request.path,
-                headers: request.headers,
-                body: Bytes::from(request.body),
-            },
-            stream: true,
-            timeouts: Timeouts {
-                request: u.request_timeout,
-                first_byte: u.first_byte_timeout,
-                idle: u.stream_idle_timeout,
-            },
-            max_body: max,
-        })
-        .await
-        .map_err(|e| pipeline::upstream_error_from(&e, provider))?;
-    let chunks: Chunks = match resp.body {
-        ResponseBody::Full(b) => futures::stream::once(async move { Ok(b) }).boxed(),
-        ResponseBody::Stream(s) => s
-            .map(|c| c.map_err(|e| pipeline::upstream_error(&e)))
-            .boxed(),
-    };
-    let lines = Lines::new(chunks, max);
-    if (200..300).contains(&resp.status) {
-        return Ok(lines);
-    }
-    let body = lines.whole().await?;
-    Err(checked(&Sent {
-        status: resp.status,
-        headers: resp.headers,
-        body,
-    })
-    .err()
-    .unwrap_or_else(unreadable))
+    stream_lines(
+        state,
+        provider,
+        credential,
+        D,
+        wire::results_request(upstream_id).into(),
+    )
+    .await
 }
 
 /// What one result recorded as a request says: `None` for a request that never ran.
@@ -825,28 +776,7 @@ async fn settle(
     provider: &ProviderRef,
     credential: &crate::services::credentials::Resolved,
 ) -> Result<bool, KppError> {
-    let now = state.clock.now();
-    if !store::lease_settling(&state.pg, row.id, now, now + SETTLING_LEASE)
-        .await
-        .map_err(store_error)?
-    {
-        return Ok(false);
-    }
-    match record(state, row, provider, credential).await {
-        Ok(true) => {
-            if store::mark_accounted(&state.pg, row.id, state.clock.now())
-                .await
-                .map_err(store_error)?
-            {
-                super::batch_limits::release_batch(state, row).await;
-            }
-            Ok(true)
-        }
-        stopped => {
-            let _ = store::hold_settling(&state.pg, row.id, None).await;
-            stopped
-        }
-    }
+    settle_leased(state, row, record(state, row, provider, credential)).await
 }
 
 async fn record(
@@ -876,7 +806,7 @@ async fn record(
             if shutdown.is_cancelled() {
                 return Ok(false);
             }
-            store::hold_settling(&state.pg, row.id, Some(state.clock.now() + SETTLING_LEASE))
+            store::hold_settling(&state.pg, row.id, state.clock.now() + SETTLING_LEASE)
                 .await
                 .map_err(store_error)?;
         }

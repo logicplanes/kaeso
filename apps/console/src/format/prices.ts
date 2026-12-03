@@ -6,7 +6,7 @@ export interface Prices {
   money: Money;
   /** The dollar amount in the currency, or null without a rate. */
   convert(usd: string): string | null;
-  /** A price per million tokens. */
+  /** A price as set, per million tokens or per unit, so a provider's tiers stay apart: every digit up to six decimals. */
   price(usd: string): string;
   /** A price per unit, such as an image or a web search. */
   unit(usd: string): string;

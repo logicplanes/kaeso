@@ -83,7 +83,7 @@ Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, l
 | `internal` | Ausgelassen |
 | `area: gateway`, `area: kpp`, `area: console`, `area: ui library`, `area: documentation`, `area: self-hosting` | Das Thema innerhalb des Abschnitts. Genau ein Bereichs-Label legt es fest |
 
-Der Workflow **Labels** setzt die Bereichs-Labels und `internal` bei jedem Push anhand der geänderten Dateien, nach `.github/labeler.yml`. Ein von Hand gesetztes Label hält bis zum nächsten Push. Der Maintainer setzt das Typ-Label, wenn das erste Wort des Titels nicht den richtigen Abschnitt wählt, und `breaking`, wenn Betreiber für ein Upgrade etwas ändern müssen.
+Der Workflow **Labels** setzt die Bereichs-Labels und `internal` bei jedem Push anhand der geänderten Dateien, nach `.github/labeler.yml`. Für einen Pull Request aus einem Fork läuft er nicht; dessen Labels setzt der Maintainer. Ein von Hand gesetztes Label hält bis zum nächsten Push. Der Maintainer setzt das Typ-Label, wenn das erste Wort des Titels nicht den richtigen Abschnitt wählt, und `breaking`, wenn Betreiber für ein Upgrade etwas ändern müssen.
 
 ## Release erstellen
 

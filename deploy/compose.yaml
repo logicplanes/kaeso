@@ -8,7 +8,7 @@ x-logging: &logging
 
 services:
   caddy-init:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9
     restart: "no"
     user: "0:0"
     security_opt: [no-new-privileges:true]
@@ -42,7 +42,7 @@ services:
       - caddy_site:/site
 
   caddy:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9
     restart: unless-stopped
     user: "65532:65532"
     security_opt: [no-new-privileges:true]
@@ -84,7 +84,7 @@ services:
         condition: service_healthy
 
   gateway:
-    image: ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -93,7 +93,7 @@ services:
     pids_limit: ${GATEWAY_PIDS:-1024}
     deploy:
       replicas: ${GATEWAY_REPLICAS:-1}
-    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write logs and send mail.
+    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
     stop_grace_period: 75s
     ulimits:
       nofile: { soft: 65536, hard: 65536 }
@@ -116,6 +116,9 @@ services:
       KAESO_SEARCH_ENGINES: ${KAESO_SEARCH_ENGINES:-false}
       KAESO_LOG_FORMAT: json
     secrets: [master_keys]
+    # Usage PostgreSQL can't take while a gateway stops waits here for the next one to start.
+    volumes:
+      - gateway_spool:/var/lib/kaeso/spool
     networks: [edge, data, updates]
     depends_on:
       postgres:
@@ -127,7 +130,7 @@ services:
         required: false
 
   console:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -141,7 +144,7 @@ services:
     networks: [edge]
 
   updater-init:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9
     profiles: [updater]
     restart: "no"
     user: "0:0"
@@ -159,7 +162,7 @@ services:
       - updater:/state
 
   updater:
-    image: ghcr.io/logicplanes/kaeso-updater:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-updater:0.7.5-rc.9
     profiles: [updater]
     restart: unless-stopped
     user: "65532:65532"
@@ -631,6 +634,7 @@ networks:
   egress:
 
 volumes:
+  gateway_spool:
   caddy_data:
   caddy_config:
   caddy_site:

@@ -942,6 +942,8 @@
   "errors.batches.window": "`completion_window` muss `24h` sein.",
   "errors.batches.after": "`after` ist keine Batch-ID.",
   "errors.batches.limit": "`limit` muss zwischen 1 und 100 liegen.",
+  "errors.batches.guardrailReplies": "Die Guardrails dieses Projekts prüfen Antworten, die Batches überspringen; senden Sie die Anfragen einzeln.",
+  "errors.batches.guardrailsUnchecked": "Die Guardrails des Projekts haben diese Datei nicht geprüft; laden Sie sie erneut hoch, damit sie es tun.",
   "errors.scimNeedsSso": "Verbinden Sie zuerst Single Sign-on; SCIM verwaltet die Konten, die darüber angemeldet werden.",
   "errors.ssoGroups.noSso": "Verbinden Sie zuerst einen Identitätsanbieter; Gruppenregeln gelten für seine Anmeldungen.",
   "errors.ssoGroups.noOwners": "Eine Regel kann keine Owner machen; wählen Sie eine andere Rolle.",

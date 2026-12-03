@@ -217,7 +217,10 @@ impl ChatStreamDecoder {
         Extras::new(self.origin.clone())
     }
 
+    // A reply that breaks keeps the provider's newest running count, as the passthrough and the
+    // app's usage chunk do, so the request log has no reason to estimate it.
     fn fail(&mut self, out: &mut Vec<StreamEvent>, err: KppError) {
+        self.report_running_usage(out);
         out.push(StreamEvent::Error(err.with_origin(self.origin.clone())));
         self.inert = true;
     }
@@ -1297,6 +1300,7 @@ impl StreamDecoder for ChatStreamDecoder {
         let mut out = Vec::new();
         if !self.inert {
             self.release_all(&mut out);
+            self.report_running_usage(&mut out);
             self.inert = true;
         }
         out

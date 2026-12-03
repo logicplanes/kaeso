@@ -332,6 +332,19 @@ impl Running {
     }
 }
 
+/// What the session has used, with how long it has lasted, which some models are priced by.
+fn used_so_far<R: Relay>(
+    relay: &R,
+    state: &AppState,
+    opened_at: time::OffsetDateTime,
+) -> (Usage, Option<MediaUnits>) {
+    let (usage, media) = relay.used();
+    let mut units = media.unwrap_or_default();
+    units.session_ms =
+        u64::try_from((state.clock.now() - opened_at).whole_milliseconds()).unwrap_or(0);
+    (usage, Some(units))
+}
+
 /// Serves a session until either side ends it, the app is idle too long, it reaches an hour,
 /// its key stops working, a budget runs out or Kaeso shuts down; then logs it once.
 async fn run<R: Relay>(
@@ -347,6 +360,7 @@ async fn run<R: Relay>(
         settled: Settled::default(),
     };
     let started = tokio::time::Instant::now();
+    let opened_at = state.clock.now();
     let idle = state.config.upstream.stream_idle_timeout;
     let deadline = started + MAX_SESSION;
     let mut last = started;
@@ -487,7 +501,11 @@ async fn run<R: Relay>(
         }
         if settle && matches!(end, End::Done) {
             let checked = match session.key_still_works().await {
-                Ok(()) => session.settle(&relay.used()).await,
+                Ok(()) => {
+                    session
+                        .settle(&used_so_far(&relay, &state, opened_at))
+                        .await
+                }
                 Err(e) => Err(e),
             };
             if let Err(e) = checked {
@@ -497,7 +515,8 @@ async fn run<R: Relay>(
     }
     // The rest of the session's usage counts in the periods it ended in; its log entry then
     // counts the request in the period its admission reserved it in.
-    session.add_usage(&relay.used()).await;
+    let used = used_so_far(&relay, &state, opened_at);
+    session.add_usage(&used).await;
     let Running { opened, settled } = session;
     let Opened {
         state,
@@ -526,7 +545,7 @@ async fn run<R: Relay>(
         out.error_kind = Some(clean.kind.as_str().to_owned());
         out.error_message = Some(clean.message);
     }
-    let (usage, media) = relay.used();
+    let (usage, media) = used;
     out.usage = Some(usage);
     out.media = media;
     out.settled = (!settled.is_empty()).then_some(settled);

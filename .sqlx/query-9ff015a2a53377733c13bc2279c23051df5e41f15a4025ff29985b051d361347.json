@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE batches SET settling_until = $2 WHERE id = $1 AND accounted_at IS NULL",
+  "query": "INSERT INTO usage_writes (id, written_at) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "4a03acd0986e7bd13dd66a73de8389f69f24eb6c2127c0d2123a3949836385a2"
+  "hash": "9ff015a2a53377733c13bc2279c23051df5e41f15a4025ff29985b051d361347"
 }

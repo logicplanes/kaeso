@@ -9,6 +9,7 @@
 
 pub mod clients;
 pub mod copy;
+pub mod flaky_postgres;
 pub mod flaky_valkey;
 pub mod kpmr;
 pub mod v1;

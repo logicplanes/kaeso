@@ -1,5 +1,7 @@
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures::future::BoxFuture;
 
@@ -12,7 +14,7 @@ use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitMeasure, LimitPeriod};
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits::{self as store, MediaSums, UsageRow};
 use kaeso_store::pg::notifications;
-use kaeso_store::pg::usage as store_usage;
+use kaeso_store::pg::usage::ToolUsageRow;
 use rust_decimal::Decimal;
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
@@ -22,6 +24,8 @@ use crate::platform::audit::Action;
 use crate::services::limits::{self as engine, Charge};
 use crate::services::notifications::system;
 use crate::state::AppState;
+
+pub mod spool;
 
 type BatchKey = (
     Date,
@@ -50,18 +54,53 @@ type Open = HashMap<BatchKey, UsageRow>;
 pub struct Batch {
     open: [Mutex<Open>; SHARDS],
     rows: Mutex<Rows>,
+    // Held by a flush from the moment it takes usage until PostgreSQL has it or it waits again,
+    // so the last flush at shutdown knows when no write is under way.
+    writing: tokio::sync::Mutex<()>,
 }
 
 #[derive(Debug, Default)]
 struct Rows {
-    flushing: HashMap<u64, Vec<UsageRow>>,
-    next: u64,
+    // Oldest first: a write under way, or one that failed and goes again under the same id.
+    taken: Vec<Taken>,
 }
 
-#[derive(Debug)]
+/// Usage taken for one write to PostgreSQL, under the id the write records with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taken {
-    id: u64,
+    pub id: Uuid,
     pub rows: Vec<UsageRow>,
+    pub tools: Vec<ToolUsageRow>,
+    // The spool file it was read from, removed once every write from it is done.
+    from: Option<Arc<PathBuf>>,
+}
+
+impl Taken {
+    pub fn len(&self) -> usize {
+        self.rows.len() + self.tools.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    // One write per row, under ids every gateway derives alike from the batch's, so two that split
+    // the same spooled batch never both add a row.
+    fn pieces(&self) -> Vec<Taken> {
+        let piece = |n: usize, rows: Vec<UsageRow>, tools: Vec<ToolUsageRow>| Taken {
+            id: Uuid::from_u128(self.id.as_u128() ^ (n as u128 + 1)),
+            rows,
+            tools,
+            from: self.from.clone(),
+        };
+        let models = self.rows.iter().map(|r| (vec![r.clone()], Vec::new()));
+        let tools = self.tools.iter().map(|t| (Vec::new(), vec![*t]));
+        models
+            .chain(tools)
+            .enumerate()
+            .map(|(n, (rows, tools))| piece(n, rows, tools))
+            .collect()
+    }
 }
 
 fn key_of(row: &UsageRow) -> BatchKey {
@@ -107,7 +146,9 @@ impl Batch {
         add_keyed(&mut lock(self.shard()), key, row);
     }
 
-    pub fn take(&self) -> Taken {
+    /// Takes the usage counted so far, with `tools`, for a write under a new id; `None` when there
+    /// is none.
+    pub fn take(&self, tools: Vec<ToolUsageRow>) -> Option<Taken> {
         let mut state = lock(&self.rows);
         let mut merged = Open::new();
         for shard in &self.open {
@@ -118,24 +159,64 @@ impl Batch {
         }
         let mut rows: Vec<UsageRow> = merged.into_values().collect();
         rows.sort_by(|a, b| unique_key(a).cmp(&unique_key(b)));
-        let id = state.next;
-        state.next = state.next.wrapping_add(1);
-        state.flushing.insert(id, rows.clone());
-        Taken { id, rows }
-    }
-
-    pub fn written(&self, id: u64) {
-        lock(&self.rows).flushing.remove(&id);
-    }
-
-    pub fn restore(&self, id: u64, rows: Vec<UsageRow>) {
-        let mut state = lock(&self.rows);
-        state.flushing.remove(&id);
-        let mut open = lock(self.shard());
-        for r in rows {
-            let key = key_of(&r);
-            add_keyed(&mut open, key, r);
+        if rows.is_empty() && tools.is_empty() {
+            return None;
         }
+        let taken = Taken {
+            id: Uuid::now_v7(),
+            rows,
+            tools,
+            from: None,
+        };
+        state.taken.push(taken.clone());
+        Some(taken)
+    }
+
+    /// The oldest write that is taken and not done.
+    pub fn oldest(&self) -> Option<Taken> {
+        lock(&self.rows).taken.first().cloned()
+    }
+
+    /// Every write taken and not done, oldest first.
+    pub fn waiting(&self) -> Vec<Taken> {
+        lock(&self.rows).taken.clone()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        lock(&self.rows).taken.is_empty() && self.open.iter().all(|s| lock(s).is_empty())
+    }
+
+    // Done: PostgreSQL has it, or it can never be written. Gives the spool file to remove once
+    // nothing from it waits any longer.
+    fn done(&self, id: Uuid) -> Option<Arc<PathBuf>> {
+        let mut state = lock(&self.rows);
+        let at = state.taken.iter().position(|t| t.id == id)?;
+        let from = state.taken.remove(at).from?;
+        (!state
+            .taken
+            .iter()
+            .any(|t| t.from.as_ref().is_some_and(|f| Arc::ptr_eq(f, &from))))
+        .then_some(from)
+    }
+
+    fn split(&self, id: Uuid) -> Vec<Taken> {
+        let mut state = lock(&self.rows);
+        let Some(at) = state.taken.iter().position(|t| t.id == id) else {
+            return Vec::new();
+        };
+        let pieces = state.taken.get(at).map(Taken::pieces).unwrap_or_default();
+        state.taken.splice(at..=at, pieces.clone());
+        pieces
+    }
+
+    // Writes read from the spool, to go before anything counted since; ids already here stay once.
+    fn restore(&self, spooled: Vec<Taken>) {
+        let mut state = lock(&self.rows);
+        let fresh: Vec<Taken> = spooled
+            .into_iter()
+            .filter(|s| !state.taken.iter().any(|t| t.id == s.id))
+            .collect();
+        state.taken.splice(0..0, fresh);
     }
 
     /// What `l` counts of the usage not yet written: `project`'s, or for an organization's
@@ -183,7 +264,7 @@ impl Batch {
         for r in open
             .iter()
             .flat_map(|o| o.values())
-            .chain(state.flushing.values().flatten())
+            .chain(state.taken.iter().flat_map(|t| &t.rows))
             .filter(|r| match l.subject {
                 Subject::Org(org) => {
                     r.org_id == org && (l.projects.is_empty() || l.projects.contains(&r.project_id))
@@ -319,7 +400,7 @@ impl ToolBatch {
         counts.1 += i64::from(failed);
     }
 
-    fn take(&self) -> Vec<store_usage::ToolUsageRow> {
+    fn take(&self) -> Vec<ToolUsageRow> {
         let mut merged: HashMap<ToolKey, (i64, i64)> = HashMap::new();
         for shard in &self.0 {
             let drained: Vec<(ToolKey, (i64, i64))> = lock(shard).drain().collect();
@@ -329,104 +410,209 @@ impl ToolBatch {
                 counts.1 += errors;
             }
         }
-        merged
+        let mut rows: Vec<ToolUsageRow> = merged
             .into_iter()
-            .map(|((day, org_id, project_id, server_id), (calls, errors))| {
-                store_usage::ToolUsageRow {
+            .map(
+                |((day, org_id, project_id, server_id), (calls, errors))| ToolUsageRow {
                     day,
                     org_id,
                     project_id,
                     server_id,
                     calls,
                     errors,
-                }
-            })
-            .collect()
+                },
+            )
+            .collect();
+        rows.sort_by_key(|r| (r.project_id, r.day, r.server_id));
+        rows
     }
 
-    fn restore(&self, rows: Vec<store_usage::ToolUsageRow>) {
-        let [first, ..] = &self.0;
-        let mut open = lock(first);
-        for r in rows {
-            let counts = open
-                .entry((r.day, r.org_id, r.project_id, r.server_id))
-                .or_default();
-            counts.0 += r.calls;
-            counts.1 += r.errors;
-        }
+    pub fn is_empty(&self) -> bool {
+        self.0.iter().all(|s| lock(s).is_empty())
     }
 }
 
-async fn flush_tools(state: &AppState) -> Result<usize, StoreError> {
-    let rows = state.tool_usage.take();
-    let n = rows.len();
-    match store_usage::add_tool_usage(&state.pg, &rows).await {
-        Ok(()) => Ok(n),
-        Err(e) if never_fits(&e) => {
-            metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(n as u64);
-            tracing::error!(error = %e, rows = n, "tool usage cannot be recorded; it is dropped");
-            Ok(0)
-        }
-        Err(e) => {
-            state.tool_usage.restore(rows);
-            Err(e)
-        }
-    }
-}
-
+/// Writes the usage counted so far, after what waits from earlier writes that failed or from the
+/// spool; the number of rows PostgreSQL took.
 pub async fn flush(state: &AppState) -> Result<usize, StoreError> {
-    let tools = flush_tools(state).await;
-    let models = flush_models(state).await;
-    Ok(tools? + models?)
+    let _writing = state.usage.writing.lock().await;
+    flush_locked(state).await
 }
 
-async fn flush_models(state: &AppState) -> Result<usize, StoreError> {
-    let taken = state.usage.take();
-    let n = taken.rows.len();
-    match store::add_usage(&state.pg, &taken.rows).await {
-        Ok(()) => {
-            state.usage.written(taken.id);
-            Ok(n)
+// What waits goes first, oldest first and under its own id. New usage is taken only once nothing
+// waits, so while PostgreSQL is down one write's rows wait, not one more per try.
+async fn flush_locked(state: &AppState) -> Result<usize, StoreError> {
+    let mut written = 0;
+    let mut took = false;
+    loop {
+        let next = match state.usage.oldest() {
+            Some(waiting) => waiting,
+            None if took => return Ok(written),
+            None => {
+                took = true;
+                match state.usage.take(state.tool_usage.take()) {
+                    Some(taken) => taken,
+                    None => return Ok(written),
+                }
+            }
+        };
+        written += write(state, next).await?;
+    }
+}
+
+async fn write(state: &AppState, taken: Taken) -> Result<usize, StoreError> {
+    let e = match write_once(state, &taken).await {
+        Ok(n) => return Ok(n),
+        Err(e) => e,
+    };
+    if e.is_unavailable() || e.is_conflict() {
+        return Err(e);
+    }
+    if taken.len() == 1 {
+        return give_up_if_never_fits(state, &taken, e).await;
+    }
+    tracing::warn!(error = %e, rows = taken.len(), "cannot record usage in one batch; recording it row by row");
+    let mut written = 0;
+    for piece in state.usage.split(taken.id) {
+        written += match write_once(state, &piece).await {
+            Ok(n) => n,
+            Err(e) => give_up_if_never_fits(state, &piece, e).await?,
+        };
+    }
+    Ok(written)
+}
+
+// A write that may already have been committed, whose answer was lost or which another gateway
+// replayed from the spool, adds nothing the second time.
+async fn write_once(state: &AppState, taken: &Taken) -> Result<usize, StoreError> {
+    let added = store::add_usage_once(
+        &state.pg,
+        taken.id,
+        state.clock.now(),
+        &taken.rows,
+        &taken.tools,
+    )
+    .await?;
+    let n = if added { taken.len() } else { 0 };
+    if taken.from.is_some() {
+        metrics::counter!(crate::metrics::USAGE_ROWS_REPLAYED).increment(n as u64);
+    }
+    done(state, taken.id).await;
+    Ok(n)
+}
+
+async fn give_up_if_never_fits(
+    state: &AppState,
+    piece: &Taken,
+    e: StoreError,
+) -> Result<usize, StoreError> {
+    if !never_fits(&e) {
+        return Err(e);
+    }
+    metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(piece.len() as u64);
+    if let Some(row) = piece.rows.first() {
+        tracing::error!(
+            error = %e,
+            org_id = %row.org_id,
+            project_id = %row.project_id,
+            day = %row.day,
+            requests = row.requests,
+            "a usage row cannot be recorded; it is dropped"
+        );
+    }
+    if let Some(row) = piece.tools.first() {
+        tracing::error!(
+            error = %e,
+            org_id = %row.org_id,
+            project_id = %row.project_id,
+            day = %row.day,
+            calls = row.calls,
+            "a tool usage row cannot be recorded; it is dropped"
+        );
+    }
+    done(state, piece.id).await;
+    Ok(0)
+}
+
+async fn done(state: &AppState, id: Uuid) {
+    if let Some(file) = state.usage.done(id) {
+        spool::remove(&file).await;
+    }
+}
+
+/// What the last flush at shutdown did with the usage still in memory, in rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AtShutdown {
+    pub written: usize,
+    pub spooled: usize,
+    pub lost: usize,
+}
+
+const SHUTDOWN_RETRY_FIRST: Duration = Duration::from_millis(250);
+const SHUTDOWN_RETRY_MOST: Duration = Duration::from_secs(2);
+
+/// The last flush, once requests have ended: writes what is counted, trying again while
+/// PostgreSQL is unreachable or a write conflicts, for at most `wait`. What is still unwritten
+/// then goes to the spool, for the next gateway that starts.
+pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
+    let deadline = tokio::time::Instant::now() + wait;
+    let mut out = AtShutdown::default();
+    let mut retry = SHUTDOWN_RETRY_FIRST;
+    loop {
+        // A write of the flusher's may be under way; its rows are written, or wait again under
+        // their id, once it lets go.
+        let Ok(writing) = tokio::time::timeout_at(deadline, state.usage.writing.lock()).await
+        else {
+            break;
+        };
+        match tokio::time::timeout_at(deadline, flush_locked(state)).await {
+            Ok(Ok(n)) => {
+                out.written += n;
+                if state.usage.is_empty() && state.tool_usage.is_empty() {
+                    return out;
+                }
+            }
+            Ok(Err(e)) => {
+                drop(writing);
+                tracing::warn!(error = %e, "cannot write usage at shutdown; retrying");
+                let next = (tokio::time::Instant::now() + retry).min(deadline);
+                tokio::time::sleep_until(next).await;
+                retry = (retry * 2).min(SHUTDOWN_RETRY_MOST);
+            }
+            Err(_) => break,
         }
-        Err(e) if e.is_unavailable() || e.is_conflict() => {
-            state.usage.restore(taken.id, taken.rows);
-            Err(e)
+    }
+    let left: Vec<Taken> = {
+        state.usage.take(state.tool_usage.take());
+        state.usage.waiting()
+    };
+    let rows: usize = left.iter().map(Taken::len).sum();
+    if rows == 0 {
+        return out;
+    }
+    let Some(dir) = state.config.usage.spool() else {
+        metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(rows as u64);
+        tracing::error!(
+            rows,
+            "usage PostgreSQL did not take at shutdown is lost: the spool is off"
+        );
+        out.lost = rows;
+        return out;
+    };
+    match spool::write(&dir, &left).await {
+        Ok(file) => {
+            metrics::counter!(crate::metrics::USAGE_ROWS_SPOOLED).increment(rows as u64);
+            tracing::warn!(rows, file = %file.display(), "usage PostgreSQL did not take at shutdown waits in the spool for the next start");
+            spool::remove_read(&left).await;
+            out.spooled = rows;
         }
         Err(e) => {
-            tracing::warn!(error = %e, rows = n, "cannot record usage in one batch; recording it row by row");
-            flush_rows(state, taken).await
+            metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(rows as u64);
+            tracing::error!(error = %e, dir = %dir.display(), rows, "cannot write usage to the spool at shutdown; it is lost");
+            out.lost = rows;
         }
     }
-}
-
-async fn flush_rows(state: &AppState, taken: Taken) -> Result<usize, StoreError> {
-    let Taken { id, rows } = taken;
-    let mut written = 0;
-    let mut rows = rows.into_iter();
-    while let Some(row) = rows.next() {
-        match store::add_usage(&state.pg, std::slice::from_ref(&row)).await {
-            Ok(()) => written += 1,
-            Err(e) if never_fits(&e) => {
-                metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(1);
-                tracing::error!(
-                    error = %e,
-                    org_id = %row.org_id,
-                    project_id = %row.project_id,
-                    day = %row.day,
-                    requests = row.requests,
-                    "a usage row cannot be recorded; it is dropped"
-                );
-            }
-            Err(e) => {
-                state
-                    .usage
-                    .restore(id, std::iter::once(row).chain(rows).collect());
-                return Err(e);
-            }
-        }
-    }
-    state.usage.written(id);
-    Ok(written)
+    out
 }
 
 /// Whether the provider served the request, so it may cost something. A request Kaeso refused
@@ -1315,17 +1501,82 @@ mod tests {
                 .tokens
         };
         batch.add(row(1, 1, "a"));
-        let first = batch.take();
+        let first = batch.take(Vec::new()).unwrap();
         assert_eq!(pending(), 2, "taken for a write that has not finished");
         batch.add(row(1, 1, "a"));
         assert_eq!(pending(), 4);
-        batch.restore(first.id, first.rows);
+        assert_eq!(
+            batch.oldest(),
+            Some(first.clone()),
+            "a failed write waits under its own id"
+        );
         assert_eq!(pending(), 4, "a failed write is counted once");
-        let second = batch.take();
+        let second = batch.take(Vec::new()).unwrap();
+        assert_ne!(second.id, first.id);
         assert_eq!(second.rows.len(), 1);
         assert_eq!(pending(), 4);
-        batch.written(second.id);
+        assert!(batch.done(first.id).is_none());
+        assert_eq!(pending(), 2);
+        batch.done(second.id);
         assert_eq!(pending(), 0);
+        assert!(batch.is_empty());
+        assert!(batch.take(Vec::new()).is_none(), "nothing to write");
+    }
+
+    #[test]
+    fn a_batch_split_row_by_row_gets_the_same_ids_on_every_gateway() {
+        let batch = Batch::default();
+        batch.add(row(1, 1, "a"));
+        batch.add(row(1, 2, "a"));
+        let tool = ToolUsageRow {
+            day: Date::from_calendar_date(2026, time::Month::October, 1).unwrap(),
+            org_id: Uuid::nil(),
+            project_id: Uuid::from_u128(1),
+            server_id: Uuid::from_u128(9),
+            calls: 2,
+            errors: 0,
+        };
+        let taken = batch.take(vec![tool]).unwrap();
+        let later = {
+            batch.add(row(2, 1, "a"));
+            batch.take(Vec::new()).unwrap()
+        };
+        let pieces = batch.split(taken.id);
+        assert_eq!(pieces, taken.pieces(), "derived from the batch's id alone");
+        let ids: std::collections::HashSet<Uuid> = pieces.iter().map(|p| p.id).collect();
+        assert_eq!(ids.len(), 3);
+        assert!(!ids.contains(&taken.id) && !ids.contains(&later.id));
+        assert_eq!(pieces.iter().map(Taken::len).collect::<Vec<_>>(), [1, 1, 1]);
+        assert_eq!(pieces[2].tools, [tool]);
+        let waiting: Vec<Uuid> = batch.waiting().iter().map(|t| t.id).collect();
+        let mut expected: Vec<Uuid> = pieces.iter().map(|p| p.id).collect();
+        expected.push(later.id);
+        assert_eq!(waiting, expected, "the pieces wait where their batch did");
+    }
+
+    #[test]
+    fn a_spool_file_is_removed_only_once_every_write_from_it_is_done() {
+        let batch = Batch::default();
+        let file = Arc::new(PathBuf::from("/spool/usage-1.jsonl"));
+        let spooled = |model: &str| Taken {
+            id: Uuid::now_v7(),
+            rows: vec![row(1, 1, model)],
+            tools: Vec::new(),
+            from: Some(file.clone()),
+        };
+        let (a, b) = (spooled("a"), spooled("b"));
+        batch.add(row(1, 1, "c"));
+        let counted = batch.take(Vec::new()).unwrap();
+        batch.restore(vec![a.clone(), b.clone()]);
+        batch.restore(vec![a.clone()]);
+        assert_eq!(
+            batch.waiting().iter().map(|t| t.id).collect::<Vec<_>>(),
+            [a.id, b.id, counted.id],
+            "read once, before what was counted since"
+        );
+        assert!(batch.done(a.id).is_none());
+        assert_eq!(batch.done(b.id), Some(file));
+        assert!(batch.done(counted.id).is_none());
     }
 
     #[test]
@@ -1341,7 +1592,8 @@ mod tests {
             batch.add(row(p, d, m));
         }
         let taken: Vec<(u128, u8, String, i64)> = batch
-            .take()
+            .take(Vec::new())
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| (r.project_id.as_u128(), r.day.day(), r.model_id, r.requests))
@@ -1381,7 +1633,8 @@ mod tests {
             (1600, Decimal::ZERO, 800)
         );
         let taken: Vec<(u128, String, i64)> = batch
-            .take()
+            .take(Vec::new())
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| (r.project_id.as_u128(), r.model_id, r.requests))
@@ -1417,9 +1670,7 @@ mod tests {
         let rows = batch.take();
         assert_eq!(rows.len(), 1);
         assert_eq!((rows[0].calls, rows[0].errors), (400, 80));
-        batch.restore(rows);
-        let again = batch.take();
-        assert_eq!((again[0].calls, again[0].errors), (400, 80));
+        assert!(batch.is_empty());
         assert!(batch.take().is_empty());
     }
 
@@ -1433,7 +1684,8 @@ mod tests {
             ..row(1, 1, "a")
         });
         let taken: Vec<(String, i64)> = batch
-            .take()
+            .take(Vec::new())
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| (r.ingress_dialect, r.requests))

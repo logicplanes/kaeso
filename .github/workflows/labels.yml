@@ -1,7 +1,8 @@
 name: Labels
 
+# Not pull_request_target: GitHub blocks it in public repositories unless an Actions policy allows it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: {}
@@ -13,6 +14,8 @@ concurrency:
 jobs:
   label:
     name: Label
+    # A fork's pull request gets a read-only token here, so the maintainer labels it by hand.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

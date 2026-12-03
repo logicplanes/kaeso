@@ -4,8 +4,10 @@ use rust_decimal::prelude::ToPrimitive;
 
 use crate::catalogue::{Fields, UnitPrice};
 
+mod settings;
 mod unpriced;
 
+pub use settings::{VideoSettings, image_style, video_settings};
 pub use unpriced::{LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, provider_run, unpriced};
 
 const MILLION: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);
@@ -314,6 +316,28 @@ pub struct MediaUnits {
     /// charged for it, since its cost is unknown but the provider bills all of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub longest_input_ms: Option<u64>,
+    /// The generation mode the request names, such as Kling's `pro`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    /// The image style the request names, such as Recraft's `vector_illustration`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    /// Whether the request names voices for the video's speech.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub voice_control: bool,
+    /// Whether the request sends a video, as a remix or a reference does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub input_video: bool,
+    /// The video tokens the provider reports for the videos it made.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub video_tokens: u64,
+    /// How long a realtime session has lasted, in milliseconds.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub session_ms: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 // 4 kbit/s, below the lowest bitrate of the codecs providers take (AMR-NB 4.75 kbit/s, Opus
@@ -554,11 +578,13 @@ impl MediaUnits {
             || self.input_ms > 0
             || self.output_ms > 0
             || self.output_videos > 0
+            || self.video_tokens > 0
     }
 
     fn count(&self, per: &str, of: &str) -> Option<Decimal> {
         let ms = match of {
             "input" => self.input_ms,
+            "session" => self.session_ms,
             _ => self.output_ms,
         };
         let duration = |per_unit: Decimal| (ms > 0).then(|| Decimal::from(ms) / per_unit);
@@ -575,6 +601,9 @@ impl MediaUnits {
             ("video", "output") if self.output_videos > 0 => {
                 Some(Decimal::from(self.output_videos))
             }
+            ("million_video_tokens", "output") if self.video_tokens > 0 => {
+                Some(Decimal::from(self.video_tokens) / MILLION)
+            }
             ("million_characters", "input") if self.characters > 0 => {
                 Some(Decimal::from(self.characters) / MILLION)
             }
@@ -590,8 +619,15 @@ impl MediaUnits {
             "size" => self.size.as_deref(),
             "quality" => self.quality.as_deref(),
             "resolution" => self.resolution.as_deref(),
+            "mode" => self.mode.as_deref(),
+            "style" => self.style.as_deref(),
             _ => None,
         }
+    }
+
+    // One video's length, which a price for longer clips compares with.
+    fn clip_ms(&self) -> Option<u64> {
+        (self.output_ms > 0).then(|| self.output_ms / self.output_videos.max(1))
     }
 
     /// The unit the request log names these units by, with what went in and what came out:
@@ -611,7 +647,7 @@ impl MediaUnits {
 
 enum Fit {
     Exact(usize),
-    Unknown,
+    Unknown(usize),
     No,
 }
 
@@ -622,6 +658,8 @@ fn fit(price: &UnitPrice, units: &MediaUnits) -> Fit {
         ("size", &price.size),
         ("quality", &price.quality),
         ("resolution", &price.resolution),
+        ("mode", &price.mode),
+        ("style", &price.style),
     ] {
         let Some(wanted) = wanted else { continue };
         match units.condition(name) {
@@ -636,6 +674,17 @@ fn fit(price: &UnitPrice, units: &MediaUnits) -> Fit {
             _ => return Fit::No,
         }
     }
+    // A request names voices and sends videos or doesn't, so these are never unknown.
+    for (wanted, have) in [
+        (price.voice_control, units.voice_control),
+        (price.input_video, units.input_video),
+    ] {
+        match wanted {
+            Some(wanted) if wanted == have => named += 1,
+            Some(_) => return Fit::No,
+            None => {}
+        }
+    }
     if let Some(wanted) = price.duration {
         match units.output_ms {
             0 => unknown = true,
@@ -643,16 +692,46 @@ fn fit(price: &UnitPrice, units: &MediaUnits) -> Fit {
             _ => return Fit::No,
         }
     }
+    if let Some(most) = price.max_pixels {
+        match units.output_pixels {
+            None => unknown = true,
+            Some(pixels) if pixels <= most => named += 1,
+            Some(_) => return Fit::No,
+        }
+    }
+    if let Some(seconds) = price.duration_above {
+        match units.clip_ms() {
+            None => unknown = true,
+            Some(ms) if ms > u64::from(seconds).saturating_mul(1000) => named += 1,
+            Some(_) => return Fit::No,
+        }
+    }
     if unknown {
-        Fit::Unknown
+        Fit::Unknown(named)
     } else {
         Fit::Exact(named)
     }
 }
 
+// Of two prices whose conditions match as closely, the one with the narrower range: the lower
+// pixel limit, or the longer clips.
+fn narrower(a: &UnitPrice, b: &UnitPrice) -> bool {
+    match (a.max_pixels, b.max_pixels) {
+        (Some(x), Some(y)) if x != y => return x < y,
+        (Some(_), None) => return true,
+        _ => {}
+    }
+    match (a.duration_above, b.duration_above) {
+        (Some(x), Some(y)) => x > y,
+        (Some(_), None) => true,
+        _ => false,
+    }
+}
+
 /// The price per unit KPMR or an override lists for one kind of unit: the one whose
-/// conditions match the request most closely. When the request names no value for a
-/// condition, the lowest listed price applies, since a provider's default is its lowest tier.
+/// conditions match the request most closely, and of those the narrowest range. When the
+/// request names no value for a condition, the lowest of the prices that match the rest most
+/// closely applies, since a provider's default is its lowest tier.
 pub fn unit_price<'a>(
     prices: &'a [UnitPrice],
     units: &MediaUnits,
@@ -661,15 +740,25 @@ pub fn unit_price<'a>(
 ) -> Option<&'a UnitPrice> {
     let candidates = prices.iter().filter(|p| p.per == per && p.of == of);
     let mut exact: Option<(usize, &UnitPrice)> = None;
-    let mut unknown: Option<&UnitPrice> = None;
+    let mut unknown: Option<(usize, &UnitPrice)> = None;
     for p in candidates {
         match fit(p, units) {
-            Fit::Exact(n) if exact.is_none_or(|(m, _)| n > m) => exact = Some((n, p)),
-            Fit::Unknown if unknown.is_none_or(|u| p.usd < u.usd) => unknown = Some(p),
+            Fit::Exact(n)
+                if exact.is_none_or(|(m, best)| n > m || (n == m && narrower(p, best))) =>
+            {
+                exact = Some((n, p));
+            }
+            // A price that matches more of what the request names, such as voices, can't be
+            // undercut by one that ignores it.
+            Fit::Unknown(n)
+                if unknown.is_none_or(|(m, best)| n > m || (n == m && p.usd < best.usd)) =>
+            {
+                unknown = Some((n, p));
+            }
             _ => {}
         }
     }
-    exact.map(|(_, p)| p).or(unknown)
+    exact.or(unknown).map(|(_, p)| p)
 }
 
 /// The cost of a media request's units at the model's prices per unit.
@@ -679,7 +768,7 @@ pub fn media_cost(units: &MediaUnits, prices: &Fields) -> Decimal {
     };
     let mut total = Decimal::ZERO;
     for per in crate::catalogue::UNITS {
-        for of in ["input", "output"] {
+        for of in crate::catalogue::SIDES {
             let (Some(count), Some(price)) =
                 (units.count(per, of), unit_price(list, units, per, of))
             else {
@@ -717,7 +806,12 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
         || usage.cache_read_tokens > 0
         || usage.cache_write_tokens > 0
         || usage.web_searches.is_some_and(|n| n > 0);
-    let measured_media = media.is_some_and(MediaUnits::measured);
+    // A session's length is billed only by a model priced per second of session; for any other
+    // model, a session that measured nothing else costs a known 0.
+    let by_session =
+        prices.is_some_and(|p| p.unit_prices.iter().flatten().any(|u| u.of == "session"));
+    let measured = |m: &&MediaUnits| m.measured() || (by_session && m.session_ms > 0);
+    let measured_media = media.is_some_and(|m| measured(&m));
     if !measured_tokens && !measured_media {
         return true;
     }
@@ -725,14 +819,14 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
         return false;
     };
     let units_billed = media
-        .filter(|m| m.measured())
+        .filter(measured)
         .is_some_and(|units| units_priced(units, prices));
     // A model priced by its units alone bills none of the tokens its provider reports beside
     // them, as QwenCloud's ASR models report tokens and bill seconds of audio.
     let tokens = !measured_tokens
         || tokens_priced(usage, prices)
         || (units_billed && !prices_tokens(prices));
-    let media = match media.filter(|m| m.measured()) {
+    let media = match media.filter(measured) {
         // A provider bills a media request by one kind of unit, such as the minutes of a sound
         // effect, not also by the characters of its prompt; a token-billed model reports tokens.
         Some(units) => units_priced(units, prices) || (measured_tokens && tokens),
@@ -798,7 +892,7 @@ fn units_priced(units: &MediaUnits, prices: &Fields) -> bool {
         return false;
     };
     crate::catalogue::UNITS.iter().any(|per| {
-        ["input", "output"].into_iter().any(|of| {
+        crate::catalogue::SIDES.iter().any(|of| {
             units.count(per, of).is_some_and(|n| n > Decimal::ZERO)
                 && unit_price(list, units, per, of).is_some()
         })
@@ -1859,5 +1953,304 @@ mod tests {
             "billed in tokens"
         );
         assert!(!is_priced(&none, Some(&tokens), Some(&heard)));
+    }
+
+    fn priced(list: Vec<UnitPrice>) -> Fields {
+        Fields {
+            unit_prices: Some(list),
+            ..Fields::default()
+        }
+    }
+
+    fn clip(seconds: u64) -> MediaUnits {
+        MediaUnits {
+            output_videos: 1,
+            output_ms: seconds * 1000,
+            ..MediaUnits::default()
+        }
+    }
+
+    #[test]
+    fn a_video_mode_picks_its_price_and_the_cheapest_applies_when_none_is_named() {
+        let mode = |m: &str, usd: Decimal| UnitPrice {
+            mode: Some(m.into()),
+            ..unit("second", "output", usd)
+        };
+        let kling = priced(vec![mode("std", dec!(0.042)), mode("pro", dec!(0.07))]);
+        let mut units = clip(5);
+        units.mode = Some("pro".into());
+        assert_eq!(media_cost(&units, &kling), dec!(0.35));
+        units.mode = Some("PRO".into());
+        assert_eq!(media_cost(&units, &kling), dec!(0.35));
+        units.mode = Some("std".into());
+        assert_eq!(media_cost(&units, &kling), dec!(0.21));
+        units.mode = None;
+        assert_eq!(
+            media_cost(&units, &kling),
+            dec!(0.21),
+            "Kling's default is std"
+        );
+        units.mode = Some("turbo".into());
+        assert_eq!(media_cost(&units, &kling), Decimal::ZERO);
+        assert!(!is_priced(&Usage::default(), Some(&kling), Some(&units)));
+    }
+
+    #[test]
+    fn an_image_style_picks_its_price_over_the_models_own() {
+        let mut vector = unit("image", "output", dec!(0.08));
+        vector.style = Some("vector_illustration".into());
+        let recraft = priced(vec![unit("image", "output", dec!(0.04)), vector]);
+        let mut units = MediaUnits {
+            output_images: 2,
+            style: Some("vector_illustration".into()),
+            ..MediaUnits::default()
+        };
+        assert_eq!(media_cost(&units, &recraft), dec!(0.16));
+        units.style = Some("realistic_image".into());
+        assert_eq!(media_cost(&units, &recraft), dec!(0.08));
+        units.style = None;
+        assert_eq!(media_cost(&units, &recraft), dec!(0.08));
+    }
+
+    #[test]
+    fn voice_control_and_an_input_video_choose_between_prices_and_are_never_unknown() {
+        let kling = |audio: bool, mode: &str, voices: Option<bool>, usd: Decimal| UnitPrice {
+            audio: Some(audio),
+            mode: Some(mode.into()),
+            voice_control: voices,
+            ..unit("second", "output", usd)
+        };
+        let v3 = priced(vec![
+            kling(false, "std", None, dec!(0.168)),
+            kling(true, "std", None, dec!(0.252)),
+            kling(true, "std", Some(true), dec!(0.308)),
+            kling(false, "pro", None, dec!(0.224)),
+            kling(true, "pro", None, dec!(0.336)),
+            kling(true, "pro", Some(true), dec!(0.392)),
+        ]);
+        let mut units = clip(10);
+        units.mode = Some("pro".into());
+        units.audio = Some(true);
+        assert_eq!(media_cost(&units, &v3), dec!(3.36));
+        units.voice_control = true;
+        assert_eq!(media_cost(&units, &v3), dec!(3.92));
+        units.mode = None;
+        assert_eq!(
+            media_cost(&units, &v3),
+            dec!(3.08),
+            "without a mode, the std price of voices with sound"
+        );
+        units.audio = None;
+        assert_eq!(
+            media_cost(&units, &v3),
+            Decimal::ZERO,
+            "sound that isn't known prices nothing"
+        );
+        let tokens = |res: Option<&str>, video: Option<bool>, usd: Decimal| UnitPrice {
+            resolution: res.map(str::to_owned),
+            input_video: video,
+            ..unit("million_video_tokens", "output", usd)
+        };
+        let seedance = priced(vec![
+            tokens(None, Some(false), dec!(7)),
+            tokens(None, Some(true), dec!(4.3)),
+            tokens(Some("1080p"), Some(false), dec!(7.7)),
+            tokens(Some("1080p"), Some(true), dec!(4.7)),
+        ]);
+        let mut made = MediaUnits {
+            output_videos: 1,
+            video_tokens: 1_000_000,
+            resolution: Some("1080p".into()),
+            ..MediaUnits::default()
+        };
+        assert_eq!(media_cost(&made, &seedance), dec!(7.7));
+        made.input_video = true;
+        assert_eq!(media_cost(&made, &seedance), dec!(4.7));
+        made.resolution = None;
+        assert_eq!(media_cost(&made, &seedance), dec!(4.3));
+        made.input_video = false;
+        assert_eq!(media_cost(&made, &seedance), dec!(7));
+    }
+
+    #[test]
+    fn a_pixel_limit_prices_images_up_to_it_and_the_narrowest_limit_wins() {
+        let up_to = |pixels: u64, usd: Decimal| UnitPrice {
+            max_pixels: Some(pixels),
+            ..unit("image", "output", usd)
+        };
+        let seedream = priced(vec![
+            unit("image", "output", dec!(0.09)),
+            up_to(2_610_000, dec!(0.045)),
+        ]);
+        let image = |pixels: Option<u64>| MediaUnits {
+            output_images: 1,
+            output_pixels: pixels,
+            ..MediaUnits::default()
+        };
+        assert_eq!(
+            media_cost(&image(Some(1024 * 1024)), &seedream),
+            dec!(0.045)
+        );
+        assert_eq!(media_cost(&image(Some(2_610_000)), &seedream), dec!(0.045));
+        assert_eq!(media_cost(&image(Some(2048 * 2048)), &seedream), dec!(0.09));
+        assert_eq!(
+            media_cost(&image(None), &seedream),
+            dec!(0.09),
+            "an image of unknown size costs the price without a limit"
+        );
+        for list in [
+            vec![up_to(4_000_000, dec!(0.03)), up_to(1_000_000, dec!(0.02))],
+            vec![up_to(1_000_000, dec!(0.02)), up_to(4_000_000, dec!(0.03))],
+        ] {
+            let tiers = priced(list);
+            assert_eq!(media_cost(&image(Some(500_000)), &tiers), dec!(0.02));
+            assert_eq!(media_cost(&image(Some(2_000_000)), &tiers), dec!(0.03));
+            assert_eq!(media_cost(&image(Some(5_000_000)), &tiers), Decimal::ZERO);
+        }
+    }
+
+    #[test]
+    fn clips_longer_than_a_limit_cost_their_own_price() {
+        let heygen = |above: Option<u32>, usd: Decimal| UnitPrice {
+            mode: Some("text_to_video".into()),
+            resolution: Some("480p".into()),
+            duration_above: above,
+            ..unit("second", "output", usd)
+        };
+        let prices = priced(vec![
+            heygen(Some(15), dec!(0.045)),
+            heygen(None, dec!(0.01)),
+        ]);
+        let mut units = clip(10);
+        units.mode = Some("text_to_video".into());
+        units.resolution = Some("480p".into());
+        assert_eq!(media_cost(&units, &prices), dec!(0.1));
+        units.output_ms = 15_000;
+        assert_eq!(
+            media_cost(&units, &prices),
+            dec!(0.15),
+            "15 s is not longer than 15 s"
+        );
+        units.output_ms = 20_000;
+        assert_eq!(media_cost(&units, &prices), dec!(0.9));
+        units.output_videos = 2;
+        units.output_ms = 40_000;
+        assert_eq!(media_cost(&units, &prices), dec!(1.8), "each clip is 20 s");
+        units.output_ms = 20_000;
+        assert_eq!(media_cost(&units, &prices), dec!(0.2), "each clip is 10 s");
+    }
+
+    #[test]
+    fn video_tokens_cost_their_price_per_million_and_are_the_whole_cost() {
+        let seedance = priced(vec![unit("million_video_tokens", "output", dec!(7))]);
+        let mut usage = Usage::new(0, 108_900);
+        let units = MediaUnits {
+            output_videos: 1,
+            output_ms: 5000,
+            video_tokens: 108_900,
+            ..MediaUnits::default()
+        };
+        assert_eq!(
+            cost_with_media(&usage, &seedance, Some(&units)),
+            dec!(0.7623)
+        );
+        assert!(is_priced(&usage, Some(&seedance), Some(&units)));
+        let per_second = priced(vec![unit("second", "output", dec!(0.1))]);
+        assert_eq!(
+            cost_with_media(&usage, &per_second, Some(&units)),
+            dec!(0.5),
+            "a model priced by the second ignores the tokens"
+        );
+        usage.output_tokens = 0;
+        let unmeasured = MediaUnits {
+            video_tokens: 0,
+            ..units
+        };
+        assert!(!units_priced(&unmeasured, &seedance), "no tokens reported");
+    }
+
+    #[test]
+    fn a_realtime_session_costs_its_length_and_its_tokens_need_no_price() {
+        let live = priced(vec![unit("second", "session", dec!(0.0008334))]);
+        let session = MediaUnits {
+            input_ms: 20_000,
+            output_ms: 15_000,
+            session_ms: 60_000,
+            ..MediaUnits::default()
+        };
+        let usage = Usage::new(3_000, 1_200);
+        assert_eq!(
+            cost_with_media(&usage, &live, Some(&session)),
+            dec!(0.050004)
+        );
+        assert!(is_priced(&usage, Some(&live), Some(&session)));
+        let tokens_too = Fields {
+            input_price: Some(dec!(4)),
+            output_price: Some(dec!(16)),
+            ..live.clone()
+        };
+        assert_eq!(
+            cost_with_media(&usage, &tokens_too, Some(&session)),
+            dec!(0.050004) + dec!(0.0312)
+        );
+        assert_eq!(
+            media_cost(
+                &MediaUnits {
+                    session_ms: 0,
+                    ..session.clone()
+                },
+                &live
+            ),
+            Decimal::ZERO
+        );
+        let per_input = priced(vec![unit("second", "input", dec!(0.0008334))]);
+        assert_eq!(
+            media_cost(&session, &per_input),
+            dec!(0.016668),
+            "a price per second of input counts the audio heard, not the session"
+        );
+        let quiet = MediaUnits {
+            session_ms: 5_000,
+            ..MediaUnits::default()
+        };
+        let by_token = Fields {
+            input_price: Some(dec!(4)),
+            output_price: Some(dec!(16)),
+            ..Fields::default()
+        };
+        assert!(
+            is_priced(&Usage::default(), Some(&by_token), Some(&quiet)),
+            "a session that said nothing costs a known 0 at token prices"
+        );
+        assert!(is_priced(&Usage::default(), Some(&live), Some(&quiet)));
+        assert_eq!(media_cost(&quiet, &live), dec!(0.004167));
+    }
+
+    #[test]
+    fn new_units_stay_out_of_what_older_logs_and_jobs_stored() {
+        let units = MediaUnits {
+            output_videos: 1,
+            ..MediaUnits::default()
+        };
+        let earlier = serde_json::json!({
+            "input_images": 0, "output_images": 0, "output_pixels": null, "size": null,
+            "quality": null, "resolution": null, "characters": 0, "input_ms": 0, "output_ms": 0,
+            "output_videos": 1, "audio": null, "format": null
+        });
+        assert_eq!(serde_json::to_value(&units).unwrap(), earlier);
+        let stored: MediaUnits = serde_json::from_value(earlier).unwrap();
+        assert_eq!(stored, units);
+        let full = MediaUnits {
+            mode: Some("pro".into()),
+            style: Some("vector_illustration".into()),
+            voice_control: true,
+            input_video: true,
+            video_tokens: 5,
+            session_ms: 6,
+            ..units
+        };
+        let back: MediaUnits =
+            serde_json::from_value(serde_json::to_value(&full).unwrap()).unwrap();
+        assert_eq!(back, full);
     }
 }

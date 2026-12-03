@@ -126,7 +126,7 @@ Platform API 请求通过会话 Cookie、具有平台访问权限的 API 密钥�
 | `input_image_price`、`output_image_price`、`cache_read_image_price` | `pricing.input_image`、`pricing.output_image`、`pricing.cache_read_image` | 每百万图片 Token 的价格。图片 Token 是服务商报告为图片的那部分输入、输出或缓存读取（`Usage::input_image_tokens` 等字段）；它们按这些价格计费，没有这些价格时按输入、输出或缓存读取价格计费。设置了图片输出价格时，`output_price` 是文本输出的价格。只设置 Token 价格而未设置任何图片价格的覆盖会丢弃 KPMR 的图片价格 |
 | `input_audio_price`、`output_audio_price` | `pricing.input_audio`、`pricing.output_audio` | 每百万音频 Token 的价格：服务商报告为音频的那部分输入和输出（`Usage::input_audio_tokens`、`output_audio_tokens`），例如转写模型的音频或 `gpt-4o-mini-tts` 的语音；没有这些价格时按输入和输出价格计费。只设置 Token 价格而未设置音频价格的覆盖会丢弃 KPMR 的音频价格 |
 | `reasoning_price` | `pricing.reasoning` | 每百万推理 Token 的价格：服务商报告为推理的那部分输出（`Usage::reasoning_tokens`），在图像和音频输出之后计算；没有该价格时按输出价格计费。预算的最坏情况按两者中较贵的价格计算输出。只设置 Token 价格而未设置推理价格的覆盖会丢弃 KPMR 的推理价格 |
-| `unit_prices` | `pricing.per_unit` | 每张图片、每百万像素、每秒、每分钟、每小时、每百万字符或每个视频的价格，适用于 `size`、`quality`、`resolution`、`audio`（带声音的视频）和 `duration`（视频的秒数）都匹配的请求；`minimum_seconds` 是一个请求的最低计费量，例如 Groq 的 10 秒。语音按字符数计，转写稿按音频时长计，音效或音乐按其时长计。`kaeso_core::cost::media_cost` 用请求的 `MediaUnits` 乘以这些价格并加到其 Token 费用上；请求未指明的条件取所列最低价格。只设置 Token 价格而未设置按单位价格的覆盖会丢弃 KPMR 的按单位价格，无法解析的单个按单位价格会被单独跳过 `per = "search"` 的价格是服务商每次执行网页搜索的费用（`Usage::web_searches`），例如 Anthropic 和 OpenAI 的 0.01 美元；有搜索但没有该价格的回复，其费用记为部分未知。 |
+| `unit_prices` | `pricing.per_unit` 和 `pricing.per_unit_strict` | 每张图片、每百万像素、每秒、每分钟、每小时、每百万字符、每个视频或每百万视频 Token 的价格，计量输入（`input`）、输出（`output`）或实时会话（`session`），适用于 `size`、`quality`、`resolution`、`audio`（带声音的视频）、`duration`（视频的秒数）、`mode`、`style`、`voice_control`、`input_video`、`max_pixels`（不超过该像素数的图片）和 `duration_above`（长于该秒数的片段）都匹配的请求；`minimum_seconds` 是一个请求的最低计费量，例如 Groq 的 10 秒。语音按字符数计，转写稿按音频时长计，音效或音乐按其时长计，视频任务按服务商报告的视频 Token 计，实时会话按其时长计。`kaeso_core::cost::media_cost` 用请求的 `MediaUnits` 乘以这些价格并加到其 Token 费用上。在已知条件匹配的价格中，它取匹配最多的一个，再取范围最窄的；对于请求未指明的条件，取与其余条件匹配最多者中的最低价格。`mode`、`style`、音色和 Kling 的 `sound` 来自请求的附加字段（`kaeso_core::cost::video_settings`、`image_style`）。只设置 Token 价格而未设置按单位价格的覆盖会丢弃 KPMR 的按单位价格，`per_unit` 中无法解析的单个按单位价格会被单独跳过；`per_unit_strict` 中带有 Kaeso 不认识的字段或单位的条目会使整个列表被丢弃（[严格的按单位计价](../../kpmr/catalogue.md#严格的按单位计价)）。 `per = "search"` 的价格是服务商每次执行网页搜索的费用（`Usage::web_searches`），例如 Anthropic 和 OpenAI 的 0.01 美元；有搜索但没有该价格的回复，其费用记为部分未知。 |
 | `decisions` | `kind`、`decisions` | 决策模型回答的内容：KPMR 类型 `decision` 对应 `only`，其后是 `question_types`、`max_questions`、`max_options`、`max_levels` 和 `max_images`。决策不遵循 `egress_dialect`：每个服务商的 `Provider.decisions` 表指明它接受决策的格式和配置，与媒体的 `images` 和 `videos` 相同，因此 `gpt-6-luna` 在同一个 ID 下既是聊天模型也是决策模型 |
 | `lifecycle` | `lifecycle` | 服务商宣布、弃用和停用该模型的日期及其替代模型；`model_lifecycle` 任务和控制台中即将停用的模型会读取它（[模型生命周期](../../concepts/model-lifecycle.md#kpmr-发布的内容)） |
 
@@ -158,13 +158,15 @@ cargo xtask kpmr
 | `exchange_rates` | 5 分钟 | 在上次成功获取 6 小时后、或上次失败 15 分钟后获取欧洲央行的参考汇率（[货币](../../concepts/currencies.md)） |
 | `model_lines` | 10 分钟 | 按各自的策略把每个项目的模型系列移到服务商最新的模型 |
 | `org_deletion` | 10 分钟 | 删除到期应删除的组织 |
-| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，并撤销未使用的智能体 |
+| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，以及 30 天前的用量写入 ID，并撤销未使用的智能体 |
 | `key_expiry_warnings` | 1 小时 | 在 API 密钥或平台密钥到期前 7 天和 1 天发送邮件 |
 | `model_lifecycle` | 1 小时 | 发送模型停用的公告和警告，并在停用当天迁移到替代模型或添加替代模型（[模型生命周期](../../concepts/model-lifecycle.md)） |
 
 ## 用量和请求日志
 
 模型 API 把每个结束的请求交给一个接收器。它把请求的用量加到内存中的一个批次里，按天、项目、密钥、成员、模型、路由以及付费的服务商密钥归类，并每 10 秒把该批次写入 PostgreSQL 的 `usage_daily`。同一个接收器还会在 Valkey 中计入限额计数器，这些计数器从 `usage_daily` 和该批次重建。重建会等待那些已加入批次但尚未计入计数器的请求（`limits::Charging`），因此每个请求只计一次。用量页面、Platform API 的 `usage` 端点以及实例中各组织的合计只读取 `usage_daily`。
+
+每次 flush 是一个事务，带一个 UUID，由 `usage_writes` 最先记录（`add_usage_once`），同时写入一并统计的工具调用。因 PostgreSQL 不可用或冲突而失败的写入会保留它的行和 ID，并在取走任何更新的用量之前重试，因此一次丢失了应答的写入第二次不会再增加任何内容；PostgreSQL 因数据而拒绝的写入会拆成每行一次的写入，其 ID 由批次的 ID 推导得出。关闭时，`usage::flush_at_shutdown` 先等待正在进行的写入，然后与请求日志的最后一次 flush 同时重试 10 秒，再把剩余部分写入暂存区（`services/usage/spool.rs`）：每次写入一行 JSON，带它的 ID，先以隐藏的名称写入、同步后再重命名。启动时在后台把每个暂存文件读入等待中的写入，并在文件中的每次写入都完成后删除该文件。
 
 有统计范围的限额，其计数器键包含该范围（`Limit::counter`）。范围改变时，限额改用新的计数器，按新范围的用量重建。进行中的请求、任务和批处理的预留保存在 `Limit::holds` 下，每个限额和周期一个键。范围扩大时它们继续计入，并由发起者在原处释放。
 

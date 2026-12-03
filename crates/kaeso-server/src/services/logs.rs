@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -20,6 +20,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::model_api::hooks::{Outcome, Sink};
+use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
 use crate::services::log_parts;
 use crate::state::AppState;
@@ -67,6 +68,10 @@ pub struct Buffer {
     writing: tokio::sync::Mutex<()>,
     // The rows taken by writes still under way.
     in_write: AtomicUsize,
+    // The log entries of writes under way, by sequence number, until their insert returns or
+    // they are queued again. Taking a batch, queuing it again and looking an entry up all hold
+    // this lock, so a lookup sees each entry queued, here, or (once released) in ClickHouse.
+    being_written: Mutex<HashMap<u64, Scored>>,
 }
 
 impl std::fmt::Debug for Buffer {
@@ -153,8 +158,9 @@ impl Buffer {
     }
 
     // Each shard's queue is swapped out under its lock, and the oldest rows across them are merged
-    // with no lock held: a request that finishes meanwhile never waits for the merge.
+    // with no queue locked: a request that finishes meanwhile never waits for the merge.
     fn take(&self, max: usize) -> Vec<Entry> {
+        let mut being_written = self.lock_being_written();
         let mut queues: Vec<VecDeque<Entry>> = self
             .shards
             .iter()
@@ -176,6 +182,12 @@ impl Buffer {
             rest.append(&mut q);
             *q = rest;
         }
+        being_written.extend(
+            batch
+                .iter()
+                .filter_map(|e| e.log.as_deref().map(|l| (e.seq, Scored::from(l)))),
+        );
+        drop(being_written);
         // The rows count as being written before they stop counting as queued, so `held` never
         // misses them in between.
         self.in_write.fetch_add(batch.len(), Ordering::SeqCst);
@@ -189,8 +201,12 @@ impl Buffer {
     // Each row goes back to its place in sequence order, whichever of two failed writes returns
     // first: trimming drops the oldest by the front of each queue.
     fn put_back(&self, batch: Vec<Entry>, cap: u64) {
+        let mut being_written = self.lock_being_written();
         let mut shards = self.lock_all();
         for e in batch {
+            if e.log.is_some() {
+                being_written.remove(&e.seq);
+            }
             self.counted(&e);
             let shard = usize::try_from(e.seq % SHARDS as u64).unwrap_or(0);
             if let Some(q) = shards.get_mut(shard) {
@@ -200,30 +216,37 @@ impl Buffer {
         }
         self.trim(&mut shards, cap);
         drop(shards);
+        drop(being_written);
         self.gauges(self.len());
     }
 
-    /// A request whose log entry is still waiting to be written.
-    pub fn waiting(
-        &self,
-        org: uuid::Uuid,
-        project: uuid::Uuid,
-        request: uuid::Uuid,
-    ) -> Option<crate::services::feedback::Scored> {
-        self.shards.iter().find_map(|q| {
-            q.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .iter()
-                .filter_map(|e| e.log.as_deref())
-                .find(|l| l.request_id == request && l.org_id == org && l.project_id == project)
-                .map(|l| crate::services::feedback::Scored {
-                    request_id: l.request_id,
-                    org_id: l.org_id,
-                    project_id: l.project_id,
-                    started_at: l.started_at,
-                    expires_at: l.expires_at,
-                })
-        })
+    fn lock_being_written(&self) -> MutexGuard<'_, HashMap<u64, Scored>> {
+        self.being_written
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn release(&self, seqs: &[u64]) {
+        let mut being_written = self.lock_being_written();
+        for seq in seqs {
+            being_written.remove(seq);
+        }
+    }
+
+    /// A request whose log entry is still waiting to be written, or is being written.
+    pub fn waiting(&self, org: Uuid, project: Uuid, request: Uuid) -> Option<Scored> {
+        let is = |s: &Scored| s.request_id == request && s.org_id == org && s.project_id == project;
+        let being_written = self.lock_being_written();
+        self.shards
+            .iter()
+            .find_map(|q| {
+                q.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .iter()
+                    .filter_map(|e| e.log.as_deref().map(Scored::from))
+                    .find(is)
+            })
+            .or_else(|| being_written.values().copied().find(is))
     }
 
     pub fn len(&self) -> usize {
@@ -301,12 +324,46 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
     write(state, deadline).await
 }
 
-// The rows of a write count as held until it ends, however it ends.
-struct InWrite<'a>(&'a AtomicUsize, usize);
+// The rows of a write count as held until it ends, and its log entries stay readable until they
+// are written or queued again, however it ends.
+struct InWrite<'a> {
+    buffer: &'a Buffer,
+    rows: usize,
+    logs: Vec<u64>,
+}
+
+impl<'a> InWrite<'a> {
+    fn of(buffer: &'a Buffer, batch: &[Entry]) -> Self {
+        let logs = batch
+            .iter()
+            .filter(|e| e.log.is_some())
+            .map(|e| e.seq)
+            .collect();
+        InWrite {
+            buffer,
+            rows: batch.len(),
+            logs,
+        }
+    }
+
+    fn logs_written(&mut self) {
+        self.buffer.release(&std::mem::take(&mut self.logs));
+    }
+
+    // Queuing the rows again lets go of their log entries in the same step; once they are queued,
+    // another write may take them, so this one must not let go of them a second time.
+    fn put_back(mut self, entries: Vec<Entry>, cap: u64) {
+        self.logs.clear();
+        self.buffer.put_back(entries, cap);
+    }
+}
 
 impl Drop for InWrite<'_> {
     fn drop(&mut self) {
-        self.0.fetch_sub(self.1, Ordering::SeqCst);
+        self.buffer.in_write.fetch_sub(self.rows, Ordering::SeqCst);
+        if !self.logs.is_empty() {
+            self.buffer.release(&self.logs);
+        }
     }
 }
 
@@ -320,7 +377,7 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
         return Flushed::Wrote(0);
     }
     let taken = batch.len();
-    let _in_write = InWrite(&state.logs.in_write, taken);
+    let mut in_write = InWrite::of(&state.logs, &batch);
     // One table at a time, each row dropped from the batch once written: a later table that
     // fails puts back only what it still holds, so nothing is written twice.
     let mut batch = batch;
@@ -373,12 +430,15 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
                 ) {
                     clickhouse.client().clear_cached_metadata().await;
                 }
-                return Flushed::Failed(keep_unwritten(state, batch, e));
+                return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
             }
             None => {
-                put_back(state, batch);
+                in_write.put_back(batch, state.config.logs.buffer_size.0);
                 return Flushed::OutOfTime;
             }
+        }
+        if matches!(stage, Stage::Logs) {
+            in_write.logs_written();
         }
         for p in written_parts {
             state
@@ -445,15 +505,14 @@ fn merged_parts(batch: &[Entry]) -> Vec<PartRow> {
     rows
 }
 
-fn put_back(state: &AppState, entries: Vec<Entry>) {
-    state
-        .logs
-        .put_back(entries, state.config.logs.buffer_size.0);
-}
-
-fn keep_unwritten(state: &AppState, entries: Vec<Entry>, error: StoreError) -> StoreError {
+fn keep_unwritten(
+    state: &AppState,
+    in_write: InWrite<'_>,
+    entries: Vec<Entry>,
+    error: StoreError,
+) -> StoreError {
     metrics::counter!(crate::metrics::CLICKHOUSE_WRITE_FAILURES).increment(1);
-    put_back(state, entries);
+    in_write.put_back(entries, state.config.logs.buffer_size.0);
     error
 }
 
@@ -762,12 +821,19 @@ pub fn cost_basis(o: &Outcome) -> &'static str {
 }
 
 fn media_detail(m: &kaeso_core::cost::MediaUnits) -> String {
-    [&m.size, &m.quality, &m.resolution, &m.format]
-        .into_iter()
-        .flatten()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(" ")
+    [
+        &m.size,
+        &m.quality,
+        &m.resolution,
+        &m.mode,
+        &m.style,
+        &m.format,
+    ]
+    .into_iter()
+    .flatten()
+    .map(String::as_str)
+    .collect::<Vec<_>>()
+    .join(" ")
 }
 
 fn logged_cost(cost: Decimal, request_id: RequestId) -> i128 {

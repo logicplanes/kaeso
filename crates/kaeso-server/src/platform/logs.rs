@@ -1234,9 +1234,9 @@ pub struct MediaView {
     pub input: u64,
     #[doc = "Units the provider made, such as images or the length of a sound or of videos."]
     pub output: u64,
-    #[doc = "The size, quality and resolution the request asked for or the provider\n\
-        reported, such as `1024x1024 high`, or the audio format or transcript form, such as\n\
-        `mp3` or `verbose_json`; empty when unknown."]
+    #[doc = "The size, quality, resolution, mode and style the request asked for or the\n\
+        provider reported, such as `1024x1024 high` or `720p pro`, or the audio format or\n\
+        transcript form, such as `mp3` or `verbose_json`; empty when unknown."]
     #[schema(example = "1024x1024 high")]
     pub detail: String,
 }

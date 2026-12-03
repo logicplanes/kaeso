@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.7.5-rc.8"
+    "version": "0.7.5-rc.9"
   },
   "paths": {
     "/platform/v1/auth/demo": {
@@ -44904,7 +44904,7 @@
         "properties": {
           "detail": {
             "type": "string",
-            "description": "The size, quality and resolution the request asked for or the provider\nreported, such as `1024x1024 high`, or the audio format or transcript form, such as\n`mp3` or `verbose_json`; empty when unknown.",
+            "description": "The size, quality, resolution, mode and style the request asked for or the\nprovider reported, such as `1024x1024 high` or `720p pro`, or the audio format or\ntranscript form, such as `mp3` or `verbose_json`; empty when unknown.",
             "example": "1024x1024 high"
           },
           "input": {
@@ -53339,7 +53339,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.7.5-rc.8"
+            "example": "0.7.5-rc.9"
           }
         }
       },
@@ -54304,9 +54304,36 @@
             "description": "The length in whole seconds of the video it applies to, for prices per video.",
             "minimum": 0
           },
+          "duration_above": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The length in seconds a video it applies to is longer than.",
+            "example": 15,
+            "minimum": 0
+          },
           "estimate": {
             "type": "boolean",
             "description": "Whether the provider publishes the price only as an estimate."
+          },
+          "input_video": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it applies to requests that send a video (`true`) or none (`false`)."
+          },
+          "max_pixels": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The most pixels an image it applies to has, width times height.",
+            "example": 2610000,
+            "minimum": 0
           },
           "minimum_seconds": {
             "type": [
@@ -54317,14 +54344,22 @@
             "description": "The fewest seconds a request is billed for, for prices per second, minute or\nhour.",
             "minimum": 0
           },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The generation mode it applies to, as the provider spells it, such as Kling's\n`pro` or HeyGen's `reference_to_video`.",
+            "example": "pro"
+          },
           "of": {
             "type": "string",
-            "description": "Whether the unit is of the input or the output: `input` or `output`.",
+            "description": "Whether the unit is of the input, the output or, for a second, minute or hour, a\nrealtime session's length: `input`, `output` or `session`.",
             "example": "output"
           },
           "per": {
             "type": "string",
-            "description": "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n`million_characters`, `video` or `search`, a web search the provider ran.",
+            "description": "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n`million_characters`, `video`, `million_video_tokens` (the video tokens the provider\nreports) or `search`, a web search the provider ran.",
             "example": "image"
           },
           "quality": {
@@ -54348,10 +54383,25 @@
             ],
             "description": "The image size it applies to, such as `1024x1024`."
           },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The image style it applies to, as the provider spells it, such as Recraft's\n`vector_illustration`.",
+            "example": "vector_illustration"
+          },
           "usd": {
             "type": "string",
             "description": "USD per unit.",
             "example": "0.04"
+          },
+          "voice_control": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it applies to video whose speech uses the voices the request names\n(`true`) or not (`false`)."
           }
         },
         "additionalProperties": false
@@ -54750,7 +54800,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.5-rc.8"
+            "example": "0.7.5-rc.9"
           },
           "github_stars": {
             "type": [
@@ -55528,7 +55578,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.5-rc.8"
+            "example": "0.7.5-rc.9"
           },
           "releases": {
             "type": "array",

@@ -329,6 +329,34 @@ fn running_usage_on_every_chunk_says_the_cost_once_at_the_end() {
     }
 }
 
+// A Chat stream with running usage that breaks before its finish ends with the count so far,
+// which every app gets without a cost: a reply that breaks is not billed.
+#[test]
+fn a_stream_that_breaks_says_its_count_so_far_without_a_cost() {
+    let bytes = fixture(DialectId::OpenAiChat, "streams/usage-every-chunk.sse");
+    let text = String::from_utf8(bytes).unwrap();
+    let before_finish: String = text.split_inclusive("\n\n").take(5).collect();
+    let req = chat_request(r#"{"include_usage":true}"#);
+    let mut decoder =
+        dispatch::stream_decoder(DialectId::OpenAiChat, &EgressCtx::new(&req)).unwrap();
+    let mut events = decoder.feed(before_finish.as_bytes());
+    events.extend(decoder.finish());
+    let so_far = match &events[events.len() - 2..] {
+        [StreamEvent::ResponseDelta(d), StreamEvent::Error(_)] if d.stop.is_none() => {
+            d.usage.clone().unwrap()
+        }
+        other => panic!("the count so far, then the error: {other:?}"),
+    };
+    assert_eq!((so_far.input_tokens, so_far.output_tokens), (12, 4));
+    for (dialect, out) in every_output(&events, &req, &priced()) {
+        assert!(
+            costs(&out).is_empty(),
+            "{dialect:?}: {}",
+            String::from_utf8_lossy(&out)
+        );
+    }
+}
+
 #[test]
 fn a_stream_that_ends_without_its_usage_says_no_cost() {
     let mut start_usage = Usage::default();
