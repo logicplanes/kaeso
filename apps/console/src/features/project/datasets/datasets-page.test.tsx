@@ -574,7 +574,7 @@ describe("the dataset dialogs", () => {
     on("POST", ITEMS, item({ id: "ditem_3" }));
     on("PATCH", ITEM, item());
     on("POST", `${ITEMS}/upload`, { added: 1 });
-    const { user, router } = await renderApp(projectPath("datasets"));
+    const { user, router } = await renderApp(projectPath("evals?tab=datasets"));
     await screen.findByRole("grid", { name: "Datasets" });
 
     await user.keyboard("c");

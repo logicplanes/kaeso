@@ -6,25 +6,27 @@ export type ScorerType = "exact_match" | "contains" | "regex" | "valid_json" | "
 
 export const SCORER_TYPES: readonly ScorerType[] = ["exact_match", "contains", "regex", "valid_json", "json_schema", "judge"];
 
-export const scorerName = (type: string): string =>
-  ({
-    exact_match: () => t("project.evals.scorer.exactMatch", "Exact match"),
-    contains: () => t("project.evals.scorer.contains", "Contains"),
-    regex: () => t("project.evals.scorer.regex", "Regular expression"),
-    valid_json: () => t("project.evals.scorer.validJson", "Valid JSON"),
-    json_schema: () => t("project.evals.scorer.jsonSchema", "JSON Schema"),
-    judge: () => t("project.evals.scorer.judge", "Model as judge"),
-  })[type]?.() ?? type;
+const SCORER_NAMES: Record<string, () => string> = {
+  exact_match: () => t("project.evals.scorer.exactMatch", "Exact match"),
+  contains: () => t("project.evals.scorer.contains", "Contains"),
+  regex: () => t("project.evals.scorer.regex", "Regular expression"),
+  valid_json: () => t("project.evals.scorer.validJson", "Valid JSON"),
+  json_schema: () => t("project.evals.scorer.jsonSchema", "JSON Schema"),
+  judge: () => t("project.evals.scorer.judge", "Model as judge"),
+};
 
-export const stateLabel = (state: string): string =>
-  ({
-    queued: () => t("project.evals.state.queued", "Queued"),
-    running: () => t("project.evals.state.running", "Running"),
-    completed: () => t("project.evals.state.completed", "Completed"),
-    cancelled: () => t("project.evals.state.cancelled", "Cancelled"),
-    budget_exhausted: () => t("project.evals.state.budgetExhausted", "Budget used up"),
-    failed: () => t("project.evals.state.failed", "Failed"),
-  })[state]?.() ?? state;
+export const scorerName = (type: string): string => SCORER_NAMES[type]?.() ?? type;
+
+const STATE_LABELS: Record<string, () => string> = {
+  queued: () => t("project.evals.state.queued", "Queued"),
+  running: () => t("project.evals.state.running", "Running"),
+  completed: () => t("project.evals.state.completed", "Completed"),
+  cancelled: () => t("project.evals.state.cancelled", "Cancelled"),
+  budget_exhausted: () => t("project.evals.state.budgetExhausted", "Budget used up"),
+  failed: () => t("project.evals.state.failed", "Failed"),
+};
+
+export const stateLabel = (state: string): string => STATE_LABELS[state]?.() ?? state;
 
 export const stateTone = (state: string): "info" | "success" | "warning" | "danger" | "neutral" =>
   state === "running" ? "info" : state === "completed" ? "success" : state === "budget_exhausted" ? "warning" : state === "failed" ? "danger" : "neutral";

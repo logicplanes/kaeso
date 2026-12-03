@@ -21,7 +21,7 @@ export function EvalsViews({ org, project, search }: { org: string; project: str
   const go = (view: string) =>
     void navigate({ to: "/orgs/$org/projects/$project/evals", params: { org, project }, search: view === "datasets" ? { tab: "datasets" } : {} });
   if (!runs || search.tab === "datasets") {
-    const scope = search.scope === "archived" || search.scope === "all" ? { scope: search.scope } : {};
+    const scope: Pick<DatasetsSearch, "scope"> = search.scope === "archived" || search.scope === "all" ? { scope: search.scope } : {};
     const tabs = runs ? <ViewTabs value="datasets" onChange={go} /> : undefined;
     return <DatasetsPage org={org} project={project} search={{ ...(runs ? { tab: "datasets" } : {}), ...(dataset ? { dataset } : {}), ...scope, ...add }} tabs={tabs} />;
   }

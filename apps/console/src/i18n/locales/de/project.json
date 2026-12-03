@@ -669,7 +669,7 @@
   "project.evals.title": "Evals",
   "project.evals.listFailed": "Die Evals konnten nicht geladen werden",
   "project.evals.none": "Noch keine Evals",
-  "project.evals.noneHint": "Senden Sie einen Datensatz an Modelle und Prompt-Versionen und vergleichen Sie die Bewertungen ihrer Antworten.",
+  "project.evals.noneHint": "Senden Sie einen Datensatz an Modelle und Prompt-Versionen und vergleichen Sie ihre Bewertungen.",
   "project.evals.readAbout": "Mehr über Evals",
   "project.evals.started": "Eval {name} gestartet",
   "project.evals.giveName": "Geben Sie ihm einen Namen",

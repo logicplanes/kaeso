@@ -109,7 +109,7 @@ const items: EvalItemView[] = [
         output_tokens: 20,
         latency_ms: 800,
         error: null,
-        feedback: [{ name: "helpful", score: 1, kind: "numeric", comment: null, end_user: null, author: null, updated_at: "2026-10-14T09:02:00Z" }],
+        feedback: [{ name: "helpful", score: 1, kind: "numeric", comment: null, user: null, author_kind: "user", author_id: "usr_owner", updated_at: "2026-10-14T09:02:00Z" }],
       },
       {
         candidate_id: "cand_haiku",
