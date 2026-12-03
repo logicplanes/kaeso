@@ -185,6 +185,55 @@ async fn codex_desktops_union_tool_reaches_xai_as_one_object_and_says_so() {
 }
 
 #[tokio::test]
+async fn codex_continues_on_grok_after_an_apply_patch_call() {
+    let env = env().await;
+    let fixture = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../kaeso-codecs/fixtures/openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json"
+    ))
+    .unwrap();
+    let mut body: Value = serde_json::from_str(&fixture).unwrap();
+    body["model"] = json!("grok-4.3");
+    body["stream"] = json!(false);
+    body["input"][1]["content"][0]["text"] =
+        json!("Make greet() take a name. [mock:fixture=providers/xai/recorded-tools-function]");
+    let call_item = body["input"][3].clone();
+    let output_item = body["input"][5].clone();
+    assert_eq!(call_item["type"], "custom_tool_call");
+    assert!(call_item["id"].as_str().unwrap().starts_with("ctc_kaeso_"));
+
+    let r = call(&env, "/v1/responses", Some(&env.key), false, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-adapted"), Some("tools[1]"));
+    let (_, _, sent) = sent(&env).unwrap();
+    assert!(!sent.to_string().contains("custom_tool_call"), "{sent}");
+    assert_eq!(sent["tools"][1]["type"], "function");
+    assert_eq!(sent["tools"][1]["name"], "apply_patch");
+    let replayed: Vec<&Value> = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["call_id"] == call_item["call_id"])
+        .collect();
+    assert_eq!(
+        replayed,
+        [
+            &json!({
+                "type": "function_call",
+                "call_id": call_item["call_id"],
+                "name": "apply_patch",
+                "arguments": serde_json::to_string(&json!({ "input": call_item["input"] })).unwrap(),
+            }),
+            &json!({
+                "type": "function_call_output",
+                "call_id": call_item["call_id"],
+                "output": output_item["output"],
+            }),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn an_anthropic_app_gets_xai_tool_calls_and_streams_in_its_own_format() {
     let env = env().await;
     let r = call(

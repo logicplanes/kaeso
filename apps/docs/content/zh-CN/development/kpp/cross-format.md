@@ -128,7 +128,7 @@ OpenAI Responses 的 `custom` 工具接受自由文本而不是 JSON 参数，�
 
 - **工具。** 函数保留工具的名称，只接受一个字符串参数 `input`。它的描述先是工具自己的描述，然后是一句要求把全部文本放进 `input` 的话，最后是语法，让模型仍然知道格式。服务商不会强制执行该语法。
 - **选择。** `tool_choice: {type: "custom", name}` 强制使用同名的函数。
-- **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用（参见 [Codex 工具历史](#codex-工具历史)）。
+- **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用，发给 Responses 服务商时为 `function_call` 项（参见 [Codex 工具历史](#codex-工具历史)）。
 - **回复。** Responses 回复或流会把对这种函数的调用变回 `custom_tool_call` 项，带有 `input` 文本和以 `ctc_` 开头的 `id`。调用完整后，流一次性发送整个输入：一个 `response.custom_tool_call_input.delta`，然后是 `.done`。参数中没有唯一一个字符串 `input` 时，按原样作为输入。
 - **拒绝。** 除 `type`、`name`、`description` 和 `format` 之外还有其他键（例如 `defer_loading`）的 `custom` 工具，以及除 `type` 和 `name` 之外还有其他键的 `custom` `tool_choice`。
 
@@ -214,7 +214,7 @@ Responses 模型的搜索会像 Claude 的搜索一样到达 Anthropic 应用。
 
 ## Codex 工具历史
 
-在 GPT 模型上开始的 Codex 线程包含只有 OpenAI Responses 才有的项。线程在 Anthropic 或 Chat Completions 上继续时，这些项变为普通的工具调用和结果，因此模型保留历史：
+在 GPT 模型上开始或调用过自由格式工具的 Codex 线程包含只有 OpenAI Responses 才有的项。线程在其他格式上继续时，这些项变为普通的工具调用和结果，因此模型保留历史；其他 Responses 服务商也会这样收到其中一部分，见表格下方：
 
 | Responses 项 | KPP |
 | --- | --- |
@@ -225,7 +225,7 @@ Responses 模型的搜索会像 Claude 的搜索一样到达 Anthropic 应用。
 
 转换后的调用并入相邻的助手轮次，转换后的结果并入相邻的用户轮次，与 `function_call` 和 `function_call_output` 项相同。并行调用仍是一个轮次，其结果紧随其后，这是 Chat Completions 的要求。
 
-OpenAI 原样收到这些项，SpaceX 原样收到其中的 `custom_tool_call` 和 `custom_tool_call_output`：SpaceX 能根据这样的历史作答（`openai_responses/providers/xai/responses/recorded-codex-gpt-history.json`）。SpaceX 接受的是 `shell_call` 项，因此 `local_shell_call` 和 `local_shell_call_output` 按上文作为工具调用和结果发给它。发给 SpaceX 时会省略 GPT 的推理项，因为 SpaceX 无法解密 OpenAI 的 `encrypted_content`，会拒绝该请求（参见 [SpaceX](openai-responses-providers.md#spacex)）。不符合上述形状的项仍是未知块，并像未知块一样被拒绝。
+OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商（如 SpaceX）在原位置收到 `function_call` 和 `function_call_output` 项，代替 `custom_tool_call` 和 `custom_tool_call_output`，调用由自由格式工具变成的函数工具；这些项的 `id` 和 `status` 描述的是自定义项，因此省略。SpaceX 以 422 拒绝没有 `id` 的 `custom_tool_call`，而 Kaeso 从不发送自己的 `ctc_kaeso_…` ID（`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`）。SpaceX 接受的是 `shell_call` 项，因此 `local_shell_call` 和 `local_shell_call_output` 按上文作为工具调用和结果发给它。发给 SpaceX 时会省略 GPT 的推理项，因为 SpaceX 无法解密 OpenAI 的 `encrypted_content`，会拒绝该请求（参见 [SpaceX](openai-responses-providers.md#spacex)）。不符合上述形状的项仍是未知块，并像未知块一样被拒绝。
 
 ## Codex 智能体消息
 

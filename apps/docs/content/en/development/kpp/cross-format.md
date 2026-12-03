@@ -128,7 +128,7 @@ An OpenAI Responses `custom` tool takes free text instead of JSON arguments, in 
 
 - **Tools.** The function keeps the tool's name and takes one string argument, `input`. Its description is the tool's own, then a sentence that asks for the whole text in `input`, then the grammar, so the model still knows the syntax. The provider doesn't enforce the grammar.
 - **Choices.** `tool_choice: {type: "custom", name}` forces the function of that name.
-- **Calls in the conversation.** A `custom_tool_call` becomes a call with the argument `input` ([Codex tool history](#codex-tool-history)).
+- **Calls in the conversation.** A `custom_tool_call` becomes a call with the argument `input`, for Responses providers a `function_call` item ([Codex tool history](#codex-tool-history)).
 - **Replies.** A Responses reply or stream turns a call of such a function back into a `custom_tool_call` item with the `input` text and an `id` starting with `ctc_`. A stream sends the input whole once the call is complete: one `response.custom_tool_call_input.delta`, then `.done`. Arguments without a single `input` string become the input as written.
 - **Refused.** A custom tool with keys other than `type`, `name`, `description` and `format`, such as `defer_loading`, and a custom `tool_choice` with keys other than `type` and `name`.
 
@@ -214,7 +214,7 @@ Streams send a search once its item is done: the `server_tool_use` start, one `i
 
 ## Codex tool history
 
-A Codex thread that started on a GPT model holds items only OpenAI Responses has. When the thread continues on Anthropic or Chat Completions, they become ordinary tool calls and results, so the model keeps the history:
+A Codex thread that started on a GPT model, or that called a freeform tool, holds items only OpenAI Responses has. When the thread continues in another format, they become ordinary tool calls and results, so the model keeps the history; other Responses providers get some of them this way, as described below the table:
 
 | Responses item | KPP |
 | --- | --- |
@@ -225,7 +225,7 @@ A Codex thread that started on a GPT model holds items only OpenAI Responses has
 
 A converted call joins the assistant turn next to it, and a converted result the user turn next to it, as `function_call` and `function_call_output` items do. Parallel calls stay one turn, and their results follow it directly, as Chat Completions requires.
 
-OpenAI gets the items as sent, and SpaceX its `custom_tool_call` and `custom_tool_call_output` items: SpaceX answers from such a history (`openai_responses/providers/xai/responses/recorded-codex-gpt-history.json`). SpaceX gets `local_shell_call` and `local_shell_call_output` as tool calls and results, as above, because it takes `shell_call` items instead. GPT's reasoning items are left out for SpaceX, which can't decrypt OpenAI's `encrypted_content` and would refuse the request ([SpaceX](openai-responses-providers.md#spacex)). An item that doesn't have the shape above stays an unknown block and is refused like one.
+OpenAI gets the items as sent. Responses providers without freeform tools, such as SpaceX, get `custom_tool_call` and `custom_tool_call_output` as `function_call` and `function_call_output` items in the same place, which call the function tool the freeform tool became; the items' `id` and `status` describe the custom items and are left out. SpaceX refuses a `custom_tool_call` without an `id` with a 422, and Kaeso never sends its own `ctc_kaeso_…` ids (`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`). SpaceX gets `local_shell_call` and `local_shell_call_output` as tool calls and results, as above, because it takes `shell_call` items instead. GPT's reasoning items are left out for SpaceX, which can't decrypt OpenAI's `encrypted_content` and would refuse the request ([SpaceX](openai-responses-providers.md#spacex)). An item that doesn't have the shape above stays an unknown block and is refused like one.
 
 ## Codex agent messages
 

@@ -181,6 +181,9 @@ pub(crate) fn for_target<'a>(
             if profile.reasoning_replay == ReasoningReplay::WithoutNullContent {
                 replay::without_null_reasoning_content(&mut draft);
             }
+            if !profile.custom_tools {
+                history::custom_calls_as_function_calls(&mut draft)?;
+            }
             match profile.input_items {
                 InputItems::AsSent => {}
                 InputItems::WithoutAgentMessages => {
