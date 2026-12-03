@@ -59,7 +59,7 @@ pub use profile::{
     RequestProfile, SeedField,
 };
 
-pub(crate) use convert::{PartContext, part_form};
+pub(crate) use convert::{PartContext, cache_control_hint, part_form};
 pub(crate) use request::{
     decode_openrouter_reasoning_fields, has_empty_arrays, is_reasoning_object, message_form,
     spell_out_empty_arrays,

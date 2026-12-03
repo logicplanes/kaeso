@@ -763,3 +763,168 @@ fn chat_replies_and_streams_include_or_exclude_reasoning_according_to_openrouter
     assert!(!extra_out.contains("secret"), "{extra_out}");
     assert!(extra_out.contains(r#""content":"Hi""#), "{extra_out}");
 }
+
+fn grok_build_claude_request(extra: serde_json::Value) -> serde_json::Value {
+    let mut body = json!({
+        "model": "fable-5.2",
+        "stream": true,
+        "stream_options": { "include_usage": true },
+        "max_tokens": 128000,
+        "messages": [
+            { "role": "system", "content": "You are a coding agent." },
+            { "role": "user", "content": [{ "type": "text", "text": "Rename the helper.", "cache_control": { "type": "ephemeral" } }] }
+        ],
+        "tools": [{ "type": "function", "function": { "name": "Read", "parameters": { "type": "object", "properties": { "path": { "type": "string" } } } } }],
+        "user": "user-example",
+        "tool_choice": { "type": "auto" },
+        "output_config": { "effort": "high" }
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    body
+}
+
+fn decode_body(body: &serde_json::Value) -> Result<Request, kaeso_kpp::KppError> {
+    OpenAiChat::decode_request(
+        RequestKind::Generate,
+        &serde_json::to_vec(body).unwrap(),
+        &HeaderList::new(),
+    )
+}
+
+#[test]
+fn anthropic_tool_choice_and_effort_in_a_chat_request_mean_what_they_mean_for_claude() {
+    let req = decode_body(&grok_build_claude_request(json!({}))).unwrap();
+    let Request::Generate(g) = &req else { panic!() };
+    assert_eq!(g.tool_choice, Some(ToolChoice::Auto));
+    assert_eq!(
+        g.reasoning.as_ref().and_then(|r| r.effort.clone()),
+        Some(ReasoningEffort::High)
+    );
+    assert!(
+        !g.extras.fields.contains_key("output_config"),
+        "{:?}",
+        g.extras
+    );
+
+    let mut ctx = EgressCtx::new(&req).with_family("claude-fable");
+    crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap();
+    let enc =
+        crate::dispatch::encode_request(DialectId::AnthropicMessages, &req, &mut ctx).unwrap();
+    let claude: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    assert_eq!(claude["tool_choice"], json!({"type": "auto"}));
+    assert_eq!(claude["output_config"], json!({"effort": "high"}));
+    assert_eq!(claude["thinking"]["type"], "adaptive");
+    assert_eq!(
+        claude["messages"][0]["content"][0]["cache_control"],
+        json!({"type": "ephemeral"}),
+        "the app's breakpoint: {claude}"
+    );
+
+    let mut ctx = EgressCtx::new(&req);
+    OpenAiChat::check(&req, &ctx).unwrap();
+    let enc = OpenAiChat::encode_request(&req, &mut ctx).unwrap();
+    let chat: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    assert_eq!(chat["tool_choice"], "auto");
+    assert_eq!(chat["reasoning_effort"], "high");
+    assert!(chat.get("output_config").is_none(), "{chat}");
+    assert_eq!(
+        chat["messages"][1]["content"][0],
+        json!({"type": "text", "text": "Rename the helper.", "cache_control": {"type": "ephemeral"}}),
+        "a Chat provider such as OpenRouter gets the part as written"
+    );
+
+    for (choice, expected) in [
+        (json!({"type": "none"}), ToolChoice::None),
+        (json!({"type": "any"}), ToolChoice::Required),
+        (
+            json!({"type": "tool", "name": "Read"}),
+            ToolChoice::Tool("Read".into()),
+        ),
+    ] {
+        let req = decode_body(&grok_build_claude_request(json!({ "tool_choice": choice })));
+        let Ok(Request::Generate(g)) = req else {
+            panic!("{choice}: {req:?}")
+        };
+        assert_eq!(g.tool_choice, Some(expected), "{choice}");
+    }
+    let same = decode_body(&grok_build_claude_request(
+        json!({ "reasoning_effort": "high" }),
+    ));
+    assert!(same.is_ok(), "{same:?}");
+}
+
+#[test]
+fn a_cache_breakpoint_claude_cant_read_is_refused_for_claude() {
+    let mut body = grok_build_claude_request(json!({}));
+    body["messages"][1]["content"][0]["cache_control"] = json!({"type": "persistent"});
+    let req = decode_body(&body).unwrap();
+    let ctx = EgressCtx::new(&req);
+    let err = crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap_err();
+    assert!(err.message.contains("cache_control"), "{}", err.message);
+
+    body["messages"][1]["content"][0]["cache_control"] = json!({"type": "ephemeral", "ttl": "1h"});
+    let req = decode_body(&body).unwrap();
+    let mut ctx = EgressCtx::new(&req);
+    let enc =
+        crate::dispatch::encode_request(DialectId::AnthropicMessages, &req, &mut ctx).unwrap();
+    let claude: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    assert_eq!(
+        claude["messages"][0]["content"][0]["cache_control"],
+        json!({"type": "ephemeral", "ttl": "1h"})
+    );
+}
+
+#[test]
+fn anthropic_fields_a_chat_request_cant_carry_are_refused_by_name() {
+    for (extra, param, words) in [
+        (
+            json!({ "output_config": { "effort": "high", "format": { "type": "json_schema" } } }),
+            "output_config.format",
+            "may set only `output_config.effort`",
+        ),
+        (
+            json!({ "output_config": "high" }),
+            "output_config",
+            "may set only `output_config.effort`",
+        ),
+        (
+            json!({ "output_config": { "effort": 3 } }),
+            "output_config.effort",
+            "must be a string",
+        ),
+        (
+            json!({ "reasoning_effort": "low" }),
+            "output_config.effort",
+            "send only one",
+        ),
+        (
+            json!({ "tool_choice": { "type": "tool" } }),
+            "tool_choice",
+            "needs the tool's `name`",
+        ),
+        (
+            json!({ "tool_choice": { "type": "auto", "name": "Read" } }),
+            "tool_choice",
+            "takes no `name`",
+        ),
+        (
+            json!({ "tool_choice": { "type": "any", "disable_parallel_tool_use": true } }),
+            "tool_choice",
+            "holds `disable_parallel_tool_use`",
+        ),
+    ] {
+        let err = decode_body(&grok_build_claude_request(extra.clone())).unwrap_err();
+        assert_eq!(err.param.as_deref(), Some(param), "{extra}");
+        assert!(err.message.contains(words), "{extra}: {}", err.message);
+        assert!(
+            matches!(
+                err.kind,
+                kaeso_kpp::ErrorKind::InvalidRequest | kaeso_kpp::ErrorKind::Unsupported { .. }
+            ),
+            "{extra}: {:?}",
+            err.kind
+        );
+    }
+}

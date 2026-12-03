@@ -287,6 +287,7 @@ fn decode_generate(
     }
 
     req.reasoning = decode_reasoning(w.reasoning_effort, w.reasoning, origin)?;
+    decode_anthropic_effort(&mut req, origin)?;
     if let Some(format) = w.response_format {
         decode_response_format(&mut req, &format, origin)?;
     }
@@ -599,6 +600,89 @@ fn decode_tool(raw: &RawJson, origin: &Origin) -> Result<ToolDef, KppError> {
     Ok(ToolDef::Function(def))
 }
 
+// Grok Build (formerly Cursor) writes Anthropic's `output_config.effort` into Chat Completions
+// requests for Claude models; it means what `reasoning_effort` means.
+fn decode_anthropic_effort(req: &mut GenerateRequest, origin: &Origin) -> Result<(), KppError> {
+    let Some(raw) = req.extras.fields.get("output_config") else {
+        return Ok(());
+    };
+    let unsupported = |param: String| {
+        KppError::unsupported(
+            param.clone(),
+            format!(
+                "`{param}` is an Anthropic Messages setting that a Chat Completions request can't carry; a Chat Completions request may set only `output_config.effort`, which works as `reasoning_effort`."
+            ),
+        )
+        .with_param(param)
+    };
+    let fields = match raw.to_value() {
+        Ok(Value::Object(fields)) => fields,
+        _ => return Err(unsupported("output_config".to_owned())),
+    };
+    if let Some(key) = fields.keys().find(|k| *k != "effort") {
+        return Err(unsupported(format!("output_config.{key}")));
+    }
+    let Some(Value::String(effort)) = fields.get("effort") else {
+        return Err(
+            KppError::invalid_request("`output_config.effort` must be a string.")
+                .with_param("output_config.effort"),
+        );
+    };
+    let effort = ReasoningEffort::from_wire(effort);
+    match &mut req.reasoning {
+        None => {
+            let mut cfg = ReasoningConfig::default();
+            cfg.effort = Some(effort);
+            cfg.extras = Extras::new(origin.clone());
+            req.reasoning = Some(cfg);
+        }
+        Some(cfg) if cfg.effort.is_none() && cfg.budget_tokens.is_none() => {
+            cfg.effort = Some(effort);
+        }
+        Some(cfg) if cfg.effort.as_ref() == Some(&effort) => {}
+        Some(_) => {
+            return Err(KppError::invalid_request(
+                "`output_config.effort` and the request's reasoning settings differ; send only one of them.",
+            )
+            .with_param("output_config.effort"));
+        }
+    }
+    req.extras.fields.shift_remove("output_config");
+    Ok(())
+}
+
+// Grok Build also writes Anthropic's tool choice shape, `{"type": "auto"}`, for Claude models.
+fn decode_anthropic_tool_choice(raw: &RawJson, tag: &str) -> Result<ToolChoice, KppError> {
+    let refused = |text: &str| {
+        KppError::invalid_request(format!(
+            "`tool_choice` {text}; send `\"auto\"`, `\"none\"`, `\"required\"` or `{{\"type\": \"function\", \"function\": {{\"name\": …}}}}`."
+        ))
+        .with_param("tool_choice")
+    };
+    let Ok(Value::Object(fields)) = raw.to_value() else {
+        return Err(refused("is not an object"));
+    };
+    let name = fields.get("name");
+    if let Some(key) = fields
+        .keys()
+        .find(|k| !matches!(k.as_str(), "type" | "name"))
+    {
+        return Err(refused(&format!(
+            "of type `{tag}` holds `{key}`, which Kaeso reads only in Anthropic Messages requests"
+        )));
+    }
+    match (tag, name) {
+        ("auto", None) => Ok(ToolChoice::Auto),
+        ("none", None) => Ok(ToolChoice::None),
+        ("any", None) => Ok(ToolChoice::Required),
+        ("tool", Some(Value::String(name))) if !name.is_empty() => {
+            Ok(ToolChoice::Tool(name.clone()))
+        }
+        ("tool", _) => Err(refused("of type `tool` needs the tool's `name`")),
+        _ => Err(refused(&format!("of type `{tag}` takes no `name`"))),
+    }
+}
+
 fn decode_tool_choice(raw: &RawJson, origin: &Origin) -> Result<ToolChoice, KppError> {
     let unknown = || ToolChoice::Unknown(RawItem::new(origin.clone(), raw.clone()));
     if let Ok(mode) = raw.parse::<String>() {
@@ -609,7 +693,11 @@ fn decode_tool_choice(raw: &RawJson, origin: &Origin) -> Result<ToolChoice, KppE
             _ => unknown(),
         });
     }
-    if type_tag(raw.as_raw()).ok().flatten().as_deref() != Some("function") {
+    let tag = type_tag(raw.as_raw()).ok().flatten();
+    if let Some(tag @ ("auto" | "none" | "any" | "tool")) = tag.as_deref() {
+        return decode_anthropic_tool_choice(raw, tag);
+    }
+    if tag.as_deref() != Some("function") {
         return Ok(unknown());
     }
     let choice: Ext<NamedToolChoice> = parse_ext(raw.as_raw(), "tool_choice", false)?;

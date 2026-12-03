@@ -1,7 +1,7 @@
 use indexmap::IndexMap;
 use kaeso_kpp::{
-    AudioBlock, Base64Source, Block, CacheHint, DocumentBlock, Extras, ImageBlock, KppError,
-    Origin, RawItem, RawJson, RefusalBlock, Source, TextBlock, ToolCallBlock, VideoBlock,
+    AudioBlock, Base64Source, Block, CacheHint, CacheTtl, DocumentBlock, Extras, ImageBlock,
+    KppError, Origin, RawItem, RawJson, RefusalBlock, Source, TextBlock, ToolCallBlock, VideoBlock,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -277,9 +277,31 @@ fn decode_text_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> 
     let mut block = TextBlock::new(known.text);
     block.cache = known
         .prompt_cache_breakpoint
-        .map(|bp| decode_breakpoint(bp, origin));
+        .map(|bp| decode_breakpoint(bp, origin))
+        .or_else(|| extra.get("cache_control").and_then(cache_control_hint));
     block.extras = extras_of(origin, extra, verbatim);
     Ok(Block::Text(block))
+}
+
+// OpenRouter's Chat Completions, and Grok Build (formerly Cursor) for Claude models, mark a cache
+// breakpoint with Anthropic's `cache_control` on a text part. The part keeps it as written for
+// Chat providers; the hint carries it to the others.
+pub(crate) fn cache_control_hint(value: &RawJson) -> Option<CacheHint> {
+    let Ok(Value::Object(fields)) = value.to_value() else {
+        return None;
+    };
+    if fields.get("type").and_then(Value::as_str) != Some("ephemeral")
+        || fields.keys().any(|k| k != "type" && k != "ttl")
+    {
+        return None;
+    }
+    let ttl = match fields.get("ttl") {
+        None => None,
+        Some(Value::String(t)) if t == "5m" => Some(CacheTtl::FiveMinutes),
+        Some(Value::String(t)) if t == "1h" => Some(CacheTtl::OneHour),
+        Some(_) => return None,
+    };
+    Some(CacheHint::new(ttl))
 }
 
 // Nested objects are read as `&RawValue` and then as their own `Ext`, which reports what is
