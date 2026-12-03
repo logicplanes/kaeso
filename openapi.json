@@ -45067,6 +45067,7 @@
           "role",
           "rights",
           "project_rights",
+          "can_mint_platform_keys",
           "access",
           "sso"
         ],
@@ -45075,6 +45076,10 @@
             "type": "string",
             "description": "Whether this session may use the org: `ok`, `needs_2fa` (set up TOTP\nand sign in with it), `needs_sso` (the org manages the account and\nrequires SSO; sign in through its identity provider) or\n`needs_other_sign_in` (this session came from the SSO of an org that\ndoesn't manage the account; sign in with a password or a sign-in link).",
             "example": "ok"
+          },
+          "can_mint_platform_keys": {
+            "type": "boolean",
+            "description": "Whether the user holds what creating, rotating and setting the allowed\nnetworks of the org's platform keys need beyond those endpoints' own\nrights: a platform key acts with the Admin role's rights, so every org\nand every-project right of the built-in Admin role, whatever role grants\nthem. Only from a console session; `false` while the org is scheduled\nfor deletion."
           },
           "org_avatar_url": {
             "type": [

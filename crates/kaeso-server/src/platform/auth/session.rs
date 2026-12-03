@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, SessionId, UserId};
+use kaeso_core::rights::OrgHolding;
 use kaeso_store::pg::{members, sessions as store, totp, users};
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -14,6 +15,7 @@ use crate::platform::audit::Action;
 use crate::platform::cookies;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{RoleRef, org_from_store};
+use crate::platform::orgs::platform_keys;
 use crate::platform::params::Path;
 use crate::platform::views::{ManagedBy, SessionView, UserView};
 use crate::state::AppState;
@@ -48,6 +50,13 @@ pub struct Membership {
         the org is scheduled for deletion. Their rights in one project:\n\
         `orgs/{org}/projects/{project}/my-rights`."]
     pub project_rights: Vec<&'static str>,
+    #[doc = "Whether the user holds what creating, rotating and setting the allowed\n\
+        networks of the org's platform keys need beyond those endpoints' own\n\
+        rights: a platform key acts with the Admin role's rights, so every org\n\
+        and every-project right of the built-in Admin role, whatever role grants\n\
+        them. Only from a console session; `false` while the org is scheduled\n\
+        for deletion."]
+    pub can_mint_platform_keys: bool,
     #[doc = "Whether this session may use the org: `ok`, `needs_2fa` (set up TOTP\n\
         and sign in with it), `needs_sso` (the org manages the account and\n\
         requires SSO; sign in through its identity provider) or\n\
@@ -156,7 +165,10 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
             };
             let mut rights = grant.effective().names();
             let mut project_rights = grant.every_project().names();
-            if m.org_state == "scheduled_for_deletion" {
+            let scheduled = m.org_state == "scheduled_for_deletion";
+            let can_mint_platform_keys =
+                !scheduled && platform_keys::mints_with(&OrgHolding::of(&grant)).is_ok();
+            if scheduled {
                 rights.retain(|r| {
                     r.contains(".view") || r.ends_with(".export") || *r == "org.delete"
                 });
@@ -173,6 +185,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
                 preset: grant.preset_role().map(|p| p.as_str().to_owned()),
                 rights,
                 project_rights,
+                can_mint_platform_keys,
                 access,
             })
         })

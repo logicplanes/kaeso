@@ -77,7 +77,7 @@ docker compose exec gateway kaeso-gateway openapi > openapi.json
 - **智能体可以访问指定了权限的路由。** 即平台密钥可以使用的所有 `orgs/{org}/*` 路由、指定了 `instance.*` 权限的 `instance/*` 路由，以及指定了 `account.*` 权限的 `me/*` 路由。其他路由会对智能体返回 403（[工具](mcp.md#工具)）。
 - **密钥放在 `Authorization` 中。** Platform API 从不读取 `x-api-key`。
 - **平台访问权限在创建密钥时选择**，即 `"access": "platform"` 或 `"both"`。默认为 `inference`，授予平台访问权限需要 `keys.platform_access.grant` 权限（[API 密钥](../console/api-keys.md)）。
-- **平台密钥只能在会话中创建**，且创建者必须拥有管理员角色的全部权限。平台密钥从不调用模型。
+- **平台密钥只能在会话中创建**，且创建者必须拥有管理员角色的全部权限。轮换平台密钥和更改其允许的网络同样如此；`auth/session` 在每个组织的 `can_mint_platform_keys` 中说明用户是否拥有这些权限。平台密钥从不调用模型。
 - **密钥通过一个请求轮换。** `POST …/keys/{key}/rotate`、`…/service-accounts/{account}/keys/{key}/rotate` 和 `orgs/{org}/platform-keys/{key}/rotate` 接受 `grace_hours`（0、1、24 或 168）以及新密钥的过期时间。它们返回保留旧密钥设置的新密钥，所需条件与创建该密钥相同，另需管理该密钥的权限（[轮换密钥](../console/api-keys.md#轮换密钥)）。
 - **组织策略作用于会话和智能体。** 要求单点登录的组织会对其管理的账户的会话返回 403，除非会话来自其身份提供商；访客的会话可以通过。要求双重验证的组织会对没有第二重验证的会话返回 403。例外是来自在该组织有效的单点登录的会话：即其自己的单点登录，或管理该账户的组织的单点登录（见[受管理的账户](../self-hosting/sign-in.md#受管理的账户)）。
 - **未知密钥会被限流。** 来自同一地址、使用未知密钥的请求过多时（两个 API 合并计算），会收到 `429 rate_limited` 和 `Retry-After`（[API 密钥查找失败](../self-hosting/configuration.md#api-密钥查找失败)）。

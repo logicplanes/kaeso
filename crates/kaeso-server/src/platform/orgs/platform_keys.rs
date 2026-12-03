@@ -3,7 +3,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, OrgPlatformKeyId};
 use kaeso_core::keys::KeyKind;
-use kaeso_core::rights::{OrgHolding, OrgPreset, OrgRight, Right};
+use kaeso_core::rights::{GrantCheckError, OrgHolding, OrgPreset, OrgRight, Right};
 use kaeso_store::pg::keys;
 use secrecy::ExposeSecret;
 use serde::Deserialize;
@@ -71,14 +71,18 @@ pub async fn create(
 
 fn may_mint(ctx: &Ctx) -> ApiResult<()> {
     ctx.session()?;
+    mints_with(&ctx.org()?.holding())?;
+    Ok(())
+}
+
+// `auth/session` answers `can_mint_platform_keys` with this check, so the console offers
+// exactly what these endpoints allow.
+pub fn mints_with(holding: &OrgHolding) -> Result<(), GrantCheckError> {
     let admin = OrgHolding {
         org: OrgPreset::Admin.rights(),
         every_project: OrgPreset::Admin.project_rights(),
     };
-    ctx.org()?
-        .holding()
-        .check_change(&OrgHolding::default(), &admin)?;
-    Ok(())
+    holding.check_change(&OrgHolding::default(), &admin)
 }
 
 async fn mint(
