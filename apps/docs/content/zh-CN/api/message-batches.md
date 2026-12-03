@@ -1,6 +1,6 @@
 ---
 title: 消息批处理 API
-description: 使用 Anthropic 的 Message Batches API，以半价运行大量 Messages 请求，同时遵守你的密钥和限额。
+description: 使用 Anthropic 的 Message Batches API，以半价运行大量 Messages 请求，同时遵守您的密钥和限额。
 order: 5
 ---
 

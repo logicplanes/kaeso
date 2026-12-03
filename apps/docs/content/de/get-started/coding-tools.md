@@ -167,6 +167,16 @@ qwen --auth-type openai -m claude-sonnet-5-5
 
 Der Schlüssel des Modells ist sein Name in Ihrem Kaeso-Projekt. Mit `mediaInput: "assets"` sendet OpenCode Bilder als System-One-Assets, die Form, die Kaeso liest; Kaeso legt sie dorthin, wo der Anbieter des Modells sie erwartet.
 
+## Grok Build Desktop-App einrichten
+
+Die Desktop-App von Grok Build (früher Cursor) ruft Kaeso als OpenAI-Endpunkt auf, in den Tarifen von Grok Build, die eigene API-Schlüssel annehmen ([Bring your own API key](https://grok.com/help/models-and-usage/api-keys)). Grok Build sendet jede Anfrage von seinen eigenen Servern, daher muss Ihre Installation unter der Adresse, die Sie eintragen, aus dem Internet erreichbar sein.
+
+1. Öffnen Sie **Grok Build Settings** › **Models**. Das Agents Window hat eigene Einstellungen: Öffnen Sie sie mit dem Zahnrad unten links, dann **Models** › **API Keys**.
+2. Tragen Sie einen Kaeso-API-Schlüssel als OpenAI-API-Schlüssel ein und `https://kaeso.example.com/v1` unter **Override OpenAI Base URL**.
+3. Wählen Sie unter **Add or search model** den Eintrag **Add Custom Model**, und fügen Sie jedes Modell einzeln mit seinem Namen in Ihrem Projekt hinzu.
+
+Grok Build sendet jede Anfrage als Chat Completions, und Kaeso übersetzt sie für den Anbieter des Modells. Die Namen von Claude- und Gemini-Modellen, etwa `claude-opus-5-5`, sendet es an seine eigenen Schlüssel für Anthropic und Google statt an Ihre Basis-URL. Geben Sie einem solchen Modell einen [Alias](../console/models-and-aliases.md#alias-erstellen), etwa `opus-5.5`, und fügen Sie den Alias hinzu. Sendet Grok Build den Alias als Anzeigenamen, `Opus 5.5`, findet Kaeso ihn auch so ([Namen, wie Apps sie zeigen](../console/models-and-aliases.md#namen-wie-apps-sie-zeigen)).
+
 ## Grok Build TUI einrichten
 
 Die Grok Build TUI (`grok`) spricht Anthropic Messages, OpenAI Responses und Chat Completions, eines je Anbieter ([Einstellungen von Grok Build](https://docs.grok.com/build/settings)). Tragen Sie Kaeso in `~/.grok/config.toml` als Anbieter ein, und ein Modell für jedes Modell Ihres Projekts, das Sie nutzen möchten:
@@ -186,7 +196,7 @@ default = "claude-sonnet"
 session_summary = "claude-sonnet"
 ```
 
-Die Basis-URL ist für jedes `api_backend` dieselbe. Kaeso übersetzt zwischen ihnen, also funktioniert `messages` für jedes Modell; tragen Sie einen zweiten Anbieter mit `responses` für GPT- und Grok-Modelle ein, wenn Sie deren eigenes Format möchten. Setzen Sie auch `session_summary`: Sonst schreibt die TUI Sitzungstitel mit ihrem eigenen Grok-Modell, das Ihr Projekt womöglich nicht hat.
+Die Basis-URL ist für jedes `api_backend` dieselbe. Kaeso übersetzt zwischen ihnen, also funktioniert `messages` für jedes Modell; tragen Sie einen zweiten Anbieter mit `responses` für GPT- und Grok-Modelle ein, wenn Sie deren eigenes Format möchten. Setzen Sie auch `session_summary`: Sonst schreibt die TUI Sitzungstitel mit ihrem eigenen Grok-Modell, das Ihr Projekt womöglich nicht hat. Damit sie einen Reasoning-Aufwand sendet, etwa mit `--reasoning-effort`, geben Sie dem Modell seine Stufen mit `reasoning_efforts = ["low", "medium", "high"]`; ohne sie sendet die TUI keinen.
 
 ## Andere Tools einrichten
 

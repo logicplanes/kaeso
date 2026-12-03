@@ -36,7 +36,7 @@ order: 3
 
 Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com/token` 的服务账号密钥，否则拒绝。它像其他密钥一样加密保存整个文件，之后不再显示；列表显示服务账号的电子邮件地址、所属项目、位置以及密钥 ID 的末四位。每个请求中，Kaeso 用该密钥签署令牌请求，在 Google 换取有效期一小时的访问令牌，并在内存中保留该令牌，直到过期前五分钟。Google 拒绝该密钥时，应用会收到服务商密钥被拒绝的错误。
 
-要调用其他位置，请在密钥菜单中选择**编辑**。要为同一个服务账号使用新的密钥文件，请选择**替换**。Kaeso 保存密钥后，请删除你下载的文件。
+要调用其他位置，请在密钥菜单中选择**编辑**。要为同一个服务账号使用新的密钥文件，请选择**替换**。Kaeso 保存密钥后，请删除您下载的文件。
 
 ## Cloudflare AI Gateway 密钥
 
@@ -55,7 +55,7 @@ Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com
 
 对于 Amazon Bedrock，服务商密钥注明其请求运行所在的区域，并以三种方式之一登录。在**服务商**页面选择**添加服务商密钥**，然后选择 **Amazon Bedrock**，并回答 **Kaeso 如何登录 Amazon Bedrock？**：
 
-- **Bedrock API 密钥。** 在 [Amazon Bedrock 控制台](https://console.aws.amazon.com/bedrock/)中选择 **API keys**，然后在 **Long-term API keys** 或 **Short-term API keys** 下生成密钥（见 [Bedrock API 密钥](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)）。长期密钥以 `ABSK` 开头，有效期至你设置的到期时间。短期密钥以 `bedrock-api-key-` 开头，最多有效 12 小时，且只能在生成它的区域使用，因此请在它过期前在 Kaeso 中替换它。粘贴密钥并选择其**区域**：密钥调用其模型的区域；对于短期密钥，即生成它的区域。
+- **Bedrock API 密钥。** 在 [Amazon Bedrock 控制台](https://console.aws.amazon.com/bedrock/)中选择 **API keys**，然后在 **Long-term API keys** 或 **Short-term API keys** 下生成密钥（见 [Bedrock API 密钥](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)）。长期密钥以 `ABSK` 开头，有效期至您设置的到期时间。短期密钥以 `bedrock-api-key-` 开头，最多有效 12 小时，且只能在生成它的区域使用，因此请在它过期前在 Kaeso 中替换它。粘贴密钥并选择其**区域**：密钥调用其模型的区域；对于短期密钥，即生成它的区域。
 - **访问密钥。** IAM 用户的访问密钥，在 AWS 控制台的 **Security credentials** 下创建（见[管理访问密钥](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html)）。填写**访问密钥 ID** 和**秘密访问密钥**；对于临时凭证，还要填写**会话令牌**，临时凭证过期后即失效。Kaeso 用它们以 [Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv4.html) 为每个请求签名；列表显示访问密钥 ID。
 - **网关的 AWS 身份。** 仅对实例管理员显示，且仅在实例通过 `aws.ambient_credentials` 允许时可用（见[配置](../self-hosting/configuration.md#服务商调用)）。Kaeso 使用其运行时的 AWS 身份为每个请求签名：按 AWS SDK 的顺序依次为 `AWS_*` 环境变量、Web 身份令牌（EKS 上服务账户的 IAM 角色）、ECS 或 EKS 的容器角色，以及 EC2 实例角色。填写**要代入的角色**后，Kaeso 改为通过 STS `AssumeRole` 登录；角色的信任策略要求时，还要填写**外部 ID**。Kaeso 会在临时凭证过期前五分钟续期。列表显示角色名称，没有角色时显示 `gateway`。
 
@@ -68,7 +68,7 @@ Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com
 对于 Azure，服务商密钥属于某个 Azure OpenAI 或 Foundry 资源，并注明该资源的端点。它可以用资源密钥登录，也可以用 Microsoft Entra ID 服务主体登录。在**服务商**页面选择**添加服务商密钥**，然后选择 **Azure**，并回答 **Kaeso 如何登录 Azure？**：
 
 - **资源密钥。** 在 [Azure 门户](https://portal.azure.com/)中打开该资源及其 **Resource Management → Keys and Endpoint** 页面（见[查找密钥和端点](https://learn.microsoft.com/en-us/azure/ai-services/authentication)）。复制 **KEY 1** 或 **KEY 2**，以及 **Endpoint**，例如 `https://example.openai.azure.com`。以 `.services.ai.azure.com` 或 `.cognitiveservices.azure.com` 结尾的端点也可以，一并粘贴的 `/openai/v1` 会被去掉。粘贴密钥和端点。Kaeso 把密钥放在 `api-key` 中发送。
-- **Microsoft Entra ID。** 适用于关闭了密钥访问的资源。在 [Microsoft Entra 管理中心](https://entra.microsoft.com/)的 **App registrations** 下注册应用并为其添加客户端密码；在资源上为该应用分配 **Cognitive Services OpenAI User** 角色。填写**目录（租户）ID**（或租户的某个域名）、**应用程序（客户端）ID**、客户端密码的值以及资源的端点。Kaeso 通过[客户端凭据授予](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow)用密码换取访问令牌，范围为 `https://cognitiveservices.azure.com/.default`，除非你选择 `https://ai.azure.com/.default`，并把每个令牌作为 Bearer 发送。令牌在过期前五分钟续期。Entra ID 拒绝密码时（例如密码已过期），该密钥显示**已退出登录**，可以更改服务商密钥的人会收到邮件，**替换**可以填写新的密码。
+- **Microsoft Entra ID。** 适用于关闭了密钥访问的资源。在 [Microsoft Entra 管理中心](https://entra.microsoft.com/)的 **App registrations** 下注册应用并为其添加客户端密码；在资源上为该应用分配 **Cognitive Services OpenAI User** 角色。填写**目录（租户）ID**（或租户的某个域名）、**应用程序（客户端）ID**、客户端密码的值以及资源的端点。Kaeso 通过[客户端凭据授予](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow)用密码换取访问令牌，范围为 `https://cognitiveservices.azure.com/.default`，除非您选择 `https://ai.azure.com/.default`，并把每个令牌作为 Bearer 发送。令牌在过期前五分钟续期。Entra ID 拒绝密码时（例如密码已过期），该密钥显示**已退出登录**，可以更改服务商密钥的人会收到邮件，**替换**可以填写新的密码。
 
 Kaeso 调用该资源的 OpenAI v1 API，即 `{endpoint}/openai/v1`。请求指定的是该资源的部署：Kaeso 发送模型 ID，部署名称不同时发送模型的**服务商模型 ID**（[更改模型的参数](models-and-aliases.md#更改模型的参数)）。
 

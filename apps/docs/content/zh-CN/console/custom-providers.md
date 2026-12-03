@@ -55,7 +55,7 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 
 自定义服务商还可以在其基础 URL 上提供 OpenAI 的媒体 API。打开服务器会应答的每一项；之后 Kaeso 会把该 API 中发给这个服务商模型的请求，以 OpenAI 自己的格式发到那里：
 
-| 开关 | 你的服务器应答 | 应用调用 |
+| 开关 | 您的服务器应答 | 应用调用 |
 | --- | --- | --- |
 | **提供图片** | `POST /v1/images/generations` 和 `/v1/images/edits` | [Images API](../api/images.md) |
 | **提供语音** | `POST /v1/audio/speech` | [Audio API](../api/audio.md) 的语音 |
