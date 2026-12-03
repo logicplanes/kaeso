@@ -1,9 +1,6 @@
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
 
-test.describe.configure({ mode: "serial" });
-test.use({ reducedMotion: "no-preference" });
-
 // The largest burst of shifts nobody asked for (web.dev's CLS: gaps under 1 s, at most 5 s), per page and width, and every
 // column header that moved or changed width after it was drawn.
 const MOST = 0.01;
@@ -87,10 +84,12 @@ async function slowly(context: BrowserContext, page: Page): Promise<void> {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 2 });
 }
 
-let cookies: Cookie[] = [];
-let paths: Record<string, string> = {};
+interface Owner {
+  cookies: Cookie[];
+  paths: Record<string, string>;
+}
 
-test.beforeAll(async ({ browser }) => {
+async function signInWithPages(browser: Browser): Promise<Owner> {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
@@ -124,7 +123,7 @@ test.beforeAll(async ({ browser }) => {
         data: { model: "gpt-5.4-mini", messages: [{ role: "user", content }] },
       });
     const p = `/orgs/${org}/projects/${project}`;
-    paths = {
+    const paths = {
       "organization overview": `/orgs/${org}`,
       "project overview": p,
       analytics: `${p}/analytics`,
@@ -144,11 +143,11 @@ test.beforeAll(async ({ browser }) => {
       "organization logging": `/settings/orgs/${org}/logging`,
       about: "/settings/about",
     };
-    cookies = await context.cookies();
+    return { cookies: await context.cookies(), paths };
   } finally {
     await context.close();
   }
-});
+}
 
 // Counts the page's open requests and when the last one started or ended.
 function traffic(page: Page): { open: number; last: number } {
@@ -173,11 +172,11 @@ async function measure(
   browser: Browser,
   width: keyof typeof WIDTHS,
   path: string,
-  signedIn = true,
+  cookies: Cookie[] = [],
 ): Promise<{ value: number; shifts: Shift[]; headers: string[] }> {
   const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "no-preference" });
   try {
-    if (signedIn) await context.addCookies(cookies);
+    await context.addCookies(cookies);
     await context.addInitScript(OBSERVE);
     const page = await context.newPage();
     await slowly(context, page);
@@ -198,14 +197,20 @@ async function measure(
 
 const report = (burst: { value: number; shifts: Shift[] }) => burst.shifts.map((s) => `${s.value.toFixed(4)} at ${s.t} ms: ${s.sources.join("; ")}`).join("\n");
 
-for (const width of ["desktop", "phone"] as const) {
+// One width per spec file, so the CI parts can run them side by side.
+export function pagesHoldStill(width: keyof typeof WIDTHS): void {
+  test.use({ reducedMotion: "no-preference" });
+  let owner: Owner = { cookies: [], paths: {} };
+  test.beforeAll(async ({ browser }) => {
+    owner = await signInWithPages(browser);
+  });
   test(`pages hold still while they load slowly on a ${width}`, async ({ browser }) => {
     test.setTimeout(600_000);
     const failures: string[] = [];
-    const signIn = await measure(browser, width, "/sign-in", false);
+    const signIn = await measure(browser, width, "/sign-in");
     if (signIn.value >= MOST) failures.push(`sign-in: ${signIn.value.toFixed(4)}\n${report(signIn)}`);
-    for (const [name, path] of Object.entries(paths)) {
-      const burst = await measure(browser, width, path);
+    for (const [name, path] of Object.entries(owner.paths)) {
+      const burst = await measure(browser, width, path, owner.cookies);
       if (burst.value >= MOST) failures.push(`${name}: ${burst.value.toFixed(4)}\n${report(burst)}`);
       if (burst.headers.length) failures.push(`${name}: ${burst.headers.join("; ")}`);
     }

@@ -84,7 +84,7 @@ node apps/console/scripts/stack.mjs up --e2e
 KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 ```
 
-Die Specs bauen aufeinander auf, beginnend mit `01-public`, das die Installation einrichtet. CI führt sie in fünf Teilen aus, und eine neue Spec läuft in Teil 5, sofern `PART_1`, `PART_2`, `PART_3` oder `PART_4` in `.github/workflows/ci.yml` sie nicht nennt. Ein Test schlägt bei jedem Fehler fehl, den der Browser meldet, auch bei einem `console.error`. Specs importieren deshalb `test` und `expect` aus `apps/console/e2e/support.ts`.
+Die Specs bauen aufeinander auf, beginnend mit `01-public`, das die Installation einrichtet. CI führt sie in fünf Teilen aus, und eine neue Spec läuft in Teil 5, sofern `PART_1`, `PART_2`, `PART_3` oder `PART_4` in `.github/workflows/ci.yml` sie nicht nennt. Die Teile sollten etwa gleich lange dauern. Eine Spec, die ihre eigenen Daten mitbringt, kann in jedem Teil laufen. Eine lange wird deshalb in Dateien aufgeteilt und in kürzeren Teilen genannt, wie die Prüfungen auf Telefonbreite und Layoutverschiebungen nach Bereich und Breite. Ein Test schlägt bei jedem Fehler fehl, den der Browser meldet, auch bei einem `console.error`. Specs importieren deshalb `test` und `expect` aus `apps/console/e2e/support.ts`.
 
 ### Die Dokumentations-Website
 
