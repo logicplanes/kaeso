@@ -108,9 +108,9 @@ Plattform-Schlüssel sind für Skripte und Infrastruktur, die die ganze Organisa
 1. Öffnen Sie in den **Organisationseinstellungen** die Seite **Plattform-Schlüssel** und wählen Sie **Plattform-Schlüssel erstellen**.
 2. Geben Sie an, was den Schlüssel verwendet und wann er abläuft. Die Optionen und die maximale Schlüssellaufzeit der Organisation sind dieselben wie bei API-Schlüsseln.
 
-Einen Plattform-Schlüssel zu erstellen erfordert das Recht **Plattform-Schlüssel erstellen**, eine Konsolensitzung und eine kürzliche Anmeldung. Plattform-Schlüssel deaktivieren, aktivieren und archivieren Sie wie API-Schlüssel, mit dem Recht **Plattform-Schlüssel deaktivieren**; hat eine Person einen Plattform-Schlüssel deaktiviert, aktiviert ihn nur eine Person.
+Einen Plattform-Schlüssel zu erstellen erfordert das Recht **Plattform-Schlüssel erstellen**, jedes Recht der Rolle Admin, eine Konsolensitzung und eine kürzliche Anmeldung. Eine Rolle mit jedem Recht der Rolle Admin genügt, wie auch immer sie heißt; fehlt eines, bleiben **Plattform-Schlüssel erstellen**, **Rotieren** und das Bearbeiten der erlaubten Netzwerke eines Schlüssels deaktiviert und nennen den Grund. Plattform-Schlüssel deaktivieren, aktivieren und archivieren Sie wie API-Schlüssel, mit dem Recht **Plattform-Schlüssel deaktivieren**; hat eine Person einen Plattform-Schlüssel deaktiviert, aktiviert ihn nur eine Person.
 
-**Rotieren** im Menü eines Plattform-Schlüssels funktioniert wie das [Rotieren eines API-Schlüssels](#schlüssel-rotieren) und behält den Namen des Schlüssels. Es erfordert beide Rechte, eine Konsolensitzung und eine kürzliche Anmeldung.
+**Rotieren** im Menü eines Plattform-Schlüssels funktioniert wie das [Rotieren eines API-Schlüssels](#schlüssel-rotieren) und behält den Namen des Schlüssels. Es erfordert beide Rechte, jedes Recht der Rolle Admin, eine Konsolensitzung und eine kürzliche Anmeldung.
 
 Wählen Sie einen Plattform-Schlüssel, um seine Details zu öffnen: wer ihn wann erstellt hat, wann er abläuft, wann er zuletzt verwendet wurde, seine ID und die Aktionen seines Menüs. Nach einer Rotation verbinden **Ersetzt durch** und **Rotiert aus** den alten und den neuen Schlüssel, die denselben Namen tragen. Ein Plattform-Schlüssel, den das Audit-Log der Organisation nennt, öffnet dieselben Details.
 

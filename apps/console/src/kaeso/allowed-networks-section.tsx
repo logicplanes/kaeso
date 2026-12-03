@@ -17,6 +17,7 @@ export function AllowedNetworksSection({
   hint,
   spacing = "none",
   canEdit,
+  disabledReason,
   save: run,
   invalidates,
   warnsOwnAddress = false,
@@ -27,6 +28,7 @@ export function AllowedNetworksSection({
   hint: string;
   spacing?: "settings" | "none";
   canEdit: boolean;
+  disabledReason?: string | undefined;
   save: (networks: string[]) => Promise<unknown>;
   invalidates: QueryKey[];
   warnsOwnAddress?: boolean;
@@ -64,8 +66,14 @@ export function AllowedNetworksSection({
       spacing={spacing}
       {...(description ? { description } : {})}
       actions={
-        canEdit && draft === null ? (
-          <Button size="sm" variant="ghost" aria-label={t("kaeso.networks.edit", "Edit allowed networks")} onClick={() => setDraft(networks.join("\n"))}>
+        (canEdit || disabledReason) && draft === null ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t("kaeso.networks.edit", "Edit allowed networks")}
+            {...(canEdit ? {} : { disabled: true, disabledReason })}
+            onClick={() => setDraft(networks.join("\n"))}
+          >
             {t("common.edit", "Edit")}
           </Button>
         ) : undefined

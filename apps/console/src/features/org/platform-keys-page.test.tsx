@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, org, signedIn, withRights } from "~/test/fixtures";
+import { ORG, asAdmin, membership, org, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { createdPlatformKey, fill, hoverReason, notifications, paged, platformKey } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -502,5 +502,90 @@ describe("a platform key's allowed networks", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("platform keys for a member without every Admin right", () => {
+  const REFUSAL = "You need every right of the Admin role, which the key acts with; ask an owner or admin.";
+  const keyKeeper = (canMint: boolean) =>
+    signedIn({
+      session: whoAmI({
+        memberships: [
+          membership({
+            role: { id: "role_keys", kind: "custom", name: "Key keeper" },
+            preset: null,
+            rights: ["org.view", "members.view", "platform_keys.view", "platform_keys.create", "platform_keys.revoke"],
+            project_rights: [],
+            can_mint_platform_keys: canMint,
+          }),
+        ],
+      }),
+    });
+
+  it("disables creating, rotating and the allowed networks with what the member lacks, and keeps the rest", async () => {
+    keyKeeper(false);
+    on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
+    on("GET", "orgs/:org/platform-keys/:key", platformKey());
+    const { user } = await renderApp(PATH);
+    await cellOf("Terraform");
+    const create = screen.getByRole("button", { name: "Create platform key" });
+    expect(create).toHaveAttribute("aria-disabled", "true");
+    await hoverReason(user, create, REFUSAL);
+    await user.keyboard("c");
+    expect(screen.queryByRole("dialog", { name: "Create platform key" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Actions for Terraform" }));
+    expect(await screen.findByRole("menuitem", { name: "Disable" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("menuitem", { name: "Archive" })).not.toHaveAttribute("aria-disabled");
+    const rotate = screen.getByRole("menuitem", { name: /Rotate/ });
+    expect(rotate).toHaveAttribute("aria-disabled", "true");
+    expect(rotate).toHaveTextContent(REFUSAL);
+    await user.click(rotate);
+    expect(screen.queryByRole("dialog", { name: /Rotate Terraform/ })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(await cellOf("Terraform"));
+    const sheet = await screen.findByRole("dialog", { name: "Terraform" });
+    const edit = await within(sheet).findByRole("button", { name: "Edit allowed networks" });
+    expect(edit).toHaveAttribute("aria-disabled", "true");
+    await hoverReason(user, edit, REFUSAL);
+    await user.click(edit);
+    expect(within(sheet).queryByRole("textbox", { name: "Networks" })).not.toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/platform-keys")).toHaveLength(0);
+  });
+
+  it("offers everything once the API says the member holds every Admin right, whatever the role is called", async () => {
+    keyKeeper(true);
+    on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
+    on("GET", "orgs/:org/platform-keys/:key", platformKey());
+    const { user } = await renderApp(`${PATH}?key=opk_terraform`);
+    const sheet = await screen.findByRole("dialog", { name: "Terraform" });
+    expect(await within(sheet).findByRole("button", { name: "Edit allowed networks" })).not.toHaveAttribute("aria-disabled");
+    await user.click(within(sheet).getByRole("button", { name: "Actions for Terraform" }));
+    expect(await screen.findByRole("menuitem", { name: "Rotate" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("leaves an Admin every action", async () => {
+    asAdmin();
+    on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
+    on("GET", "orgs/:org/platform-keys/:key", platformKey());
+    const { user } = await renderApp(`${PATH}?key=opk_terraform`);
+    const sheet = await screen.findByRole("dialog", { name: "Terraform" });
+    expect(await within(sheet).findByRole("button", { name: "Edit allowed networks" })).not.toHaveAttribute("aria-disabled");
+    await user.click(within(sheet).getByRole("button", { name: "Actions for Terraform" }));
+    expect(await screen.findByRole("menuitem", { name: "Rotate" })).not.toHaveAttribute("aria-disabled");
+    await user.keyboard("{Escape}");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("button", { name: "Create platform key" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("hides editing an archived key's networks without a reason", async () => {
+    keyKeeper(false);
+    on("GET", "orgs/:org/platform-keys", paged([platformKey({ state: "archived" })]));
+    on("GET", "orgs/:org/platform-keys/:key", platformKey({ state: "archived" }));
+    await renderApp(`${PATH}?key=opk_terraform`);
+    const sheet = await screen.findByRole("dialog", { name: "Terraform" });
+    expect(await within(sheet).findByText("No list of its own; the organization's networks apply.")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Edit allowed networks" })).not.toBeInTheDocument();
   });
 });

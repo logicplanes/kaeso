@@ -54,6 +54,7 @@ export function membership(overrides: Partial<Membership> = {}): Membership {
     preset: "owner",
     rights: ALL_ORG_RIGHTS,
     project_rights: ALL_PROJECT_RIGHTS,
+    can_mint_platform_keys: true,
     access: "all",
     sso: false,
     ...overrides,

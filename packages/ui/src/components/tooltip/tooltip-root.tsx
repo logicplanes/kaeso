@@ -9,7 +9,7 @@ import { KAESO_TOOLTIP_DEFAULT_VARIANTS, KAESO_TOOLTIP_VARIANTS, type TooltipPro
 import type { TriggerProps, TriggerPropsStore } from "./trigger-props.js";
 
 // A tooltip is a dark island in both themes, so it never reads as another light control beside the one it names.
-const popupClasses = "z-70 flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs popup-motion";
+const popupClasses = "flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs popup-motion";
 
 export function TooltipRoot({
   content,
@@ -33,7 +33,14 @@ export function TooltipRoot({
     >
       <BaseTooltip.Trigger render={(props) => <HandOver store={triggerProps} props={props} />} {...(delay !== undefined ? { delay } : {})} />
       <BaseTooltip.Portal container={usePortalContainer()}>
-        <BaseTooltip.Positioner positionMethod="fixed" collisionBoundary={pageBoundary()} side={side} sideOffset={sideOffset} collisionPadding={8}>
+        <BaseTooltip.Positioner
+          positionMethod="fixed"
+          collisionBoundary={pageBoundary()}
+          side={side}
+          sideOffset={sideOffset}
+          collisionPadding={8}
+          className="z-70"
+        >
           <TooltipPopup shape={shape}>
             <span>{content}</span>
             {shortcut && <Kbd keys={shortcut} />}

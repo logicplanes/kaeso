@@ -436,6 +436,7 @@
   "org.platformKeys.loadFailed": "The platform keys couldn't load",
   "org.platformKeys.loadOneFailed": "Couldn't load this platform key.",
   "org.platformKeys.nameIt": "Give the key a name",
+  "org.platformKeys.needsAdminRights": "You need every right of the Admin role, which the key acts with; ask an owner or admin.",
   "org.platformKeys.networksEmpty": "No list of its own; the organization's networks apply.",
   "org.platformKeys.networksHint": "One network per line, inside the organization's list; empty leaves just that list.",
   "org.platformKeys.noneActive": "No active platform keys",
