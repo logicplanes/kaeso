@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 kaeso-update.workspace = true
+kaeso-crypto.workspace = true
 axum.workspace = true
 tokio.workspace = true
 reqwest.workspace = true

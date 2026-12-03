@@ -29,6 +29,18 @@ HTTPS requests can fail for a minute while Caddy gets the certificate. Run `dock
 
 Caddy keeps its certificates in the `caddy_data` volume. With `KAESO_DOMAIN=localhost`, it signs one with its own local authority instead ([trying it on your computer](installation.md#trying-it-on-your-computer)).
 
+## Key exchange
+
+Caddy offers the hybrid post-quantum key exchange `X25519MLKEM768` first, which joins ML-KEM-768 to X25519, and then `x25519`, `secp256r1` and `secp384r1`. Browsers and SDKs that have ML-KEM use it, so a recording of their traffic can't be decrypted later with a quantum computer; every other client still connects. The gateway does the same for every connection it opens, to providers, KPMR, the update check, webhooks, MCP servers, identity providers and its databases.
+
+Check what an address settles on with the same TLS settings the gateway uses:
+
+```bash
+docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+```
+
+It prints the TLS version, the key exchange, whether it is post-quantum and the key of the certificate. Without addresses, it checks every address the settings name: KPMR, the release feed, ClickHouse, Valkey, the trace collector, mail with implicit TLS and every provider's base URL. `--ca` adds a PEM file of authorities to trust, and `--require-post-quantum` makes it exit with 1 unless every address settled on a post-quantum key exchange. [`kaeso_tls_key_exchanges_total`](monitoring.md#metrics) counts the key exchanges of the connections the gateway opens.
+
 ## Use your own reverse proxy
 
 To run Kaeso behind a proxy or load balancer you already have, turn off Caddy and publish the gateway and the console on the loopback address:

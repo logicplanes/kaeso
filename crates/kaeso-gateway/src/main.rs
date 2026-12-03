@@ -12,6 +12,8 @@ use kaeso_server::services::sso::OperatorVerify;
 use kaeso_server::services::users::{OperatorReset, OperatorSignIn};
 use secrecy::ExposeSecret;
 
+mod tls_check;
+
 #[derive(Parser)]
 #[command(name = "kaeso-gateway", version, about = "The Kaeso gateway", long_about = None)]
 struct Cli {
@@ -44,6 +46,8 @@ enum Command {
         about = "Model data from KPMR, the Kaeso Provider & Model Registry"
     )]
     Kpmr(KpmrCommand),
+    #[command(subcommand, about = "Check the TLS connections Kaeso opens")]
+    Tls(TlsCommand),
     #[command(
         hide = true,
         about = "Exit 0 when the local gateway answers `GET /healthz`, or with --ready `GET /readyz` (for container health checks)"
@@ -142,6 +146,29 @@ enum KpmrCommand {
 }
 
 #[derive(Subcommand)]
+enum TlsCommand {
+    #[command(
+        about = "Connect to each address as Kaeso does and print the TLS version, the key exchange, whether it is post-quantum, and the certificate's key; without addresses, check the ones the settings name"
+    )]
+    Check {
+        #[arg(
+            help = "Addresses such as https://api.openai.com, kaeso.example.com or rediss://valkey.example.com"
+        )]
+        addresses: Vec<String>,
+        #[arg(
+            long,
+            help = "A PEM file of authorities to trust besides the system's, such as a private one's"
+        )]
+        ca: Option<std::path::PathBuf>,
+        #[arg(
+            long,
+            help = "Exit 1 unless every address settles on a post-quantum key exchange"
+        )]
+        require_post_quantum: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum MasterKeyCommand {
     #[command(about = "Print a new master key as `id:base64` for KAESO_MASTER_KEYS")]
     Generate,
@@ -179,6 +206,7 @@ fn main() -> Result<()> {
     if called_by_old_name(std::env::args_os().next().as_deref()) {
         writeln!(std::io::stderr(), "{OLD_NAME_NOTE}").ok();
     }
+    kaeso_crypto::tls::install();
     let cli = Cli::parse();
     match cli.command.unwrap_or(Command::Serve) {
         Command::MasterKey(MasterKeyCommand::Generate) => {
@@ -209,8 +237,38 @@ fn main() -> Result<()> {
             );
             Ok(())
         }
+        // Without the settings when addresses are given: the check runs from anywhere.
+        Command::Tls(TlsCommand::Check {
+            addresses,
+            ca,
+            require_post_quantum,
+        }) => runtime()?.block_on(tls_check(&addresses, ca.as_deref(), require_post_quantum)),
         other => runtime()?.block_on(run(other)),
     }
+}
+
+async fn tls_check(
+    addresses: &[String],
+    ca: Option<&std::path::Path>,
+    require_post_quantum: bool,
+) -> Result<()> {
+    let (targets, roots, timeout) =
+        tls_check::targets_and_roots(addresses, ca, || load_config(&ProcessSource)).await?;
+    let report = tls_check::report(&tls_check::check(targets, roots, timeout).await);
+    say!("{}", report.table);
+    for failure in &report.failures {
+        writeln!(std::io::stderr(), "{failure}").context("cannot write to standard error")?;
+    }
+    say!("{}", report.summary);
+    anyhow::ensure!(
+        report.failures.is_empty(),
+        "some addresses could not be checked"
+    );
+    anyhow::ensure!(
+        !require_post_quantum || report.all_post_quantum,
+        "not every address settled on a post-quantum key exchange"
+    );
+    Ok(())
 }
 
 fn runtime() -> Result<tokio::runtime::Runtime> {
@@ -472,6 +530,7 @@ async fn run(command: Command) -> Result<()> {
         Command::MasterKey(MasterKeyCommand::Generate)
         | Command::Config(_)
         | Command::Healthcheck { .. }
+        | Command::Tls(_)
         | Command::Openapi => {}
     }
     Ok(())

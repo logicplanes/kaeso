@@ -87,6 +87,10 @@ pub fn describe() {
     );
     describe_counter!(UPSTREAM_ERRORS, "Provider errors by kind.");
     describe_counter!(
+        kaeso_crypto::tls::KEY_EXCHANGES,
+        "TLS handshakes Kaeso opened, by the key exchange group they settled on and whether it is post-quantum."
+    );
+    describe_counter!(
         ALIAS_FALLBACKS,
         "Alias route steps that failed and fell back to the next, by provider and reason."
     );

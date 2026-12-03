@@ -2851,11 +2851,16 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "hmac 0.13.0",
+ "metrics",
+ "metrics-exporter-prometheus",
  "rand 0.10.4",
+ "rcgen",
+ "rustls",
  "secrecy",
  "sha2 0.11.0",
  "thiserror 2.0.21",
  "totp-rs",
+ "x509-cert",
  "zeroize",
 ]
 
@@ -2864,15 +2869,22 @@ name = "kaeso-gateway"
 version = "0.7.5-rc.9"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "clap",
  "kaeso-crypto",
  "kaeso-server",
+ "kaeso-upstream",
  "mimalloc",
+ "rcgen",
  "rustix",
+ "rustls",
+ "rustls-pki-types",
  "secrecy",
  "time",
  "tokio",
+ "tokio-rustls",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -3063,6 +3075,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "futures",
+ "kaeso-crypto",
  "kaeso-update",
  "reqwest",
  "rustls-pki-types",
@@ -3096,6 +3109,7 @@ dependencies = [
  "ipnet",
  "kaeso-codecs",
  "kaeso-core",
+ "kaeso-crypto",
  "kaeso-mcp",
  "kaeso-testkit",
  "rcgen",
@@ -4914,7 +4928,6 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
