@@ -13,8 +13,8 @@ use super::blocks::{
 use super::check::check_reasoning;
 use super::common::{D, internal, nested_ext, request_kind_name, to_raw};
 use super::wire::{
-    JsonFormatW, MessageW, MetadataW, OutputConfigW, Raw, RequestW, ThinkingConfigW, ToolChoiceW,
-    ToolW,
+    JsonFormatW, MessageW, MetadataW, OutputConfigW, Raw, RequestW, ThinkingConfigW, ThinkingW,
+    ToolChoiceW, ToolW,
 };
 use super::{ANTHROPIC_VERSION, COUNT_TOKENS_PATH, MESSAGES_PATH, RAW_PREDICT_VERSION};
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
@@ -472,11 +472,17 @@ pub(crate) fn encode_request(
             }
             _ => blocks,
         };
-        let Some(content) = enc.content(blocks, &m.extras, "")? else {
+        let Some(mut content) = enc.content(blocks, &m.extras, "")? else {
             continue;
         };
         if matches!(&content, StringOr::List(l) if l.is_empty()) && !blocks.is_empty() {
             continue;
+        }
+        if ctx.messages_profile.thinking_on_tool_turns
+            && m.role == Role::Assistant
+            && let StringOr::List(parts) = &mut content
+        {
+            with_thinking_before_tool_use(parts)?;
         }
         w.messages.push(own_ext(
             MessageW {
@@ -951,6 +957,34 @@ fn continued_tool_turn(r: &GenerateRequest) -> Option<&Message> {
         .rev()
         .find(|m| m.role == Role::Assistant)?;
     (returns_results && turn.blocks.iter().any(|b| matches!(b, Block::ToolCall(_)))).then_some(turn)
+}
+
+fn with_thinking_before_tool_use(parts: &mut Vec<Raw>) -> Result<(), KppError> {
+    #[derive(serde::Deserialize)]
+    struct Typed<'a> {
+        #[serde(rename = "type", borrow)]
+        ty: Option<std::borrow::Cow<'a, str>>,
+    }
+    let kind = |raw: &Raw| {
+        serde_json::from_str::<Typed<'_>>(raw.get())
+            .ok()
+            .and_then(|t| t.ty)
+            .map(std::borrow::Cow::into_owned)
+    };
+    let kinds: Vec<Option<String>> = parts.iter().map(kind).collect();
+    let calls = kinds.iter().any(|k| k.as_deref() == Some("tool_use"));
+    let thinks = kinds
+        .iter()
+        .any(|k| matches!(k.as_deref(), Some("thinking" | "redacted_thinking")));
+    if calls && !thinks {
+        let empty = ThinkingW {
+            ty: "thinking".into(),
+            thinking: String::new(),
+            signature: Some(String::new()),
+        };
+        parts.insert(0, to_raw(&empty)?);
+    }
+    Ok(())
 }
 
 fn tool_turn_lacks_thinking(r: &GenerateRequest, target: &Origin) -> bool {
