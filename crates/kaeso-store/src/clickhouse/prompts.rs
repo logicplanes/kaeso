@@ -17,7 +17,9 @@ pub struct VersionDay {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub cost: i128,
-    pub duration_ms: u64,
+    /// The summed duration of the timed requests; named apart from `duration_ms`, which the
+    /// condition reads.
+    pub timed_ms: u64,
     pub timed: u64,
     #[serde(with = "clickhouse::serde::time::datetime64::millis")]
     pub last_at: OffsetDateTime,
@@ -44,7 +46,7 @@ pub async fn usage(
         "SELECT prompt_version AS version, toInt64(toUnixTimestamp(toStartOfDay(started_at, 'UTC'))) AS day_unix, \
            count() AS requests, countIf(status >= 400) AS failed, sum(input_tokens) AS input_tokens, \
            sum(output_tokens) AS output_tokens, sum(cost) AS cost, \
-           sumIf(toUInt64(duration_ms), {TIMED}) AS duration_ms, countIf({TIMED}) AS timed, \
+           sumIf(toUInt64(duration_ms), {TIMED}) AS timed_ms, countIf({TIMED}) AS timed, \
            max(started_at) AS last_at \
          FROM request_log \
          WHERE org_id = ? AND project_id = ? AND prompt_id = ? \

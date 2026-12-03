@@ -1403,7 +1403,7 @@ async fn exports_stream_large_ranges_in_both_formats() {
     assert_eq!(text.lines().count(), 2501);
     assert!(
         text.lines().skip(1).all(|l| l.ends_with(
-            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\",\"\""
+            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\",\"\",\"\","
         )),
         "the overhead, the breakpoints, the upload and the response cache are exported, and a stream's processing time is empty for other requests"
     );
@@ -3258,7 +3258,7 @@ async fn kaeso_tags_label_a_request_in_the_log_its_filter_and_its_export() {
         text.lines()
             .nth(1)
             .unwrap()
-            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\",\"\""),
+            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\",\"\",\"\","),
         "{text}"
     );
 }

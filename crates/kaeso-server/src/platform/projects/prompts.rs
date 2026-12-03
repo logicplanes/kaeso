@@ -1029,7 +1029,7 @@ pub async fn usage(
         s.output_tokens += d.output_tokens;
         s.cost += cost;
         s.converted = s.converted.zip(converted).map(|(a, b)| a + b);
-        s.duration_ms += d.duration_ms;
+        s.duration_ms += d.timed_ms;
         s.timed += d.timed;
         s.last_at = s.last_at.max(d.last_at);
     }
