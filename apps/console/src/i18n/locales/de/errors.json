@@ -1092,5 +1092,8 @@
   "errors.modelApi.promptNoLabel": "Keine Version von `{name}` hat das Label `{label}`.",
   "errors.modelApi.promptNoVersion": "Der Prompt `{name}` hat keine solche Version.",
   "errors.modelApi.promptValueMissing": "Die Variable `{name}` von `{prompt}` braucht einen Wert.",
-  "errors.modelApi.promptNoVariable": "Der Prompt `{prompt}` hat keine Variable `{name}`."
+  "errors.modelApi.promptNoVariable": "Der Prompt `{prompt}` hat keine Variable `{name}`.",
+  "errors.notFound.prompt": "Prompt nicht gefunden oder nicht sichtbar.",
+  "errors.notFound.version": "Version nicht gefunden oder nicht sichtbar.",
+  "errors.notFound.label": "Label nicht gefunden oder nicht sichtbar."
 }

@@ -218,7 +218,7 @@ impl Template {
                     "No message uses this variable; add it to a message or leave it out.",
                 ));
             }
-            if defaults[..i].iter().any(|e| e.name == d.name) {
+            if defaults.iter().take(i).any(|e| e.name == d.name) {
                 return Err(invalid(
                     format!("variables[{i}].name"),
                     "Each variable is listed once.",

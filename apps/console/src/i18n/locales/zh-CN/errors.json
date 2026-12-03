@@ -1092,5 +1092,8 @@
   "errors.modelApi.promptNoLabel": "`{name}` 没有标记为 `{label}` 的版本。",
   "errors.modelApi.promptNoVersion": "提示词 `{name}` 没有此版本。",
   "errors.modelApi.promptValueMissing": "`{prompt}` 的变量 `{name}` 需要一个值。",
-  "errors.modelApi.promptNoVariable": "提示词 `{prompt}` 没有变量 `{name}`。"
+  "errors.modelApi.promptNoVariable": "提示词 `{prompt}` 没有变量 `{name}`。",
+  "errors.notFound.prompt": "提示词不存在，或您无权查看。",
+  "errors.notFound.version": "版本不存在，或您无权查看。",
+  "errors.notFound.label": "标签不存在，或您无权查看。"
 }
