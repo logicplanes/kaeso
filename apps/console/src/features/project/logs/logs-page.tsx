@@ -590,30 +590,45 @@ const FRESH_MS = 1000;
 const NO_IDS: ReadonlySet<string> = new Set();
 
 // A request that starts while the list is scrolled down waits behind "Show new requests", as a logged one does, so no row
-// moves under the reader; one that starts with the list at its top comes in with the new-row highlight.
+// moves under the reader; one that starts with the list at its top comes in with the new-row highlight. A request that
+// ran in view already completed in place, so its log entry coming in later isn't new.
+interface NewRunning {
+  held: ReadonlySet<string>;
+  started: ReadonlySet<string>;
+  ran: ReadonlySet<string>;
+}
+const NO_NEW: NewRunning = { held: NO_IDS, started: NO_IDS, ran: NO_IDS };
+
 function useNewRunning(running: { id: string }[], logged: ReadonlySet<string>, scroller: RefObject<HTMLElement | null>) {
-  const known = useRef(new Set<string>());
-  const [held, setHeld] = useState<ReadonlySet<string>>(NO_IDS);
-  const [started, setStarted] = useState<ReadonlySet<string>>(NO_IDS);
+  const known = useRef<ReadonlySet<string>>(NO_IDS);
+  const [seen, setSeen] = useState<NewRunning>(NO_NEW);
   useEffect(() => {
     const ids = new Set(running.map((r) => r.id));
     const arrived = running.filter((r) => !known.current.has(r.id)).map((r) => r.id);
+    const left = [...known.current].some((id) => !ids.has(id));
     known.current = ids;
-    setHeld((h) => {
-      const kept = [...h].filter((id) => ids.has(id));
-      return kept.length === h.size && !arrived.length ? h : new Set(kept);
+    if (!arrived.length && !left) return;
+    const scrolled = arrived.length > 0 && !!scrollParentOf(scroller.current)?.scrollTop;
+    setSeen((s) => {
+      const kept = [...s.held].filter((id) => ids.has(id));
+      return {
+        held: scrolled ? new Set([...kept, ...arrived]) : kept.length === s.held.size ? s.held : new Set(kept),
+        started: arrived.length && !scrolled ? new Set(arrived) : s.started,
+        ran: arrived.length ? new Set([...s.ran, ...arrived]) : s.ran,
+      };
     });
-    if (!arrived.length) return;
-    if (scrollParentOf(scroller.current)?.scrollTop) setHeld((h) => new Set([...h, ...arrived]));
-    else setStarted(new Set(arrived));
   }, [running, scroller]);
   useEffect(() => {
-    if (!started.size) return;
-    const timer = setTimeout(() => setStarted(NO_IDS), FRESH_MS);
+    if (!seen.started.size) return;
+    const timer = setTimeout(() => setSeen((s) => ({ ...s, started: NO_IDS })), FRESH_MS);
     return () => clearTimeout(timer);
-  }, [started]);
-  const fresh = useMemo(() => (started.size ? new Set([...logged, ...started]) : logged), [logged, started]);
-  return { held, fresh, showHeld: () => setHeld(NO_IDS) };
+  }, [seen.started]);
+  const { held, started, ran } = seen;
+  const fresh = useMemo(() => {
+    if (!started.size && ![...logged].some((id) => ran.has(id))) return logged;
+    return new Set([...[...logged].filter((id) => !ran.has(id)), ...started]);
+  }, [logged, started, ran]);
+  return { held, fresh, showHeld: () => setSeen((s) => ({ ...s, held: NO_IDS })) };
 }
 
 function useWidth(ref: RefObject<HTMLElement | null>): number {

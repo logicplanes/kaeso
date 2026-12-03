@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { listPage, liveStream, logRow, runningView } from "~/test/fixtures/project-logs";
@@ -23,15 +23,19 @@ async function goLive(user: Awaited<ReturnType<typeof renderApp>>["user"]) {
 }
 
 describe("Running requests in the request log", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("shows a request while it runs and puts its log entry in the same place when it ends", async () => {
     signedIn();
     projectData();
     const finished = logRow({ id: "req_live", started_at: "2026-10-15T11:59:58Z", model: "claude-sonnet-4-5", provider: "anthropic", duration_ms: 4100 });
-    on("GET", LOGS, ({ query }: ApiRequest) => listPage(query.get("to") ? [finished] : [logRow()]));
+    let polled = [logRow()];
+    on("GET", LOGS, ({ query }: ApiRequest) => listPage(query.get("to") ? [finished] : polled));
     const s = liveStream();
     on("GET", RUNNING, s.response);
     const { user } = await renderApp(projectPath("logs"));
     await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await goLive(user);
 
     s.send("snapshot", { running: [runningView({ tries: 2 })], total: 1 });
@@ -50,7 +54,18 @@ describe("Running requests in the request log", () => {
     await waitFor(() => expect(screen.getByRole("row", { name: /claude-sonnet-4-5/ })).toHaveTextContent("120 / 48"));
     expect(within(table()).getAllByRole("row")).toHaveLength(3);
     expect(ids()).toHaveLength(2);
+
+    polled = [finished, logRow()];
+    const asked = requests("GET", LOGS).length;
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(requests("GET", LOGS).length).toBeGreaterThan(asked));
+    await waitFor(() => expect(within(table()).getAllByRole("row")).toHaveLength(3));
+    expect(screen.getByRole("row", { name: /claude-sonnet-4-5/ })).not.toHaveAttribute("data-fresh");
+
     s.end();
+    await user.click(screen.getByRole("button", { name: "Live" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "false"));
+    expect(screen.getByRole("row", { name: /claude-sonnet-4-5/ })).toHaveTextContent("120 / 48");
   });
 
   it("opens a running request from its row without asking for an entry it doesn't have yet", async () => {

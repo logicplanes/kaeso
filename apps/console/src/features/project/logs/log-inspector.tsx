@@ -146,7 +146,7 @@ export function LogInspector({
       title={
         head ? (
           <span className="flex min-w-0 items-center gap-8">
-            {running ? <RunningStatus running={running} /> : <StatusCode code={head.status} />}
+            {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
             <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
           </span>
         ) : (

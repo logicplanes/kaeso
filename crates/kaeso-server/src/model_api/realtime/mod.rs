@@ -361,6 +361,17 @@ async fn run<R: Relay>(
     };
     let started = tokio::time::Instant::now();
     let opened_at = state.clock.now();
+    // A session runs as long as its socket is open, which the consoles watching running requests see.
+    let live = state
+        .running
+        .start(&session.opened.entry, started.into_std());
+    if let Some(live) = &live {
+        live.sending(
+            &session.opened.entry,
+            crate::services::running::Phase::Streaming,
+            0,
+        );
+    }
     let idle = state.config.upstream.stream_idle_timeout;
     let deadline = started + MAX_SESSION;
     let mut last = started;
@@ -550,6 +561,9 @@ async fn run<R: Relay>(
     out.media = media;
     out.settled = (!settled.is_empty()).then_some(settled);
     relay.finish(&mut out);
+    if let Some(live) = live {
+        live.end(out.status);
+    }
     state.sink.finish(&state, out).await;
 }
 

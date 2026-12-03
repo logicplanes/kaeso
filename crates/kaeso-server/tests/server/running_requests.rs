@@ -148,14 +148,17 @@ async fn a_console_sees_a_stream_run_count_its_output_and_end_with_its_status() 
     assert_eq!(started["total"], 1);
     assert!(r.get("content").is_none() && r.get("messages").is_none());
 
-    events
-        .until(|e| {
-            let tokens = has(&e["running"], &id)
-                .or_else(|| has(&e["progress"], &id))
-                .and_then(|r| r["output_tokens"].as_u64());
-            tokens.is_some_and(|t| t > 0)
-        })
-        .await;
+    // The stream may have written its first output before the console's next tick.
+    if r["output_tokens"] == 0 {
+        events
+            .until(|e| {
+                let tokens = has(&e["running"], &id)
+                    .or_else(|| has(&e["progress"], &id))
+                    .and_then(|r| r["output_tokens"].as_u64());
+                tokens.is_some_and(|t| t > 0)
+            })
+            .await;
+    }
     let streamed = env.app.state.running.project(
         common::uuid(&env.owner.org_id),
         common::uuid(&env.project),
@@ -303,15 +306,23 @@ async fn the_request_logs_filters_and_rights_apply() {
         "Ada",
     )
     .await;
-    let logs = env
+    let mine = env
         .app
         .get(
-            &format!("/orgs/{}/projects/{}/logs", env.owner.org_id, env.project),
+            &format!(
+                "/orgs/{}/projects/{}/my-rights",
+                env.owner.org_id, env.project
+            ),
             &viewer,
         )
         .await;
+    let reads_logs = mine.body["rights"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["right"] == "logs.metadata.view");
     let (status, _, _) = open(&env.app, &running_path(&env, ""), &viewer).await;
-    assert_eq!(status, logs.status);
+    assert_eq!(status == StatusCode::OK, reads_logs, "{status}");
 
     drop(body);
     gate.finish();

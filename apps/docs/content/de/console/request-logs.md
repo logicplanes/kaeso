@@ -27,7 +27,7 @@ Die Protokolle zu lesen erfordert das Recht **Anfrageprotokolle ansehen**.
 
 ## Laufende Anfragen beobachten
 
-Mit **Live** erscheint eine Anfrage in dem Moment, in dem sie eintrifft, solange sie noch läuft. Ihre Zeile zeigt ein Ladesymbol, wo ihr Status stehen wird, wie lange sie bisher läuft und was sie gerade tut: **Startet**, **Wartet auf den Anbieter**, **Streamt**, **Denkt nach**, **Schreibt einen Tool-Aufruf**, **Neuer Versuch** oder **Weicht aus**. Ein Stream zählt seine Ausgabe-Tokens, während sie eintreffen, mit den Tokens pro Sekunde; die Eingabe ist Kaesos Schätzung dessen, was es gesendet hat. Wenn die Anfrage endet, zeigt ihre Zeile Status und Dauer und füllt sich dann an derselben Stelle mit ihrem Protokolleintrag.
+Mit **Live** erscheint eine Anfrage in dem Moment, in dem sie eintrifft, solange sie noch läuft. Ihre Zeile zeigt **Läuft**, wo ihr Status stehen wird, dazu, wie lange sie bisher läuft und was sie gerade tut: **Startet**, **Wartet auf den Anbieter**, **Streamt**, **Denkt nach**, **Schreibt einen Tool-Aufruf**, **Neuer Versuch** oder **Weicht aus**. Ein Stream zählt seine Ausgabe-Tokens, während sie eintreffen, mit den Tokens pro Sekunde; die Eingabe ist Kaesos Schätzung dessen, was es gesendet hat. Wenn die Anfrage endet, zeigt ihre Zeile Status und Dauer und füllt sich dann an derselben Stelle mit ihrem Protokolleintrag.
 
 - Es gelten die Filter, auf die eine Anfrage schon vor ihrem Ende passt, etwa Schlüssel, Mitglied, Modell, Anbieter, Endpunkt und Tag. Filter darauf, wie eine Anfrage endete, etwa Status, Kosten oder Dauer, zeigen keine laufenden Anfragen.
 - Wenn Sie eine laufende Anfrage wählen, öffnet sie sich mit Zeit, Ausgabe und Versuchen bis jetzt; der Rest erscheint, wenn sie endet.

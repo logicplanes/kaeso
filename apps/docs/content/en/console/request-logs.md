@@ -27,7 +27,7 @@ Reading the logs needs the right **View request logs**.
 
 ## Watch running requests
 
-With **Live** on, a request appears the moment it arrives, while it still runs. Its row shows a spinner where its status will be, the time it has run so far, and what it does now: **Starting**, **Waiting for the provider**, **Streaming**, **Thinking**, **Writing a tool call**, **Trying again** or **Falling back**. A stream counts its output tokens as they arrive, with the tokens a second; the input is Kaeso's estimate of what it sent. When the request ends, its row shows its status and duration, then fills in with its log entry in the same place.
+With **Live** on, a request appears the moment it arrives, while it still runs. Its row says **Running** where its status will be, with the time it has run so far, and what it does now: **Starting**, **Waiting for the provider**, **Streaming**, **Thinking**, **Writing a tool call**, **Trying again** or **Falling back**. A stream counts its output tokens as they arrive, with the tokens a second; the input is Kaeso's estimate of what it sent. When the request ends, its row shows its status and duration, then fills in with its log entry in the same place.
 
 - The filters that a request matches before it ends apply, such as key, member, model, provider, endpoint and tag. Filters on how a request ended, such as status, cost or duration, show no running requests.
 - Choosing a running request opens it with the time, output and tries so far; the rest appears when it ends.

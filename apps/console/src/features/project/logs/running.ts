@@ -164,10 +164,10 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
     let landTimer: ReturnType<typeof setTimeout> | undefined;
     let total = 0;
 
+    const sorted = () =>
+      [...entries.values()].sort((a, b) => (a.started === b.started ? (a.row.id < b.row.id ? 1 : -1) : a.started < b.started ? 1 : -1)).map((e) => e.row);
     const publish = () => {
-      const rows = [...entries.values()]
-        .sort((a, b) => (a.started === b.started ? (a.row.id < b.row.id ? 1 : -1) : a.started < b.started ? 1 : -1))
-        .map((e) => e.row);
+      const rows = sorted();
       show(() => ({ rows, total, ready: true }));
     };
     const forget = (id: string) => {
@@ -190,22 +190,29 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
         found = [];
       }
       if (stopped) return;
+      const before = entries.size;
       for (const r of found) forget(r.id);
       for (const [id] of landing) if (attempt >= LAND_TRIES) forget(id);
-      if (found.length) show((s) => ({ landed: [...found, ...s.landed].slice(0, 500) }));
-      publish();
+      // One update for the entries that landed and the rows they leave, so the page draws once.
+      if (entries.size !== before) {
+        const rows = sorted();
+        show((s) => ({ rows, landed: found.length ? [...found, ...s.landed].slice(0, 500) : s.landed }));
+      }
       if (landing.size) landTimer = setTimeout(() => void land(attempt + 1), LAND_AFTER_MS);
     };
-    const end = (id: string, status: number | null, durationMs: number | null) => {
+    // Whether a request shown ended; one that ran between two events was never shown.
+    const end = (id: string, status: number | null, durationMs: number | null): boolean => {
       const entry = entries.get(id);
-      if (!entry?.row.running || entry.row.running.ended) return;
+      if (!entry?.row.running || entry.row.running.ended) return false;
       entries.set(id, { ...entry, row: { ...entry.row, running: { ...entry.row.running, ended: { status, durationMs } } } });
       const was = counts.get(id);
       if (was) counts.set(id, { ...was, from: was.to, at: -Infinity });
       if (!landing.size) landTimer = setTimeout(() => void land(1), LAND_AFTER_MS);
       landing.set(id, { started: entry.started });
+      return true;
     };
     const apply = (e: RunningEvent, now: number) => {
+      let ended = false;
       if (e.kind === "snapshot") {
         // What the snapshot no longer names ended while nobody watched: its log entry may already be in.
         const named = new Set(e.running.map((r) => r.id));
@@ -226,9 +233,9 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
         const was = counts.get(p.id);
         if (was) counts.set(p.id, { ...was, from: shownOutput(was, now), to: p.output_tokens, at: now });
       }
-      for (const x of e.ended) end(x.id, x.status ?? null, x.duration_ms ?? null);
-      // Output alone is drawn by the rows' own clock; the page draws again only when a request changes.
-      const changed = e.kind === "snapshot" || e.running.length > 0 || e.ended.length > 0 || e.total !== total;
+      for (const x of e.ended) ended = end(x.id, x.status ?? null, x.duration_ms ?? null) || ended;
+      // Output alone is drawn by the rows' own clock; the page draws again only when a request it shows changes.
+      const changed = e.kind === "snapshot" || e.running.length > 0 || ended || e.total !== total;
       total = e.total;
       if (changed) publish();
     };
@@ -277,7 +284,9 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
     };
   }, [enabled, org, project, key]);
 
-  return enabled && shown.key === key ? shown : EMPTY;
+  // Entries that landed while live stay once it's turned off, as the rows live mode added do.
+  if (shown.key !== key) return EMPTY;
+  return enabled ? shown : shown.landed.length ? { ...EMPTY, landed: shown.landed } : EMPTY;
 }
 
 // A count that grew is drawn growing over this long, so it counts up instead of jumping.

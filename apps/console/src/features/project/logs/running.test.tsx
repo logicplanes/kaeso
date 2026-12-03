@@ -106,17 +106,17 @@ describe("watching running requests", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     const s = liveStream();
     on("GET", RUNNING, s.response);
-    const { result } = watch({ key: "key_web", range: "1h" });
+    const { result, rerender } = watch({ key: "key_web", range: "1h" });
     await waitFor(() => expect(requests("GET", RUNNING)).toHaveLength(1));
-    expect(Object.fromEntries(requests("GET", RUNNING)[0]!.query)).toMatchObject({ key: "key_web" });
+    expect(Object.fromEntries(requests("GET", RUNNING)[0]?.query ?? [])).toMatchObject({ key: "key_web" });
 
     s.send("snapshot", {
       running: [runningView(), runningView({ id: "req_old", started_at: "2026-10-15T11:59:00Z", phase: "waiting", first_output_ms: null, stream: false })],
       total: 2,
     });
     await waitFor(() => expect(result.current.rows.map((r) => r.id)).toEqual(["req_live", "req_old"]));
-    const live = result.current.rows[0]!;
-    expect(live.running).toMatchObject({ phase: "streaming", tries: 1, firstOutputMs: 400, inputTokens: 1200 });
+    const live = result.current.rows[0];
+    expect(live?.running).toMatchObject({ phase: "streaming", tries: 1, firstOutputMs: 400, inputTokens: 1200 });
     expect(result.current.total).toBe(2);
     expect(result.current.output.get("req_live")).toMatchObject({ to: 40 });
 
@@ -132,7 +132,7 @@ describe("watching running requests", () => {
     expect(result.current.rows).toBe(rows);
 
     s.send("update", { running: [runningView({ phase: "tool_call", output_tokens: 120 })], total: 2 });
-    await waitFor(() => expect(result.current.rows[0]!.running?.phase).toBe("tool_call"));
+    await waitFor(() => expect(result.current.rows[0]?.running?.phase).toBe("tool_call"));
 
     on("GET", LOGS, page([logRow({ id: "req_live", started_at: "2026-10-15T11:59:58Z" }), logRow({ id: "req_other" })]));
     s.send("update", {
@@ -142,14 +142,17 @@ describe("watching running requests", () => {
       ],
       total: 1,
     });
-    await waitFor(() => expect(result.current.rows[0]!.running?.ended).toEqual({ status: 200, durationMs: 4100 }));
+    await waitFor(() => expect(result.current.rows[0]?.running?.ended).toEqual({ status: 200, durationMs: 4100 }));
     expect(result.current.output.get("req_live")).toMatchObject({ at: -Infinity, to: 120 });
     await act(() => vi.advanceTimersByTimeAsync(1200));
     await waitFor(() => expect(result.current.landed.map((r) => r.id)).toEqual(["req_live"]));
     expect(result.current.rows.map((r) => r.id)).toEqual(["req_old"]);
-    const asked = Object.fromEntries(requests("GET", LOGS)[0]!.query);
+    const asked = Object.fromEntries(requests("GET", LOGS)[0]?.query ?? []);
     expect(asked).toMatchObject({ from: "2026-10-15T11:59:58Z", to: "2026-10-15T11:59:58.001Z", key: "key_web", limit: "100" });
     s.end();
+    rerender({ enabled: false });
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.landed.map((r) => r.id)).toEqual(["req_live"]);
   });
 
   it("asks again for a log entry that isn't written yet, and lets the row go after a while", async () => {
@@ -171,7 +174,7 @@ describe("watching running requests", () => {
     await waitFor(() => expect(result.current.rows.every((r) => r.running?.ended)).toBe(true));
     await act(() => vi.advanceTimersByTimeAsync(1200));
     await waitFor(() => expect(requests("GET", LOGS)).toHaveLength(1));
-    expect(Object.fromEntries(requests("GET", LOGS)[0]!.query)).toMatchObject({ from: "2026-10-15T11:59:00Z", to: "2026-10-15T11:59:58.001Z" });
+    expect(Object.fromEntries(requests("GET", LOGS)[0]?.query ?? [])).toMatchObject({ from: "2026-10-15T11:59:00Z", to: "2026-10-15T11:59:58.001Z" });
     found = [logRow({ id: "req_live" })];
     on("GET", LOGS, () => (requests("GET", LOGS).length === 2 ? Promise.reject(new TypeError("offline")) : page(found)));
     await act(() => vi.advanceTimersByTimeAsync(1200));

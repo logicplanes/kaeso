@@ -66,6 +66,9 @@ pub trait StreamPassthrough: Send + sealed::Sealed {
     fn encode_error(&mut self, err: &KppError) -> Vec<u8>;
     fn keepalive(&mut self) -> Vec<u8>;
     fn summary(&self) -> PassthroughSummary;
+    /// The output deltas counted so far, as [`summary`](StreamPassthrough::summary) has them,
+    /// without copying the stream's id, model and usage, so it can be read after every chunk.
+    fn tally(&self) -> PassthroughTally;
 }
 
 /// Returns a same-dialect passthrough handler when the stream can be forwarded directly without
@@ -1166,6 +1169,12 @@ impl StreamPassthrough for ChatPassthrough {
             tally,
         }
     }
+
+    fn tally(&self) -> PassthroughTally {
+        let mut tally = self.state.tally;
+        tally.final_usage |= self.state.running_usage.is_some();
+        tally
+    }
 }
 
 // ---------- OpenAI Responses passthrough ----------
@@ -1589,6 +1598,10 @@ impl StreamPassthrough for ResponsesPassthrough {
             tally: self.state.tally,
         }
     }
+
+    fn tally(&self) -> PassthroughTally {
+        self.state.tally
+    }
 }
 
 // ---------- Anthropic Messages passthrough ----------
@@ -1902,6 +1915,10 @@ impl StreamPassthrough for AnthropicPassthrough {
             started: self.state.started,
             tally: self.state.tally,
         }
+    }
+
+    fn tally(&self) -> PassthroughTally {
+        self.state.tally
     }
 }
 
@@ -2511,6 +2528,7 @@ mod tests {
         assert!(summary.complete && summary.tally.final_usage);
         assert_eq!(summary.tally.deltas, 2);
         assert_eq!(summary.tally.bytes, 11);
+        assert_eq!(pass_with.tally(), summary.tally);
 
         let enc_without = EncodeCtx::new(RequestKind::Generate, StreamMode::on(false));
         let mut pass_without = for_stream(DialectId::OpenAiChat, &ectx, &enc_without).unwrap();
@@ -2885,6 +2903,7 @@ mod tests {
         assert!(summary.complete && summary.tally.final_usage);
         assert_eq!(summary.tally.reasoning_deltas, 2);
         assert_eq!(summary.tally.reasoning_bytes, 4);
+        assert_eq!(pass.tally(), summary.tally);
         assert!(pass.keepalive().is_empty());
         // Feeding after inert is a no-op.
         let mut extra = Vec::new();
@@ -3053,6 +3072,7 @@ mod tests {
         assert!(s1.saw_output && s1.ended && s1.error.is_none());
         assert_eq!(pass.summary().tally.reasoning_deltas, 1);
         assert_eq!(pass.summary().tally.reasoning_bytes, 5);
+        assert_eq!(pass.tally(), pass.summary().tally);
         assert!(pass.keepalive().is_empty());
         // Inert after `response.completed`: subsequent frames are ignored.
         let len_before = out.len();
@@ -3187,6 +3207,7 @@ mod tests {
         assert_eq!(sum.usage.output_tokens, 5);
         assert_eq!(sum.tally.reasoning_deltas, 1);
         assert_eq!(sum.tally.reasoning_bytes, 3);
+        assert_eq!(pass.tally(), sum.tally);
         assert!(pass.keepalive().is_empty());
         // Inert after `message_stop`.
         assert_eq!(

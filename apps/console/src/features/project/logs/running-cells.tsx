@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Spinner, Stat, StatGroup, StatusCode, Text, VisuallyHidden } from "@logicplanes/kaeso-ui";
-import { formatDate, formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
+import { Spinner, Stat, StatGroup, Status, StatusCode, Text, VisuallyHidden } from "@logicplanes/kaeso-ui";
+import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { RunningPhase } from "~/api/generated/types";
-import { t } from "~/i18n";
+import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { outputRate, shownOutput, type LiveRow, type Output, type RunningState } from "./running";
 import { onTick } from "./ticker";
+import { startedLabel } from "./timing";
 
 export const phaseLabel = (phase: RunningPhase): string =>
   ({
@@ -21,22 +22,23 @@ export const phaseLabel = (phase: RunningPhase): string =>
 // Under a minute in tenths of a second, so the count moves; after that in whole seconds.
 export const elapsedText = (ms: number): string => formatDuration(Math.max(0, ms), { precise: ms < 60_000 });
 
-/** Text a clock writes straight into the page, so a count that moves redraws no row. */
-export function Ticking({ text, tone }: { text: (now: number) => string; tone?: "secondary" | "tertiary" | undefined }) {
+/** Text a clock writes straight into the page, so a count that moves redraws no row. `bare` takes the type of what holds
+ * it, such as a tile's figures. */
+export function Ticking({ text, tone, bare }: { text: (now: number) => string; tone?: "secondary" | "tertiary" | undefined; bare?: boolean | undefined }) {
   const ref = useRef<HTMLSpanElement>(null);
   const read = useRef(text);
+  const write = useRef((now: number) => {
+    const el = ref.current;
+    const next = read.current(now);
+    if (el && el.textContent !== next) el.textContent = next;
+  });
+  // A row drawn again, such as one that just ended, shows its new text at once, not at the next tick.
   useLayoutEffect(() => {
     read.current = text;
+    write.current(performance.now());
   });
-  useLayoutEffect(
-    () =>
-      onTick((now) => {
-        const el = ref.current;
-        const next = read.current(now);
-        if (el && el.textContent !== next) el.textContent = next;
-      }),
-    [],
-  );
+  useLayoutEffect(() => onTick((now) => write.current(now)), []);
+  if (bare) return <span ref={ref} />;
   return (
     <Text tabular tone={tone}>
       <span ref={ref} />
@@ -44,8 +46,16 @@ export function Ticking({ text, tone }: { text: (now: number) => string; tone?: 
   );
 }
 
-export function RunningStatus({ running }: { running: RunningState }) {
+// A row says it runs in words; dozens of rows each with a spinner would repaint the table on every frame. The open
+// request's sheet, one at a time, has the spinner.
+export function RunningStatus({ running, spinner }: { running: RunningState; spinner?: boolean | undefined }) {
   if (running.ended) return running.ended.status ? <StatusCode code={running.ended.status} /> : <Text tone="tertiary">—</Text>;
+  if (!spinner)
+    return (
+      <Status tone="info" size="sm">
+        {t("logs.running.running", "Running")}
+      </Status>
+    );
   return (
     <span className="inline-flex items-center">
       <Spinner size="xs" />
@@ -54,30 +64,48 @@ export function RunningStatus({ running }: { running: RunningState }) {
   );
 }
 
-export function RunningDuration({ running }: { running: RunningState }) {
-  if (running.ended) return <Text tabular>{running.ended.durationMs === null ? "—" : formatDuration(running.ended.durationMs)}</Text>;
-  return <Ticking text={(now) => elapsedText(now - running.since)} />;
+export function RunningDuration({ running, bare }: { running: RunningState; bare?: boolean | undefined }) {
+  const took = running.ended && (running.ended.durationMs === null ? "—" : formatDuration(running.ended.durationMs));
+  if (took) return bare ? took : <Text tabular>{took}</Text>;
+  return <Ticking bare={bare} text={(now) => elapsedText(now - running.since)} />;
 }
 
-const tokensText = (input: number | null, output: number | null) =>
-  `≈ ${input === null ? "—" : formatNumber(input)} / ${output === null ? "—" : formatNumber(output)}`;
+// Counts are written several times a second in every running row; one formatter per language serves them all.
+const counters = new Map<string, Intl.NumberFormat>();
+function count(n: number): string {
+  const tag = locale() === "en" ? "en-US" : locale();
+  let f = counters.get(tag);
+  if (!f) counters.set(tag, (f = new Intl.NumberFormat(tag, { maximumFractionDigits: 0 })));
+  return f.format(n);
+}
+
+const tokensText = (input: number | null, output: number | null) => `≈ ${input === null ? "—" : count(input)} / ${output === null ? "—" : count(output)}`;
+
+function counts(row: LiveRow, running: RunningState, output: ReadonlyMap<string, Output>) {
+  return {
+    text: (now: number) => {
+      const o = output.get(row.id);
+      return tokensText(running.inputTokens, o && (row.stream || o.to > 0) ? shownOutput(o, now, !!running.ended) : null);
+    },
+    rate: (now: number) => {
+      const o = output.get(row.id);
+      return o && !running.ended ? outputRate(o, now) : null;
+    },
+  };
+}
 
 export function RunningTokens({ row, output }: { row: LiveRow; output: ReadonlyMap<string, Output> }) {
   const running = row.running;
   if (!running) return null;
-  const counted = (now: number) => {
-    const o = output.get(row.id);
-    return o && (row.stream || o.to > 0) ? shownOutput(o, now, !!running.ended) : null;
-  };
+  const { text, rate } = counts(row, running, output);
   return (
     <span className="inline-flex items-baseline gap-6">
-      <Ticking text={(now) => tokensText(running.inputTokens, counted(now))} />
+      <Ticking text={text} />
       <Ticking
         tone="tertiary"
         text={(now) => {
-          const o = output.get(row.id);
-          const rate = o && !running.ended ? outputRate(o, now) : null;
-          return rate === null ? "" : t("logs.running.rate", "· {rate}/s", { rate: formatNumber(rate) });
+          const r = rate(now);
+          return r === null ? "" : t("logs.running.rate", "· {rate}/s", { rate: count(r) });
         }}
       />
     </span>
@@ -88,6 +116,7 @@ export function RunningTokens({ row, output }: { row: LiveRow; output: ReadonlyM
 export function RunningSummary({ row, output }: { row: LiveRow; output: ReadonlyMap<string, Output> }) {
   const running = row.running;
   if (!running) return null;
+  const tokens = counts(row, running, output);
   return (
     <div className="flex flex-col gap-16">
       <Text variant="small" tone="secondary">
@@ -99,12 +128,8 @@ export function RunningSummary({ row, output }: { row: LiveRow; output: Readonly
         <Stat
           variant="tile"
           label={t("logs.column.duration", "Duration")}
-          value={<RunningDuration running={running} />}
-          detail={
-            <time dateTime={row.started_at}>
-              {t("logs.running.startedAt", "Started {time}", { time: formatDate(row.started_at, { time: true, seconds: true }) })}
-            </time>
-          }
+          value={<RunningDuration running={running} bare />}
+          detail={<time dateTime={row.started_at}>{startedLabel(row.started_at)}</time>}
         />
         <Stat
           variant="tile"
@@ -112,7 +137,20 @@ export function RunningSummary({ row, output }: { row: LiveRow; output: Readonly
           value={running.firstOutputMs === null ? "—" : formatDuration(running.firstOutputMs)}
           detail={running.firstOutputMs === null ? phaseLabel(running.phase) : t("logs.inspector.fromProvider", "From the provider")}
         />
-        <Stat variant="tile" label={common.tokens()} value={<RunningTokens row={row} output={output} />} detail={t("logs.inspector.estimated", "Estimated")} />
+        <Stat
+          variant="tile"
+          label={common.tokens()}
+          value={<Ticking bare text={tokens.text} />}
+          detail={
+            <Ticking
+              bare
+              text={(now) => {
+                const r = tokens.rate(now);
+                return r === null ? t("logs.inspector.estimated", "Estimated") : t("logs.running.perSecond", "{rate} a second", { rate: formatNumber(r) });
+              }}
+            />
+          }
+        />
         <Stat
           variant="tile"
           label={common.cost()}

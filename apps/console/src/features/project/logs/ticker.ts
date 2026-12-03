@@ -1,5 +1,5 @@
-/** One clock for every number that counts up on the page: a frame loop that writes at most ten times a second (once with
- * reduced motion), and none while the tab is hidden or nothing counts. */
+/** One clock for every number that counts up on the page: a frame loop that writes five times a second (once with reduced
+ * motion), and none while the tab is hidden or nothing counts. */
 type Tick = (now: number) => void;
 
 const ticks = new Set<Tick>();
@@ -7,7 +7,7 @@ let frame = 0;
 let last = 0;
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const tickEvery = (): number => (reduced() ? 1000 : 100);
+export const tickEvery = (): number => (reduced() ? 1000 : 200);
 
 function step(now: number) {
   frame = 0;

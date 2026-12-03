@@ -33,13 +33,13 @@ afterEach(() => {
 });
 
 describe("the page's clock", () => {
-  it("writes ten times a second, once with reduced motion, and never while hidden", () => {
+  it("writes five times a second, once with reduced motion, and never while hidden", () => {
     const seen: number[] = [];
     const stop = onTick((now) => seen.push(now));
     expect(seen).toHaveLength(1);
     vi.advanceTimersByTime(1000);
-    expect(seen.length).toBeGreaterThanOrEqual(9);
-    expect(seen.length).toBeLessThanOrEqual(11);
+    expect(seen.length).toBeGreaterThanOrEqual(5);
+    expect(seen.length).toBeLessThanOrEqual(6);
 
     reduced = true;
     expect(tickEvery()).toBe(1000);
@@ -73,16 +73,17 @@ describe("the page's clock", () => {
 
   it("knows no matchMedia, as in an old browser", () => {
     vi.stubGlobal("matchMedia", undefined);
-    expect(tickEvery()).toBe(100);
+    expect(tickEvery()).toBe(200);
   });
 
   it("writes its text into the page without drawing the row again", () => {
     let n = 0;
     const { container, unmount } = render(<Ticking text={() => `${++n}`} />);
-    const shown = () => container.textContent;
-    expect(shown()).toBe("1");
+    const shown = () => Number(container.textContent);
+    const first = shown();
+    expect(first).toBeGreaterThan(0);
     act(() => void vi.advanceTimersByTime(250));
-    expect(Number(shown())).toBeGreaterThan(1);
+    expect(shown()).toBeGreaterThan(first);
     unmount();
   });
 });
@@ -98,8 +99,11 @@ describe("a running request's cells", () => {
     expect(elapsedText(-5)).toBe("0 ms");
   });
 
-  it("shows a spinner while running, then the status it ended with", () => {
+  it("says it runs in words in a row and with a spinner in its sheet, then shows the status it ended with", () => {
     const { rerender, container } = render(<RunningStatus running={state()} />);
+    expect(screen.getByText("Running")).toBeVisible();
+    expect(container.querySelector("svg")).toBeNull();
+    rerender(<RunningStatus running={state()} spinner />);
     expect(screen.getByText("Running")).toBeInTheDocument();
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     rerender(<RunningStatus running={state({ ended: { status: 429, durationMs: 10 } })} />);
@@ -112,7 +116,7 @@ describe("a running request's cells", () => {
     const { rerender, container } = render(<RunningDuration running={state({ since: performance.now() - 2000 })} />);
     expect(container).toHaveTextContent("2.00 s");
     act(() => void vi.advanceTimersByTime(1300));
-    expect(container.textContent).toMatch(/^3\.[23]\d s$/);
+    expect(container.textContent).toMatch(/^3\.[123]\d s$/);
     rerender(<RunningDuration running={state({ ended: { status: 200, durationMs: 4100 } })} />);
     expect(container).toHaveTextContent("4.1 s");
     rerender(<RunningDuration running={state({ ended: { status: null, durationMs: null } })} />);
@@ -124,7 +128,9 @@ describe("a running request's cells", () => {
     const output = new Map<string, Output>([["req_live", { from: 0, to: 300, at: now, firstAt: now - 3000 }]]);
     const { container, rerender } = render(<RunningTokens row={row(state())} output={output} />);
     expect(container).toHaveTextContent("≈ 1,200 / 0");
-    act(() => void vi.advanceTimersByTime(400));
+    act(() => void vi.advanceTimersByTime(250));
+    expect(Number(/\/ ([\d,]+)/.exec(container.textContent ?? "")?.[1])).toBeGreaterThan(0);
+    act(() => void vi.advanceTimersByTime(250));
     expect(container).toHaveTextContent("≈ 1,200 / 300· 100/s");
 
     rerender(<RunningTokens row={row(state({ ended: { status: 200, durationMs: 10 } }))} output={output} />);

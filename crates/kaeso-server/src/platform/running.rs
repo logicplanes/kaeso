@@ -27,6 +27,9 @@ use crate::state::AppState;
 const TICK: Duration = Duration::from_millis(250);
 const MARK_EVERY: Duration = Duration::from_secs(2);
 const OTHERS_EVERY: Duration = publish::EVERY;
+// A read of the other gateways that failed keeps the last good one this long, so a moment without
+// Valkey doesn't end their requests in the console.
+const OTHERS_KEPT: Duration = Duration::from_secs(2);
 // The stream ends after this and the console opens it again, so the session and its rights are
 // checked again at least this often.
 const LASTS: Duration = Duration::from_secs(120);
@@ -340,6 +343,7 @@ struct Watching {
     marked: Option<Instant>,
     read: Option<Instant>,
     others: Vec<Snap>,
+    others_at: Option<Instant>,
     started: bool,
 }
 
@@ -365,9 +369,17 @@ impl Watching {
         }
         self.read = Some(now);
         match publish::others(valkey, running, self.org, self.project, wall).await {
-            Ok(others) => self.others = others,
+            Ok(others) => {
+                self.others = others;
+                self.others_at = Some(now);
+            }
             Err(e) => {
-                self.others.clear();
+                if self
+                    .others_at
+                    .is_none_or(|at| now.saturating_duration_since(at) > OTHERS_KEPT)
+                {
+                    self.others.clear();
+                }
                 tracing::debug!(error = %e, "cannot read the other gateways' running requests");
             }
         }
@@ -422,6 +434,7 @@ impl Watching {
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), LogFilter),
     responses(
         (status = 200, description = "`snapshot` and `update` events, each a `RunningEvent`.", content_type = "text/event-stream", body = RunningEvent),
+        (status = 404, description = "Request logs are off on this install (`not_found`).", body = crate::platform::error::ErrorEnvelope),
         (status = 429, description = "Too many consoles watch this gateway's running requests (`rate_limited`).", body = crate::platform::error::ErrorEnvelope),
     )
 )]
@@ -431,6 +444,7 @@ pub async fn running(
     Path(_p): Path<(String, String)>,
     Query(f): Query<LogFilter>,
 ) -> ApiResult<Response> {
+    super::logs::log_store(&state)?;
     let money = Money::of(&state, &ctx.org()?.org.currency);
     let filter = f.filter(&money)?;
     let p = &ctx.project()?.project;
@@ -456,6 +470,7 @@ pub async fn running(
         marked: None,
         read: None,
         others: Vec::new(),
+        others_at: None,
         started: false,
     };
     let events = futures::stream::unfold(watching, |mut w| async move {

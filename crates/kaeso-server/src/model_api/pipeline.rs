@@ -211,6 +211,15 @@ impl Recording {
         resp.headers_mut().insert(TIMING_HEADER, timing);
     }
 
+    // A request shows among the running ones once its project is known, from its key or session.
+    fn start_live(&mut self) {
+        if self.live.is_none()
+            && let Some(o) = &self.outcome
+        {
+            self.live = self.state.running.start(o, self.started);
+        }
+    }
+
     fn learn(&self) {
         if let (Some(live), Some(o)) = (&self.live, &self.outcome) {
             live.learn(o);
@@ -582,7 +591,6 @@ async fn serve_attached(
         .map(str::to_owned);
     outcome.trace = crate::services::otel::TraceParent::from_headers(&inc.headers);
     let started = Instant::now();
-    let live = state.running.start(&outcome, started);
     let mut rec = Recording {
         state: state.clone(),
         sink: state.sink.clone(),
@@ -604,7 +612,7 @@ async fn serve_attached(
         measuring: None,
         first_output: None,
         replied: None,
-        live,
+        live: None,
         attempts: 0,
     };
     let cut = state.in_flight.cut();
@@ -1357,6 +1365,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     };
     rec.outcome().caller = Some(caller.clone());
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
+    rec.start_live();
     let at = |stage: Stage| move |e: KppError| Failure::new(e, stage.clone());
 
     let encoding = match source {

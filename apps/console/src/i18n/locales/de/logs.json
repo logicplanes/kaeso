@@ -393,9 +393,9 @@
   "logs.running.rate": "· {rate}/s",
   "logs.running.endedNote": "Diese Anfrage ist beendet; ihre Details kommen gleich.",
   "logs.running.note": "{phase}. Ihre Details erscheinen hier, wenn sie endet.",
-  "logs.running.startedAt": "Gestartet {time}",
   "logs.running.firstOutput": "Erste Ausgabe",
   "logs.running.tries": "{count} Versuche",
   "logs.running.costLater": "Wenn sie endet",
-  "logs.running.count": "{count, plural, =0 {Keine Anfrage läuft} one {# Anfrage läuft} other {# Anfragen laufen}}"
+  "logs.running.count": "{count, plural, =0 {Keine Anfrage läuft} one {# Anfrage läuft} other {# Anfragen laufen}}",
+  "logs.running.perSecond": "{rate} pro Sekunde"
 }

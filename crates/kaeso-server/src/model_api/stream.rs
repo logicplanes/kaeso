@@ -977,13 +977,8 @@ struct Pump {
     done: bool,
     initial: Option<Initial>,
     passthrough_initial: Option<PassthroughInitial>,
-    // When a passthrough stream's output is next counted for the consoles watching it.
-    next_count: Option<Instant>,
     saw_output: bool,
 }
-
-// A passthrough stream's counts take a copy of its summary, so they're read at most this often.
-const COUNT_PASSTHROUGH_EVERY: Duration = Duration::from_millis(250);
 
 impl Pump {
     fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Pump {
@@ -1083,7 +1078,6 @@ impl Pump {
             done: false,
             initial,
             passthrough_initial,
-            next_count: None,
             saw_output: false,
         }
     }
@@ -1099,12 +1093,7 @@ impl Pump {
         let tokens = match &self.engine {
             StreamEngine::Codec { .. } => self.tally.output_tokens(),
             StreamEngine::Passthrough(pass) => {
-                let now = Instant::now();
-                if self.next_count.is_some_and(|at| now < at) {
-                    return;
-                }
-                self.next_count = Some(now + COUNT_PASSTHROUGH_EVERY);
-                let t = pass.summary().tally;
+                let t = pass.tally();
                 Tally::from_counts(
                     t.deltas,
                     t.bytes,
