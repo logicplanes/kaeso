@@ -10,7 +10,7 @@ order: 8
 - **路径：**`POST /v1/listen`（预录音频）和 `POST /v1/speak`（Aura），所有选项都在查询字符串中，带 `Authorization: Token`
 - **Fixture：**`crates/kaeso-codecs/fixtures/deepgram/`；错误和模型列表为实时录制，回复取自 Deepgram 的文档
 
-**来源。**Deepgram 关于[预录音频](https://developers.deepgram.com/docs/pre-recorded-audio)、[文本转语音](https://developers.deepgram.com/docs/text-to-speech)、[媒体输出设置](https://developers.deepgram.com/docs/tts-media-output-settings)、[编码](https://developers.deepgram.com/docs/tts-encoding)、[语言检测](https://developers.deepgram.com/docs/language-detection)、[话语](https://developers.deepgram.com/docs/utterances)和[错误](https://developers.deepgram.com/docs/errors)的页面，以及 `deepgram/deepgram-api-specs` 在提交 `0ccc6f4` 的 OpenAPI 文档，2026-11-14 查阅。
+**来源。** Deepgram 关于[预录音频](https://developers.deepgram.com/docs/pre-recorded-audio)、[文本转语音](https://developers.deepgram.com/docs/text-to-speech)、[媒体输出设置](https://developers.deepgram.com/docs/tts-media-output-settings)、[编码](https://developers.deepgram.com/docs/tts-encoding)、[语言检测](https://developers.deepgram.com/docs/language-detection)、[话语](https://developers.deepgram.com/docs/utterances)和[错误](https://developers.deepgram.com/docs/errors)的页面，以及 `deepgram/deepgram-api-specs` 在提交 `0ccc6f4` 的 OpenAPI 文档，2026-11-14 查阅。
 
 ## 决定
 

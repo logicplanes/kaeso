@@ -8,7 +8,7 @@ order: 13
 
 ## 设置
 
-1. 连接单点登录并验证你的邮箱域名（见[单点登录](../console/organizations-and-projects.md#单点登录sso)）。在**未受邀的人员能否加入？**中选择加入时的角色：预配的成员会获得该角色。
+1. 连接单点登录并验证您的邮箱域名（见[单点登录](../console/organizations-and-projects.md#单点登录sso)）。在**未受邀的人员能否加入？** 中选择加入时的角色：预配的成员会获得该角色。
 2. 在**安全** › **预配**中选择**创建令牌**并复制。令牌只显示一次，Kaeso 只保存其哈希。此操作需要**管理 SSO** 权限和近期登录；智能体和平台密钥无法执行。
 3. 在身份提供方处，为应用填写同一区域中的 **SCIM 基础 URL**（`https://kaeso.example.com/platform/v1/orgs/{org}/scim/v2`），并把令牌作为 HTTP Bearer 令牌。
 
@@ -16,7 +16,7 @@ order: 13
 
 **Microsoft Entra ID**：在企业应用的 **Provisioning** 中将模式设为 **Automatic**，把基础 URL 填为 **Tenant URL**、令牌填为 **Secret Token**，然后选择 **Test Connection**（见 [Entra ID 的 SCIM 指南](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups)）。
 
-**替换令牌**会生成新令牌；被替换的令牌还可使用 24 小时，便于你更新身份提供方。**删除**会立即停止预配；现有成员保留。
+**替换令牌**会生成新令牌；被替换的令牌还可使用 24 小时，便于您更新身份提供方。**删除**会立即停止预配；现有成员保留。
 
 ## 作用
 

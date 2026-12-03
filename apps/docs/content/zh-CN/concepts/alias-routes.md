@@ -191,7 +191,7 @@ curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/
 
 带上 `alias` 时，按调用方和按请求头的分流会像该别名的请求一样抽取。按请求抽取的分流用 `seed` 代替请求 ID，因此相同的 `seed` 抽到相同的分支。智能体也能以只读工具的形式获得同样的试运行（[MCP](../api/mcp.md)）。
 
-要通过路由（无论是否已保存）发送真实请求，请在 [Playground](../console/playground.md) 的请求中带上路由 `route`、它所编辑的别名 `alias` 和请求头 `headers`。请求以你的身份运行，计费并以来源 `playground` 记录，其 `kaeso-route` 响应头显示它尝试过的每个步骤。
+要通过路由（无论是否已保存）发送真实请求，请在 [Playground](../console/playground.md) 的请求中带上路由 `route`、它所编辑的别名 `alias` 和请求头 `headers`。请求以您的身份运行，计费并以来源 `playground` 记录，其 `kaeso-route` 响应头显示它尝试过的每个步骤。
 
 ## 设置路由
 

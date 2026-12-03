@@ -70,14 +70,14 @@ services:
 
 为 Kaeso 设置代理：
 
-- 关闭 `/v1/` 和 `/v1beta/` 的响应缓冲，让流式回复实时到达应用。
+- 关闭您转发给网关的每个路径的响应缓冲，让流式回复实时到达应用，并让 Playground 的回复和请求日志中的[运行中的请求](../console/request-logs.md#查看运行中的请求)实时到达控制台。
 - 在 `/v1/` 上放行 WebSocket 升级，让应用能与 [ElevenLabs](../api/elevenlabs.md#实时会话) 和 [OpenAI](../api/model-api.md#实时会话) 打开实时会话。
 - 放行不超过网关最大[请求体上限](configuration.md#请求体与响应体)的请求体（默认 64 MiB），例如通过 nginx 的 `client_max_body_size`。更大的请求体由网关以应用的格式返回 413。网关在应答前会把每个请求体读完（最多 1 GiB），即使是它不读内容就拒绝的请求也是如此，因此流式转发请求体的代理（例如 Traefik）会把 413 或拒绝原样传回。
 - 传递 `X-Forwarded-For`，并在 `.env` 中把 `KAESO_TRUSTED_PROXIES` 设为代理的确切地址。网关只信任来自该地址的这个请求头。Compose 包默认信任回环地址和 `edge` 网络，即 `EDGE_SUBNET`。服务器上调用上述端口的代理会从 `EDGE_SUBNET` 的第一个地址（默认为 `172.30.83.1`）到达网关。在不受信任的代理后面，日志和 [API 密钥限流](configuration.md#api-密钥限流)会把每个客户端都看作该代理，[允许的网络](../console/api-keys.md#允许的网络)检查的也是代理的地址，而不是调用方的地址。
 - 如果用户通过 `https://` 加 `KAESO_DOMAIN` 以外的地址访问 Kaeso，请在 `.env` 中把 `KAESO_PUBLIC_URL` 设为该地址。
 - 切勿转发指标端口 9100。
 
-如果想保留 Caddy，让它改为向你的代理提供普通 HTTP，请把一个端口作为域名、把代理的地址传给安装程序：`sh -s -- --domain :80 --public-url https://kaeso.example.com`。Caddy 随后在 80 端口上不使用证书地应答，安装程序会把 `KAESO_PUBLIC_URL` 和该地址下的发件人写入 `.env`。不加 `--public-url` 时，地址为 `http://localhost` 加上该端口。
+如果想保留 Caddy，让它改为向您的代理提供普通 HTTP，请把一个端口作为域名、把代理的地址传给安装程序：`sh -s -- --domain :80 --public-url https://kaeso.example.com`。Caddy 随后在 80 端口上不使用证书地应答，安装程序会把 `KAESO_PUBLIC_URL` 和该地址下的发件人写入 `.env`。不加 `--public-url` 时，地址为 `http://localhost` 加上该端口。
 
 ### 连接在 Docker 中运行的代理
 

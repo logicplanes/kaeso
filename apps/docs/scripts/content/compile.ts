@@ -207,6 +207,15 @@ function linkTarget(href: string, ctx: Ctx): { kind: "page" | "anchor" | "extern
 
 const CELL_BREAK = /<br\s*\/?>/i;
 
+// CommonMark closes ** only when punctuation before it is followed by a space or punctuation, so "**标题。**正文"
+// shows its asterisks; Chinese pages write "**标题。** 正文".
+function strayBold(v: string, ctx: Ctx) {
+  const at = v.indexOf("**");
+  if (at < 0) return;
+  const near = v.slice(Math.max(0, at - 20), at + 22).trim();
+  ctx.problems.push(`shows "**" as text in "${near}": bold that ends after punctuation needs a space after its closing **, as in **Title.** Text`);
+}
+
 function inline(tokens: Token[] | undefined, ctx: Ctx, cell = false): Inline[] {
   const out: Inline[] = [];
   const text = (v: string) => {
@@ -218,8 +227,12 @@ function inline(tokens: Token[] | undefined, ctx: Ctx, cell = false): Inline[] {
   for (const t of tokens ?? []) {
     switch (t.type) {
       case "text":
-        if ("tokens" in t && t.tokens?.length) add(inline(t.tokens, ctx, cell));
-        else if (cell)
+        if ("tokens" in t && t.tokens?.length) {
+          add(inline(t.tokens, ctx, cell));
+          break;
+        }
+        strayBold((t as Tokens.Text).text, ctx);
+        if (cell)
           (t as Tokens.Text).text.split(CELL_BREAK).forEach((part, i) => {
             if (i > 0) out.push({ t: "br" });
             text(part);

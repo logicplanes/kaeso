@@ -10,7 +10,7 @@ order: 8
 - **路径：**`POST /v1/t2a_v2`（T2A v2），从 MiniMax 主机的根路径开始，带 `Authorization: Bearer`
 - **Fixture：**`crates/kaeso-codecs/fixtures/minimax_speech/`，依据 MiniMax 的 OpenAPI 文档构建，没有录制的
 
-**来源。**MiniMax 的[同步文本转语音](https://platform.minimax.io/docs/api-reference/speech-t2a-http)参考、其 [OpenAPI 文档](https://platform.minimax.io/docs/api-reference/speech/t2a/api/openapi.json)和[错误码](https://platform.minimax.io/docs/api-reference/errorcode)，2026-11-08 查阅。
+**来源。** MiniMax 的[同步文本转语音](https://platform.minimax.io/docs/api-reference/speech-t2a-http)参考、其 [OpenAPI 文档](https://platform.minimax.io/docs/api-reference/speech/t2a/api/openapi.json)和[错误码](https://platform.minimax.io/docs/api-reference/errorcode)，2026-11-08 查阅。
 
 ## 决定
 

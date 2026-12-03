@@ -30,7 +30,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/demo-dark.gif">
-  <img alt="The Kaeso console with sample data: a request in the request log opens its inspector, which shows the app's OpenAI Chat Completions request sent to Anthropic Messages through the support alias; then the support alias route with a condition, a split by caller and fallbacks; the project's spend budget and rate limits; and the project's analytics" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/demo-light.gif">
+  <img alt="The Kaeso console with sample data: an Anthropic key is added under Providers, then a terminal sends a Chat Completions request for Claude Haiku 5.5 with a Kaeso API key, and the request arrives in the project's live request log" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/demo-light.gif">
 </picture>
 
 ## Install
@@ -97,29 +97,33 @@ Built in are Amazon Bedrock, Anthropic, AssemblyAI, Azure, Baidu Qianfan, Basete
 <table>
   <tr>
     <td width="50%" valign="top"><b>One format in, any provider out</b><br>Apps speak OpenAI Chat Completions or Responses, Anthropic Messages, Gemini or ElevenLabs; Kaeso encodes each request for the provider and translates the reply and the stream back (<a href="https://docs.kaeso.app/concepts/format-translation">format translation</a>, <a href="https://kaeso.app/articles/gemini-apps-through-kaeso">Gemini apps</a>).</td>
-    <td width="50%" valign="top"><b>More than chat</b><br>Embeddings, reranking in Cohere's format, decision models that answer typed questions with probabilities, images, video, speech, transcription, sound effects, music and OpenAI-format batches, with the same keys, limits and logs (<a href="https://docs.kaeso.app/api">API reference</a>, <a href="https://kaeso.app/articles/media-through-one-gateway">media guide</a>).</td>
+    <td width="50%" valign="top"><b>More than chat</b><br>Embeddings, reranking in Cohere's format, decision models that answer typed questions with probabilities, images, video, speech, transcription, sound effects, music, OpenAI Realtime sessions, and OpenAI and Anthropic batches, with the same keys, limits and logs (<a href="https://docs.kaeso.app/api">API reference</a>, <a href="https://kaeso.app/articles/media-through-one-gateway">media guide</a>).</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><b>Routes that hold up</b><br>Alias routes with conditions, weighted splits and fallbacks, retries after dropped connections and 5xx answers, key pools that spread a project over several keys of one provider, and a response cache (<a href="https://docs.kaeso.app/concepts/alias-routes">alias routes</a>, <a href="https://kaeso.app/articles/retries-and-fallbacks">retries and fallbacks</a>).</td>
+    <td width="50%" valign="top"><b>Routes that hold up</b><br>Alias routes with conditions, weighted splits, fallbacks and a step that picks the cheapest, fastest or least busy model, retries after dropped connections and 5xx answers, key pools that spread a project over several keys of one provider, and a response cache (<a href="https://docs.kaeso.app/concepts/alias-routes">alias routes</a>, <a href="https://kaeso.app/articles/retries-and-fallbacks">retries and fallbacks</a>).</td>
     <td width="50%" valign="top"><b>Model lifecycle</b><br>Replies from retiring models carry <code>Deprecation</code> and <code>Sunset</code> headers, projects see who still calls them, aliases move to the replacement, and model lines such as <code>claude-opus-latest</code> follow the newest model (<a href="https://docs.kaeso.app/concepts/model-lifecycle">model lifecycle</a>, <a href="https://kaeso.app/articles/kpmr-and-model-lifecycle">KPMR and retirements</a>).</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><b>People and access</b><br>Single sign-on per organization over OpenID Connect for any number of people, roles and projects from your identity provider's groups, SCIM 2.0, organization and project roles with single rights, and audit logs (<a href="https://docs.kaeso.app/console/members-and-roles">members and roles</a>, <a href="https://kaeso.app/articles/sso-scim-and-roles">SSO, SCIM and roles</a>).</td>
-    <td width="50%" valign="top"><b>Spend under control</b><br>Hard or soft budgets and rate limits per project, member, service account or key, checked before the provider is called; prices from <a href="https://docs.kaeso.app/kpmr">KPMR</a>, shown in your currency; alerts by email or signed webhook (<a href="https://docs.kaeso.app/console/limits-and-budgets">limits and budgets</a>, <a href="https://kaeso.app/articles/budgets-limits-and-usage">hard budgets and currencies</a>).</td>
+    <td width="50%" valign="top"><b>People and access</b><br>Single sign-on per organization over OpenID Connect or SAML 2.0 for any number of people, roles and projects from your identity provider's groups, SCIM 2.0, organization and project roles with single rights, allowed networks for keys, and audit logs (<a href="https://docs.kaeso.app/console/members-and-roles">members and roles</a>, <a href="https://kaeso.app/articles/sso-scim-and-roles">SSO, SCIM and roles</a>).</td>
+    <td width="50%" valign="top"><b>Spend under control</b><br>Hard or soft budgets and rate limits per organization, project, member, service account or key, by the hour, day, week, month or a rolling window, checked before the provider is called; prices from <a href="https://docs.kaeso.app/kpmr">KPMR</a>, shown in your currency and in each reply's usage; alerts by email or signed webhook (<a href="https://docs.kaeso.app/console/limits-and-budgets">limits and budgets</a>, <a href="https://kaeso.app/articles/budgets-limits-and-usage">hard budgets and currencies</a>).</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><b>Guardrails</b><br>Built-in rules find keys, tokens, email addresses, IBANs and card numbers and mask or block them, and your own HTTP services can allow, block or rewrite a request before the model sees it (<a href="https://docs.kaeso.app/console/guardrails">guardrails</a>, <a href="https://kaeso.app/articles/guardrails-in-kaeso">guardrails guide</a>).</td>
-    <td width="50%" valign="top"><b>Logs you decide on</b><br>Every request with its model, status, tokens, cost, timing and caller; content only where the organization, the project or the request allows it; OpenTelemetry traces and Prometheus metrics for your own tools (<a href="https://docs.kaeso.app/console/request-logs">request logs</a>, <a href="https://kaeso.app/articles/request-logs-and-privacy">logs and privacy</a>).</td>
+    <td width="50%" valign="top"><b>Logs you decide on</b><br>Every request with its model, status, tokens, cost, timing and caller, the ones running now live, and the feedback scores apps and people give; content only where the organization, the project or the request allows it; OpenTelemetry traces and Prometheus metrics for your own tools (<a href="https://docs.kaeso.app/console/request-logs">request logs</a>, <a href="https://kaeso.app/articles/request-logs-and-privacy">logs and privacy</a>).</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><b>An MCP portal per project</b><br>Connect your MCP servers once, review their tools, and let claude.ai, ChatGPT, Grok Build (formerly Cursor) or any MCP client call them through one signed-in portal (<a href="https://docs.kaeso.app/concepts/mcp-portal">MCP portal</a>, <a href="https://kaeso.app/articles/mcp-portal">MCP portal guide</a>).</td>
-    <td width="50%" valign="top"><b>Verifiable releases</b><br>Every image, chart and release file carries signed build provenance that <code>gh attestation verify</code> checks, and the updater installs nothing whose signatures don't match (<a href="https://docs.kaeso.app/self-hosting/upgrades">upgrades</a>, <a href="https://kaeso.app/articles/updates-and-config-check">updater and config check</a>).</td>
+    <td width="50%" valign="top"><b>Verifiable releases</b><br>Every image, chart and release file carries signed build provenance that <code>gh attestation verify</code> checks, and the updater installs nothing whose signatures don't match; every TLS connection Kaeso opens prefers post-quantum key exchange (<a href="https://docs.kaeso.app/self-hosting/upgrades">upgrades</a>, <a href="https://docs.kaeso.app/self-hosting/post-quantum">post-quantum cryptography</a>, <a href="https://kaeso.app/articles/updates-and-config-check">updater and config check</a>).</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Prompts, datasets and evals</b><br>Versioned prompts that requests name by header or in the Responses <code>prompt</code> field, datasets of test requests from the request log or a file, and evals that score models and prompt versions against them before you change what apps get (<a href="https://docs.kaeso.app/console/prompts">prompts</a>, <a href="https://docs.kaeso.app/console/evals">evals</a>).</td>
+    <td width="50%" valign="top"><b>Coding tools and sources</b><br>Claude Code, Codex, Grok Build (formerly Cursor), Gemini CLI, OpenCode and other coding tools call any model through Kaeso, and the usage they report on their own shows up beside the gateway's (<a href="https://docs.kaeso.app/get-started/coding-tools">coding tools</a>, <a href="https://docs.kaeso.app/sources">sources</a>).</td>
   </tr>
 </table>
 
 ## New in 0.7
 
-Decision models, reranking, guardrails, webhooks, SCIM, key pools, batches and the Helm chart arrived in 0.7, with new providers from Amazon Bedrock and Azure to Deepgram and fal. The [release article](https://kaeso.app/articles/kaeso-0-7) walks through them, and the [changelog](CHANGELOG.md) lists every change.
+Decision models, reranking, guardrails, webhooks, SCIM, key pools, batches and the Helm chart arrived in 0.7, with new providers from Amazon Bedrock and Azure to Deepgram and fal. Later 0.7 releases added organization limits with hourly, weekly and rolling windows, SAML sign-in, allowed networks, OpenAI Realtime, Anthropic Message Batches, feedback scores, cost in replies, prompts, datasets and evals, and post-quantum TLS. The [release article](https://kaeso.app/articles/kaeso-0-7) walks through 0.7, and the [changelog](CHANGELOG.md) lists every change.
 
 <table>
   <tr>
@@ -163,23 +167,23 @@ The pages below show the console with sample data. The [live demo](https://demo.
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-analytics-dark.webp">
-        <img alt="Analytics: requests, tokens, cost and error rate for the last 30 days against the 30 days before, and a chart of requests per day" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-analytics-light.webp" width="100%">
+        <img alt="Analytics: requests, tokens, cost and error rate for the last 30 days against the 30 days before, a chart of requests per day, and the models and keys with the most requests" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-analytics-light.webp" width="100%">
       </picture>
       <p><b><a href="https://docs.kaeso.app/console/organizations-and-projects#read-usage">Analytics</a></b><br>Requests, tokens, cost and errors per organization, project, model, key and member, against the period before.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-logs-dark.webp">
-        <img alt="Request logs: every request with its time, status, model, duration, tokens with the cached share, and cost" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-logs-light.webp" width="100%">
+        <img alt="Request logs: every request with its time, status, model, provider, duration, tokens with the cached share, and cost" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-logs-light.webp" width="100%">
       </picture>
-      <p><b><a href="https://docs.kaeso.app/console/request-logs">Request logs</a></b><br>Every request with its model, status, tokens, cost, timing, route and caller, filtered by any of them.</p>
+      <p><b><a href="https://docs.kaeso.app/console/request-logs">Request logs</a></b><br>Every request with its model, status, tokens, cost, timing, route and caller, filtered by any of them, and the ones running now, live.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-models-dark.webp">
-        <img alt="The project's model catalogue: Anthropic and OpenAI models with their aliases, capabilities, context windows, prices and release dates, two of them marked deprecated" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-models-light.webp" width="100%">
+        <img alt="The project's model catalogue: Anthropic and OpenAI models with their aliases, capabilities, formats, context windows, prices and release dates, three of them marked deprecated" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-models-light.webp" width="100%">
       </picture>
       <p><b><a href="https://docs.kaeso.app/console/models-and-aliases">Models</a></b><br>A catalogue per project with the prices, capabilities and status of every model from <a href="https://docs.kaeso.app/kpmr">KPMR</a>, the Kaeso Provider &amp; Model Registry.</p>
     </td>
@@ -197,7 +201,7 @@ The pages below show the console with sample data. The [live demo](https://demo.
         <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-limits-dark.webp">
         <img alt="Limits: a hard monthly spend budget and a request rate for the project, and a soft daily token budget for a service account" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/console-limits-light.webp" width="100%">
       </picture>
-      <p><b><a href="https://docs.kaeso.app/console/limits-and-budgets">Limits and budgets</a></b><br>Hard or soft spend, token and rate limits per project, member, service account or key.</p>
+      <p><b><a href="https://docs.kaeso.app/console/limits-and-budgets">Limits and budgets</a></b><br>Hard or soft spend, token, request and rate limits per organization, project, member, service account or key.</p>
     </td>
     <td width="50%" valign="top">
       <picture>

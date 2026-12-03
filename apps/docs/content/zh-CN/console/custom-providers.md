@@ -46,8 +46,8 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 | 提供 OpenAI `POST /v1/responses` 的服务器或代理 | OpenAI Responses |
 | 提供 Anthropic `POST /v1/messages` 的服务器或代理 | Anthropic Messages |
 
-- **同时提供嵌入：**当服务器以 OpenAI 的格式响应 `POST /v1/embeddings` 时开启。它的嵌入模型随后为 `/v1/embeddings` 提供服务。
-- **支持 Token 计数：**只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。否则 Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。
+- **同时提供嵌入：** 当服务器以 OpenAI 的格式响应 `POST /v1/embeddings` 时开启。它的嵌入模型随后为 `/v1/embeddings` 提供服务。
+- **支持 Token 计数：** 只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。否则 Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。
 
 对于**其他服务器或代理**，Kaeso 使用原样的格式通信。它知道每个内置服务商与其格式的差异，例如 Mistral 拒绝哪些字段，但无法得知您的服务器的差异。您的服务器不接受的字段，会以您的服务器自己的错误返回。对于 Kaeso 了解的软件，它会像对内置服务商一样调整请求（[服务器软件](#服务器软件)）。格式无法承载的字段，Kaeso 会像对任何服务商一样拒绝（[Kaeso 拒绝的内容](../concepts/format-translation.md#kaeso-拒绝的内容)）。
 
@@ -55,7 +55,7 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 
 自定义服务商还可以在其基础 URL 上提供 OpenAI 的媒体 API。打开服务器会应答的每一项；之后 Kaeso 会把该 API 中发给这个服务商模型的请求，以 OpenAI 自己的格式发到那里：
 
-| 开关 | 你的服务器应答 | 应用调用 |
+| 开关 | 您的服务器应答 | 应用调用 |
 | --- | --- | --- |
 | **提供图片** | `POST /v1/images/generations` 和 `/v1/images/edits` | [Images API](../api/images.md) |
 | **提供语音** | `POST /v1/audio/speech` | [Audio API](../api/audio.md) 的语音 |
@@ -143,9 +143,9 @@ docker run --rm --add-host host.docker.internal:host-gateway alpine getent hosts
 
 KPMR 不了解您的服务器，而模型列表只给出模型的少数几项值。添加模型时，Kaeso 会填入它能找到的内容，其余由您提供：
 
-- **价格。**输入和输出价格；如果服务器会报告缓存的 Token，还需填写缓存价格。对于指定了[服务器软件](#服务器软件)的服务商，价格从 `0` 开始，因为这些软件不按 Token 收费；如需按硬件成本计入预算，请设置您自己的价格。其他情况下 Kaeso 从不自动填入价格，因为 KPMR 中的价格属于其他服务商。Kaeso 按这些价格对每个请求计费，并据此执行预算（[限额和预算](limits-and-budgets.md)）。对于不按 Token 付费的服务器，请填写 `0`。
-- **限制。**上下文窗口和输出上限，取自模型列表，否则取自 KPMR 中的同名模型。模型列表中的上下文窗口可以是 vLLM、SGLang 和 TabbyAPI 的写法（`max_model_len`）、llama.cpp 的写法（`meta.n_ctx`，即服务器运行时的上下文）或 Docker Model Runner 的写法（`dmr.context_window`）。Kaeso 将其用于预算，并用于补全 Messages 所要求的输出上限。
-- **能力。**输入、输出、工具调用、推理、结构化输出、温度和推理强度等级，取自 KPMR 中的同名模型。请求需要模型不具备的能力时，Kaeso 会在调用您的服务器之前拒绝它。
+- **价格。** 输入和输出价格；如果服务器会报告缓存的 Token，还需填写缓存价格。对于指定了[服务器软件](#服务器软件)的服务商，价格从 `0` 开始，因为这些软件不按 Token 收费；如需按硬件成本计入预算，请设置您自己的价格。其他情况下 Kaeso 从不自动填入价格，因为 KPMR 中的价格属于其他服务商。Kaeso 按这些价格对每个请求计费，并据此执行预算（[限额和预算](limits-and-budgets.md)）。对于不按 Token 付费的服务器，请填写 `0`。
+- **限制。** 上下文窗口和输出上限，取自模型列表，否则取自 KPMR 中的同名模型。模型列表中的上下文窗口可以是 vLLM、SGLang 和 TabbyAPI 的写法（`max_model_len`）、llama.cpp 的写法（`meta.n_ctx`，即服务器运行时的上下文）或 Docker Model Runner 的写法（`dmr.context_window`）。Kaeso 将其用于预算，并用于补全 Messages 所要求的输出上限。
+- **能力。** 输入、输出、工具调用、推理、结构化输出、温度和推理强度等级，取自 KPMR 中的同名模型。请求需要模型不具备的能力时，Kaeso 会在调用您的服务器之前拒绝它。
 
 这些值会保持您设置的样子，之后不会自动更新。
 

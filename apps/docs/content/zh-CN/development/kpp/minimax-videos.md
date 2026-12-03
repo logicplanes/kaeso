@@ -7,17 +7,17 @@ order: 8
 在这里查阅视频任务如何到达 MiniMax：模型使用哪个 API、哪个字段放在哪里，以及每项映射的来源。
 
 - **编解码器：**`kaeso_codecs::minimax_videos::MinimaxVideos`（`crates/kaeso-codecs/src/minimax_videos/`）
-- **路径：**从 MiniMax 主机的根路径开始，带 `Authorization: Bearer`：`POST /v1/video_generation`、`GET /v1/query/video_generation`、`GET /v1/files/retrieve`；`POST /v2/video_generation`、`GET /v2/query/video_generation/{task_id}`、`DELETE /v2/video_generation/{task_id}`
+- **路径：** 从 MiniMax 主机的根路径开始，带 `Authorization: Bearer`：`POST /v1/video_generation`、`GET /v1/query/video_generation`、`GET /v1/files/retrieve`；`POST /v2/video_generation`、`GET /v2/query/video_generation/{task_id}`、`DELETE /v2/video_generation/{task_id}`
 - **Fixture：**`crates/kaeso-codecs/fixtures/minimax_videos/`，依据 MiniMax 的 OpenAPI 文档构建，没有录制的
 
-**来源。**MiniMax 的[文生视频](https://platform.minimax.io/docs/api-reference/video-generation-t2v)、[图生视频](https://platform.minimax.io/docs/api-reference/video-generation-i2v)、[首尾帧](https://platform.minimax.io/docs/api-reference/video-generation-fl2v)、[查询](https://platform.minimax.io/docs/api-reference/video-generation-query)、[获取文件](https://platform.minimax.io/docs/api-reference/file-management-retrieve)和 [H3 API](https://platform.minimax.io/docs/api-reference/video-generation-v2-create)，2026-11-09 查阅。
+**来源。** MiniMax 的[文生视频](https://platform.minimax.io/docs/api-reference/video-generation-t2v)、[图生视频](https://platform.minimax.io/docs/api-reference/video-generation-i2v)、[首尾帧](https://platform.minimax.io/docs/api-reference/video-generation-fl2v)、[查询](https://platform.minimax.io/docs/api-reference/video-generation-query)、[获取文件](https://platform.minimax.io/docs/api-reference/file-management-retrieve)和 [H3 API](https://platform.minimax.io/docs/api-reference/video-generation-v2-create)，2026-11-09 查阅。
 
 ## 决定
 
 - **模型决定 API。**`MiniMax-H3` 及其变体使用 H3 API（`/v2`）；Hailuo 模型使用 `/v1`。
-- **Hailuo 的文件是文件 ID。**完成的 Hailuo 任务给出 `file_id`；每次获取文件时，`encode_video_file` 都向 `GET /v1/files/retrieve` 请求其 `download_url`，该链接有效期为一小时。
-- **错误可能随 HTTP 200 返回。**失败的 `base_resp` 无论状态码如何都是错误，与 MiniMax 的其他 API 一样按其代码映射。
-- **H3 需要时长和分辨率。**MiniMax 要求两者都提供，因此没有 `seconds` 或尺寸的请求会在发送前被拒绝（参数 `seconds` 和 `size`）。
+- **Hailuo 的文件是文件 ID。** 完成的 Hailuo 任务给出 `file_id`；每次获取文件时，`encode_video_file` 都向 `GET /v1/files/retrieve` 请求其 `download_url`，该链接有效期为一小时。
+- **错误可能随 HTTP 200 返回。** 失败的 `base_resp` 无论状态码如何都是错误，与 MiniMax 的其他 API 一样按其代码映射。
+- **H3 需要时长和分辨率。** MiniMax 要求两者都提供，因此没有 `seconds` 或尺寸的请求会在发送前被拒绝（参数 `seconds` 和 `size`）。
 
 ## 请求
 

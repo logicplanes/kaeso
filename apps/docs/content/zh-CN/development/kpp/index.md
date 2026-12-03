@@ -298,6 +298,7 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [Anthropic Messages](anthropic-messages.md)：查找 Anthropic Messages 格式的每个字段在 KPP 中的位置。
 - [Anthropic Message Batches](anthropic-message-batches.md)：查找 Anthropic Message Batches API 的每个字段的去向。
 - [Messages 服务商](anthropic-messages-providers.md)：查看 Messages 编解码器如何适配使用该格式的每个服务商。
+- [Anthropic 模型列表](anthropic-models.md)：查找 Anthropic 模型列表的每个字段在 KPP 中的位置。
 - [OpenAI Chat Completions](openai-chat.md)：查找 Chat Completions 格式的每个字段在 KPP 中的位置。
 - [Chat Completions 服务商](openai-chat-providers.md)：了解编解码器如何适配使用 Chat Completions 的每个服务商。
 - [Chat Completions 推理云](openai-chat-inference-clouds.md)：了解托管开放模型的推理云为 Chat Completions 增加了什么。

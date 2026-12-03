@@ -1,6 +1,6 @@
 ---
 title: 批处理 API
-description: 使用 OpenAI 的 Batch 和 Files API，以更低价格运行大量请求，同时遵守你的密钥和限额。
+description: 使用 OpenAI 的 Batch 和 Files API，以更低价格运行大量请求，同时遵守您的密钥和限额。
 order: 5
 ---
 

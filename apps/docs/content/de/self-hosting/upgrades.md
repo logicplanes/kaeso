@@ -66,6 +66,34 @@ Sein alter Name `kaeso` führt weiter denselben Befehl aus, mindestens bis einsc
 - **Eigene Skripte**, Cronjobs, Runbooks und Health-Checks, die `kaeso` im Container des Gateways ausführen, funktionieren weiter. Stellen Sie sie auf `kaeso-gateway` um, bevor der alte Name wegfällt.
 - **Ein älteres Release** hat nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten.
 
+## Upgrade auf 0.7.5
+
+> [!IMPORTANT]
+> **Bevor Sie aktualisieren**, prüfen Sie drei Dinge: Ein Gateway, das Sie ohne Kaesos Compose-Paket oder Helm-Chart betreiben, braucht einen Ordner für seinen Nutzungs-Spool, ein eigener Reverse Proxy muss WebSocket-Upgrades durchlassen und `/platform/` ungepuffert streamen, und Budgets einer Instanz außerhalb von UTC wechseln in deren Zeitzone.
+
+Was sich für die Installation ändert:
+
+- **Nutzungs-Spool.** Nutzung, die PostgreSQL nicht annimmt, während ein Gateway anhält, wartet in `/var/lib/kaeso/spool`, und das nächste Gateway zählt sie einmal ([Nutzungs-Spool](configuration.md#nutzungs-spool)). Das Compose-Paket, Coolify, Dokploy und CapRover legen ihn auf das neue Volume `kaeso_gateway_spool`, das Helm-Chart in einen eigenen Ordner des Pods, und die übrigen Plattform-Vorlagen schalten ihn mit `off` ab. Ein Gateway, das Sie anders betreiben, schreibt den Spool in seinen Container, den ein neuer Container nicht behält: Hängen Sie dort ein Volume ein, oder setzen Sie `KAESO_USAGE_SPOOL_DIR` auf `off`.
+- **Ihr eigener Reverse Proxy.** OpenAIs Realtime API unter `/v1/realtime` ist ein WebSocket, und das Anfrageprotokoll zeigt laufende Anfragen aus einem Event-Stream unter `/platform/`. Lassen Sie WebSocket-Upgrades auf `/v1/` durch, und schalten Sie die Pufferung von Antworten für jeden Pfad ab, den Sie an das Gateway leiten ([eigenen Reverse Proxy verwenden](domains-and-tls.md#eigenen-reverse-proxy-verwenden)). Caddy im Compose-Paket tut beides.
+- **Budgets in einer Zeitzone.** Stündliche, tägliche, wöchentliche und monatliche Budgets folgen der Zeitzone der Organisation, die die der Instanz ist, bis ein Admin eine andere wählt ([Fenster](../console/limits-and-budgets.md#fenster)). Auf einer Instanz in UTC ändert sich nichts. Anderswo setzen sich bestehende tägliche und monatliche Budgets jetzt um Mitternacht und am 1. in dieser Zone zurück statt in UTC.
+- **Guardrails prüfen jede Anfrage mit Text.** Die Anfrage-Guardrails eines Projekts prüfen jetzt auch Embeddings, Reranking, Entscheidungen, Prompts für Bilder, Videos, Sprache, Geräusche und Musik, Token-Zählungen und Batch-Dateien ([Was Kaeso prüft](../console/guardrails.md#was-kaeso-prüft)). Ein Guardrail-Dienst sieht diese Anfragen, unterscheidet sie am neuen Feld `endpoint`, und sie warten auf seine Antwort.
+- **Batches und Guardrails.** Ein Projekt mit einer Antwort-Guardrail kann keine Batch-Dateien mehr hochladen und keine Batches mehr anlegen. In einem Projekt mit Anfrage-Guardrails nimmt ein Batch nur eine Datei, die sie beim Hochladen geprüft haben; laden Sie eine Datei von vor dem Upgrade daher erneut hoch ([Batches](../api/batches.md#was-kaeso-prüft)).
+- **Der Befehl des Gateways** heißt `kaeso-gateway`; `kaeso` funktioniert weiter ([Der Befehl des Gateways](#der-befehl-des-gateways-heißt-kaeso-gateway)).
+- **Post-Quanten-TLS.** Jede TLS-Verbindung, die das Gateway und der Updater öffnen, bietet zuerst `X25519MLKEM768` an und fällt bei einer Gegenstelle ohne es auf eine klassische Gruppe zurück. Caddy im Compose-Paket nimmt auch Clients an, die nur P-384 anbieten, und der Load Balancer der AWS-Vorlage wechselt auf eine Post-Quanten-Richtlinie. `kaeso-gateway tls check` zeigt, worauf sich jede Adresse einigt ([Post-Quanten-Kryptografie](post-quantum.md#eine-installation-prüfen)).
+- **Suchmaschinen.** Die Konsole und das Gateway bitten Suchmaschinen und KI-Crawler mit `robots.txt` und `X-Robots-Tag`, fernzubleiben. Damit sie die Anmeldeseite indexieren dürfen, setzen Sie `KAESO_SEARCH_ENGINES` ([Suchmaschinen](domains-and-tls.md#suchmaschinen)).
+
+Was sich für Apps ändert:
+
+- **Kosten in Antworten.** Das Nutzungsobjekt einer Antwort trägt `cost` für den Playground und für Schlüssel, deren Inhaber `costs.view` hat, standardmäßig eingeschaltet ([Kosten in Antworten](../api/model-api.md#kosten-in-antworten)). Ein Projekt, dessen Apps Felder ablehnen, die sie nicht kennen, schaltet **Kosten in Antworten** in seinen Einstellungen aus.
+- **Wiederholungen.** Ein Fehler, den ein weiterer Versuch nicht behebt, trägt `x-should-retry: false`. Ein aufgebrauchtes Budget sendet `Retry-After` mit den Sekunden bis zu seinem Zurücksetzen und ist in den Formaten von OpenAI 429 `insufficient_quota` statt eines Rate-Limits ([Wiederholungen](../api/errors.md#wiederholungen)).
+- **Ablehnungen durch Guardrails** an den neu geprüften Endpunkten sind 400 im Format der App und 498 im Rerank-Format von Cohere; Apps von ElevenLabs und Deepgram erhalten 400, wo eine Ablehnung bisher 500 war.
+- **Nutzung in Chat-Completions-Streams.** Mit `stream_options.include_usage` kommt die Nutzung einmal, in einem letzten Chunk mit `choices: []`, und jeder Chunk davor hat `usage: null`, wie OpenAI sie sendet.
+- **Token-Zählungen** für ein Modell, dessen Anbieter nicht zählen kann, erhalten Kaesos Schätzung, gekennzeichnet mit `kaeso-adapted: count_estimated`, statt einer 400.
+- **Alias-Namen.** Einen Alias anzulegen oder umzubenennen, dessen Name sich von einem anderen Alias nur in Groß- und Kleinschreibung, `_` oder `-` unterscheidet, wird abgelehnt. Bestehende Paare funktionieren mit ihren genauen Namen weiter, und die Konsole kennzeichnet sie mit **Namenskonflikt** ([Namen, wie Apps sie zeigen](../console/models-and-aliases.md#namen-wie-apps-sie-zeigen)).
+- **Routen nur für die Konsole.** Projekt-Routen, die für Konsolensitzungen gedacht sind, etwa die des Playgrounds, lehnen Projektschlüssel mit Plattformzugriff, Plattform-Schlüssel der Organisation und Agents mit 403 `permission_denied` ab.
+
+Solange Gateways des vorigen Releases und dieses nebeneinander laufen, etwa während eines Rolling Updates auf Kubernetes oder einer Plattform, kann das vorige Release keine Limits mehr lesen, sobald das neue die Datenbank migriert hat. Bis es ersetzt ist, beantwortet es Modellanfragen mit 503 und `Retry-After`. Compose hält das alte Gateway an, bevor es das neue startet, daher sieht eine Compose-Installation das nicht.
+
 ## Upgrade auf 0.7.0
 
 > [!IMPORTANT]

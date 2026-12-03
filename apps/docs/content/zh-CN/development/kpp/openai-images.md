@@ -10,7 +10,7 @@ order: 8
 - **端点：**`POST /v1/images/generations`、`POST /v1/images/edits`（JSON 或 `multipart/form-data`）和 `POST /v1/images/variations`
 - **Fixture：**`crates/kaeso-codecs/fixtures/openai_images/`，全部依据规范和服务商文档构建，没有录制的
 
-**来源。**OpenAI OpenAPI 规范，提交 `926a7b8133226630bac025350e84b0ca5c31d45a`（2026-11-07）：`CreateImageRequest`、`CreateImageEditRequest`、`EditImageBodyJsonParam`、`ImageRefParam`、`CreateImageVariationRequest`、`ImagesResponse`、`Image`、`ImageGenUsage`、`ImagesUsage`、`ImageGenPartialImageEvent`、`ImageGenCompletedEvent` 以及对应的 `image_edit.*`。图片相关的 schema 在其他 OpenAI 编解码器固定的提交（`e95c0fe`）之后有改动，因此这个方言固定较新的提交。`multipart/form-data` 依据 RFC 7578。各服务商的页面列在[服务商及其形式](#服务商及其形式)中。
+**来源。** OpenAI OpenAPI 规范，提交 `926a7b8133226630bac025350e84b0ca5c31d45a`（2026-11-07）：`CreateImageRequest`、`CreateImageEditRequest`、`EditImageBodyJsonParam`、`ImageRefParam`、`CreateImageVariationRequest`、`ImagesResponse`、`Image`、`ImageGenUsage`、`ImagesUsage`、`ImageGenPartialImageEvent`、`ImageGenCompletedEvent` 以及对应的 `image_edit.*`。图片相关的 schema 在其他 OpenAI 编解码器固定的提交（`e95c0fe`）之后有改动，因此这个方言固定较新的提交。`multipart/form-data` 依据 RFC 7578。各服务商的页面列在[服务商及其形式](#服务商及其形式)中。
 
 ## 决定
 
@@ -18,8 +18,8 @@ order: 8
 
 - **三种操作共用一个 KPP 请求。**`Request::Image(ImageRequest)`，`ImageOperation` 为 `Generate`、`Edit` 或 `Variation`，回复为 `Reply::Image(ImageResponse)`。路径指明操作，因此应用的请求用 `dispatch::decode_image_request` 解码，就像 Gemini 请求用 `decode_gemini_request` 解码一样。
 - **每种线上格式一个方言。**`openai_images` 服务 OpenAI 以及所有使用其 API 某种形式的服务商，每个服务商由一个 `ImagesProfile` 描述。`minimax_images` 是 MiniMax 自己的格式。Gemini 图片模型通过 `gemini` 方言以 `generateContent` 调用接收图片请求。
-- **所有地方都拒绝变体。**OpenAI 已停用其变体端点（规范中为 410），也没有其他服务商提供文档。请求仍会被解码，以便应用以自己的格式收到明确的错误：`Unsupported`（`image variations`，参数 `image`），并指向 `/v1/images/edits`。
-- **不处理图片。**Kaeso 不转换、不缩放、不下载图片。服务商无法生成的尺寸、需要字节却给了链接、或服务商只返回链接却要求字节，都会在发送任何内容之前被拒绝。
+- **所有地方都拒绝变体。** OpenAI 已停用其变体端点（规范中为 410），也没有其他服务商提供文档。请求仍会被解码，以便应用以自己的格式收到明确的错误：`Unsupported`（`image variations`，参数 `image`），并指向 `/v1/images/edits`。
+- **不处理图片。** Kaeso 不转换、不缩放、不下载图片。服务商无法生成的尺寸、需要字节却给了链接、或服务商只返回链接却要求字节，都会在发送任何内容之前被拒绝。
 - **不支持流式的服务商的流。**`partial_images` 为 0 或未设置时，OpenAI 会把完成的图片作为一个 `*.completed` 事件发送。Kaeso 向这类服务商请求完整回复，并写出相同的事件，每张图片一个，用量放在最后一个事件中。向这类服务商请求部分图片会得到 `Unsupported`（参数 `partial_images`）。
 
 ## 表格的读法

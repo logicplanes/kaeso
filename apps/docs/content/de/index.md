@@ -54,8 +54,10 @@ Diese Dokumentation beschreibt Kaeso {{version}}.
 - **Anbieter-Schlüssel, die bei Ihnen bleiben.** Apps erhalten Kaeso-API-Schlüssel (`sk-kso-…`), die Sie begrenzen, befristen und deaktivieren können. Ihre Anbieter-Schlüssel sind mit einem Hauptschlüssel verschlüsselt, den nur Ihre Installation kennt.
 - **Organisationen und Projekte.** Mitglieder, Rollen, Rechte und Dienstkonten sowie ein Modellkatalog in jedem Projekt, mit Preisen und Fähigkeiten aus [KPMR](kpmr/index.md).
 - **Aliasse und Routen.** Ein Alias nennt die Modelle dahinter, mit Fallbacks, Bedingungen und gewichteten Aufteilungen ([Alias-Routen](concepts/alias-routes.md)).
-- **Limits und Budgets.** Anfrage- und Token-Raten sowie Token- und Ausgabenbudgets für ein Projekt, ein Mitglied oder einen einzelnen Schlüssel.
-- **Anfrageprotokolle.** Status, Token, Kosten und Zeiten jeder Anfrage, und ihr Inhalt, wo Sie ihn behalten möchten.
+- **Limits und Budgets.** Anfrage- und Token-Raten sowie Token-, Ausgaben- und Anfragebudgets pro Stunde, Tag, Woche, Monat oder in einem rollierenden Fenster, für die Organisation, ein Projekt, ein Mitglied oder einen einzelnen Schlüssel ([Limits und Budgets](console/limits-and-budgets.md)).
+- **Guardrails.** Eingebaute Regeln und Dienste von Ihnen prüfen jede Anfrage mit Text, bevor ein Modell sie erhält, und Antworten, bevor Apps sie erhalten ([Guardrails](console/guardrails.md)).
+- **Anfrageprotokolle.** Status, Token, Kosten und Zeiten jeder Anfrage, die gerade laufenden Anfragen, die Bewertungen von Apps und Menschen, und der Inhalt, wo Sie ihn behalten möchten ([Anfrageprotokolle](console/request-logs.md)).
+- **Prompts, Datensätze und Evals.** Versionierte Prompts, die Anfragen über ihren Namen einsetzen, Datensätze aus Testanfragen und Evals, die Modelle und Prompt-Versionen daran bewerten ([Prompts](console/prompts.md), [Evals](console/evals.md)).
 - **Ein MCP-Portal.** Jedes Projekt bietet die Tools Ihrer MCP-Server claude.ai, ChatGPT, Grok Build (früher Cursor) und jedem MCP-Client an, hinter einer Anmeldung ([MCP-Portal](concepts/mcp-portal.md)).
 - **Eine Konsole.** Eine Weboberfläche für all das, mit einem [Playground](console/playground.md), der bis zu vier Modelle nebeneinander vergleicht, auf Englisch, Deutsch und vereinfachtem Chinesisch.
 

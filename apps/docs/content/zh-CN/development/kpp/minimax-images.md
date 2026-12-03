@@ -10,7 +10,7 @@ order: 8
 - **路径：**`POST /v1/image_generation`，从 MiniMax 主机的根路径开始，带 `Authorization: Bearer`
 - **Fixture：**`crates/kaeso-codecs/fixtures/minimax_images/`，依据 MiniMax 的参考文档构建，没有录制的
 
-**来源。**MiniMax 的[文生图](https://platform.minimax.io/docs/api-reference/image-generation-t2i)参考和[错误码](https://platform.minimax.io/docs/api-reference/errorcode)，2026-11-08 查阅。
+**来源。** MiniMax 的[文生图](https://platform.minimax.io/docs/api-reference/image-generation-t2i)参考和[错误码](https://platform.minimax.io/docs/api-reference/errorcode)，2026-11-08 查阅。
 
 ## 决定
 

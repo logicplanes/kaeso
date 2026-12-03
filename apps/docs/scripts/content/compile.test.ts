@@ -75,6 +75,34 @@ describe("safety", () => {
     expect(out.problems).toEqual(["links to ./keys.md, which doesn't exist"]);
     expect(json(out.blocks)).toContain('"v":"See keys."');
   });
+
+  it("reports bold whose asterisks a reader would see, in text, lists and tables", () => {
+    for (const source of ["- **用量暂存区。**网关停止时", "**Spool.**Next", "| A |\n| --- |\n| **标题：**正文 |", "上的**[计划](https://example.com)** 列出"]) {
+      const out = md(source);
+      expect(out.problems.length).toBeGreaterThan(0);
+      for (const problem of out.problems)
+        expect(problem).toMatch(/^shows "\*\*" as text in ".+": bold that ends after punctuation needs a space after its closing \*\*/);
+    }
+  });
+
+  it("takes bold that ends after punctuation when a space follows", () => {
+    for (const source of [
+      "- **用量暂存区。** 网关停止时",
+      "**Spool.** Next",
+      "| A |\n| --- |\n| **标题：** 正文 |",
+      "上的 **[计划](https://example.com)** 列出",
+    ]) {
+      const out = md(source);
+      expect(out.problems).toEqual([]);
+      expect(json(out.blocks)).not.toMatch(/"v":"[^"]*\*\*/);
+    }
+  });
+
+  it("shows escaped asterisks as text without a problem", () => {
+    const out = md("Write \\*\\*bold\\*\\* in Markdown.");
+    expect(out.problems).toEqual([]);
+    expect(json(out.blocks)).toContain("**bold**");
+  });
 });
 
 describe("links", () => {
