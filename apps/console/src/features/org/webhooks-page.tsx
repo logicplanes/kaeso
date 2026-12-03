@@ -30,6 +30,7 @@ import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
+import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { kindName } from "~/kaeso/notification-kinds";
@@ -221,7 +222,7 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
                   ? (projects.data?.find((p) => p.id === webhook.project)?.name ?? webhook.project)
                   : t("org.webhooks.wholeOrg", "The whole organization"),
               },
-              { label: t("org.webhooks.receives", "Receives"), value: webhook.kinds.map((k) => kindName(k, k)).join(", "), wrap: true },
+              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))), wrap: true },
             ]}
           />
           <Deliveries key={webhook.id} org={org} webhook={webhook.id} />

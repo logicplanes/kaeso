@@ -6,6 +6,7 @@
   "account.about.copied": "已复制",
   "account.about.copiedAll": "信息已复制",
   "account.about.copy": "复制信息",
+  "account.about.detailLine": "{label}：{value}",
   "account.about.details": "问题报告所需信息",
   "account.about.docs": "文档",
   "account.about.failed": "无法加载正在运行的版本",

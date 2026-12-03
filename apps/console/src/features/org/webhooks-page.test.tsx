@@ -307,6 +307,17 @@ describe("webhooks", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "All" })).not.toBeInTheDocument());
   });
 
+  it("lists a webhook's notices with the reader's list comma", async () => {
+    signedIn();
+    on("GET", "orgs/:org/webhooks", paged([webhook()]));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/webhooks/:webhook/deliveries", paged([]));
+    const { user } = await renderApp(PATH, { locale: "zh-CN" });
+    await user.click(await within(await screen.findByRole("grid", { name: "Webhook" })).findByRole("gridcell", { name: /On-call/ }));
+    const sheet = await screen.findByRole("dialog", { name: "On-call" });
+    expect(within(sheet).getByText("预算提醒、服务商密钥需要处理")).toBeInTheDocument();
+  });
+
   it("says when the deliveries couldn't load", async () => {
     signedIn();
     on("GET", "orgs/:org/webhooks", paged([webhook({ project: "proj_gone" })]));

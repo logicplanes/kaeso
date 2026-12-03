@@ -292,6 +292,19 @@ describe("guardrails", () => {
     expect(screen.queryByRole("dialog", { name: "Test PII check" })).not.toBeInTheDocument();
   });
 
+  it("writes a failure's status in Chinese brackets", async () => {
+    signedIn();
+    on("GET", LIST, paged([guardrail()]));
+    on("POST", `${ONE}/test`, { action: null, category: null, message: null, messages: null, failure: "status", status: 500, duration_ms: 3, found: {} });
+    const { user } = await renderApp(PATH, { locale: "zh-CN" });
+    await user.click(await screen.findByRole("button", { name: "PII check 的操作" }));
+    await user.click(await screen.findByRole("menuitem", { name: "测试" }));
+    const dialog = await screen.findByRole("dialog", { name: "测试 PII check" });
+    await fill(user, within(dialog).getByLabelText("提示词"), "Hi");
+    await user.click(within(dialog).getByRole("button", { name: "发送示例" }));
+    expect(await within(dialog).findByText("返回了错误（500）")).toBeInTheDocument();
+  });
+
   it("names every failure a test can show", async () => {
     signedIn();
     on("GET", LIST, paged([guardrail()]));

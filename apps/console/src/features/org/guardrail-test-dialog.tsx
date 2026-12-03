@@ -30,7 +30,9 @@ function Outcome({ result }: { result: GuardrailTestResult }) {
       ? [
           {
             label: t("org.guardrails.failure", "Failure"),
-            value: result.status ? `${guardrailFailureLabel(result.failure)} (${result.status})` : guardrailFailureLabel(result.failure),
+            value: result.status
+              ? t("org.guardrails.failureStatus", "{failure} ({status})", { failure: guardrailFailureLabel(result.failure), status: result.status })
+              : guardrailFailureLabel(result.failure),
           },
         ]
       : []),

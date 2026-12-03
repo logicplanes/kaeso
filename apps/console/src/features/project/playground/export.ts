@@ -114,13 +114,15 @@ function figureLine(turn: Turn, model: PlaygroundModel | null, cost: (usd: strin
 export function conversationMarkdown(c: Conversation): string {
   const out = [`# ${t("playground.export.title", "Playground conversation")}`, ""];
   const params = Object.entries(c.parameters).filter(([, v]) => v !== undefined && v !== null && v !== "");
-  if (params.length) out.push(`${t("playground.export.parameters", "Parameters")}: ${params.map(([k, v]) => `\`${k}=${String(v)}\``).join(", ")}`, "");
+  if (params.length)
+    out.push(t("playground.export.parametersLine", "Parameters: {list}", { list: params.map(([k, v]) => `\`${k}=${String(v)}\``).join(", ") }), "");
   for (const column of c.columns) {
     out.push(`## ${column.label} (\`${column.ref}\`)`, "");
     column.turns.forEach((turn, i) => {
       out.push(`### ${t("playground.export.turn", "Turn {n}", { n: i + 1 })}`, "", `**${t("playground.export.prompt", "Prompt")}**`, "", turn.prompt, "");
       const files = turn.files ?? [];
-      if (files.length) out.push(`${t("playground.export.attachments", "Attachments")}: ${files.map((f) => `${f.name} (${f.type})`).join(", ")}`, "");
+      if (files.length)
+        out.push(t("playground.export.attachmentsLine", "Attachments: {list}", { list: files.map((f) => `${f.name} (${f.type})`).join(", ") }), "");
       const lines = replyLines(turn);
       out.push(`**${t("playground.export.reply", "Reply")}**`, "", ...(lines.length ? lines : [t("playground.export.noReply", "No reply.")]), "");
       const line = figureLine(turn, column.model, c.cost ?? moneyIn(USD).request);

@@ -858,5 +858,6 @@
   "org.sso.samlMetadataStepHint": "来自地址时，Kaeso 会跟随证书更换；粘贴的 XML 保持不变。",
   "org.sso.samlAttributesStep": "哪些值标识用户？",
   "org.sso.samlAttributesStepHint": "名称 ID 用于关联账户；除非您指定属性，否则地址取自名称 ID。",
-  "org.guardrails.endpoint": "端点"
+  "org.guardrails.endpoint": "端点",
+  "org.guardrails.failureStatus": "{failure}（{status}）"
 }
