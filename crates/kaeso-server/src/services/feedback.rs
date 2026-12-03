@@ -136,6 +136,18 @@ pub struct Scored {
     pub expires_at: OffsetDateTime,
 }
 
+impl From<&log_store::LogRow> for Scored {
+    fn from(r: &log_store::LogRow) -> Self {
+        Scored {
+            request_id: r.request_id,
+            org_id: r.org_id,
+            project_id: r.project_id,
+            started_at: r.started_at,
+            expires_at: r.expires_at,
+        }
+    }
+}
+
 /// The request in the project's log, or among the entries still waiting to be written to it,
 /// so an app can score a request as soon as it has its reply.
 pub async fn request(
@@ -145,22 +157,17 @@ pub async fn request(
     project: Uuid,
     request: Uuid,
 ) -> Result<Option<Scored>, StoreError> {
-    let logged = |r: kaeso_store::clickhouse::logs::LogRow| Scored {
-        request_id: r.request_id,
-        org_id: r.org_id,
-        project_id: r.project_id,
-        started_at: r.started_at,
-        expires_at: r.expires_at,
-    };
     if let Some(row) = log_store::get(ch, org, project, request).await? {
-        return Ok(Some(logged(row)));
+        return Ok(Some(Scored::from(&row)));
     }
     if let Some(waiting) = state.logs.waiting(org, project, request) {
         return Ok(Some(waiting));
     }
-    // A batch taken from the buffer just before the first read is in neither place until it
-    // is written.
-    Ok(log_store::get(ch, org, project, request).await?.map(logged))
+    // An entry stops waiting only once its insert has returned, so one written since the first
+    // read is there now.
+    Ok(log_store::get(ch, org, project, request)
+        .await?
+        .map(|row| Scored::from(&row)))
 }
 
 fn row(

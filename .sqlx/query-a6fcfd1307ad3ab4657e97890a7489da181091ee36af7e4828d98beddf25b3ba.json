@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE batches SET accounted_at = COALESCE(accounted_at, $2), settling_until = $3 WHERE id = $1 AND (accounted_at IS NULL OR settling_until IS NOT NULL) AND (settling_until IS NULL OR settling_until <= $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a6fcfd1307ad3ab4657e97890a7489da181091ee36af7e4828d98beddf25b3ba"
+}

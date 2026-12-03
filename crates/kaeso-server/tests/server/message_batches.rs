@@ -117,11 +117,13 @@ fn uuid_of(id: &str) -> uuid::Uuid {
 }
 
 async fn accounted(env: &Env, id: &str) -> bool {
-    sqlx::query_scalar::<_, bool>("SELECT accounted_at IS NOT NULL FROM batches WHERE id = $1")
-        .bind(uuid_of(id))
-        .fetch_one(&env.app.state.pg)
-        .await
-        .unwrap()
+    sqlx::query_scalar::<_, bool>(
+        "SELECT accounted_at IS NOT NULL AND settling_until IS NULL FROM batches WHERE id = $1",
+    )
+    .bind(uuid_of(id))
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap()
 }
 
 async fn run_job(env: &Env, name: &str) -> kaeso_server::jobs::Ran {

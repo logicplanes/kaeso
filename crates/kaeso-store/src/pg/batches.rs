@@ -30,6 +30,8 @@ pub struct FileRow {
     pub demand: Option<Value>,
     pub created_at: OffsetDateTime,
     pub expires_at: Option<OffsetDateTime>,
+    /// The project's guardrails that checked the lines on upload; `None` when none noted it.
+    pub guarded_by: Option<Vec<Uuid>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +59,7 @@ pub struct BatchRow {
     pub status: String,
     pub view: Value,
     pub created_at: OffsetDateTime,
+    /// When every result of the batch was recorded; `None` while a gateway still records them.
     pub accounted_at: Option<OffsetDateTime>,
 }
 
@@ -64,9 +67,10 @@ pub async fn insert_file(db: impl PgExecutor<'_>, f: &FileRow) -> Result<(), Sto
     sqlx::query!(
         "INSERT INTO batch_files (id, org_id, project_id, api_key_id, user_id, service_account_id, \
          credential_id, provider, upstream_id, purpose, filename, bytes, lines, endpoint, \
-         catalogue_model_id, model, upstream_model, demand, created_at, expires_at, called_model) \
+         catalogue_model_id, model, upstream_model, demand, created_at, expires_at, called_model, \
+         guarded_by) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, \
-         $21) \
+         $21, $22) \
          ON CONFLICT (provider, upstream_id) DO NOTHING",
         f.id,
         f.org_id,
@@ -88,7 +92,8 @@ pub async fn insert_file(db: impl PgExecutor<'_>, f: &FileRow) -> Result<(), Sto
         f.demand,
         f.created_at,
         f.expires_at,
-        f.called_model
+        f.called_model,
+        f.guarded_by.as_deref()
     )
     .execute(db)
     .await?;
@@ -105,8 +110,8 @@ pub async fn file(
         FileRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, purpose, filename, bytes, lines, endpoint, catalogue_model_id, \
-         model, upstream_model, called_model, demand, created_at, expires_at FROM batch_files \
-         WHERE org_id = $1 AND project_id = $2 AND id = $3",
+         model, upstream_model, called_model, demand, created_at, expires_at, guarded_by \
+         FROM batch_files WHERE org_id = $1 AND project_id = $2 AND id = $3",
         org_id,
         project_id,
         id
@@ -194,7 +199,8 @@ pub async fn get(
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, \
          catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, \
-         created_at, accounted_at FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
+         created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at \
+         FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
         org_id,
         project_id,
         id
@@ -238,7 +244,8 @@ pub async fn list(
             "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
              b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
              b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
-             b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
+             b.prices, b.metadata, b.status, b.view, b.created_at, \
+             CASE WHEN b.settling_until IS NULL THEN b.accounted_at END AS accounted_at FROM batches b \
              WHERE b.org_id = $1 AND b.project_id = $2 \
              AND (b.endpoint = '/v1/messages') = $5 AND ($3::uuid IS NULL OR COALESCE((b.created_at, b.id) < ( \
                  SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id < $3)) \
@@ -257,7 +264,8 @@ pub async fn list(
         "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
          b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
          b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
-         b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b \
+         b.prices, b.metadata, b.status, b.view, b.created_at, \
+             CASE WHEN b.settling_until IS NULL THEN b.accounted_at END AS accounted_at FROM batches b \
          WHERE b.org_id = $1 AND b.project_id = $2 \
          AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( \
              SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id > $3) \
@@ -300,7 +308,8 @@ pub async fn open(db: impl PgExecutor<'_>, limit: i64) -> Result<Vec<BatchRow>, 
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, \
          catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, \
-         created_at, accounted_at FROM batches WHERE accounted_at IS NULL ORDER BY created_at LIMIT $1",
+         created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at \
+         FROM batches WHERE accounted_at IS NULL OR settling_until IS NOT NULL ORDER BY created_at LIMIT $1",
         limit
     )
     .fetch_all(db)
@@ -334,7 +343,8 @@ pub async fn update(
         == 1)
 }
 
-/// Marks a batch's usage recorded; `false` when another gateway already did.
+/// Marks a batch settled once this gateway recorded every result under its lease; `false` when
+/// another gateway already did.
 pub async fn mark_accounted(
     db: impl PgExecutor<'_>,
     id: Uuid,
@@ -342,7 +352,7 @@ pub async fn mark_accounted(
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
         "UPDATE batches SET accounted_at = $2, settling_until = NULL \
-         WHERE id = $1 AND accounted_at IS NULL",
+         WHERE id = $1 AND settling_until IS NOT NULL",
         id,
         at
     )
@@ -360,8 +370,11 @@ pub async fn lease_settling(
     now: OffsetDateTime,
     until: OffsetDateTime,
 ) -> Result<bool, StoreError> {
+    // `accounted_at` is set with the lease because gateways before the lease record a whole batch
+    // right after they set it where it is NULL; set, it keeps them from recording this one too.
     Ok(sqlx::query!(
-        "UPDATE batches SET settling_until = $3 WHERE id = $1 AND accounted_at IS NULL \
+        "UPDATE batches SET accounted_at = COALESCE(accounted_at, $2), settling_until = $3 \
+         WHERE id = $1 AND (accounted_at IS NULL OR settling_until IS NOT NULL) \
          AND (settling_until IS NULL OR settling_until <= $2)",
         id,
         now,
@@ -373,14 +386,15 @@ pub async fn lease_settling(
         == 1)
 }
 
-/// Keeps or gives up this gateway's lease on recording a batch's results.
+/// Keeps this gateway's lease on recording a batch's results until `until`, or gives it up with
+/// a time already past.
 pub async fn hold_settling(
     db: impl PgExecutor<'_>,
     id: Uuid,
-    until: Option<OffsetDateTime>,
+    until: OffsetDateTime,
 ) -> Result<(), StoreError> {
     sqlx::query!(
-        "UPDATE batches SET settling_until = $2 WHERE id = $1 AND accounted_at IS NULL",
+        "UPDATE batches SET settling_until = $2 WHERE id = $1 AND settling_until IS NOT NULL",
         id,
         until
     )
@@ -399,7 +413,7 @@ pub async fn note_recorded(
     Ok(sqlx::query_scalar!(
         "INSERT INTO batch_results_recorded (batch_id, custom_id) \
          SELECT $1, id FROM unnest($2::text[]) AS id \
-         WHERE EXISTS (SELECT 1 FROM batches WHERE id = $1 AND accounted_at IS NULL) \
+         WHERE EXISTS (SELECT 1 FROM batches WHERE id = $1 AND settling_until IS NOT NULL) \
          ON CONFLICT DO NOTHING RETURNING custom_id",
         batch_id,
         custom_ids
@@ -412,7 +426,7 @@ pub async fn note_recorded(
 pub async fn prune_recorded(db: impl PgExecutor<'_>) -> Result<u64, StoreError> {
     Ok(sqlx::query!(
         "DELETE FROM batch_results_recorded r USING batches b \
-         WHERE r.batch_id = b.id AND b.accounted_at IS NOT NULL"
+         WHERE r.batch_id = b.id AND b.accounted_at IS NOT NULL AND b.settling_until IS NULL"
     )
     .execute(db)
     .await?
