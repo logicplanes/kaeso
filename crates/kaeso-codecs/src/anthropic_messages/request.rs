@@ -860,7 +860,9 @@ fn thinking_plan(
         if !own
             && !is_count
             && !c.exclude
-            && (c.summary.is_some() || cross::wants_chat_reasoning(c))
+            && (c.summary.is_some()
+                || cross::wants_chat_reasoning(c)
+                || (cross::wants_chat_reasoning_content(c) && cross::claude_model(&ctx.target(D))))
         {
             let value = RawJson::from_serialize("summarized").map_err(internal)?;
             thinking.extra.insert("display".to_owned(), value);
