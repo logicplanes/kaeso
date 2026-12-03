@@ -29,6 +29,7 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
   const stream = bool(s.stream);
   const failed = bool(s.failed);
   const slower = Number(s.min_duration_ms);
+  const version = Number(s.prompt_version);
   const cost = minCost(s.min_cost);
   const minScore = score(s.min_score);
   const maxScore = score(s.max_score);
@@ -56,7 +57,7 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
     ...(minScore !== undefined ? { min_score: minScore } : {}),
     ...(maxScore !== undefined ? { max_score: maxScore } : {}),
     ...text("prompt", s.prompt),
-    ...(Number.isInteger(Number(s.prompt_version)) && Number(s.prompt_version) > 0 ? { prompt_version: Number(s.prompt_version) } : {}),
+    ...(Number.isInteger(version) && version > 0 ? { prompt_version: version } : {}),
     ...text("error_message", s.error_message),
     ...text("client", s.client),
     ...(s.guardrail_action === "allow" || s.guardrail_action === "block" || s.guardrail_action === "replace" ? { guardrail_action: s.guardrail_action } : {}),

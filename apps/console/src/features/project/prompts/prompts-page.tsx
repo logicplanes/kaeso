@@ -19,12 +19,6 @@ import { labelText, versionName } from "./text";
 
 export type PromptsSearch = { prompt?: string; scope?: "archived" | "all"; add?: boolean };
 
-export const promptsSearch = (s: Record<string, unknown>): PromptsSearch => ({
-  ...(typeof s.prompt === "string" ? { prompt: s.prompt } : {}),
-  ...(s.scope === "archived" || s.scope === "all" ? { scope: s.scope } : {}),
-  ...(s.add === true || s.add === "true" ? { add: true } : {}),
-});
-
 export function PromptsPage({ org, project, search }: { org: string; project: string; search: PromptsSearch }) {
   const navigate = useNavigate();
   const needs = useNeedsRight(org, project);
@@ -102,7 +96,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
           <Empty size="md" title={t("project.prompts.noneArchived", "No archived prompts")} />
         ) : list.length === 0 ? (
           <Empty
-            icon={icons.stack}
+            icon={icons.pdf}
             title={t("project.prompts.none", "No prompts yet")}
             description={t("project.prompts.noneHint", "Keep your prompts here, versioned, and let apps name them instead of sending the text.")}
             actions={
