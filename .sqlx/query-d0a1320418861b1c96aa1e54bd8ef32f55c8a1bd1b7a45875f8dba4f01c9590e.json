@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, b.prices, b.metadata, b.status, b.view, b.created_at, b.accounted_at FROM batches b WHERE b.org_id = $1 AND b.project_id = $2 AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id > $3) ORDER BY b.created_at, b.id LIMIT $4",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
   "describe": {
     "columns": [
       {
@@ -249,21 +249,14 @@
         "ordinal": 22,
         "name": "accounted_at",
         "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "batches",
-            "name": "accounted_at"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
         "Uuid",
-        "Uuid",
-        "Int8",
-        "Bool"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -289,8 +282,8 @@
       false,
       false,
       false,
-      true
+      null
     ]
   },
-  "hash": "92f2841cb76b75961966e46d1b8e3dead9c4c962e85ae2d12c77d5a540e7c5c2"
+  "hash": "d0a1320418861b1c96aa1e54bd8ef32f55c8a1bd1b7a45875f8dba4f01c9590e"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, created_at, accounted_at FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, purpose, filename, bytes, lines, endpoint, catalogue_model_id, model, upstream_model, called_model, demand, created_at, expires_at, guarded_by FROM batch_files WHERE org_id = $1 AND project_id = $2 AND id = $3",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "org_id"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "project_id"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "api_key_id"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "user_id"
           }
         }
@@ -64,7 +64,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "service_account_id"
           }
         }
@@ -75,7 +75,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "credential_id"
           }
         }
@@ -86,7 +86,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "provider"
           }
         }
@@ -97,162 +97,151 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "upstream_id"
           }
         }
       },
       {
         "ordinal": 9,
-        "name": "input_file_id",
-        "type_info": "Uuid",
+        "name": "purpose",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "input_file_id"
+            "table": "batch_files",
+            "name": "purpose"
           }
         }
       },
       {
         "ordinal": 10,
-        "name": "output_file_id",
-        "type_info": "Uuid",
+        "name": "filename",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "output_file_id"
+            "table": "batch_files",
+            "name": "filename"
           }
         }
       },
       {
         "ordinal": 11,
-        "name": "error_file_id",
-        "type_info": "Uuid",
+        "name": "bytes",
+        "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "error_file_id"
+            "table": "batch_files",
+            "name": "bytes"
           }
         }
       },
       {
         "ordinal": 12,
-        "name": "endpoint",
-        "type_info": "Text",
+        "name": "lines",
+        "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "endpoint"
+            "table": "batch_files",
+            "name": "lines"
           }
         }
       },
       {
         "ordinal": 13,
-        "name": "catalogue_model_id",
-        "type_info": "Uuid",
+        "name": "endpoint",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "catalogue_model_id"
+            "table": "batch_files",
+            "name": "endpoint"
           }
         }
       },
       {
         "ordinal": 14,
-        "name": "model",
-        "type_info": "Text",
+        "name": "catalogue_model_id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "model"
+            "table": "batch_files",
+            "name": "catalogue_model_id"
           }
         }
       },
       {
         "ordinal": 15,
-        "name": "upstream_model",
+        "name": "model",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "upstream_model"
+            "table": "batch_files",
+            "name": "model"
           }
         }
       },
       {
         "ordinal": 16,
-        "name": "called_model",
+        "name": "upstream_model",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "called_model"
+            "table": "batch_files",
+            "name": "upstream_model"
           }
         }
       },
       {
         "ordinal": 17,
-        "name": "prices",
-        "type_info": "Jsonb",
+        "name": "called_model",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "prices"
+            "table": "batch_files",
+            "name": "called_model"
           }
         }
       },
       {
         "ordinal": 18,
-        "name": "metadata",
+        "name": "demand",
         "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "metadata"
+            "table": "batch_files",
+            "name": "demand"
           }
         }
       },
       {
         "ordinal": 19,
-        "name": "status",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "batches",
-            "name": "status"
-          }
-        }
-      },
-      {
-        "ordinal": 20,
-        "name": "view",
-        "type_info": "Jsonb",
-        "origin": {
-          "Table": {
-            "table": "batches",
-            "name": "view"
-          }
-        }
-      },
-      {
-        "ordinal": 21,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "batches",
+            "table": "batch_files",
             "name": "created_at"
           }
         }
       },
       {
-        "ordinal": 22,
-        "name": "accounted_at",
+        "ordinal": 20,
+        "name": "expires_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "batches",
-            "name": "accounted_at"
+            "table": "batch_files",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "guarded_by",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "batch_files",
+            "name": "guarded_by"
           }
         }
       }
@@ -274,9 +263,6 @@
       false,
       false,
       false,
-      true,
-      true,
-      true,
       false,
       false,
       false,
@@ -284,11 +270,13 @@
       true,
       true,
       true,
+      true,
+      true,
+      true,
       false,
-      false,
-      false,
+      true,
       true
     ]
   },
-  "hash": "5d3c59ad3ac058f56bd11936c18df81e56710cf07878a71261d830643536615d"
+  "hash": "cbb715bb6dbd66f009b41009799f993fefe8194137aaf29d27b8076110a399db"
 }

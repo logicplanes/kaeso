@@ -4,7 +4,8 @@
 //! An input file is checked line by line and sent on to the provider with each line's model
 //! written as the provider names it. Files and batches get Kaeso ids, and answer only to keys of
 //! the project that made them. When a batch ends, each line's usage is recorded at the batch
-//! price.
+//! price, once, even when recording stops halfway and starts again; the output streams through
+//! line by line.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -22,7 +23,7 @@ use kaeso_core::catalogue::resolve::Resolved;
 use kaeso_core::id::{BatchFileId, BatchId, OrgId, ProjectId, RequestId};
 use kaeso_core::provider::AuthMethod;
 use kaeso_core::providers::ProviderRef;
-use kaeso_kpp::{DialectId, ErrorKind, KppError, Reply, RequestKind};
+use kaeso_kpp::{DialectId, ErrorKind, KppError, Reply, RequestKind, Usage};
 use kaeso_store::pg::batches::{self as store, BatchRow, FileRow};
 use kaeso_upstream::{Call, Outgoing, ResponseBody, Timeouts};
 use serde_json::{Value, json};
@@ -31,6 +32,7 @@ use uuid::Uuid;
 
 use super::errors::{Served, error, respond};
 use super::hooks::Caller;
+use super::message_batches::{Chunks, Lines};
 use super::pipeline;
 use crate::http::client_ip::ClientIp;
 use crate::state::AppState;
@@ -62,6 +64,12 @@ const ENDPOINTS: [(&str, DialectId, RequestKind); 3] = [
 const MAX_LINES: usize = 50_000;
 
 const ENDED: [&str; 4] = ["completed", "failed", "expired", "cancelled"];
+
+// Results are noted as recorded this many at a time, one statement each.
+pub(super) const RECORDED_AT_ONCE: usize = 500;
+// How long a gateway reading a batch's results keeps others out; renewed after every group, so
+// it only runs out when that gateway stopped.
+pub(super) const SETTLING_LEASE: time::Duration = time::Duration::minutes(15);
 
 fn invalid(param: &str, message: String) -> KppError {
     error(ErrorKind::InvalidRequest, 400, message).with_param(param)
@@ -166,6 +174,14 @@ pub(super) struct Sent {
     pub(super) body: Bytes,
 }
 
+fn no_base_url() -> KppError {
+    error(
+        ErrorKind::ProviderError,
+        500,
+        "No base URL is configured for this provider.",
+    )
+}
+
 pub(super) async fn send(
     state: &AppState,
     provider: &ProviderRef,
@@ -175,13 +191,7 @@ pub(super) async fn send(
     headers: HeaderList,
     body: Bytes,
 ) -> Result<Sent, KppError> {
-    let base = pipeline::base_url(state, provider).ok_or_else(|| {
-        error(
-            ErrorKind::ProviderError,
-            500,
-            "No base URL is configured for this provider.",
-        )
-    })?;
+    let base = pipeline::base_url(state, provider).ok_or_else(no_base_url)?;
     let u = &state.config.upstream;
     let resp = state
         .upstream
@@ -224,6 +234,98 @@ pub(super) async fn send(
     })
 }
 
+/// A provider's JSONL file as it streams in, line by line, each line at most as long as a
+/// provider's answer may be: a batch's results can be far larger than any one answer Kaeso reads
+/// whole. An error answer is read in `dialect`.
+pub(super) async fn stream_lines(
+    state: &AppState,
+    provider: &ProviderRef,
+    credential: &crate::services::credentials::Resolved,
+    dialect: DialectId,
+    request: Outgoing,
+) -> Result<Lines, KppError> {
+    let base = pipeline::base_url(state, provider).ok_or_else(no_base_url)?;
+    let u = &state.config.upstream;
+    let max = state.config.body_limits.provider_response.as_usize();
+    let resp = state
+        .upstream
+        .send(Call {
+            base_url: base,
+            auth: provider.auth(),
+            guard: pipeline::guard_for(provider),
+            credential: &credential.secret,
+            sigv4: None,
+            request,
+            stream: true,
+            timeouts: Timeouts {
+                request: u.request_timeout,
+                first_byte: u.first_byte_timeout,
+                idle: u.stream_idle_timeout,
+            },
+            max_body: max,
+        })
+        .await
+        .map_err(|e| pipeline::upstream_error_from(&e, provider))?;
+    let chunks: Chunks = match resp.body {
+        ResponseBody::Full(b) => futures::stream::once(async move { Ok(b) }).boxed(),
+        ResponseBody::Stream(s) => s
+            .map(|c| c.map_err(|e| pipeline::upstream_error(&e)))
+            .boxed(),
+    };
+    let lines = Lines::new(chunks, max);
+    if (200..300).contains(&resp.status) {
+        return Ok(lines);
+    }
+    let body = lines.whole().await?;
+    Err(pipeline::without_key_fragments(dispatch::decode_error(
+        dialect,
+        resp.status,
+        &resp.headers,
+        &body,
+    )))
+}
+
+fn file_request(upstream_id: &str) -> Outgoing {
+    Outgoing {
+        method: "GET",
+        path: format!("/v1/files/{upstream_id}/content"),
+        headers: HeaderList::new(),
+        body: Bytes::new(),
+    }
+}
+
+/// Records a batch's results under its settling lease, and marks it settled once `record` got
+/// through all of them, letting the batch's hold go. `false` while another gateway holds the
+/// lease, or when `record` stopped for shutdown; whoever comes next records only what is left.
+pub(super) async fn settle_leased(
+    state: &AppState,
+    row: &BatchRow,
+    record: impl Future<Output = Result<bool, KppError>>,
+) -> Result<bool, KppError> {
+    let now = state.clock.now();
+    if !store::lease_settling(&state.pg, row.id, now, now + SETTLING_LEASE)
+        .await
+        .map_err(store_error)?
+    {
+        return Ok(false);
+    }
+    match record.await {
+        Ok(true) => {
+            if store::mark_accounted(&state.pg, row.id, state.clock.now())
+                .await
+                .map_err(store_error)?
+            {
+                super::batch_limits::release_batch(state, row).await;
+            }
+            Ok(true)
+        }
+        stopped => {
+            let _ = store::hold_settling(&state.pg, row.id, state.clock.now()).await;
+            stopped
+        }
+    }
+}
+
 fn provider_json(sent: &Sent) -> Result<Value, KppError> {
     if !(200..300).contains(&sent.status) {
         return Err(pipeline::without_key_fragments(dispatch::decode_error(
@@ -254,6 +356,7 @@ struct Checked {
     provider: ProviderRef,
     credential: Arc<crate::services::credentials::Resolved>,
     lines: Vec<Vec<u8>>,
+    guarded_by: Vec<Uuid>,
 }
 
 type RawFields<'a> = Vec<(String, &'a serde_json::value::RawValue)>;
@@ -404,12 +507,7 @@ async fn check(
         caller.service_account_id,
     )
     .await?;
-    let armed = crate::services::guardrails::of_project(state, caller.project_id)
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "cannot load a project's guardrails");
-            crate::services::guardrails::unloaded()
-        })?;
+    let armed = guardrails_for_batches(state, caller).await?;
     let mut first: Option<(&'static str, DialectId, RequestKind, String)> = None;
     let mut target = None;
     let mut ids = HashSet::new();
@@ -556,8 +654,56 @@ async fn check(
             provider: eff.provider.clone(),
             credential,
             lines,
+            guarded_by: checking_requests(&armed),
         },
         held,
+    ))
+}
+
+fn checking_requests(armed: &crate::services::guardrails::Armed) -> Vec<Uuid> {
+    armed.0.iter().filter(|g| g.request).map(|g| g.id).collect()
+}
+
+// A batch's requests are checked when its file is uploaded, but its output comes back as a file
+// no guardrail reads; a project whose guardrails check replies runs no batches rather than let
+// replies pass unchecked.
+async fn guardrails_for_batches(
+    state: &AppState,
+    caller: &Caller,
+) -> Result<Arc<crate::services::guardrails::Armed>, KppError> {
+    let armed = crate::services::guardrails::of_project(state, caller.project_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "cannot load a project's guardrails");
+            crate::services::guardrails::unloaded()
+        })?;
+    if armed.checks_replies(false) {
+        return Err(error(
+            ErrorKind::InvalidRequest,
+            400,
+            "This project's guardrails check replies, which batches skip; send the requests one by one.",
+        ));
+    }
+    Ok(armed)
+}
+
+/// Refuses a file whose lines a request guardrail the project uses now didn't check on upload,
+/// such as one added since.
+fn refuse_unchecked(
+    armed: &crate::services::guardrails::Armed,
+    file: &FileRow,
+) -> Result<(), KppError> {
+    let checked = file.guarded_by.as_deref().unwrap_or_default();
+    if checking_requests(armed)
+        .iter()
+        .all(|id| checked.contains(id))
+    {
+        return Ok(());
+    }
+    Err(invalid(
+        "input_file_id",
+        "The project's guardrails haven't checked this file; upload it again so they do."
+            .to_owned(),
     ))
 }
 
@@ -1019,6 +1165,7 @@ async fn recheck_stored_batch_file(
         provider,
         credential,
         lines: Vec::new(),
+        guarded_by: Vec::new(),
     };
     check_stored_lines(state, caller, &dummy, sent.body.to_vec())
         .await
@@ -1183,6 +1330,7 @@ async fn upload(
             .get("expires_at")
             .and_then(Value::as_i64)
             .and_then(|t| OffsetDateTime::from_unix_timestamp(t).ok()),
+        guarded_by: Some(checked.guarded_by),
     };
     store::insert_file(&state.pg, &row)
         .await
@@ -1203,64 +1351,77 @@ async fn load_file(
         .ok_or_else(|| not_found("file", id, param))
 }
 
-fn scrub_batch_output(body: Bytes) -> Bytes {
-    let Ok(text) = std::str::from_utf8(&body) else {
-        return body;
+/// A line of a batch's output with provider keys left out of its errors.
+fn scrubbed(line: Bytes) -> Bytes {
+    let Ok(mut v) = serde_json::from_slice::<Value>(&line) else {
+        return with_newline(line);
     };
     let mut changed = false;
-    let mut out = String::with_capacity(text.len());
-    for (i, line) in text.split('\n').enumerate() {
-        if i > 0 {
-            out.push('\n');
-        }
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(mut v) = serde_json::from_str::<Value>(line) else {
-            out.push_str(line);
-            continue;
-        };
-        let mut line_changed = false;
-        if let Some(err) = v.get_mut("error").filter(|e| !e.is_null()) {
-            kaeso_core::secret::redact_json(err);
-            line_changed = true;
-        }
-        let failed_status = v
-            .get("response")
-            .and_then(|r| r.get("status_code"))
-            .and_then(Value::as_u64)
-            .is_some_and(|s| !(200..300).contains(&s));
-        if failed_status {
-            if let Some(resp_body) = v.get_mut("response").and_then(|r| r.get_mut("body")) {
-                kaeso_core::secret::redact_json(resp_body);
-                line_changed = true;
-            }
-        } else if let Some(body_err) = v
-            .get_mut("response")
-            .and_then(|r| r.get_mut("body"))
-            .and_then(|b| b.get_mut("error"))
-            .filter(|e| !e.is_null())
-        {
-            kaeso_core::secret::redact_json(body_err);
-            line_changed = true;
-        }
-        if line_changed {
+    if let Some(err) = v.get_mut("error").filter(|e| !e.is_null()) {
+        kaeso_core::secret::redact_json(err);
+        changed = true;
+    }
+    let failed_status = v
+        .get("response")
+        .and_then(|r| r.get("status_code"))
+        .and_then(Value::as_u64)
+        .is_some_and(|s| !(200..300).contains(&s));
+    if failed_status {
+        if let Some(resp_body) = v.get_mut("response").and_then(|r| r.get_mut("body")) {
+            kaeso_core::secret::redact_json(resp_body);
             changed = true;
-            out.push_str(&v.to_string());
-        } else {
-            out.push_str(line);
         }
+    } else if let Some(body_err) = v
+        .get_mut("response")
+        .and_then(|r| r.get_mut("body"))
+        .and_then(|b| b.get_mut("error"))
+        .filter(|e| !e.is_null())
+    {
+        kaeso_core::secret::redact_json(body_err);
+        changed = true;
     }
     if changed {
-        Bytes::from(out.into_bytes())
+        with_newline(Bytes::from(v.to_string()))
     } else {
-        body
+        with_newline(line)
     }
 }
 
-async fn file_content(state: &AppState, caller: &Caller, id: &str) -> Result<Bytes, KppError> {
+fn with_newline(line: Bytes) -> Bytes {
+    let mut out = Vec::with_capacity(line.len() + 1);
+    out.extend_from_slice(&line);
+    out.push(b'\n');
+    Bytes::from(out)
+}
+
+/// A file's content. A batch's output streams through line by line, as it can be far larger
+/// than any one answer Kaeso reads whole; a line that can't be read breaks the body off, since
+/// its status has gone out already.
+async fn file_content(state: &AppState, caller: &Caller, id: &str) -> Result<Body, KppError> {
     let f = load_file(state, caller, id, "file_id").await?;
     let (provider, credential) = reach(state, caller, &f.provider, f.credential_id).await?;
+    if f.purpose == "batch_output" {
+        let lines = stream_lines(
+            state,
+            &provider,
+            &credential,
+            D,
+            file_request(&f.upstream_id),
+        )
+        .await?;
+        let stream = futures::stream::unfold(lines, |mut lines| async move {
+            let shown = match lines.next().await? {
+                Ok(line) => pipeline::off_thread(line.len(), move || scrubbed(line)).await,
+                Err(e) => Err(e),
+            };
+            let item = shown.map_err(|e| {
+                lines.fail();
+                std::io::Error::other(pipeline::without_key_fragments(e).message)
+            });
+            Some((item, lines))
+        });
+        return Ok(Body::from_stream(stream));
+    }
     let sent = send(
         state,
         &provider,
@@ -1279,11 +1440,7 @@ async fn file_content(state: &AppState, caller: &Caller, id: &str) -> Result<Byt
             &sent.body,
         )));
     }
-    if f.purpose == "batch_output" {
-        Ok(scrub_batch_output(sent.body))
-    } else {
-        Ok(sent.body)
-    }
+    Ok(Body::from(sent.body))
 }
 
 async fn delete_file(state: &AppState, caller: &Caller, id: &str) -> Result<Value, KppError> {
@@ -1403,6 +1560,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
             "`metadata` must be text without a NUL character.".to_owned(),
         ));
     }
+    refuse_unchecked(&*guardrails_for_batches(state, caller).await?, &file)?;
     let models = super::listing::project_models(
         state,
         caller.project_id,
@@ -1512,11 +1670,11 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
     if !ENDED.contains(&row.status.as_str()) {
         return Ok(row);
     }
-    // A batch that ended as it was created is settled now, with its files registered first,
+    // A batch that ended as it was created is recorded now, with its files registered first,
     // since asking about it later finds it settled and reads nothing more.
     let answer = row.view.clone();
     let row = take(state, row, answer).await?;
-    account(state, &row, &provider, &credential).await?;
+    settle(state, &row, &provider, &credential).await?;
     Ok(row)
 }
 
@@ -1576,6 +1734,7 @@ async fn output_file(
         demand: None,
         created_at: state.clock.now(),
         expires_at: None,
+        guarded_by: None,
     };
     store::insert_file(&state.pg, &f)
         .await
@@ -1658,19 +1817,26 @@ pub(crate) async fn refresh(state: &AppState, row: BatchRow) -> Result<BatchRow,
     let answer = provider_json(&sent)?;
     let row = take(state, row, answer).await?;
     if ENDED.contains(&row.status.as_str()) {
-        account(state, &row, &provider, &credential).await?;
+        settle(state, &row, &provider, &credential).await?;
     }
     Ok(row)
 }
 
-/// Records each line of an ended batch's output as a request at the batch price, once.
-async fn account(
+/// Records each line of an ended batch's output as a request at the batch price, once, and lets
+/// the batch's hold go once all are. `false` while another gateway records them, or when this one
+/// stopped for shutdown; whoever comes next records only what is left.
+async fn settle(
     state: &AppState,
     row: &BatchRow,
     provider: &ProviderRef,
     credential: &crate::services::credentials::Resolved,
-) -> Result<(), KppError> {
-    let upstream_out = match row.output_file_id {
+) -> Result<bool, KppError> {
+    settle_leased(state, row, record(state, row, provider, credential)).await
+}
+
+/// The provider's id of the batch's output file, once it has one.
+async fn output_upstream(state: &AppState, row: &BatchRow) -> Result<Option<String>, KppError> {
+    let upstream = match row.output_file_id {
         Some(id) => store::file(&state.pg, row.org_id, row.project_id, id)
             .await
             .map_err(store_error)?
@@ -1681,70 +1847,135 @@ async fn account(
             .and_then(Value::as_str)
             .map(str::to_owned),
     };
-    let output = match upstream_out.as_deref() {
-        Some(up) if !up.is_empty() => {
-            let sent = send(
-                state,
-                provider,
-                credential,
-                "GET",
-                format!("/v1/files/{up}/content"),
-                HeaderList::new(),
-                Bytes::new(),
-            )
-            .await?;
-            if !(200..300).contains(&sent.status) {
-                return Err(pipeline::without_key_fragments(dispatch::decode_error(
-                    D,
-                    sent.status,
-                    &sent.headers,
-                    &sent.body,
-                )));
-            }
-            sent.body
-        }
-        _ => Bytes::new(),
-    };
-    if !store::mark_accounted(&state.pg, row.id, state.clock.now())
-        .await
-        .map_err(store_error)?
-    {
-        return Ok(());
-    }
+    Ok(upstream.filter(|u| !u.is_empty()))
+}
+
+async fn record(
+    state: &AppState,
+    row: &BatchRow,
+    provider: &ProviderRef,
+    credential: &crate::services::credentials::Resolved,
+) -> Result<bool, KppError> {
     let Some(&(_, dialect, kind)) = ENDPOINTS.iter().find(|(e, _, _)| *e == row.endpoint) else {
-        super::batch_limits::release_batch(state, row).await;
-        return Ok(());
+        return Ok(true);
     };
+    let Some(upstream) = output_upstream(state, row).await? else {
+        return Ok(true);
+    };
+    let shutdown = state.in_flight.cut();
     let prices: Option<Fields> = row
         .prices
         .clone()
         .and_then(|p| serde_json::from_value(p).ok());
+    let mut lines = stream_lines(state, provider, credential, D, file_request(&upstream)).await?;
+    let mut group = Vec::with_capacity(RECORDED_AT_ONCE);
+    loop {
+        let line = lines.next().await.transpose()?;
+        if let Some(line) = line.clone() {
+            let p = provider.clone();
+            let len = line.len();
+            if let Some(r) =
+                pipeline::off_thread(len, move || ran(&line, dialect, kind, &p)).await?
+            {
+                group.push(r);
+            }
+        }
+        if group.len() >= RECORDED_AT_ONCE || (line.is_none() && !group.is_empty()) {
+            let asked = Asked {
+                row,
+                provider,
+                prices: prices.as_ref(),
+                dialect,
+                kind,
+            };
+            record_group(state, &asked, std::mem::take(&mut group)).await?;
+            if shutdown.is_cancelled() {
+                return Ok(false);
+            }
+            store::hold_settling(&state.pg, row.id, state.clock.now() + SETTLING_LEASE)
+                .await
+                .map_err(store_error)?;
+        }
+        if line.is_none() {
+            return Ok(true);
+        }
+    }
+}
+
+/// What one line of a batch's output recorded as a request says.
+struct Ran {
+    custom_id: String,
+    status: u16,
+    usage: Option<Usage>,
+    model: Option<String>,
+    response_id: Option<String>,
+    stored: bool,
+}
+
+fn ran(line: &[u8], dialect: DialectId, kind: RequestKind, provider: &ProviderRef) -> Option<Ran> {
+    let v = serde_json::from_slice::<Value>(line).ok()?;
+    let Some(custom_id) = v.get("custom_id").and_then(Value::as_str) else {
+        tracing::warn!(
+            "a line of a batch's output has no `custom_id`, so it can't be recorded once"
+        );
+        return None;
+    };
+    let response = v.get("response").unwrap_or(&Value::Null);
+    let reply = response.get("body").unwrap_or(&Value::Null);
+    let status = response
+        .get("status_code")
+        .and_then(Value::as_u64)
+        .and_then(|s| u16::try_from(s).ok())
+        .unwrap_or(500);
+    let body = serde_json::to_vec(reply).unwrap_or_default();
     let ectx = kaeso_codecs::EgressCtx::for_kind(kind, kaeso_kpp::StreamMode::Off)
         .with_provider(provider.id())
         .with_responses_profile(provider.responses());
-    for line in output.split(|b| *b == b'\n') {
-        let Ok(v) = serde_json::from_slice::<Value>(line) else {
+    let usage = match dispatch::decode_response(dialect, status, &HeaderList::new(), &body, &ectx) {
+        Ok(Reply::Generate(r)) => Some(r.usage),
+        Ok(Reply::Embed(e)) => Some(e.usage),
+        _ => None,
+    };
+    let stored = dialect == DialectId::OpenAiResponses
+        && (200..300).contains(&status)
+        && reply.get("store").and_then(Value::as_bool) == Some(true)
+        && usage.is_some();
+    Some(Ran {
+        custom_id: custom_id.to_owned(),
+        status,
+        usage,
+        model: reply
+            .get("model")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        response_id: reply.get("id").and_then(Value::as_str).map(str::to_owned),
+        stored,
+    })
+}
+
+struct Asked<'a> {
+    row: &'a BatchRow,
+    provider: &'a ProviderRef,
+    prices: Option<&'a Fields>,
+    dialect: DialectId,
+    kind: RequestKind,
+}
+
+async fn record_group(state: &AppState, a: &Asked<'_>, group: Vec<Ran>) -> Result<(), KppError> {
+    let row = a.row;
+    let ids: Vec<String> = group.iter().map(|r| r.custom_id.clone()).collect();
+    let mut fresh: HashSet<String> = store::note_recorded(&state.pg, row.id, &ids)
+        .await
+        .map_err(store_error)?
+        .into_iter()
+        .collect();
+    for r in group {
+        if !fresh.remove(&r.custom_id) {
             continue;
-        };
-        let response = v.get("response").unwrap_or(&Value::Null);
-        let reply = response.get("body").unwrap_or(&Value::Null);
-        let status = response
-            .get("status_code")
-            .and_then(Value::as_u64)
-            .and_then(|s| u16::try_from(s).ok())
-            .unwrap_or(500);
-        let body = serde_json::to_vec(reply).unwrap_or_default();
-        let usage =
-            match dispatch::decode_response(dialect, status, &HeaderList::new(), &body, &ectx) {
-                Ok(Reply::Generate(r)) => Some(r.usage),
-                Ok(Reply::Embed(e)) => Some(e.usage),
-                _ => None,
-            };
+        }
         let mut o = pipeline::blank_outcome(RequestId::new());
-        if dialect == DialectId::OpenAiResponses
-            && (200..300).contains(&status)
-            && reply.get("store").and_then(Value::as_bool) == Some(true)
-            && let Some(u) = &usage
+        if r.stored
+            && let Some(u) = &r.usage
         {
             crate::services::stored_responses::record(
                 state,
@@ -1752,20 +1983,20 @@ async fn account(
                 o.request_id.uuid(),
                 &crate::services::stored_responses::Kept {
                     credential: row.credential_id,
-                    provider: provider.id().to_owned(),
+                    provider: a.provider.id().to_owned(),
                     model: row.upstream_model.clone(),
                     catalogue_model_id: row.catalogue_model_id,
-                    response_id: reply.get("id").and_then(Value::as_str).map(str::to_owned),
+                    response_id: r.response_id,
                 },
                 kaeso_core::cost::total_tokens(u),
             )
             .await;
         }
         o.caller = Some(caller_of(row));
-        o.ingress = dialect;
-        o.egress = Some(dialect);
-        o.kind = kind;
-        o.provider = provider.built_in().map(|p| p.id);
+        o.ingress = a.dialect;
+        o.egress = Some(a.dialect);
+        o.kind = a.kind;
+        o.provider = a.provider.built_in().map(|p| p.id);
         o.requested_model = Some(row.model.clone());
         o.catalogue_model_id = Some(row.catalogue_model_id);
         // Counted under the model its entry called, as every other request is.
@@ -1774,21 +2005,14 @@ async fn account(
                 .clone()
                 .unwrap_or_else(|| row.upstream_model.clone()),
         );
-        o.response_model = reply
-            .get("model")
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        o.prices = prices.clone();
-        o.status = status;
-        o.usage = usage;
+        o.response_model = r.model;
+        o.prices = a.prices.cloned();
+        o.status = r.status;
+        o.usage = r.usage;
         o.started_at = state.clock.now();
-        o.upstream_request_id = v
-            .get("custom_id")
-            .and_then(Value::as_str)
-            .map(str::to_owned);
+        o.upstream_request_id = Some(r.custom_id);
         state.sink.finish(state, o).await;
     }
-    super::batch_limits::release_batch(state, row).await;
     Ok(())
 }
 
@@ -1838,7 +2062,7 @@ async fn cancel(state: &AppState, caller: &Caller, id: &str) -> Result<BatchRow,
     let answer = provider_json(&sent)?;
     let row = take(state, row, answer).await?;
     if ENDED.contains(&row.status.as_str()) {
-        account(state, &row, &provider, &credential).await?;
+        settle(state, &row, &provider, &credential).await?;
     }
     Ok(row)
 }
@@ -1936,8 +2160,8 @@ pub(super) async fn files_content(
     }
     .await;
     match answer {
-        Ok(bytes) => {
-            let mut resp = Response::new(Body::from(bytes));
+        Ok(body) => {
+            let mut resp = Response::new(body);
             resp.headers_mut().insert(
                 header::CONTENT_TYPE,
                 HeaderValue::from_static("application/octet-stream"),

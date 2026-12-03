@@ -73,7 +73,7 @@ These pass unchecked:
 - Tool definitions, and embeddings inputs sent as token ids.
 - Requests other than chat that hold no text, such as image variations; no guardrail is asked about them.
 
-A project that uses guardrails runs no [Message Batches](../api/message-batches.md) in Anthropic's format; Kaeso refuses them.
+A batch's output comes back as a file that no guardrail reads. So a project whose guardrails check replies runs no batches in either format: Kaeso refuses the upload of a batch file and the creation of a batch in OpenAI's format, and [Message Batches](../api/message-batches.md) in Anthropic's format. A project that uses any guardrail runs no Message Batches, whose requests aren't checked either.
 
 The reply phase checks chat replies only. A reply to any other request passes unchecked.
 
@@ -81,7 +81,7 @@ The request phase runs once per request, after Kaeso has read it and knows the c
 
 A caller over one of its request rates is refused before Kaeso asks the guardrail. A blocked request reaches no provider and costs nothing, but counts as a request in the log and against the request rates.
 
-A batch file's lines are checked when you upload the file, before it goes to the provider. Kaeso first checks that every line is well formed, so a malformed file is refused before any guardrail is asked; then it asks the guardrails about 16 lines at a time. A blocked line refuses the whole file, names the first such line and counts against the request rates. A line a guardrail rewrites is written again from the checked request; the others go out as you wrote them. A guardrail you add later doesn't check files that are already uploaded.
+A batch file's lines are checked when you upload the file, before it goes to the provider. Kaeso first checks that every line is well formed, so a malformed file is refused before any guardrail is asked; then it asks the guardrails about 16 lines at a time. A blocked line refuses the whole file, names the first such line and counts against the request rates. A line a guardrail rewrites is written again from the checked request; the others go out as you wrote them. A batch takes a file only when every request guardrail the project uses now checked it on upload; after you add a guardrail, upload such a file again.
 
 The reply phase runs on a whole reply before Kaeso writes it for the app, including a reply from the response cache. A streamed reply is checked only when the guardrail holds streams: Kaeso then reads the provider's whole stream, checks it and streams it to the app, so the app waits longer for the first token.
 

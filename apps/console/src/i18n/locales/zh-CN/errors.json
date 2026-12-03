@@ -942,6 +942,8 @@
   "errors.batches.window": "`completion_window` 必须是 `24h`。",
   "errors.batches.after": "`after` 不是批处理 ID。",
   "errors.batches.limit": "`limit` 必须在 1 到 100 之间。",
+  "errors.batches.guardrailReplies": "此项目的防护规则会检查回复，而批处理会跳过回复检查；请您逐个发送这些请求。",
+  "errors.batches.guardrailsUnchecked": "项目的防护规则尚未检查此文件；请您重新上传，以便它们进行检查。",
   "errors.scimNeedsSso": "请先连接单点登录；SCIM 管理通过它登录的账户。",
   "errors.ssoGroups.noSso": "请先连接身份提供方；组规则作用于通过它的登录。",
   "errors.ssoGroups.noOwners": "规则不能指定所有者；请选择其他角色。",

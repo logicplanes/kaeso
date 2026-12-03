@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, created_at, accounted_at FROM batches WHERE accounted_at IS NULL ORDER BY created_at LIMIT $1",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at FROM batches WHERE accounted_at IS NULL OR settling_until IS NOT NULL ORDER BY created_at LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -249,12 +249,7 @@
         "ordinal": 22,
         "name": "accounted_at",
         "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "batches",
-            "name": "accounted_at"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -285,8 +280,8 @@
       false,
       false,
       false,
-      true
+      null
     ]
   },
-  "hash": "6b3a7f6a60eed8a02cf80bcd078bf5d7e6536b54621c1886fd6f043184848545"
+  "hash": "1e6ffb90b49b5346b727d26065c57ffeb8ec3de9ffad0b59ccb97635b8c3a4b6"
 }
