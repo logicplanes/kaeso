@@ -188,8 +188,16 @@ function samlMetadata() {
   return `<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor xmlns:md="${SAML.metadata}" entityID="${attr(SAML.entityId)}"><md:IDPSSODescriptor protocolSupportEnumeration="${SAML.protocol}"><md:KeyDescriptor use="signing"><ds:KeyInfo xmlns:ds="${SAML.dsig}"><ds:X509Data><ds:X509Certificate>${SAML_CERTIFICATE}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor><md:NameIDFormat>${SAML.email}</md:NameIDFormat><md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="${attr(SAML.sso)}"/></md:IDPSSODescriptor></md:EntityDescriptor>`;
 }
 
+// A mistake in what the caller sent. Only these messages go back to the caller; any other error answers a bare 500.
+class BadRequest extends Error {}
+
 function samlRequest(params) {
-  const xml = inflateRawSync(Buffer.from(params.get("SAMLRequest") ?? "", "base64")).toString("utf8");
+  let xml;
+  try {
+    xml = inflateRawSync(Buffer.from(params.get("SAMLRequest") ?? "", "base64")).toString("utf8");
+  } catch {
+    throw new BadRequest("SAMLRequest is not a deflated, base64-encoded AuthnRequest");
+  }
   const value = (name) =>
     new RegExp(` ${name}="([^"]*)"`)
       .exec(xml)?.[1]
@@ -200,7 +208,7 @@ function samlRequest(params) {
   const audience = /<saml:Issuer>([^<]*)<\/saml:Issuer>/.exec(xml)?.[1]?.replace(/&amp;/g, "&");
   const id = value("ID");
   const acs = value("AssertionConsumerServiceURL");
-  if (!id || !acs || !audience) throw new Error("not an AuthnRequest");
+  if (!id || !acs || !audience) throw new BadRequest("not an AuthnRequest");
   return { id, acs, audience, forceAuthn: value("ForceAuthn") === "true" };
 }
 
@@ -229,7 +237,7 @@ function signedAssertion({ id, request, acs, audience, email, name, now }) {
 function samlLaunch(params) {
   const acs = params.get("acs");
   const audience = params.get("audience");
-  if (!acs || !audience) throw new Error("acs and audience are required");
+  if (!acs || !audience) throw new BadRequest("acs and audience are required");
   const form = new URLSearchParams({ login_email: params.get("email") ?? "", login_name: params.get("name") ?? "" });
   return samlPost({ acs, audience }, form);
 }
@@ -292,7 +300,8 @@ async function handle(req, res) {
     if (url.pathname === "/saml/sso" && req.method === "POST") return send(res, 200, samlAnswer(await readForm(req)));
     if (url.pathname === "/saml/launch") return send(res, 200, samlLaunch(url.searchParams));
   } catch (error) {
-    return send(res, 400, { error: "invalid_request", error_description: String(error.message ?? error) });
+    if (!(error instanceof BadRequest)) throw error;
+    return send(res, 400, { error: "invalid_request", error_description: error.message });
   }
   return send(res, 404, { error: "not_found" });
 }
