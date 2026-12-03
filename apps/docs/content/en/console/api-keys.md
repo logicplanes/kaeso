@@ -108,9 +108,9 @@ Platform keys are for scripts and infrastructure that manage the whole organizat
 1. In **Organization settings**, open **Platform keys** and choose **Create platform key**.
 2. Say what uses the key, and when it expires. The choices and the organization's maximum key lifetime are the same as for API keys.
 
-Creating a platform key needs the right **Create platform keys**, a console session and a recent sign-in. You disable, enable and archive platform keys like API keys, with the right **Disable platform keys**; a platform key that a person disabled is enabled only by a person.
+Creating a platform key needs the right **Create platform keys**, every right of the Admin role, a console session and a recent sign-in. A role that holds every Admin right counts, whatever it's called; without all of them, **Create platform key**, **Rotate** and editing a key's allowed networks stay disabled and say so. You disable, enable and archive platform keys like API keys, with the right **Disable platform keys**; a platform key that a person disabled is enabled only by a person.
 
-**Rotate** in a platform key's menu works like [rotating an API key](#rotate-a-key) and keeps the key's name. It needs both rights, a console session and a recent sign-in.
+**Rotate** in a platform key's menu works like [rotating an API key](#rotate-a-key) and keeps the key's name. It needs both rights, every right of the Admin role, a console session and a recent sign-in.
 
 Choose a platform key to open its details: who created it and when, when it expires, when it was last used, its id, and the actions of its menu. After a rotation, **Replaced by** and **Rotated from** link the old and the new key, which share a name. A platform key named in the organization's audit log opens the same details.
 
