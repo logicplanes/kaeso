@@ -63,6 +63,7 @@ pub enum Security<'a> {
     SingleSignOn,
     AgentPolicy,
     KeyPolicy,
+    AllowedNetworks,
     PlatformKeyCreated(&'a str),
     PlatformKeyRotated(&'a str),
     SharedLinkCreated { name: &'a str, public: bool },
@@ -1198,6 +1199,10 @@ impl Fact<'_> {
                         "The key policy changed".to_owned(),
                         "changed the key policy".to_owned(),
                     ),
+                    Security::AllowedNetworks => (
+                        "The allowed networks changed".to_owned(),
+                        "changed the networks API keys are allowed from".to_owned(),
+                    ),
                     Security::PlatformKeyCreated(name) => (
                         "A platform key was created".to_owned(),
                         format!("created the platform key {name}"),
@@ -1647,6 +1652,10 @@ impl Fact<'_> {
                     Security::KeyPolicy => (
                         "Schlüsselrichtlinie geändert".to_owned(),
                         "hat die Schlüsselrichtlinie geändert".to_owned(),
+                    ),
+                    Security::AllowedNetworks => (
+                        "Erlaubte Netzwerke geändert".to_owned(),
+                        "hat die erlaubten Netzwerke für API-Schlüssel geändert".to_owned(),
                     ),
                     Security::PlatformKeyCreated(name) => (
                         "Plattformschlüssel erstellt".to_owned(),
@@ -2098,6 +2107,10 @@ impl Fact<'_> {
                     Security::KeyPolicy => {
                         ("密钥策略已变更".to_owned(), "更改了密钥策略".to_owned())
                     }
+                    Security::AllowedNetworks => (
+                        "允许的网络已变更".to_owned(),
+                        "更改了 API 密钥允许的网络".to_owned(),
+                    ),
                     Security::PlatformKeyCreated(name) => {
                         ("已创建平台密钥".to_owned(), zh(&["创建了平台密钥 ", name]))
                     }

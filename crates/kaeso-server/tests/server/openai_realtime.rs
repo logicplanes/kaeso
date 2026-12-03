@@ -1267,6 +1267,65 @@ async fn a_key_disabled_during_a_session_ends_it() {
 }
 
 #[tokio::test]
+async fn a_session_opens_only_from_the_allowed_networks_and_ends_when_a_list_leaves_it_out() {
+    let (env, _) = env().await;
+    // Unlike `serve`, this server hands the gateway each connection's address, as its own does.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("ws://{}", listener.local_addr().unwrap());
+    let service = env
+        .app
+        .router
+        .clone()
+        .into_make_service_with_connect_info::<std::net::SocketAddr>();
+    tokio::spawn(async move { axum::serve(listener, service).await });
+    let allow = async |networks: Value| {
+        let r = env
+            .app
+            .call(
+                axum::http::Method::PUT,
+                &format!("/orgs/{}/security/allowed-networks", env.owner.org_id),
+                Some(json!({ "allowed_networks": networks })),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    };
+    let refused = "This API key is not allowed from `127.0.0.1`; ask an admin to add it.";
+
+    allow(json!(["203.0.113.0/24", "2001:db8::/32"])).await;
+    let (status, body) = refusal(open(&base, MODEL, &env.key).await.err().unwrap());
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(body["error"]["message"], refused, "{body}");
+    assert!(handshakes(&env).is_empty(), "OpenAI was never asked");
+
+    allow(json!(["127.0.0.0/8"])).await;
+    let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    next(&mut ws).await;
+
+    allow(json!(["203.0.113.0/24"])).await;
+    let here = Some(std::net::IpAddr::from([127, 0, 0, 1]));
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while kaeso_server::model_api::auth::authenticate_secret(&env.app.state, &env.key, here)
+        .await
+        .is_ok()
+    {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the key still works from 127.0.0.1"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    let (got, code) = until_closed(&mut ws).await;
+    assert_eq!(code, Some(1008));
+    let last = got.last().unwrap();
+    assert_eq!(last["type"], "error", "{last}");
+    assert_eq!(last["error"]["message"], refused, "{last}");
+    let o = outcome(&env, &id).await;
+    assert_eq!(o.error_kind.as_deref(), Some("permission_denied"));
+}
+
+#[tokio::test]
 async fn openais_error_events_reach_the_app_without_key_fragments() {
     let (env, base) = env().await;
     let Opened { mut ws, id, .. } = open(&base, MODEL, &env.key).await.unwrap();

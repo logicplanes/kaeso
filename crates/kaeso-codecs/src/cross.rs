@@ -284,6 +284,19 @@ pub mod reasoning_map {
     }
 }
 
+// A Chat Completions app that asks for reasoning with `reasoning_effort` alone reads thinking as
+// `reasoning_content`, as DeepSeek, vLLM and the Grok Build TUI write it. Only Claude is asked for
+// it: OpenAI refuses reasoning summaries to organizations it hasn't verified.
+pub(crate) fn wants_chat_reasoning_content(cfg: &kaeso_kpp::ReasoningConfig) -> bool {
+    cfg.extras.is_from(DialectId::OpenAiChat)
+        && !cfg.exclude
+        && !crate::openai_chat::is_reasoning_object(cfg)
+        && cfg
+            .effort
+            .as_ref()
+            .is_some_and(|e| *e != ReasoningEffort::None)
+}
+
 pub(crate) fn wants_chat_reasoning(cfg: &kaeso_kpp::ReasoningConfig) -> bool {
     if cfg.exclude || !crate::openai_chat::is_reasoning_object(cfg) {
         return false;

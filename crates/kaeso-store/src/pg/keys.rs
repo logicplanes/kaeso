@@ -1,3 +1,4 @@
+use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
@@ -42,6 +43,11 @@ pub struct KeyAuth {
     pub project_role_rights: Option<Vec<String>>,
     pub project_rights_added: Vec<String>,
     pub project_rights_removed: Vec<String>,
+    // No serde default on the lists: a shared cache entry an earlier release wrote lacks them, and
+    // reading it as "no list" would let a refused address in; it fails to parse and is reloaded.
+    pub org_allowed_networks: Vec<IpNet>,
+    pub project_allowed_networks: Vec<IpNet>,
+    pub allowed_networks: Vec<IpNet>,
 }
 
 pub async fn auth_by_hash(
@@ -59,7 +65,8 @@ pub async fn auth_by_hash(
          COALESCE(pm.preset, s.preset) AS \"project_preset?\", \
          COALESCE(pm.role_id, s.role_id) AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", \
          COALESCE(pm.rights_added, s.rights_added, '{}') AS \"project_rights_added!\", \
-         COALESCE(pm.rights_removed, s.rights_removed, '{}') AS \"project_rights_removed!\" \
+         COALESCE(pm.rights_removed, s.rights_removed, '{}') AS \"project_rights_removed!\", \
+         o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks \
          FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          LEFT JOIN users u ON u.id = k.user_id LEFT JOIN service_accounts s ON s.id = k.service_account_id \
          LEFT JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = k.user_id \
@@ -128,6 +135,7 @@ pub struct KeyRow {
     pub created_at: OffsetDateTime,
     pub rotated_from: Option<Uuid>,
     pub replaced_by: Option<Uuid>,
+    pub allowed_networks: Vec<IpNet>,
 }
 
 #[derive(Clone, Debug)]
@@ -148,13 +156,14 @@ pub struct NewKey<'a> {
     pub created_by_kind: &'a str,
     pub created_by_id: Option<Uuid>,
     pub rotated_from: Option<Uuid>,
+    pub allowed_networks: &'a [IpNet],
 }
 
 pub async fn insert(db: impl PgExecutor<'_>, k: &NewKey<'_>) -> Result<(), StoreError> {
     sqlx::query!(
         "INSERT INTO api_keys (id, org_id, project_id, user_id, service_account_id, name, secret_hash, secret_prefix, \
-         secret_last4, inference, platform, tools, expires_at, created_by_kind, created_by_id, rotated_from) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+         secret_last4, inference, platform, tools, expires_at, created_by_kind, created_by_id, rotated_from, allowed_networks) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
         k.id,
         k.org_id,
         k.project_id,
@@ -170,7 +179,8 @@ pub async fn insert(db: impl PgExecutor<'_>, k: &NewKey<'_>) -> Result<(), Store
         k.expires_at,
         k.created_by_kind,
         k.created_by_id,
-        k.rotated_from
+        k.rotated_from,
+        k.allowed_networks
     )
     .execute(db)
     .await?;
@@ -185,7 +195,7 @@ pub async fn get(
     Ok(sqlx::query_as!(
         KeyRow,
         "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, \
-         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by \
+         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
          FROM api_keys WHERE project_id = $1 AND id = $2",
         project_id,
         id
@@ -202,7 +212,7 @@ pub async fn get_of_user(
     Ok(sqlx::query_as!(
         KeyRow,
         "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, \
-         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by \
+         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
          FROM api_keys WHERE user_id = $1 AND id = $2",
         user_id,
         id
@@ -228,7 +238,7 @@ pub async fn list(
     Ok(sqlx::query_as!(
         KeyRow,
         "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, \
-         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by \
+         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
          FROM api_keys WHERE project_id = $1 AND ($2::uuid IS NULL OR user_id = $2) \
          AND ($3::uuid IS NULL OR service_account_id = $3) AND ($4 OR archived_at IS NULL) \
          AND ($5::uuid IS NULL OR id > $5) ORDER BY id LIMIT $6",
@@ -255,7 +265,7 @@ pub async fn list_of_user(
     Ok(sqlx::query_as!(
         KeyRow,
         "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, \
-         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by \
+         platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
          FROM api_keys WHERE user_id = $1 AND org_id = ANY($5) AND ($6::uuid[] IS NULL OR project_id = ANY($6)) \
          AND ($2 OR archived_at IS NULL) AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4",
         user_id,
@@ -359,6 +369,8 @@ pub async fn archive(
         == 1)
 }
 
+// The replacement takes the networks the old key has once it is locked here, not the ones read
+// before: a list change that commits meanwhile reaches the new key instead of being lost.
 pub async fn retire(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
@@ -367,9 +379,11 @@ pub async fn retire(
     stops_at: OffsetDateTime,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "UPDATE api_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
+        "WITH old AS (UPDATE api_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
          WHERE project_id = $1 AND id = $2 AND archived_at IS NULL AND disabled_at IS NULL \
-         AND replaced_by IS NULL",
+         AND replaced_by IS NULL RETURNING allowed_networks) \
+         UPDATE api_keys n SET allowed_networks = old.allowed_networks FROM old \
+         WHERE n.project_id = $1 AND n.id = $3",
         project_id,
         id,
         replaced_by,
@@ -504,6 +518,9 @@ pub struct OrgKeyAuth {
     pub archived_at: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option")]
     pub last_used_at: Option<OffsetDateTime>,
+    // No serde default, as for `KeyAuth`.
+    pub org_allowed_networks: Vec<IpNet>,
+    pub allowed_networks: Vec<IpNet>,
 }
 
 pub async fn org_auth_by_hash(
@@ -512,7 +529,8 @@ pub async fn org_auth_by_hash(
 ) -> Result<Option<OrgKeyAuth>, StoreError> {
     Ok(sqlx::query_as!(
         OrgKeyAuth,
-        "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at \
+        "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, \
+         o.allowed_networks AS org_allowed_networks, k.allowed_networks \
          FROM org_platform_keys k JOIN organizations o ON o.id = k.org_id WHERE k.secret_hash = $1",
         hash
     )
@@ -536,6 +554,7 @@ pub struct OrgKeyRow {
     pub created_at: OffsetDateTime,
     pub rotated_from: Option<Uuid>,
     pub replaced_by: Option<Uuid>,
+    pub allowed_networks: Vec<IpNet>,
 }
 
 pub struct NewOrgKey<'a> {
@@ -549,12 +568,13 @@ pub struct NewOrgKey<'a> {
     pub created_by_kind: &'a str,
     pub created_by_id: Option<Uuid>,
     pub rotated_from: Option<Uuid>,
+    pub allowed_networks: &'a [IpNet],
 }
 
 pub async fn insert_org(db: impl PgExecutor<'_>, k: &NewOrgKey<'_>) -> Result<(), StoreError> {
     sqlx::query!(
         "INSERT INTO org_platform_keys (id, org_id, name, secret_hash, secret_prefix, secret_last4, expires_at, created_by_kind, \
-         created_by_id, rotated_from) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+         created_by_id, rotated_from, allowed_networks) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         k.id,
         k.org_id,
         k.name,
@@ -564,7 +584,8 @@ pub async fn insert_org(db: impl PgExecutor<'_>, k: &NewOrgKey<'_>) -> Result<()
         k.expires_at,
         k.created_by_kind,
         k.created_by_id,
-        k.rotated_from
+        k.rotated_from,
+        k.allowed_networks
     )
     .execute(db)
     .await?;
@@ -579,7 +600,7 @@ pub async fn get_org(
     Ok(sqlx::query_as!(
         OrgKeyRow,
         "SELECT id, org_id, name, secret_prefix, secret_last4, expires_at, disabled_at, archived_at, last_used_at, \
-         created_by_kind, created_by_id, created_at, rotated_from, replaced_by FROM org_platform_keys WHERE org_id = $1 AND id = $2",
+         created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM org_platform_keys WHERE org_id = $1 AND id = $2",
         org_id,
         id
     )
@@ -597,7 +618,7 @@ pub async fn list_org(
     Ok(sqlx::query_as!(
         OrgKeyRow,
         "SELECT id, org_id, name, secret_prefix, secret_last4, expires_at, disabled_at, archived_at, last_used_at, \
-         created_by_kind, created_by_id, created_at, rotated_from, replaced_by FROM org_platform_keys \
+         created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM org_platform_keys \
          WHERE org_id = $1 AND ($2 OR archived_at IS NULL) AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4",
         org_id,
         include_archived,
@@ -665,6 +686,7 @@ pub async fn archive_org(
         == 1)
 }
 
+// Gives the replacement the old key's networks as they are once it is locked, as `retire` does.
 pub async fn retire_org(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -673,9 +695,11 @@ pub async fn retire_org(
     stops_at: OffsetDateTime,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "UPDATE org_platform_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
+        "WITH old AS (UPDATE org_platform_keys SET replaced_by = $3, expires_at = LEAST(expires_at, $4), updated_at = now() \
          WHERE org_id = $1 AND id = $2 AND archived_at IS NULL AND disabled_at IS NULL \
-         AND replaced_by IS NULL",
+         AND replaced_by IS NULL RETURNING allowed_networks) \
+         UPDATE org_platform_keys n SET allowed_networks = old.allowed_networks FROM old \
+         WHERE n.org_id = $1 AND n.id = $3",
         org_id,
         id,
         replaced_by,
@@ -723,4 +747,53 @@ pub async fn ids_of_user_in_org(
     )
     .fetch_all(db)
     .await?)
+}
+
+pub async fn set_allowed_networks(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    id: Uuid,
+    networks: &[IpNet],
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "UPDATE api_keys SET allowed_networks = $3, updated_at = now() \
+         WHERE project_id = $1 AND id = $2 AND archived_at IS NULL",
+        project_id,
+        id,
+        networks
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+pub async fn ids_of_project(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+) -> Result<Vec<Uuid>, StoreError> {
+    Ok(
+        sqlx::query_scalar!("SELECT id FROM api_keys WHERE project_id = $1", project_id)
+            .fetch_all(db)
+            .await?,
+    )
+}
+
+pub async fn set_org_allowed_networks(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    id: Uuid,
+    networks: &[IpNet],
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "UPDATE org_platform_keys SET allowed_networks = $3, updated_at = now() \
+         WHERE org_id = $1 AND id = $2 AND archived_at IS NULL",
+        org_id,
+        id,
+        networks
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
 }

@@ -34,7 +34,7 @@ for (const file of ["timeseries", "bar", "sparkline", "donut", "heatmap", "sanke
   entries[`components/charts/${file}`] = resolve(src, "components/charts", `${file}.tsx`);
 }
 // The dashboard's parts are entries of their own, so a page loads only the parts it shows.
-for (const file of ["metric-tabs", "rank-list", "legend", "model-card"]) {
+for (const file of ["metric-tabs", "rank-list", "legend", "model-card", "about-header"]) {
   entries[`components/dashboard/${file}`] = resolve(src, "components/dashboard", `${file}.tsx`);
 }
 

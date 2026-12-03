@@ -62,6 +62,11 @@ pub struct Buffer {
     dropped: AtomicU64,
     failing: std::sync::atomic::AtomicBool,
     wake: Notify,
+    // Held by the background writer from taking a batch until the batch is written or queued
+    // again: once the queues are empty, the last flush at shutdown waits here for that write.
+    writing: tokio::sync::Mutex<()>,
+    // The rows taken by writes still under way.
+    in_write: AtomicUsize,
 }
 
 impl std::fmt::Debug for Buffer {
@@ -171,6 +176,9 @@ impl Buffer {
             rest.append(&mut q);
             *q = rest;
         }
+        // The rows count as being written before they stop counting as queued, so `held` never
+        // misses them in between.
+        self.in_write.fetch_add(batch.len(), Ordering::SeqCst);
         for e in &batch {
             self.uncounted(e);
         }
@@ -178,13 +186,16 @@ impl Buffer {
         batch
     }
 
+    // Each row goes back to its place in sequence order, whichever of two failed writes returns
+    // first: trimming drops the oldest by the front of each queue.
     fn put_back(&self, batch: Vec<Entry>, cap: u64) {
         let mut shards = self.lock_all();
-        for e in batch.into_iter().rev() {
+        for e in batch {
             self.counted(&e);
             let shard = usize::try_from(e.seq % SHARDS as u64).unwrap_or(0);
             if let Some(q) = shards.get_mut(shard) {
-                q.push_front(e);
+                let at = q.partition_point(|held| held.seq < e.seq);
+                q.insert(at, e);
             }
         }
         self.trim(&mut shards, cap);
@@ -221,6 +232,11 @@ impl Buffer {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The rows not known to be written yet: those waiting and those of writes under way.
+    pub fn held(&self) -> usize {
+        self.len() + self.in_write.load(Ordering::SeqCst)
     }
 
     /// Whether the last write to ClickHouse failed; readiness reports the logs degraded then.
@@ -273,6 +289,29 @@ where
 }
 
 async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
+    let writing = match deadline {
+        Some(d) => tokio::time::timeout_at(d, state.logs.writing.lock())
+            .await
+            .ok(),
+        None => Some(state.logs.writing.lock().await),
+    };
+    let Some(_writing) = writing else {
+        return Flushed::OutOfTime;
+    };
+    write(state, deadline).await
+}
+
+// The rows of a write count as held until it ends, however it ends.
+struct InWrite<'a>(&'a AtomicUsize, usize);
+
+impl Drop for InWrite<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(self.1, Ordering::SeqCst);
+    }
+}
+
+// Takes a batch and writes it.
+async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
     let Some(clickhouse) = state.clickhouse.as_ref() else {
         return Flushed::Wrote(0);
     };
@@ -281,6 +320,7 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
         return Flushed::Wrote(0);
     }
     let taken = batch.len();
+    let _in_write = InWrite(&state.logs.in_write, taken);
     // One table at a time, each row dropped from the batch once written: a later table that
     // fails puts back only what it still holds, so nothing is written twice.
     let mut batch = batch;
@@ -420,8 +460,21 @@ fn keep_unwritten(state: &AppState, entries: Vec<Entry>, error: StoreError) -> S
 pub async fn flush_all(state: &AppState, timeout: Duration) -> usize {
     let deadline = tokio::time::Instant::now() + timeout;
     let mut written = 0;
-    while !state.logs.is_empty() && tokio::time::Instant::now() < deadline {
-        match flush_by(state, Some(deadline)).await {
+    while tokio::time::Instant::now() < deadline {
+        if state.logs.is_empty() {
+            // The background writer may still be writing rows it took from the queues: they are
+            // written or queued again once it lets go, and only then are empty queues all done.
+            let Ok(_writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await
+            else {
+                break;
+            };
+            if state.logs.is_empty() {
+                break;
+            }
+            continue;
+        }
+        // What is queued goes right away, beside a write of the writer's that may be stuck.
+        match write(state, Some(deadline)).await {
             Flushed::Wrote(n) => written += n,
             Flushed::Failed(e) => {
                 tracing::warn!(error = %e, rows = state.logs.len(), "cannot write request logs at shutdown; retrying");
@@ -1323,6 +1376,43 @@ pub async fn run_jobs(state: &AppState) -> Result<crate::jobs::Ran, StoreError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry(size: u64) -> Entry {
+        Entry {
+            seq: 0,
+            log: None,
+            content: None,
+            parts: Vec::new(),
+            call: None,
+            call_content: None,
+            size,
+        }
+    }
+
+    #[test]
+    fn rows_of_two_failed_writes_go_back_in_order_and_the_oldest_are_dropped_first() {
+        let buffer = Buffer::default();
+        let cap = 3000;
+        // The writer's batch: one large row and fifteen small ones after it.
+        buffer.push(entry(2000), cap, usize::MAX);
+        for _ in 0..15 {
+            buffer.push(entry(10), cap, usize::MAX);
+        }
+        let older = buffer.take(100);
+        // The last flush's batch, beside it: one large row, newer than all of those.
+        buffer.push(entry(2000), cap, usize::MAX);
+        let newer = buffer.take(100);
+        // Both writes fail, the older batch back first; together they are over the cap.
+        buffer.put_back(older, cap);
+        buffer.put_back(newer, cap);
+        assert_eq!(buffer.dropped(), 1);
+        let kept: Vec<u64> = buffer.take(100).iter().map(|e| e.seq).collect();
+        assert_eq!(
+            kept,
+            (1..=16).collect::<Vec<u64>>(),
+            "only the oldest row was dropped"
+        );
+    }
 
     #[test]
     fn the_endpoint_filter_lists_every_endpoint_the_log_names() {

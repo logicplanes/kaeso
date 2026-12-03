@@ -1011,7 +1011,8 @@ async fn tool_and_reasoning_controls_a_model_rejects_are_refused_in_the_apps_wor
     let sent = env.mock.last().unwrap().json();
     assert_eq!(
         sent["thinking"],
-        json!({"type": "enabled", "budget_tokens": 24576})
+        json!({"type": "enabled", "budget_tokens": 24576, "display": "summarized"}),
+        "a Chat app that asks for reasoning gets Claude's thinking summaries"
     );
     assert!(sent.get("output_config").is_none(), "{sent}");
 }
@@ -1249,6 +1250,7 @@ async fn a_key_with_a_model_list_gets_no_other_model_from_models_cached_before_i
             created_by_kind: "user",
             created_by_id: Some(owner),
             rotated_from: None,
+            allowed_networks: &[],
         },
     )
     .await

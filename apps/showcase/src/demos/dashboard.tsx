@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
+  AboutHeader,
   Announcement,
+  Badge,
   Button,
   CellInset,
   Dashboard,
@@ -149,6 +151,25 @@ export function States() {
               onDismiss={() => {}}
             />
           </Dashboard>
+        </div>
+      </StateSection>
+      <StateSection title="About: the name, then the version this install runs, as a stable release and a pre-release">
+        <div className="grid w-full gap-48 sm:grid-cols-2">
+          <AboutHeader
+            tagline="The open-source AI gateway you run yourself"
+            versionLabel="Version"
+            version="3.1.0"
+            meta="Published 2 Dec 2026"
+            actions={<Button>What's new in Kaeso</Button>}
+          />
+          <AboutHeader
+            tagline="The open-source AI gateway you run yourself"
+            versionLabel="Version"
+            version="3.1.0-rc.2"
+            badge={<Badge>Pre-release</Badge>}
+            meta="Published 28 Nov 2026"
+            actions={<Button>What's new in Kaeso</Button>}
+          />
         </div>
       </StateSection>
       <StateSection title="Changes written as text">

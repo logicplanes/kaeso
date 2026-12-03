@@ -31,6 +31,7 @@ import { expiryDetail } from "~/features/project/keys/expiry";
 import { useOrgPartyName } from "./party";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
+import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { asKeyState } from "~/features/project/keys/party";
@@ -43,6 +44,11 @@ import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useNeedsRight } from "~/auth/needs-right";
 import { LastUsed } from "~/kaeso/last-used";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: string | undefined; onOpen: (key: string | undefined) => void }) {
   const needs = useNeedsRight(org);
@@ -403,6 +409,7 @@ function PlatformKeySheet({
 // Naming who made the key reads the organization's members and keys, so it waits for an open sheet.
 function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
   const partyName = useOrgPartyName(org);
+  const rights = useOrgRights(org);
   return (
     <div className="flex flex-col gap-24">
       <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} access="platform" copy />
@@ -415,6 +422,19 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
           ...(k.rotated_from ? [{ label: t("keys.rotatedFrom", "Rotated from"), value: <PlatformKeyLink org={org} keyId={k.rotated_from} /> }] : []),
           { label: t("keys.id", "Id"), value: k.id, copy: k.id, mono: true },
         ]}
+      />
+      <AllowedNetworksSection
+        networks={k.allowed_networks}
+        empty={t("org.platformKeys.networksEmpty", "No list of its own; the organization's networks apply.")}
+        hint={t("org.platformKeys.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
+        canEdit={rights.has("platform_keys.create") && k.state !== "archived"}
+        warnsOwnAddress
+        invalidates={[["orgs", org, "platform-keys"]]}
+        save={async (allowed_networks) =>
+          data(
+            await api.PUT("/platform/v1/orgs/{org}/platform-keys/{key}/allowed-networks", { params: { path: { org, key: k.id } }, body: { allowed_networks } }),
+          )
+        }
       />
     </div>
   );
