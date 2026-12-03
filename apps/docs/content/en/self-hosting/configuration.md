@@ -351,6 +351,22 @@ Cached replies live in Valkey until their project's time runs out. The packaged 
 | `KAESO_LOGS_FLUSH_INTERVAL`<br>`logs.flush_interval` | text | `1s` | How often the gateway writes waiting rows to ClickHouse. |
 | `KAESO_LOGS_FLUSH_ROWS`<br>`logs.flush_rows` | integer | `5000` | Write waiting rows as soon as this many wait, at least 1. |
 
+### Usage spool
+
+| Variable<br>TOML key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | text | `/var/lib/kaeso/spool` | Folder where usage PostgreSQL couldn't take while the gateway stopped waits for the next start: an absolute path, or `off`. |
+
+The gateway writes the usage it counted to PostgreSQL every 10 seconds, and every second once it is stopping. At the end of a stop it keeps trying for up to 10 seconds, beside the last request log write. Usage PostgreSQL still hasn't taken then, because it is unreachable or a write conflicts, goes to a file in this folder. The next gateway that starts with the folder writes it in the background and removes the file. PostgreSQL keeps the id of every usage write for 30 days, so usage that two gateways write, or that a gateway wrote just before it stopped, counts once.
+
+| Template | Spool |
+| --- | --- |
+| Compose package, Coolify, Dokploy, CapRover | The volume `kaeso_gateway_spool` (CapRover: `<app>-gateway-spool`), shared by every gateway |
+| [Kubernetes](platforms/kubernetes.md#usage-spool) | A folder of the pod's own, unless `gateway.usageSpool.existingClaim` names a claim |
+| AWS, Google Cloud, Fly.io, Render, Railway, DigitalOcean | `off`: no disk there outlives the instance. Attach a volume and point the folder at it to turn it on |
+
+With the spool off, or a folder the gateway can't write, usage PostgreSQL hasn't taken after those 10 seconds is lost. The gateway logs how many rows and counts them in `kaeso_usage_rows_dropped_total`, and one that can't write the folder says so in its log at every start ([metrics](monitoring.md#metrics)). Spool files hold usage counts with project, key and member ids, never request content.
+
 ### Traces
 
 The gateway can send a trace of each model request and MCP tool call to an OpenTelemetry collector ([traces](monitoring.md#traces)).

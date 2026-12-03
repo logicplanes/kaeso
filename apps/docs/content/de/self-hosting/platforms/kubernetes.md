@@ -144,6 +144,16 @@ Das Chart setzt `KAESO_UPDATES_INSTALLED_WITH` auf `helm`, sodass die Seite **Up
 
 `gateway.replicaCount` setzt die Zahl der Gateways, oder `gateway.autoscaling.enabled` skaliert sie nach CPU zwischen `minReplicas` und `maxReplicas`. Rollouts starten ein neues Gateway, bevor ein altes stoppt. Ein stoppendes Gateway nimmt für `gateway.preStopSeconds` weiter Verbindungen an, während der Service es austrägt, und beendet dann seine Streams innerhalb von `gateway.terminationGracePeriodSeconds`, 75 Sekunden ([Skalierung](../scaling.md)).
 
+## Nutzungs-Spool
+
+Ein stoppendes Gateway schreibt Nutzung, die PostgreSQL nicht annehmen kann, in seinen [Nutzungs-Spool](../configuration.md#nutzungs-spool), eingebunden unter `/var/lib/kaeso/spool`. Standardmäßig ist das ein `emptyDir`, das einen Gateway-Container überdauert, der in seinem Pod neu startet, aber keinen Pod, den ein Rollout ersetzt. Um ihn über Rollouts hinweg zu behalten, legen Sie einen ReadWriteMany-PersistentVolumeClaim an, den jedes Gateway einbindet, und nennen Sie ihn:
+
+```yaml title="values.yaml"
+gateway:
+  usageSpool:
+    existingClaim: kaeso-usage-spool
+```
+
 ## Metriken
 
 Das Gateway liefert Prometheus-Metriken auf Port 9100 des Service `<release>-gateway-metrics`. Mit dem Prometheus Operator legt `gateway.metrics.serviceMonitor.enabled` einen `ServiceMonitor` an, mit den Labels aus `gateway.metrics.serviceMonitor.labels` für das Prometheus, das ihn finden soll ([Health und Metriken](../monitoring.md)).

@@ -144,6 +144,16 @@ The chart sets `KAESO_UPDATES_INSTALLED_WITH` to `helm`, so the console's **Upda
 
 `gateway.replicaCount` sets the number of gateways, or `gateway.autoscaling.enabled` scales them between `minReplicas` and `maxReplicas` on CPU. Rollouts start a new gateway before an old one stops. A stopping gateway keeps taking connections for `gateway.preStopSeconds` while the Service drops it, then finishes its streams within `gateway.terminationGracePeriodSeconds`, 75 seconds ([scaling](../scaling.md)).
 
+## Usage spool
+
+A stopping gateway writes usage PostgreSQL can't take to its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
+
+```yaml title="values.yaml"
+gateway:
+  usageSpool:
+    existingClaim: kaeso-usage-spool
+```
+
 ## Metrics
 
 The gateway serves Prometheus metrics on port 9100 of the Service `<release>-gateway-metrics`. With the Prometheus Operator, `gateway.metrics.serviceMonitor.enabled` creates a `ServiceMonitor`, labelled with `gateway.metrics.serviceMonitor.labels` for the Prometheus that should find it ([health and metrics](../monitoring.md)).

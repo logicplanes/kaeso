@@ -36,6 +36,11 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     )
     .await?;
     let results = kaeso_store::pg::batches::prune_recorded(&state.pg).await?;
+    let writes = kaeso_store::pg::limits::prune_usage_writes(
+        &state.pg,
+        now - kaeso_store::pg::limits::WRITES_KEPT,
+    )
+    .await?;
     let any = sessions
         + tokens
         + invites
@@ -47,13 +52,14 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         + deliveries
         + quarters
         + results
+        + writes
         > 0;
     Ok(Ran::of(
         format!(
             "deleted {sessions} sessions, {tokens} tokens, {invites} invites; revoked {agents} agents; \
              deleted {} agent requests, {} agent tokens, {} agent clients, {} agent tool calls, \
              {deliveries} webhook deliveries, {quarters} quarter hours of usage and window alerts, \
-             {results} notes of recorded batch results",
+             {results} notes of recorded batch results, {writes} ids of usage writes",
             swept.requests, swept.tokens, swept.clients, swept.activity
         ),
         any,

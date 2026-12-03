@@ -56,6 +56,9 @@ spec:
           value: 127.0.0.1:9100
         - key: KAESO_LOG_FORMAT
           value: json
+        # A component's file system goes with each deploy, so usage has no spool to wait in.
+        - key: KAESO_USAGE_SPOOL_DIR
+          value: "off"
 
     - name: kaeso-console
       image:

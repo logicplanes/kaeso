@@ -91,14 +91,14 @@ Caddy 启动前，`caddy-init` 会运行一次，把 Caddy 的卷交给 Caddy �
 - 缓存条目变化时，Valkey 会通知每个网关实例。网关实例收不到 Valkey 的通知时，加载的内容最多保留两秒，因此变更会在两秒内生效。
 - 后台任务在 PostgreSQL 锁的保护下，每次只在一个网关实例上运行。
 - 迁移在锁的保护下运行，一个网关实例迁移时，其他网关实例等待。
-- 每个网关实例各自缓冲并写入自己的请求日志行和用量。
+- 每个网关实例各自缓冲并写入自己的请求日志行和用量。正在停止的实例无法写入的用量在[用量暂存区](configuration.md#用量暂存区)中等待，由之后启动的任一实例写入。
 
 ## 保持不变的名称
 
 每个版本都保留以下名称，因此新的 `compose.yaml` 能找到您的数据：
 
 - Compose 项目 `kaeso` 及其服务 `caddy-init`、`caddy`、`gateway`、`console`、`postgres`、`clickhouse` 和 `valkey`，以及 `updater` profile（配置集）中的 `updater-init`、`updater` 和 `docker-proxy`。
-- 存放数据的卷 `kaeso_postgres`、`kaeso_clickhouse` 和 `kaeso_valkey`，存放证书的 `kaeso_caddy_data` 和 `kaeso_caddy_config`，存放 Caddy 配置的 `kaeso_caddy_site`，以及供更新器使用的 `kaeso_maintenance` 和 `kaeso_updater`。
+- 存放数据的卷 `kaeso_postgres`、`kaeso_clickhouse` 和 `kaeso_valkey`，存放正在停止的网关未能写入的用量的 `kaeso_gateway_spool`，存放证书的 `kaeso_caddy_data` 和 `kaeso_caddy_config`，存放 Caddy 配置的 `kaeso_caddy_site`，以及供更新器使用的 `kaeso_maintenance` 和 `kaeso_updater`。
 - 镜像 `ghcr.io/logicplanes/kaeso-gateway`、`ghcr.io/logicplanes/kaeso-console` 和 `ghcr.io/logicplanes/kaeso-updater`，以版本号作为标签。
 
 > [!WARNING]

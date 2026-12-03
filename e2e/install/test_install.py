@@ -135,6 +135,7 @@ def install(tmp_path_factory):
         logs = run("logs", "gateway", capture_output=True).stdout
         assert "kaeso-gateway setup-link" in logs, "the gateway's log points to the setup link command"
         assert token not in logs, "the setup token reached the gateway's log"
+        assert "usage spool folder can't be written" not in logs, "the gateway can write its usage spool"
         yield Install(url, token, env, run, health, work, console)
     finally:
         subprocess.run([*compose, "logs", "--no-color"], cwd=work, env=without_overrides, stdout=open(work / "compose.log", "w"))

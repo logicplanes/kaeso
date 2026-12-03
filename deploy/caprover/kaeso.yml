@@ -40,6 +40,9 @@ services:
       KAESO_METRICS_LISTEN: 127.0.0.1:9100
       KAESO_SEARCH_ENGINES: $$cap_search_engines
       KAESO_LOG_FORMAT: json
+    # Usage PostgreSQL can't take while the gateway stops waits here for its next start.
+    volumes:
+      - $$cap_appname-gateway-spool:/var/lib/kaeso/spool
     depends_on:
       - $$cap_appname-postgres
       - $$cap_appname-valkey

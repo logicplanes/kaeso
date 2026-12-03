@@ -41,10 +41,15 @@ gateway:
     enabled: true
     maxUnavailable: 1
   # The gateway lets streams run for 30 seconds after the signal, then takes up to 10 seconds
-  # each to record outcomes, write logs and send mail.
+  # each to record outcomes, write usage and logs, and send mail.
   terminationGracePeriodSeconds: 75
   # Seconds a stopping gateway keeps taking new connections, until the Service has dropped it.
   preStopSeconds: 10
+  # Where usage PostgreSQL can't take while a gateway stops waits for the next start. Without a
+  # claim it is a folder of the pod's own, kept only while the pod lives; a ReadWriteMany claim
+  # shared by every gateway keeps it across rollouts.
+  usageSpool:
+    existingClaim: ""
   # Networks whose X-Forwarded-For the gateway believes: the ingress controller's pods. The
   # private ranges cover most clusters' pod networks; name yours to be exact.
   trustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7,127.0.0.0/8,::1/128"

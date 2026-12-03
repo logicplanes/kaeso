@@ -81,7 +81,7 @@ services:
     pids_limit: ${GATEWAY_PIDS:-1024}
     deploy:
       replicas: ${GATEWAY_REPLICAS:-1}
-    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write logs and send mail.
+    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
     stop_grace_period: 75s
     ulimits:
       nofile: { soft: 65536, hard: 65536 }
@@ -104,6 +104,9 @@ services:
       KAESO_SEARCH_ENGINES: ${KAESO_SEARCH_ENGINES:-false}
       KAESO_LOG_FORMAT: json
     secrets: [master_keys]
+    # Usage PostgreSQL can't take while a gateway stops waits here for the next one to start.
+    volumes:
+      - gateway_spool:/var/lib/kaeso/spool
     networks: [edge, data, updates]
     depends_on:
       postgres:
@@ -618,6 +621,7 @@ networks:
   egress:
 
 volumes:
+  gateway_spool:
   caddy_data:
   caddy_config:
   caddy_site:

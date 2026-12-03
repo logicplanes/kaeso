@@ -351,6 +351,22 @@ Gecachte Antworten bleiben in Valkey, bis die Dauer ihres Projekts abläuft. Das
 | `KAESO_LOGS_FLUSH_INTERVAL`<br>`logs.flush_interval` | Text | `1s` | Wie oft das Gateway wartende Zeilen nach ClickHouse schreibt. |
 | `KAESO_LOGS_FLUSH_ROWS`<br>`logs.flush_rows` | Ganzzahl | `5000` | Wartende Zeilen schreiben, sobald so viele warten, mindestens 1. |
 
+### Nutzungs-Spool
+
+| Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
+| --- | --- | --- | --- |
+| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | Text | `/var/lib/kaeso/spool` | Ordner, in dem Nutzung, die PostgreSQL beim Stoppen des Gateways nicht angenommen hat, auf den nächsten Start wartet: ein absoluter Pfad oder `off`. |
+
+Das Gateway schreibt die gezählte Nutzung alle 10 Sekunden nach PostgreSQL, und jede Sekunde, sobald es stoppt. Am Ende eines Stopps versucht es es bis zu 10 Sekunden lang weiter, neben dem letzten Schreiben der Anfrageprotokolle. Nutzung, die PostgreSQL dann noch nicht angenommen hat, weil es nicht erreichbar ist oder ein Schreibvorgang kollidiert, kommt in eine Datei in diesem Ordner. Das nächste Gateway, das mit dem Ordner startet, schreibt sie im Hintergrund und entfernt die Datei. PostgreSQL behält die ID jedes Schreibvorgangs von Nutzung 30 Tage lang, sodass Nutzung, die zwei Gateways schreiben oder die ein Gateway kurz vor seinem Stopp geschrieben hat, einmal zählt.
+
+| Vorlage | Spool |
+| --- | --- |
+| Compose-Paket, Coolify, Dokploy, CapRover | Das Volume `kaeso_gateway_spool` (CapRover: `<app>-gateway-spool`), das alle Gateways teilen |
+| [Kubernetes](platforms/kubernetes.md#nutzungs-spool) | Ein eigener Ordner des Pods, außer `gateway.usageSpool.existingClaim` nennt einen Claim |
+| AWS, Google Cloud, Fly.io, Render, Railway, DigitalOcean | `off`: Dort überdauert keine Festplatte die Instanz. Binden Sie ein Volume ein und richten Sie den Ordner darauf, um ihn einzuschalten |
+
+Ist der Spool aus oder kann das Gateway den Ordner nicht schreiben, geht Nutzung verloren, die PostgreSQL nach diesen 10 Sekunden nicht angenommen hat. Das Gateway protokolliert, wie viele Zeilen es sind, und zählt sie in `kaeso_usage_rows_dropped_total`, und eines, das den Ordner nicht schreiben kann, meldet das bei jedem Start in seinem Log ([Metriken](monitoring.md#metriken)). Spool-Dateien enthalten Zählungen der Nutzung mit IDs von Projekt, Schlüssel und Mitglied, nie Inhalte von Anfragen.
+
 ### Traces
 
 Das Gateway kann von jeder Modellanfrage und jedem MCP-Tool-Aufruf einen Trace an einen OpenTelemetry-Collector senden ([Traces](monitoring.md#traces)).
