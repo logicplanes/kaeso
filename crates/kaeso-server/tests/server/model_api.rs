@@ -1163,6 +1163,73 @@ async fn a_request_cancelled_while_the_provider_works_is_charged_its_input() {
     gate.open();
 }
 
+async fn cancel_while_the_provider_works(env: &Env, text: &str) -> Option<kaeso_kpp::Usage> {
+    let before = env.outcomes().await.len();
+    let mut gate = env.mock.gate();
+    let held = messages("claude-haiku-4-5", &format!("{text} {}", gate.marker()));
+    let mut sent = Box::pin(call(env, "/v1/messages", Some(&env.key), true, Some(held)));
+    tokio::select! {
+        r = &mut sent => panic!("the held request answered: {}", r.text()),
+        () = gate.wait_for(1) => {}
+    }
+    drop(sent);
+    common::eventually("the cancelled request is recorded", || async {
+        env.outcomes().await.len() > before
+    })
+    .await;
+    gate.open();
+    env.outcomes()
+        .await
+        .into_iter()
+        .rfind(|o| o.cancelled && o.usage_estimated)
+        .and_then(|o| o.usage)
+}
+
+#[tokio::test]
+async fn a_cancelled_request_prices_what_its_key_just_sent_the_model_as_cache_reads() {
+    let env = env().await;
+    let first = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Hi")),
+    )
+    .await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    let earlier = env
+        .outcomes()
+        .await
+        .into_iter()
+        .find(|o| o.status == 200)
+        .and_then(|o| o.usage)
+        .unwrap()
+        .total_input_tokens();
+    assert!(earlier > 0);
+
+    let usage = cancel_while_the_provider_works(&env, "Hi, and a longer follow-up question")
+        .await
+        .unwrap();
+    let estimate =
+        kaeso_core::estimate::tokens_of_bytes(env.mock.last().unwrap().body.len() as u64);
+    assert!(estimate > earlier, "{estimate} {earlier}");
+    assert_eq!(
+        (usage.cache_read_tokens, usage.input_tokens),
+        (earlier, estimate - earlier),
+        "what the first request sent is read from the provider's cache"
+    );
+
+    env.app.clock.advance(time::Duration::minutes(5));
+    let usage = cancel_while_the_provider_works(&env, "Hi, and a longer follow-up question")
+        .await
+        .unwrap();
+    assert_eq!(
+        (usage.cache_read_tokens, usage.input_tokens),
+        (0, estimate),
+        "after five minutes the provider's cache has let it go"
+    );
+}
+
 #[tokio::test]
 async fn large_requests_are_translated_like_small_ones() {
     let env = env().await;

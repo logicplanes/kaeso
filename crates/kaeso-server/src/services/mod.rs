@@ -40,6 +40,7 @@ pub mod orgs;
 pub mod otel;
 pub mod provider_accounts;
 pub mod provider_detection;
+pub mod recent_input;
 pub mod regional;
 pub mod response_cache;
 pub mod saml_metadata;

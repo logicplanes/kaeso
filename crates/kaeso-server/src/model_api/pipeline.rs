@@ -251,6 +251,7 @@ impl Recording {
         tokio::sync::oneshot::Receiver<()>,
     ) {
         let (done, charged) = tokio::sync::oneshot::channel();
+        self.state.recent_input.note(&o, self.state.clock.now());
         let noted = if o.sources_noted {
             None
         } else {
@@ -290,6 +291,17 @@ impl Recording {
         self.finish(499).await;
     }
 
+    // An estimated input of a request the app left is priced with the provider's cache in mind.
+    pub(super) fn price_estimate_as_cached(&mut self) {
+        let now = self.state.clock.now();
+        let state = self.state.clone();
+        let o = self.outcome();
+        if let Some(mut usage) = o.usage.take() {
+            state.recent_input.price_as_cached(o, &mut usage, now);
+            o.usage = Some(usage);
+        }
+    }
+
     pub(super) async fn finish_stalled(mut self) {
         let o = self.outcome();
         o.cancelled = true;
@@ -325,7 +337,11 @@ impl Drop for Recording {
             if let Some(input) = self.sent_input
                 && o.usage.is_none()
             {
-                o.usage = Some(kaeso_kpp::Usage::new(input, 0));
+                let mut usage = kaeso_kpp::Usage::new(input, 0);
+                self.state
+                    .recent_input
+                    .price_as_cached(&o, &mut usage, self.state.clock.now());
+                o.usage = Some(usage);
                 o.usage_estimated = true;
             }
             drop(self.hand_over(o));
