@@ -77,7 +77,8 @@ export const PROJECT_PAGES: ProjectPage[] = [
     key: "y",
     group: "use",
   },
-  { id: "datasets", label: () => t("shell.page.datasets", "Datasets"), icon: icons.list, path: "datasets", right: "datasets.view", key: "d", group: "use" },
+  // Datasets are a tab of Evals, so the entry shows to whoever may see datasets; the runs tab needs `evals.view` too.
+  { id: "evals", label: () => t("shell.page.evals", "Evals"), icon: icons.success, path: "evals", right: "datasets.view", key: "j", group: "use" },
   { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k", group: "gateway" },
   { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m", group: "gateway" },
   { id: "prompts", label: () => t("shell.page.prompts", "Prompts"), icon: icons.pdf, path: "prompts", right: "prompts.view", key: "n", group: "gateway" },

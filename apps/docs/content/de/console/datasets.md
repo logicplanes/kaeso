@@ -4,13 +4,13 @@ description: Sammeln Sie Testanfragen mit dem, was eine gute Antwort enthält, v
 order: 6
 ---
 
-Die Seite **Datensätze** eines Projekts bewahrt Sammlungen von Testanfragen auf. Jeder Eintrag ist eine Anfrage und optional das, was eine gute Antwort enthält. So kann ein Eval dieselben Anfragen mit Modellen und Prompt-Versionen ausführen und ihre Antworten bewerten.
+Der Reiter **Datensätze** der Seite **Evals** eines Projekts bewahrt Sammlungen von Testanfragen auf. Jeder Eintrag ist eine Anfrage und optional das, was eine gute Antwort enthält. So kann ein Eval dieselben Anfragen mit Modellen und Prompt-Versionen ausführen und ihre Antworten bewerten.
 
-Sie benötigen das Recht **Datensätze ansehen**, um die Seite zu sehen, und **Datensätze verwalten**, um Datensätze zu ändern. Protokollierte Anfragen zu kopieren erfordert zusätzlich **Protokollierte Anfragen zu Datensätzen hinzufügen**, das **Prompts und Ausgaben ansehen** voraussetzt. Datensätze enthalten Prompts und Antworten, daher sind alle drei sensibel; die Rollen Entwickler und Admin haben sie, die Rolle Betrachter nicht.
+Sie benötigen das Recht **Datensätze ansehen**, um den Reiter zu sehen (ohne **Evals ansehen** zeigt die Seite **Evals** nur die Datensätze), und **Datensätze verwalten**, um Datensätze zu ändern. Protokollierte Anfragen zu kopieren erfordert zusätzlich **Protokollierte Anfragen zu Datensätzen hinzufügen**, das **Prompts und Ausgaben ansehen** voraussetzt. Datensätze enthalten Prompts und Antworten, daher sind alle drei sensibel; die Rollen Entwickler und Admin haben sie, die Rolle Betrachter nicht.
 
 ## Einen Datensatz hinzufügen
 
-Öffnen Sie die Seite **Datensätze** des Projekts, wählen Sie **Neuer Datensatz**, geben Sie einen Namen und optional eine Beschreibung ein. Öffnen Sie ihn, um Einträge auf eine von drei Arten hinzuzufügen.
+Öffnen Sie die Seite **Evals** des Projekts, wechseln Sie zu **Datensätze**, wählen Sie **Neuer Datensatz**, geben Sie einen Namen und optional eine Beschreibung ein. Öffnen Sie ihn, um Einträge auf eine von drei Arten hinzuzufügen.
 
 - **Eintrag hinzufügen** nimmt eine Nachricht, eine optionale Systemnachricht, die **Erwartete Antwort** und **Prompt-Variablen**.
 - **Hochladen** nimmt eine JSON-Lines-Datei mit einem Eintrag pro Zeile. Eine Datei mit einer fehlerhaften Zeile fügt nichts hinzu und nennt die Zeile.

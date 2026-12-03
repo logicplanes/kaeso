@@ -118,7 +118,7 @@ Kaeso 向防护规则的地址发送 JSON：
 
 - `phase` 为 `request` 或 `reply`。检查回复时会附加 `reply`，即包含回复各部分的一条 `assistant` 消息。
 - `endpoint` 说明请求要做什么：`chat`、`token_count`、`embedding`、`rerank`、`decision`、`image`、`video`、`speech`、`sound_effect` 或 `music`。在此字段出现之前编写的服务看到的消息和部分与以前相同。
-- `model` 是应用发送的名称，包括别名。`format` 是应用的格式，`source` 为 `api`、`playground`、`batch` 或 `test`；测试不会给出项目，并给出大多数应用调用其端点时使用的格式。
+- `model` 是应用发送的名称，包括别名。`format` 是应用的格式，`source` 为 `api`、`playground`、`eval`、`batch` 或 `test`；测试不会给出项目，并给出大多数应用调用其端点时使用的格式。
 - 部分可以是 `text`、`refusal`、`tool_call`（带 `id`、`name` 以及作为 JSON 文本的 `arguments`）、`tool_result`（带 `call_id`、`is_error` 和自己的 `content`）、`json`、`reasoning` 或 `other`。图像、音频、视频和文档分别为 `image`、`audio`、`video` 和 `document`，只带 `media_type` 和以字节计的 `size`，从不包含其字节内容。
 
 聊天以外的请求同样以消息的形式到达：

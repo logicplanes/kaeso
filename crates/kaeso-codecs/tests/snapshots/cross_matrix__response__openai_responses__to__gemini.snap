@@ -123,6 +123,29 @@ expression: outcomes
       "totalTokenCount": 43
     }
   },
+  "judge-score": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"score\": 0.8, \"reason\": \"Friendly, but it doesn't say when.\"}"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gpt-6-astra",
+    "responseId": "resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b",
+    "usageMetadata": {
+      "candidatesTokenCount": 87,
+      "promptTokenCount": 36,
+      "totalTokenCount": 123
+    }
+  },
   "max-output-tokens-incomplete": {
     "candidates": [
       {

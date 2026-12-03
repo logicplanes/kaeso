@@ -401,6 +401,7 @@ function useTargets(org: string, project: string, e: LogEntryView, keyName: (id:
     sender: sender ? (user ? `${base}/members?member=${e.principal_id}` : `${base}/service-accounts?account=${e.principal_id}`) : undefined,
     source: e.source_id && rights.has("sources.view") ? `${base}/sources?source=${e.source_id}` : undefined,
     prompt: e.prompt && rights.has("prompts.view") ? `${base}/prompts?prompt=${e.prompt.id}` : undefined,
+    eval: e.eval_run_id && rights.has("evals.view") ? `${base}/evals?eval=${e.eval_run_id}` : undefined,
   };
 }
 
@@ -755,16 +756,21 @@ function Overview({
                 ? { label: t("logs.filter.reportedBy", "Reported by"), value: <ReportedBy source={undefined} /> }
                 : e.source === "playground"
                   ? { label: t("logs.filter.source", "Source"), value: t("logs.source.playground", "Playground") }
-                  : {
-                      label: t("logs.column.key", "Key"),
-                      value: e.key_id ? (
-                        <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
-                          <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
-                        </Filtered>
-                      ) : (
-                        "—"
-                      ),
-                    },
+                  : e.source === "eval"
+                    ? {
+                        label: t("logs.filter.source", "Source"),
+                        value: targets.eval ? <Opens href={targets.eval}>{t("logs.source.eval", "Eval")}</Opens> : t("logs.source.eval", "Eval"),
+                      }
+                    : {
+                        label: t("logs.column.key", "Key"),
+                        value: e.key_id ? (
+                          <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
+                            <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
+                          </Filtered>
+                        ) : (
+                          "—"
+                        ),
+                      },
             { label: t("logs.inspector.clientIp", "Client IP"), value: <Long mono>{e.client_ip}</Long> },
             ...(e.client
               ? [

@@ -44,6 +44,8 @@ pub enum Source {
     #[default]
     Api,
     Playground,
+    /// A call of an eval run, made as the member who started it.
+    Eval,
     /// A request a source reported; Kaeso never made it and can't refuse it.
     Observed,
 }
@@ -53,8 +55,14 @@ impl Source {
         match self {
             Source::Api => "api",
             Source::Playground => "playground",
+            Source::Eval => "eval",
             Source::Observed => "observed",
         }
+    }
+
+    /// Made by the console for a member, not by an app with a key: its replies carry their cost.
+    pub const fn from_console(self) -> bool {
+        matches!(self, Source::Playground | Source::Eval)
     }
 }
 
@@ -290,6 +298,8 @@ pub struct Outcome {
     pub sources_noted: bool,
     /// The library prompt the request was filled in from.
     pub prompt: Option<crate::services::prompts::Applied>,
+    /// The eval run the request is part of.
+    pub eval_run_id: Option<Uuid>,
 }
 
 /// The socket a realtime session ran on.

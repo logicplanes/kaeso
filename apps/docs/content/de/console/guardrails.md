@@ -118,7 +118,7 @@ Kaeso sendet JSON an die Adresse der Guardrail:
 
 - `phase` ist `request` oder `reply`. Eine Prüfung der Antwort fügt `reply` hinzu, eine `assistant`-Nachricht mit den Teilen der Antwort.
 - `endpoint` sagt, worum die Anfrage bittet: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` oder `music`. Ein Dienst, der vor diesem Feld geschrieben wurde, sieht dieselben Nachrichten und Teile wie zuvor.
-- `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground`, `batch` oder `test`; ein Test nennt kein Projekt und das Format, in dem die meisten Apps seinen Endpunkt ansprechen.
+- `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground`, `eval`, `batch` oder `test`; ein Test nennt kein Projekt und das Format, in dem die meisten Apps seinen Endpunkt ansprechen.
 - Ein Teil ist `text`, `refusal`, `tool_call` (mit `id`, `name` und `arguments` als JSON-Text), `tool_result` (mit `call_id`, `is_error` und eigenem `content`), `json`, `reasoning` oder `other`. Bilder, Audio, Video und Dokumente sind `image`, `audio`, `video` und `document` mit ihrem `media_type` und ihrer `size` in Bytes, nie mit ihren Bytes.
 
 Auch andere Anfragen als Chat kommen als Nachrichten an:

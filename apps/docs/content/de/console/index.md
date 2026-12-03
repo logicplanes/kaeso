@@ -33,6 +33,7 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [Modelle und Aliasse](models-and-aliases.md): Wählen Sie die Modelle, die ein Projekt aufrufen darf, und geben Sie ihnen eigene Namen.
 - [Prompts](prompts.md): Bewahren Sie die Prompts eines Projekts in Versionen auf und labeln Sie die, die Apps erhalten.
 - [Datensätze](datasets.md): Sammeln Sie Testanfragen mit dem, was eine gute Antwort enthält, von Hand, aus einer Datei oder aus dem Anfrageprotokoll.
+- [Evals](evals.md): Senden Sie einen Datensatz an Modelle und Prompt-Versionen und vergleichen Sie die Bewertungen ihrer Antworten.
 - [API-Schlüssel](api-keys.md): Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie sie und schalten Sie sie ab.
 - [Tools](tools.md): Wählen Sie die MCP-Tools, die das Portal eines Projekts anbietet, wer sie aufruft, und verbinden Sie Clients.
 - [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.

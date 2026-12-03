@@ -259,6 +259,13 @@ async fn lock_active(tx: &mut PgConnection, ctx: &Ctx, id: &str) -> ApiResult<Da
     Ok(row)
 }
 
+/// Locks a dataset whose items are about to change: active, and with no eval running on it.
+async fn lock_items(tx: &mut PgConnection, ctx: &Ctx, id: &str) -> ApiResult<Dataset> {
+    let row = lock_active(&mut *tx, ctx, id).await?;
+    super::evals::ensure_not_in_use(&mut *tx, row.id).await?;
+    Ok(row)
+}
+
 #[utoipa::path(
     get,
     path = "/orgs/{org}/projects/{project}/datasets/{dataset}",
@@ -586,7 +593,7 @@ pub async fn create_item(
     ensure_active(&ctx, ARCHIVED)?;
     let (checked, bytes) = check_item("", &req)?;
     let mut tx = state.pg.begin().await?;
-    let dataset = lock_active(&mut tx, &ctx, &id).await?;
+    let dataset = lock_items(&mut tx, &ctx, &id).await?;
     let new = new_item(checked, bytes, None);
     add(&mut tx, &ctx, &dataset, std::slice::from_ref(&new)).await?;
     let row = store::item(&mut *tx, dataset.id, new.id)
@@ -654,7 +661,7 @@ pub async fn upload(
         return Err(ApiError::invalid("body", "The upload holds no items."));
     }
     let mut tx = state.pg.begin().await?;
-    let dataset = lock_active(&mut tx, &ctx, &id).await?;
+    let dataset = lock_items(&mut tx, &ctx, &id).await?;
     add(&mut tx, &ctx, &dataset, &new).await?;
     ctx.audit(Some(ctx.org()?.id()), Action::DatasetItemsAdd)
         .target("dataset", DatasetId::from_uuid(dataset.id))
@@ -697,7 +704,7 @@ pub async fn update_item(
 ) -> ApiResult<Json<DatasetItemView>> {
     ensure_active(&ctx, ARCHIVED)?;
     let mut tx = state.pg.begin().await?;
-    let dataset = lock_active(&mut tx, &ctx, &id).await?;
+    let dataset = lock_items(&mut tx, &ctx, &id).await?;
     let mut row = lock_item(&mut tx, &dataset, &item).await?;
     let mut c = Checked {
         input: match &row.input {
@@ -765,7 +772,7 @@ pub async fn delete_item(
 ) -> ApiResult<StatusCode> {
     ensure_active(&ctx, ARCHIVED)?;
     let mut tx = state.pg.begin().await?;
-    let dataset = lock_active(&mut tx, &ctx, &id).await?;
+    let dataset = lock_items(&mut tx, &ctx, &id).await?;
     let row = lock_item(&mut tx, &dataset, &item).await?;
     store::delete_item(&mut *tx, dataset.id, row.id).await?;
     store::count_items(&mut *tx, dataset.id, -1, ctx.now).await?;
@@ -961,7 +968,7 @@ pub async fn from_logs(
         ));
     }
     let mut tx = state.pg.begin().await?;
-    let dataset = lock_active(&mut tx, &ctx, &id).await?;
+    let dataset = lock_items(&mut tx, &ctx, &id).await?;
     if !new.is_empty() {
         add(&mut tx, &ctx, &dataset, &new).await?;
     }

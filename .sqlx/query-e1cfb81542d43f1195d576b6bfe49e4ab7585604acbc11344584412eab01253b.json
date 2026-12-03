@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO eval_results (run_id, candidate_id, item_id, state) SELECT $1, c.id, i.id, 'pending' FROM eval_candidates c CROSS JOIN dataset_items i WHERE c.run_id = $1 AND i.dataset_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1cfb81542d43f1195d576b6bfe49e4ab7585604acbc11344584412eab01253b"
+}

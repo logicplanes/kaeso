@@ -343,6 +343,7 @@
   "logs.running.tries": "{count} tries",
   "logs.running.waiting": "Waiting for the provider",
   "logs.showNew": "{count, plural, one {Show # new request} other {Show # new requests}}",
+  "logs.source.eval": "Eval",
   "logs.source.observed": "Observed",
   "logs.source.playground": "Playground",
   "logs.stop.contentFilter": "Content filter",

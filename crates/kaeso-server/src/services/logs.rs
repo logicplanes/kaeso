@@ -1145,6 +1145,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             .prompt
             .as_ref()
             .map_or(0, |p| u32::try_from(p.version).unwrap_or(0)),
+        eval_run_id: o.eval_run_id.unwrap_or(Uuid::nil()),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {

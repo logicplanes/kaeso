@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT candidate_id, scores FROM eval_results WHERE run_id = $1 AND state = 'done'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "candidate_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "candidate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "scores",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "eval_results",
+            "name": "scores"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4fb4a30afd08a367ac7174f7468ecf5b8ff857517a00dba7933e469709ec451d"
+}

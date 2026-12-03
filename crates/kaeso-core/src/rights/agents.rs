@@ -135,6 +135,8 @@ impl AgentPreset {
                         R::DatasetsView,
                         R::DatasetsManage,
                         R::DatasetsLogsAdd,
+                        R::EvalsView,
+                        R::EvalsRun,
                     ]
                     .into_iter()
                     .collect(),

@@ -240,6 +240,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::DatasetItemUpdate
         | A::DatasetItemsAdd
         | A::DatasetUpdate
+        | A::EvalCancel
+        | A::EvalExport
+        | A::EvalStart
         | A::SourceRotate
         | A::SourceUpdate
         | A::ToolApprove

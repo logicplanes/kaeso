@@ -25,6 +25,7 @@ const KIND_LABELS: Record<string, () => string> = {
   project: () => t("format.audit.kind.project", "Projects"),
   prompt: () => t("format.audit.kind.prompt", "Prompts"),
   dataset: () => t("format.audit.kind.dataset", "Datasets"),
+  eval: () => t("format.audit.kind.eval", "Evals"),
   response_cache: () => t("format.audit.kind.responseCache", "Response cache"),
   role: () => t("format.audit.kind.role", "Roles"),
   security: () => t("format.audit.kind.security", "Security"),
@@ -182,6 +183,9 @@ const ACTION_LABELS: Record<string, () => string> = {
   "dataset.item_update": () => t("format.audit.action.datasetItemUpdate", "Dataset item changed"),
   "dataset.items_add": () => t("format.audit.action.datasetItemsAdd", "Dataset items added"),
   "dataset.update": () => t("format.audit.action.datasetUpdate", "Dataset renamed or described"),
+  "eval.cancel": () => t("format.audit.action.evalCancel", "Eval cancelled"),
+  "eval.export": () => t("format.audit.action.evalExport", "Eval results exported"),
+  "eval.start": () => t("format.audit.action.evalStart", "Eval started"),
   "source.archive": () => t("format.audit.action.sourceArchive", "Source archived"),
   "source.create": () => t("format.audit.action.sourceCreate", "Source added"),
   "source.rotate": () => t("format.audit.action.sourceRotate", "Source key replaced"),
@@ -279,6 +283,7 @@ const TARGET_KINDS: Record<string, () => string> = {
   source: () => t("format.targetKind.source", "Source"),
   prompt: () => t("format.targetKind.prompt", "Prompt"),
   dataset: () => t("format.targetKind.dataset", "Dataset"),
+  eval: () => t("format.targetKind.eval", "Eval"),
 };
 export const targetKindLabel = (kind: string) => TARGET_KINDS[kind]?.() ?? kind;
 

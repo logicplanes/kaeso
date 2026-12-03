@@ -97,6 +97,8 @@ expression: rights_reference()
 | `datasets.view` ⚠ | Prompts & evals | View datasets | See the project's datasets and their items, which hold prompts and replies, and export them. |  |  |  |
 | `datasets.manage` ⚠ | Prompts & evals | Manage datasets | Add, change, upload and archive datasets and their items. | `datasets.view` |  |  |
 | `datasets.logs.add` ⚠ | Prompts & evals | Add logged requests to datasets | Copy logged requests and their replies into the project's datasets. | `datasets.view`, `logs.content.view` |  |  |
+| `evals.view` ⚠ | Prompts & evals | View evals | See the project's evals with their replies, scores and costs, and export them. | `datasets.view` |  |  |
+| `evals.run` ⚠ | Prompts & evals | Run evals | Start and cancel evals, which call models as you and count against your limits. | `evals.view`, `datasets.view` |  |  |
 | `usage.view` | Usage & costs | View usage | See the project's usage. |  |  |  |
 | `costs.view` | Usage & costs | View costs | See the project's costs. | `usage.view` |  |  |
 | `project.audit_log.view` | Audit | View project audit log | Read the audit log of changes in this project. |  |  |  |
@@ -215,6 +217,8 @@ expression: rights_reference()
 | `datasets.view` | ✓ | ✓ |  |  |  |  |
 | `datasets.manage` | ✓ | ✓ |  |  |  |  |
 | `datasets.logs.add` | ✓ | ✓ |  |  |  |  |
+| `evals.view` | ✓ | ✓ |  |  |  |  |
+| `evals.run` | ✓ | ✓ |  |  |  |  |
 | `usage.view` | ✓ | ✓ |  |  | ✓ |  |
 | `costs.view` | ✓ | ✓ |  |  | ✓ |  |
 | `project.audit_log.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -263,6 +267,8 @@ expression: rights_reference()
 | `datasets.view` | ✓ | ✓ |  |
 | `datasets.manage` | ✓ | ✓ |  |
 | `datasets.logs.add` | ✓ | ✓ |  |
+| `evals.view` | ✓ | ✓ |  |
+| `evals.run` | ✓ | ✓ |  |
 | `usage.view` | ✓ | ✓ | ✓ |
 | `costs.view` | ✓ | ✓ | ✓ |
 | `project.audit_log.view` | ✓ |  |  |
@@ -397,6 +403,8 @@ expression: rights_reference()
 | `datasets.view` |  |  | ✓ | ✓ |
 | `datasets.manage` |  |  | ✓ | ✓ |
 | `datasets.logs.add` |  |  | ✓ | ✓ |
+| `evals.view` |  |  | ✓ | ✓ |
+| `evals.run` |  |  | ✓ | ✓ |
 | `usage.view` | ✓ | ✓ | ✓ | ✓ |
 | `costs.view` | ✓ | ✓ | ✓ | ✓ |
 | `project.audit_log.view` | ✓ |  | ✓ | ✓ |

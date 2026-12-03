@@ -8,6 +8,7 @@
 | `image-base64-file-id.json` | reasoning item with empty `summary` (no encrypted content, store default) followed by message | schema: Response, ReasoningItem, OutputMessage, ResponseUsage (openapi.yaml@e95c0fe615f4) |
 | `image-url.json` | message item without `type`, `input_image` by URL (no `detail`, as in the doc) | doc: https://developers.openai.com/api/reference/resources/responses/methods/create (example "Image input" response, verbatim) |
 | `json-object-mode.json` | non-reasoning model (`reasoning` echo all null), JSON mode output | schema: Response (openapi.yaml@e95c0fe615f4) |
+| `judge-score.json` | `text-input-string.json` with a grader's JSON answer, `{"score": …, "reason": …}`, as its text, for evals' judge scorer | written for Kaeso: the base fixture with another text |
 | `max-output-tokens-incomplete.json` | `status: incomplete`, `incomplete_details.reason: max_output_tokens`, message `status: incomplete`, `completed_at: null` | schema: Response.incomplete_details (openapi.yaml@e95c0fe615f4) |
 | `multi-turn-roles.json` | reply to multi-turn request; `text.verbosity: low` echoed; non-ASCII text (°) | schema: Response, OutputMessage (openapi.yaml@e95c0fe615f4) |
 | `reasoning-effort-high.json` | `reasoning.effort: high`; usage with `reasoning_tokens` | doc: https://developers.openai.com/api/reference/resources/responses/methods/create (example "Reasoning" response, verbatim) |

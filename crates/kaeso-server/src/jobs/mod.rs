@@ -217,6 +217,13 @@ pub fn all() -> Vec<Job> {
             lock: 16,
             run: |s| Box::pin(crate::services::saml_metadata::run(s)),
         },
+        // Often, so an eval's next calls start soon after its last ones end.
+        Job {
+            name: "evals",
+            every: Duration::from_secs(5),
+            lock: 17,
+            run: |s| Box::pin(async move { crate::services::evals::step(&s).await }),
+        },
         // Shorter than `RENEW_AHEAD`, so an account in use never waits for its renewal.
         Job {
             name: "account_renewal",

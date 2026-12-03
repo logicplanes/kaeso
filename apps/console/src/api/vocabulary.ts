@@ -310,6 +310,14 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.datasetsLogsAdd.name", "Add logged requests to datasets"),
     t("rights.datasetsLogsAdd.description", "Copy logged requests and their replies into the project's datasets."),
   ],
+  "evals.view": () => [
+    t("rights.evalsView.name", "View evals"),
+    t("rights.evalsView.description", "See the project's evals with their replies, scores and costs, and export them."),
+  ],
+  "evals.run": () => [
+    t("rights.evalsRun.name", "Run evals"),
+    t("rights.evalsRun.description", "Start and cancel evals, which call models as you and count against your limits."),
+  ],
   "usage.view": () => [t("rights.usageView.name", "View usage"), t("rights.usageView.description", "See the project's usage.")],
   "costs.view": () => [t("rights.costsView.name", "View costs"), t("rights.costsView.description", "See the project's costs.")],
   "project.audit_log.view": () => [

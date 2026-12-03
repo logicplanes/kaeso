@@ -11,6 +11,8 @@ publish.workspace = true
 
 [dependencies]
 sha2.workspace = true
+jsonschema.workspace = true
+regex.workspace = true
 kaeso-core = { workspace = true, features = ["openapi"] }
 kaeso-crypto.workspace = true
 kaeso-mail.workspace = true

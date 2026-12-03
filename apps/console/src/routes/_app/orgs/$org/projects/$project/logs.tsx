@@ -44,7 +44,7 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
     ...(failed !== undefined ? { failed } : {}),
     ...text("error", s.error),
     ...(stream !== undefined ? { stream } : {}),
-    ...(s.source === "api" || s.source === "playground" || s.source === "observed" ? { source: s.source } : {}),
+    ...(s.source === "api" || s.source === "playground" || s.source === "eval" || s.source === "observed" ? { source: s.source } : {}),
     ...text("source_id", s.source_id),
     ...text("ingress", s.ingress),
     ...text("egress", s.egress),

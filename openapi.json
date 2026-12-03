@@ -16739,7 +16739,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -16922,6 +16922,15 @@
               "type": "integer",
               "format": "int32",
               "minimum": 0
+            }
+          },
+          {
+            "name": "eval",
+            "in": "query",
+            "description": "Only the requests of this eval run, its judge's included.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
             }
           }
         ],
@@ -17505,6 +17514,631 @@
           }
         ],
         "x-kaeso-access": "right:models.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/evals": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The project's evals, newest first.",
+        "description": "**Right:** `evals.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectEvals",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_EvalView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.view"
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Starts an eval: sends each item of the dataset to each candidate as the caller, and\nscores the replies.",
+        "description": "The run waits in `queued` while the project has 2 running, then sends up to\n`concurrency` calls at once. Each call counts against the caller's and the project's limits\nand budgets and is logged with the source `eval`. A rate limit makes it wait; a used-up\nbudget ends it as `budget_exhausted`. The dataset's items can't change while it runs.\n\n**Right:** `evals.run` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectEvals",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.run"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/evals/estimate": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Estimates what an eval would cost before it starts.",
+        "description": "**Right:** `evals.run` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectEvalsEstimate",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvalEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalEstimate"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.run"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/evals/{eval}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "One eval, with how each candidate did per scorer.",
+        "description": "**Right:** `evals.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectEvalsEval",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "eval",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/evals/{eval}/cancel": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Cancels an eval: calls in flight end, and no more start. Results so far stay.",
+        "description": "**Right:** `evals.run` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectEvalsEvalCancel",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "eval",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.run"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/evals/{eval}/export": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "An eval's results as CSV: one row per item and candidate, with each scorer's score.",
+        "description": "**Right:** `evals.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectEvalsEvalExport",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "eval",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/evals/{eval}/results": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "An eval's items in order, each with every candidate's reply and scores.",
+        "description": "**Right:** `evals.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectEvalsEvalResults",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "eval",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_EvalItemView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:evals.view"
       }
     },
     "/platform/v1/orgs/{org}/projects/{project}/guardrails": {
@@ -20023,7 +20657,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -20206,6 +20840,15 @@
               "type": "integer",
               "format": "int32",
               "minimum": 0
+            }
+          },
+          {
+            "name": "eval",
+            "in": "query",
+            "description": "Only the requests of this eval run, its judge's included.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
             }
           }
         ],
@@ -20398,7 +21041,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -20581,6 +21224,15 @@
               "type": "integer",
               "format": "int32",
               "minimum": 0
+            }
+          },
+          {
+            "name": "eval",
+            "in": "query",
+            "description": "Only the requests of this eval run, its judge's included.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
             }
           }
         ],
@@ -20780,7 +21432,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -20963,6 +21615,15 @@
               "type": "integer",
               "format": "int32",
               "minimum": 0
+            }
+          },
+          {
+            "name": "eval",
+            "in": "query",
+            "description": "Only the requests of this eval run, its judge's included.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
             }
           }
         ],
@@ -21141,7 +21802,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -21324,6 +21985,15 @@
               "type": "integer",
               "format": "int32",
               "minimum": 0
+            }
+          },
+          {
+            "name": "eval",
+            "in": "query",
+            "description": "Only the requests of this eval run, its judge's included.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
             }
           }
         ],
@@ -34465,6 +35135,160 @@
           }
         }
       },
+      "CandidateCreate": {
+        "type": "object",
+        "description": "A candidate of an eval: a model, and optionally a prompt of the library.",
+        "required": [
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "A model of the project's catalogue: its id, `provider/model`, or an alias.",
+            "example": "claude-haiku-4-5"
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A prompt of the library to fill in, by name or `prompt_…` id."
+          },
+          "prompt_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "With `prompt`, the version to fill in; the one labelled `production` when left out.\nThe run keeps the number, so a label that moves later doesn't change it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CandidatePromptView": {
+        "type": "object",
+        "description": "A prompt a candidate fills in.",
+        "required": [
+          "name",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptId",
+                "description": "The prompt; `null` once it no longer exists."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name when the run started."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version."
+          }
+        }
+      },
+      "CandidateView": {
+        "type": "object",
+        "description": "A candidate of an eval and how it did.",
+        "required": [
+          "id",
+          "position",
+          "model",
+          "done",
+          "failed",
+          "open",
+          "cost",
+          "input_tokens",
+          "output_tokens",
+          "scorers"
+        ],
+        "properties": {
+          "converted_cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same in the organization's currency, at today's rate; `null` without one."
+          },
+          "cost": {
+            "type": "string",
+            "description": "What its calls and their judging cost in USD, as a decimal string."
+          },
+          "done": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items it answered."
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items whose call failed."
+          },
+          "id": {
+            "$ref": "#/components/schemas/EvalCandidateId",
+            "description": "Id."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Input tokens."
+          },
+          "mean_latency_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The mean time of its calls in milliseconds; `null` before one ended.",
+            "minimum": 0
+          },
+          "model": {
+            "type": "string",
+            "description": "The model."
+          },
+          "open": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items still to send."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output tokens."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its place in the run."
+          },
+          "prompt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CandidatePromptView",
+                "description": "The prompt it fills in; `null` for none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scorers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScorerSummary"
+            },
+            "description": "Per scorer, how its replies did; only on one eval, empty in a list of them."
+          }
+        }
+      },
       "CatalogueModelId": {
         "type": "string",
         "examples": [
@@ -36779,6 +37603,326 @@
             "description": "The HTTP status the app got.",
             "example": 429,
             "minimum": 0
+          }
+        }
+      },
+      "EvalCandidateId": {
+        "type": "string",
+        "examples": [
+          "cand_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^cand_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "EvalCreate": {
+        "type": "object",
+        "description": "A new eval run.",
+        "required": [
+          "name",
+          "dataset_id",
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateCreate"
+            },
+            "description": "The candidates it compares, 1 to 8."
+          },
+          "concurrency": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many calls it makes at once, 1 to 16; 4 when left out."
+          },
+          "dataset_id": {
+            "$ref": "#/components/schemas/DatasetId",
+            "description": "The dataset whose items it sends."
+          },
+          "name": {
+            "type": "string",
+            "description": "A name, 1 to 100 characters.",
+            "example": "Haiku against Sonnet, December"
+          },
+          "scorers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "description": "How it scores each reply, up to 16: `exact_match`, `contains` (`text`), `regex`\n(`pattern`), `valid_json`, `json_schema` (`schema`) and `judge` (`model`, `rubric`),\neach with an optional `threshold` from 0 to 1 to pass (1, and 0.5 for `judge`)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvalEstimate": {
+        "type": "object",
+        "description": "What an eval may cost.",
+        "required": [
+          "calls",
+          "cost",
+          "currency",
+          "complete"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The model calls it makes, its judge's included.",
+            "minimum": 0
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when a model has no known price or no output limit: the cost is then a lower\nbound."
+          },
+          "converted_cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same in the organization's currency, at today's rate; `null` without one."
+          },
+          "cost": {
+            "type": "string",
+            "description": "The most it may cost in USD, as a decimal string: each item's input tokens, counted\nroughly, and its most output tokens at each model's prices."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The organization's currency."
+          }
+        }
+      },
+      "EvalEstimateRequest": {
+        "type": "object",
+        "description": "What an eval would run, to estimate it.",
+        "required": [
+          "dataset_id",
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateCreate"
+            },
+            "description": "The candidates."
+          },
+          "dataset_id": {
+            "$ref": "#/components/schemas/DatasetId",
+            "description": "The dataset."
+          },
+          "scorers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "description": "The scorers; a `judge` adds a call for each reply."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvalItemView": {
+        "type": "object",
+        "description": "One item of an eval, with every candidate's result side by side.",
+        "required": [
+          "item_id",
+          "expected",
+          "results"
+        ],
+        "properties": {
+          "expected": {
+            "description": "What the item expects; `null` for nothing."
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The item's request; `null` once it was removed from the dataset.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "item_id": {
+            "$ref": "#/components/schemas/DatasetItemId",
+            "description": "The item."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultView"
+            },
+            "description": "Each candidate's result, in the candidates' order."
+          },
+          "variables": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The values the item gives a prompt's variables.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EvalRunId": {
+        "type": "string",
+        "examples": [
+          "eval_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^eval_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "EvalView": {
+        "type": "object",
+        "description": "An eval run: a dataset's items sent to each candidate, and the replies scored.",
+        "required": [
+          "id",
+          "project_id",
+          "dataset_id",
+          "name",
+          "state",
+          "state_reason",
+          "scorers",
+          "concurrency",
+          "item_count",
+          "estimate_complete",
+          "currency",
+          "created_at",
+          "candidates"
+        ],
+        "properties": {
+          "cancel_requested_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When someone asked to cancel it."
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateView"
+            },
+            "description": "Its candidates, in order, with how each did."
+          },
+          "concurrency": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Calls at once."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Created."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The organization's currency, for each candidate's `converted_cost`."
+          },
+          "dataset_id": {
+            "$ref": "#/components/schemas/DatasetId",
+            "description": "The dataset."
+          },
+          "estimate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its estimate when it started, in USD; `null` without one."
+          },
+          "estimate_complete": {
+            "type": "boolean",
+            "description": "Whether the estimate covers every call; false makes it a lower bound."
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it ended."
+          },
+          "id": {
+            "$ref": "#/components/schemas/EvalRunId",
+            "description": "Id."
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items it sends to each candidate."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name."
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "scorers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "description": "The scorers, as given."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it began sending."
+          },
+          "started_by_service_account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ServiceAccountId",
+                "description": "The service account that started it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_by_user": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserId",
+                "description": "The member who started it, as whom it calls models."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "description": "`queued`, `running`, `completed`, `cancelled`, `budget_exhausted` or `failed`.",
+            "example": "running"
+          },
+          "state_reason": {
+            "type": "string",
+            "description": "Why it stopped, for `budget_exhausted` and `failed`; empty otherwise."
           }
         }
       },
@@ -41993,6 +43137,245 @@
           }
         }
       },
+      "List_EvalItemView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One item of an eval, with every candidate's result side by side.",
+              "required": [
+                "item_id",
+                "expected",
+                "results"
+              ],
+              "properties": {
+                "expected": {
+                  "description": "What the item expects; `null` for nothing."
+                },
+                "input": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The item's request; `null` once it was removed from the dataset.",
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                },
+                "item_id": {
+                  "$ref": "#/components/schemas/DatasetItemId",
+                  "description": "The item."
+                },
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultView"
+                  },
+                  "description": "Each candidate's result, in the candidates' order."
+                },
+                "variables": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The values the item gives a prompt's variables.",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_EvalView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An eval run: a dataset's items sent to each candidate, and the replies scored.",
+              "required": [
+                "id",
+                "project_id",
+                "dataset_id",
+                "name",
+                "state",
+                "state_reason",
+                "scorers",
+                "concurrency",
+                "item_count",
+                "estimate_complete",
+                "currency",
+                "created_at",
+                "candidates"
+              ],
+              "properties": {
+                "cancel_requested_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When someone asked to cancel it."
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateView"
+                  },
+                  "description": "Its candidates, in order, with how each did."
+                },
+                "concurrency": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Calls at once."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Created."
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "The organization's currency, for each candidate's `converted_cost`."
+                },
+                "dataset_id": {
+                  "$ref": "#/components/schemas/DatasetId",
+                  "description": "The dataset."
+                },
+                "estimate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Its estimate when it started, in USD; `null` without one."
+                },
+                "estimate_complete": {
+                  "type": "boolean",
+                  "description": "Whether the estimate covers every call; false makes it a lower bound."
+                },
+                "finished_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When it ended."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/EvalRunId",
+                  "description": "Id."
+                },
+                "item_count": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Items it sends to each candidate."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name."
+                },
+                "project_id": {
+                  "$ref": "#/components/schemas/ProjectId",
+                  "description": "The project."
+                },
+                "scorers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    }
+                  },
+                  "description": "The scorers, as given."
+                },
+                "started_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When it began sending."
+                },
+                "started_by_service_account": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceAccountId",
+                      "description": "The service account that started it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "started_by_user": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserId",
+                      "description": "The member who started it, as whom it calls models."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "description": "`queued`, `running`, `completed`, `cancelled`, `budget_exhausted` or `failed`.",
+                  "example": "running"
+                },
+                "state_reason": {
+                  "type": "string",
+                  "description": "Why it stopped, for `budget_exhausted` and `failed`; empty otherwise."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
       "List_ExternalSourceView": {
         "type": "object",
         "description": "A page of results.",
@@ -43239,6 +44622,17 @@
                   ],
                   "description": "The error message, for failures."
                 },
+                "eval_run_id": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/EvalRunId",
+                      "description": "The eval run the request was part of; `null` for every other request."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "fallbacks": {
                   "type": "array",
                   "items": {
@@ -43379,7 +44773,7 @@
                 },
                 "source": {
                   "type": "string",
-                  "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member) or `observed` (a source\nreported it; Kaeso didn't make it).",
+                  "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it) or `observed` (a source reported it; Kaeso didn't make it).",
                   "example": "api"
                 },
                 "source_id": {
@@ -47145,6 +48539,17 @@
             ],
             "description": "The error message, for failures."
           },
+          "eval_run_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvalRunId",
+                "description": "The eval run the request was part of; `null` for every other request."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fallbacks": {
             "type": "array",
             "items": {
@@ -47285,7 +48690,7 @@
           },
           "source": {
             "type": "string",
-            "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member) or `observed` (a source\nreported it; Kaeso didn't make it).",
+            "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it) or `observed` (a source reported it; Kaeso didn't make it).",
             "example": "api"
           },
           "source_id": {
@@ -53607,6 +55012,111 @@
           "bypass"
         ]
       },
+      "ResultView": {
+        "type": "object",
+        "description": "A candidate's result for one item.",
+        "required": [
+          "candidate_id",
+          "state",
+          "scores",
+          "feedback"
+        ],
+        "properties": {
+          "candidate_id": {
+            "$ref": "#/components/schemas/EvalCandidateId",
+            "description": "The candidate."
+          },
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its cost in USD with its judging, as a decimal string."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed."
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackView"
+            },
+            "description": "The feedback scores its request got, as the request log shows them."
+          },
+          "input_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Input tokens."
+          },
+          "latency_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How long the call took in milliseconds."
+          },
+          "message": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The reply's message as Chat Completions writes it, tool calls included.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "output_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Output tokens."
+          },
+          "request_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestId",
+                "description": "The logged request; `null` before its call."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "description": "Each scorer's score from 0 to 1, whether it passed and why; `score` is `null`\nwhere it couldn't score."
+          },
+          "state": {
+            "type": "string",
+            "description": "`pending`, `running`, `done` or `failed`."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The reply's text."
+          }
+        }
+      },
       "RetirementState": {
         "type": "string",
         "description": "Where a model is in its retirement.",
@@ -55444,6 +56954,47 @@
           }
         ],
         "description": "A score: a number from 0 to 1, or `true` or `false`."
+      },
+      "ScorerSummary": {
+        "type": "object",
+        "description": "How one scorer judged a candidate's replies.",
+        "required": [
+          "scorer",
+          "name",
+          "scored",
+          "passed"
+        ],
+        "properties": {
+          "mean": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The mean score from 0 to 1; `null` before it scored one."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its type, such as `exact_match`."
+          },
+          "passed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of those, the ones that passed.",
+            "minimum": 0
+          },
+          "scored": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Replies it scored.",
+            "minimum": 0
+          },
+          "scorer": {
+            "type": "integer",
+            "description": "The scorer's place in the run's `scorers`.",
+            "minimum": 0
+          }
+        }
       },
       "SearchHit": {
         "type": "object",

@@ -12,13 +12,13 @@ export const BUDGETS = [
   { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145 },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
-  // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Datasets entries with
-  // their icons (65 B, 70 B) and the Datasets route (96 B).
+  // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
+  // their icons (65 B, 72 B) and the Evals route (91 B).
   { name: "project overview", route: "src/routes/_app/orgs/$org/projects/$project/index.tsx", also: ["src/auth/route-gates.ts"], target: 180, ceiling: 219.21 },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
-  // Datasets pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 72 B) and the
-  // Datasets route (97 B).
+  // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
+  // Evals route (92 B).
   { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.22 },
 ];
 

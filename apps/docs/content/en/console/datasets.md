@@ -4,13 +4,13 @@ description: Collect test requests with what a good reply holds, by hand, from a
 order: 6
 ---
 
-A project's **Datasets** page keeps sets of test requests. Each item is a request and, optionally, what a good reply holds, so an eval can run the same requests against models and prompt versions and score their replies.
+The **Datasets** tab of a project's **Evals** page keeps sets of test requests. Each item is a request and, optionally, what a good reply holds, so an eval can run the same requests against models and prompt versions and score their replies.
 
-You need the right **View datasets** to see the page and **Manage datasets** to change datasets. Copying logged requests also takes **Add logged requests to datasets**, which needs **View prompts and outputs**. Datasets hold prompts and replies, so all three are sensitive; the Developer and Admin roles have them, the Viewer role doesn't.
+You need the right **View datasets** to see the tab (without **View evals**, the **Evals** page shows only the datasets) and **Manage datasets** to change datasets. Copying logged requests also takes **Add logged requests to datasets**, which needs **View prompts and outputs**. Datasets hold prompts and replies, so all three are sensitive; the Developer and Admin roles have them, the Viewer role doesn't.
 
 ## Add a dataset
 
-Open the project's **Datasets** page, choose **New dataset**, give it a name and, optionally, a description. Open it to add items in one of three ways.
+Open the project's **Evals** page, switch to **Datasets**, choose **New dataset**, give it a name and, optionally, a description. Open it to add items in one of three ways.
 
 - **Add item** takes a message, an optional system message, the **Expected reply** and **Prompt variables**.
 - **Upload** takes a JSON Lines file, one item per line. A file with one bad line adds nothing and names the line.

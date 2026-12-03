@@ -103,7 +103,7 @@ describe("DatasetsPage", () => {
       dataset({ id: "dset_empty", name: "Empty", description: "", item_count: 0 }),
       dataset({ id: "dset_old", name: "Old mail", archived_at: "2026-10-01T00:00:00Z", item_count: 1 }),
     ]);
-    const { user } = await renderApp(projectPath("datasets"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets"));
     const grid = await screen.findByRole("grid", { name: "Datasets" });
     const rows = within(grid).getAllByRole("gridcell");
     expect(rows).toHaveLength(2);
@@ -123,21 +123,42 @@ describe("DatasetsPage", () => {
     signedIn();
     projectData();
     datasetsApi([]);
-    const { user } = await renderApp(projectPath("datasets"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets"));
     expect(await screen.findByText("No datasets yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Read about datasets/ })).toHaveAttribute("href", expect.stringContaining("/console/datasets"));
-    await user.click(screen.getByRole("tab", { name: "Archived" }));
+    // Nothing to filter yet, so the scope stays out of the way.
+    expect(screen.queryByRole("tab", { name: "Archived" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Evals" }));
+    expect(await screen.findByRole("tab", { name: "Evals", selected: true })).toBeInTheDocument();
+  });
+
+  it("says when none is archived", async () => {
+    signedIn();
+    projectData();
+    datasetsApi([dataset()]);
+    const { user } = await renderApp(projectPath("evals?tab=datasets"));
+    await user.click(await screen.findByRole("tab", { name: "Archived" }));
     expect(await screen.findByText("No archived datasets")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Active" }));
     await user.click(await screen.findByRole("button", { name: "New dataset" }));
     expect(await screen.findByRole("dialog", { name: /New dataset/ })).toBeInTheDocument();
   });
 
+  it("finds datasets when every one is archived", async () => {
+    signedIn();
+    projectData();
+    datasetsApi([dataset({ archived_at: "2026-10-16T00:00:00Z" })]);
+    const { user } = await renderApp(projectPath("evals?tab=datasets"));
+    expect(await screen.findByText("No datasets yet")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Archived" }));
+    expect(await screen.findByText("Support mail")).toBeInTheDocument();
+  });
+
   it("says why the datasets couldn't load", async () => {
     signedIn();
     projectData();
     on("GET", DATASETS, apiError(400, "invalid_request", "That project can't list datasets."));
-    await renderApp(projectPath("datasets"));
+    await renderApp(projectPath("evals?tab=datasets"));
     expect((await notifications().findAllByText("That project can't list datasets.")).length).toBeGreaterThan(0);
     expect(await screen.findByText("The datasets couldn't load")).toBeInTheDocument();
   });
@@ -157,7 +178,7 @@ describe("DatasetsPage", () => {
     });
     on("GET", `${DATASETS}/dset_new`, created);
     on("GET", `${DATASETS}/dset_new/items`, page([]));
-    const { user, router } = await renderApp(projectPath("datasets?add=true"));
+    const { user, router } = await renderApp(projectPath("evals?tab=datasets&add=true"));
     const dialog = await screen.findByRole("dialog", { name: /New dataset/ });
     const add = within(dialog).getByRole("button", { name: "Add dataset" });
     await hoverReason(user, add, /Give it a name/);
@@ -177,7 +198,7 @@ describe("DatasetsPage", () => {
     signedIn({ projectRights: without("datasets.manage") });
     projectData();
     datasetsApi();
-    const { user } = await renderApp(projectPath("datasets?dataset=dset_support&add=true"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support&add=true"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     expect(screen.queryByRole("dialog", { name: /New dataset/ })).not.toBeInTheDocument();
     const add = screen.getByRole("button", { name: "New dataset" });
@@ -204,7 +225,7 @@ describe("DatasetsPage", () => {
     );
     on("PATCH", ITEM, item());
     on("DELETE", ITEM, undefined);
-    const { user } = await renderApp(projectPath("datasets?dataset=dset_support"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     expect(await within(sheet).findByText("Where is my parcel?")).toBeInTheDocument();
     expect(within(sheet).getByText("It arrives tomorrow.")).toBeInTheDocument();
@@ -274,7 +295,7 @@ describe("DatasetsPage", () => {
     projectData();
     datasetsApi([dataset({ item_count: 51 })]);
     on("GET", ITEMS, ({ query }: { query: URLSearchParams }) => (query.get("after") ? page([second]) : page([item()], "ditem_1")));
-    const { user } = await renderApp(projectPath("datasets?dataset=dset_support"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     await within(sheet).findByText("Where is my parcel?");
     await user.click(within(sheet).getByRole("button", { name: "Show more" }));
@@ -289,7 +310,7 @@ describe("DatasetsPage", () => {
     on("POST", `${ITEMS}/upload`, () =>
       apiError(400, "invalid_request", "`input` is a Chat Completions request body: a JSON object with `messages`.", { param: "lines[1].input" }),
     );
-    const { user } = await renderApp(projectPath("datasets?dataset=dset_support"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     await user.click(await within(sheet).findByRole("button", { name: "Upload" }));
     const dialog = await screen.findByRole("dialog", { name: "Upload items" });
@@ -334,7 +355,7 @@ describe("DatasetsPage", () => {
       }),
     });
     on("GET", `${DATASET}/export`, () => new Response('{"input":{}}\n', { status: 200, headers: { "content-type": "application/x-ndjson" } }));
-    const { user } = await renderApp(projectPath("datasets?dataset=dset_support"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
 
     await user.click(await within(sheet).findByRole("button", { name: "Edit" }));
@@ -367,7 +388,7 @@ describe("DatasetsPage", () => {
     signedIn();
     projectData();
     datasetsApi();
-    const { user } = await renderApp(projectPath("datasets?dataset=dset_support"));
+    const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     await user.click(await within(sheet).findByRole("button", { name: "Export" }));
     await waitFor(() => expect(requests("GET", DATASET).length).toBeGreaterThan(1));
@@ -378,13 +399,13 @@ describe("DatasetsPage", () => {
     signedIn();
     projectData();
     datasetsApi([dataset({ archived_at: "2026-10-01T00:00:00Z" })]);
-    const { user, router } = await renderApp(projectPath("datasets?dataset=dset_support&scope=all"));
+    const { user, router } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support&scope=all"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     expect(await within(sheet).findByText(/Archived .*Its items stay but can't change/)).toBeInTheDocument();
     await hoverReason(user, within(sheet).getByRole("button", { name: "Add item" }), /Archived datasets can't change/);
     expect(within(sheet).queryByRole("button", { name: "Archive dataset" })).not.toBeInTheDocument();
 
-    await router.navigate({ href: projectPath("datasets?dataset=dset_gone") });
+    await router.navigate({ href: projectPath("evals?tab=datasets&dataset=dset_gone") });
     expect(await screen.findByText("This dataset doesn't exist or was removed.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to datasets" }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("dataset"));
@@ -395,12 +416,12 @@ describe("DatasetsPage", () => {
     projectData();
     datasetsApi();
     on("GET", ITEMS, apiError(500, "internal", "Something went wrong."));
-    const { router } = await renderApp(projectPath("datasets?dataset=dset_support"));
+    const { router } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     expect(await within(sheet).findByText("The items couldn't load")).toBeInTheDocument();
 
     on("GET", DATASET, apiError(500, "internal", "Something went wrong."));
-    await router.navigate({ href: projectPath("datasets?dataset=dset_other") });
+    await router.navigate({ href: projectPath("evals?tab=datasets&dataset=dset_other") });
     expect(await screen.findByText("Couldn't load this dataset.")).toBeInTheDocument();
   });
 });
@@ -553,7 +574,7 @@ describe("the dataset dialogs", () => {
     on("POST", ITEMS, item({ id: "ditem_3" }));
     on("PATCH", ITEM, item());
     on("POST", `${ITEMS}/upload`, { added: 1 });
-    const { user, router } = await renderApp(projectPath("datasets"));
+    const { user, router } = await renderApp(projectPath("evals?tab=datasets"));
     await screen.findByRole("grid", { name: "Datasets" });
 
     await user.keyboard("c");

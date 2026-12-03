@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_results SET state = 'pending', not_before = $4, lease_until = NULL WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "18137616245c9f05c752876f252eba77fbe1e2e6a31d697e101fed2f004c8a5e"
+}

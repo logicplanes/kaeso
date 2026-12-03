@@ -22,7 +22,7 @@ export interface LogFilters {
   failed?: boolean;
   error?: string;
   stream?: boolean;
-  source?: "api" | "playground" | "observed";
+  source?: "api" | "playground" | "eval" | "observed";
   /** The source that reported the requests. */
   source_id?: string;
   ingress?: string;

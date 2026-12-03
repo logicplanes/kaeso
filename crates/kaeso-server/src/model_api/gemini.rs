@@ -189,6 +189,7 @@ pub(super) async fn call(
             elevenlabs: None,
             video: None,
             generation: None,
+            eval_run: None,
         },
     )
     .await
@@ -240,6 +241,7 @@ pub(super) async fn decide(
             elevenlabs: None,
             video: None,
             generation: None,
+            eval_run: None,
         },
     )
     .await

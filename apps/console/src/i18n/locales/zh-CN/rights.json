@@ -261,5 +261,9 @@
   "rights.datasetsManage.name": "管理数据集",
   "rights.datasetsManage.description": "添加、更改、上传和归档数据集及其条目。",
   "rights.datasetsLogsAdd.name": "将记录的请求添加到数据集",
-  "rights.datasetsLogsAdd.description": "将记录的请求及其回复复制到项目的数据集中。"
+  "rights.datasetsLogsAdd.description": "将记录的请求及其回复复制到项目的数据集中。",
+  "rights.evalsView.name": "查看评估",
+  "rights.evalsView.description": "查看项目的评估及其回复、分数和费用，并导出它们。",
+  "rights.evalsRun.name": "运行评估",
+  "rights.evalsRun.description": "启动和取消评估；评估会以您的身份调用模型并计入您的限额。"
 }

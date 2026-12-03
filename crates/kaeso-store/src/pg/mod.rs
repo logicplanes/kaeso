@@ -15,6 +15,7 @@ pub mod catalogue;
 pub mod credentials;
 pub mod custom_providers;
 pub mod datasets;
+pub mod evals;
 pub mod exchange_rates;
 pub mod guardrails;
 pub mod image_generations;

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Banner, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { Banner, Button, DialogScope, Empty, KeyValue, Link, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { saveExport } from "~/api/download";
 import { isApiError } from "~/api/errors";
@@ -78,6 +78,11 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
           {common.edit()}
         </Button>
         <Export org={org} project={project} dataset={d} />
+        {rights.has("evals.run") && !archived && d.item_count > 0 && (
+          <Link variant="action" href={`/orgs/${org}/projects/${project}/evals?add=true&dataset=${d.id}`}>
+            {t("project.datasets.runEval", "Run an eval")}
+          </Link>
+        )}
       </div>
       <Items
         org={org}

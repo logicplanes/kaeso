@@ -350,5 +350,10 @@
   "format.audit.action.datasetItemUpdate": "数据集条目已更改",
   "format.audit.action.datasetItemsAdd": "已添加数据集条目",
   "format.audit.action.datasetUpdate": "数据集已重命名或更改描述",
-  "format.targetKind.dataset": "数据集"
+  "format.targetKind.dataset": "数据集",
+  "format.audit.kind.eval": "评估",
+  "format.audit.action.evalCancel": "评估已取消",
+  "format.audit.action.evalExport": "评估结果已导出",
+  "format.audit.action.evalStart": "评估已启动",
+  "format.targetKind.eval": "评估"
 }
