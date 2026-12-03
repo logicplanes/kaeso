@@ -402,11 +402,35 @@ impl App {
         }
     }
 
+    /// The token of the newest link that asks the person to act, such as a reset or an
+    /// invitation. Notices sent in the background carry an unsubscribe link with a token too, and
+    /// may arrive after the email a test waits for.
     pub fn last_token(&self, to: &str) -> String {
-        let mails = self.mail.to(to);
-        let text = &mails.last().expect("an email").text;
-        let start = text.find("#token=").expect("a link with a token") + 7;
-        text[start..].split_whitespace().next().unwrap().to_owned()
+        self.mail
+            .to(to)
+            .iter()
+            .rev()
+            .find_map(|m| action_token(&m.text))
+            .expect("an email with a link that carries a token")
+    }
+
+    /// Waits for an email to `to` beyond the first `seen` with a link that asks the person to
+    /// act, and returns its token.
+    pub async fn wait_for_token(&self, to: &str, seen: usize) -> String {
+        for _ in 0..200 {
+            if let Some(token) = self
+                .mail
+                .to(to)
+                .iter()
+                .skip(seen)
+                .rev()
+                .find_map(|m| action_token(&m.text))
+            {
+                return token;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("no email to {to} with a link that carries a token");
     }
 
     pub async fn wait_for_mail(&self, to: &str, n: usize) {
@@ -421,6 +445,13 @@ impl App {
             self.mail.to(to).len()
         );
     }
+}
+
+fn action_token(text: &str) -> Option<String> {
+    text.match_indices("#token=")
+        .find(|(at, _)| !text[..*at].ends_with("unsubscribe"))
+        .and_then(|(at, link)| text[at + link.len()..].split_whitespace().next())
+        .map(str::to_owned)
 }
 
 pub struct Owner {
