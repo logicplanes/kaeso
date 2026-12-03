@@ -68,6 +68,8 @@ The sidebar's menus and the calendar also load once the page is idle, so the fir
 - Give code that the entry imports, but that later pages use, a module of its own.
 - Load what the first paint doesn't draw when it is used, or when the page is idle.
 
+The check counts the gzipped JavaScript a route loads first. It measures each content hash in a file name as a stand-in of the same length that depends only on the file the name points to: a chunk's hash changes whenever a chunk it imports changes, and new hashes gzip a little differently, so a change elsewhere would move a route's number by up to 0.1 kB. Each line says how many bytes are left under the ceiling, or how many over it.
+
 ## Errors
 
 Every error is a toast; nothing shows an error in the page.
