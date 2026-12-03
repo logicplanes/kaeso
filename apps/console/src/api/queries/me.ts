@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
-import type { KeyView, Me, NotificationSettings, SessionListItem, SsoLinks } from "../generated/types";
+import type { CallerAddress, KeyView, Me, NotificationSettings, SessionListItem, SsoLinks } from "../generated/types";
 import { allPages } from "../paging";
 
 export const meQuery = queryOptions({
@@ -31,4 +31,10 @@ export const myKeysQuery = (includeArchived: boolean) =>
 export const notificationsQuery = queryOptions({
   queryKey: ["me", "notifications"],
   queryFn: async (): Promise<NotificationSettings> => data(await api.GET("/platform/v1/me/notifications")),
+});
+
+export const callerAddressQuery = queryOptions({
+  queryKey: ["me", "address"],
+  queryFn: async (): Promise<CallerAddress> => data(await api.GET("/platform/v1/me/address")),
+  staleTime: 0,
 });

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, state, deletion_due_at, content_logging, keep_media, metadata_retention_days, content_retention_days, require_2fa, require_sso, max_key_lifetime_days, sso_default_preset, sso_default_role_id, created_at, avatar, currency, limits_time_zone FROM organizations o WHERE ($1::uuid IS NULL OR id > $1) AND ($3::text IS NULL OR name ILIKE $3) AND ($4::bool IS NULL OR EXISTS (SELECT 1 FROM org_oidc x WHERE x.org_id = o.id) = $4) ORDER BY id LIMIT $2",
+  "query": "SELECT id, name, state, deletion_due_at, content_logging, keep_media, metadata_retention_days, content_retention_days, require_2fa, require_sso, max_key_lifetime_days, sso_default_preset, sso_default_role_id, created_at, avatar, currency, limits_time_zone, allowed_networks FROM organizations o WHERE ($1::uuid IS NULL OR (COALESCE(o.deletion_due_at, 'infinity'), o.id) > (SELECT COALESCE(c.deletion_due_at, 'infinity'), c.id FROM organizations c WHERE c.id = $1)) AND ($3::text IS NULL OR name ILIKE $3) AND ($4::bool IS NULL OR EXISTS (SELECT 1 FROM org_oidc x WHERE x.org_id = o.id) = $4) ORDER BY COALESCE(o.deletion_due_at, 'infinity'), o.id LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -189,6 +189,17 @@
             "name": "limits_time_zone"
           }
         }
+      },
+      {
+        "ordinal": 17,
+        "name": "allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "allowed_networks"
+          }
+        }
       }
     ],
     "parameters": {
@@ -216,8 +227,9 @@
       false,
       true,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "a1743de4d3a0e82530100663d4cf127df96f394048bd37c9f25f4f048b487b5d"
+  "hash": "1697eaacc5759deeb402b394237b2fbad42268aaf41b9a5b345b3b95d9cada3c"
 }

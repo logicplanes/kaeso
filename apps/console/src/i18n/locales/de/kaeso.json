@@ -632,5 +632,15 @@
   "kaeso.limitEditor.periodHintInstance": "Kalenderzeiträume in der Zeitzone der Instanz; Gesamt wird nie zurückgesetzt.",
   "kaeso.limitPreview.usedLittle": "Bisher in diesem Fenster verbraucht: {used}, unter 1 % dieses Betrags.",
   "kaeso.limitEditor.resetDayRange": "Der Tag des Neubeginns im Monat ist 1 bis 28.",
-  "kaeso.moreLimits.addedSome": "{count, plural, one {# Limit hinzugefügt; die übrigen stehen noch hier} other {# Limits hinzugefügt; die übrigen stehen noch hier}}"
+  "kaeso.moreLimits.addedSome": "{count, plural, one {# Limit hinzugefügt; die übrigen stehen noch hier} other {# Limits hinzugefügt; die übrigen stehen noch hier}}",
+  "kaeso.networks.edit": "Erlaubte Netzwerke bearbeiten",
+  "kaeso.networks.excludesYou": "Ihre Adresse {address} fehlt in der Liste; API-Schlüssel, die Sie von hier nutzen, funktionieren nicht mehr.",
+  "kaeso.networks.excludesYouTitle": "Liste ohne Ihre Adresse speichern?",
+  "kaeso.networks.field": "Netzwerke",
+  "kaeso.networks.invalid": "`{entry}` ist kein Netzwerk; schreiben Sie eines wie `203.0.113.0/24`.",
+  "kaeso.networks.saveAnyway": "Trotzdem speichern",
+  "kaeso.networks.saved": "Erlaubte Netzwerke gespeichert",
+  "kaeso.networks.title": "Erlaubte Netzwerke",
+  "kaeso.networks.tooMany": "Eine Liste nimmt höchstens {max} Netzwerke auf.",
+  "kaeso.networks.none": "Keine Liste"
 }

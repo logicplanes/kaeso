@@ -144,6 +144,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `security.sso.require` | SSO verlangen | Von den Konten, die diese Organisation verwaltet, die Anmeldung nur über ihre SSO verlangen. | sensibel; kürzliche Anmeldung |
 | `security.2fa.require` | Zwei-Faktor verlangen | Zwei-Faktor-Authentifizierung für Mitglieder verlangen. | kürzliche Anmeldung |
 | `security.key_policy.manage` | Schlüssellaufzeit festlegen | Die maximale Schlüssellaufzeit der Organisation festlegen. |  |
+| `security.allowed_networks.manage` | Erlaubte Netzwerke festlegen | Die Netzwerke festlegen, aus denen die API-Schlüssel der Organisation genutzt werden dürfen. | kürzliche Anmeldung |
 | `guardrails.view` | Guardrails ansehen | Die Guardrails der Organisation und die Projekte, die sie nutzen, sehen (nie ihre Secrets). |  |
 | `guardrails.manage` | Guardrails verwalten | Guardrails hinzufügen, ändern, testen und löschen und die Projekte wählen, die sie nutzen. | sensibel; kürzliche Anmeldung; erfordert `guardrails.view` |
 
@@ -229,6 +230,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `service_accounts.keys.create` | Dienstkonto-Schlüssel erstellen | Schlüssel für die Dienstkonten des Projekts erstellen und rotieren. | erfordert `service_accounts.view` |
 | `keys.platform_access.grant` | Plattformzugriff vergeben | Einem neuen Schlüssel Zugriff auf die Platform API geben. | sensibel; kürzliche Anmeldung |
 | `security.key_policy.project.manage` | Schlüssellaufzeit festlegen | Die maximale Schlüssellaufzeit des Projekts festlegen. |  |
+| `security.allowed_networks.project.manage` | Erlaubte Netzwerke festlegen | Die Netzwerke festlegen, aus denen die API-Schlüssel des Projekts genutzt werden dürfen. | kürzliche Anmeldung |
 
 ### Modelle
 

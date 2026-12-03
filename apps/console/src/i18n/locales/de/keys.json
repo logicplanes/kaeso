@@ -72,5 +72,7 @@
   "keys.nameNeeded": "Geben Sie dem Schlüssel einen Namen",
   "keys.newNameNeeded": "Geben Sie einen neuen Namen ein",
   "keys.renameTitle": "{name} umbenennen",
-  "keys.renameHint": "Sein Secret funktioniert weiter; nur der Name ändert sich."
+  "keys.renameHint": "Sein Secret funktioniert weiter; nur der Name ändert sich.",
+  "keys.networksEmpty": "Keine eigene Liste; die Netzwerke des Projekts und der Organisation gelten.",
+  "keys.networksHint": "Ein Netzwerk pro Zeile, innerhalb der Listen des Projekts und der Organisation; leer lässt nur diese."
 }

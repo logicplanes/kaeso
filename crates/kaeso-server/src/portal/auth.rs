@@ -326,9 +326,16 @@ pub async fn authenticate(
                 "Org platform keys can't call tools; use a project key with tool access.",
             ));
         }
+        Err(refusal @ keys::Refusal::Address(_)) => {
+            return Err(refused(
+                StatusCode::FORBIDDEN,
+                "permission_denied",
+                &refusal.message(),
+            ));
+        }
         Err(refusal) => {
             metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "portal", "reason" => "refused").increment(1);
-            return Err(challenge(state, project, true, refusal.message()));
+            return Err(challenge(state, project, true, &refusal.message()));
         }
     };
     if key.project_id != project {

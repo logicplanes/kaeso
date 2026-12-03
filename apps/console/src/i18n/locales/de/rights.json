@@ -245,6 +245,10 @@
   "rights.usageShare.description": "Schreibgeschützte Links zu sichtbarer Nutzung, Mitgliedsstatistiken und Budgets teilen und die eigenen widerrufen.",
   "rights.usageShareManage.name": "Geteilte Links verwalten",
   "rights.usageShareManage.description": "Alle geteilten Links sehen und widerrufen und festlegen, wen Links erreichen dürfen und wie lange.",
+  "rights.securityAllowedNetworksManage.description": "Die Netzwerke festlegen, aus denen die API-Schlüssel der Organisation genutzt werden dürfen.",
+  "rights.securityAllowedNetworksManage.name": "Erlaubte Netzwerke festlegen",
+  "rights.securityAllowedNetworksProjectManage.description": "Die Netzwerke festlegen, aus denen die API-Schlüssel des Projekts genutzt werden dürfen.",
+  "rights.securityAllowedNetworksProjectManage.name": "Erlaubte Netzwerke festlegen",
   "rights.logsFeedbackManage.name": "Anfragen bewerten",
   "rights.logsFeedbackManage.description": "Einer protokollierten Anfrage Feedback-Bewertungen geben und sie entfernen."
 }

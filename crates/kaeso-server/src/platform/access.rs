@@ -710,6 +710,9 @@ async fn authenticate(state: &AppState, req: &Parts, ip: Option<IpAddr>) -> ApiR
             }
             Ok(KeyCaller::Project(k)) => Ok(Caller::ProjectKey(k)),
             Ok(KeyCaller::Org(k)) => Ok(Caller::OrgKey(k)),
+            Err(refusal @ keys::Refusal::Address(_)) => {
+                Err(ApiError::PermissionDenied(refusal.message().into()))
+            }
             Err(refusal) => {
                 metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "api_key", "reason" => "refused").increment(1);
                 Err(ApiError::Authentication(refusal.message().into()))

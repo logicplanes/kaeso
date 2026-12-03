@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, p.org_id, p.name, p.content_logging, p.keep_media, p.max_key_lifetime_days, p.retries, p.archived_at, p.created_at, p.avatar FROM projects p WHERE p.org_id = $1 AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM project_memberships m WHERE m.project_id = p.id AND m.user_id = $2)) AND ($6::uuid[] IS NULL OR p.id = ANY($6)) AND ($3 OR p.archived_at IS NULL) AND ($4::uuid IS NULL OR p.id > $4) ORDER BY p.id LIMIT $5",
+  "query": "SELECT p.id, p.org_id, p.name, p.content_logging, p.keep_media, p.max_key_lifetime_days, p.retries, p.archived_at, p.created_at, p.avatar, p.allowed_networks FROM projects p WHERE p.org_id = $1 AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM project_memberships m WHERE m.project_id = p.id AND m.user_id = $2)) AND ($6::uuid[] IS NULL OR p.id = ANY($6)) AND ($3 OR p.archived_at IS NULL) AND ($4::uuid IS NULL OR p.id > $4) ORDER BY p.id LIMIT $5",
   "describe": {
     "columns": [
       {
@@ -112,6 +112,17 @@
             "name": "avatar"
           }
         }
+      },
+      {
+        "ordinal": 10,
+        "name": "allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "allowed_networks"
+          }
+        }
       }
     ],
     "parameters": {
@@ -134,8 +145,9 @@
       false,
       true,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "b9ac1e45a09b60502522a0217415ed7258fa9b64a8efadd557e14fa9155a3af2"
+  "hash": "94eec9121a2fcfd1427e812d26261b829f1e8d260819905bf5e646a75ddf3b05"
 }

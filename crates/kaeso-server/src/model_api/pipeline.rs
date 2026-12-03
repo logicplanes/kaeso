@@ -1292,9 +1292,23 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let caller = match caller {
         Some(c) => c,
         None => {
-            let key = auth::authenticate(state, &headers, client_ip)
-                .await
-                .map_err(|e| Failure::new(e, Stage::Caller))?;
+            let key = match auth::identify(state, &headers, client_ip).await {
+                Ok(key) => key,
+                Err(refused) => {
+                    if let Some(b) = refused.blocked
+                        && let Some(project_id) = b.project_id
+                    {
+                        rec.outcome().caller = Some(Caller {
+                            org_id: b.org_id,
+                            project_id,
+                            key_id: Some(b.key_id),
+                            user_id: b.user_id,
+                            service_account_id: b.service_account_id,
+                        });
+                    }
+                    return Err(Failure::new(refused.err, Stage::Caller));
+                }
+            };
             let rights = crate::auth::keys::project_rights(&key);
             rec.outcome().sees_cost = rights.contains(kaeso_core::rights::ProjectRight::CostsView);
             rec.outcome().sees_limits =

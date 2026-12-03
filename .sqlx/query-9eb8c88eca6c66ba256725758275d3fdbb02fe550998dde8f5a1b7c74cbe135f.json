@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by FROM api_keys WHERE project_id = $1 AND id = $2",
+  "query": "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM api_keys WHERE user_id = $1 AND org_id = ANY($5) AND ($6::uuid[] IS NULL OR project_id = ANY($6)) AND ($2 OR archived_at IS NULL) AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -222,12 +222,27 @@
             "name": "replaced_by"
           }
         }
+      },
+      {
+        "ordinal": 20,
+        "name": "allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "allowed_networks"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "Bool",
+        "Uuid",
+        "Int8",
+        "UuidArray",
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -250,8 +265,9 @@
       true,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "c8c683e98ec1384535d191ad2237922b7cc5d53388dcdc3fda040cfd35009e39"
+  "hash": "9eb8c88eca6c66ba256725758275d3fdbb02fe550998dde8f5a1b7c74cbe135f"
 }

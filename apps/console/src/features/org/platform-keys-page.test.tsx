@@ -466,3 +466,41 @@ describe("a platform key's details", () => {
     expect(await screen.findByText("Couldn't load this platform key.")).toBeInTheDocument();
   });
 });
+
+describe("a platform key's allowed networks", () => {
+  const PUT = "orgs/:org/platform-keys/:key/allowed-networks";
+
+  it("warns before saving a list that leaves the person's own address out", async () => {
+    signedIn();
+    on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
+    on("GET", "orgs/:org/platform-keys/:key", platformKey());
+    on("GET", "me/address", { address: "2001:db8::7" });
+    on("PUT", PUT, platformKey({ allowed_networks: ["203.0.113.0/24"] }));
+    const { user } = await renderApp(`${PATH}?key=opk_terraform`);
+    expect(await screen.findByText("No list of its own; the organization's networks apply.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
+    await user.type(screen.getByRole("textbox", { name: "Networks" }), "203.0.113.0/24");
+    await waitFor(() => expect(requests("GET", "me/address")).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Save a list without your address?" });
+    expect(requests("PUT", PUT)).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Save anyway" }));
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(requests("PUT", PUT).map((r) => r.body)).toEqual([{ allowed_networks: ["203.0.113.0/24"] }]);
+  });
+
+  it("saves a list that holds the person's address without asking", async () => {
+    signedIn();
+    on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
+    on("GET", "orgs/:org/platform-keys/:key", platformKey());
+    on("GET", "me/address", { address: "2001:db8::7" });
+    on("PUT", PUT, platformKey({ allowed_networks: ["2001:db8::/32"] }));
+    const { user } = await renderApp(`${PATH}?key=opk_terraform`);
+    await user.click(await screen.findByRole("button", { name: "Edit allowed networks" }));
+    await user.type(screen.getByRole("textbox", { name: "Networks" }), "2001:db8::/32");
+    await waitFor(() => expect(requests("GET", "me/address")).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Allowed networks saved")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});

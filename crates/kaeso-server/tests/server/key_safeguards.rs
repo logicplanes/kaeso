@@ -425,6 +425,7 @@ async fn deleting_an_account_archives_a_key_created_meanwhile() {
             created_by_kind: "user",
             created_by_id: Some(common::uuid(&dev_id)),
             rotated_from: None,
+            allowed_networks: &[],
         },
     )
     .await

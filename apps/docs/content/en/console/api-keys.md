@@ -75,6 +75,32 @@ A key also stops working when it expires, when its project is archived, and when
 
 **API keys** in your [account](account.md) lists your own keys across every project, where you can disable, enable or archive them. You create new keys in a project.
 
+## Allowed networks
+
+A list of allowed networks limits where keys work from. The organization, a project, a key and a platform key can each hold one, of up to 50 IPv4 or IPv6 networks in CIDR form, such as `203.0.113.0/24` or `2001:db8::/32`. A single address counts as a network of one.
+
+| List         | Where you set it                        | Who sets it                                                                     |
+| ------------ | --------------------------------------- | ------------------------------------------------------------------------------- |
+| Organization | **Organization settings**, **Security** | **Set allowed networks**, from a console session                                |
+| Project      | The project's **Settings**              | **Set allowed networks** in the project, from a console session                 |
+| Key          | The key's sheet                         | **Manage all keys**                                                             |
+| Platform key | The platform key's details              | **Create platform keys** and every right of the Admin role, from a console session |
+
+A request passes only when the caller's address is inside every list that is set: the organization's, the project's and the key's. A platform key follows the organization's list and its own. An empty list adds no limit of its own.
+
+A list only narrows the lists above it, so Kaeso refuses a network outside them: a project's networks lie inside the organization's, and a key's inside both. The organization can always narrow its own list. What that leaves out of a lower list lets nobody in, and rotating such a key still works.
+
+Changing the organization's, a project's or a platform key's list needs a sign-in from the last 15 minutes. API keys can't change these lists, so a leaked key can't widen where it works. A key with platform access can set the list of a key in its project, and give a key it creates or rotates a list, but only inside its own. A rotated key keeps its list.
+
+Kaeso checks every request a key authenticates: the model API with its files, batches and realtime WebSockets, the Platform API and the MCP portal. A refused request gets a 403 that names the caller's address. The request log records refused model requests, and `kaeso_ip_allowlist_refusals_total` counts every refusal by list ([health and metrics](../self-hosting/monitoring.md)). A changed list applies to the next request on every gateway.
+
+Sign-ins aren't checked: console sessions, MCP portal sign-ins and agents act for a person, so a list never locks anyone out of the console. Source keys and SCIM tokens aren't checked either. Before you save a list that leaves out your own address, the console asks, because API keys you use from there stop working.
+
+> [!IMPORTANT]
+> The list is only as good as `KAESO_TRUSTED_PROXIES`. Kaeso reads the caller's address from `X-Forwarded-For` only when a trusted proxy sends it, and never from `Forwarded` or other headers. Trust too much and a caller can claim any address; trust too little and every caller looks like your proxy ([reverse proxies](../self-hosting/domains-and-tls.md)).
+
+During a rolling update, gateways of an earlier release don't check the lists yet.
+
 ## Platform keys
 
 Platform keys are for scripts and infrastructure that manage the whole organization, such as Terraform. A platform key starts with `sk-kso-org-`. It acts with the Admin role's rights in the organization and every project, and never calls models.

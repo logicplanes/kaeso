@@ -37,8 +37,14 @@ import { ModelLifecycleSection } from "./model-lifecycle-section";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { useNeedsRight } from "~/auth/needs-right";
+import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 export function ProjectSettingsPage({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);
@@ -72,6 +78,26 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
               />
               {rights.has("security.key_policy.project.manage") && (
                 <KeyLifetime org={org} project={project} days={p.max_key_lifetime_days ?? null} archived={!!p.archived_at} />
+              )}
+              {rights.has("security.allowed_networks.project.manage") && (
+                <AllowedNetworksSection
+                  spacing="settings"
+                  networks={p.allowed_networks}
+                  description={t("project.settings.networksDescription", "Where this project's keys work from, inside the organization's list.")}
+                  empty={t("project.settings.networksEmpty", "The organization's networks apply.")}
+                  hint={t("project.settings.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
+                  canEdit={!p.archived_at}
+                  warnsOwnAddress
+                  invalidates={[projectViewKey(org, project)]}
+                  save={async (allowed_networks) =>
+                    data(
+                      await api.PUT("/platform/v1/orgs/{org}/projects/{project}/allowed-networks", {
+                        params: { path: { org, project } },
+                        body: { allowed_networks },
+                      }),
+                    )
+                  }
+                />
               )}
               {requestLogs && <ContentLogging org={org} project={project} canChange={rights.has("logs.content.manage")} archived={!!p.archived_at} />}
               <RetriesSection org={org} project={project} retries={p.retries} canChange={rights.has("project.update")} archived={!!p.archived_at} />
