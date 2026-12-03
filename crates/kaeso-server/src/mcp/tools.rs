@@ -98,6 +98,34 @@ const NOT_TOOLS: &[&str] = &[
     "post_orgs_org_platform_keys_key_rotate",
 ];
 
+// Clients show a tool's title in their tool lists and approval prompts, so it is the summary's
+// first sentence, cut at its first clause when long; the description keeps the whole summary.
+// A comma cuts only a very long sentence, since shorter ones end in lists such as "by day, week
+// or month".
+fn title(summary: &str) -> String {
+    let mut title = summary.trim().trim_end_matches('.');
+    if let Some(first) = title.find(". ").and_then(|end| title.get(..end)) {
+        title = first;
+    }
+    for (longer_than, separators) in [(60, [": ", "; ", " ("].as_slice()), (90, [", "].as_slice())]
+    {
+        if title.len() > longer_than
+            && let Some(clause) = separators
+                .iter()
+                .filter_map(|sep| title.find(sep))
+                .filter(|at| *at >= 12)
+                .min()
+                .and_then(|end| title.get(..end))
+        {
+            title = clause;
+        }
+    }
+    title.to_owned()
+}
+
+const STREAM_AS_TOOL: &str = "\n\nAs a tool, it answers at once with the data of the stream's \
+    first event and waits for no more; call it again to look again.";
+
 fn agent_usable(op: &Value) -> bool {
     op["security"]
         .as_array()
@@ -237,10 +265,20 @@ pub fn build(doc: &Value) -> Tools {
                 .unwrap_or_default()
                 .replace('\n', " ");
             let details = op["description"].as_str().unwrap_or_default();
+            let as_tool = if op
+                .pointer("/responses/200/content/text~1event-stream")
+                .is_some()
+            {
+                STREAM_AS_TOOL
+            } else {
+                ""
+            };
             let tool = Tool {
                 name: snake(id),
-                title: summary.trim_end_matches('.').to_owned(),
-                description: format!("{summary}\n\n{details}\n\nPlatform API: `{method} {path}`."),
+                title: title(&summary),
+                description: format!(
+                    "{summary}\n\n{details}{as_tool}\n\nPlatform API: `{method} {path}`."
+                ),
                 method,
                 path: short,
                 right,
@@ -538,6 +576,55 @@ mod tests {
         let logs = tool("get_orgs_org_projects_project_logs");
         assert!(logs.query_params.iter().any(|p| p == "min_duration_ms"));
         assert!(logs.description.contains("milliseconds"));
+    }
+
+    #[test]
+    fn titles_are_the_summarys_first_sentence_or_clause() {
+        assert_eq!(
+            title(
+                "Archives a prompt: requests can no longer use it and its name is free again. Its versions stay."
+            ),
+            "Archives a prompt"
+        );
+        assert_eq!(
+            title("Renames an org. Recorded in the org's audit log and the instance's."),
+            "Renames an org"
+        );
+        assert_eq!(
+            title(
+                "The org's usage by day, week, month, model, provider, key, member, route or project."
+            ),
+            "The org's usage by day, week, month, model, provider, key, member, route or project"
+        );
+        assert_eq!(
+            title("Rotates a key: a new key."),
+            "Rotates a key: a new key"
+        );
+        assert_eq!(
+            title(
+                "Renames a provider key, and moves a service account key to another location, a key that calls a region to another region."
+            ),
+            "Renames a provider key"
+        );
+        for t in catalogue().all() {
+            assert!(t.title.len() <= 100, "{}: {}", t.name, t.title);
+            assert!(!t.title.ends_with('.'), "{}: {}", t.name, t.title);
+        }
+        assert_eq!(
+            tool("delete_orgs_org").title,
+            "Schedules the org for deletion"
+        );
+    }
+
+    #[test]
+    fn only_an_event_stream_says_it_answers_with_its_first_event() {
+        let streams: Vec<&str> = catalogue()
+            .all()
+            .iter()
+            .filter(|t| t.description.contains(STREAM_AS_TOOL))
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(streams, ["get_orgs_org_projects_project_logs_running"]);
     }
 
     #[test]

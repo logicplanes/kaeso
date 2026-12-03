@@ -27,7 +27,14 @@ use crate::state::AppState;
 // How long a 2026-07-28 client may keep a list before asking again; the tools an agent may use
 // change only when its user approves a right, and a refused call names the link for that.
 const LIST_TTL_MS: u64 = 300_000;
-const MAX_RESULT_BYTES: usize = 200 * 1024;
+// Claude Code moves a tool result over 50,000 characters into a file instead of the conversation
+// (https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings), and other clients put all
+// of it into the model's context.
+const MAX_RESULT_BYTES: usize = 48_000;
+// The running requests send their first event within a tick of 250 ms; a stream that stays quiet
+// this long is answered as unavailable instead of holding the call open.
+const FIRST_EVENT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+const MAX_EVENT_BYTES: usize = 4 << 20;
 const INSTRUCTIONS: &str = "Kaeso is a self-hosted AI gateway. These tools read and change it \
     for the user who connected you, with the rights they gave you; tools/list shows only what you \
     can use now. Ids look like `org_…` and `proj_…`; list organizations with `get_me_memberships` \
@@ -271,7 +278,7 @@ fn capabilities() -> Value {
 
 // 2026-07-28 moved "resource not found" from a code of its own to invalid params
 // (https://modelcontextprotocol.io/specification/2026-07-28/changelog).
-fn resource_not_found(version: Version) -> i64 {
+pub(crate) fn resource_not_found(version: Version) -> i64 {
     if version.is_stateless() {
         kaeso_mcp::code::INVALID_PARAMS
     } else {
@@ -444,26 +451,29 @@ async fn call(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
     .await;
     if status.is_success() {
         let text = match &parsed {
-            Some(v) => serde_json::to_string_pretty(v).unwrap_or_default(),
+            Some(v) => serde_json::to_string(v).unwrap_or_default(),
             None if body.is_empty() => "Done.".to_owned(),
             None => String::from_utf8_lossy(&body).into_owned(),
         };
-        let text = if text.len() > MAX_RESULT_BYTES {
-            let cut: String = text.chars().take(MAX_RESULT_BYTES).collect();
-            format!("{cut}\n… (cut; ask for a smaller page with `limit`)")
-        } else {
-            text
-        };
-        return rpc(
-            id,
-            text_result(
-                text,
-                parsed.filter(|v| v.to_string().len() <= MAX_RESULT_BYTES),
-                false,
-            ),
-        );
+        let whole = text.len() <= MAX_RESULT_BYTES;
+        return rpc(id, text_result(cut(text), parsed.filter(|_| whole), false));
     }
     rpc(id, failure(c, &args, &result_kind, parsed))
+}
+
+fn cut(mut text: String) -> String {
+    if text.len() <= MAX_RESULT_BYTES {
+        return text;
+    }
+    let mut end = MAX_RESULT_BYTES;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+    text.push_str(&format!(
+        "\n… (cut at {MAX_RESULT_BYTES} bytes; ask for a smaller page with `limit`, or narrow the filters)"
+    ));
+    text
 }
 
 enum Refused {
@@ -792,6 +802,22 @@ async fn dispatch(c: &Call<'_>, method: Method, call: tools::Call) -> (StatusCod
     match c.platform.0.clone().oneshot(req).await {
         Ok(res) => {
             let status = res.status();
+            let stream = res
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .is_some_and(|v| v.as_bytes().starts_with(b"text/event-stream"));
+            if stream && status.is_success() {
+                return match first_event(res.into_body()).await {
+                    Some(data) => (status, data),
+                    None => (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Bytes::from(
+                            json!({ "error": { "type": "unavailable", "message": "Kaeso sent nothing in time; call the tool again." } })
+                                .to_string(),
+                        ),
+                    ),
+                };
+            }
             let bytes = axum::body::to_bytes(res.into_body(), 32 << 20)
                 .await
                 .unwrap_or_default();
@@ -799,6 +825,43 @@ async fn dispatch(c: &Call<'_>, method: Method, call: tools::Call) -> (StatusCod
         }
         Err(never) => match never {},
     }
+}
+
+// An event stream, such as the requests running now, lasts minutes; a tool answers with the
+// data of its first event and drops the stream, which ends it.
+async fn first_event(body: Body) -> Option<Bytes> {
+    use futures::StreamExt;
+    let mut chunks = body.into_data_stream();
+    let read = async {
+        let mut seen: Vec<u8> = Vec::new();
+        while let Some(Ok(chunk)) = chunks.next().await {
+            seen.extend_from_slice(&chunk);
+            while let Some(end) = seen.windows(2).position(|w| w == b"\n\n") {
+                let block: Vec<u8> = seen.drain(..end + 2).collect();
+                if let Some(data) = event_data(&block) {
+                    return Some(data);
+                }
+            }
+            if seen.len() > MAX_EVENT_BYTES {
+                return None;
+            }
+        }
+        None
+    };
+    tokio::time::timeout(FIRST_EVENT_WAIT, read)
+        .await
+        .ok()
+        .flatten()
+}
+
+// A block without `data:` lines, such as the `retry:` a stream opens with, is no event.
+fn event_data(block: &[u8]) -> Option<Bytes> {
+    let data: Vec<&[u8]> = block
+        .split(|b| *b == b'\n')
+        .filter_map(|line| line.strip_prefix(b"data:"))
+        .map(|d| d.strip_prefix(b" ").unwrap_or(d))
+        .collect();
+    (!data.is_empty()).then(|| Bytes::from(data.join(&b'\n')))
 }
 
 async fn record(
@@ -840,6 +903,33 @@ async fn record(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_stream_answers_with_its_first_event_that_has_data() {
+        let stream = futures::stream::iter([
+            Ok::<_, std::convert::Infallible>(Bytes::from_static(b"retry: 1000\n\nevent: snap")),
+            Ok(Bytes::from_static(
+                b"shot\ndata: {\"total\":0,\ndata: \"running\":[]}\n\nevent: update\ndata: {}\n\n",
+            )),
+        ]);
+        assert_eq!(
+            first_event(Body::from_stream(stream)).await.as_deref(),
+            Some(&b"{\"total\":0,\n\"running\":[]}"[..])
+        );
+        let quiet = futures::stream::iter([Ok::<_, std::convert::Infallible>(Bytes::from_static(
+            b": keepalive\n\nretry: 1000\n\n",
+        ))]);
+        assert_eq!(first_event(Body::from_stream(quiet)).await, None);
+    }
+
+    #[test]
+    fn a_cut_result_ends_on_a_whole_character_and_says_what_to_do() {
+        let long = cut("ü".repeat(MAX_RESULT_BYTES));
+        let (kept, note) = long.split_once('\n').unwrap();
+        assert!(kept.len() <= MAX_RESULT_BYTES && kept.len() >= MAX_RESULT_BYTES - 1);
+        assert!(note.contains("`limit`"), "{note}");
+        assert_eq!(cut("short".to_owned()), "short");
+    }
 
     #[test]
     fn the_instructions_name_only_tools_that_exist() {

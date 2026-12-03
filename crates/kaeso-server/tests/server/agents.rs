@@ -2412,6 +2412,127 @@ async fn usage_by_key_names_a_reporting_source_on_any_page_only_for_an_agent_tha
 }
 
 #[tokio::test]
+async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client() {
+    let (_s, app, owner) = setup().await;
+    let project = common::first_project(&app, &owner).await;
+    let at = json!({ "org": owner.org_id, "project": project, "agent_model": "claude" });
+    let reader = sign_in(
+        &app,
+        &owner.cookie,
+        grant(&owner.org_id, &["org.view"], &["project.view"]),
+    )
+    .await;
+    let names = tool_names(&app, &reader.access).await;
+    assert!(!names.contains(&"get_orgs_org_projects_project_logs_running".to_owned()));
+    let refused = tool(
+        &app,
+        &reader.access,
+        "get_orgs_org_projects_project_prompts",
+        at.clone(),
+    )
+    .await;
+    assert_eq!(refused["isError"], true);
+    assert_eq!(
+        refused["structuredContent"]["error"]["right"], "prompts.view",
+        "{refused:?}"
+    );
+
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(
+            &owner.org_id,
+            &["org.view"],
+            &[
+                "project.view",
+                "logs.metadata.view",
+                "prompts.view",
+                "prompts.manage",
+            ],
+        ),
+    )
+    .await;
+    let listed = mcp(&app, &a.access, "tools/list", json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    let running = listed.body["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "get_orgs_org_projects_project_logs_running")
+        .unwrap()
+        .clone();
+    assert!(
+        running["description"]
+            .as_str()
+            .unwrap()
+            .contains("As a tool, it answers at once with the data of the stream's first event"),
+        "{running:?}"
+    );
+    let started = std::time::Instant::now();
+    let now = tool(
+        &app,
+        &a.access,
+        "get_orgs_org_projects_project_logs_running",
+        at.clone(),
+    )
+    .await;
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "the stream lasts two minutes; the tool answers with its first event"
+    );
+    assert_eq!(now["isError"], false, "{now:?}");
+    assert_eq!(
+        now["structuredContent"],
+        json!({ "kind": "snapshot", "running": [], "progress": [], "ended": [], "total": 0 })
+    );
+    assert_eq!(
+        now["content"][0]["text"],
+        r#"{"ended":[],"kind":"snapshot","progress":[],"running":[],"total":0}"#,
+        "results are compact JSON"
+    );
+
+    let long = "a".repeat(60_000);
+    let mut create = at.clone();
+    create["body"] = json!({
+        "name": "long-one",
+        "version": { "messages": [{ "role": "system", "content": long }] },
+    });
+    let created = tool(
+        &app,
+        &a.access,
+        "post_orgs_org_projects_project_prompts",
+        create,
+    )
+    .await;
+    assert_eq!(created["isError"], false, "{created:?}");
+    let mut read = at.clone();
+    read["prompt"] = json!("long-one");
+    read["version"] = json!("latest");
+    let version = tool(
+        &app,
+        &a.access,
+        "get_orgs_org_projects_project_prompts_prompt_versions_version",
+        read,
+    )
+    .await;
+    assert_eq!(version["isError"], false);
+    let text = version["content"][0]["text"].as_str().unwrap();
+    assert!(text.len() < 48_200, "{}", text.len());
+    assert!(
+        text.ends_with(
+            "… (cut at 48000 bytes; ask for a smaller page with `limit`, or narrow the filters)"
+        ),
+        "{}",
+        &text[text.len() - 200..]
+    );
+    assert!(
+        version.get("structuredContent").is_none(),
+        "a result that is cut has no structured content"
+    );
+}
+
+#[tokio::test]
 async fn usage_stats_keep_to_the_agents_rights() {
     let (_s, app, owner) = setup().await;
     let none = sign_in(
