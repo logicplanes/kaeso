@@ -530,11 +530,12 @@ async fn a_collector_that_is_down_or_refuses_never_holds_up_a_request() {
     let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
     let handle = recorder.handle();
     let _recording = metrics::set_default_local_recorder(&recorder);
-    let closed = {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().port()
-    };
-    let env = env_at(&format!("http://127.0.0.1:{closed}"), &[]).await;
+    // Bound but not listening: it refuses connections and keeps the port, which a freed port
+    // doesn't (another test's server took one and accepted the export).
+    let refusing = tokio::net::TcpSocket::new_v4().unwrap();
+    refusing.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = refusing.local_addr().unwrap().port();
+    let env = env_at(&format!("http://127.0.0.1:{port}"), &[]).await;
     let r = ask(&env, "Hi", &[]).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(export(&env).await, 0);
