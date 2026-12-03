@@ -66,6 +66,34 @@ Its old name, `kaeso`, still runs the same command, at least through the 0.8 rel
 - **Your own scripts**, cron jobs, runbooks and health checks that run `kaeso` in the gateway's container keep working. Change them to `kaeso-gateway` before the old name goes.
 - **An older release** has only `kaeso`. Use that name in the commands these pages show.
 
+## Upgrading to 0.7.5
+
+> [!IMPORTANT]
+> **Before you upgrade**, check three things: a gateway you run without Kaeso's Compose package or Helm chart needs a folder for its usage spool, a reverse proxy of your own must pass WebSocket upgrades and stream `/platform/`, and budgets on an instance outside UTC move to its time zone.
+
+What changes for the install:
+
+- **Usage spool.** Usage that PostgreSQL can't take while a gateway stops waits in `/var/lib/kaeso/spool`, and the next gateway counts it once ([usage spool](configuration.md#usage-spool)). The Compose package, Coolify, Dokploy and CapRover keep it on the new volume `kaeso_gateway_spool`, the Helm chart in a folder of the pod's own, and the other platform templates turn it `off`. A gateway you run another way spools into its container, which a new container doesn't keep: mount a volume there, or set `KAESO_USAGE_SPOOL_DIR` to `off`.
+- **Your own reverse proxy.** OpenAI's Realtime API at `/v1/realtime` is a WebSocket, and the request log shows running requests from an event stream under `/platform/`. Pass WebSocket upgrades on `/v1/`, and turn off response buffering for every path you send to the gateway ([your own reverse proxy](domains-and-tls.md#use-your-own-reverse-proxy)). The Compose package's Caddy does both.
+- **Budgets in a time zone.** Hourly, daily, weekly and monthly budgets follow the organization's time zone, which is the instance's until an admin chooses another ([windows](../console/limits-and-budgets.md#windows)). On an instance in UTC nothing changes. Elsewhere, existing daily and monthly budgets now reset at the zone's midnight and on its 1st, instead of in UTC.
+- **Guardrails check every request with text.** A project's request guardrails now also check embeddings, reranking, decisions, image, video, speech, sound and music prompts, token counts and batch files ([what Kaeso checks](../console/guardrails.md#what-kaeso-checks)). A guardrail service sees these requests, tells them apart by the new `endpoint` field, and they wait for its answer.
+- **Batches and guardrails.** A project with a reply guardrail can't upload batch files or create batches any more. In a project with request guardrails, a batch takes only a file they checked on upload, so upload a file from before the upgrade again ([batches](../api/batches.md#what-kaeso-checks)).
+- **The gateway's command** is `kaeso-gateway`; `kaeso` still works ([the gateway's command](#the-gateways-command-is-kaeso-gateway)).
+- **Post-quantum TLS.** Every TLS connection the gateway and the updater open offers `X25519MLKEM768` first, and falls back to a classical group for a peer without it. The Compose package's Caddy also takes clients that offer only P-384, and the AWS template's load balancer moves to a post-quantum policy. `kaeso-gateway tls check` shows what each address settles on ([post-quantum cryptography](post-quantum.md#check-an-install)).
+- **Search engines.** The console and the gateway ask search engines and AI crawlers to stay away, with `robots.txt` and `X-Robots-Tag`. To let them index the sign-in page, set `KAESO_SEARCH_ENGINES` ([search engines](domains-and-tls.md#search-engines)).
+
+What changes for apps:
+
+- **Cost in replies.** A reply's usage carries `cost` for the Playground and for keys whose owner holds `costs.view`, on by default ([cost in replies](../api/model-api.md#cost-in-replies)). A project whose apps refuse fields they don't know turns **Cost in replies** off in its settings.
+- **Retries.** An error a retry can't fix carries `x-should-retry: false`. A used-up budget sends `Retry-After` with the seconds until it resets, and in OpenAI's formats it is 429 `insufficient_quota` instead of a rate limit ([retries](../api/errors.md#retries)).
+- **Guardrail refusals** on the newly checked endpoints are 400 in the app's format, 498 in Cohere's rerank format; ElevenLabs and Deepgram apps get 400 where a refusal used to be 500.
+- **Usage in Chat Completions streams.** With `stream_options.include_usage`, the usage comes once, in a last chunk with `choices: []`, and every chunk before it has `usage: null`, as OpenAI sends them.
+- **Token counts** for a model whose provider can't count get Kaeso's estimate, marked `kaeso-adapted: count_estimated`, instead of a 400.
+- **Alias names.** Creating or renaming an alias whose name differs from another alias only in case, `_` or `-` is refused. Existing pairs keep working by their exact names, and the console marks them **Name clash** ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
+- **Console-only routes.** Project routes meant for console sessions, such as the Playground's, refuse project keys with platform access, org platform keys and agents with 403 `permission_denied`.
+
+While gateways of the previous release and this one run side by side, as during a rolling update on Kubernetes or a platform, the previous release can't read limits once the new one has migrated the database. Until it is replaced, it answers model requests with 503 and `Retry-After`. Compose stops the old gateway before it starts the new one, so a Compose install doesn't see this.
+
 ## Upgrading to 0.7.0
 
 > [!IMPORTANT]

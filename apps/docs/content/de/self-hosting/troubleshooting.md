@@ -106,7 +106,7 @@ In den OpenAI-Formaten kommen manche 503-Fehler des Gateways als 500 an.
 Ein Proxy oder Load Balancer zwischen App und Kaeso schließt Verbindungen, die zu lange ruhen.
 
 1. Setzen Sie `KAESO_STREAMS_KEEPALIVE_INTERVAL` in der `compose.override.yaml` unter das Leerlauf-Zeitlimit des Proxys. Der Standard ist 15 Sekunden.
-2. Hinter Ihrem eigenen Proxy schalten Sie die Pufferung von Antworten für `/v1/` ab.
+2. Hinter Ihrem eigenen Proxy schalten Sie die Pufferung von Antworten für jeden Pfad ab, den das Gateway bedient ([eigenen Reverse Proxy verwenden](domains-and-tls.md#eigenen-reverse-proxy-verwenden)).
 
 [Lange Streams](domains-and-tls.md#lange-streams) erklärt die Keepalives.
 

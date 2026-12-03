@@ -298,6 +298,7 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [Anthropic Messages](anthropic-messages.md): Find where every field of the Anthropic Messages format goes in KPP.
 - [Anthropic Message Batches](anthropic-message-batches.md): Find where every field of Anthropic's Message Batches API goes.
 - [Messages providers](anthropic-messages-providers.md): See how the Messages codec adapts to each provider that speaks the format.
+- [Anthropic model listings](anthropic-models.md): Find where every field of Anthropic's model listing goes in KPP.
 - [OpenAI Chat Completions](openai-chat.md): Find where every field of the Chat Completions format goes in KPP.
 - [Chat Completions providers](openai-chat-providers.md): See how the codec adapts to each provider that speaks Chat Completions.
 - [Chat Completions inference clouds](openai-chat-inference-clouds.md): See what the inference clouds that host open models add to Chat Completions.

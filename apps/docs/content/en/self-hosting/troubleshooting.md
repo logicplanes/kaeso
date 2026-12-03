@@ -106,7 +106,7 @@ In the OpenAI formats, some of the gateway's own 503 errors arrive as 500.
 A proxy or load balancer between the app and Kaeso closes connections that stay idle too long.
 
 1. Lower `KAESO_STREAMS_KEEPALIVE_INTERVAL` in `compose.override.yaml` below the proxy's idle timeout. The default is 15 seconds.
-2. Behind your own proxy, turn off response buffering for `/v1/`.
+2. Behind your own proxy, turn off response buffering for every path the gateway serves ([your own reverse proxy](domains-and-tls.md#use-your-own-reverse-proxy)).
 
 [Long streams](domains-and-tls.md#long-streams) explains the keepalives.
 
