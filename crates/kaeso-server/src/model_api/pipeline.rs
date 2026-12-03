@@ -4029,18 +4029,34 @@ async fn route(
         (None, Some(plan)) => plan.iter().map(|p| p.step.model).collect(),
         (None, None) => Vec::new(),
     };
-    let ask = match &req {
+    let app_req = Arc::new(req);
+    // Counting tokens walks the whole request, megabytes from a coding agent: only a comparison
+    // by cost needs it, and it runs off the runtime as a translation does.
+    let input = match &compared {
+        Some(c) if c.counts_input() => {
+            let counted = app_req.clone();
+            off_thread(sh.request_bytes, move || match counted.as_ref() {
+                Request::Generate(g) => estimate::input_tokens(g),
+                _ => None,
+            })
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(facts.input_tokens)
+        }
+        _ => facts.input_tokens,
+    };
+    let ask = match app_req.as_ref() {
         Request::Generate(g) => measurements::Ask {
-            input: estimate::input_tokens(g).unwrap_or(facts.input_tokens),
+            input,
             cap: g.sampling.max_output_tokens.map(u64::from),
             streamed: uses.contains(&route::Feature::Streaming),
         },
         _ => measurements::Ask {
-            input: facts.input_tokens,
+            input,
             ..measurements::Ask::default()
         },
     };
-    let app_req = Arc::new(req);
     let request_id = rec.outcome().request_id.to_string();
     let providers: Vec<(String, Uuid)> = reached
         .iter()
