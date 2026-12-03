@@ -54,8 +54,8 @@ Eine Organisationsrolle enthält auch Rechte in jedem Projekt, zusätzlich zur e
 | Projektrolle | Rechte |
 | --- | --- |
 | Admin | Alle Projektrechte |
-| Entwickler | Die des Betrachters und `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage` |
-| Betrachter | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `usage.view`, `costs.view` |
+| Entwickler | Die des Betrachters und `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage` |
+| Betrachter | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `prompts.view`, `usage.view`, `costs.view` |
 
 Zwei Organisationsrechte reichen ebenfalls in jedes Projekt. `projects.view.all` gibt `project.view`, und `projects.archive.any` gibt `project.view` und `project.archive`.
 
@@ -266,6 +266,13 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `sources.view` | Quellen ansehen | Die Quellen des Projekts sehen, wie jede eingerichtet ist und was sie zuletzt gemeldet hat (nie Schlüssel). |  |
 | `sources.manage` | Quellen verwalten | Quellen des Projekts hinzufügen, ändern, deaktivieren und archivieren und ihre Schlüssel ersetzen. | erfordert `sources.view` |
 
+### Prompts & Evals
+
+| Recht | Name | Was es erlaubt | Hinweise |
+| --- | --- | --- | --- |
+| `prompts.view` | Prompts ansehen | Die Prompts des Projekts, ihre Versionen und Labels sehen und wie jede Version genutzt wird. |  |
+| `prompts.manage` | Prompts verwalten | Prompts und Versionen hinzufügen, Labels verschieben und Prompts archivieren. | erfordert `prompts.view` |
+
 ### Nutzung & Kosten
 
 | Recht | Name | Was es erlaubt | Hinweise |
@@ -319,7 +326,7 @@ Die Konsole bietet vier Vorlagen für einen Agenten. Jede ist ein Ausgangspunkt,
 
 | Vorlage | Organisationsrechte | Projektrechte | Kontorechte | Instanz-Vorlage |
 | --- | --- | --- | --- | --- |
-| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
+| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `prompts.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
 | Builder | Die der Rolle Entwickler | Die der Rolle Entwickler ohne `logs.content.view` und `tools.use`, und `models.manage` | `account.view`, `account.keys.view` | Keine |
 | Operator | Die der Rolle Admin, ohne die Rechte, die Agenten nie erhalten | Alle außer `tools.use` | Alle außer `account.keys.manage` und `account.memberships.leave` | Konfigurieren |
 | Vollzugriff | Alle außer den Rechten, die Agenten nie erhalten | Alle außer `tools.use` | Alle | Admin |

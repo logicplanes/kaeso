@@ -1011,6 +1011,8 @@ pub struct Caches {
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
     pub portal: TieredCache<crate::portal::snapshot::PortalSnapshot>,
+    pub prompt_heads: TieredCache<crate::services::prompts::Head>,
+    pub prompt_versions: TieredCache<kaeso_core::prompts::Template>,
     pub mcp_credentials: MemoryCache<crate::services::mcp_connections::Held>,
     pub guardrails: MemoryCache<crate::services::guardrails::Armed>,
     pub mcp_handshakes: Cache<String, Arc<kaeso_upstream::mcp::Handshake>>,
@@ -1077,6 +1079,18 @@ impl Caches {
                 mac.clone(),
             ),
             portal: TieredCache::new("ptl", valkey.clone(), subscription.clone(), mac.clone()),
+            prompt_heads: TieredCache::new(
+                "prh",
+                valkey.clone(),
+                subscription.clone(),
+                mac.clone(),
+            ),
+            prompt_versions: TieredCache::new(
+                "prv",
+                valkey.clone(),
+                subscription.clone(),
+                mac.clone(),
+            ),
             mcp_credentials: MemoryCache::new("mcred", valkey.clone(), subscription.clone()),
             guardrails: MemoryCache::new("grd", valkey.clone(), subscription.clone()),
             mcp_handshakes: Cache::builder()

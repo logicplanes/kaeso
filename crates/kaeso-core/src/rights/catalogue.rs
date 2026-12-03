@@ -22,6 +22,7 @@ pub enum Category {
     Models,
     Tools,
     Limits,
+    Prompts,
     UsageCosts,
     Instance,
     Account,
@@ -45,6 +46,7 @@ impl Category {
             Category::Models => "models",
             Category::Tools => "tools",
             Category::Limits => "limits",
+            Category::Prompts => "prompts",
             Category::Instance => "instance",
             Category::Account => "account",
         }
@@ -67,6 +69,7 @@ impl Category {
             Category::Models => "Models",
             Category::Tools => "Tools",
             Category::Limits => "Limits & budgets",
+            Category::Prompts => "Prompts & evals",
             Category::UsageCosts => "Usage & costs",
             Category::Instance => "Instance",
             Category::Account => "Account",
@@ -260,6 +263,8 @@ rights!(
         LogsContentManage = "logs.content.manage", Logs, "Switch content logging", true, false, false, [], "Switch content logging and kept media on or off for this project.";
         SourcesView = "sources.view", Logs, "View sources", false, false, false, [], "See the project's sources, how each is set up and what it reported last (never keys).";
         SourcesManage = "sources.manage", Logs, "Manage sources", false, false, false, [SourcesView], "Add, change, disable and archive the project's sources and replace their keys.";
+        PromptsView = "prompts.view", Prompts, "View prompts", false, false, false, [], "See the project's prompts, their versions and labels, and how each version is used.";
+        PromptsManage = "prompts.manage", Prompts, "Manage prompts", false, false, false, [PromptsView], "Add prompts and versions, move labels and archive prompts.";
         UsageView = "usage.view", UsageCosts, "View usage", false, false, false, [], "See the project's usage.";
         CostsView = "costs.view", UsageCosts, "View costs", false, false, false, [UsageView], "See the project's costs.";
         ProjectAuditLogView = "project.audit_log.view", Audit, "View project audit log", false, false, false, [], "Read the audit log of changes in this project.";

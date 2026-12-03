@@ -291,3 +291,35 @@ def test_feedback_scores_a_request(oa, install):
     with pytest.raises(openai.NotFoundError) as unknown:
         oa.post("/feedback", body={"request_id": "req_01m7h88803ep3sk3rt84ynzy2c", "score": 1}, cast_to=object)
     assert unknown.value.param == "request_id"
+
+
+def test_a_library_prompt_fills_in_chat_and_responses_requests(oa, install, mock):
+    install.post(
+        f"{install.base}/prompts",
+        {
+            "name": "e2e-support",
+            "version": {
+                "messages": [{"role": "system", "content": "You answer mail for {{company}}."}],
+                "settings": {"model": "gpt-4o"},
+                "labels": ["production"],
+            },
+        },
+    )
+    raw = oa.chat.completions.with_raw_response.create(
+        model="claude-haiku-4-5",
+        messages=user("Where is my parcel?"),
+        extra_headers={"kaeso-prompt": "e2e-support", "kaeso-prompt-variables": json.dumps({"company": "Ünïcode Ltd"})},
+    )
+    assert raw.http_response.status_code == 200
+    assert mock.last()["body"]["system"][0]["text"] == "You answer mail for Ünïcode Ltd."
+
+    oa.responses.create(prompt={"id": "e2e-support", "variables": {"company": "Acme"}}, input="Hi")
+    sent = mock.last()["body"]
+    assert sent["model"] == "gpt-4o" and "prompt" not in sent
+    assert "You answer mail for Acme." in json.dumps(sent)
+
+    with pytest.raises(openai.BadRequestError) as refused:
+        oa.chat.completions.create(
+            model="claude-haiku-4-5", messages=user("Hi"), extra_headers={"kaeso-prompt": "e2e-support"}
+        )
+    assert refused.value.param == "kaeso-prompt-variables.company"

@@ -1135,6 +1135,16 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         } else {
             serde_json::to_string(&o.chose).unwrap_or_default()
         },
+        prompt_id: o.prompt.as_ref().map_or(Uuid::nil(), |p| p.prompt_id),
+        prompt_name: o
+            .prompt
+            .as_ref()
+            .map(|p| p.name.clone())
+            .unwrap_or_default(),
+        prompt_version: o
+            .prompt
+            .as_ref()
+            .map_or(0, |p| u32::try_from(p.version).unwrap_or(0)),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {

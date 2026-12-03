@@ -397,5 +397,11 @@
   "logs.running.tries": "{count} 次尝试",
   "logs.running.costLater": "结束后显示",
   "logs.running.count": "{count, plural, =0 {没有正在运行的请求} other {# 个请求正在运行}}",
-  "logs.running.perSecond": "每秒 {rate}"
+  "logs.running.perSecond": "每秒 {rate}",
+  "logs.filter.prompt": "提示词",
+  "logs.filter.promptVersion": "提示词版本",
+  "logs.inspector.prompt": "提示词",
+  "logs.inspector.onlyPrompt": "仅显示使用此提示词版本的请求",
+  "logs.inspector.promptVersion": "{name} 版本 {version}",
+  "logs.filter.promptVersionValue": "版本 {version}"
 }

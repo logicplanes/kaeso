@@ -604,6 +604,38 @@ describe("LogInspector", () => {
     expect(router.state.location.search).toEqual({ key: "key_web" });
   });
 
+  it("names the prompt a request was filled in from, opens it and narrows the list to its version", async () => {
+    signedIn();
+    projectData();
+    const prompt = { id: "prompt_support", name: "support-reply", version: 3 };
+    logsData({
+      rows: [logRow({ prompt }), logRow({ id: "req_0002", prompt: { ...prompt, version: 2 } }), logRow({ id: "req_0003" })],
+      entries: [logEntry({ prompt })],
+    });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("Promptsupport-reply v3");
+    expect(within(route).getByRole("link", { name: "support-reply v3" })).toHaveAttribute(
+      "href",
+      `/orgs/${ORG}/projects/${PROJECT}/prompts?prompt=prompt_support`,
+    );
+    await user.click(within(route).getByRole("button", { name: "Show only requests with this prompt version" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_0001", prompt: "prompt_support", prompt_version: 3 }));
+    const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
+    expect(await within(toolbar).findByRole("group", { name: "Filter: Prompt" })).toHaveTextContent("support-reply");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Prompt version" })).toHaveTextContent("v3");
+  });
+
+  it("shows a prompt it can't open as text", async () => {
+    signedIn({ projectRights: without("prompts.view") });
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry({ prompt: { id: "prompt_support", name: "support-reply", version: 1 } })] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("Promptsupport-reply v1");
+    expect(within(route).queryByRole("link", { name: "support-reply v1" })).not.toBeInTheDocument();
+  });
+
   it("names the client app the user agent names, with its version", async () => {
     signedIn();
     projectData();

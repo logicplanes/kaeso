@@ -22,6 +22,7 @@ pub(super) const INPUT: &str = "input";
 const NATIVE: &str = "native";
 const USER_KEY: &str = "user_key";
 const NO_OBJECT: &str = "no_object";
+const NO_MODEL: &str = "no_model";
 const OBJECT: &str = "object";
 const ENCRYPTED: &str = "reasoning.encrypted_content";
 
@@ -186,7 +187,11 @@ pub(super) fn decode(
     let w: wire::CreateResponse<'_> =
         serde_json::from_str(raw.get()).map_err(|e| describe(raw, &e))?;
     let count = kind == RequestKind::CountTokens;
-    if w.model.is_none() && !count {
+    // OpenAI takes a request without `model` when its `prompt` names one.
+    let names_prompt = entries
+        .iter()
+        .any(|(k, v)| k.as_ref() == "prompt" && v.get() != "null");
+    if w.model.is_none() && !count && !names_prompt {
         return Err(invalid("`model` is required").with_param("model"));
     }
     if !count
@@ -213,6 +218,9 @@ pub(super) fn decode(
 
     let mut req = GenerateRequest::new(w.model.clone().unwrap_or_default());
     req.extras = Extras::new(origin.clone()).with_form(NATIVE, true.into());
+    if w.model.is_none() && !count {
+        req.extras.form.insert(NO_MODEL.to_owned(), true.into());
+    }
 
     match &w.input {
         None => {}
@@ -582,7 +590,7 @@ fn canonical_body_with(
 ) -> Node {
     let count = kind == RequestKind::CountTokens;
     let mut node = Node::obj();
-    if !(count && req.model.is_empty()) {
+    if !(req.model.is_empty() && (count || req.extras.form_flag(DIALECT, NO_MODEL))) {
         node.insert("model", Node::str(&req.model));
     }
     let (instructions, system_items) = encode_system(&req.system, &req.extras, &mut names.media);

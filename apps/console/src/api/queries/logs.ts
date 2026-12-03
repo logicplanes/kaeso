@@ -50,6 +50,10 @@ export interface LogFilters {
   min_score?: number;
   /** The highest feedback score, from 0 to 1. */
   max_score?: number;
+  /** A prompt of the library, by its id or the name it had. */
+  prompt?: string;
+  /** With `prompt`, one version of it. */
+  prompt_version?: number;
 }
 
 /** Every endpoint the request log names, as the gateway's `endpoint` filter takes them. */
@@ -130,6 +134,7 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     ...(f.feedback ? { feedback: f.feedback } : {}),
     ...(f.min_score !== undefined ? { min_score: f.min_score } : {}),
     ...(f.max_score !== undefined ? { max_score: f.max_score } : {}),
+    ...(f.prompt ? { prompt: f.prompt, ...(f.prompt_version ? { prompt_version: f.prompt_version } : {}) } : {}),
   };
 }
 

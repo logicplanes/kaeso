@@ -54,8 +54,8 @@ An organization role also holds rights in every project, on top of the member's 
 | Project role | Rights |
 | --- | --- |
 | Admin | All project rights |
-| Developer | The Viewer's, and `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage` |
-| Viewer | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `usage.view`, `costs.view` |
+| Developer | The Viewer's, and `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage` |
+| Viewer | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `prompts.view`, `usage.view`, `costs.view` |
 
 Two organization rights also reach into every project. `projects.view.all` gives `project.view`, and `projects.archive.any` gives `project.view` and `project.archive`.
 
@@ -266,6 +266,13 @@ Every change of roles and rights follows these rules:
 | `sources.view` | View sources | See the project's sources, how each is set up and what it reported last (never keys). |  |
 | `sources.manage` | Manage sources | Add, change, disable and archive the project's sources and replace their keys. | needs `sources.view` |
 
+### Prompts & evals
+
+| Right | Name | What it allows | Notes |
+| --- | --- | --- | --- |
+| `prompts.view` | View prompts | See the project's prompts, their versions and labels, and how each version is used. |  |
+| `prompts.manage` | Manage prompts | Add prompts and versions, move labels and archive prompts. | needs `prompts.view` |
+
 ### Usage & costs
 
 | Right | Name | What it allows | Notes |
@@ -319,7 +326,7 @@ The console offers four presets for an agent. Each is a starting point, and you 
 
 | Preset | Organization rights | Project rights | Account rights | Instance preset |
 | --- | --- | --- | --- | --- |
-| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
+| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `prompts.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
 | Builder | The Developer role's | The Developer role's without `logs.content.view` and `tools.use`, and `models.manage` | `account.view`, `account.keys.view` | None |
 | Operator | The Admin role's, without the rights never given to agents | All but `tools.use` | All but `account.keys.manage` and `account.memberships.leave` | Configure |
 | Full access | All but the rights never given to agents | All but `tools.use` | All | Admin |

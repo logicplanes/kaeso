@@ -455,6 +455,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         log_masks: Vec::new(),
         reasoning_effort: None,
         sources_noted: false,
+        prompt: None,
     }
 }
 
@@ -1562,6 +1563,12 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     {
         return Err(at(Stage::Request)(no_threads()));
     }
+    // Filled in before anything reads the request, so the model, guardrails, limits, cache and
+    // cost all see the prompt's text and settings.
+    rec.outcome().prompt =
+        crate::services::prompts::apply(state, caller.project_id, ingress, &headers, &mut req)
+            .await
+            .map_err(at(Stage::Request))?;
     req.validate().map_err(at(Stage::Request))?;
     if let Request::Video(r) = &req {
         super::videos::refuse_sora(r).map_err(at(Stage::Request))?;

@@ -8,8 +8,8 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bytes::Bytes;
 use kaeso_core::cost::cost_from_raw;
 use kaeso_core::id::{
-    ApiKeyId, CatalogueModelId, GuardrailId, OrgId, ProjectId, RequestId, ServiceAccountId,
-    SourceId, UserId,
+    ApiKeyId, CatalogueModelId, GuardrailId, OrgId, ProjectId, PromptId, RequestId,
+    ServiceAccountId, SourceId, UserId,
 };
 use kaeso_core::rights::ProjectRight;
 use kaeso_kpp::DialectId;
@@ -716,6 +716,12 @@ pub struct LogFilter {
     pub min_score: Option<f64>,
     #[doc = "Only requests with a feedback score of at most this value, from 0 to 1."]
     pub max_score: Option<f64>,
+    #[doc = "Only requests filled in from this prompt of the library, by its id or by the\n\
+        name it had when the request was made."]
+    #[param(example = "support-reply")]
+    pub prompt: Option<String>,
+    #[doc = "With `prompt`, only requests filled in from this version of it."]
+    pub prompt_version: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -881,7 +887,31 @@ impl LogFilter {
             guardrail_action: self.guardrail_action.map(|a| a.as_str().to_owned()),
             source_id: self.source_id.map(|s| s.uuid()).or(key_source),
             score: self.score_filter()?,
+            prompt_id: self.prompt_id(),
+            prompt_name: self.prompt.clone().filter(|_| self.prompt_id().is_none()),
+            prompt_version: self.prompt_version()?,
         })
+    }
+
+    fn prompt_id(&self) -> Option<Uuid> {
+        self.prompt
+            .as_deref()
+            .and_then(|p| p.parse::<PromptId>().ok())
+            .map(|id| id.uuid())
+    }
+
+    fn prompt_version(&self) -> ApiResult<Option<u32>> {
+        match (self.prompt_version, &self.prompt) {
+            (Some(_), None) => Err(ApiError::invalid(
+                "prompt_version",
+                "`prompt_version` goes with `prompt`; name the prompt too.",
+            )),
+            (Some(0), _) => Err(ApiError::invalid(
+                "prompt_version",
+                "`prompt_version` is a version number from 1.",
+            )),
+            (v, _) => Ok(v),
+        }
     }
 
     fn score_filter(&self) -> ApiResult<Option<ch::ScoreFilter>> {
@@ -1014,6 +1044,19 @@ pub struct UsageView {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "The prompt a request was filled in from.")]
+pub struct LogPromptView {
+    #[doc = "The prompt's id."]
+    pub id: PromptId,
+    #[doc = "Its name when the request was made."]
+    #[schema(example = "support-reply")]
+    pub name: String,
+    #[doc = "The version filled in."]
+    #[schema(example = 3)]
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "A request log entry.")]
 pub struct LogView {
     #[doc = "The request id (also in `kaeso-request-id`)."]
@@ -1070,6 +1113,9 @@ pub struct LogView {
     pub reasoning_effort: Option<String>,
     #[doc = "The request's feedback scores, by name."]
     pub feedback: Vec<FeedbackView>,
+    #[doc = "The prompt of the project's library the request was filled in from; `null`\n\
+        for a request without one."]
+    pub prompt: Option<LogPromptView>,
     #[doc = "Streamed."]
     pub stream: bool,
     #[doc = "The request's status: the HTTP status sent to the app; for a stream\n\
@@ -1529,6 +1575,11 @@ fn view(r: &LogRow) -> LogView {
         line: none(&r.line),
         fallbacks: fallbacks(&r.fallbacks),
         route_choices: route_choices(&r.route_choices),
+        prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
+            id: PromptId::from_uuid(r.prompt_id),
+            name: r.prompt_name.clone(),
+            version: r.prompt_version,
+        }),
         media: (!r.media_unit.is_empty()).then(|| MediaView {
             unit: r.media_unit.clone(),
             input: r.media_input,
@@ -1788,7 +1839,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -1931,6 +1982,13 @@ fn csv_line(v: &LogView, money: &Money) -> String {
                 .collect::<Vec<_>>()
                 .join(", "),
         ),
+        Text(
+            v.prompt
+                .as_ref()
+                .map(|p| p.name.clone())
+                .unwrap_or_default(),
+        ),
+        number(v.prompt.as_ref().map(|p| u64::from(p.version))),
     ])
     .collect::<Vec<_>>();
     let mut line = cells

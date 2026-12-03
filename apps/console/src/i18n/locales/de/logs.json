@@ -397,5 +397,11 @@
   "logs.running.tries": "{count} Versuche",
   "logs.running.costLater": "Wenn sie endet",
   "logs.running.count": "{count, plural, =0 {Keine Anfrage läuft} one {# Anfrage läuft} other {# Anfragen laufen}}",
-  "logs.running.perSecond": "{rate} pro Sekunde"
+  "logs.running.perSecond": "{rate} pro Sekunde",
+  "logs.filter.prompt": "Prompt",
+  "logs.filter.promptVersion": "Prompt-Version",
+  "logs.inspector.prompt": "Prompt",
+  "logs.inspector.onlyPrompt": "Nur Anfragen mit dieser Prompt-Version zeigen",
+  "logs.inspector.promptVersion": "{name} v{version}",
+  "logs.filter.promptVersionValue": "v{version}"
 }

@@ -50,7 +50,7 @@ describe("the sidebar in a project", () => {
       within(group)
         .getAllByRole("link")
         .map((link) => link.textContent);
-    expect(names(await within(nav).findByRole("group", { name: "Gateway" }))).toEqual(["API keys", "Models", "Tools", "Sources", "Limits"]);
+    expect(names(await within(nav).findByRole("group", { name: "Gateway" }))).toEqual(["API keys", "Models", "Prompts", "Tools", "Sources", "Limits"]);
     expect(names(within(nav).getByRole("group", { name: "Administration" }))).toEqual(["Service accounts", "Audit log", "Settings"]);
     const all = within(nav)
       .getAllByRole("link")

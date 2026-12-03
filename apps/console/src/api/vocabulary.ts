@@ -290,6 +290,14 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.sourcesManage.name", "Manage sources"),
     t("rights.sourcesManage.description", "Add, change, disable and archive the project's sources and replace their keys."),
   ],
+  "prompts.view": () => [
+    t("rights.promptsView.name", "View prompts"),
+    t("rights.promptsView.description", "See the project's prompts, their versions and labels, and how each version is used."),
+  ],
+  "prompts.manage": () => [
+    t("rights.promptsManage.name", "Manage prompts"),
+    t("rights.promptsManage.description", "Add prompts and versions, move labels and archive prompts."),
+  ],
   "usage.view": () => [t("rights.usageView.name", "View usage"), t("rights.usageView.description", "See the project's usage.")],
   "costs.view": () => [t("rights.costsView.name", "View costs"), t("rights.costsView.description", "See the project's costs.")],
   "project.audit_log.view": () => [
@@ -314,6 +322,7 @@ const categories: Readonly<Record<string, [string, () => string]>> = {
   Models: ["models", () => t("rights.category.models", "Models")],
   Tools: ["tools", () => t("rights.category.tools", "Tools")],
   "Limits & budgets": ["limits", () => t("rights.category.limits", "Limits & budgets")],
+  "Prompts & evals": ["prompts", () => t("rights.category.prompts", "Prompts & evals")],
   "Usage & costs": ["usage", () => t("rights.category.usageCosts", "Usage & costs")],
 };
 

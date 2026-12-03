@@ -12,6 +12,7 @@ pub mod models;
 pub mod playground;
 pub mod playground_media;
 pub mod project;
+pub mod prompts;
 pub mod service_accounts;
 pub mod sources;
 pub mod tools;
@@ -65,6 +66,17 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::SourcesManage), routes!(sources::update)))
         .routes(s.route(Access::Project(R::SourcesManage), routes!(sources::rotate)))
         .routes(s.route(Access::Project(R::SourcesManage), routes!(sources::archive)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::list)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::create)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::get)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::update)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::archive)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::versions)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::create_version)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::version)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::set_label)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::remove_label)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::usage)))
         .routes(s.route(Access::Project(R::KeysOwnCreate), routes!(keys::create)))
         .routes(s.route(Access::Project(R::ServiceAccountsKeysCreate), routes!(keys::create_for_service_account)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::list)))

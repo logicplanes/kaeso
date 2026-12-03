@@ -288,6 +288,8 @@ pub struct Outcome {
     pub reasoning_effort: Option<String>,
     /// The request is already noted for sources that report it too, so it isn't noted again.
     pub sources_noted: bool,
+    /// The library prompt the request was filled in from.
+    pub prompt: Option<crate::services::prompts::Applied>,
 }
 
 /// The socket a realtime session ran on.

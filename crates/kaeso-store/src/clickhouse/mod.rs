@@ -1,6 +1,7 @@
 pub mod feedback;
 pub mod logs;
 pub mod parts;
+pub mod prompts;
 pub mod tool_calls;
 
 use secrecy::{ExposeSecret, SecretString};
@@ -158,6 +159,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_choices",
         sql: include_str!("../../migrations/clickhouse/0024_route_choices.sql"),
     },
+    // The prompt from the project's library a request was filled in from, with its version; the
+    // nil id, an empty name and version 0 for requests without one and those logged before.
+    Migration {
+        version: 25,
+        name: "prompts",
+        sql: include_str!("../../migrations/clickhouse/0025_prompts.sql"),
+    },
 ];
 
 #[derive(Clone)]
@@ -310,7 +318,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 44);
+        assert_eq!(all.len(), 47);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

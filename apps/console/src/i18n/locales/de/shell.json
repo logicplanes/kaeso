@@ -165,5 +165,6 @@
   "shell.settings.webhooks": "Webhooks",
   "shell.settings.guardrails": "Guardrails",
   "shell.settings.sharedLinks": "Geteilte Links",
-  "shell.settings.limits": "Limits"
+  "shell.settings.limits": "Limits",
+  "shell.page.prompts": "Prompts"
 }

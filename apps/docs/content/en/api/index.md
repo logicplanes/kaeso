@@ -9,6 +9,7 @@ Every install serves two APIs on its domain. Apps call models through the model 
 ## Next steps
 
 - [Model API](model-api.md): Call models with the OpenAI, Anthropic and Google Gen AI SDKs, and look up endpoints, headers and model names.
+- [Prompts in requests](prompts.md): Fill a prompt from the project's library into any model request by its name.
 - [Images API](images.md): Generate and edit images with OpenAI's Images API on every provider that makes images.
 - [Audio API](audio.md): Make speech and transcribe or translate audio with OpenAI's audio API on every provider that offers it.
 - [Videos API](videos.md): Make videos with OpenAI's Videos API on every provider that makes video.

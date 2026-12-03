@@ -1300,6 +1300,7 @@ mod tests {
             log_masks: Vec::new(),
             reasoning_effort: None,
             sources_noted: false,
+            prompt: None,
         };
         let trace = request_trace(&outcome, [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();
