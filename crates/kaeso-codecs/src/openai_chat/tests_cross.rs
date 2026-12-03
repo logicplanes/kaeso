@@ -874,6 +874,28 @@ fn a_cache_breakpoint_claude_cant_read_is_refused_for_claude() {
         claude["messages"][0]["content"][0]["cache_control"],
         json!({"type": "ephemeral", "ttl": "1h"})
     );
+
+    let part = |ttl: &str| json!([{"type": "text", "text": "Policy.", "cache_control": {"type": "ephemeral", "ttl": ttl}}]);
+    body["messages"][0]["content"] = part("5m");
+    let req = decode_body(&body).unwrap();
+    let ctx = EgressCtx::new(&req);
+    let err = crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap_err();
+    assert_eq!(
+        err.param.as_deref(),
+        Some("messages[0].blocks[0].cache_control"),
+        "{}",
+        err.message
+    );
+    assert!(
+        err.message.contains("one-hour breakpoints first"),
+        "{}",
+        err.message
+    );
+    body["messages"][0]["content"] = part("1h");
+    body["messages"][1]["content"][0]["cache_control"] = json!({"type": "ephemeral", "ttl": "5m"});
+    let req = decode_body(&body).unwrap();
+    let ctx = EgressCtx::new(&req);
+    assert!(crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).is_ok());
 }
 
 #[test]
@@ -898,6 +920,16 @@ fn anthropic_fields_a_chat_request_cant_carry_are_refused_by_name() {
             json!({ "reasoning_effort": "low" }),
             "output_config.effort",
             "send only one",
+        ),
+        (
+            json!({ "reasoning": { "effort": "low" } }),
+            "output_config.effort",
+            "send only one",
+        ),
+        (
+            json!({ "reasoning": { "enabled": false } }),
+            "reasoning.enabled",
+            "cannot be combined",
         ),
         (
             json!({ "tool_choice": { "type": "tool" } }),

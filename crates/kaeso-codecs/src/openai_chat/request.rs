@@ -286,8 +286,8 @@ fn decode_generate(
         req.audio_output = Some(decode_audio_param(audio, origin)?);
     }
 
-    req.reasoning = decode_reasoning(w.reasoning_effort, w.reasoning, origin)?;
-    decode_anthropic_effort(&mut req, origin)?;
+    let effort = anthropic_effort(&mut req.extras, w.reasoning_effort, w.reasoning.as_ref())?;
+    req.reasoning = decode_reasoning(effort, w.reasoning, origin)?;
     if let Some(format) = w.response_format {
         decode_response_format(&mut req, &format, origin)?;
     }
@@ -601,10 +601,14 @@ fn decode_tool(raw: &RawJson, origin: &Origin) -> Result<ToolDef, KppError> {
 }
 
 // Grok Build (formerly Cursor) writes Anthropic's `output_config.effort` into Chat Completions
-// requests for Claude models; it means what `reasoning_effort` means.
-fn decode_anthropic_effort(req: &mut GenerateRequest, origin: &Origin) -> Result<(), KppError> {
-    let Some(raw) = req.extras.fields.get("output_config") else {
-        return Ok(());
+// requests for Claude models; it means what `reasoning_effort` means, and is checked as such.
+fn anthropic_effort(
+    extras: &mut Extras,
+    reasoning_effort: Option<String>,
+    reasoning: Option<&Ext<ReasoningParam>>,
+) -> Result<Option<String>, KppError> {
+    let Some(raw) = extras.fields.get("output_config") else {
+        return Ok(reasoning_effort);
     };
     let unsupported = |param: String| {
         KppError::unsupported(
@@ -628,27 +632,18 @@ fn decode_anthropic_effort(req: &mut GenerateRequest, origin: &Origin) -> Result
                 .with_param("output_config.effort"),
         );
     };
-    let effort = ReasoningEffort::from_wire(effort);
-    match &mut req.reasoning {
-        None => {
-            let mut cfg = ReasoningConfig::default();
-            cfg.effort = Some(effort);
-            cfg.extras = Extras::new(origin.clone());
-            req.reasoning = Some(cfg);
-        }
-        Some(cfg) if cfg.effort.is_none() && cfg.budget_tokens.is_none() => {
-            cfg.effort = Some(effort);
-        }
-        Some(cfg) if cfg.effort.as_ref() == Some(&effort) => {}
-        Some(_) => {
-            return Err(KppError::invalid_request(
-                "`output_config.effort` and the request's reasoning settings differ; send only one of them.",
-            )
-            .with_param("output_config.effort"));
-        }
+    let elsewhere = reasoning_effort
+        .as_deref()
+        .or_else(|| reasoning.and_then(|r| r.known.effort.as_deref()));
+    if elsewhere.is_some_and(|e| e != effort) {
+        return Err(KppError::invalid_request(
+            "`output_config.effort` and the request's reasoning settings differ; send only one of them.",
+        )
+        .with_param("output_config.effort"));
     }
-    req.extras.fields.shift_remove("output_config");
-    Ok(())
+    let effort = effort.clone();
+    extras.fields.shift_remove("output_config");
+    Ok(reasoning_effort.or(Some(effort)))
 }
 
 // Grok Build also writes Anthropic's tool choice shape, `{"type": "auto"}`, for Claude models.

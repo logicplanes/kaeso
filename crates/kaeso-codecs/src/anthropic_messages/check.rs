@@ -33,6 +33,9 @@ pub(crate) fn check(
         ))
         .with_param(field));
     }
+    if !r.extras.is_from(D) {
+        check_cache_lifetimes(r)?;
+    }
     if generate {
         crate::cross::check_text_only(r, D, "Anthropic Messages replies")?;
         check_sampling(r)?;
@@ -271,4 +274,52 @@ fn check_block(block: &Block, param: &str, profile: &MessagesProfile) -> Result<
         }
         _ => Ok(()),
     }
+}
+
+// Anthropic takes one-hour cache breakpoints before five-minute ones in tools, system and
+// messages order, and refuses the whole request otherwise
+// (fixtures/anthropic_messages/errors/recorded-full-params.json). Another format's app can set
+// each breakpoint's lifetime, so Kaeso names the one out of order.
+fn check_cache_lifetimes(r: &GenerateRequest) -> Result<(), KppError> {
+    fn hinted(list: &[Block], prefix: &str, out: &mut Vec<(String, Option<kaeso_kpp::CacheTtl>)>) {
+        for (j, b) in list.iter().enumerate() {
+            if let Some(hint) = b.cache() {
+                out.push((format!("{prefix}[{j}]"), hint.ttl.clone()));
+            }
+            if let Block::ToolResult(t) = b {
+                hinted(&t.content, &format!("{prefix}[{j}].content"), out);
+            }
+        }
+    }
+    let mut hints = Vec::new();
+    for (i, t) in r.tools.iter().enumerate() {
+        if let ToolDef::Function(f) = t
+            && let Some(hint) = &f.cache
+        {
+            hints.push((format!("tools[{i}]"), hint.ttl.clone()));
+        }
+    }
+    hinted(&r.system, "system", &mut hints);
+    for (i, m) in r.messages.iter().enumerate() {
+        hinted(&m.blocks, &format!("messages[{i}].blocks"), &mut hints);
+    }
+    let long_default = crate::cross::openai_cache_outlives_five_minutes(&r.extras);
+    let mut short_before = false;
+    for (path, ttl) in hints {
+        let long = match ttl {
+            Some(kaeso_kpp::CacheTtl::OneHour) => true,
+            Some(kaeso_kpp::CacheTtl::FiveMinutes) => false,
+            None => long_default,
+            Some(_) => continue,
+        };
+        if long && short_before {
+            let field = format!("{path}.cache_control");
+            return Err(KppError::invalid_request(format!(
+                "`{field}` keeps its cache for an hour after a breakpoint that keeps it for five minutes, and Claude takes one-hour breakpoints first; give the earlier breakpoints `ttl: \"1h\"` too, or leave this one's `ttl` out."
+            ))
+            .with_param(field));
+        }
+        short_before |= !long;
+    }
+    Ok(())
 }
