@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE dataset_items SET input = $2, expected = $3, variables = $4, metadata = $5, bytes = $6, updated_at = $7 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "462d4c12133089dbcc377da3e8fe7d1c031294fe455895ceb6f54be26e7478d4"
+}

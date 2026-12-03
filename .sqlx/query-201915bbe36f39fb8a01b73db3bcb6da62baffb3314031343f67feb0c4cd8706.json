@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO dataset_items (id, org_id, project_id, dataset_id, input, expected, variables, metadata, source_request_id, bytes, created_by, created_at, updated_at) SELECT i.id, $1, $2, $3, i.input, i.expected, i.variables, i.metadata, i.source, i.bytes, $4, $5, $5 FROM unnest($6::uuid[], $7::jsonb[], $8::jsonb[], $9::jsonb[], $10::jsonb[], $11::uuid[], $12::int[]) AS i(id, input, expected, variables, metadata, source, bytes)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "UuidArray",
+        "JsonbArray",
+        "JsonbArray",
+        "JsonbArray",
+        "JsonbArray",
+        "UuidArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "201915bbe36f39fb8a01b73db3bcb6da62baffb3314031343f67feb0c4cd8706"
+}

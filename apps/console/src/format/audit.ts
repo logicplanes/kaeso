@@ -24,6 +24,7 @@ const KIND_LABELS: Record<string, () => string> = {
   portal_grant: () => t("format.audit.kind.portalGrant", "Portal clients"),
   project: () => t("format.audit.kind.project", "Projects"),
   prompt: () => t("format.audit.kind.prompt", "Prompts"),
+  dataset: () => t("format.audit.kind.dataset", "Datasets"),
   response_cache: () => t("format.audit.kind.responseCache", "Response cache"),
   role: () => t("format.audit.kind.role", "Roles"),
   security: () => t("format.audit.kind.security", "Security"),
@@ -174,6 +175,13 @@ const ACTION_LABELS: Record<string, () => string> = {
   "prompt.label_remove": () => t("format.audit.action.promptLabelRemove", "Prompt label removed"),
   "prompt.update": () => t("format.audit.action.promptUpdate", "Prompt description changed"),
   "prompt.version_create": () => t("format.audit.action.promptVersionCreate", "Prompt version added"),
+  "dataset.archive": () => t("format.audit.action.datasetArchive", "Dataset archived"),
+  "dataset.create": () => t("format.audit.action.datasetCreate", "Dataset added"),
+  "dataset.export": () => t("format.audit.action.datasetExport", "Dataset exported"),
+  "dataset.item_delete": () => t("format.audit.action.datasetItemDelete", "Dataset item removed"),
+  "dataset.item_update": () => t("format.audit.action.datasetItemUpdate", "Dataset item changed"),
+  "dataset.items_add": () => t("format.audit.action.datasetItemsAdd", "Dataset items added"),
+  "dataset.update": () => t("format.audit.action.datasetUpdate", "Dataset renamed or described"),
   "source.archive": () => t("format.audit.action.sourceArchive", "Source archived"),
   "source.create": () => t("format.audit.action.sourceCreate", "Source added"),
   "source.rotate": () => t("format.audit.action.sourceRotate", "Source key replaced"),
@@ -270,6 +278,7 @@ const TARGET_KINDS: Record<string, () => string> = {
   shared_link: () => t("format.targetKind.sharedLink", "Shared link"),
   source: () => t("format.targetKind.source", "Source"),
   prompt: () => t("format.targetKind.prompt", "Prompt"),
+  dataset: () => t("format.targetKind.dataset", "Dataset"),
 };
 export const targetKindLabel = (kind: string) => TARGET_KINDS[kind]?.() ?? kind;
 

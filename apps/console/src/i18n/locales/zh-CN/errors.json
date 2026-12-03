@@ -1111,5 +1111,6 @@
   "errors.dataset.uploadEmpty": "上传内容中没有条目。",
   "errors.dataset.requestIds": "`request_ids` 须指定 1 到 1,000 个请求。",
   "errors.notFound.dataset": "数据集不存在，或您无权查看。",
-  "errors.notFound.item": "条目不存在，或您无权查看。"
+  "errors.notFound.item": "条目不存在，或您无权查看。",
+  "errors.dataset.noMessages": "`input` 需要一条用户或助手消息。"
 }

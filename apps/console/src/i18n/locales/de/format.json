@@ -341,5 +341,14 @@
   "format.audit.action.promptUpdate": "Prompt-Beschreibung geändert",
   "format.audit.action.promptVersionCreate": "Prompt-Version hinzugefügt",
   "format.audit.kind.prompt": "Prompts",
-  "format.targetKind.prompt": "Prompt"
+  "format.targetKind.prompt": "Prompt",
+  "format.audit.kind.dataset": "Datensätze",
+  "format.audit.action.datasetArchive": "Datensatz archiviert",
+  "format.audit.action.datasetCreate": "Datensatz hinzugefügt",
+  "format.audit.action.datasetExport": "Datensatz exportiert",
+  "format.audit.action.datasetItemDelete": "Datensatz-Eintrag entfernt",
+  "format.audit.action.datasetItemUpdate": "Datensatz-Eintrag geändert",
+  "format.audit.action.datasetItemsAdd": "Datensatz-Einträge hinzugefügt",
+  "format.audit.action.datasetUpdate": "Datensatz umbenannt oder beschrieben",
+  "format.targetKind.dataset": "Datensatz"
 }

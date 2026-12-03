@@ -456,6 +456,10 @@ fn check_input(at: &str, input: &Value) -> ApiResult<Map<String, Value>> {
             &param(at, "input.model"),
             "Leave `model` out of `input`; each candidate of an eval names its own.",
         ),
+        BadInput::NoMessages => ApiError::invalid(
+            &param(at, "input.messages"),
+            "`input` needs a user or assistant message.",
+        ),
         BadInput::Unreadable(field) => ApiError::invalid(
             &param(at, &field.map_or_else(|| "input".to_owned(), |f| format!("input.{f}"))),
             "Kaeso can't read this as a Chat Completions request; check the field it names.",

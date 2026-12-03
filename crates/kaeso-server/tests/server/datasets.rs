@@ -66,7 +66,7 @@ async fn raw(env: &Env, method: Method, path: &str, body: &str) -> (StatusCode, 
         .method(method)
         .uri(format!("/platform/v1{}{path}", base(env)))
         .header("cookie", format!("__Host-kaeso_session={}", env.owner.cookie))
-        .header("origin", "http://localhost:3000")
+        .header("origin", common::ORIGIN)
         .header("content-type", "application/x-ndjson")
         .body(Body::from(body.to_owned()))
         .unwrap();
@@ -401,7 +401,7 @@ async fn logged_requests_become_items_with_their_reply_and_prompt_variables() {
         .iter()
         .find(|i| i["metadata"]["model"] == "anthropic/claude-haiku-4-5")
         .unwrap();
-    assert_eq!(from_messages["input"]["max_tokens"], 256);
+    assert_eq!(from_messages["input"]["max_completion_tokens"], 256);
 
     let r = env
         .app

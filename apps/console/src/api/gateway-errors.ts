@@ -413,6 +413,7 @@ const messages = (): Rule[] => [
   rule("errors.dataset.archived", () => t("errors.dataset.archived", "The dataset is archived and can't change.")),
   rule("errors.dataset.inputObject", () => t("errors.dataset.inputObject", "`input` is a Chat Completions request body: a JSON object with `messages`.")),
   rule("errors.dataset.inputModel", () => t("errors.dataset.inputModel", "Leave `model` out of `input`; each candidate of an eval names its own.")),
+  rule("errors.dataset.noMessages", () => t("errors.dataset.noMessages", "`input` needs a user or assistant message.")),
   rule("errors.dataset.inputUnreadable", () => t("errors.dataset.inputUnreadable", "Kaeso can't read this as a Chat Completions request; check the field it names.")),
   rule("errors.dataset.variables", () => t("errors.dataset.variables", "`variables` is a JSON object of strings, up to 64 of them.")),
   rule("errors.dataset.metadata", () => t("errors.dataset.metadata", "`metadata` is a JSON object of up to 32 keys.")),

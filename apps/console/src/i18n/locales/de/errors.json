@@ -1111,5 +1111,6 @@
   "errors.dataset.uploadEmpty": "Der Upload enthält keine Einträge.",
   "errors.dataset.requestIds": "`request_ids` nennt 1 bis 1.000 Anfragen.",
   "errors.notFound.dataset": "Datensatz nicht gefunden oder nicht sichtbar.",
-  "errors.notFound.item": "Eintrag nicht gefunden oder nicht sichtbar."
+  "errors.notFound.item": "Eintrag nicht gefunden oder nicht sichtbar.",
+  "errors.dataset.noMessages": "`input` braucht eine Nutzer- oder Assistentennachricht."
 }

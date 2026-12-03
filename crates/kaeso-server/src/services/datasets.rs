@@ -21,6 +21,7 @@ const READING_MODEL: &str = "dataset-item";
 pub enum BadInput {
     NotAnObject,
     HasModel,
+    NoMessages,
     /// Kaeso can't read it as a Chat Completions request; the codec's `param`, if any.
     Unreadable(Option<String>),
 }
@@ -71,6 +72,9 @@ pub fn input(input: &Value) -> Result<Map<String, Value>, BadInput> {
     let Request::Generate(g) = req else {
         return Err(BadInput::Unreadable(None));
     };
+    if g.messages.is_empty() {
+        return Err(BadInput::NoMessages);
+    }
     written(g)
 }
 
@@ -229,10 +233,11 @@ mod tests {
             Err(BadInput::Unreadable(_)) => {}
             other => panic!("{other:?}"),
         }
-        assert!(matches!(
-            input(&json!({"messages": []})),
-            Err(BadInput::Unreadable(_))
-        ));
+        assert_eq!(input(&json!({"messages": []})), Err(BadInput::NoMessages));
+        assert_eq!(
+            input(&json!({"messages": [{"role": "system", "content": "Be brief."}]})),
+            Err(BadInput::NoMessages)
+        );
     }
 
     #[test]
@@ -250,7 +255,7 @@ mod tests {
         .unwrap();
         assert_eq!(item.expected, Some(json!("Tomorrow.")));
         assert_eq!(item.variables, obj(json!({"company": "Acme"})));
-        assert_eq!(item.input["max_tokens"], 100);
+        assert_eq!(item.input["max_completion_tokens"], 100);
         assert_eq!(
             item.input["messages"],
             json!([{"role": "system", "content": "Be brief."}, {"role": "user", "content": "When?"}])
