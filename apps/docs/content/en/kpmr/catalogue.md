@@ -200,6 +200,7 @@ Every key is present, and `null` until the provider announces it. `status` becom
 | `tiers` | Long-context prices, lowest `context_above` first, or empty ([long-context tiers](#long-context-tiers)) |
 | `above_200k` | An older form of the long-context prices, kept for older readers and often `null`. Read `tiers`, which has the exact threshold |
 | `per_unit` | Prices per image, second or other unit, for media models ([prices per unit](#prices-per-unit)) |
+| `per_unit_strict` | Prices per unit with conditions or units older gateways don't know ([strict prices per unit](#strict-prices-per-unit)) |
 
 ### Long-context tiers
 
@@ -231,12 +232,32 @@ Media models list `per_unit` prices: what an image, a second of video or a milli
 | `minimum_seconds` | The shortest length billed for a time unit |
 | `estimate` | `true` where the provider publishes only an estimate |
 
+### Strict prices per unit
+
+A gateway reads a price whose condition it doesn't know as if the price had none, so it would bill a dearer case at the cheaper price. KPMR lists such prices in `per_unit_strict` instead. Earlier gateways don't read the list and leave the model unpriced. A gateway that reads it applies the list only when it knows every field and value of every entry; otherwise it leaves out the whole list. `per_unit` stays correct on its own.
+
+An entry has every field of `per_unit` and these:
+
+| Field | Meaning |
+| --- | --- |
+| `per` | Also `million_video_tokens`: the video tokens the provider reports, which for Seedance count the input video too |
+| `of` | Also `session`: the length of a realtime session, with `per` a `second`, `minute` or `hour` |
+| `mode` | The generation mode it applies to, as the provider spells it, such as Kling's `pro` or HeyGen's `reference_to_video` |
+| `style` | The image style it applies to, such as Recraft's `vector_illustration` |
+| `voice_control` | Whether it applies to video whose speech uses voices the request names |
+| `input_video` | Whether it applies to requests that send a video |
+| `max_pixels` | The most pixels, width times height, of an image it applies to |
+| `duration_above` | The length in seconds a clip it applies to is longer than |
+
+KPMR lists every case as the provider does, plus the provider's default for a condition a request may leave out. For example, Seedance's prices by resolution and input video come with the 720p prices without a resolution, since 720p is what BytePlus makes then.
+
 ## How the gateway reads it
 
 The gateway reads only the providers it calls and checks each model on its own:
 
 - **A model it can't read is skipped**, and the rest of the catalogue still applies. That is a model whose key differs from its `id`, whose `pricing.unit` isn't `usd_per_million_tokens`, or whose price isn't a decimal from 0 to 1,000,000.
 - **A tier or a line it can't read is left out**, never the model or the provider.
+- **A strict price it can't apply leaves out the model's whole `per_unit_strict` list**, so the model keeps only its other prices, as on an earlier gateway.
 - **A catalogue in another format** is refused whole, and the data in use stays.
 - **Values feed every project's catalogue** as KPMR's values, which a project can override ([models and aliases](../console/models-and-aliases.md#change-a-models-values)).
 

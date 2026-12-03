@@ -135,6 +135,7 @@ def install(tmp_path_factory):
         logs = run("logs", "gateway", capture_output=True).stdout
         assert "kaeso-gateway setup-link" in logs, "the gateway's log points to the setup link command"
         assert token not in logs, "the setup token reached the gateway's log"
+        assert "usage spool folder can't be written" not in logs, "the gateway can write its usage spool"
         yield Install(url, token, env, run, health, work, console)
     finally:
         subprocess.run([*compose, "logs", "--no-color"], cwd=work, env=without_overrides, stdout=open(work / "compose.log", "w"))
@@ -416,10 +417,12 @@ def test_the_compose_runner_stops_an_update_whose_gateway_would_refuse_its_setti
         assert "KAESO_MCP_SERVERS_SYNC_INTERVAL (mcp_servers.sync_interval) is 30s" in said
 
         (install.work / "kaeso.toml").write_text('[kpmr]\ninterval = "2m"\n')
+        spool = "      - gateway_spool:/var/lib/kaeso/spool\n"
         with_file = original.replace(
             marker,
-            "      KAESO_LOG_FORMAT: json\n      KAESO_CONFIG: /etc/kaeso/kaeso.toml\n    secrets: [master_keys]\n    volumes:\n      - ./kaeso.toml:/etc/kaeso/kaeso.toml:ro\n",
-        )
+            "      KAESO_LOG_FORMAT: json\n      KAESO_CONFIG: /etc/kaeso/kaeso.toml\n    secrets: [master_keys]\n",
+        ).replace(spool, spool + "      - ./kaeso.toml:/etc/kaeso/kaeso.toml:ro\n")
+        assert "./kaeso.toml:" in with_file, "the gateway's volumes take the settings file"
         said = refused(with_file)
         assert "KAESO_KPMR_INTERVAL (kpmr.interval) is 2m" in said
 

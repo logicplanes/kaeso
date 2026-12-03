@@ -1050,15 +1050,10 @@ impl WorstCase {
                 .and_then(|(w, h)| u64::from(w).checked_mul(u64::from(h))),
             ..crate::cost::MediaUnits::default()
         };
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                ..p.clone()
-            })
-        });
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let output_price = prices.output_image_price.or(prices.output_price);
         let output = match (prices.output_limit, output_price) {
             (_, None) => Some(0),
@@ -1108,7 +1103,7 @@ impl WorstCase {
         let dearest = prices
             .unit_prices
             .as_deref()
-            .map(|list| dearest_by_unit(list, Clone::clone));
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let unmeasured = heard == Some(None) && priced_by_length(dearest.as_deref());
         let mut priced = Fields {
             unit_prices: dearest,
@@ -1136,16 +1131,10 @@ impl WorstCase {
         prices: &Fields,
     ) -> WorstCase {
         let heard = crate::cost::longest_audio_ms(&r.audio);
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                duration: None,
-                ..p.clone()
-            })
-        });
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let unmeasured = heard.is_none() && priced_by_length(dearest.as_deref());
         let by_token = [
             prices.input_price,
@@ -1198,16 +1187,10 @@ impl WorstCase {
     #[must_use]
     pub fn hearing(self, g: &kaeso_kpp::GenerateRequest, prices: &Fields) -> (WorstCase, bool) {
         let longest = crate::cost::longest_heard_ms(g);
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                duration: None,
-                ..p.clone()
-            })
-        });
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let priced = Fields {
             unit_prices: dearest,
             ..Fields::default()
@@ -1229,33 +1212,38 @@ impl WorstCase {
     }
 
     // Every video at the dearest price per video or second of the model, whatever its
-    // resolution, sound or length, and token-priced video up to the model's output limit. A
-    // job without a length priced by the second, or by the token without a limit, has no bound.
+    // resolution, sound, mode or length, and token-priced video up to the model's output limit,
+    // at its output price or its dearest price per million video tokens. A job without a length
+    // priced by the second, or by the token without a limit, has no bound.
     fn of_videos(r: &kaeso_kpp::VideoRequest, prices: &Fields) -> WorstCase {
         let count = u64::from(r.count.unwrap_or(1).max(1));
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
+        let per_time = dearest.as_ref().is_some_and(|top| {
+            top.iter()
+                .any(|p| matches!(p.per.as_str(), "second" | "minute" | "hour"))
+        });
+        let per_token = dearest
+            .iter()
+            .flatten()
+            .any(|p| p.per == "million_video_tokens" && p.of == "output");
+        let video_tokens = if per_token {
+            prices.output_limit.map(|l| l.saturating_mul(count))
+        } else {
+            Some(0)
+        };
         let units = crate::cost::MediaUnits {
             output_videos: count,
             output_ms: r.seconds.map_or(0, |s| {
                 u64::from(s).saturating_mul(1000).saturating_mul(count)
             }),
+            video_tokens: video_tokens.unwrap_or(0),
             ..crate::cost::MediaUnits::default()
         };
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                duration: None,
-                ..p.clone()
-            })
-        });
-        let per_time = dearest.as_ref().is_some_and(|top| {
-            top.iter()
-                .any(|p| matches!(p.per.as_str(), "second" | "minute" | "hour"))
-        });
         let output = match (prices.output_limit, prices.output_price) {
-            (_, None) => Some(0),
+            (_, None) => video_tokens,
             (limit, Some(_)) => limit.map(|l| l.saturating_mul(count)),
         };
         let usage = kaeso_kpp::Usage::new(0, output.unwrap_or(0));
@@ -2695,6 +2683,58 @@ mod tests {
             openai(),
         );
         assert!(!unbounded.bounded);
+    }
+
+    #[test]
+    fn a_video_reserves_its_dearest_mode_and_video_tokens_up_to_the_output_limit() {
+        use kaeso_kpp::{Request, VideoOperation, VideoRequest};
+        let price = |per: &str, usd: Decimal, mode: Option<&str>, video: Option<bool>| {
+            crate::catalogue::UnitPrice {
+                per: per.into(),
+                of: "output".into(),
+                usd,
+                mode: mode.map(str::to_owned),
+                input_video: video,
+                voice_control: Some(false),
+                ..crate::catalogue::UnitPrice::default()
+            }
+        };
+        let kling = Fields {
+            unit_prices: Some(vec![
+                price("second", dec!(0.042), Some("std"), None),
+                price("second", dec!(0.07), Some("pro"), None),
+            ]),
+            ..Fields::default()
+        };
+        let mut r = VideoRequest::new("m", VideoOperation::Generate).with_prompt("a fox");
+        r.seconds = Some(10);
+        r.count = Some(2);
+        let w = WorstCase::of(&Request::Video(r.clone()), 400, &kling, openai());
+        assert_eq!(
+            (w.nano_usd, w.bounded),
+            (1_400_000_000, true),
+            "two clips of 10 s at pro"
+        );
+        let seedance = Fields {
+            unit_prices: Some(vec![
+                price("million_video_tokens", dec!(7), None, Some(false)),
+                price("million_video_tokens", dec!(4.3), None, Some(true)),
+            ]),
+            output_limit: Some(500_000),
+            ..Fields::default()
+        };
+        let w = WorstCase::of(&Request::Video(r.clone()), 400, &seedance, openai());
+        assert_eq!(
+            (w.nano_usd, w.output, w.bounded),
+            (7_000_000_000, 1_000_000, true),
+            "up to 500,000 video tokens a clip at the dearest price"
+        );
+        let unlimited = Fields {
+            output_limit: None,
+            ..seedance
+        };
+        let w = WorstCase::of(&Request::Video(r), 400, &unlimited, openai());
+        assert!(!w.bounded, "video tokens without a limit have no bound");
     }
 
     #[test]

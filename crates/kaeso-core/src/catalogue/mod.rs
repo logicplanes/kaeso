@@ -321,7 +321,14 @@ pub const UNITS: &[&str] = &[
     "million_characters",
     "video",
     "search",
+    "million_video_tokens",
 ];
+
+/// What a unit can be of: what a request sends, what it makes, or how long a realtime session
+/// lasts.
+pub const SIDES: &[&str] = &["input", "output", "session"];
+
+const TIME_UNITS: &[&str] = &["second", "minute", "hour"];
 
 const MAX_UNIT_PRICES: usize = 32;
 
@@ -337,10 +344,12 @@ const MAX_UNIT_PRICES: usize = 32;
 )]
 pub struct UnitPrice {
     #[doc = "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n\
-        `million_characters`, `video` or `search`, a web search the provider ran."]
+        `million_characters`, `video`, `million_video_tokens` (the video tokens the provider\n\
+        reports) or `search`, a web search the provider ran."]
     #[cfg_attr(feature = "openapi", schema(example = "image"))]
     pub per: String,
-    #[doc = "Whether the unit is of the input or the output: `input` or `output`."]
+    #[doc = "Whether the unit is of the input, the output or, for a second, minute or hour, a\n\
+        realtime session's length: `input`, `output` or `session`."]
     #[cfg_attr(feature = "openapi", schema(example = "output"))]
     pub of: String,
     #[doc = "USD per unit."]
@@ -366,6 +375,31 @@ pub struct UnitPrice {
     #[doc = "The length in whole seconds of the video it applies to, for prices per video."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration: Option<u32>,
+    #[doc = "The generation mode it applies to, as the provider spells it, such as Kling's\n\
+        `pro` or HeyGen's `reference_to_video`."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(example = "pro"))]
+    pub mode: Option<String>,
+    #[doc = "The image style it applies to, as the provider spells it, such as Recraft's\n\
+        `vector_illustration`."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(example = "vector_illustration"))]
+    pub style: Option<String>,
+    #[doc = "Whether it applies to video whose speech uses the voices the request names\n\
+        (`true`) or not (`false`)."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_control: Option<bool>,
+    #[doc = "Whether it applies to requests that send a video (`true`) or none (`false`)."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_video: Option<bool>,
+    #[doc = "The most pixels an image it applies to has, width times height."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(example = 2610000))]
+    pub max_pixels: Option<u64>,
+    #[doc = "The length in seconds a video it applies to is longer than."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(example = 15))]
+    pub duration_above: Option<u32>,
     #[doc = "Whether the provider publishes the price only as an estimate."]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub estimate: bool,
@@ -387,7 +421,35 @@ impl UnitPrice {
             audio: u.audio,
             minimum_seconds: u.minimum_seconds,
             duration: u.duration,
+            mode: u.mode.clone(),
+            style: u.style.clone(),
+            voice_control: u.voice_control,
+            input_video: u.input_video,
+            max_pixels: u.max_pixels,
+            duration_above: u.duration_above,
             estimate: u.estimate,
+        }
+    }
+
+    /// Whether Kaeso counts `per` of `of`: a known unit of the input or the output, or a
+    /// realtime session's length in seconds, minutes or hours.
+    pub fn applies(per: &str, of: &str) -> bool {
+        UNITS.contains(&per)
+            && SIDES.contains(&of)
+            && (of != "session" || TIME_UNITS.contains(&per))
+    }
+
+    /// The same price for any request: without the conditions that choose between a unit's
+    /// prices, keeping the least a request is billed for.
+    #[must_use]
+    pub fn without_conditions(&self) -> UnitPrice {
+        UnitPrice {
+            per: self.per.clone(),
+            of: self.of.clone(),
+            usd: self.usd,
+            minimum_seconds: self.minimum_seconds,
+            estimate: self.estimate,
+            ..UnitPrice::default()
         }
     }
 }
@@ -607,8 +669,15 @@ impl Fields {
             input_audio_price: pricing.input_audio,
             output_audio_price: pricing.output_audio,
             reasoning_price: pricing.reasoning,
-            unit_prices: (!pricing.per_unit.is_empty())
-                .then(|| pricing.per_unit.iter().map(UnitPrice::from_kpmr).collect()),
+            unit_prices: (!pricing.per_unit.is_empty() || !pricing.per_unit_strict.is_empty())
+                .then(|| {
+                    pricing
+                        .per_unit
+                        .iter()
+                        .chain(&pricing.per_unit_strict)
+                        .map(UnitPrice::from_kpmr)
+                        .collect()
+                }),
             currency: None,
             egress_dialect: m.egress_dialect().or(match m.kind.as_deref() {
                 Some("embedding") => Some(DialectId::OpenAiEmbeddings),
@@ -801,8 +870,7 @@ impl Fields {
         }
         let units = self.unit_prices.as_deref().unwrap_or_default();
         let unit_ok = |u: &UnitPrice| {
-            UNITS.contains(&u.per.as_str())
-                && matches!(u.of.as_str(), "input" | "output")
+            UnitPrice::applies(&u.per, &u.of)
                 && !u.usd.is_sign_negative()
                 && u.usd <= max_price
                 && u.usd.scale() <= 9
@@ -964,13 +1032,15 @@ impl Fields {
             return Ok(());
         }
         let embeds = self.egress_dialect.is_some_and(|d| EMBEDDINGS.contains(&d));
+        // A realtime model priced by its session's length bills none of its tokens.
+        let by_session = self.unit_prices.iter().flatten().any(|u| u.of == "session");
         let missing: Vec<&str> = [
             ("input_modalities", self.input_modalities.is_none()),
             ("output_modalities", self.output_modalities.is_none()),
             ("context_limit", self.context_limit.is_none()),
             ("output_limit", self.output_limit.is_none() && !embeds),
-            ("input_price", self.input_price.is_none()),
-            ("output_price", self.output_price.is_none()),
+            ("input_price", self.input_price.is_none() && !by_session),
+            ("output_price", self.output_price.is_none() && !by_session),
             ("egress_dialect", self.egress_dialect.is_none()),
         ]
         .into_iter()

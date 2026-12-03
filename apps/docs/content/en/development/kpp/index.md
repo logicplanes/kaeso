@@ -305,6 +305,7 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [OpenAI Responses](openai-responses.md): Find where every field of the Responses format goes in KPP.
 - [Responses providers](openai-responses-providers.md): See how the Responses codec adapts to each provider that speaks the format.
 - [OpenAI Embeddings](openai-embeddings.md): Find where every field of the Embeddings format goes in KPP.
+- [OpenAI model listings](openai-models.md): Find where every field of OpenAI's model listing goes in KPP, for every OpenAI codec.
 - [Gemini API](gemini.md): Find where every field of the Gemini API goes in KPP, embeddings included.
 - [Amazon Bedrock Converse](bedrock-converse.md): See how generation requests map to Bedrock's Converse API and its binary stream.
 - [OpenAI Images](openai-images.md): Find where every field of OpenAI's Images API goes in KPP, and how each provider takes it.

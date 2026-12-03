@@ -750,6 +750,8 @@ fn first_of(events: &[StreamEvent]) -> Seen {
         match event {
             StreamEvent::Error(err) => return Seen::Error(err.clone()),
             StreamEvent::ResponseStart(_) | StreamEvent::Extra(_) => {}
+            // A count the provider reported so far comes before the error of a reply that breaks.
+            StreamEvent::ResponseDelta(d) if d.stop.is_none() => {}
             _ => return Seen::Output,
         }
     }
@@ -2135,6 +2137,47 @@ mod tests {
         let (found, replayed) = peek_at(&stream[..cut]).await;
         assert!(found.is_none(), "{found:?}");
         assert_eq!(replayed, &stream[..cut]);
+    }
+
+    // The provider's running count, which a Chat stream that breaks reports before its error, is
+    // no output: the error still fails the attempt.
+    #[tokio::test]
+    async fn a_count_so_far_before_an_error_is_no_output() {
+        let path = kaeso_testkit::mock_provider::kpp_fixtures()
+            .join("openai_chat/streams/usage-every-chunk.sse");
+        let stream = std::fs::read_to_string(path).unwrap();
+        let first = stream.split_inclusive("\n\n").next().unwrap();
+        let sent = format!(
+            "{first}data: {{\"error\":{{\"message\":\"Overloaded.\",\"type\":\"server_error\"}}}}\n\n"
+        );
+        let ctx = kaeso_codecs::EgressCtx::for_kind(
+            RequestKind::Generate,
+            kaeso_kpp::StreamMode::on(true),
+        );
+        let decoder =
+            || kaeso_codecs::dispatch::stream_decoder(DialectId::OpenAiChat, &ctx).unwrap();
+        let lines = || {
+            kaeso_upstream::ByteStream::replay(
+                sent.as_bytes()
+                    .split_inclusive(|b| *b == b'\n')
+                    .map(Bytes::copy_from_slice)
+                    .collect(),
+            )
+        };
+        let found = peek(&mut lines(), decoder(), Duration::from_secs(15)).await;
+        assert!(found.is_some_and(|e| e.message.contains("Overloaded.")));
+        let kept = peek_keep(&mut lines(), decoder(), Duration::from_secs(15)).await;
+        assert!(matches!(kept, Err(e) if e.message.contains("Overloaded.")));
+
+        // A stream that ends with nothing but the count is put back for the pump to report.
+        let mut chunks =
+            kaeso_upstream::ByteStream::replay(vec![Bytes::copy_from_slice(first.as_bytes())]);
+        assert!(
+            peek(&mut chunks, decoder(), Duration::from_secs(15))
+                .await
+                .is_none()
+        );
+        assert_eq!(chunks.next().await.unwrap().unwrap(), first.as_bytes());
     }
 
     #[tokio::test]

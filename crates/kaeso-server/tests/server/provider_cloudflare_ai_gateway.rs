@@ -192,7 +192,8 @@ async fn the_request_log_counts_every_token_of_a_stream_wherever_it_ends() {
             .await;
         assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
         // Events sent, then a broken connection or the end; chunk 7 finishes the reply.
-        for (events, cut) in [(4, true), (7, false), (8, false), (10, false)] {
+        for (events, cut) in [(4, true), (4, false), (7, false), (8, false), (10, false)] {
+            let broken = events < 7;
             for anthropic in [false, true] {
                 let case = format!(
                     "content logging {logging}, {events} events, cut {cut}, Messages app {anthropic}"
@@ -212,7 +213,7 @@ async fn the_request_log_counts_every_token_of_a_stream_wherever_it_ends() {
                 body["stream"] = json!(true);
                 let r = call(&env, path, Some(&env.key), anthropic, Some(body)).await;
                 assert_eq!(r.status, StatusCode::OK, "{case}: {}", r.text());
-                let completion = if cut { 5 } else { 11 };
+                let completion = if broken { 5 } else { 11 };
                 if !anthropic {
                     let usage: Vec<Value> = r
                         .text()
@@ -234,22 +235,16 @@ async fn the_request_log_counts_every_token_of_a_stream_wherever_it_ends() {
                 }
                 let id = r.header("kaeso-request-id").unwrap().to_owned();
                 let o = env.capture.recorded(&id).await;
-                assert_eq!(o.status, if cut { 502 } else { 200 }, "{case}");
+                assert_eq!(o.status, if broken { 502 } else { 200 }, "{case}");
                 let u = o.usage.clone().unwrap();
-                if cut && (logging || anthropic) {
-                    // The decoder reports no usage for a reply cut before its finish; the log
-                    // estimates it.
-                    assert!(o.usage_estimated, "{case}: {u:?}");
-                    continue;
-                }
-                assert!(!o.usage_estimated, "{case}");
+                assert!(!o.usage_estimated, "{case}: {u:?}");
                 assert_eq!(
                     (u.total_input_tokens(), u.output_tokens),
                     (13, completion),
                     "{case}"
                 );
                 let (_, cost) = kaeso_server::services::usage::costed(&o);
-                let expected = if cut {
+                let expected = if broken {
                     rust_decimal::Decimal::ZERO
                 } else {
                     priced(13, 11)

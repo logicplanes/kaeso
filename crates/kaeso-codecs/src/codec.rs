@@ -187,8 +187,10 @@ pub trait StreamDecoder: Send + sealed::Sealed {
     fn finish(&mut self) -> Vec<StreamEvent>;
     /// Releases the events the decoder still holds back, such as a Chat Completions tool call
     /// waiting for its `id` and `name`, for a stream that ends without [`finish`](Self::finish):
-    /// the provider's connection broke, the app left, or the gateway ended the stream. Unlike
-    /// `finish`, it adds no error for the unfinished reply. The decoder takes no more bytes after.
+    /// the provider's connection broke, the app left, or the gateway ended the stream. A usage
+    /// the provider counted so far comes as a [`ResponseDelta`](kaeso_kpp::ResponseDelta) without
+    /// a stop reason. Unlike `finish`, it adds no error for the unfinished reply. The decoder
+    /// takes no more bytes after.
     fn flush(&mut self) -> Vec<StreamEvent> {
         Vec::new()
     }

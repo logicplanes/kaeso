@@ -164,6 +164,7 @@ const ROWS: &[Row] = &[
     s("logs.buffer_size", "KAESO_LOGS_BUFFER_SIZE", Text, Some("256MiB"), false, "Memory for request log rows waiting for ClickHouse; the oldest rows are dropped beyond it."),
     s("logs.flush_interval", "KAESO_LOGS_FLUSH_INTERVAL", Text, Some("1s"), false, "How often buffered log rows are written to ClickHouse."),
     s("logs.flush_rows", "KAESO_LOGS_FLUSH_ROWS", Integer, Some("5000"), false, "Write buffered log rows as soon as this many are waiting."),
+    s("usage.spool_dir", "KAESO_USAGE_SPOOL_DIR", Text, Some("/var/lib/kaeso/spool"), false, "Folder where usage that PostgreSQL could not take while the gateway stopped waits for the next gateway to start, on a volume that outlives the container; `off` turns it off."),
     s("otel.endpoint", "KAESO_OTEL_ENDPOINT", Text, None, false, "The OTLP/HTTP address of a trace collector, such as `http://otel-collector:4318`: Kaeso sends a trace of each model request and tool call to its `/v1/traces`. Unset sends none."),
     s("otel.headers", "KAESO_OTEL_HEADERS", Text, None, true, "Headers for the collector, as `name=value` pairs separated by commas, such as `authorization=Bearer <token>`."),
     s("otel.service_name", "KAESO_OTEL_SERVICE_NAME", Text, Some("kaeso-gateway"), false, "The `service.name` of the exported traces."),

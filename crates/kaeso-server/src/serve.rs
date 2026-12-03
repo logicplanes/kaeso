@@ -61,6 +61,7 @@ pub(crate) const SHUTDOWN_FLUSH_INTERVAL: Duration = Duration::from_secs(1);
 const METRICS_SHUTDOWN_GRACE: Duration = Duration::from_secs(1);
 const IN_FLIGHT_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
 const LOG_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
+const USAGE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
 const TRACE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 const OVERDUE_ANSWER_WAIT: Duration = Duration::from_secs(1);
 const METRICS_MAX_CONNECTIONS: usize = 64;
@@ -262,6 +263,7 @@ pub async fn run(
     crate::jobs::spawn_all(&state, &shutdown);
     let flushing = CancellationToken::new();
     spawn_usage_flusher(state.clone(), shutdown.clone(), flushing.clone());
+    crate::services::usage::spool::spawn_replay(state.clone());
     crate::services::logs::spawn_writer(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
@@ -319,11 +321,13 @@ pub async fn run(
         tracing::error!(open, "requests could not record their outcome at shutdown");
     }
     flushing.cancel();
-    match crate::services::usage::flush(&state).await {
-        Ok(n) => tracing::info!(rows = n, "usage written"),
-        Err(e) => tracing::error!(error = %e, "cannot write the last usage at shutdown"),
-    }
-    let written = crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT).await;
+    // Usage goes to PostgreSQL and logs to ClickHouse: each gets its own window, side by side, so
+    // the stop takes no longer than with one of them.
+    let (usage, written) = tokio::join!(
+        crate::services::usage::flush_at_shutdown(&state, USAGE_FLUSH_SHUTDOWN_WAIT),
+        crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT),
+    );
+    tracing::info!(rows = usage.written, "usage written");
     let left = state.logs.held();
     if left > 0 {
         tracing::error!(

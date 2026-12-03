@@ -3,7 +3,7 @@
 # Docs: https://docs.kaeso.app/self-hosting/platforms/dokploy
 services:
   edge:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9
     restart: unless-stopped
     command: ["kaeso-edge"]
     security_opt: [no-new-privileges:true]
@@ -30,14 +30,14 @@ services:
         condition: service_healthy
 
   gateway:
-    image: ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     read_only: true
     mem_limit: 2g
     pids_limit: 1024
-    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write logs and send mail.
+    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
     stop_grace_period: 75s
     ulimits:
       nofile: { soft: 65536, hard: 65536 }
@@ -60,6 +60,9 @@ services:
       KAESO_METRICS_LISTEN: 127.0.0.1:9100
       KAESO_SEARCH_ENGINES: ${KAESO_SEARCH_ENGINES:-false}
       KAESO_LOG_FORMAT: json
+    # Usage PostgreSQL can't take while the gateway stops waits here for its next start.
+    volumes:
+      - gateway_spool:/var/lib/kaeso/spool
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,7 +72,7 @@ services:
         condition: service_started
 
   console:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -194,6 +197,7 @@ services:
       retries: 30
 
 volumes:
+  gateway_spool:
   postgres:
   clickhouse:
   valkey:

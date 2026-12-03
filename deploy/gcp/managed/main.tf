@@ -18,8 +18,8 @@ provider "google" {
 }
 
 locals {
-  gateway_image = "ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.8"
-  console_image = "ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8"
+  gateway_image = "ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.9"
+  console_image = "ghcr.io/logicplanes/kaeso-console:0.7.5-rc.9"
   api_paths     = ["/v1/*", "/v1beta/*", "/v2/*", "/platform/*", "/mcp", "/mcp/*", "/oauth/*", "/ingest/*", "/.well-known/oauth-*"]
   # Cloud Run's own front end and Google's load balancer proxies sit between the client and the gateway.
   trusted_proxies = "169.254.0.0/16,130.211.0.0/22,35.191.0.0/16,fe80::/10,127.0.0.0/8,::1/128"
@@ -265,6 +265,11 @@ resource "google_cloud_run_v2_service" "gateway" {
       env {
         name  = "KAESO_LOG_FORMAT"
         value = "json"
+      }
+      # Cloud Run keeps no disk past an instance, so usage has no spool to wait in.
+      env {
+        name  = "KAESO_USAGE_SPOOL_DIR"
+        value = "off"
       }
       env {
         name = "KAESO_POSTGRES_URL"

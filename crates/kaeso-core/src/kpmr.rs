@@ -80,10 +80,13 @@ pub struct Pricing {
     pub reasoning: Option<Decimal>,
     #[serde(default, deserialize_with = "unit_prices")]
     pub per_unit: Vec<UnitPrice>,
+    #[serde(default, deserialize_with = "strict_unit_prices")]
+    pub per_unit_strict: Vec<UnitPrice>,
 }
 
-/// A price per image, megapixel, second, minute, hour, million characters or video, for the
-/// requests whose conditions match; a condition that is `None` matches any request.
+/// A price per image, megapixel, second, minute, hour, million characters, video or million
+/// video tokens, for the requests whose conditions match; a condition that is `None` matches
+/// any request.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnitPrice {
     pub per: String,
@@ -103,8 +106,41 @@ pub struct UnitPrice {
     #[serde(default)]
     pub duration: Option<u32>,
     #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub style: Option<String>,
+    #[serde(default)]
+    pub voice_control: Option<bool>,
+    #[serde(default)]
+    pub input_video: Option<bool>,
+    #[serde(default)]
+    pub max_pixels: Option<u64>,
+    #[serde(default)]
+    pub duration_above: Option<u32>,
+    #[serde(default)]
     pub estimate: bool,
 }
+
+/// The fields of a unit price this gateway applies: a strict unit price with any other field set
+/// has a condition the gateway can't check.
+const UNIT_PRICE_FIELDS: &[&str] = &[
+    "per",
+    "of",
+    "usd",
+    "size",
+    "quality",
+    "resolution",
+    "audio",
+    "minimum_seconds",
+    "duration",
+    "mode",
+    "style",
+    "voice_control",
+    "input_video",
+    "max_pixels",
+    "duration_above",
+    "estimate",
+];
 
 fn required_price<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
     price(d)?.ok_or_else(|| serde::de::Error::custom("a unit price needs `usd`"))
@@ -121,6 +157,30 @@ fn unit_prices<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<UnitPrice>, D::Err
         .into_iter()
         .filter_map(|item| serde_json::from_value(item).ok())
         .collect())
+}
+
+// One strict price this gateway can't apply, with a condition or unit it doesn't know, leaves out
+// the whole list: the others alone would bill the cases that price covers at another price.
+fn strict_unit_prices<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<UnitPrice>, D::Error> {
+    let Some(Value::Array(items)) = Option::<Value>::deserialize(d)? else {
+        return Ok(Vec::new());
+    };
+    Ok(items
+        .into_iter()
+        .map(strict_unit_price)
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default())
+}
+
+fn strict_unit_price(item: Value) -> Option<UnitPrice> {
+    let Value::Object(fields) = &item else {
+        return None;
+    };
+    let known = fields
+        .iter()
+        .all(|(k, v)| v.is_null() || UNIT_PRICE_FIELDS.contains(&k.as_str()));
+    let price: UnitPrice = serde_json::from_value(item).ok()?;
+    (known && crate::catalogue::UnitPrice::applies(&price.per, &price.of)).then_some(price)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1233,6 +1293,135 @@ mod tests {
         );
         let back: Catalogue = serde_json::from_value(stored).unwrap();
         assert_eq!(back, parsed.catalogue);
+    }
+
+    fn strict_feed(strict: &str) -> Vec<u8> {
+        catalogue(&format!(
+            r#"{{"openai": {{"models": {{"clip": {{"id": "clip", "kind": "video", "pricing": {{
+                "unit": "usd_per_million_tokens", "input": null, "output": null,
+                "per_unit": [{{"per": "second", "of": "output", "usd": "0.5", "resolution": "1080p"}}],
+                "per_unit_strict": {strict}}}}}}}}}}}"#
+        ))
+    }
+
+    fn strict_prices(strict: &str) -> Vec<UnitPrice> {
+        parse(&strict_feed(strict), &known_ids())
+            .unwrap()
+            .catalogue
+            .model("openai", "clip")
+            .unwrap()
+            .pricing
+            .clone()
+            .unwrap()
+            .per_unit_strict
+    }
+
+    const KLING: &str = r#"[
+        {"per": "second", "of": "output", "usd": "0.042", "mode": "std", "style": null, "voice_control": null,
+         "input_video": null, "max_pixels": null, "duration_above": null, "size": null, "quality": null,
+         "resolution": null, "audio": null, "duration": null, "minimum_seconds": null, "estimate": false},
+        {"per": "second", "of": "output", "usd": "0.14", "mode": "pro", "audio": true, "voice_control": false,
+         "duration_above": 15, "max_pixels": 2610000, "input_video": true, "style": "vector_illustration"},
+        {"per": "million_video_tokens", "of": "output", "usd": "7"},
+        {"per": "second", "of": "session", "usd": "0.0008334", "a_later_condition": null}
+    ]"#;
+
+    #[test]
+    fn strict_unit_prices_are_read_with_every_condition_this_gateway_knows() {
+        let prices = strict_prices(KLING);
+        assert_eq!(prices.len(), 4);
+        assert_eq!(prices[0].mode.as_deref(), Some("std"));
+        assert_eq!(
+            prices[1],
+            UnitPrice {
+                per: "second".into(),
+                of: "output".into(),
+                usd: dec!(0.14),
+                mode: Some("pro".into()),
+                audio: Some(true),
+                voice_control: Some(false),
+                duration_above: Some(15),
+                max_pixels: Some(2_610_000),
+                input_video: Some(true),
+                style: Some("vector_illustration".into()),
+                ..UnitPrice::default()
+            }
+        );
+        assert_eq!(prices[2].per, "million_video_tokens");
+        assert_eq!(
+            prices[3].of, "session",
+            "a field that is null names no condition"
+        );
+        let model = parse(&strict_feed(KLING), &known_ids()).unwrap().catalogue;
+        let pricing = model
+            .model("openai", "clip")
+            .unwrap()
+            .pricing
+            .clone()
+            .unwrap();
+        assert_eq!(
+            pricing.per_unit.len(),
+            1,
+            "`per_unit`, what earlier gateways read, keeps only its own prices"
+        );
+    }
+
+    #[test]
+    fn one_strict_price_this_gateway_cant_apply_leaves_out_all_of_them() {
+        let later = |entry: &str| {
+            strict_prices(&format!(
+                r#"[{{"per": "second", "of": "output", "usd": "0.042", "mode": "std"}}, {entry}]"#
+            ))
+        };
+        for entry in [
+            r#"{"per": "second", "of": "output", "usd": "0.07", "mode": "pro", "a_later_condition": "on"}"#,
+            r#"{"per": "second", "of": "output", "usd": "0.07", "mode": 2}"#,
+            r#"{"per": "furlong", "of": "output", "usd": "0.07"}"#,
+            r#"{"per": "image", "of": "session", "usd": "0.07"}"#,
+            r#"{"per": "second", "of": "backwards", "usd": "0.07"}"#,
+            r#"{"per": "second", "of": "output"}"#,
+            r#""pro""#,
+        ] {
+            assert_eq!(later(entry), [], "{entry}");
+        }
+        assert_eq!(strict_prices(r#"{"per": "second"}"#), []);
+        assert_eq!(strict_prices("null"), []);
+        let doc = strict_feed(
+            r#"[{"per": "second", "of": "output", "usd": "1", "mode": "pro", "a_later_condition": "on"}]"#,
+        );
+        let parsed = parse(&doc, &known_ids()).unwrap();
+        assert!(
+            parsed.skipped.is_empty(),
+            "the model and its other prices stay"
+        );
+        let clip = parsed.catalogue.model("openai", "clip").unwrap();
+        assert_eq!(clip.pricing.as_ref().unwrap().per_unit[0].usd, dec!(0.5));
+    }
+
+    #[test]
+    fn a_gateway_that_reads_only_per_unit_finds_no_strict_price() {
+        #[derive(Deserialize)]
+        struct EarlierPricing {
+            #[serde(default, deserialize_with = "unit_prices")]
+            per_unit: Vec<UnitPrice>,
+        }
+        #[derive(Deserialize)]
+        struct EarlierModel {
+            pricing: EarlierPricing,
+        }
+        let doc: Value = serde_json::from_slice(&strict_feed(KLING)).unwrap();
+        let earlier: EarlierModel =
+            serde_json::from_value(doc["providers"]["openai"]["models"]["clip"].clone()).unwrap();
+        assert_eq!(
+            earlier
+                .pricing
+                .per_unit
+                .iter()
+                .map(|u| (u.per.as_str(), u.usd))
+                .collect::<Vec<_>>(),
+            [("second", dec!(0.5))],
+            "earlier gateways read only `per_unit`, so no strict price reaches them"
+        );
     }
 
     #[derive(Debug, Deserialize)]

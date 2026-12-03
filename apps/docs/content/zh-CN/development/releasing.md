@@ -83,7 +83,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 | `internal` | 省略 |
 | `area: gateway`、`area: kpp`、`area: console`、`area: ui library`、`area: documentation`、`area: self-hosting` | 分节中的主题。只有恰好一个领域标签时才会设置主题 |
 
-**Labels** 工作流在每次推送时按 `.github/labeler.yml` 根据改动的文件设置领域标签和 `internal`。手动设置的标签只保留到下一次推送。当标题的第一个词选不中正确的分节时，维护者会设置类型标签；当升级需要使用者做出改动时，维护者会设置 `breaking`。
+**Labels** 工作流在每次推送时按 `.github/labeler.yml` 根据改动的文件设置领域标签和 `internal`。来自 fork 的拉取请求不运行该工作流，其标签由维护者设置。手动设置的标签只保留到下一次推送。当标题的第一个词选不中正确的分节时，维护者会设置类型标签；当升级需要使用者做出改动时，维护者会设置 `breaking`。
 
 ## 制作一个版本
 

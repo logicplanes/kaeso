@@ -240,6 +240,11 @@ def test_the_aws_health_check_runs_a_name_the_pinned_image_and_this_build_both_h
     assert "ln -s kaeso-gateway /bin-out/kaeso" in dockerfile and "COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/" in dockerfile
 
 
+def test_aws_offers_hybrid_post_quantum_key_exchange_at_the_load_balancer(managed_aws):
+    listeners = [r["Properties"] for r in managed_aws["Resources"].values() if r["Type"] == "AWS::ElasticLoadBalancingV2::Listener"]
+    assert [l.get("SslPolicy") for l in listeners if l["Protocol"] == "HTTPS"] == ["ELBSecurityPolicy-TLS13-1-2-PQ-2025-09"]
+
+
 def test_aws_routes_api_paths_to_the_gateway_and_keeps_the_data_stores_private(managed_aws):
     resources = managed_aws["Resources"]
     rules = [r for r in resources.values() if r["Type"] == "AWS::ElasticLoadBalancingV2::ListenerRule"]
@@ -581,6 +586,27 @@ def test_every_template_gives_the_gateway_and_the_console_one_search_engines_val
         block = block[: block.index("\nresource ")] if "\nresource " in block else block
         assert 'name  = "KAESO_SEARCH_ENGINES"\n        value = tostring(var.search_engines)' in block, service
     assert re.search(r'variable "search_engines" \{\n.*\n  type        = bool\n  default     = false\n\}', (ROOT / "deploy/gcp/managed/variables.tf").read_text())
+
+
+def test_the_gateway_keeps_its_usage_spool_on_a_volume_or_turns_it_off_where_no_disk_outlives_it(app_spec, deploy_template, render, caprover, fly):
+    for file in ("deploy/coolify/compose.yaml", "deploy/dokploy/docker-compose.yml"):
+        compose = yaml.safe_load((ROOT / file).read_text())
+        assert compose["services"]["gateway"]["volumes"] == ["gateway_spool:/var/lib/kaeso/spool"], file
+        assert "gateway_spool" in compose["volumes"], file
+    assert caprover["services"]["$$cap_appname-gateway"]["volumes"] == ["$$cap_appname-gateway-spool:/var/lib/kaeso/spool"]
+
+    gateway = {e["key"]: e for e in {s["name"]: s for s in render["services"]}["kaeso-gateway"]["envVars"]}
+    assert gateway["KAESO_USAGE_SPOOL_DIR"]["value"] == "off"
+    for spec in (app_spec, deploy_template["spec"]):
+        [component] = [s for s in spec["services"] if s["name"] == "kaeso-gateway"]
+        assert {e["key"]: e.get("value") for e in component["envs"]}["KAESO_USAGE_SPOOL_DIR"] == "off"
+    railway = (ROOT / ".railway/railway.ts").read_text()
+    assert 'KAESO_USAGE_SPOOL_DIR: "off"' in railway[railway.index('service("kaeso-gateway"') : railway.index('service("kaeso-console"')]
+    assert fly["gateway"]["env"]["KAESO_USAGE_SPOOL_DIR"] == "off"
+    assert '- { Name: KAESO_USAGE_SPOOL_DIR, Value: "off" }' in (ROOT / "deploy/aws/managed.yaml").read_text()
+    gcp = (ROOT / "deploy/gcp/managed/main.tf").read_text()
+    block = gcp[gcp.index('resource "google_cloud_run_v2_service" "gateway"') : gcp.index('resource "google_cloud_run_v2_service" "console"')]
+    assert 'name  = "KAESO_USAGE_SPOOL_DIR"\n        value = "off"' in block
 
 
 def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter_the_install():

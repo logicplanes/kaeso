@@ -351,6 +351,22 @@ Webhook 的地址由组织管理员选择，因此网关会像对待 MCP 服务�
 | `KAESO_LOGS_FLUSH_INTERVAL`<br>`logs.flush_interval` | 文本 | `1s` | 网关把等待中的行写入 ClickHouse 的间隔。 |
 | `KAESO_LOGS_FLUSH_ROWS`<br>`logs.flush_rows` | 整数 | `5000` | 等待的行数达到此值时立即写入，至少为 1。 |
 
+### 用量暂存区
+
+| 变量<br>TOML 键 | 类型 | 默认值 | 作用 |
+| --- | --- | --- | --- |
+| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | 文本 | `/var/lib/kaeso/spool` | 网关停止时 PostgreSQL 未能接收的用量在此文件夹中等待下次启动：一个绝对路径，或 `off`。 |
+
+网关每 10 秒把统计到的用量写入 PostgreSQL，开始停止后改为每秒一次。停止的最后阶段，它与请求日志的最后一次写入同时进行，最多再尝试 10 秒。届时 PostgreSQL 仍未接收的用量（因为无法连接或写入冲突）会写入此文件夹中的一个文件。下一个使用该文件夹启动的网关会在后台写入这些用量并删除文件。PostgreSQL 会把每次用量写入的 ID 保留 30 天，因此两个网关都写入的用量，或者网关在停止前刚写入的用量，只计一次。
+
+| 模板 | 暂存区 |
+| --- | --- |
+| Compose 包、Coolify、Dokploy、CapRover | 卷 `kaeso_gateway_spool`（CapRover：`<app>-gateway-spool`），由所有网关共享 |
+| [Kubernetes](platforms/kubernetes.md#用量暂存区) | Pod 自己的文件夹，除非 `gateway.usageSpool.existingClaim` 指定了一个 claim |
+| AWS、Google Cloud、Fly.io、Render、Railway、DigitalOcean | `off`：这些平台上没有比实例存活更久的磁盘。挂载一个卷并把文件夹指向它即可开启 |
+
+暂存区关闭，或网关无法写入该文件夹时，这 10 秒后 PostgreSQL 仍未接收的用量会丢失。网关会在日志中记录行数，并计入 `kaeso_usage_rows_dropped_total`；无法写入该文件夹的网关会在每次启动时在日志中说明（[指标](monitoring.md#指标)）。暂存文件包含带项目、密钥和成员 ID 的用量计数，从不包含请求内容。
+
 ### 追踪
 
 网关可以把每个模型请求和 MCP 工具调用的追踪发送到 OpenTelemetry collector（[追踪](monitoring.md#追踪)）。

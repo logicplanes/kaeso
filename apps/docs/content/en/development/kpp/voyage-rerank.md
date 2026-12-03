@@ -57,7 +57,7 @@ Voyage AI answers `{"detail": "<text>"}` with no code. The status gives the kind
 
 ## Models
 
-Voyage AI serves no model listing: `GET /v1/models` and `GET /v1/models/{model}` answer 404 (recorded 2026-11-14), so **Check availability** calls its models inconclusive. The codec reads and writes listings in OpenAI's shape ([models](openai-chat.md#models)).
+Voyage AI serves no model listing: `GET /v1/models` and `GET /v1/models/{model}` answer 404 (recorded 2026-11-14), so **Check availability** calls its models inconclusive. The codec reads and writes listings in OpenAI's shape ([models](openai-models.md)).
 
 ## Providers that use this format
 

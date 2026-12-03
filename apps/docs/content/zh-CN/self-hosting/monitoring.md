@@ -57,6 +57,7 @@ services:
 | `kaeso_gateway_overhead_seconds{provider}` | Kaeso 调用服务商之前自身花费的时间，不含请求上传，也不含别名中失败步骤等待服务商的时间：校验密钥、转换格式和检查限额。分桶从 0.1 ms 开始。如果 `kaeso_time_to_first_byte_seconds` 没有同样上升，多出的耗时来自 Kaeso，而不是服务商 |
 | `kaeso_request_upload_seconds{provider}` | 应用发送请求体所用的时间。它随提示词的大小和应用的网络连接增长；这里的上升来自应用或网络，而不是 Kaeso |
 | `kaeso_upstream_errors_total{kind, provider}` | `overloaded`、`timeout` 或 `connect`：服务商故障。`authentication` 或 `billing`：某个服务商密钥需要处理 |
+| `kaeso_tls_key_exchanges_total{group, post_quantum}` | 网关建立的 TLS 连接，按协商出的密钥交换分类。重要连接（如连接服务商）出现 `post_quantum="false"`：说明对方尚未提供 ML-KEM。`kaeso-gateway tls check` 可以找出是哪个地址（[密钥交换](domains-and-tls.md#密钥交换)） |
 | `kaeso_alias_fallbacks_total{provider, reason}` | [别名路由](../concepts/alias-routes.md)中失败并回退、或因刚刚失败而被跳过的步骤，按步骤的服务商统计。某个服务商的数值上升，说明您的路由正在兜住一次故障 |
 | `kaeso_upstream_retries_total{provider, outcome}` | 步骤在连接中断、返回 5xx 或过载后重新发送给模型的请求（[别名路由](../concepts/alias-routes.md#回退)），按某次尝试得到应答（`answered`）或每次尝试都失败（`gave_up`）区分。`gave_up` 很多说明重试只是推迟了失败 |
 | `kaeso_retired_model_requests_total{outcome}` | 指定了已过停用日期的模型的步骤（[模型生命周期](../concepts/model-lifecycle.md)），按被拒绝（`refused`）或由替代模型应答（`replaced`）区分。出现 `refused` 说明仍有应用或别名在使用已停用的模型 |
@@ -69,7 +70,8 @@ services:
 | `kaeso_log_buffer_rows`、`kaeso_log_buffer_bytes` | 缓冲区持续增长：ClickHouse 不接受写入 |
 | `kaeso_log_rows_dropped_total`、`kaeso_clickhouse_write_failures_total` | 任何增长：日志行已丢失或面临丢失 |
 | `kaeso_otel_spans_total{outcome}` | 发给[追踪 collector](#追踪) 的 span：`exported`，导出失败时为 `failed`，因缓冲区已满、collector 拒绝或关闭而丢失的为 `dropped`。`dropped` 增长时：检查 collector 和 `KAESO_OTEL_ENDPOINT` |
-| `kaeso_usage_rows_dropped_total` | 任何增长：PostgreSQL 永久拒绝了用量记录，日志行 `a usage row cannot be recorded` 会说明原因 |
+| `kaeso_usage_rows_dropped_total` | 任何增长：PostgreSQL 永久拒绝了用量记录，日志行 `a usage row cannot be recorded` 会说明原因；或者网关在 PostgreSQL 无法连接时停止，且没有[用量暂存区](configuration.md#用量暂存区)可以保存这些用量 |
+| `kaeso_usage_rows_spooled_total`、`kaeso_usage_rows_replayed_total` | 正在停止的网关因 PostgreSQL 未接收而保存到[用量暂存区](configuration.md#用量暂存区)的用量，以及正在启动的网关从暂存区写入的用量。停止过程很少持续到被抓取；它的日志行 `waits in the spool` 会给出行数 |
 | `kaeso_media_jobs_given_up_total{kind}` | 任何增长：Kaeso 一天内都无法访问的、或服务商已不再知道的已启动视频（`video`）或图片生成（`image`）会在不计费的情况下被放弃，日志行 `given up unbilled` 会指出是哪一个 |
 | `kaeso_valkey_failures_total{operation}`、`kaeso_limits_fail_open_total{reason}` | Valkey 出现问题。在此期间，硬性预算以 503 拒绝请求，其他限额则不经检查直接放行 |
 | `kaeso_job_runs_total{job, outcome}` | 后台任务的 `outcome="failed"`。`job="kpmr_sync"` 是与 [KPMR](../kpmr/index.md) 的同步 |

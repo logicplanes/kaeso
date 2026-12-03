@@ -82,6 +82,7 @@ pub struct Config {
     pub response_cache: ResponseCacheConfig,
     pub body_limits: BodyLimitsConfig,
     pub logs: LogsConfig,
+    pub usage: UsageConfig,
     pub otel: OtelConfig,
     pub instance: InstanceConfig,
     pub log: LogConfig,
@@ -471,6 +472,20 @@ pub struct LogsConfig {
     #[serde(deserialize_with = "duration::deserialize")]
     pub flush_interval: Duration,
     pub flush_rows: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UsageConfig {
+    pub spool_dir: String,
+}
+
+impl UsageConfig {
+    /// Where usage PostgreSQL could not take at shutdown waits; `None` while the spool is off.
+    pub fn spool(&self) -> Option<std::path::PathBuf> {
+        let dir = self.spool_dir.trim();
+        (dir != "off").then(|| std::path::PathBuf::from(dir))
+    }
 }
 
 /// The export of traces to an OpenTelemetry collector over OTLP/HTTP.
@@ -896,6 +911,9 @@ impl Config {
                 "mcp_portal.call_timeout",
                 "must be between 1s and 1h".into(),
             );
+        }
+        if self.usage.spool().is_some_and(|dir| !dir.is_absolute()) {
+            return invalid("usage.spool_dir", "must be an absolute path, or off".into());
         }
         if self.logs.flush_rows == 0 {
             return invalid("logs.flush_rows", "must be at least 1".into());

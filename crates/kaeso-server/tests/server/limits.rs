@@ -1055,7 +1055,7 @@ async fn parallel_transcriptions_never_overrun_a_spend_budget() {
 // QwenCloud bills its ASR models by the second of audio at chat completions too.
 #[tokio::test]
 async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budget() {
-    use super::provider_alibaba::{heard, wav_part};
+    use super::provider_alibaba::{data_url_part, heard, wav_part};
     let env = common::v1::env(None, None).await;
     let r = env
         .app
@@ -1104,12 +1104,14 @@ async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budg
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     used(&env, lim, "0.0028").await;
 
-    let r = ask(wav_part(60_000), String::new()).await;
-    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
-    assert_eq!(
-        r.json()["error"]["message"],
-        "This request could exceed this key's daily spend budget of 0.003 USD; send shorter audio."
-    );
+    for audio in [wav_part(60_000), data_url_part(60_000)] {
+        let r = ask(audio, String::new()).await;
+        assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+        assert_eq!(
+            r.json()["error"]["message"],
+            "This request could exceed this key's daily spend budget of 0.003 USD; send shorter audio."
+        );
+    }
 
     // Audio Kaeso can't read has no bound: it runs when nothing else does, at an unknown cost.
     let r = ask(

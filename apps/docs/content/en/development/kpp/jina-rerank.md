@@ -58,7 +58,7 @@ Jina AI answers `{"detail", "code", "request_id"}`, with `errors` on a 422. The 
 
 ## Models
 
-Jina AI's `GET /v1/models` is public and in OpenRouter's shape, with ids as `jina-ai/<id>`; `GET /v1/models/{id}` finds a model by its short id. The codec reads and writes listings in OpenAI's shape ([models](openai-chat.md#models)).
+Jina AI's `GET /v1/models` is public and in OpenRouter's shape, with ids as `jina-ai/<id>`; `GET /v1/models/{id}` finds a model by its short id. The codec reads and writes listings in OpenAI's shape ([models](openai-models.md)).
 
 ## Providers that use this format
 

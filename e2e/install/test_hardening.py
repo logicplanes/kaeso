@@ -184,7 +184,8 @@ def test_the_edge_and_the_kaeso_images_run_without_root_on_read_only_file_system
     ]
     init = services["caddy-init"]
     assert init["network_mode"] == "none"
-    assert init["command"] == ["chown", "-R", "65532:65532", "/data", "/config"]
+    assert init["command"][:2] == ["sh", "-c"]
+    assert init["command"][2].rstrip().endswith("exec chown -R 65532:65532 /data /config")
     assert services["caddy"]["depends_on"]["caddy-init"]["condition"] == "service_completed_successfully"
 
 

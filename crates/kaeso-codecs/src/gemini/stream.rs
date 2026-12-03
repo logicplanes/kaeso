@@ -765,12 +765,16 @@ impl Encoder {
                     self.chunk().finish = Some(finish_reason(stop, &d.extras));
                 }
                 if let Some(u) = &d.usage {
-                    let usage = crate::cost::priced(
-                        encode_usage(u),
-                        u,
-                        self.pricer.as_ref(),
-                        crate::cost::CAMEL,
-                    );
+                    // Usage before the finish is a count so far that only a broken reply ends
+                    // with, and a broken reply costs nothing.
+                    let finished =
+                        self.finished || self.chunk.as_ref().is_some_and(|c| c.finish.is_some());
+                    let pricer = self.pricer.as_ref();
+                    let usage = if finished {
+                        crate::cost::priced(encode_usage(u), u, pricer, crate::cost::CAMEL)
+                    } else {
+                        crate::cost::unpriced(encode_usage(u), pricer, crate::cost::CAMEL)
+                    };
                     self.chunk().usage = Some(usage);
                 }
             }

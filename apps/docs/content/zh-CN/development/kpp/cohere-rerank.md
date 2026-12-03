@@ -62,7 +62,7 @@ Cohere 返回 `{"id", "message"}`。状态码决定错误类型：400 和 422 �
 
 ## 模型
 
-不提供 Cohere 自己的模型列表：`GET /v1/models` 以 OpenAI 的结构回答（[模型](openai-chat.md#模型)），并像列出其他模型一样列出重排序模型。
+不提供 Cohere 自己的模型列表：`GET /v1/models` 以 OpenAI 的结构回答（[模型](openai-models.md)），并像列出其他模型一样列出重排序模型。
 
 ## 使用此格式的服务商
 
