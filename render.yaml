@@ -73,6 +73,9 @@ services:
         value: "false"
       - key: KAESO_LOG_FORMAT
         value: json
+      # A service's file system goes with each deploy, so usage has no spool to wait in.
+      - key: KAESO_USAGE_SPOOL_DIR
+        value: "off"
 
   - type: pserv
     name: kaeso-console

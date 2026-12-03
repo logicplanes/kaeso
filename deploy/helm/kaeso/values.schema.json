@@ -105,6 +105,15 @@
           "type": "integer",
           "minimum": 0
         },
+        "usageSpool": {
+          "type": "object",
+          "properties": {
+            "existingClaim": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "trustedProxies": {
           "type": "string"
         },

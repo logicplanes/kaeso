@@ -266,6 +266,11 @@ resource "google_cloud_run_v2_service" "gateway" {
         name  = "KAESO_LOG_FORMAT"
         value = "json"
       }
+      # Cloud Run keeps no disk past an instance, so usage has no spool to wait in.
+      env {
+        name  = "KAESO_USAGE_SPOOL_DIR"
+        value = "off"
+      }
       env {
         name = "KAESO_POSTGRES_URL"
         value_source {

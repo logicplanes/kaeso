@@ -144,6 +144,16 @@ chart 会把 `KAESO_UPDATES_INSTALLED_WITH` 设为 `helm`，因此控制台的**
 
 `gateway.replicaCount` 设置网关数量，或由 `gateway.autoscaling.enabled` 按 CPU 在 `minReplicas` 和 `maxReplicas` 之间扩缩。滚动更新会先启动新网关，再停止旧网关。正在停止的网关会在 Service 将其移除期间继续接受连接 `gateway.preStopSeconds` 秒，然后在 `gateway.terminationGracePeriodSeconds`（75 秒）内结束其流（[扩缩](../scaling.md)）。
 
+## 用量暂存区
+
+正在停止的网关会把 PostgreSQL 无法接收的用量写入它的[用量暂存区](../configuration.md#用量暂存区)，挂载在 `/var/lib/kaeso/spool`。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
+
+```yaml title="values.yaml"
+gateway:
+  usageSpool:
+    existingClaim: kaeso-usage-spool
+```
+
 ## 指标
 
 网关在 Service `<release>-gateway-metrics` 的端口 9100 上提供 Prometheus 指标。使用 Prometheus Operator 时，`gateway.metrics.serviceMonitor.enabled` 会创建 `ServiceMonitor`，并带上 `gateway.metrics.serviceMonitor.labels` 中的标签，供应当发现它的 Prometheus 使用（[健康检查和指标](../monitoring.md)）。

@@ -91,14 +91,14 @@ Das Gateway hält keinen eigenen Zustand. Für mehrere Instanzen stellen Sie sie
 - Valkey meldet jeder Instanz, wenn sich ein Eintrag im Cache ändert. Solange eine Instanz Valkey nicht hört, behält sie Geladenes höchstens zwei Sekunden, sodass eine Änderung sie innerhalb von zwei Sekunden erreicht.
 - Hintergrundjobs laufen jeweils auf einer Instanz, unter PostgreSQL-Sperren.
 - Migrationen laufen unter einer Sperre, sodass eine Instanz migriert, während die anderen warten.
-- Jede Instanz puffert und schreibt ihre eigenen Zeilen der Anfrageprotokolle und ihre eigene Nutzung.
+- Jede Instanz puffert und schreibt ihre eigenen Zeilen der Anfrageprotokolle und ihre eigene Nutzung. Nutzung, die eine stoppende Instanz nicht schreiben kann, wartet im [Nutzungs-Spool](configuration.md#nutzungs-spool), den jede startende Instanz schreibt.
 
 ## Namen, die bleiben
 
 Jedes Release behält diese Namen, damit eine neue `compose.yaml` Ihre Daten findet:
 
 - Das Compose-Projekt `kaeso` mit seinen Diensten `caddy-init`, `caddy`, `gateway`, `console`, `postgres`, `clickhouse` und `valkey`, dazu `updater-init`, `updater` und `docker-proxy` im Profil `updater`.
-- Die Volumes `kaeso_postgres`, `kaeso_clickhouse` und `kaeso_valkey` für Daten, `kaeso_caddy_data` und `kaeso_caddy_config` für Zertifikate, `kaeso_caddy_site` für die Konfiguration von Caddy sowie `kaeso_maintenance` und `kaeso_updater` für den Updater.
+- Die Volumes `kaeso_postgres`, `kaeso_clickhouse` und `kaeso_valkey` für Daten, `kaeso_gateway_spool` für Nutzung, die ein stoppendes Gateway nicht schreiben konnte, `kaeso_caddy_data` und `kaeso_caddy_config` für Zertifikate, `kaeso_caddy_site` für die Konfiguration von Caddy sowie `kaeso_maintenance` und `kaeso_updater` für den Updater.
 - Die Images `ghcr.io/logicplanes/kaeso-gateway`, `ghcr.io/logicplanes/kaeso-console` und `ghcr.io/logicplanes/kaeso-updater`, getaggt mit der Version des Releases.
 
 > [!WARNING]

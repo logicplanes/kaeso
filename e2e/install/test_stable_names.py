@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RELEASES = "https://github.com/logicplanes/kaeso/releases"
 RELEASE_ASSET = f"{RELEASES}/latest/download/compose.yaml"
 VOLUMES = {
+    "gateway_spool": "kaeso_gateway_spool",
     "caddy_data": "kaeso_caddy_data",
     "caddy_config": "kaeso_caddy_config",
     "caddy_site": "kaeso_caddy_site",
@@ -22,7 +23,7 @@ UPDATER_VOLUMES = VOLUMES | {"updater": "kaeso_updater"}
 MOUNTS = {
     "caddy-init": [("caddy_data", "/data"), ("caddy_config", "/config"), ("caddy_site", "/site")],
     "caddy": [("caddy_data", "/data"), ("caddy_config", "/config"), ("caddy_site", "/etc/caddy"), ("maintenance", "/srv/maintenance")],
-    "gateway": [],
+    "gateway": [("gateway_spool", "/var/lib/kaeso/spool")],
     "console": [],
     "postgres": [("postgres", "/var/lib/postgresql")],
     "clickhouse": [("clickhouse", "/var/lib/clickhouse")],

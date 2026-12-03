@@ -36,6 +36,8 @@ export default defineRailway((ctx) => {
       KAESO_TRUSTED_PROXIES: TRUSTED_PROXIES,
       KAESO_SEARCH_ENGINES: "false",
       KAESO_LOG_FORMAT: "json",
+      // A service's file system goes with each deploy, so usage has no spool to wait in.
+      KAESO_USAGE_SPOOL_DIR: "off",
     },
   });
 

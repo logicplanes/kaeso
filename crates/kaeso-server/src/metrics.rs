@@ -28,6 +28,8 @@ pub const OTEL_SPANS: &str = "kaeso_otel_spans_total";
 pub const WEBHOOK_DELIVERIES: &str = "kaeso_webhook_deliveries_total";
 pub const CLICKHOUSE_WRITE_FAILURES: &str = "kaeso_clickhouse_write_failures_total";
 pub const USAGE_ROWS_DROPPED: &str = "kaeso_usage_rows_dropped_total";
+pub const USAGE_ROWS_SPOOLED: &str = "kaeso_usage_rows_spooled_total";
+pub const USAGE_ROWS_REPLAYED: &str = "kaeso_usage_rows_replayed_total";
 pub const MEDIA_JOBS_GIVEN_UP: &str = "kaeso_media_jobs_given_up_total";
 pub const VALKEY_FAILURES: &str = "kaeso_valkey_failures_total";
 pub const FAIL_OPEN: &str = "kaeso_limits_fail_open_total";
@@ -137,7 +139,15 @@ pub fn describe() {
     );
     describe_counter!(
         USAGE_ROWS_DROPPED,
-        "Usage rows PostgreSQL refused for good, which are dropped."
+        "Usage rows PostgreSQL refused for good, or that could not be written at shutdown and had no spool to go to, which are dropped."
+    );
+    describe_counter!(
+        USAGE_ROWS_SPOOLED,
+        "Usage rows PostgreSQL could not take while the gateway stopped, written to the spool for the next start."
+    );
+    describe_counter!(
+        USAGE_ROWS_REPLAYED,
+        "Usage rows from the spool that this gateway added to PostgreSQL."
     );
     describe_counter!(
         MEDIA_JOBS_GIVEN_UP,

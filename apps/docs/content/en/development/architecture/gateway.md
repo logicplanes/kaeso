@@ -158,13 +158,15 @@ Every gateway runs the jobs in `crates/kaeso-server/src/jobs/mod.rs`, each first
 | `exchange_rates` | 5 minutes | Fetches the ECB's reference rates 6 hours after the last fetch that worked, or 15 minutes after one that failed ([currencies](../../concepts/currencies.md)) |
 | `model_lines` | 10 minutes | Moves each project's model lines to the provider's newest model, by their policy |
 | `org_deletion` | 10 minutes | Deletes the organizations whose deletion is due |
-| `cleanup` | 1 hour | Deletes stale sessions, tokens and invitations, old agent activity and webhook deliveries, and revokes unused agents |
+| `cleanup` | 1 hour | Deletes stale sessions, tokens and invitations, old agent activity and webhook deliveries, and the ids of usage writes after 30 days, and revokes unused agents |
 | `key_expiry_warnings` | 1 hour | Emails 7 days and 1 day before an API key or platform key expires |
 | `model_lifecycle` | 1 hour | Sends model shutdown announcements and warnings, and on a shutdown day moves to or adds the replacement ([model lifecycle](../../concepts/model-lifecycle.md)) |
 
 ## Usage and request logs
 
 The model API hands every finished request to one sink. It adds the request's usage to a batch in memory, keyed by day, project, key, member, model, route and the provider key that paid, and writes the batch to PostgreSQL's `usage_daily` every 10 seconds. The same sink charges the limit counters in Valkey, which are rebuilt from `usage_daily` and the batch. A rebuild waits for the requests between adding to the batch and charging (`limits::Charging`), so it counts each of them once. The Usage pages, the Platform API's `usage` endpoints and the instance's organization totals read only `usage_daily`.
+
+Each flush is one transaction under a UUID that `usage_writes` records first (`add_usage_once`), with the tool calls counted beside it. A write that fails because PostgreSQL is unavailable or conflicts keeps its rows and id and goes again before anything newer is taken, so a write whose answer was lost adds nothing the second time; one PostgreSQL refuses for its data is split into one write per row under ids derived from the batch's. At shutdown, `usage::flush_at_shutdown` waits for a write under way, then retries for 10 seconds beside the request log's last flush, and writes what is left to the spool (`services/usage/spool.rs`): one JSON line per write with its id, written under a hidden name, synced and renamed. A start reads every spool file into the waiting writes in the background, and removes a file once each write from it is done.
 
 A scoped limit's counter key carries its scope (`Limit::counter`). When the scope changes, the limit counts on a new counter rebuilt from what the new scope used. Reservations of requests, jobs and batches in flight stay under `Limit::holds`, one key per limit and period. They keep counting when a scope widens, and whoever made them releases them there.
 

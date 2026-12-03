@@ -133,6 +133,7 @@ expression: settings_reference()
 | `KAESO_LOGS_BUFFER_SIZE` | `logs.buffer_size` | text | `256MiB` | Memory for request log rows waiting for ClickHouse; the oldest rows are dropped beyond it. |
 | `KAESO_LOGS_FLUSH_INTERVAL` | `logs.flush_interval` | text | `1s` | How often buffered log rows are written to ClickHouse. |
 | `KAESO_LOGS_FLUSH_ROWS` | `logs.flush_rows` | integer | `5000` | Write buffered log rows as soon as this many are waiting. |
+| `KAESO_USAGE_SPOOL_DIR` | `usage.spool_dir` | text | `/var/lib/kaeso/spool` | Folder where usage that PostgreSQL could not take while the gateway stopped waits for the next gateway to start, on a volume that outlives the container; `off` turns it off. |
 | `KAESO_OTEL_ENDPOINT` | `otel.endpoint` | text | — | The OTLP/HTTP address of a trace collector, such as `http://otel-collector:4318`: Kaeso sends a trace of each model request and tool call to its `/v1/traces`. Unset sends none. |
 | `KAESO_OTEL_HEADERS` | `otel.headers` | text, secret | — | Headers for the collector, as `name=value` pairs separated by commas, such as `authorization=Bearer <token>`. |
 | `KAESO_OTEL_SERVICE_NAME` | `otel.service_name` | text | `kaeso-gateway` | The `service.name` of the exported traces. |

@@ -280,6 +280,10 @@ buffer_size = "256MiB"
 flush_interval = "1s"
 flush_rows = 5000
 
+[usage]
+# Usage PostgreSQL can't take while the gateway stops waits here for the next start; "off" keeps none.
+spool_dir = "/var/lib/kaeso/spool"
+
 [otel]
 # An OTLP/HTTP collector such as "http://otel-collector:4318"; empty sends no traces.
 endpoint = ""

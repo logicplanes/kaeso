@@ -1024,6 +1024,31 @@ mod tests {
     }
 
     #[test]
+    fn the_usage_spool_is_an_absolute_folder_or_off() {
+        let spool = |value: Option<&str>| {
+            let source = match value {
+                Some(v) => Map::minimal().set("KAESO_USAGE_SPOOL_DIR", v),
+                None => Map::minimal(),
+            };
+            load(&source).map(|c| c.usage.spool())
+        };
+        assert_eq!(
+            spool(None).unwrap(),
+            Some(PathBuf::from("/var/lib/kaeso/spool"))
+        );
+        assert_eq!(
+            spool(Some("/data/spool")).unwrap(),
+            Some(PathBuf::from("/data/spool"))
+        );
+        assert_eq!(spool(Some("off")).unwrap(), None);
+        let err = spool(Some("spool")).unwrap_err().to_string();
+        assert!(
+            err.starts_with("KAESO_USAGE_SPOOL_DIR (usage.spool_dir)"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn an_empty_kaeso_config_counts_as_unset() {
         let c = load(&Map::minimal().set("KAESO_CONFIG", "")).unwrap();
         assert_eq!(c.kpmr.interval, crate::config::KpmrInterval::Auto);

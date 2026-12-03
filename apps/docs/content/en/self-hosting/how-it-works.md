@@ -91,14 +91,14 @@ The gateway keeps no state of its own. To run several instances, put them behind
 - Valkey tells every instance when a cached entry changes. While an instance can't hear Valkey, it keeps what it loads for two seconds at most, so a change reaches it within two seconds.
 - Background jobs run on one instance at a time, under PostgreSQL locks.
 - Migrations run under a lock, so one instance migrates while the others wait.
-- Each instance buffers and writes its own request log rows and usage.
+- Each instance buffers and writes its own request log rows and usage. Usage a stopping instance can't write waits in the [usage spool](configuration.md#usage-spool), which any instance that starts writes.
 
 ## Names that stay
 
 Every release keeps these names, so a new `compose.yaml` finds your data:
 
 - The Compose project `kaeso` and its services `caddy-init`, `caddy`, `gateway`, `console`, `postgres`, `clickhouse` and `valkey`, plus `updater-init`, `updater` and `docker-proxy` in the `updater` profile.
-- The volumes `kaeso_postgres`, `kaeso_clickhouse` and `kaeso_valkey` for data, `kaeso_caddy_data` and `kaeso_caddy_config` for certificates, `kaeso_caddy_site` for Caddy's configuration, and `kaeso_maintenance` and `kaeso_updater` for the updater.
+- The volumes `kaeso_postgres`, `kaeso_clickhouse` and `kaeso_valkey` for data, `kaeso_gateway_spool` for usage a stopping gateway couldn't write, `kaeso_caddy_data` and `kaeso_caddy_config` for certificates, `kaeso_caddy_site` for Caddy's configuration, and `kaeso_maintenance` and `kaeso_updater` for the updater.
 - The images `ghcr.io/logicplanes/kaeso-gateway`, `ghcr.io/logicplanes/kaeso-console` and `ghcr.io/logicplanes/kaeso-updater`, tagged with the release's version.
 
 > [!WARNING]

@@ -2,7 +2,7 @@
 # Docs: https://docs.kaeso.app/self-hosting/platforms/fly
 primary_region = "fra"
 kill_signal = "SIGTERM"
-# KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write logs and send mail.
+# KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
 kill_timeout = 75
 
 [build]
@@ -17,6 +17,8 @@ kill_timeout = 75
   # console.toml sets the same, since the console reads it too.
   KAESO_SEARCH_ENGINES = "false"
   KAESO_LOG_FORMAT = "json"
+  # A Machine's root file system starts fresh at each deploy, so usage has no spool to wait in.
+  KAESO_USAGE_SPOOL_DIR = "off"
 
 [checks]
   [checks.alive]
