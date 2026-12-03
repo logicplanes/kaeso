@@ -447,6 +447,7 @@ pub(super) fn encode_messages(
                         && super::parts::reasoning_sendable(r)
                         && (names.takes_openai_encrypted_reasoning()
                             || !super::parts::has_openai_encryption(r))
+                        && !super::parts::unsealed_for_a_sealing_target(r, target)
                         && (!stateless
                             || r.opaque_of(OpaqueKind::OpenAiEncryptedReasoning).is_some()) =>
                 {

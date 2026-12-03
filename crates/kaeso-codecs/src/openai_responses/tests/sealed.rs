@@ -116,6 +116,52 @@ fn sealed_reasoning_goes_back_only_to_the_provider_that_wrote_it() {
     );
 }
 
+// The Grok Build TUI keeps a Claude turn's thinking signature and sends it back as a reasoning
+// item's `encrypted_content` once the session is on a Grok model again.
+#[test]
+fn an_unsealed_encrypted_content_never_reaches_a_provider_whose_reasoning_is_sealed() {
+    let claude_signature = "CAQS+AUKEAgUGAI4AUIIdGhpbmtpbmcSDFgecEAqhXJnd6ibThoM85GfgtSg";
+    let turn = json!({
+        "model": "grok-4.7",
+        "store": false,
+        "include": ["reasoning.encrypted_content"],
+        "input": [
+            {"role": "user", "content": "17 times 24?"},
+            {"type": "reasoning", "id": "", "encrypted_content": claude_signature,
+             "summary": [{"type": "summary_text", "text": "Multiply first."}]},
+            {"role": "assistant", "content": "408"},
+            {"role": "user", "content": "And times 2?"}
+        ]
+    });
+    let req = decode_req(RequestKind::Generate, &serde_json::to_vec(&turn).unwrap());
+    let send = |mut ctx: EgressCtx| -> Value {
+        let enc = OpenAiResponses::encode_request(&req, &mut ctx).unwrap();
+        serde_json::from_slice(&enc.body).unwrap()
+    };
+    let reasoning = |body: &Value| -> usize {
+        body["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["type"] == "reasoning")
+            .count()
+    };
+    let to_grok = send(ctx("xai", Some("grok"), StreamMode::Off));
+    assert_eq!(reasoning(&to_grok), 0, "{to_grok}");
+    assert!(!to_grok.to_string().contains(claude_signature));
+    for kept in [
+        ctx("openai", Some("gpt"), StreamMode::Off),
+        ctx("xai", None, StreamMode::Off),
+    ] {
+        let out = send(kept);
+        assert_eq!(
+            reasoning(&out),
+            1,
+            "a provider whose reasoning reaches apps as written: {out}"
+        );
+    }
+}
+
 #[test]
 fn a_stream_from_a_provider_other_than_openai_seals_its_encrypted_content() {
     let name = "openai_responses/providers/xai/streams/recorded-reasoning-summary-stream.sse";

@@ -174,6 +174,8 @@ Anthropic 的文档说明，思考签名在任何提供 Claude 的平台上都�
 
 应用可能把推理数据块移到另一种格式的字段里。Grok Build TUI（原 Cursor CLI）就会这样做：从 Grok 切换到 Claude 后，它把每个 Grok 推理 item 的 `encrypted_content` 作为思考块的 `signature` 发送。Kaeso 在那里认出自己的推理数据块，并为 Claude 省略这些推理。
 
+反方向也是如此：从 Claude 切换到 Grok 后，TUI 会把 Claude 思考块的每个 `signature` 作为推理 item 的 `encrypted_content` 发送。推理以封存形式到达应用的服务商从未写出过应用发来的原始加密内容，因此发往它的请求会省略这类 item，而不是得到 400 “Could not decrypt the provided encrypted_content”。OpenAI 以及家族未知的模型仍按原样收到它。
+
 ### Claude 拒绝的思考
 
 发往 Claude 模型的请求还会省略以下 `thinking` 块：
