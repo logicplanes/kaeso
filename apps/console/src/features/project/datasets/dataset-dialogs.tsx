@@ -27,15 +27,15 @@ const expectedValue = (s: string): unknown => {
   }
 };
 
-/** Prompt variables written in a field as a JSON object; `undefined` when it isn't one. The gateway refuses a value that
+/** Prompt variables written in a field as a JSON object; `null` when it isn't one. The gateway refuses a value that
  * isn't text and names the variable. */
-const objectValue = (s: string): Record<string, string> | undefined => {
+const objectValue = (s: string): Record<string, string> | null => {
   if (!s.trim()) return {};
   try {
     const v: unknown = JSON.parse(s);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : undefined;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : null;
   } catch {
-    return undefined;
+    return null;
   }
 };
 
@@ -190,7 +190,7 @@ export function AddItemDialog({ org, project, dataset, open, onClose }: { org: s
               messages: [...(system.trim() ? [{ role: "system", content: system.trim() }] : []), { role: "user", content: message.trim() }],
             },
             expected: expectedValue(expected),
-            variables: vars ?? {},
+            variables: vars,
           },
         }),
       ),
@@ -279,7 +279,7 @@ export function ItemDialog({
   onClose: () => void;
 }) {
   const [expected, setExpected] = useState(expectedText(item.expected));
-  const [variables, setVariables] = useState(Object.keys(item.variables ?? {}).length ? JSON.stringify(item.variables, null, 2) : "");
+  const [variables, setVariables] = useState(Object.keys(item.variables).length ? JSON.stringify(item.variables, null, 2) : "");
   const [removing, setRemoving] = useState(false);
   const vars = objectValue(variables);
   const path = { org, project, dataset: dataset.id, item: item.id };
@@ -288,7 +288,7 @@ export function ItemDialog({
       data(
         await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/datasets/{dataset}/items/{item}", {
           params: { path },
-          body: { expected: expectedValue(expected), variables: vars ?? {} },
+          body: { expected: expectedValue(expected), variables: vars },
         }),
       ),
     invalidates: [datasetsKey(org, project)],
@@ -308,7 +308,7 @@ export function ItemDialog({
     },
   });
   const blocked = reason ?? (vars ? undefined : notAnObject());
-  const metadata = Object.keys(item.metadata ?? {}).length ? JSON.stringify(item.metadata, null, 2) : "";
+  const metadata = Object.keys(item.metadata).length ? JSON.stringify(item.metadata, null, 2) : "";
   return (
     <>
       <Dialog

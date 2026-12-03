@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { DatasetItemView, DatasetView, FromLogsAdded } from "~/api/generated/types";
 import { signedIn, without } from "~/test/fixtures";
@@ -117,6 +117,9 @@ describe("DatasetsPage", () => {
     expect(screen.getByRole("link", { name: /Read about datasets/ })).toHaveAttribute("href", expect.stringContaining("/console/datasets"));
     await user.click(screen.getByRole("tab", { name: "Archived" }));
     expect(await screen.findByText("No archived datasets")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Active" }));
+    await user.click(await screen.findByRole("button", { name: "New dataset" }));
+    expect(await screen.findByRole("dialog", { name: /New dataset/ })).toBeInTheDocument();
   });
 
   it("says why the datasets couldn't load", async () => {
@@ -467,9 +470,15 @@ describe("Adding logged requests to a dataset", () => {
     const { user } = await renderApp(projectPath("logs?log=req_0001"));
     const sheet = await screen.findByRole("dialog", { name: /gpt/i });
     await user.click(within(sheet).getByRole("button", { name: "Add to a dataset" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add to a dataset" });
+    let dialog = await screen.findByRole("dialog", { name: "Add to a dataset" });
     expect(dialog).toHaveTextContent("Copies the request as an item");
-    await user.click(await within(dialog).findByRole("button", { name: "Add to dataset" }));
+    await within(dialog).findByRole("combobox", { name: "Dataset" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add to a dataset" })).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole("button", { name: "Add to a dataset" }));
+    dialog = await screen.findByRole("dialog", { name: "Add to a dataset" });
+    await within(dialog).findByRole("combobox", { name: "Dataset" });
+    await user.keyboard("{Control>}{Enter}{/Control}");
     expect(await notifications().findByText("1 item added")).toBeInTheDocument();
     expect(body("POST", FROM_LOGS)).toEqual({ request_ids: ["req_0001"] });
     expect(requests("POST", FROM_LOGS)[0]?.query.toString()).toBe("");
@@ -506,5 +515,96 @@ describe("Adding logged requests to a dataset", () => {
     const add = await screen.findByRole("button", { name: "Add to dataset" });
     await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "true"));
     await hoverReason(user, add, /No requests match these filters/);
+  });
+});
+
+describe("the dataset dialogs", () => {
+  const ctrlEnter = "{Control>}{Enter}{/Control}";
+
+  it("open, close and send from the keyboard", async () => {
+    signedIn();
+    projectData();
+    datasetsApi([dataset(), dataset({ id: "dset_bare", name: "Bare", description: "" })], [item(), item({ id: "ditem_4", input: { messages: [{ role: "user", content: "Any news?" }] }, expected: null })]);
+    on("POST", DATASETS, dataset({ id: "dset_bare", name: "Bare", description: "" }));
+    on("PATCH", DATASET, dataset());
+    on("POST", ITEMS, item({ id: "ditem_3" }));
+    on("PATCH", ITEM, item());
+    on("POST", `${ITEMS}/upload`, { added: 1 });
+    const { user, router } = await renderApp(projectPath("datasets"));
+    await screen.findByRole("grid", { name: "Datasets" });
+
+    await user.keyboard("c");
+    let dialog = await screen.findByRole("dialog", { name: /New dataset/ });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New dataset/ })).not.toBeInTheDocument());
+    await user.keyboard("c");
+    dialog = await screen.findByRole("dialog", { name: /New dataset/ });
+    await user.keyboard(ctrlEnter);
+    expect(requests("POST", DATASETS)).toHaveLength(0);
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Bare");
+    await user.keyboard(ctrlEnter);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ dataset: "dset_bare" }));
+    let sheet = await screen.findByRole("dialog", { name: "Bare" });
+    expect(await within(sheet).findByText("No description")).toBeInTheDocument();
+    expect(within(sheet).getByText("Nothing expected")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("dataset"));
+
+    await user.click(within(screen.getByRole("grid", { name: "Datasets" })).getByText("Support mail"));
+    sheet = await screen.findByRole("dialog", { name: "Support mail" });
+    await within(sheet).findByText("Where is my parcel?");
+
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    await screen.findByRole("dialog", { name: "Edit Support mail" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Support mail" })).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    await screen.findByRole("dialog", { name: "Edit Support mail" });
+    await user.keyboard(ctrlEnter);
+    await waitFor(() => expect(requests("PATCH", DATASET)).toHaveLength(1));
+
+    await user.click(within(sheet).getByRole("button", { name: "Add item" }));
+    dialog = await screen.findByRole("dialog", { name: "Add item" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add item" })).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole("button", { name: "Add item" }));
+    dialog = await screen.findByRole("dialog", { name: "Add item" });
+    await user.keyboard(ctrlEnter);
+    expect(requests("POST", ITEMS)).toHaveLength(0);
+    await user.type(within(dialog).getByRole("textbox", { name: "Message" }), "When?");
+    await user.keyboard(ctrlEnter);
+    expect(await notifications().findByText("Item added")).toBeInTheDocument();
+
+    await user.click(within(sheet).getByText("Where is my parcel?"));
+    dialog = await screen.findByRole("dialog", { name: "Item" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Item" })).not.toBeInTheDocument());
+    await user.click(within(sheet).getByText("Where is my parcel?"));
+    dialog = await screen.findByRole("dialog", { name: "Item" });
+    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Prompt variables" }), "x");
+    await user.keyboard(ctrlEnter);
+    expect(requests("PATCH", ITEM)).toHaveLength(0);
+    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
+    await user.keyboard(ctrlEnter);
+    expect(await notifications().findByText("Item saved")).toBeInTheDocument();
+
+    await user.click(within(sheet).getByRole("button", { name: "Upload" }));
+    dialog = await screen.findByRole("dialog", { name: "Upload items" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Upload items" })).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole("button", { name: "Upload" }));
+    dialog = await screen.findByRole("dialog", { name: "Upload items" });
+    const picker = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+    const opened = new Promise<void>((resolve) => picker.addEventListener("click", () => resolve(), { once: true }));
+    await user.click(within(dialog).getByRole("button", { name: "Choose file" }));
+    await opened;
+    fireEvent.change(picker, { target: { files: [] } });
+    await user.keyboard(ctrlEnter);
+    expect(requests("POST", `${ITEMS}/upload`)).toHaveLength(0);
+    await user.upload(picker, new File(['{"input":{"messages":[{"role":"user","content":"Hi"}]}}\n'], "items.jsonl"));
+    await within(dialog).findByText("items.jsonl");
+    await user.keyboard(ctrlEnter);
+    await waitFor(() => expect(requests("POST", `${ITEMS}/upload`)).toHaveLength(1));
   });
 });

@@ -550,7 +550,7 @@
   "project.datasets.edit": "{name} bearbeiten",
   "project.datasets.archived": "Datensatz {name} archiviert",
   "project.datasets.archiveTitle": "{name} archivieren?",
-  "project.datasets.archiveHint": "Seine Einträge bleiben für die Evals, die darauf liefen, können sich aber nicht mehr ändern. Das lässt sich nicht rückgängig machen.",
+  "project.datasets.archiveHint": "Seine Einträge bleiben für Evals, die darauf liefen, sind aber nicht mehr änderbar. Das ist endgültig.",
   "project.datasets.archive": "Datensatz archivieren",
   "project.datasets.itemAdded": "Eintrag hinzugefügt",
   "project.datasets.writeMessage": "Schreiben Sie die Nachricht",
