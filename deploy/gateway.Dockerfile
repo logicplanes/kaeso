@@ -19,8 +19,7 @@ RUN cargo build --profile "${PROFILE}" --locked -p kaeso-gateway \
  && mkdir /bin-out \
  && cp "target/${PROFILE}/kaeso-gateway" /bin-out/kaeso-gateway \
  && ln -s kaeso-gateway /bin-out/kaeso \
- && mkdir -p /state/spool \
- && chmod 0700 /state/spool \
+ && mkdir -p /state/kaeso/spool \
  && rm -rf target
 
 FROM chef AS mock-build
@@ -51,7 +50,7 @@ LABEL org.opencontainers.image.title="Kaeso gateway" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/
 # The usage spool's folder, the gateway's own, so a volume mounted on it starts out writable.
-COPY --from=build --chown=65532:65532 /state/ /var/lib/kaeso/
+COPY --from=build --chown=65532:65532 --chmod=0700 /state/ /var/lib/
 USER nonroot:nonroot
 # Inside the container the metrics listen on every interface, so a port published to the
 # host's loopback reaches them; Compose publishes 9100 nowhere and Caddy never routes it.
