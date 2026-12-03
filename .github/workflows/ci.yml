@@ -1071,10 +1071,10 @@ jobs:
     env:
       KAESO_GATEWAY_IMAGE: kaeso-gateway:ci
       PART: ${{ matrix.part }}
-      PART_1: 02-models 03-keys 04-members 05-limits 06-logs 08-palette 13-keyboard
-      PART_2: 02-models 04-members 10-org 11-instance
-      PART_3: 02-models 04-members 12-lifecycle 19-roles
-      PART_4: 09-account 14-sso 15-project-switch 16-period 17-playground 18-accounts
+      PART_1: 02-models 03-keys 04-members 05-limits 06-logs 08-palette 13-keyboard 30-layout-shift-desktop
+      PART_2: 02-models 04-members 10-org 11-instance 27-phone-width-app
+      PART_3: 02-models 04-members 12-lifecycle 19-roles 30-layout-shift-phone
+      PART_4: 09-account 14-sso 15-project-switch 16-period 17-playground 18-accounts 27-phone-width-settings
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

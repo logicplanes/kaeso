@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { devices, type Cookie, type Page } from "@playwright/test";
+import { devices, type Browser, type Cookie, type Page } from "@playwright/test";
 import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
 
 // Without its WebKit default: a device's browser can't change inside a file, and CI runs Chromium.
 const { defaultBrowserType: _browser, ...phone } = devices["iPhone 15"];
 // Without motion: a sheet or row still fading in would read as low contrast.
 const PHONE = { ...phone, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" as const };
-test.use(PHONE);
 
 // Read from the generated route tree and the views' list, so a new page or view is checked without being listed here.
 const tree = readFileSync(new URL("../src/routeTree.gen.ts", import.meta.url), "utf8");
@@ -33,21 +32,23 @@ interface Ids {
   project: string;
   share: string;
 }
-let ids: Ids = { org: "", project: "", share: "" };
+
+interface Owner {
+  ids: Ids;
+  cookies: Cookie[];
+}
 
 // Signed in once for the file: the gateway limits sign-in attempts, and the shared helper waits for the sidebar,
 // which a phone keeps in its navigation sheet.
-let cookies: Cookie[] = [];
-
-test.beforeAll(async ({ browser }) => {
+async function signIn(browser: Browser): Promise<Owner> {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
     await page.goto("/sign-in");
     const headers = { origin: new URL(page.url()).origin };
     expect((await page.request.post("/platform/v1/auth/password", { headers, data: { email: OWNER.email, password: NEW_PASSWORD } })).ok()).toBe(true);
-    const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string }[] };
-    const org = memberships.data[0]?.org_id ?? "";
+    const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string; org_name: string }[] };
+    const org = (memberships.data.find((m) => m.org_name === OWNER.org) ?? memberships.data[0])?.org_id ?? "";
     const project = await firstProjectOf(page, org);
     const api = `/platform/v1/orgs/${org}`;
     const credentials = (await (await page.request.get(`${api}/credentials`)).json()) as { data: { provider: string }[] };
@@ -64,12 +65,12 @@ test.beforeAll(async ({ browser }) => {
     expect((await page.request.put(`${api}/security/shared-links`, { headers, data: { allow: "anyone", max_days: 90 } })).ok()).toBe(true);
     const link = await page.request.post(`${api}/shared-links`, { headers, data: { kind: "analytics", audience: "anyone", expires_in_days: 30 } });
     expect(link.ok()).toBe(true);
-    ids = { org, project, share: new URL(((await link.json()) as { url: string }).url).pathname.split("/").pop() ?? "" };
-    cookies = await context.cookies();
+    const share = new URL(((await link.json()) as { url: string }).url).pathname.split("/").pop() ?? "";
+    return { ids: { org, project, share }, cookies: await context.cookies() };
   } finally {
     await context.close();
   }
-});
+}
 
 function urls(route: string, { org, project, share }: Ids): string[] {
   const filled = (view: string) =>
@@ -216,25 +217,39 @@ async function check(page: Page, url: string, signedIn: boolean): Promise<void> 
   }
 }
 
-test("the route list holds every page of the console", () => {
-  expect(ROUTES).toContain("/orgs/$org/projects/$project/logs");
-  expect(ROUTES.length).toBeGreaterThan(60);
-});
+// The console's areas: app mode under /orgs, settings mode under /settings, and the rest (public pages, the start
+// and the page for an unknown address). One area per spec file, so the CI parts can run them side by side.
+type Area = "app" | "settings" | "public";
+const areaOf = (route: string): Area => (route.startsWith("/orgs/") ? "app" : route.startsWith("/settings") ? "settings" : "public");
 
-for (const route of ROUTES) {
-  test(`${route} fits a phone: nothing scrolls sideways, every control takes a finger, axe finds nothing serious, and nothing fails or warns`, async ({
-    page,
-    browser,
-  }) => {
-    await page.context().addCookies(cookies);
-    for (const url of urls(route, ids)) await check(page, url, !PUBLIC.test(route));
-    if (!PUBLIC.test(route)) return;
-    const signedOut = await browser.newContext(PHONE);
-    try {
-      const out = await signedOut.newPage();
-      for (const url of urls(route, ids)) await check(out, url, false);
-    } finally {
-      await signedOut.close();
-    }
+export function fitsAPhone(area: Area): void {
+  test.use(PHONE);
+  let owner: Owner = { ids: { org: "", project: "", share: "" }, cookies: [] };
+  test.beforeAll(async ({ browser }) => {
+    owner = await signIn(browser);
   });
+
+  test(`the route list holds every page of the console, and the ${area} pages among them`, () => {
+    expect(ROUTES).toContain("/orgs/$org/projects/$project/logs");
+    expect(ROUTES.length).toBeGreaterThan(60);
+    expect(ROUTES.filter((r) => areaOf(r) === area).length).toBeGreaterThan(10);
+  });
+
+  for (const route of ROUTES.filter((r) => areaOf(r) === area)) {
+    test(`${route} fits a phone: nothing scrolls sideways, every control takes a finger, axe finds nothing serious, and nothing fails or warns`, async ({
+      page,
+      browser,
+    }) => {
+      await page.context().addCookies(owner.cookies);
+      for (const url of urls(route, owner.ids)) await check(page, url, !PUBLIC.test(route));
+      if (!PUBLIC.test(route)) return;
+      const signedOut = await browser.newContext(PHONE);
+      try {
+        const out = await signedOut.newPage();
+        for (const url of urls(route, owner.ids)) await check(out, url, false);
+      } finally {
+        await signedOut.close();
+      }
+    });
+  }
 }
