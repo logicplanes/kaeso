@@ -790,3 +790,110 @@ async fn a_service_test_names_a_format_of_its_endpoint_and_replies_only_for_chat
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
     assert_eq!(r.body["error"]["param"], "endpoint");
 }
+
+async fn create_batch(env: &Env, file: &str) -> Answer {
+    env.mock.clear();
+    let body = json!({ "input_file_id": file, "endpoint": "/v1/chat/completions", "completion_window": "24h" });
+    let req = Request::builder()
+        .uri("/v1/batches")
+        .method("POST")
+        .header("authorization", format!("Bearer {}", env.key))
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let resp = env.app.router.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let headers = resp.headers().clone();
+    let body = resp
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec();
+    Answer {
+        status,
+        headers,
+        body,
+    }
+}
+
+fn file_id(a: &Answer) -> String {
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text());
+    a.json()["id"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn a_project_whose_guardrails_check_replies_runs_no_batches() {
+    let env = env().await;
+    let file = file_id(&upload(&env, &["Say blue."]).await);
+    let service = MockGuardrail::start().await;
+    attach(
+        &env,
+        json!({ "name": "Replies", "url": service.url("/check"), "phases": ["reply"] }),
+    )
+    .await;
+    let refused = "This project's guardrails check replies, which batches skip; send the requests one by one.";
+    let r = upload(&env, &["Say blue."]).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert_eq!(r.json()["error"]["message"], refused);
+    assert!(env.mock.received().is_empty());
+    let r = create_batch(&env, &file).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert_eq!(r.json()["error"]["message"], refused);
+    assert!(
+        env.mock.received().is_empty(),
+        "no batch reached the provider"
+    );
+    assert!(service.seen().is_empty());
+}
+
+#[tokio::test]
+async fn a_batch_takes_only_a_file_the_projects_request_guardrails_checked() {
+    let env = env().await;
+    let text = format!("Write to {EMAIL} today");
+    let before = file_id(&upload(&env, &[&text]).await);
+    rules(&env, json!({ "detectors": { "email": "mask" } })).await;
+    let unchecked = |r: &Answer| {
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+        assert_eq!(
+            (&r.json()["error"]["message"], &r.json()["error"]["param"]),
+            (
+                &json!(
+                    "The project's guardrails haven't checked this file; upload it again so they do."
+                ),
+                &json!("input_file_id")
+            )
+        );
+    };
+    let r = create_batch(&env, &before).await;
+    unchecked(&r);
+    assert!(
+        env.mock.received().is_empty(),
+        "the unchecked text stays here"
+    );
+    let delete = Request::builder()
+        .uri(format!("/v1/files/{before}"))
+        .method("DELETE")
+        .header("authorization", format!("Bearer {}", env.key))
+        .body(Body::empty())
+        .unwrap();
+    let resp = env.app.router.clone().oneshot(delete).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK, "the mock reuses its file id");
+
+    let checked = file_id(&upload(&env, &[&text]).await);
+    assert!(provider_got(&env).contains("Write to [EMAIL_1] today"));
+    let r = create_batch(&env, &checked).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+
+    let uploaded_earlier = checked
+        .parse::<kaeso_core::id::BatchFileId>()
+        .unwrap()
+        .uuid();
+    sqlx::query("UPDATE batch_files SET guarded_by = NULL WHERE id = $1")
+        .bind(uploaded_earlier)
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    unchecked(&create_batch(&env, &checked).await);
+}

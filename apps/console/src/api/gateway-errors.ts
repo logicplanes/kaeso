@@ -1339,6 +1339,12 @@ const messages = (): Rule[] => [
   rule("errors.batches.window", () => t("errors.batches.window", "`completion_window` must be `24h`.")),
   rule("errors.batches.after", () => t("errors.batches.after", "`after` isn't a batch id.")),
   rule("errors.batches.limit", () => t("errors.batches.limit", "`limit` must be 1 to 100.")),
+  rule("errors.batches.guardrailReplies", () =>
+    t("errors.batches.guardrailReplies", "This project's guardrails check replies, which batches skip; send the requests one by one."),
+  ),
+  rule("errors.batches.guardrailsUnchecked", () =>
+    t("errors.batches.guardrailsUnchecked", "The project's guardrails haven't checked this file; upload it again so they do."),
+  ),
   rule("errors.messageBatches.notFound", (v) => t("errors.messageBatches.notFound", "No Message Batch found with id '{id}'.", v)),
   rule("errors.messageBatches.stillProcessing", () =>
     t("errors.messageBatches.stillProcessing", "This batch is still processing; its results are ready once it has ended."),

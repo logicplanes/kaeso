@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE batches SET settling_until = $2 WHERE id = $1 AND accounted_at IS NULL",
+  "query": "UPDATE batches SET settling_until = $2 WHERE id = $1 AND settling_until IS NOT NULL",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "4a03acd0986e7bd13dd66a73de8389f69f24eb6c2127c0d2123a3949836385a2"
+  "hash": "b0b101346de8eae66491a303df84d462794776c1cc4dc22bd22a3939ecbeb516"
 }

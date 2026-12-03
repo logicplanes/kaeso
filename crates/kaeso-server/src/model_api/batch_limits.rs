@@ -439,6 +439,7 @@ mod tests {
             demand: None,
             created_at: OffsetDateTime::UNIX_EPOCH,
             expires_at: None,
+            guarded_by: None,
         }
     }
 

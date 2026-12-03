@@ -77,6 +77,8 @@
   "errors.batches.fileNotFound": "No file found with id '{id}'.",
   "errors.batches.form": "The form can't be read: {e}.",
   "errors.batches.format": "`{model}` isn't served in this endpoint's format; Kaeso doesn't translate batches yet.",
+  "errors.batches.guardrailReplies": "This project's guardrails check replies, which batches skip; send the requests one by one.",
+  "errors.batches.guardrailsUnchecked": "The project's guardrails haven't checked this file; upload it again so they do.",
   "errors.batches.limit": "`limit` must be 1 to 100.",
   "errors.batches.methodPost": "`method` must be `POST`.",
   "errors.batches.multipart": "Send the file as `multipart/form-data`: {e}.",

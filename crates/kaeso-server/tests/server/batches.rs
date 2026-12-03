@@ -1512,3 +1512,227 @@ async fn a_batch_counts_under_its_model_when_the_provider_knows_that_model_by_an
     );
     assert!(noted_holds(&env).await.is_empty());
 }
+
+async fn run_job(env: &Env, name: &str) -> kaeso_server::jobs::Ran {
+    let job = kaeso_server::jobs::all()
+        .into_iter()
+        .find(|j| j.name == name)
+        .unwrap();
+    kaeso_server::jobs::run_once(&env.app.state, job)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+async fn recorded(env: &Env, prefix: &str) -> Vec<String> {
+    let mut ids: Vec<String> = env
+        .outcomes()
+        .await
+        .into_iter()
+        .filter_map(|o| o.upstream_request_id)
+        .filter(|i| i.starts_with(prefix))
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// A batch of `ids`, created and not yet asked about.
+async fn created_batch(env: &Env, ids: &[&str]) -> (String, uuid::Uuid) {
+    let lines: Vec<String> = ids
+        .iter()
+        .map(|id| line(id, "/v1/chat/completions", "openai/gpt-4o", "Say blue."))
+        .collect();
+    let r = upload(env, &env.key, &lines).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let r = create(env, &env.key, r.json()["id"].as_str().unwrap()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let id = r.json()["id"].as_str().unwrap().to_owned();
+    let uuid = id.parse::<kaeso_core::id::BatchId>().unwrap().uuid();
+    (id, uuid)
+}
+
+async fn ask(env: &Env, id: &str) -> Value {
+    let r = send(
+        env,
+        &env.key,
+        "GET",
+        &format!("/v1/batches/{id}"),
+        None,
+        vec![],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    r.json()
+}
+
+async fn settled(env: &Env, id: uuid::Uuid) -> bool {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT accounted_at IS NOT NULL AND settling_until IS NULL FROM batches WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn settling_that_stopped_halfway_records_only_the_rest() {
+    let env = env().await;
+    let (id, uuid) = created_batch(&env, &["half-1", "half-2", "half-3"]).await;
+    let pg = &env.app.state.pg;
+    let now = env.app.state.clock.now();
+    let store = |until| kaeso_store::pg::batches::lease_settling(pg, uuid, now, until);
+    assert!(store(now + time::Duration::hours(1)).await.unwrap());
+    let noted = kaeso_store::pg::batches::note_recorded(pg, uuid, &["half-1".to_owned()])
+        .await
+        .unwrap();
+    assert_eq!(noted, ["half-1"]);
+
+    assert_eq!(ask(&env, &id).await["status"], "completed");
+    assert!(
+        recorded(&env, "half-").await.is_empty(),
+        "another gateway is recording them"
+    );
+    assert!(!settled(&env, uuid).await);
+
+    sqlx::query("UPDATE batches SET settling_until = $2 WHERE id = $1")
+        .bind(uuid)
+        .bind(now - time::Duration::seconds(1))
+        .execute(pg)
+        .await
+        .unwrap();
+    let ran = run_job(&env, "batches").await;
+    assert!(!ran.idle, "{ran:?}");
+    assert_eq!(recorded(&env, "half-").await, ["half-2", "half-3"]);
+    assert!(settled(&env, uuid).await);
+
+    ask(&env, &id).await;
+    run_job(&env, "batches").await;
+    assert_eq!(recorded(&env, "half-").await, ["half-2", "half-3"]);
+    run_job(&env, "cleanup").await;
+    let left: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM batch_results_recorded WHERE batch_id = $1")
+            .bind(uuid)
+            .fetch_one(pg)
+            .await
+            .unwrap();
+    assert_eq!(left, 0, "a settled batch's notes go");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn settles_at_once_record_each_line_once() {
+    let env = env().await;
+    let (id, uuid) = created_batch(&env, &["twice-1", "twice-2", "twice-3"]).await;
+    let (a, b, _) = tokio::join!(ask(&env, &id), ask(&env, &id), run_job(&env, "batches"));
+    assert_eq!(
+        (&a["status"], &b["status"]),
+        (&json!("completed"), &json!("completed"))
+    );
+    ask(&env, &id).await;
+    assert_eq!(
+        recorded(&env, "twice-").await,
+        ["twice-1", "twice-2", "twice-3"]
+    );
+    assert!(settled(&env, uuid).await);
+}
+
+// The statements a gateway from before the settling lease runs: its job picks batches whose
+// `accounted_at` is NULL, and it records a whole batch right after this update takes it.
+const EARLIER_GATEWAY_TAKES: &str =
+    "UPDATE batches SET accounted_at = $2 WHERE id = $1 AND accounted_at IS NULL";
+const EARLIER_GATEWAY_PICKS: &str =
+    "SELECT count(*) FROM batches WHERE id = $1 AND accounted_at IS NULL";
+
+#[tokio::test]
+async fn an_earlier_gateway_leaves_a_batch_alone_while_it_is_being_recorded() {
+    let env = env().await;
+    let (id, uuid) = created_batch(&env, &["roll-1", "roll-2"]).await;
+    let pg = &env.app.state.pg;
+    let now = env.app.state.clock.now();
+    assert!(
+        kaeso_store::pg::batches::lease_settling(pg, uuid, now, now + time::Duration::hours(1))
+            .await
+            .unwrap()
+    );
+    kaeso_store::pg::batches::note_recorded(pg, uuid, &["roll-1".to_owned()])
+        .await
+        .unwrap();
+    let picked: i64 = sqlx::query_scalar(EARLIER_GATEWAY_PICKS)
+        .bind(uuid)
+        .fetch_one(pg)
+        .await
+        .unwrap();
+    assert_eq!(picked, 0);
+    let taken = sqlx::query(EARLIER_GATEWAY_TAKES)
+        .bind(uuid)
+        .bind(now)
+        .execute(pg)
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(taken, 0, "it would record roll-1 a second time");
+    assert!(!settled(&env, uuid).await);
+    assert_eq!(ask(&env, &id).await["status"], "completed");
+    assert!(recorded(&env, "roll-").await.is_empty());
+}
+
+#[tokio::test]
+async fn a_batch_an_earlier_gateway_took_is_left_to_it() {
+    let env = env().await;
+    let (id, uuid) = created_batch(&env, &["old-1", "old-2"]).await;
+    let taken = sqlx::query(EARLIER_GATEWAY_TAKES)
+        .bind(uuid)
+        .bind(env.app.state.clock.now())
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(taken, 1);
+    ask(&env, &id).await;
+    run_job(&env, "batches").await;
+    assert!(
+        recorded(&env, "old-").await.is_empty(),
+        "the earlier gateway records the whole batch"
+    );
+    assert!(settled(&env, uuid).await);
+}
+
+#[tokio::test]
+async fn an_output_larger_than_a_provider_answer_streams_through_and_is_recorded_once() {
+    let env = common::v1::env(
+        Some(Arc::new(Capture::default())),
+        Some(&[("KAESO_BODY_LIMITS_PROVIDER_RESPONSE", "16KiB")]),
+    )
+    .await;
+    let ids: Vec<String> = (0..1_100).map(|n| format!("many-{n}")).collect();
+    let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let (id, uuid) = created_batch(&env, &refs).await;
+    let done = ask(&env, &id).await;
+    assert_eq!(done["status"], "completed", "{done}");
+    assert_eq!(recorded(&env, "many-").await.len(), 1_100);
+    assert!(settled(&env, uuid).await);
+
+    let output = done["output_file_id"].as_str().unwrap();
+    let r = send(
+        &env,
+        &env.key,
+        "GET",
+        &format!("/v1/files/{output}/content"),
+        None,
+        vec![],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(r.body.len() > 16 * 1024, "{}", r.body.len());
+    let got: std::collections::HashSet<String> = r
+        .text()
+        .lines()
+        .map(|l| {
+            serde_json::from_str::<Value>(l).unwrap()["custom_id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(got.len(), 1_100);
+}
