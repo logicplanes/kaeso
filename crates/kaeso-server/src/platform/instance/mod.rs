@@ -3,6 +3,7 @@ pub mod orgs;
 pub mod settings;
 pub mod system;
 pub mod updates;
+pub mod usage_report;
 pub mod users;
 
 use axum::Json;
@@ -61,6 +62,9 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(i(InstanceUpdatesApply), routes!(updates::apply)))
         .routes(s.route(i(InstanceSystemView), routes!(updates::jobs)))
         .routes(s.route(i(InstanceSystemView), routes!(updates::job)))
+        .routes(s.route(i(InstanceSystemView), routes!(usage_report::get)))
+        .routes(s.route(a, routes!(usage_report::set)))
+        .routes(s.route(a, routes!(usage_report::new_install_id)))
         .routes(s.route(i(InstanceAuditLogView), routes!(audit_list)))
         .routes(s.route(i(InstanceAuditLogView), routes!(audit_get)))
         .routes(s.route(i(InstanceAuditLogExport), routes!(audit_export)))

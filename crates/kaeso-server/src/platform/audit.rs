@@ -80,6 +80,8 @@ actions! {
         InstanceUpdateFinish = "instance.update_finish",
         InstanceUpdateSettings = "instance.update_settings",
         InstanceUpdateStart = "instance.update_start",
+        InstanceUsageReport = "instance.usage_report",
+        InstanceUsageReportId = "instance.usage_report_id",
         InviteAccept = "invite.accept",
         InviteCreate = "invite.create",
         InviteResend = "invite.resend",

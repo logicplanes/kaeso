@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(requests), 0)::bigint AS \"requests!\" FROM usage_daily\n         WHERE day = $1 AND source_id IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "39ec7f254eb81f2fbc7d5d464effb65c63664b5edb90c6f59a02dfa7bb8c444f"
+}

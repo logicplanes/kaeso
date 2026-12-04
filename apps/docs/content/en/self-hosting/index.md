@@ -17,6 +17,7 @@ Kaeso runs on your server as one Docker Compose project. The [quick start](../ge
 - [Sign-in and single sign-on](sign-in.md): Choose how people sign in, and get back in when nothing works.
 - [SAML single sign-on](sign-in-saml.md): Connect an identity provider over SAML 2.0, with steps for Okta, Entra ID and Google Workspace.
 - [Upgrades](upgrades.md): Update to a new release by hand, from the console or automatically.
+- [What Kaeso sends home](usage-report.md): See the anonymous daily usage report field by field, and turn it off.
 - [Backups and master keys](backups.md): Back up the databases and master keys, and rotate the master key.
 - [Health and metrics](monitoring.md): Check health, scrape Prometheus metrics and read the logs.
 - [Troubleshooting](troubleshooting.md): Find the fix for a problem you see.

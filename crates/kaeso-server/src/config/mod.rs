@@ -59,6 +59,7 @@ pub struct Config {
     #[serde(default)]
     pub legal: LegalConfig,
     pub search_engines: bool,
+    pub usage_report: bool,
     pub key_failures: KeyFailuresConfig,
     pub kpmr: KpmrConfig,
     pub exchange_rates: ExchangeRatesConfig,
