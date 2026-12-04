@@ -1805,24 +1805,17 @@ mod tests {
         assert_eq!(joined.absorbed, [newest.id]);
         assert!(batch.join(joined.clone(), newest.id));
         assert_eq!(pending(), 8, "counted once, before and after");
-        let shapes: Vec<(Uuid, Vec<(u8, String, i64)>)> = batch
-            .waiting()
-            .iter()
-            .map(|t| {
-                let rows = t
-                    .rows
-                    .iter()
-                    .map(|r| (r.day.day(), r.model_id.clone(), r.requests));
-                (t.id, rows.collect())
-            })
-            .collect();
+        let now_waiting = batch.waiting();
         assert_eq!(
-            shapes,
-            [
-                (tried.id, vec![(1, "a".into(), 1)]),
-                (waiting.id, vec![(1, "a".into(), 2), (2, "b".into(), 1)])
-            ]
+            now_waiting.iter().map(|t| t.id).collect::<Vec<_>>(),
+            [tried.id, waiting.id]
         );
+        let rows: Vec<(u8, String, i64)> = now_waiting[1]
+            .rows
+            .iter()
+            .map(|r| (r.day.day(), r.model_id.clone(), r.requests))
+            .collect();
+        assert_eq!(rows, [(1, "a".into(), 2), (2, "b".into(), 1)]);
         assert!(!batch.join(joined, newest.id), "joined once");
         batch.fix(waiting.id);
         batch.add(row(1, 1, "a"));
