@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::ClickHouse;
+use super::{Bounded, ClickHouse};
 use crate::StoreError;
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -104,8 +104,7 @@ pub async fn get(
     project: Uuid,
     id: Uuid,
 ) -> Result<Option<ToolCallRow>, StoreError> {
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT ?fields FROM tool_calls WHERE org_id = ? AND project_id = ? AND id = ? LIMIT 1",
         )
@@ -113,7 +112,8 @@ pub async fn get(
         .bind(project)
         .bind(id)
         .fetch_optional::<ToolCallRow>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 pub async fn content(
@@ -122,14 +122,15 @@ pub async fn content(
     project: Uuid,
     id: Uuid,
 ) -> Result<Option<ToolCallContentRow>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query("SELECT ?fields FROM tool_call_content WHERE org_id = ? AND project_id = ? AND id = ? LIMIT 1")
         .bind(org)
         .bind(project)
         .bind(id)
         .fetch_optional::<ToolCallContentRow>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 pub async fn contents(
@@ -141,8 +142,7 @@ pub async fn contents(
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT ?fields FROM tool_call_content WHERE org_id = ? AND project_id = ? AND id IN ?",
         )
@@ -150,7 +150,8 @@ pub async fn contents(
         .bind(project)
         .bind(ids)
         .fetch_all::<ToolCallContentRow>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -245,7 +246,7 @@ pub async fn search(
             Bind::I64(v) => q.bind(v),
         };
     }
-    Ok(q.fetch_all::<ToolCallRow>().await?)
+    q.fetch_all::<ToolCallRow>().bounded(ch).await
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Row, Deserialize)]
@@ -265,7 +266,7 @@ pub async fn counts(
     project: Uuid,
     since: OffsetDateTime,
 ) -> Result<Vec<ToolCallCount>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query(
             "SELECT server_id, upstream_tool, count() AS calls, max(started_at) AS last FROM tool_calls \
@@ -276,5 +277,6 @@ pub async fn counts(
         .bind(project)
         .bind(millis(since))
         .fetch_all::<ToolCallCount>()
-        .await?)
+        .bounded(ch)
+        .await
 }

@@ -20,6 +20,7 @@ expression: settings_reference()
 | `KAESO_POSTGRES_POOL_SIZE` | `postgres.pool_size` | integer | `20` | Size of each gateway instance's PostgreSQL connection pool; background jobs open up to 11 connections of their own outside it while they run, and each release check an instance admin starts one more. |
 | `KAESO_CLICKHOUSE_URL` | `clickhouse.url` | text, secret | — | ClickHouse HTTP URL, with user and password, e.g. `http://kaeso:secret@clickhouse:8123`. Unset or empty turns request logs off. |
 | `KAESO_CLICKHOUSE_DATABASE` | `clickhouse.database` | text | `kaeso` | ClickHouse database for request logs; created when missing. |
+| `KAESO_CLICKHOUSE_READ_TIMEOUT` | `clickhouse.read_timeout` | text | `120s` | How long a read of the request logs or their analytics waits for ClickHouse before it fails, so a ClickHouse that stops answering never holds a request for good; 1s to 1h. |
 | `KAESO_VALKEY_URL` | `valkey.url` | text, secret | required | Valkey (or Redis) URL, e.g. `redis://valkey:6379`. Required. |
 | `KAESO_VALKEY_KEY_PREFIX` | `valkey.key_prefix` | text | `kaeso:` | Prefix of every Valkey key and channel, for sharing one Valkey between installs that trust each other. |
 | `KAESO_VALKEY_CA` | `valkey.ca` | text | — | PEM of the authority that signed the Valkey server's certificate, for a `rediss://` URL whose authority is private, as a managed database's often is. |

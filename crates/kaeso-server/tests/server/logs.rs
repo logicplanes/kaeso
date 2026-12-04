@@ -3717,6 +3717,104 @@ async fn the_log_and_its_export_say_what_each_cost_rests_on() {
     );
 }
 
+// Passes everything through to ClickHouse until `silent` turns true; from then on it holds every
+// byte and every close in both directions, as a ClickHouse that stopped answering without closing
+// anything (a hung process, a network that drops packets).
+async fn clickhouse_that_stops_answering(
+    listener: tokio::net::TcpListener,
+    upstream: String,
+    silent: tokio::sync::watch::Receiver<bool>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    async fn relay(
+        mut from: tokio::net::tcp::OwnedReadHalf,
+        mut to: tokio::net::tcp::OwnedWriteHalf,
+        silent: tokio::sync::watch::Receiver<bool>,
+    ) {
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let read = from.read(&mut buf).await;
+            if *silent.borrow() {
+                std::future::pending::<()>().await;
+            }
+            let n = match read {
+                Ok(0) | Err(_) => return,
+                Ok(n) => n,
+            };
+            if to
+                .write_all(buf.get(..n).unwrap_or_default())
+                .await
+                .is_err()
+            {
+                return;
+            }
+        }
+    }
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, silent) = (upstream.clone(), silent.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (from_client, to_client) = client.into_split();
+            let (from_server, to_server) = server.into_split();
+            tokio::select! {
+                () = relay(from_client, to_server, silent.clone()) => {}
+                () = relay(from_server, to_client, silent) => {}
+            }
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_log_read_fails_within_the_read_timeout_when_clickhouse_stops_answering() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let (silence, silent) = tokio::sync::watch::channel(false);
+    let serving = tokio::spawn(clickhouse_that_stops_answering(proxy, upstream, silent));
+    let env = env(&[
+        ("KAESO_CLICKHOUSE_URL", url.as_str()),
+        ("KAESO_CLICKHOUSE_READ_TIMEOUT", "2s"),
+    ])
+    .await;
+    let state = &env.app.state;
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&state.pg)
+        .await
+        .unwrap();
+    let path = format!("{}/logs", base(&env));
+    let r = env.app.get(&path, &env.owner.cookie).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    silence.send_replace(true);
+    let started = std::time::Instant::now();
+    let r = tokio::time::timeout(
+        Duration::from_secs(30),
+        env.app.get(&path, &env.owner.cookie),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("the read still waits after {:?}", started.elapsed()));
+    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "Request logs are unavailable right now; try again shortly."
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
+    serving.abort();
+}
+
 // A request's row waits in the gateway's memory until the next write, about a second, and for as
 // long as ClickHouse is away; a deletion asked for meanwhile runs on what ClickHouse holds.
 #[tokio::test]
