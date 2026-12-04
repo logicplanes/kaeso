@@ -155,7 +155,13 @@ Three more tests guard text. `crates/kaeso-server/tests/server/error_copy.rs` ch
 
 ### Stability suite
 
-`crates/kaeso-server/tests/server/stability` puts the features that run long, in the background or across gateways under the failures a live install meets: providers that hang, trickle, break the connection or refuse in a storm; PostgreSQL, ClickHouse and Valkey that stop answering, refuse, fail over or lose an answer; a gateway that crashes mid-operation; two gateways that race for the same work. Each scenario checks the same things: every state ends within a bound, nothing is billed twice or lost, nothing is sent after a cancel, and the Platform API shows what is stored. `cargo test -p kaeso-server --test server stability::` runs it.
+`crates/kaeso-server/tests/server/stability` runs the features that work long, in the background or across gateways under the failures a live install meets:
+
+- providers that hang, trickle, break the connection or refuse in a storm;
+- PostgreSQL, ClickHouse and Valkey that stop answering, refuse, fail over or lose an answer;
+- a gateway that crashes mid-operation, and two gateways that race for the same work.
+
+Each scenario checks the same things: every state ends within a bound, nothing is billed twice or lost, nothing is sent after a cancel, and the Platform API shows what is stored. `cargo test -p kaeso-server --test server stability::` runs it.
 
 | Tool | Does |
 | --- | --- |

@@ -155,7 +155,13 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 
 ### 稳定性测试套件
 
-`crates/kaeso-server/tests/server/stability` 让长时间运行、在后台运行或跨多个网关运行的功能经受线上安装会遇到的故障：服务商挂起、缓慢输出、断开连接或成批拒绝；PostgreSQL、ClickHouse 和 Valkey 停止应答、拒绝连接、发生故障切换或丢失应答；网关在操作中途崩溃；两个网关争抢同一项工作。每个场景都检查同样的内容：每个状态都在限定时间内结束，不会重复计费或漏计费，取消后不再发送任何请求，Platform API 显示的就是存储的内容。运行 `cargo test -p kaeso-server --test server stability::` 即可执行。
+`crates/kaeso-server/tests/server/stability` 让长时间运行、在后台运行或跨多个网关运行的功能经受线上安装会遇到的故障：
+
+- 服务商挂起、缓慢输出、断开连接或成批拒绝；
+- PostgreSQL、ClickHouse 和 Valkey 停止应答、拒绝连接、发生故障切换或丢失应答；
+- 网关在操作中途崩溃，以及两个网关争抢同一项工作。
+
+每个场景都检查同样的内容：每个状态都在限定时间内结束，不会重复计费或漏计费，取消后不再发送任何请求，Platform API 显示的就是存储的内容。运行 `cargo test -p kaeso-server --test server stability::` 即可执行。
 
 | 工具 | 作用 |
 | --- | --- |

@@ -155,7 +155,13 @@ Drei weitere Tests wachen über Texte. `crates/kaeso-server/tests/server/error_c
 
 ### Stabilitätssuite
 
-`crates/kaeso-server/tests/server/stability` setzt die Funktionen, die lange, im Hintergrund oder über mehrere Gateways laufen, den Fehlern aus, die eine Live-Installation trifft: Anbieter, die hängen, tröpfeln, die Verbindung abbrechen oder in einem Sturm ablehnen; PostgreSQL, ClickHouse und Valkey, die nicht mehr antworten, ablehnen, umschalten oder eine Antwort verlieren; ein Gateway, das mitten in einer Operation abstürzt; zwei Gateways, die um dieselbe Arbeit konkurrieren. Jedes Szenario prüft dasselbe: Jeder Zustand endet innerhalb einer Schranke, nichts wird doppelt oder gar nicht abgerechnet, nach einem Abbruch wird nichts mehr gesendet, und die Platform API zeigt, was gespeichert ist. `cargo test -p kaeso-server --test server stability::` führt sie aus.
+`crates/kaeso-server/tests/server/stability` setzt die Funktionen, die lange, im Hintergrund oder über mehrere Gateways laufen, den Fehlern einer Live-Installation aus:
+
+- Anbieter, die hängen, tröpfeln, die Verbindung abbrechen oder in einem Sturm ablehnen;
+- PostgreSQL, ClickHouse und Valkey, die nicht mehr antworten, ablehnen, umschalten oder eine Antwort verlieren;
+- ein Gateway, das mitten in einer Operation abstürzt, und zwei Gateways, die um dieselbe Arbeit konkurrieren.
+
+Jedes Szenario prüft dasselbe: Jeder Zustand endet innerhalb einer Schranke, nichts wird doppelt oder gar nicht abgerechnet, nach einem Abbruch wird nichts mehr gesendet, und die Platform API zeigt, was gespeichert ist. `cargo test -p kaeso-server --test server stability::` führt sie aus.
 
 | Werkzeug | Macht |
 | --- | --- |
