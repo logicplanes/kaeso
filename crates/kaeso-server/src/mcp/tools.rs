@@ -13,6 +13,7 @@ pub const AGENT_MODEL: &str = "agent_model";
 #[derive(Clone, Debug)]
 pub struct Tool {
     pub name: String,
+    pub old_name: String,
     pub title: String,
     pub description: String,
     pub method: Method,
@@ -25,7 +26,7 @@ pub struct Tool {
 }
 
 // POST operations that change nothing: an agent may call them as freely as a GET.
-const READS: &[&str] = &["post_orgs_org_projects_project_aliases_trace"];
+const READS: &[&str] = &["post_project_aliases_trace"];
 
 impl Tool {
     pub fn read_only(&self) -> bool {
@@ -54,6 +55,7 @@ impl Tool {
 pub struct Tools {
     list: Vec<Tool>,
     by_name: HashMap<String, usize>,
+    by_old_name: HashMap<String, usize>,
 }
 
 impl Tools {
@@ -61,8 +63,13 @@ impl Tools {
         &self.list
     }
 
+    // A name from earlier releases (the operation id in snake case) still calls its tool, so
+    // scripts and allowlists written for those names keep working; lists show only the new one.
     pub fn get(&self, name: &str) -> Option<&Tool> {
-        self.by_name.get(name).and_then(|i| self.list.get(*i))
+        self.by_name
+            .get(name)
+            .or_else(|| self.by_old_name.get(name))
+            .and_then(|i| self.list.get(*i))
     }
 }
 
@@ -93,10 +100,67 @@ pub fn snake(operation_id: &str) -> String {
 // These check a right an agent can hold, but their handlers then refuse anything but a console
 // session (minting platform keys) or answer with an image, not JSON.
 const NOT_TOOLS: &[&str] = &[
-    "get_me_avatars_hash",
-    "post_orgs_org_platform_keys",
-    "post_orgs_org_platform_keys_key_rotate",
+    "getMeAvatarsHash",
+    "postOrgsOrgPlatformKeys",
+    "postOrgsOrgPlatformKeysKeyRotate",
 ];
+
+// Clients put the server's name before a tool's (`mcp__kaeso__`, Gemini CLI's `mcp_kaeso_`) and
+// models take names of at most 64 characters, which Gemini CLI enforces by shortening longer ones.
+pub const MAX_NAME: usize = 48;
+
+fn singular(word: &str) -> String {
+    if let Some(stem) = word.strip_suffix("ies") {
+        format!("{stem}y")
+    } else if let Some(stem) = word.strip_suffix("ases") {
+        format!("{stem}as")
+    } else if word.ends_with("ss") {
+        word.to_owned()
+    } else {
+        word.strip_suffix('s').unwrap_or(word).to_owned()
+    }
+}
+
+// The method and the route, with a collection and its id (`keys/{key}`) as one word (`key`) and the
+// org left out before a project, which names its org anyway: `get_project_logs_running` for
+// `GET /orgs/{org}/projects/{project}/logs/running`.
+pub fn route_name(method: &Method, path: &str) -> String {
+    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let mut words: Vec<String> = Vec::new();
+    let mut rest = segments.as_slice();
+    while let Some((first, tail)) = rest.split_first() {
+        let param = tail
+            .first()
+            .and_then(|s| s.strip_prefix('{'))
+            .and_then(|s| s.strip_suffix('}'));
+        match (first.strip_prefix('{'), param) {
+            (None, Some(param)) => {
+                let one = singular(first);
+                let plural = one != *first;
+                words.push(one);
+                if !plural {
+                    words.push(param.to_owned());
+                }
+                rest = tail.get(1..).unwrap_or_default();
+            }
+            _ => {
+                words.push(first.trim_matches(['{', '}']).to_owned());
+                rest = tail;
+            }
+        }
+    }
+    if words.first().map(String::as_str) == Some("org")
+        && words.get(1).map(String::as_str) == Some("project")
+    {
+        words.remove(0);
+    }
+    let mut name = method.as_str().to_ascii_lowercase();
+    for w in words {
+        name.push('_');
+        name.push_str(&w.replace('-', "_"));
+    }
+    name
+}
 
 // Clients show a tool's title in their tool lists and approval prompts, so it is the summary's
 // first sentence, cut at its first clause when long; the description keeps the whole summary.
@@ -232,6 +296,7 @@ fn input_schema(doc: &Value, path: &str, op: &Value) -> (Value, Vec<String>, Vec
     if let (Some(obj), false) = (schema.as_object_mut(), defs.is_empty()) {
         obj.insert("$defs".to_owned(), Value::Object(defs));
     }
+    super::schema::portable(&mut schema);
     (schema, path_params, query_params, has_body)
 }
 
@@ -255,7 +320,7 @@ pub fn build(doc: &Value) -> Tools {
             let Some(id) = op["operationId"].as_str() else {
                 continue;
             };
-            if NOT_TOOLS.contains(&snake(id).as_str()) {
+            if NOT_TOOLS.contains(&id) {
                 continue;
             }
             let short = path.trim_start_matches(PREFIX).to_owned();
@@ -274,7 +339,8 @@ pub fn build(doc: &Value) -> Tools {
                 ""
             };
             let tool = Tool {
-                name: snake(id),
+                name: route_name(&method, &short),
+                old_name: snake(id),
                 title: title(&summary),
                 description: format!(
                     "{summary}\n\n{details}{as_tool}\n\nPlatform API: `{method} {path}`."
@@ -296,7 +362,16 @@ pub fn build(doc: &Value) -> Tools {
         .enumerate()
         .map(|(i, t)| (t.name.clone(), i))
         .collect();
-    Tools { list, by_name }
+    let by_old_name = list
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (t.old_name.clone(), i))
+        .collect();
+    Tools {
+        list,
+        by_name,
+        by_old_name,
+    }
 }
 
 pub(crate) fn encode_segment(v: &str) -> String {
@@ -397,8 +472,8 @@ mod tests {
             .map(|d| json!(d.as_str()))
             .collect();
         for name in [
-            "get_orgs_org_projects_project_logs",
-            "get_orgs_org_projects_project_logs_export",
+            "get_project_logs",
+            "get_project_logs_export",
         ] {
             let schema = &tool(name).input_schema;
             for field in ["ingress_dialect", "egress_dialect"] {
@@ -420,7 +495,7 @@ mod tests {
     fn every_agent_route_is_a_tool_and_session_routes_are_not() {
         let tools = catalogue();
         assert!(tools.all().len() > 100, "{}", tools.all().len());
-        assert!(tools.get("get_orgs_org_usage").is_some());
+        assert!(tools.get("get_org_usage").is_some());
         assert!(tools.get("get_instance_system").is_some());
         assert!(tools.get("get_me").is_some());
         for session_only in [
@@ -428,25 +503,29 @@ mod tests {
             "post_me_password",
             "get_me_sessions",
             "put_instance_settings_admin_sso",
-            "put_orgs_org_security_agents",
-            "get_orgs_org_projects_project_playground_models",
-            "post_orgs_org_projects_project_playground_responses",
-            "post_orgs_org_projects_project_playground_images_generations",
-            "post_orgs_org_projects_project_playground_decisions",
-            "get_orgs_org_projects_project_playground_videos_video_content",
-            "delete_orgs_org_projects_project_playground_videos_video",
+            "put_org_security_agents",
+            "get_project_playground_models",
+            "post_project_playground_responses",
+            "post_project_playground_images_generations",
+            "post_project_playground_decisions",
+            "get_project_playground_video_content",
+            "delete_project_playground_video",
+            "get_me_avatar",
+            "post_org_platform_keys",
+            "post_org_platform_key_rotate",
         ]
         .into_iter()
-        .chain(NOT_TOOLS.iter().copied())
+        .map(str::to_owned)
+        .chain(NOT_TOOLS.iter().map(|id| snake(id)))
         {
-            assert!(tools.get(session_only).is_none(), "{session_only}");
+            assert!(tools.get(&session_only).is_none(), "{session_only}");
         }
         for t in tools.all() {
             assert!(
-                t.name.len() <= 128
+                t.name.len() <= MAX_NAME
                     && t.name
                         .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '_'),
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
                 "{}",
                 t.name
             );
@@ -470,7 +549,7 @@ mod tests {
 
     #[test]
     fn schemas_carry_their_definitions() {
-        let t = tool("patch_orgs_org_projects_project_limits_limit");
+        let t = tool("patch_project_limit");
         let schema = &t.input_schema;
         assert!(schema["properties"]["body"].is_object());
         let text = schema.to_string();
@@ -483,7 +562,7 @@ mod tests {
 
     #[test]
     fn calls_fill_the_path_and_query_and_refuse_strangers() {
-        let t = tool("get_orgs_org_audit_log");
+        let t = tool("get_org_audit_log");
         let args = json!({ "org": "org_1", "action": "project.", "limit": 5 });
         let c = call(t, args.as_object().unwrap()).unwrap();
         assert!(
@@ -512,12 +591,12 @@ mod tests {
 
     #[test]
     fn a_trace_reads_and_carries_the_whole_route_schema() {
-        let trace = tool("post_orgs_org_projects_project_aliases_trace");
+        let trace = tool("post_project_aliases_trace");
         assert!(trace.read_only());
         let listed = trace.listing();
         assert_eq!(listed["annotations"]["readOnlyHint"], true);
         assert_eq!(listed["annotations"]["idempotentHint"], true);
-        let create = tool("post_orgs_org_projects_project_aliases");
+        let create = tool("post_project_aliases");
         assert!(!create.read_only());
         for t in [trace, create] {
             for def in [
@@ -542,10 +621,10 @@ mod tests {
     #[test]
     fn usage_tools_take_every_filter_and_say_what_their_numbers_mean() {
         for (name, org_wide, timeline) in [
-            ("get_orgs_org_usage", true, false),
-            ("get_orgs_org_projects_project_usage", false, false),
-            ("get_orgs_org_usage_timeline", true, true),
-            ("get_orgs_org_projects_project_usage_timeline", false, true),
+            ("get_org_usage", true, false),
+            ("get_project_usage", false, false),
+            ("get_org_usage_timeline", true, true),
+            ("get_project_usage_timeline", false, true),
         ] {
             let t = tool(name);
             for param in [
@@ -573,7 +652,7 @@ mod tests {
                 assert!(t.description.contains("milliseconds"), "{name}");
             }
         }
-        let logs = tool("get_orgs_org_projects_project_logs");
+        let logs = tool("get_project_logs");
         assert!(logs.query_params.iter().any(|p| p == "min_duration_ms"));
         assert!(logs.description.contains("milliseconds"));
     }
@@ -611,7 +690,7 @@ mod tests {
             assert!(!t.title.ends_with('.'), "{}: {}", t.name, t.title);
         }
         assert_eq!(
-            tool("delete_orgs_org").title,
+            tool("delete_org").title,
             "Schedules the org for deletion"
         );
     }
@@ -624,12 +703,94 @@ mod tests {
             .filter(|t| t.description.contains(STREAM_AS_TOOL))
             .map(|t| t.name.as_str())
             .collect();
-        assert_eq!(streams, ["get_orgs_org_projects_project_logs_running"]);
+        assert_eq!(streams, ["get_project_logs_running"]);
     }
 
     #[test]
-    fn names_are_snake_case_operation_ids() {
+    fn names_are_the_route_with_each_collection_and_id_as_one_word() {
+        for (method, path, name) in [
+            (Method::GET, "/me/memberships", "get_me_memberships"),
+            (Method::DELETE, "/orgs/{org}", "delete_org"),
+            (Method::GET, "/orgs/{org}/projects", "get_org_projects"),
+            (
+                Method::GET,
+                "/orgs/{org}/projects/{project}/logs/running",
+                "get_project_logs_running",
+            ),
+            (
+                Method::GET,
+                "/orgs/{org}/projects/{project}/prompts/{prompt}/versions/{version}",
+                "get_project_prompt_version",
+            ),
+            (
+                Method::POST,
+                "/orgs/{org}/projects/{project}/aliases/trace",
+                "post_project_aliases_trace",
+            ),
+            (Method::GET, "/orgs/{org}/audit-log/{event}", "get_org_audit_log_event"),
+            (
+                Method::PUT,
+                "/orgs/{org}/security/require-2fa",
+                "put_org_security_require_2fa",
+            ),
+            (
+                Method::GET,
+                "/orgs/{org}/webhooks/{webhook}/deliveries",
+                "get_org_webhook_deliveries",
+            ),
+        ] {
+            assert_eq!(route_name(&method, path), name, "{method} {path}");
+        }
         assert_eq!(snake("getOrgsOrgProjects"), "get_orgs_org_projects");
         assert_eq!(snake("postMeTotpConfirm"), "post_me_totp_confirm");
+    }
+
+    #[test]
+    fn every_route_has_a_name_of_its_own_and_its_old_name_still_reaches_it() {
+        let doc = serde_json::to_value(crate::platform::openapi()).unwrap();
+        let routes = doc["paths"]
+            .as_object()
+            .unwrap()
+            .values()
+            .flat_map(|item| item.as_object().unwrap().values())
+            .filter(|op| {
+                agent_usable(op)
+                    && op["x-kaeso-access"]
+                        .as_str()
+                        .is_some_and(|a| a.starts_with("right:"))
+                    && !NOT_TOOLS.contains(&op["operationId"].as_str().unwrap_or_default())
+            })
+            .count();
+        let tools = catalogue();
+        assert_eq!(tools.all().len(), routes, "two routes share a name");
+        for t in tools.all() {
+            assert_eq!(tools.get(&t.old_name).map(|o| &o.name), Some(&t.name));
+        }
+        assert_eq!(
+            tools
+                .get("get_orgs_org_projects_project_logs_running")
+                .map(|t| t.name.as_str()),
+            Some("get_project_logs_running")
+        );
+        let longest = tools.all().iter().map(|t| t.name.len()).max().unwrap();
+        assert!(longest <= MAX_NAME, "{longest}");
+    }
+
+    #[test]
+    fn tool_schemas_are_portable() {
+        for t in catalogue().all() {
+            let text = t.input_schema.to_string();
+            assert!(!text.contains("\"type\":["), "{}: {text}", t.name);
+            assert!(!text.contains(":{}"), "{}: {text}", t.name);
+        }
+        let item = &tool("post_project_dataset_items").input_schema;
+        let create = &item["$defs"]["DatasetItemCreate"]["properties"];
+        assert_eq!(create["input"]["additionalProperties"], true);
+        assert_eq!(create["expected"]["anyOf"].as_array().map(Vec::len), Some(6));
+        assert_eq!(
+            create["variables"]["anyOf"][1],
+            json!({ "type": "null" }),
+            "{create}"
+        );
     }
 }

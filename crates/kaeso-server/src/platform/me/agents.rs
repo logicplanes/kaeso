@@ -496,7 +496,7 @@ pub struct AgentActivityView {
     #[serde(with = "time::serde::rfc3339")]
     pub at: OffsetDateTime,
     #[doc = "The MCP tool it called."]
-    #[schema(example = "get_orgs_org_usage")]
+    #[schema(example = "get_org_usage")]
     pub tool: String,
     #[doc = "The organization it acted in, if any."]
     pub org_id: Option<OrgId>,
