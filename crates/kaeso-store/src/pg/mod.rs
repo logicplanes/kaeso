@@ -58,7 +58,7 @@ pub mod users;
 pub mod videos;
 pub mod webhooks;
 
-pub use pool::{PING_WAIT, Reads, connect, reading, reads};
+pub use pool::{PING_WAIT, connect, reading};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("migrations/postgres");
 

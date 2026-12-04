@@ -1058,7 +1058,7 @@ async fn portal_view(
         }
     }
     servers.retain(|s| !s.tools.is_empty());
-    let client_host = agents::metadata_url(&mut *conn, r.client_id)
+    let client_host = agents::metadata_url(&state.pg, r.client_id)
         .await?
         .and_then(|u| url::Url::parse(&u).ok())
         .and_then(|u| u.host_str().map(str::to_owned));

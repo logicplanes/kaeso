@@ -2,12 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use futures::future::BoxFuture;
-use futures::stream::BoxStream;
-use futures::{FutureExt as _, StreamExt as _};
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::postgres::{PgArguments, PgConnectOptions, PgPoolOptions, PgQueryResult, PgRow};
-use sqlx::{Connection, Either, Execute, Executor, PgConnection, PgPool, Postgres, SqlStr};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::StoreError;
 
@@ -108,144 +105,6 @@ impl Health {
     }
 }
 
-// An executor over `pool` that runs a plain read once more, on another connection, when the first
-// try lost its connection, as when PostgreSQL fails over. A statement that may change anything,
-// lock rows or call a function with side effects is never sent twice: its first try may have been
-// carried out before its answer was lost.
-pub fn reads(pool: &PgPool) -> Reads<'_> {
-    Reads(pool)
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Reads<'p>(&'p PgPool);
-
-// A statement as the first try sent it, to send again.
-struct Again {
-    sql: SqlStr,
-    arguments: Option<PgArguments>,
-    persistent: bool,
-}
-
-impl Again {
-    fn of<'q>(mut query: impl Execute<'q, Postgres>) -> Result<Again, sqlx::Error> {
-        let arguments = query.take_arguments().map_err(sqlx::Error::Encode)?;
-        let persistent = query.persistent();
-        Ok(Again {
-            sql: query.sql(),
-            arguments,
-            persistent,
-        })
-    }
-
-    fn copy(&self) -> Again {
-        Again {
-            sql: self.sql.clone(),
-            arguments: self.arguments.clone(),
-            persistent: self.persistent,
-        }
-    }
-
-    fn may_repeat(&self, e: &sqlx::Error) -> bool {
-        let again = lost_connection(e) && plain_read(self.sql.as_str());
-        if again {
-            tracing::warn!(error = %e, "a read lost its PostgreSQL connection; reading again on another");
-        }
-        again
-    }
-}
-
-impl<'q> Execute<'q, Postgres> for Again {
-    fn sql(self) -> SqlStr {
-        self.sql
-    }
-
-    fn statement(&self) -> Option<&<Postgres as sqlx::Database>::Statement> {
-        None
-    }
-
-    fn take_arguments(&mut self) -> Result<Option<PgArguments>, sqlx::error::BoxDynError> {
-        Ok(self.arguments.take())
-    }
-
-    fn persistent(&self) -> bool {
-        self.persistent
-    }
-}
-
-impl<'p> Executor<'p> for Reads<'p> {
-    type Database = Postgres;
-
-    fn fetch_many<'e, 'q: 'e, E>(
-        self,
-        query: E,
-    ) -> BoxStream<'e, Result<Either<PgQueryResult, PgRow>, sqlx::Error>>
-    where
-        'p: 'e,
-        E: 'q + Execute<'q, Postgres>,
-    {
-        let pool = self.0;
-        let again = match Again::of(query) {
-            Ok(again) => again,
-            Err(e) => return futures::stream::once(async move { Err(e) }).boxed(),
-        };
-        // Only a statement that failed before its first result goes again: what an app already
-        // read of it can't be taken back.
-        futures::stream::once(async move {
-            let mut first = pool.fetch_many(again.copy());
-            match first.next().await {
-                Some(Err(e)) if again.may_repeat(&e) => pool.fetch_many(again),
-                Some(head) => futures::stream::once(async move { head })
-                    .chain(first)
-                    .boxed(),
-                None => futures::stream::empty().boxed(),
-            }
-        })
-        .flatten()
-        .boxed()
-    }
-
-    fn fetch_optional<'e, 'q: 'e, E>(
-        self,
-        query: E,
-    ) -> BoxFuture<'e, Result<Option<PgRow>, sqlx::Error>>
-    where
-        'p: 'e,
-        E: 'q + Execute<'q, Postgres>,
-    {
-        let pool = self.0;
-        let again = Again::of(query);
-        async move {
-            let again = again?;
-            match pool.fetch_optional(again.copy()).await {
-                Err(e) if again.may_repeat(&e) => pool.fetch_optional(again).await,
-                answered => answered,
-            }
-        }
-        .boxed()
-    }
-
-    fn prepare_with<'e>(
-        self,
-        sql: SqlStr,
-        parameters: &'e [sqlx::postgres::PgTypeInfo],
-    ) -> BoxFuture<'e, Result<sqlx::postgres::PgStatement, sqlx::Error>>
-    where
-        'p: 'e,
-    {
-        self.0.prepare_with(sql, parameters)
-    }
-
-    fn describe<'e>(
-        self,
-        sql: SqlStr,
-    ) -> BoxFuture<'e, Result<sqlx::Describe<Postgres>, sqlx::Error>>
-    where
-        'p: 'e,
-    {
-        self.0.describe(sql)
-    }
-}
-
 // Runs `read`, which must only read, on a connection of `pool`, and once more on another when the
 // first try lost its connection.
 pub async fn reading<T>(
@@ -278,75 +137,9 @@ pub(crate) fn lost_connection(e: &sqlx::Error) -> bool {
     }
 }
 
-// Words that make a statement more than a read: it writes, locks, takes a sequence value, sends
-// a notification or changes a setting. A word inside a string literal only means one read fewer
-// is sent again.
-const NOT_READS: &[&str] = &[
-    "INSERT",
-    "UPDATE",
-    "DELETE",
-    "MERGE",
-    "TRUNCATE",
-    "COPY",
-    "CALL",
-    "DO",
-    "LOCK",
-    "INTO",
-    "SHARE",
-    "NEXTVAL",
-    "SETVAL",
-    "PG_NOTIFY",
-    "SET_CONFIG",
-    "PG_CANCEL_BACKEND",
-    "PG_TERMINATE_BACKEND",
-];
-
-fn plain_read(sql: &str) -> bool {
-    let words: Vec<String> = sql
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|w| !w.is_empty())
-        .map(str::to_ascii_uppercase)
-        .collect();
-    matches!(words.first().map(String::as_str), Some("SELECT" | "WITH"))
-        && !words
-            .iter()
-            .any(|w| NOT_READS.contains(&w.as_str()) || w.starts_with("PG_ADVISORY"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_plain_reads_are_sent_again() {
-        for read in [
-            "SELECT id, updated_at FROM projects WHERE org_id = $1",
-            "  select count(*) from sessions s join users u on u.id = s.user_id",
-            "WITH last AS (SELECT max(day) AS d FROM usage_daily) SELECT * FROM last",
-            "SELECT inserted_rows, deleted_at FROM log_jobs",
-        ] {
-            assert!(plain_read(read), "{read}");
-        }
-        for write in [
-            "INSERT INTO projects (id) VALUES ($1)",
-            "UPDATE sessions SET last_used_at = $2 WHERE id = $1",
-            "WITH t AS (UPDATE sessions SET last_used_at = $2 RETURNING id) SELECT count(*) FROM t",
-            "WITH d AS (DELETE FROM tokens WHERE id = $1 RETURNING id) SELECT id FROM d",
-            "SELECT id FROM batches WHERE id = $1 FOR UPDATE",
-            "SELECT id FROM batches WHERE id = $1 FOR NO KEY UPDATE SKIP LOCKED",
-            "SELECT id FROM batches FOR KEY SHARE",
-            "SELECT pg_try_advisory_lock($1)",
-            "SELECT pg_advisory_xact_lock($1)",
-            "SELECT nextval('seq')",
-            "SELECT pg_notify('kaeso', $1)",
-            "SELECT set_config('app.org', $1, true)",
-            "SELECT * INTO copied FROM projects",
-            "DELETE FROM sessions",
-            "CALL cleanup()",
-        ] {
-            assert!(!plain_read(write), "{write}");
-        }
-    }
 
     #[test]
     fn a_lost_connection_goes_again_and_an_error_of_the_statement_does_not() {
