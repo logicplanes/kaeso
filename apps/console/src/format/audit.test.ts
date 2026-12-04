@@ -116,7 +116,7 @@ describe("audit actions", () => {
   it("are named in German and Chinese", async () => {
     apply(await load("de"));
     expect(auditActionLabel("security.sso_delete")).toBe("Single Sign-on getrennt");
-    expect(auditActionOptions()[0]?.label).toBe("Aliasse: jede Aktion");
+    expect(auditActionOptions()[0]?.label).toBe("Aliase: jede Aktion");
     apply(await load("zh-CN"));
     expect(auditActionLabel("key.archive")).toBe("已归档密钥");
   });

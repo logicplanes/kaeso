@@ -25,8 +25,8 @@ describe("exportSummary", () => {
   it("is a whole sentence in German and Chinese", async () => {
     apply(await load("de"));
     expect(exportSummary({ range: "1h" })).toBe("Alle Anfragen der letzten Stunde, neueste zuerst.");
-    expect(exportSummary({ range: "7d", failed: true })).toBe("Alle Anfragen der letzten 7 Tage, die diesem Filter entsprechen, neueste zuerst.");
-    expect(exportSummary({ failed: true, status: 500 })).toBe("Alle Anfragen der letzten 24 Stunden, die diesen Filtern entsprechen, neueste zuerst.");
+    expect(exportSummary({ range: "7d", failed: true })).toBe("Alle Anfragen der letzten 7 Tage, die diesem Filter entsprechen, neueste zuerst.");
+    expect(exportSummary({ failed: true, status: 500 })).toBe("Alle Anfragen der letzten 24 Stunden, die diesen Filtern entsprechen, neueste zuerst.");
     apply(await load("zh-CN"));
     expect(exportSummary({ from: "2026-08-14", to: "2026-08-14" })).toMatch(/的所有请求，按时间倒序。$/);
     expect(exportSummary({ range: "30d", key: "key_1" })).toBe("最近 30 天内符合这些筛选条件的所有请求，按时间倒序。");

@@ -54,10 +54,8 @@ describe("limitDescription", () => {
     expect(limitKindLabel("token_budget", "all")).toBe("Token budget");
     expect(limitKindLabel("spend_budget", "input")).toBe("Spend budget");
     await speak("de");
-    expect(limitDescription({ kind: "token_budget", period: "day", rolling: 7, amount: "10", measure: "input" })).toBe(
-      "Input-Token-Budget von 10 Token über 7 Tage",
-    );
-    expect(windowLabel({ period: "day", rolling: 1 })).toBe("Rollierend, 1 Tag");
+    expect(limitDescription({ kind: "token_budget", period: "day", rolling: 7, amount: "10", measure: "input" })).toBe("Input-Token-Budget von 10 über 7 Tage");
+    expect(windowLabel({ period: "day", rolling: 1 })).toBe("Rollierend, 1 Tag");
     expect(limitKindLabel("token_budget", "input")).toBe("Input-Token-Budget");
     await speak("zh-CN");
     expect(limitDescription({ kind: "token_budget", period: "day", amount: "10", measure: "output" })).toBe("每日输出 Token 预算（10 个 Token）");
@@ -76,10 +74,10 @@ describe("limitDescription", () => {
 
   it("groups large amounts and keeps the period in German", async () => {
     await speak("de");
-    expect(limitDescription({ kind: "token_budget", period: "month", amount: "1000000" })).toBe("Token-Budget von 1.000.000 Token pro Monat");
+    expect(limitDescription({ kind: "token_budget", period: "month", amount: "1000000" })).toBe("Token-Budget von 1.000.000 pro Monat");
     expect(limitDescription({ kind: "spend_budget", period: "total", amount: "12.5" })).toBe("Ausgabenbudget von 12,5 USD insgesamt");
     expect(limitDescription({ kind: "request_rate", period: "minute", amount: "1200" })).toBe("Anfragerate von 1.200 Anfragen pro Minute");
-    expect(limitDescription({ kind: "token_rate", period: "minute", amount: "60" })).toBe("Token-Rate von 60 Token pro Minute");
+    expect(limitDescription({ kind: "token_rate", period: "minute", amount: "60" })).toBe("Token-Rate von 60 pro Minute");
   });
 });
 
