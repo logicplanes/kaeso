@@ -146,7 +146,7 @@ chart 会把 `KAESO_UPDATES_INSTALLED_WITH` 设为 `helm`，因此控制台的**
 
 ## 用量暂存区
 
-正在停止的网关会把 PostgreSQL 无法接收的用量写入它的[用量暂存区](../configuration.md#用量暂存区)，挂载在 `/var/lib/kaeso/spool`。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
+每个网关会把尚未写入 PostgreSQL 的用量记录在它的[用量暂存区](../configuration.md#用量暂存区)中，挂载在 `/var/lib/kaeso/spool`，因此因内存耗尽被内核终止的网关容器最多丢失最后 50 毫秒的用量。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
 
 ```yaml title="values.yaml"
 gateway:

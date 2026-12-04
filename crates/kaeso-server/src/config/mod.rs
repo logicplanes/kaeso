@@ -484,7 +484,7 @@ pub struct UsageConfig {
 }
 
 impl UsageConfig {
-    /// Where usage PostgreSQL could not take at shutdown waits; `None` while the spool is off.
+    /// Where the gateway journals usage it hasn't written yet; `None` while the spool is off.
     pub fn spool(&self) -> Option<std::path::PathBuf> {
         let dir = self.spool_dir.trim();
         (dir != "off").then(|| std::path::PathBuf::from(dir))
