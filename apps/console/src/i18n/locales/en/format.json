@@ -44,6 +44,8 @@
   "format.audit.action.guardrailUpdate": "Guardrail changed",
   "format.audit.action.instanceAdminSsoUpdate": "Single sign-on for instance admins changed",
   "format.audit.action.instanceAgentsPolicy": "Instance agent policy changed",
+  "format.audit.action.instanceFeedback": "Send feedback turned on or off",
+  "format.audit.action.instanceFeedbackSent": "Feedback sent to Kaeso's maintainers",
   "format.audit.action.instanceInvite": "User invited to the install",
   "format.audit.action.instanceInviteResend": "Invitation to the install sent again",
   "format.audit.action.instanceInviteRevoke": "Invitation to the install revoked",

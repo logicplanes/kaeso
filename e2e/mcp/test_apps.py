@@ -139,3 +139,48 @@ def test_the_running_requests_answer_at_once_with_what_runs_now(install: Install
     assert result.is_error is False
     assert result.structured_content == {"kind": "snapshot", "running": [], "progress": [], "ended": [], "total": 0}
     assert json.loads(result.content[0].text) == result.structured_content
+
+
+@pytest.mark.parametrize(("mode", "version"), MODES)
+def test_an_agent_starts_with_the_core_tools_and_turns_on_a_toolset(install: Install, mode: str, version: str) -> None:
+    token = agent_token(install, ("project.view", "usage.view", "logs.metadata.view"))
+    heard: list[str] = []
+
+    async def note(message) -> None:
+        method = getattr(getattr(message, "root", message), "method", None)
+        if method:
+            heard.append(method)
+
+    async def session():
+        http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"})
+        async with Client(streamable_http_client(f"{install.url}/mcp", http_client=http), mode=mode, message_handler=note) as c:
+            assert c.protocol_version == version
+            before = {t.name for t in (await c.list_tools()).tools}
+            found = await c.call_tool("search_tools", {"query": "running requests"})
+            described = await c.call_tool("describe_tools", {"names": ["get_project_logs_running"]})
+            called = await c.call_tool(
+                "call_tool",
+                {"name": "get_project_logs_running", "arguments": {"org": install.org, "project": install.project, "agent_model": "claude"}},
+            )
+            if version == "2026-07-28":
+                async with c.listen(tools_list_changed=True) as sub:
+                    enabled = await c.call_tool("enable_toolsets", {"toolsets": ["logs"]})
+                    event = await asyncio.wait_for(sub.__anext__(), 10)
+                    heard.append(type(event).__name__)
+            else:
+                enabled = await c.call_tool("enable_toolsets", {"toolsets": ["logs"]})
+            after = {t.name for t in (await c.list_tools()).tools}
+            return before, found, described, called, enabled, after
+
+    before, found, described, called, enabled, after = asyncio.run(session())
+    assert {"get_me_memberships", "get_project_logs", "search_tools", "describe_tools", "enable_toolsets", "call_tool"} <= before
+    assert "get_project_logs_running" not in before
+    assert found.structured_content["tools"][0]["name"] == "get_project_logs_running"
+    assert found.structured_content["tools"][0]["listed"] is False
+    assert described.structured_content["tools"][0]["inputSchema"]["required"] == ["org", "project", "agent_model"]
+    assert called.is_error is False
+    assert called.structured_content["kind"] == "snapshot"
+    assert enabled.is_error is False
+    assert "get_project_logs_running" in enabled.structured_content["added"]
+    assert "get_project_logs_running" in after
+    assert heard, "the client heard that the list changed"

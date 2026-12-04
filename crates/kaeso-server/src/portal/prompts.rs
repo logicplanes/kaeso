@@ -5,7 +5,8 @@ use kaeso_mcp::{Message, RpcError, Version, code};
 use serde_json::{Value, json};
 
 use super::auth::Caller;
-use super::{json_bytes, result_bytes, rpc_error};
+use super::snapshot::PortalSnapshot;
+use super::{json_bytes, result_bytes, rpc_error, upstream};
 use crate::services::prompts;
 use crate::state::AppState;
 
@@ -48,11 +49,13 @@ fn listed(name: &str, description: &str, t: &Template) -> Value {
     }
 }
 
-// The project's prompts go to a caller who may read them (`prompts.view`); for anyone else the
-// list is empty and every name is unknown, so the portal shows nothing of them.
+// The project's prompts go to a caller who may read them (`prompts.view`); for anyone else they
+// are left out and their names unknown, so the portal shows nothing of them. The servers' own
+// prompts follow, for a caller who may call one of the server's tools.
 pub(super) async fn list(
     state: &AppState,
     caller: &Caller,
+    snapshot: &PortalSnapshot,
     version: Version,
     message: &Message<'_>,
 ) -> Response {
@@ -68,10 +71,11 @@ pub(super) async fn list(
     } else {
         Vec::new()
     };
-    let listed: Vec<Value> = found
+    let mut listed: Vec<Value> = found
         .iter()
         .map(|(p, t)| listed(&p.name, &p.description, t))
         .collect();
+    listed.extend(upstream::prompts(state, caller, snapshot).await);
     let out = if version.is_stateless() {
         json!({
             "prompts": listed,
@@ -101,6 +105,7 @@ fn role(r: TurnRole) -> &'static str {
 pub(super) async fn get(
     state: &AppState,
     caller: &Caller,
+    snapshot: &PortalSnapshot,
     version: Version,
     message: &Message<'_>,
 ) -> Response {
@@ -118,16 +123,31 @@ pub(super) async fn get(
             "No prompt of this project's portal is named `{name}`; list the prompts again."
         ))
     };
-    if !caller.prompts {
-        return error(unknown());
-    }
-    let template = match prompts::production(state, caller.project, name).await {
-        Ok(Some(t)) => t,
-        Ok(None) => return error(unknown()),
-        Err(e) => {
-            tracing::error!(error = %e, "a portal's prompt couldn't be read");
-            return error(unavailable());
+    let own = if caller.prompts {
+        match prompts::production(state, caller.project, name).await {
+            Ok(found) => found,
+            Err(e) => {
+                tracing::error!(error = %e, "a portal's prompt couldn't be read");
+                return error(unavailable());
+            }
         }
+    } else {
+        None
+    };
+    let Some(template) = own else {
+        return match upstream::prompt(state, caller, snapshot, name, params.get("arguments")).await
+        {
+            Some(Ok(mut got)) => {
+                if version.is_stateless()
+                    && let Some(o) = got.as_object_mut()
+                {
+                    o.entry("resultType").or_insert_with(|| json!("complete"));
+                }
+                json_bytes(StatusCode::OK, result_bytes(id, &got.to_string()))
+            }
+            Some(Err(e)) => error(e),
+            None => error(unknown()),
+        };
     };
     let values = match params.get("arguments") {
         None | Some(Value::Null) => Ok(Values::default()),

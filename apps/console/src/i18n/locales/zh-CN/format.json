@@ -357,5 +357,7 @@
   "format.audit.action.evalStart": "评估已启动",
   "format.targetKind.eval": "评估",
   "format.audit.action.instanceUsageReport": "已开启或关闭使用报告",
-  "format.audit.action.instanceUsageReportId": "已更换使用报告的实例 ID"
+  "format.audit.action.instanceUsageReportId": "已更换使用报告的实例 ID",
+  "format.audit.action.instanceFeedback": "已开启或关闭发送反馈",
+  "format.audit.action.instanceFeedbackSent": "已向 Kaeso 的开发者发送反馈"
 }

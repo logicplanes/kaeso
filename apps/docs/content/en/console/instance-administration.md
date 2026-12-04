@@ -85,6 +85,8 @@ The history lists every update, with who started it, or **Automatically**, and h
 
 **Anonymous usage report** shows the report the gateway sends `update.kaeso.app` once a day, exactly as it would send it next, and when it last went out. **Send the usage report** turns it off for the install, and **New install id** replaces its random id. The first time an instance admin opens the console after the report arrives, a dialog asks whether to keep it on ([what Kaeso sends home](../self-hosting/usage-report.md)).
 
+**Feedback from the console** shows whether people can send feedback from the account menu, the fingerprint of the key the install signs it with, and when feedback last went out. **Let people send feedback** hides **Send feedback** for everyone ([feedback from the console](../self-hosting/feedback.md)).
+
 After an update, everyone who opens the console sees **What's new in Kaeso** once. It shows the new version on its own artwork, which never changes, with its improvements, and **Next** leads through every release they missed. **Continue**, Escape or a click outside closes it. **See what's new** on **Updates**, or **What's new in Kaeso** on **About** at the end of the settings, shows the running version's notes again.
 
 ## Read the audit log

@@ -7,7 +7,10 @@ import { useSession } from "~/auth/session";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
 import { ShortcutsHost } from "./shortcuts";
+import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
+
+export { openFeedback } from "./feedback-host";
 
 function BackScroll() {
   const router = useRouter();
@@ -48,6 +51,7 @@ export default function ShellListeners() {
       <BackScroll />
       <LocaleSync />
       <UsageReportNoticeHost />
+      <FeedbackHost />
     </>
   );
 }

@@ -3,6 +3,7 @@ mod call;
 mod prompts;
 mod resources;
 pub mod snapshot;
+mod upstream;
 
 use std::borrow::Cow;
 use std::net::SocketAddr;
@@ -30,7 +31,8 @@ use crate::state::AppState;
 const LIST_TTL_MS: u64 = 300_000;
 const INSTRUCTIONS: &str = "These are the tools of the MCP servers this Kaeso project uses. Each \
     tool's name starts with its server's handle and two underscores, as in `x__create_post`. The \
-    prompts are the project's own, from its prompt library.";
+    prompts are the project's own, from its prompt library, and the servers' own, named like \
+    their tools; the servers' resources have the handle after the scheme, as in `file://x//notes.md`.";
 
 pub fn router(state: &AppState) -> Router<AppState> {
     let limit = state.config.body_limits.platform_api.as_usize();
@@ -225,11 +227,13 @@ async fn handle(
         "initialize" => ok(&initialize(&message)),
         "ping" => ok("{}"),
         "tools/list" => ok(&list(&snapshot, &caller, version)),
-        "resources/list" => ok(&resources::list(&snapshot, &caller, version)),
-        "resources/templates/list" => ok(&resources::templates(version)),
+        "resources/list" => ok(&resources::list(&state, &snapshot, &caller, version).await),
+        "resources/templates/list" => {
+            ok(&resources::templates(&state, &snapshot, &caller, version).await)
+        }
         "resources/read" => resources::read(&state, &caller, &snapshot, version, &message).await,
-        "prompts/list" => prompts::list(&state, &caller, version, &message).await,
-        "prompts/get" => prompts::get(&state, &caller, version, &message).await,
+        "prompts/list" => prompts::list(&state, &caller, &snapshot, version, &message).await,
+        "prompts/get" => prompts::get(&state, &caller, &snapshot, version, &message).await,
         "tools/call" => {
             call::call(
                 &state,

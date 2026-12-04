@@ -82,6 +82,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
 - **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
 - **匿名使用报告。** 网关每天一次以随机的实例 ID 告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围；从不发送名称、地址或内容。第一份报告在升级一周后发送，控制台会询问实例管理员一次是否保持开启。若要提前关闭，请在 `.env` 中添加 `KAESO_USAGE_REPORT=off`（[Kaeso 回传的数据](usage-report.md)）。
+- **发送反馈。** 所有登录控制台的人都能在账户菜单中找到**发送反馈**。网关用首次反馈时生成的密钥签名后，把他们写的内容转发给 `update.kaeso.app`；关闭使用报告不会关闭它。若要隐藏，请在 `.env` 中添加 `KAESO_FEEDBACK=off`，或在**实例** › **更新**中关闭（[来自控制台的反馈](feedback.md)）。
 
 应用的变化：
 
@@ -94,6 +95,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
 - **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
 - **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。用旧名称调用仍然有效，但按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）需要改用新名称（[工具](../api/mcp.md#工具)）。
+- **MCP 工具集。** 连接到 Kaeso MCP 服务器的智能体从核心工具开始：组织和项目、用量、请求日志，以及项目的模型、别名和密钥。每次调用模型都发送所有已列出工具的客户端（例如 Codex 和 Gemini CLI）发送的内容因此约为之前的十分之一。智能体通过 `search_tools`、`describe_tools` 和 `call_tool` 使用其他所有工具，并通过 `enable_toolsets` 把工具集加入其列表。如需像以前一样列出全部工具，请在服务器地址后加上 `?toolsets=all`（[工具集](../api/mcp.md#工具集)）。
 
 当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
 

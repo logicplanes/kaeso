@@ -41,6 +41,7 @@ mod ingest;
 mod instance_users;
 mod ip_allowlists;
 mod jobs;
+mod kaeso_feedback;
 mod key_failures;
 mod key_pools;
 mod key_rotation;

@@ -483,6 +483,41 @@ pub async fn report(db: impl PgExecutor<'_>, id: Uuid, model: &str) -> Result<()
     Ok(())
 }
 
+pub async fn toolsets(db: impl PgExecutor<'_>, agent: Uuid) -> Result<Vec<String>, StoreError> {
+    let row = sqlx::query_scalar!(
+        "SELECT toolsets FROM agent_toolsets WHERE agent_id = $1",
+        agent
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.unwrap_or_default())
+}
+
+// Adds to what the agent turned on before and answers with the whole list, sorted.
+pub async fn enable_toolsets(
+    db: impl PgExecutor<'_>,
+    agent: Uuid,
+    toolsets: &[String],
+    at: OffsetDateTime,
+) -> Result<Vec<String>, StoreError> {
+    let all = sqlx::query_scalar!(
+        r#"INSERT INTO agent_toolsets (agent_id, toolsets, updated_at)
+           VALUES ($1, ARRAY(SELECT DISTINCT t FROM unnest($2::text[]) t ORDER BY t), $3)
+           ON CONFLICT (agent_id) DO UPDATE SET
+             toolsets = ARRAY(
+               SELECT DISTINCT t FROM unnest(agent_toolsets.toolsets || EXCLUDED.toolsets) t ORDER BY t
+             ),
+             updated_at = EXCLUDED.updated_at
+           RETURNING toolsets AS "toolsets!""#,
+        agent,
+        toolsets,
+        at
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(all)
+}
+
 pub async fn revoke(
     db: &mut sqlx::PgConnection,
     id: Uuid,

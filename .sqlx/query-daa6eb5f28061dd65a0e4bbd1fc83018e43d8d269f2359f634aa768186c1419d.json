@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO agent_toolsets (agent_id, toolsets, updated_at)\n           VALUES ($1, ARRAY(SELECT DISTINCT t FROM unnest($2::text[]) t ORDER BY t), $3)\n           ON CONFLICT (agent_id) DO UPDATE SET\n             toolsets = ARRAY(\n               SELECT DISTINCT t FROM unnest(agent_toolsets.toolsets || EXCLUDED.toolsets) t ORDER BY t\n             ),\n             updated_at = EXCLUDED.updated_at\n           RETURNING toolsets AS \"toolsets!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "toolsets!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "agent_toolsets",
+            "name": "toolsets"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "daa6eb5f28061dd65a0e4bbd1fc83018e43d8d269f2359f634aa768186c1419d"
+}

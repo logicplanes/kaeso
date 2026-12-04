@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT enabled, public_key, ciphertext, nonce, wrapped_key, key_id, registered_at, closed_until, last_sent_at FROM kaeso_feedback WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "public_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "public_key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "ciphertext",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "ciphertext"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "nonce",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "nonce"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "wrapped_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "wrapped_key"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "key_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "key_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "registered_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "registered_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "closed_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "closed_until"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "last_sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "last_sent_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b1bf4bf1cbf4979ed28e66af687668fa7085dc1258f99720c5714c6593c5a96b"
+}

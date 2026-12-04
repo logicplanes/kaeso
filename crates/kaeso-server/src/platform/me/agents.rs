@@ -450,6 +450,7 @@ pub async fn set_rights(
         .write(&mut tx)
         .await?;
     tx.commit().await?;
+    state.caches.agent_tools_changed(&state.valkey, a.id).await;
     let a = own(&state, &ctx, &id.to_string()).await?;
     Ok(Json(view(&state, &a, &sh, session).await?))
 }

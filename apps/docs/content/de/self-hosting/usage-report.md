@@ -90,6 +90,7 @@ Eine auf die Anfrage genaue Tageszahl ist eindeutig genug, um eine Installation 
 
 ## Nächste Schritte
 
+- [Feedback aus der Konsole](feedback.md): Sehen Sie, was Personen senden, wenn sie Feedback senden drücken.
 - [Upgrades](upgrades.md): Aktualisieren Sie Kaeso und wählen Sie, welche Releases angeboten werden.
 - [Konfiguration](configuration.md#updates): Legen Sie den Bericht und die Release-Suche in `.env` oder der TOML-Datei fest.
 - [Anforderungen](requirements.md#netzwerk): Sehen Sie jede Verbindung, die eine Installation aufbaut.

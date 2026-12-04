@@ -21,6 +21,7 @@ pub mod guardrails;
 pub mod image_generations;
 pub mod instance;
 pub mod invites;
+pub mod kaeso_feedback;
 pub mod key_lifecycle;
 pub mod keys;
 pub mod limits;
