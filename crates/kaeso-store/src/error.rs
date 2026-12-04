@@ -21,6 +21,12 @@ const UNAVAILABLE_CODES: &[&str] = &["57P01", "57P02", "57P03", "53300"];
 const CONFLICT_CODES: &[&str] = &["40001", "40P01"];
 
 impl StoreError {
+    // PostgreSQL's connection broke or the server ended it, so a statement sent on it may or may
+    // not have run.
+    pub fn lost_connection(&self) -> bool {
+        matches!(self, StoreError::Postgres(e) if crate::pg::pool::lost_connection(e))
+    }
+
     pub fn is_conflict(&self) -> bool {
         let StoreError::Postgres(sqlx::Error::Database(db)) = self else {
             return false;

@@ -1010,13 +1010,12 @@ async fn portal_view(
     project: uuid::Uuid,
 ) -> ApiResult<PortalRequestView> {
     let user = session.user_id;
-    let mut conn = state.pg.acquire().await?;
     let row = sqlx::query_scalar!("SELECT org_id FROM projects WHERE id = $1", project)
-        .fetch_optional(&mut *conn)
+        .fetch_optional(&state.pg)
         .await
         .map_err(kaeso_store::StoreError::from)?
         .ok_or_else(|| ApiError::not_found("project"))?;
-    let found = kaeso_store::pg::members::access_context(&mut conn, row, Some(user), Some(project))
+    let found = kaeso_store::pg::members::access_context(&state.pg, row, Some(user), Some(project))
         .await?
         .ok_or_else(|| ApiError::not_found("project"))?;
     let (Some(org_grant), Some(p)) = (found.org_grant.as_ref(), found.project.as_ref()) else {
@@ -1068,7 +1067,7 @@ async fn portal_view(
         }
     }
     servers.retain(|s| !s.tools.is_empty());
-    let client_host = agents::metadata_url(&mut *conn, r.client_id)
+    let client_host = agents::metadata_url(&state.pg, r.client_id)
         .await?
         .and_then(|u| url::Url::parse(&u).ok())
         .and_then(|u| u.host_str().map(str::to_owned));

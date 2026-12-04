@@ -117,13 +117,11 @@ async fn standing(
     a: &portal_grants::PortalAuth,
 ) -> Result<(Standing, bool), kaeso_store::StoreError> {
     use crate::platform::access::{Area, PolicyGap, policy_gap};
-    let mut conn = state.pg.acquire().await?;
     let Some(found) =
-        members::access_context(&mut conn, a.org_id, Some(a.user_id), Some(a.project_id)).await?
+        members::access_context(&state.pg, a.org_id, Some(a.user_id), Some(a.project_id)).await?
     else {
         return Ok((Standing::NoRight, false));
     };
-    drop(conn);
     let Some(project) = &found.project else {
         return Ok((Standing::NoRight, false));
     };

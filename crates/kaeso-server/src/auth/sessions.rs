@@ -111,7 +111,12 @@ pub async fn authenticate(
         .caches
         .sessions
         .get_or_refresh(&key, move || async move {
-            sessions::get_by_hash(&pg, &hash).await
+            // Every signed-in request starts here; a plain read, so it goes again on another
+            // connection when a failover broke the first.
+            match sessions::get_by_hash(&pg, &hash).await {
+                Err(e) if e.lost_connection() => sessions::get_by_hash(&pg, &hash).await,
+                found => found,
+            }
         })
         .await?
     else {
