@@ -341,9 +341,9 @@ OpenAI Chat 编码器还会在响应一开始就发送它的角色 chunk，而�
 
   这三个断点都放在块上，而不是使用顶层自动缓存，因此只认识块级断点（即 Claude Code 发送的形式）的 Anthropic 兼容服务商也能接受。
 - **Amazon Bedrock Converse** 只缓存到 `cachePoint` 块为止。每个提示都会变成其所在块或工具之后的一个 `cachePoint`，并带上其有效期；没有提示的请求不会得到 `cachePoint`。
-- **应用自己的提示优先。**带有缓存提示的请求只保留这些提示。Anthropic 最多接受 4 个断点，应用发送更多时会省略最早的那些。OpenAI 的 `prompt_cache_options` 设为 `mode: explicit` 且没有断点时不缓存任何内容，与 OpenAI 上的行为一致。Token 计数不会得到断点。
-- **有效期。**Anthropic 会把缓存保留 5 分钟或 1 小时。当应用要求 OpenAI 保留超过 5 分钟时（`prompt_cache_retention: "24h"`，或 `30m` 这样的 `prompt_cache_options.ttl`），发往 Anthropic 的每个断点都会请求 `1h`。
-- **每一轮都重复上一轮。**对话的第 *n+1* 轮编码后的工具、系统提示词、思考设置和消息与第 *n* 轮相同，后面再接新的消息；只有对话断点会移动，而 Anthropic 不把断点计入前缀，因此每一轮都能读取上一轮写入的缓存（`crates/kaeso-codecs/tests/prompt_cache.rs`）。
+- **应用自己的提示优先。** 带有缓存提示的请求只保留这些提示。Anthropic 最多接受 4 个断点，应用发送更多时会省略最早的那些。OpenAI 的 `prompt_cache_options` 设为 `mode: explicit` 且没有断点时不缓存任何内容，与 OpenAI 上的行为一致。Token 计数不会得到断点。
+- **有效期。** Anthropic 会把缓存保留 5 分钟或 1 小时。当应用要求 OpenAI 保留超过 5 分钟时（`prompt_cache_retention: "24h"`，或 `30m` 这样的 `prompt_cache_options.ttl`），发往 Anthropic 的每个断点都会请求 `1h`。
+- **每一轮都重复上一轮。** 对话的第 *n+1* 轮编码后的工具、系统提示词、思考设置和消息与第 *n* 轮相同，后面再接新的消息；只有对话断点会移动，而 Anthropic 不把断点计入前缀，因此每一轮都能读取上一轮写入的缓存（`crates/kaeso-codecs/tests/prompt_cache.rs`）。
 
 ## 工具错误
 

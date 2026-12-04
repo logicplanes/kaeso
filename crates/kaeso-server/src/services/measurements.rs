@@ -356,6 +356,11 @@ impl Compared {
         Some(Compared { by, models })
     }
 
+    /// Whether a step compares by cost, the only comparison that reads the input's tokens.
+    pub fn counts_input(&self) -> bool {
+        self.by.contains(&BestBy::Cost)
+    }
+
     pub fn models(&self) -> impl Iterator<Item = CatalogueModelId> + '_ {
         self.models.iter().map(|m| m.id)
     }
@@ -521,6 +526,19 @@ mod tests {
             "2 -1 1 1 1 1 1 1 1 1 1 0",
         ] {
             assert_eq!(parse(unread, at), None, "{unread}");
+        }
+    }
+
+    #[test]
+    fn only_a_comparison_by_cost_counts_the_input() {
+        let compared = |by: &[BestBy]| Compared {
+            by: by.to_vec(),
+            models: Vec::new(),
+        };
+        assert!(compared(&[BestBy::Cost]).counts_input());
+        assert!(compared(&[BestBy::Latency, BestBy::Cost]).counts_input());
+        for by in [BestBy::Latency, BestBy::Throughput, BestBy::LeastBusy] {
+            assert!(!compared(&[by]).counts_input(), "{by:?}");
         }
     }
 

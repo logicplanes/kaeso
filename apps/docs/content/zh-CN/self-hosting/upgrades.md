@@ -66,6 +66,34 @@ docker compose exec gateway kaeso-gateway setup-link
 - **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
 - **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称。
 
+## 升级到 0.7.5
+
+> [!IMPORTANT]
+> **升级前**，请检查三件事：不通过 Kaeso 的 Compose 包或 Helm chart 运行的网关需要一个用量暂存区文件夹；您自己的反向代理必须放行 WebSocket 升级并以不缓冲的方式传输 `/platform/`；不在 UTC 时区的实例上的预算会改为按其时区计算。
+
+安装实例的变化：
+
+- **用量暂存区。** 网关停止时 PostgreSQL 无法接收的用量会暂存在 `/var/lib/kaeso/spool` 中，下一个启动的网关会将其计入一次（见[用量暂存区](configuration.md#用量暂存区)）。Compose 包、Coolify、Dokploy 和 CapRover 将其放在新的卷 `kaeso_gateway_spool` 上，Helm chart 放在 pod 自己的文件夹中，其他平台模板将其设为 `off`。以其他方式运行的网关会把暂存数据写入自己的容器，而新容器不会保留它：请在该路径挂载一个卷，或将 `KAESO_USAGE_SPOOL_DIR` 设为 `off`。
+- **您自己的反向代理。** 位于 `/v1/realtime` 的 OpenAI Realtime API 是 WebSocket，请求日志通过 `/platform/` 下的事件流显示运行中的请求。请在 `/v1/` 上放行 WebSocket 升级，并关闭您转发给网关的每个路径的响应缓冲（见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)）。Compose 包中的 Caddy 两者都已做到。
+- **按时区计算的预算。** 每小时、每日、每周和每月预算按组织的时区计算；在管理员选择其他时区之前，使用实例的时区（见[窗口](../console/limits-and-budgets.md#窗口)）。实例时区为 UTC 时没有任何变化。否则，现有的每日和每月预算现在在该时区的午夜和每月 1 日重置，而不是按 UTC。
+- **防护规则检查所有带文本的请求。** 项目的请求防护规则现在还会检查嵌入、重排序、决策、图像、视频、语音、音效和音乐的提示词、Token 计数以及批处理文件（见 [Kaeso 检查哪些请求](../console/guardrails.md#kaeso-检查哪些请求)）。防护规则服务会收到这些请求，可通过新字段 `endpoint` 区分它们，这些请求会等待它的回答。
+- **批处理与防护规则。** 带有回复防护规则的项目不能再上传批处理文件或创建批处理。在带有请求防护规则的项目中，批处理只接受上传时经过这些规则检查的文件，因此请重新上传升级前的文件（见[批处理](../api/batches.md#kaeso-检查什么)）。
+- **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。
+- **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
+- **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
+
+应用的变化：
+
+- **回复中的费用。** 对 Playground 以及所有者拥有 `costs.view` 的密钥，回复的用量对象默认带有 `cost`（见[回复中的费用](../api/model-api.md#回复中的费用)）。如果项目的应用会拒绝不认识的字段，请在项目设置中关闭**回复中的费用**。
+- **重试。** 再试一次也无法解决的错误带有 `x-should-retry: false`。已用尽的预算会发送 `Retry-After`，值为距重置的秒数；在 OpenAI 格式中，它是 429 `insufficient_quota`，而不是速率限制（见[重试](../api/errors.md#重试)）。
+- **防护规则拒绝**在新检查的端点上，按应用的格式返回 400，在 Cohere 重排序格式中返回 498；ElevenLabs 和 Deepgram 应用以前收到 500 的拒绝，现在收到 400。
+- **Chat Completions 流中的用量。** 使用 `stream_options.include_usage` 时，用量只出现一次，位于最后一个 `choices: []` 的块中，之前的每个块都带有 `usage: null`，与 OpenAI 的发送方式一致。
+- **Token 计数**：对服务商无法计数的模型，返回 Kaeso 的估算值并标记 `kaeso-adapted: count_estimated`，而不再返回 400。
+- **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
+- **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
+
+当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
+
 ## 升级到 0.7.0
 
 > [!IMPORTANT]
@@ -189,7 +217,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 
 ### 从控制台更新
 
-选择**更新到 …**并确认。控制台会逐步跟踪更新，整个过程约需一分钟：
+选择**更新到 …** 并确认。控制台会逐步跟踪更新，整个过程约需一分钟：
 
 1. **检查版本签名。** 更新器检查该版本和每个镜像是否由 Kaeso 的发布工作流构建。任何一项检查失败，都不会安装任何内容，Kaeso 继续运行。
 2. **下载镜像。** 拉取新的网关、控制台和更新器镜像。如果该版本修改了 `compose.yaml`，更新器会写入新文件、保留旧文件，并让 Docker Compose 拉取该版本的其他镜像。在此之前，它会检查新网关是否接受本安装在 `.env`、`compose.override.yaml` 和 `KAESO_CONFIG` 指向的文件中的设置。如果新网关会在启动时拒绝某项设置，或更新器无法从安装目录读取该文件，更新就在这里停止并写出原因，放回旧的 `compose.yaml`，以**未安装**结束。

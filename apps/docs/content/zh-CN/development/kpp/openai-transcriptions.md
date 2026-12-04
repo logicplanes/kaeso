@@ -10,13 +10,13 @@ order: 8
 - **端点：**`POST /v1/audio/transcriptions` 和 `POST /v1/audio/translations`，上传为 `multipart/form-data`
 - **Fixture：**`crates/kaeso-codecs/fixtures/openai_transcriptions/`，依据规范和服务商文档构建；`fixtures/gemini/` 包含一份录制的 Gemini 转写稿
 
-**来源。**OpenAI OpenAPI 规范，提交 `926a7b8133226630bac025350e84b0ca5c31d45a`（2026-11-07）：`CreateTranscriptionRequest`、`CreateTranslationRequest`、`AudioResponseFormat`、`CreateTranscriptionResponseJson`、`CreateTranscriptionResponseVerboseJson`、`CreateTranscriptionResponseDiarizedJson`、`CreateTranslationResponseJson`、`CreateTranslationResponseVerboseJson`、`TranscriptionSegment`、`TranscriptionWord`、`TranscriptTextUsageTokens`、`TranscriptTextUsageDuration`、`TranscriptTextDeltaEvent`、`TranscriptTextSegmentEvent`、`TranscriptTextDoneEvent`。multipart 字段名依据 openai-python 3.41.0。RFC 7578。
+**来源。** OpenAI OpenAPI 规范，提交 `926a7b8133226630bac025350e84b0ca5c31d45a`（2026-11-07）：`CreateTranscriptionRequest`、`CreateTranslationRequest`、`AudioResponseFormat`、`CreateTranscriptionResponseJson`、`CreateTranscriptionResponseVerboseJson`、`CreateTranscriptionResponseDiarizedJson`、`CreateTranslationResponseJson`、`CreateTranslationResponseVerboseJson`、`TranscriptionSegment`、`TranscriptionWord`、`TranscriptTextUsageTokens`、`TranscriptTextUsageDuration`、`TranscriptTextDeltaEvent`、`TranscriptTextSegmentEvent`、`TranscriptTextDoneEvent`。multipart 字段名依据 openai-python 3.41.0。RFC 7578。
 
 ## 决定
 
 - **两个端点共用一个 KPP 请求。**`Request::Transcription(TranscriptionRequest)`，`TranscriptionOperation` 为 `Transcribe` 或 `Translate`；路径指明操作，因此应用的上传用 `dispatch::decode_transcription_request` 解码。`Reply::Transcription(TranscriptionResponse)` 包含文本、文本到达时的形式（`TranscriptFormat`）、语言、时长、带说话人的带时间片段和词、用量以及计费秒数。`StreamEvent::Transcript(TranscriptEvent)` 携带增量、完成的片段和结束事件。
-- **由时间信息生成字幕。**服务商不支持应用要求的形式时，Kaeso 向它请求带片段时间戳的 `verbose_json`（或服务商带时间的词），自己写出 `srt`、`vtt` 或片段（`openai_transcriptions::subtitles`）：SubRip 使用编号的字幕条和 `HH:MM:SS,mmm` 时间，WebVTT 使用 `WEBVTT` 和 `HH:MM:SS.mmm`。只有词没有片段的回复会变成一条从第一个词到最后一个词的字幕。任何时间信息都无法生成的形式，例如没有说话人的 `diarized_json`，会在发送任何内容之前得到 `Unsupported`。
-- **不做转换。**Kaeso 不解码也不转换音频；上传内容按原样发送。
+- **由时间信息生成字幕。** 服务商不支持应用要求的形式时，Kaeso 向它请求带片段时间戳的 `verbose_json`（或服务商带时间的词），自己写出 `srt`、`vtt` 或片段（`openai_transcriptions::subtitles`）：SubRip 使用编号的字幕条和 `HH:MM:SS,mmm` 时间，WebVTT 使用 `WEBVTT` 和 `HH:MM:SS.mmm`。只有词没有片段的回复会变成一条从第一个词到最后一个词的字幕。任何时间信息都无法生成的形式，例如没有说话人的 `diarized_json`，会在发送任何内容之前得到 `Unsupported`。
+- **不做转换。** Kaeso 不解码也不转换音频；上传内容按原样发送。
 
 ## 请求
 

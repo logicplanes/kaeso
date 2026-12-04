@@ -18,6 +18,7 @@ export const ALLOWED = [
   { path: "scripts/changelog.test.mjs", why: "the versions of changelog fixtures" },
   { path: "scripts/version.test.mjs", why: "the versions of fixtures" },
   { path: "scripts/release-notes.test.mjs", why: "the versions of changelog fixtures" },
+  { path: "crates/kaeso-mail/tests/fixtures/release-notes.md", why: "a release's own notes, as its email reads them" },
   { path: ".github/workflows/release.yml", why: "example versions in the run form and its errors" },
   { path: "apps/docs/content/*/development/releasing.md", why: "example versions and tags" },
   { path: "apps/docs/scripts/*.test.ts", why: "the versions of fixture packages" },
@@ -29,6 +30,7 @@ export const ALLOWED = [
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.1.0", why: "the migrations of the first release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.6.0", why: "the release the upgrade notes compare with" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.0", why: "the upgrade notes of that release" },
+  { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.5", why: "the upgrade notes of that release" },
   {
     path: "apps/docs/content/*/self-hosting/performance.md",
     version: "0.7.0",

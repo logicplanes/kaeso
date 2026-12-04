@@ -309,4 +309,113 @@ mod tests {
         assert!(adapted.is_empty(), "{adapted:?}");
         assert_eq!(body["thinking"]["type"], "enabled");
     }
+
+    // A turn of a tool loop that another model wrote, such as Claude's while an alias fell
+    // back from DeepSeek, with no reasoning DeepSeek can take back.
+    fn foreign_tool_turn(dialect: DialectId) -> Request {
+        let body = match dialect {
+            A => json!({"model": "deepseek-flash", "max_tokens": 100,
+                "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+                "messages": [
+                    {"role": "user", "content": "hello"},
+                    {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_1", "name": "f", "input": {}}]},
+                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "done"}]}]}),
+            C => json!({"model": "deepseek-flash", "max_tokens": 100, "tools": [tool()],
+                "messages": [
+                    {"role": "user", "content": "hello"},
+                    {"role": "assistant", "content": null, "tool_calls": [
+                        {"id": "toolu_1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]},
+                    {"role": "tool", "tool_call_id": "toolu_1", "content": "done"}]}),
+            _ => json!({"model": "deepseek-flash", "max_output_tokens": 100,
+                "tools": [{"type": "function", "name": "f", "parameters": {"type": "object"}}],
+                "input": [
+                    {"role": "user", "content": "hello"},
+                    {"type": "function_call", "call_id": "toolu_1", "name": "f", "arguments": "{}"},
+                    {"type": "function_call_output", "call_id": "toolu_1", "output": "done"}]}),
+        };
+        decoded(dialect, &body)
+    }
+
+    #[test]
+    fn a_tool_turn_without_reasoning_reaches_deepseek_chat_with_an_empty_one() {
+        for app in [A, C, R] {
+            let req = foreign_tool_turn(app);
+            let (body, _) = to_chat(&req, DEEPSEEK_CHAT.reasoning_on_tool_calls());
+            let turn = &body["messages"][1];
+            assert_eq!(turn["reasoning_content"], "", "{app:?}: {body}");
+            assert_eq!(turn["tool_calls"][0]["id"], "toolu_1");
+            let (body, _) = to_chat(&req, DEEPSEEK_CHAT);
+            assert!(
+                body["messages"][1].get("reasoning_content").is_none(),
+                "only a profile that asks for it: {body}"
+            );
+        }
+    }
+
+    #[test]
+    fn deepseek_chat_keeps_the_reasoning_a_tool_turn_has() {
+        let req = decoded(
+            C,
+            &json!({"model": "deepseek-flash", "max_tokens": 100, "tools": [tool()],
+                "messages": [
+                    {"role": "user", "content": "hello"},
+                    {"role": "assistant", "content": "", "reasoning_content": "I call f.", "tool_calls": [
+                        {"id": "call_00_a", "type": "function", "function": {"name": "f", "arguments": "{}"}}]},
+                    {"role": "tool", "tool_call_id": "call_00_a", "content": "done"},
+                    {"role": "assistant", "content": "f is done."},
+                    {"role": "user", "content": "thanks"}]}),
+        );
+        let (body, _) = to_chat(&req, DEEPSEEK_CHAT.reasoning_on_tool_calls());
+        assert_eq!(
+            body["messages"][1]["reasoning_content"], "I call f.",
+            "{body}"
+        );
+        assert!(
+            body["messages"][3].get("reasoning_content").is_none(),
+            "an answer without tool calls needs none: {body}"
+        );
+    }
+
+    #[test]
+    fn a_tool_turn_without_thinking_reaches_deepseek_messages_with_an_empty_block() {
+        for app in [A, C, R] {
+            let req = foreign_tool_turn(app);
+            let (body, _) = to_messages(&req, DEEPSEEK_MESSAGES.thinking_on_tool_turns());
+            let turn = &body["messages"][1]["content"];
+            assert_eq!(
+                turn[0],
+                json!({"type": "thinking", "thinking": "", "signature": ""}),
+                "{app:?}: {body}"
+            );
+            assert_eq!(turn[1]["type"], "tool_use", "{app:?}: {body}");
+            assert_eq!(turn.as_array().map(Vec::len), Some(2));
+            for profile in [DEEPSEEK_MESSAGES, MessagesProfile::ANTHROPIC] {
+                let (body, _) = to_messages(&req, profile);
+                assert_eq!(
+                    body["messages"][1]["content"][0]["type"], "tool_use",
+                    "only a profile that asks for it: {body}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn deepseek_messages_keeps_the_thinking_a_tool_turn_has() {
+        let req = decoded(
+            A,
+            &json!({"model": "deepseek-flash", "max_tokens": 100,
+                "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+                "messages": [
+                    {"role": "user", "content": "hello"},
+                    {"role": "assistant", "content": [
+                        {"type": "thinking", "thinking": "I call f.", "signature": "2f3c1a52-8a1b-4f60-9d61-0b8f6f1e2a77"},
+                        {"type": "tool_use", "id": "toolu_1", "name": "f", "input": {}}]},
+                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "done"}]}]}),
+        );
+        let (body, _) = to_messages(&req, DEEPSEEK_MESSAGES.thinking_on_tool_turns());
+        let turn = body["messages"][1]["content"].as_array().unwrap();
+        assert_eq!(turn.len(), 2, "{body}");
+        assert_eq!(turn[0]["thinking"], "I call f.");
+        assert_eq!(turn[1]["type"], "tool_use");
+    }
 }

@@ -25,7 +25,7 @@ export function leftOut(r: FromLogsAdded): string | undefined {
     r.not_found > 0 && t("project.datasets.leftNotFound", "{count} not in the log", { count: r.not_found }),
   ].filter((p): p is string => !!p);
   if (r.capped) parts.unshift(t("project.datasets.capped", "Only the newest 1,000 requests were copied"));
-  return parts.length ? t("project.datasets.leftOut", "Left out: {list}", { list: parts.join("; ") }) : undefined;
+  return parts.length ? t("project.datasets.leftOut", "Left out: {list}", { list: parts.join(t("project.datasets.leftOutSeparator", "; ")) }) : undefined;
 }
 
 /** Copies one logged request, or every one the log's filters keep, into a dataset. */

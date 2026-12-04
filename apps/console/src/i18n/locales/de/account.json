@@ -6,6 +6,7 @@
   "account.about.copied": "Kopiert",
   "account.about.copiedAll": "Angaben kopiert",
   "account.about.copy": "Angaben kopieren",
+  "account.about.detailLine": "{label}: {value}",
   "account.about.details": "Für einen Fehlerbericht",
   "account.about.docs": "Dokumentation",
   "account.about.failed": "Die laufende Version konnte nicht geladen werden",

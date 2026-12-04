@@ -174,6 +174,8 @@ Ein versiegelter Block sieht aus, wie der Anbieter ihn geschickt hat, nur ist se
 
 Eine App kann den Blob in das Feld eines anderen Formats verschieben. Die Grok Build TUI (früher Cursor CLI) tut das: Nach einem Wechsel von Grok zu Claude sendet sie den `encrypted_content` jedes Reasoning-Items von Grok als `signature` eines Thinking-Blocks. Kaeso erkennt dort seinen Blob, und das Reasoning wird für Claude weggelassen.
 
+Der Rückweg verläuft genauso: Nach einem Wechsel von Claude zu Grok sendet die TUI jede `signature` eines Thinking-Blocks von Claude als `encrypted_content` eines Reasoning-Items. Ein Anbieter, dessen Reasoning die Apps versiegelt erreicht, hat rohen verschlüsselten Inhalt, den eine App sendet, nie geschrieben. Eine Anfrage an ihn lässt ein solches Item daher weg, statt 400 „Could not decrypt the provided encrypted_content“ zu bekommen. OpenAI und ein Modell einer unbekannten Familie erhalten es weiterhin so, wie es kam.
+
 ### Thinking, das Claude ablehnt
 
 Eine Anfrage an ein Claude-Modell lässt außerdem einen `thinking`-Block weg:

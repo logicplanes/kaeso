@@ -625,6 +625,7 @@
   "project.datasets.fromLogHint": "Kopiert die Anfrage als Eintrag und den Text ihrer Antwort als das, was eine gute Antwort enthält.",
   "project.datasets.fromLogsHint": "Kopiert bis zu den neuesten 1.000 Anfragen dieser Filter, den Text jeder Antwort als Erwartung.",
   "project.datasets.addTo": "Zu Datensatz hinzufügen",
+  "project.datasets.leftOutSeparator": "; ",
   "project.datasets.newOne": "Ein neuer Datensatz",
   "project.datasets.noText": "Eine Anfrage ohne Text",
   "project.datasets.runEval": "Eval ausführen",

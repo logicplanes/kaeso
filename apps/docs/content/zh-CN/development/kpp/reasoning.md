@@ -133,7 +133,7 @@ Gemini 应用收不到推理数据块：`google-genai` SDK 把 `thoughtSignature
 - **总是发送。** 无论应用是否请求了 `include: ["reasoning.encrypted_content"]`，也无论其 `store` 设置如何，推理数据块都会发送。Kaeso 不存储任何内容，而 SDK 的 agent 循环会把输出 item 和内容块原样发回。这些循环包括 openai-agents 的 `to_input_list()`、Codex、Claude Code 和 Anthropic tool runner。
 - **以推理数据块为准。** 推理数据块中再次包含了可读文本，因为它必须精确恢复原始块（Anthropic 会根据签名校验思考文本）。应用可能会编辑或丢弃可读的副本。应用把两者都发回时，以推理数据块为准。
 - **绝不会与服务商数据混淆。** 前缀包含 `:`，它既不在 Anthropic 签名所用的 base64 字母表中，也不在 OpenAI 加密内容所用的 base64url 字母表中。带有该前缀但无法解码的值会作为服务商自己的不透明数据保留，随后由服务商拒绝，因此不会有任何内容被静默丢弃。
-- **Kaeso 不对它加密或签名。**其中只有应用已经看到的内容，以及只有签发它的服务商才能校验的数据。
+- **Kaeso 不对它加密或签名。** 其中只有应用已经看到的内容，以及只有签发它的服务商才能校验的数据。
 
 当应用自身方言的推理不是由该格式的厂商自己写出时，它也放在推理数据块中传递（[封存的推理](#封存的推理)）。
 
@@ -173,6 +173,8 @@ Anthropic 的文档说明，思考签名在任何提供 Claude 的平台上都�
 封存的块看起来与服务商发出的一样，只是它的签名或加密内容换成了[推理数据块](#推理数据块)。请求解码器会从中恢复原始块，原始块只会回到它自己的服务商。没有签名的思考无需封存，按原样发送。含有封存推理的流不会原样透传（`passthrough::for_stream`）。
 
 应用可能把推理数据块移到另一种格式的字段里。Grok Build TUI（原 Cursor CLI）就会这样做：从 Grok 切换到 Claude 后，它把每个 Grok 推理 item 的 `encrypted_content` 作为思考块的 `signature` 发送。Kaeso 在那里认出自己的推理数据块，并为 Claude 省略这些推理。
+
+反方向也是如此：从 Claude 切换到 Grok 后，TUI 会把 Claude 思考块的每个 `signature` 作为推理 item 的 `encrypted_content` 发送。推理以封存形式到达应用的服务商从未写出过应用发来的原始加密内容，因此发往它的请求会省略这类 item，而不是得到 400 “Could not decrypt the provided encrypted_content”。OpenAI 以及家族未知的模型仍按原样收到它。
 
 ### Claude 拒绝的思考
 

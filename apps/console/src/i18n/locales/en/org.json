@@ -87,6 +87,7 @@
   "org.guardrails.enterSample": "Enter a sample to check",
   "org.guardrails.enterUrl": "Enter its address",
   "org.guardrails.failure": "Failure",
+  "org.guardrails.failureStatus": "{failure} ({status})",
   "org.guardrails.found": "Found",
   "org.guardrails.foundNothing": "Nothing",
   "org.guardrails.hidden": "You can't see the guardrails here",

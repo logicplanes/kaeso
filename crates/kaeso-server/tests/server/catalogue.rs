@@ -1380,3 +1380,46 @@ async fn an_instance_admin_fetches_the_model_data_now() {
     );
     s.cleanup().await;
 }
+
+#[tokio::test]
+async fn a_media_model_names_the_format_of_its_providers_api_for_it() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let p = project(&app, &owner).await;
+    let cases = [
+        ("openai", "tts-1", json!({}), "openai_speech"),
+        ("openai", "whisper-1", json!({}), "openai_transcriptions"),
+        ("openai", "gpt-image-2", json!({}), "openai_images"),
+        ("xai", "grok-imagine-video", json!({}), "xai_videos"),
+        ("openai", "gpt-5-nano", json!({}), "openai_responses"),
+        (
+            "openai",
+            "tts-1-hd",
+            json!({ "egress_dialect": "openai_chat" }),
+            "openai_chat",
+        ),
+    ];
+    for (provider, model, overrides, dialect) in &cases {
+        let added = add(
+            &app,
+            &owner,
+            &p,
+            json!({ "provider": provider, "model_id": model, "overrides": overrides }),
+        )
+        .await;
+        assert_eq!(added["egress_dialect"], *dialect, "{provider}/{model}");
+    }
+    let listed = app
+        .get(&format!("{}/models", base(&owner, &p)), &owner.cookie)
+        .await;
+    for (provider, model, _, dialect) in &cases {
+        let entry = listed.body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["provider"] == *provider && m["model_id"] == *model)
+            .unwrap_or_else(|| panic!("{provider}/{model} is listed: {}", listed.body));
+        assert_eq!(entry["egress_dialect"], *dialect, "{provider}/{model}");
+    }
+}

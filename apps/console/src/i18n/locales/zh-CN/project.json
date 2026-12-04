@@ -625,6 +625,7 @@
   "project.datasets.fromLogHint": "将该请求复制为条目，并将其回复文本作为良好回复应包含的内容。",
   "project.datasets.fromLogsHint": "最多复制这些筛选条件保留的最新 1,000 个请求，每个回复的文本作为预期内容。",
   "project.datasets.addTo": "添加到数据集",
+  "project.datasets.leftOutSeparator": "；",
   "project.datasets.newOne": "新数据集",
   "project.datasets.noText": "没有文本的请求",
   "project.datasets.runEval": "运行评估",

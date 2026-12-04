@@ -174,6 +174,8 @@ A sealed block looks as the provider sent it, except that its signature or encry
 
 An app may move the blob into another format's field. The Grok Build TUI (formerly Cursor's CLI) does: after a switch from Grok to Claude, it sends each Grok reasoning item's `encrypted_content` as a thinking `signature`. Kaeso recognises its blob there, and the reasoning is left out for Claude.
 
+The way back goes the same way: after a switch from Claude to Grok, the TUI sends each Claude thinking `signature` as a reasoning item's `encrypted_content`. A provider whose reasoning reaches apps sealed never wrote raw encrypted content an app sends, so a request to it leaves such an item out instead of getting 400 "Could not decrypt the provided encrypted_content". OpenAI, and a provider's model of an unknown family, still get it as sent.
+
 ### Thinking Claude refuses
 
 A request to a Claude model also leaves out a `thinking` block:

@@ -34,10 +34,10 @@ Please include:
 Kaeso holds provider keys, API keys, sessions and request logs, and it decodes untrusted input from apps and providers. In scope, for example:
 
 - reading or using another organization's or project's data, keys, provider keys or logs;
-- authentication or authorization bypasses on the model API or the Platform API: missing right checks, CSRF, session fixation, key confusion;
+- authentication or authorization bypasses on the model API or the Platform API: missing right checks, CSRF, session fixation, key confusion, a forged or replayed SAML answer, a key that works from outside its allowed networks;
 - secrets (provider keys, master keys, API key secrets, session ids, sign-in tokens, TOTP secrets, passwords) appearing in logs, metrics, error messages, API responses, ClickHouse, the browser's storage or history, or a referrer;
 - spending past a hard budget, or calling a model outside a key's access;
-- server-side request forgery through OIDC discovery or provider base URLs;
+- server-side request forgery through OIDC discovery, SAML metadata or provider base URLs;
 - a KPMR catalogue or a release accepted without a signature a trusted key requires, or a connection Kaeso opens that settles on a classical key exchange while its peer offers ML-KEM;
 - input that makes the gateway or a KPP codec panic, use unbounded memory or time, carry data from one format to another against KPP's rules, or leak data from one request into another;
 - cross-site scripting or markup injection through anything the console, the UI library or the documentation site renders, such as Markdown, code blocks, model output or a page's content;

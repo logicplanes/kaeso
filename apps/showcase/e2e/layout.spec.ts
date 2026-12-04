@@ -131,3 +131,24 @@ test("an id that copies itself shows in full beside a settings row when the row 
   const { scroll, client } = await text.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(scroll).toBeLessThanOrEqual(client);
 });
+
+test("a page header keeps a page's name whole beside more tabs than fit, and cuts only a title that would squeeze the tabs", async ({ page }) => {
+  await open(page, "/components/page-header/states");
+  const header = (title: string) =>
+    page
+      .locator("main header")
+      .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
+      .first();
+  const sizes = (title: string) =>
+    header(title).evaluate((el) => {
+      const text = el.querySelector("h1 > *, h2 > *") as HTMLElement;
+      const list = el.querySelector("[role=tablist]") as HTMLElement;
+      return { cut: text.scrollWidth > text.clientWidth, tabs: list.getBoundingClientRect().width, scrolls: list.scrollWidth > list.clientWidth };
+    });
+  const analytics = await sizes("Analytics");
+  expect(analytics.cut).toBe(false);
+  expect(analytics.scrolls).toBe(true);
+  const long = await sizes("Anfrageprotokolle für alle Projekte dieser Organisation");
+  expect(long.cut).toBe(true);
+  expect(long.tabs).toBeGreaterThanOrEqual(160);
+});

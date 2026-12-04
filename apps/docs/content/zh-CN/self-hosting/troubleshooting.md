@@ -106,7 +106,7 @@ docker compose exec gateway kaeso-gateway setup-link
 应用和 Kaeso 之间的代理或负载均衡器关闭了空闲太久的连接。
 
 1. 在 `compose.override.yaml` 中把 `KAESO_STREAMS_KEEPALIVE_INTERVAL` 调低到代理的空闲超时以下。默认值是 15 秒。
-2. 在您自己的代理后面时，关闭 `/v1/` 的响应缓冲。
+2. 在您自己的代理后面时，关闭网关所服务的每个路径的响应缓冲（[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)）。
 
 [长时间的流](domains-and-tls.md#长时间的流)介绍了保活机制。
 
