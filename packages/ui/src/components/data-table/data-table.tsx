@@ -321,7 +321,15 @@ function DataTableInner<T>(
   const headless = overflow && rows.length === 0 && !loading && !error;
   const virtual = rows.length > virtualizeAbove;
   const rowHeight = Math.max(ROW_H[density], useCoarsePointer() ? 44 : 0);
-  const getScrollElement = () => scrollParent(root.current);
+  // Finding the scroller reads every ancestor's style and size, which lays the page out, and the virtualizer asks on every
+  // render. An ancestor that scrolls keeps scrolling while the table keeps its rows; the page itself is asked again.
+  const scroller = useRef<{ rows: number; el: HTMLElement } | null>(null);
+  const getScrollElement = () => {
+    if (root.current && scroller.current?.rows === rows.length) return scroller.current.el;
+    const el = scrollParent(root.current);
+    scroller.current = root.current && el && el !== document.scrollingElement ? { rows: rows.length, el } : null;
+    return el;
+  };
   const scrollMargin = useScrollMargin(body, getScrollElement, rows.length, virtual);
   const headTop = useStickyTop(head);
   const virtualizer = useVirtualizer({
@@ -563,9 +571,10 @@ function DataTableInner<T>(
 
   // The virtualizer renders the table again for every scroll event, but a row's cells change only
   // with its data, the columns shown and whether it is active or selected. A row hands back the
-  // cells it drew last time, so React skips them instead of drawing every visible row again.
+  // cells it drew last time, so React skips them instead of drawing every visible row again. They
+  // are kept by the row's data, not its Row: new data, such as one row more, makes every Row anew.
   const cellDeps = [columns, cols.map((c) => c.id).join(" "), inset, pinEnd, stickyFirstColumn, onRaised, cellRole];
-  const drawn = useRef<{ deps: unknown[]; rows: WeakMap<Row<T>, { state: string; cells: ReactNode }> } | null>(null);
+  const drawn = useRef<{ deps: unknown[]; rows: WeakMap<object, { state: string; cells: ReactNode }> } | null>(null);
   if (!drawn.current || cellDeps.some((d, i) => d !== drawn.current?.deps[i])) drawn.current = { deps: cellDeps, rows: new WeakMap() };
   const drawnRows = drawn.current.rows;
 
@@ -574,9 +583,10 @@ function DataTableInner<T>(
     const selected = !!selectable && row.getIsSelected();
     const on = active || selected;
     const state = `${active} ${selected}`;
-    const kept = drawnRows.get(row);
+    const data: object = Object(row.original) === row.original ? (row.original as object) : row;
+    const kept = drawnRows.get(data);
     const cells = kept?.state === state ? kept.cells : drawCells(row, on);
-    if (kept?.state !== state) drawnRows.set(row, { state, cells });
+    if (kept?.state !== state) drawnRows.set(data, { state, cells });
     const el = (
       <div
         role="row"
