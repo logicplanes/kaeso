@@ -3699,3 +3699,50 @@ async fn a_log_read_fails_within_the_read_timeout_when_clickhouse_stops_answerin
     );
     serving.abort();
 }
+
+// A request's row waits in the gateway's memory until the next write, about a second, and for as
+// long as ClickHouse is away; a deletion asked for meanwhile runs on what ClickHouse holds.
+#[tokio::test]
+async fn a_request_deleted_while_its_row_waits_to_be_written_stays_deleted() {
+    let env = env(&[]).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Something private")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    env.app.state.in_flight.settled().await;
+    assert_eq!(env.app.state.logs.len(), 1, "the row waits to be written");
+    let now = env.app.state.clock.now();
+    let rfc = |t: OffsetDateTime| {
+        t.format(&time::format_description::well_known::Rfc3339)
+            .unwrap()
+    };
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/logs/deletions", env.owner.org_id),
+            json!({ "from": rfc(now - time::Duration::hours(1)), "to": rfc(now + time::Duration::seconds(1)) }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{:?}", r.body);
+    let deletions = format!("/orgs/{}/logs/deletions", env.owner.org_id);
+    common::eventually("the deletion ran", || async {
+        kaeso_server::services::logs::run_jobs(&env.app.state)
+            .await
+            .unwrap();
+        env.app.get(&deletions, &env.owner.cookie).await.body["data"][0]["state"] == "done"
+    })
+    .await;
+    flush(&env).await;
+    let logged = logs(&env, "").await;
+    assert_eq!(
+        logged["data"].as_array().unwrap().len(),
+        0,
+        "the deleted request stays deleted: {logged}"
+    );
+}

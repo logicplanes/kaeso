@@ -1225,3 +1225,48 @@ async fn usage_shows_what_media_requests_made_and_how_many_had_no_known_price() 
         json!({ "images": 8, "characters": 240, "audio_ms": 13000, "videos": 2, "video_ms": 16000 })
     );
 }
+
+// PostgreSQL committed the write and failed over before its answer came: the connection stays open
+// and silent, and new connections reach the server again.
+#[tokio::test]
+async fn a_usage_write_whose_commit_is_never_answered_gives_up_and_counts_once() {
+    let env = common::v1::env(None, None).await;
+    let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
+    let today = env.app.clock.now().date();
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    let gateway = env
+        .app
+        .second_instance_with(&env.services, &[("KAESO_POSTGRES_URL", pg.url.as_str())])
+        .await;
+    gateway.state.usage.add(usage_row(today, org, project, 7));
+    pg.freeze_the_answer_to(b"COMMIT");
+    let started = std::time::Instant::now();
+    let first = tokio::time::timeout(
+        Duration::from_secs(40),
+        kaeso_server::services::usage::flush(&gateway.state),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("the usage write still waits after {:?}", started.elapsed()));
+    assert!(first.is_err(), "{first:?}");
+    assert_eq!(pg.frozen(), 1, "the commit was sent");
+    assert_eq!(
+        postgres(&env).await.get(HAIKU),
+        Some(&(1, 0, 7)),
+        "PostgreSQL took it"
+    );
+    let mut written = None;
+    for _ in 0..6 {
+        if let Ok(n) = kaeso_server::services::usage::flush(&gateway.state).await {
+            written = Some(n);
+            break;
+        }
+    }
+    assert_eq!(written, Some(0), "the write's id says it is in");
+    assert!(gateway.state.usage.is_empty());
+    assert_eq!(
+        postgres(&env).await.get(HAIKU),
+        Some(&(1, 0, 7)),
+        "counted once"
+    );
+}

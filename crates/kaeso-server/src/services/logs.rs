@@ -311,6 +311,65 @@ where
     }
 }
 
+const DELETIONS_READ_WAIT: Duration = Duration::from_secs(5);
+
+// A deletion asked for while rows waited here covers them too: it ran on what ClickHouse held
+// then, so a row written after it would bring a deleted request back. Rows are written when the
+// deletions can't be read, as they were before.
+async fn without_deleted(state: &AppState, batch: Vec<Entry>) -> Vec<Entry> {
+    let Some(oldest) = batch.iter().filter_map(place_of).map(|(_, _, at)| at).min() else {
+        return batch;
+    };
+    let deletions = match tokio::time::timeout(
+        DELETIONS_READ_WAIT,
+        log_jobs::deletions_since(&state.pg, oldest),
+    )
+    .await
+    {
+        Ok(Ok(d)) => d,
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, "cannot read log deletions before a write; writing the rows");
+            return batch;
+        }
+        Err(_) => {
+            tracing::warn!("log deletions did not load in time before a write; writing the rows");
+            return batch;
+        }
+    };
+    if deletions.is_empty() {
+        return batch;
+    }
+    batch
+        .into_iter()
+        .filter(|e| {
+            !place_of(e).is_some_and(|(org, project, at)| {
+                deletions.iter().any(|d| d.covers(org, project, at))
+            })
+        })
+        .collect()
+}
+
+fn place_of(e: &Entry) -> Option<(Uuid, Uuid, OffsetDateTime)> {
+    e.log
+        .as_deref()
+        .map(|r| (r.org_id, r.project_id, r.started_at))
+        .or_else(|| {
+            e.call
+                .as_deref()
+                .map(|r| (r.org_id, r.project_id, r.started_at))
+        })
+        .or_else(|| {
+            e.content
+                .as_deref()
+                .map(|r| (r.org_id, r.project_id, r.started_at))
+        })
+        .or_else(|| {
+            e.call_content
+                .as_deref()
+                .map(|r| (r.org_id, r.project_id, r.started_at))
+        })
+}
+
 async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
     let writing = match deadline {
         Some(d) => tokio::time::timeout_at(d, state.logs.writing.lock())
@@ -380,7 +439,7 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
     let mut in_write = InWrite::of(&state.logs, &batch);
     // One table at a time, each row dropped from the batch once written: a later table that
     // fails puts back only what it still holds, so nothing is written twice.
-    let mut batch = batch;
+    let mut batch = without_deleted(state, batch).await;
     // Parts before the bodies that name them, so a body is never read without its parts.
     for stage in [
         Stage::Logs,
