@@ -72,9 +72,9 @@ Das Portal spricht MCP über Streamable HTTP in den Versionen `2025-03-26`, `202
 | `initialize`, `ping` | Der Versionsabgleich der Versionen vor `2026-07-28` und eine Lebendprüfung |
 | `tools/list` | Die Tools, die Sie aufrufen dürfen. Namen bestehen aus dem Kürzel des Servers, zwei Unterstrichen und dem Namen des Tools, etwa `x__create_post` |
 | `tools/call` | Ruft ein Tool mit seinen `arguments` auf. Eine gestreamte Antwort des Servers wird als Ereignisse weitergereicht |
-| `resources/list`, `resources/read` | Die [Ansichten von MCP Apps](#ansichten-von-mcp-apps) der Tools, die Sie aufrufen dürfen, und das HTML einer Ansicht |
-| `resources/templates/list` | Immer leer |
-| `prompts/list`, `prompts/get` | Die [Prompts](#prompts) des Projekts und einer davon, mit seinen Argumenten ausgefüllt |
+| `resources/list`, `resources/read` | Die [Ansichten von MCP Apps](#ansichten-von-mcp-apps) der Tools, die Sie aufrufen dürfen, und die [Ressourcen der Server](#prompts-und-ressourcen-der-server), und eine davon |
+| `resources/templates/list` | Die Ressourcenvorlagen der Server |
+| `prompts/list`, `prompts/get` | Die [Prompts](#prompts) des Projekts und die der Server, und einer davon, mit seinen Argumenten ausgefüllt |
 
 Benachrichtigungen bekommen 202 ohne Inhalt. Andere Methoden bekommen `-32601`, in Version `2026-07-28` mit HTTP 404. Ein Header, der fehlt oder nicht zur Anfrage passt, bekommt HTTP 400 mit `-32020`, und eine Version, die das Portal nicht spricht, `-32022`.
 
@@ -96,6 +96,14 @@ Das Portal bietet die eigenen [Prompts](../console/prompts.md) des Projekts als 
 - **Nachrichten.** `prompts/get` füllt die Argumente so aus, wie es `kaeso-prompt-variables` in einer Anfrage täte, und antwortet mit den Nachrichten der Version. MCP-Prompts enthalten nur Nachrichten von Nutzer und Assistent, daher kommen Systemnachrichten als Nachrichten des Nutzers, an ihrer Stelle.
 - **Versionen.** Wenn Sie `production` verschieben, ändert sich, was das nächste `prompts/get` bekommt. Modell und Einstellungen der Version bleiben außen vor: Der Client sendet die Nachrichten an sein eigenes Modell.
 - **Fehler.** Ein unbekannter Name, ein fehlendes oder unbekanntes Argument oder ein Wert, der kein String ist, bekommt `-32602` mit dem, was zu ändern ist.
+
+## Prompts und Ressourcen der Server
+
+Das Portal gibt auch die Prompts und Ressourcen der MCP-Server des Projekts weiter, an Aufrufer, die eines der eingeschalteten Tools eines Servers aufrufen dürfen: Dieselben Schalter und derselbe Tool-Zugriff entscheiden darüber wie über seine Tools. Kaeso fragt jeden Server als der Aufrufer, mit der gemeinsamen Anmeldung des Servers oder der eigenen des Aufrufers, und lässt einen Server aus, der eine Liste nicht innerhalb von 10 Sekunden liefert.
+
+- **Prompts.** Ein Prompt eines Servers heißt wie seine Tools, mit dem Handle vorn: `draft_post` des Servers `x` ist `x__draft_post` und folgt auf die eigenen Prompts des Projekts. `prompts/get` gibt die Argumente an den Server und seine Antwort, auch eine Ablehnung, unverändert zurück. Hat ein Prompt des Projekts denselben Namen, bekommt `prompts/get` den des Projekts.
+- **Ressourcen.** Die URI einer Ressource bekommt das Handle des Servers hinter ihr Schema, wie die einer Ansicht: `file:///notes/today.md` des Servers `x` ist `file://x//notes/today.md`, und seine Vorlage `notes://topics/{topic}` ist `notes://x/topics/{topic}`. `resources/read` liest die eigene URI des Servers und gibt jede URI der Antwort unter dem Namen des Portals zurück. Die `ui://`-Ressourcen eines Servers sind Ansichten von MCP Apps und kommen nur als Ansichten der Tools, die Sie aufrufen dürfen.
+- **Weder protokolliert noch geprüft.** Diese Antworten stehen nicht im Anfrageprotokoll, und die Prüfung eines geänderten Tools umfasst sie nicht: Wie das HTML einer Ansicht kommen sie jedes Mal vom Server, wenn ein Client fragt.
 
 ## Fehler
 

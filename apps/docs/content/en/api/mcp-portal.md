@@ -72,9 +72,9 @@ The portal speaks MCP over Streamable HTTP in the versions `2025-03-26`, `2025-0
 | `initialize`, `ping` | The handshake of versions before `2026-07-28`, and a liveness check |
 | `tools/list` | The tools you may call. Names are the server's handle, two underscores and the tool's name, such as `x__create_post` |
 | `tools/call` | Calls one tool with its `arguments`. A server's streamed answer passes through as events |
-| `resources/list`, `resources/read` | The [MCP Apps views](#mcp-apps-views) of the tools you may call, and one view's HTML |
-| `resources/templates/list` | Always empty |
-| `prompts/list`, `prompts/get` | The project's [prompts](#prompts), and one filled in with its arguments |
+| `resources/list`, `resources/read` | The [MCP Apps views](#mcp-apps-views) of the tools you may call and the [servers' resources](#servers-prompts-and-resources), and one of them |
+| `resources/templates/list` | The servers' resource templates |
+| `prompts/list`, `prompts/get` | The project's [prompts](#prompts) and the servers' own, and one filled in with its arguments |
 
 Notifications get 202 and no body. Other methods get `-32601`, with HTTP 404 in version `2026-07-28`. A header that is missing or doesn't match the request gets HTTP 400 with `-32020`, and a version the portal doesn't speak `-32022`.
 
@@ -96,6 +96,14 @@ The portal offers the project's own [prompts](../console/prompts.md) as MCP prom
 - **Messages.** `prompts/get` fills in the arguments as a request's `kaeso-prompt-variables` would, and answers with the version's messages. MCP prompts hold only user and assistant messages, so system messages come as user messages, in their place.
 - **Versions.** Moving `production` changes what the next `prompts/get` gets. The version's model and settings stay out: the client sends the messages to its own model.
 - **Errors.** An unknown name, a missing or unknown argument, or a value that isn't a string gets `-32602` with what to change.
+
+## Servers' prompts and resources
+
+The portal also passes on the prompts and resources of the project's MCP servers, to a caller who may call one of a server's tools that is on: the same switches and tool access decide them as its tools. Kaeso asks each server as the caller, with the server's shared sign-in or the caller's own, and leaves out a server that doesn't answer a list within 10 seconds.
+
+- **Prompts.** A server's prompt is named like its tools, with the handle in front: the server `x`'s `draft_post` is `x__draft_post`, listed after the project's own prompts. `prompts/get` passes the arguments to the server and gives back its answer, and its refusal, unchanged. When a project prompt has the same name, `prompts/get` gets the project's.
+- **Resources.** A resource's URI gets the server's handle after its scheme, as a view's does: the server `x`'s `file:///notes/today.md` is `file://x//notes/today.md`, and its template `notes://topics/{topic}` is `notes://x/topics/{topic}`. `resources/read` reads the server's own URI and gives every URI of the answer back under the portal's name. A server's `ui://` resources are MCP Apps views and come only as the views of the tools you may call.
+- **Not logged or reviewed.** These answers aren't in the request log, and the review of a changed tool doesn't cover them: like a view's HTML, they come from the server each time a client asks.
 
 ## Errors
 
