@@ -24,7 +24,9 @@ order: 13
 
 ## PostgreSQL 故障切换时
 
-将 `KAESO_POSTGRES_URL` 指向一个随主库变化的地址，例如托管数据库的写入端点，或由故障切换工具迁移的名称。这样每个网关都会自行找到新主库：它会更换通往已停止应答或不接受写入的服务器的连接，并在 `KAESO_POSTGRES_TCP_USER_TIMEOUT` 后让服务器已消失的语句失败（见[数据库](configuration.md#数据库)）。在地址指向新主库之前，需要 PostgreSQL 的请求会得到 503。
+将 `KAESO_POSTGRES_URL` 指向一个随主库变化的地址，例如托管数据库的写入端点，或由故障切换工具迁移的名称。这样每个网关都会自行找到新主库：它会更换通往已停止应答或不接受写入的服务器的连接。在地址指向新主库之前，需要 PostgreSQL 的请求会得到 503。
+
+另外请设置 `KAESO_POSTGRES_TCP_KEEPALIVE=10s` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`。不设置时，旧主库的主机消失时正在运行的语句会一直等下去；设置后，它会在 30 秒后失败。这两项会让每条语句多花一些时间，因此默认关闭（见[数据库](configuration.md#数据库)）。
 
 ## 在 Compose 软件包中
 

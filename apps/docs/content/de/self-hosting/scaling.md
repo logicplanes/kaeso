@@ -24,7 +24,9 @@ Jedes Gateway behält nur für sich, was zu seinem Prozess gehört: die Anfragep
 
 ## Bei einem PostgreSQL-Failover
 
-Richten Sie `KAESO_POSTGRES_URL` auf eine Adresse, die dem Primary folgt, etwa den Writer-Endpunkt einer verwalteten Datenbank oder einen Namen, den Ihr Failover-Werkzeug umzieht. Jedes Gateway findet den neuen Primary dann selbst. Es ersetzt Verbindungen zu einem Server, der nicht mehr antwortet oder keine Schreibvorgänge annimmt, und lässt eine Anweisung, deren Server verschwand, nach `KAESO_POSTGRES_TCP_USER_TIMEOUT` scheitern ([Datenbanken](configuration.md#datenbanken)). Anfragen, die PostgreSQL brauchen, bekommen eine 503, bis die Adresse den neuen Primary erreicht.
+Richten Sie `KAESO_POSTGRES_URL` auf eine Adresse, die dem Primary folgt, etwa den Writer-Endpunkt einer verwalteten Datenbank oder einen Namen, den Ihr Failover-Werkzeug umzieht. Jedes Gateway findet den neuen Primary dann selbst: Es ersetzt Verbindungen zu einem Server, der nicht mehr antwortet oder keine Schreibvorgänge annimmt. Anfragen, die PostgreSQL brauchen, bekommen eine 503, bis die Adresse den neuen Primary erreicht.
+
+Setzen Sie außerdem `KAESO_POSTGRES_TCP_KEEPALIVE=10s` und `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`. Ohne sie wartet eine Anweisung, die lief, als der Host des alten Primary verschwand, dauerhaft; mit ihnen scheitert sie nach 30 Sekunden. Sie kosten jede Anweisung etwas Zeit und sind deshalb standardmäßig aus ([Datenbanken](configuration.md#datenbanken)).
 
 ## Im Compose-Paket
 

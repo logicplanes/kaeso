@@ -24,7 +24,9 @@ Each gateway keeps to itself only what belongs to its process: the request log r
 
 ## When PostgreSQL fails over
 
-Point `KAESO_POSTGRES_URL` at an address that follows the primary, such as a managed database's writer endpoint or a name your failover tool moves. Each gateway then finds the new primary by itself. It replaces connections to a server that stopped answering or takes no writes, and fails a statement whose server vanished after `KAESO_POSTGRES_TCP_USER_TIMEOUT` ([databases](configuration.md#databases)). Requests that need PostgreSQL get a 503 until the address reaches the new primary.
+Point `KAESO_POSTGRES_URL` at an address that follows the primary, such as a managed database's writer endpoint or a name your failover tool moves. Each gateway then finds the new primary by itself: it replaces connections to a server that stopped answering or takes no writes. Requests that need PostgreSQL get a 503 until the address reaches the new primary.
+
+Also set `KAESO_POSTGRES_TCP_KEEPALIVE=10s` and `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`. Without them, a statement that was running when the old primary's host vanished waits for good; with them, it fails after 30 seconds. They cost every statement some time, so they are off by default ([databases](configuration.md#databases)).
 
 ## In the Compose package
 

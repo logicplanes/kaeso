@@ -110,8 +110,8 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | --- | --- | --- | --- |
 | `KAESO_POSTGRES_URL`<br>`postgres.url` | 文本，机密 | 必填 | PostgreSQL 连接 URL。 |
 | `KAESO_POSTGRES_POOL_SIZE`<br>`postgres.pool_size` | 整数 | `20` | 每个网关实例的 PostgreSQL 连接池大小，至少为 1。后台任务运行时会在连接池之外另开最多 11 条连接，实例管理员每发起一次版本检查再多开一条。PostgreSQL 的 `max_connections` 须为每个实例同时容纳这两部分。 |
-| `KAESO_POSTGRES_TCP_KEEPALIVE`<br>`postgres.tcp_keepalive` | 文本 | `10s` | PostgreSQL 连接静默多久后网关开始发送 TCP 保活探测，之后按同样的间隔发送；`0` 表示不发送，否则为 1s 到 1h。没有保活探测时，等待已消失服务器的语句会一直等下去。 |
-| `KAESO_POSTGRES_TCP_USER_TIMEOUT`<br>`postgres.tcp_user_timeout` | 文本 | `30s` | 网关发往 PostgreSQL 的数据或保活探测最多可以多久得不到应答，超时后网关关闭该连接；`0` 表示使用系统的上限（约 15 分钟），否则为 1s 到 1h。在仍有应答的服务器上运行的长语句永远不会被中断。 |
+| `KAESO_POSTGRES_TCP_KEEPALIVE`<br>`postgres.tcp_keepalive` | 文本 | `0` | PostgreSQL 连接静默多久后网关开始发送 TCP 保活探测，之后按同样的间隔发送；1s 到 1h，`0` 表示不发送。对会故障切换的 PostgreSQL，建议设为 `10s`（见[多个网关](scaling.md#postgresql-故障切换时)）。 |
+| `KAESO_POSTGRES_TCP_USER_TIMEOUT`<br>`postgres.tcp_user_timeout` | 文本 | `0` | 网关发往 PostgreSQL 的数据或保活探测最多可以多久得不到应答，超时后网关关闭该连接；1s 到 1h，`0` 表示使用系统的上限（约 15 分钟）。在仍有应答的服务器上运行的长语句永远不会被中断；对会故障切换的 PostgreSQL，建议设为 `30s`。 |
 | `KAESO_CLICKHOUSE_URL`<br>`clickhouse.url` | 文本，机密 | — | 带用户和密码的 ClickHouse HTTP URL，例如 `http://kaeso:secret@clickhouse:8123`。不设置或为空时关闭请求日志。 |
 | `KAESO_CLICKHOUSE_DATABASE`<br>`clickhouse.database` | 文本 | `kaeso` | 存放请求日志的 ClickHouse 数据库，由字母、数字和 `_` 组成。不存在时网关会创建它。 |
 | `KAESO_CLICKHOUSE_READ_TIMEOUT`<br>`clickhouse.read_timeout` | 文本 | `120s` | 读取请求日志或其分析数据时等待 ClickHouse 的最长时间，超时即失败；1s 到 1h。这样，停止应答的 ClickHouse 不会让控制台的请求一直挂起。如果大型安装上较长的分析时间范围需要更多时间，请调大此值。 |
@@ -123,7 +123,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 
 故障切换之后，旧主库可能以备库身份重新上线：它会应答，但不接受写入。网关不会保留通往 `transaction_read_only` 为 `on` 的服务器的新连接：请求最多等待 5 秒，等待一个接受写入的服务器，然后得到 503。PostgreSQL 以只读为由拒绝的第一次写入同样得到 503，随后网关会更换在它之前打开的所有连接，因此地址一旦指向新主库，后续写入就会到达新主库。
 
-如果语句运行期间服务器的主机或网络消失，就不会再有任何返回，连错误也没有。TCP 保活和用户超时会在 `KAESO_POSTGRES_TCP_USER_TIMEOUT` 后结束这样的连接，请求得到 503。在 PgBouncer 或其他代理之后，它们只能看到代理，因此只有代理本身消失时才会结束连接。两者在 Kaeso 镜像所运行的 Linux 上生效；为 macOS 或 Windows 构建的网关打开 PostgreSQL 连接时不带这两项设置。
+如果语句运行期间服务器的主机或网络消失，就不会再有任何返回，连错误也没有；默认情况下，该语句会一直等下去。设置 `KAESO_POSTGRES_TCP_KEEPALIVE` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT`（例如 `10s` 和 `30s`）后，TCP 会在用户超时后结束这样的连接，请求得到 503。PostgreSQL 会故障切换到另一台主机时，请开启这两项。它们默认关闭，因为会让每条语句都付出代价：开启后，网关自行打开每个 PostgreSQL 连接，再通过内存中的套接字交给其数据库库。在 PostgreSQL 与网关位于同一主机的测量中，每次往返约多 75 到 160 微秒，高负载下每秒语句数减半。模型请求很少用到 PostgreSQL，因此主要由控制台和后台任务承担这部分开销。在 PgBouncer 或其他代理之后，超时只能看到代理，因此只有代理本身消失时才会结束连接。两者在 Kaeso 镜像所运行的 Linux 上生效；为 macOS 或 Windows 构建的网关会忽略它们。
 
 ### 主密钥
 
