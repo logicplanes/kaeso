@@ -10,6 +10,8 @@ pub mod audit;
 pub mod avatars;
 pub mod batches;
 pub mod catalogue;
+#[cfg(target_os = "linux")]
+mod connector;
 pub mod credentials;
 pub mod custom_providers;
 pub mod datasets;
@@ -59,7 +61,7 @@ pub mod users;
 pub mod videos;
 pub mod webhooks;
 
-pub use pool::{PING_WAIT, connect};
+pub use pool::{PING_WAIT, Tcp, connect};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("migrations/postgres");
 
@@ -83,19 +85,27 @@ pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
         MigrateError::VersionMismatch(version) => StoreError::Migrate(format!(
             "migration {version} was changed after it was applied; migrations are forward-only"
         )),
-        MigrateError::Execute(e) => StoreError::Postgres(e),
+        MigrateError::Execute(e) => StoreError::from(e),
         other => StoreError::Migrate(other.to_string()),
     })
 }
 
+// A lock held on a standby keeps no other gateway out: they take theirs on the new primary.
 async fn lock_connection(pool: &PgPool) -> Result<PgConnection, StoreError> {
     let options = pool.connect_options();
-    match tokio::time::timeout(CONNECT_TIMEOUT, options.connect()).await {
-        Ok(connection) => Ok(connection?),
-        Err(_) => Err(StoreError::Postgres(sqlx::Error::Io(
-            std::io::ErrorKind::TimedOut.into(),
-        ))),
+    let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, options.connect()).await {
+        Ok(connection) => connection?,
+        Err(_) => {
+            return Err(StoreError::Postgres(sqlx::Error::Io(
+                std::io::ErrorKind::TimedOut.into(),
+            )));
+        }
+    };
+    if let Err(e) = pool::refuse_read_only(&mut connection).await {
+        connection.close_hard().await.ok();
+        return Err(e.into());
     }
+    Ok(connection)
 }
 
 async fn unlock<T>(

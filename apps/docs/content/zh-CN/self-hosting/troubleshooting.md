@@ -128,6 +128,8 @@ docker compose exec gateway kaeso-gateway setup-link
 
 数据库一恢复，请求就会重新正常工作，无需重启。当请求需要 Valkey 或 ClickHouse 却无法连接时，Platform API 也会返回同样的 503。
 
+如果网关日志显示服务器 `takes no writes`，说明 `KAESO_POSTGRES_URL` 连到了备库，故障切换后的一段时间内会出现这种情况。一旦该地址指向主库，请求就会恢复正常（见[多个网关](scaling.md#postgresql-故障切换时)）。
+
 ## 有人丢失了双重验证
 
 实例管理员可以在**实例** › **用户**中，在该用户的侧滑面板里选择**重置双重验证**。如果没有能登录的实例管理员，就在服务器上重置：

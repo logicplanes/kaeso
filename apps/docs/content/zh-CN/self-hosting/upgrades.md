@@ -76,7 +76,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **用量暂存区。** 每个网关会在 `/var/lib/kaeso/spool` 中记录尚未写入 PostgreSQL 的用量，因此网关停止时 PostgreSQL 无法接收的用量，以及被终止或内存耗尽的网关的用量都会暂存在那里，下一个启动的网关会将其计入一次（见[用量暂存区](configuration.md#用量暂存区)）。被终止的网关最多丢失最后 50 毫秒的用量；暂存区设为 `off` 时，最多丢失最后 10 秒的用量。Compose 包、Coolify、Dokploy 和 CapRover 将其放在新的卷 `kaeso_gateway_spool` 上，Helm chart 放在 pod 自己的文件夹中，其他平台模板将其设为 `off`。以其他方式运行的网关会把暂存数据写入自己的容器，而新容器不会保留它：请在该路径挂载一个卷，或将 `KAESO_USAGE_SPOOL_DIR` 设为 `off`。
 - **您自己的反向代理。** 位于 `/v1/realtime` 的 OpenAI Realtime API 是 WebSocket，请求日志通过 `/platform/` 下的事件流显示运行中的请求。请在 `/v1/` 上放行 WebSocket 升级，并关闭您转发给网关的每个路径的响应缓冲（见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)）。Compose 包中的 Caddy 两者都已做到。
 - **按时区计算的预算。** 每小时、每日、每周和每月预算按组织的时区计算；在管理员选择其他时区之前，使用实例的时区（见[窗口](../console/limits-and-budgets.md#窗口)）。实例时区为 UTC 时没有任何变化。否则，现有的每日和每月预算现在在该时区的午夜和每月 1 日重置，而不是按 UTC。
-- **PostgreSQL 故障切换。** 连接池中通往已消失服务器的连接（例如故障切换之后）不再让控制台请求得到 503：网关在使用每个连接前最多检查 2 秒，并更换在它之前打开的连接，连接也会在 30 分钟后更换（见[数据库](configuration.md#数据库)）。
+- **PostgreSQL 故障切换。** 连接池中通往已消失服务器的连接（例如故障切换之后）不再让控制台请求得到 503：网关在使用每个连接前最多检查 2 秒，并更换在它之前打开的连接，连接也会在 30 分钟后更换。网关不再保留通往以备库身份重新上线的旧主库的连接；服务器中途消失的语句会在 30 秒后失败，而不是一直等待，相关的新设置为 `KAESO_POSTGRES_TCP_KEEPALIVE` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT`（见[数据库](configuration.md#数据库)）。
 - **防护规则检查所有带文本的请求。** 项目的请求防护规则现在还会检查嵌入、重排序、决策、图像、视频、语音、音效和音乐的提示词、Token 计数以及批处理文件（见 [Kaeso 检查哪些请求](../console/guardrails.md#kaeso-检查哪些请求)）。防护规则服务会收到这些请求，可通过新字段 `endpoint` 区分它们，这些请求会等待它的回答。
 - **批处理与防护规则。** 带有回复防护规则的项目不能再上传批处理文件或创建批处理。在带有请求防护规则的项目中，批处理只接受上传时经过这些规则检查的文件，因此请重新上传升级前的文件（见[批处理](../api/batches.md#kaeso-检查什么)）。
 - **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。

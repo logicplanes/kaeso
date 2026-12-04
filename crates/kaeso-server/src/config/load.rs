@@ -313,6 +313,7 @@ fn flatten(prefix: &str, table: &Table, out: &mut Vec<(String, Value)>) {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::time::Duration;
 
     use secrecy::ExposeSecret;
 
@@ -1091,6 +1092,39 @@ mod tests {
                 err.starts_with("KAESO_CLICKHOUSE_READ_TIMEOUT (clickhouse.read_timeout)"),
                 "{err}"
             );
+        }
+    }
+
+    #[test]
+    fn postgres_connections_carry_keepalive_and_a_user_timeout_unless_turned_off() {
+        let c = load(&Map::minimal()).unwrap();
+        assert_eq!(
+            c.postgres.tcp(),
+            kaeso_store::pg::Tcp {
+                keepalive: Some(Duration::from_secs(10)),
+                user_timeout: Some(Duration::from_secs(30)),
+            }
+        );
+        let off = load(
+            &Map::minimal()
+                .set("KAESO_POSTGRES_TCP_KEEPALIVE", "0")
+                .set("KAESO_POSTGRES_TCP_USER_TIMEOUT", "0s"),
+        )
+        .unwrap();
+        assert_eq!(off.postgres.tcp(), kaeso_store::pg::Tcp::default());
+        for (env, key) in [
+            ("KAESO_POSTGRES_TCP_KEEPALIVE", "postgres.tcp_keepalive"),
+            (
+                "KAESO_POSTGRES_TCP_USER_TIMEOUT",
+                "postgres.tcp_user_timeout",
+            ),
+        ] {
+            let c = load(&Map::minimal().set(env, "1h")).unwrap();
+            assert!(c.postgres.tcp() != kaeso_store::pg::Tcp::default(), "{env}");
+            for bad in ["500ms", "3601s"] {
+                let err = load(&Map::minimal().set(env, bad)).unwrap_err().to_string();
+                assert!(err.starts_with(&format!("{env} ({key})")), "{err}");
+            }
         }
     }
 

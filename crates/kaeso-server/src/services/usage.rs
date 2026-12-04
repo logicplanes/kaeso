@@ -1481,7 +1481,7 @@ async fn alert(
                 )
                 .await
             }
-            Err(e) => Err(StoreError::Postgres(e)),
+            Err(e) => Err(StoreError::from(e)),
         };
         if let Err(e) = audited {
             tracing::warn!(error = %e, threshold = t, "cannot audit a budget alert");

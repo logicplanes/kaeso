@@ -346,7 +346,14 @@ async fn upload(env: &Env, dataset: &str, lines: &str) -> StatusCode {
 #[tokio::test]
 async fn a_dataset_upload_whose_postgres_server_stops_taking_it_in_fails_within_the_user_timeout() {
     let stores = Stores::start().await;
-    let env = env_through(&stores, &[]).await;
+    let env = env_through(
+        &stores,
+        &[
+            ("KAESO_POSTGRES_TCP_KEEPALIVE", "1s"),
+            ("KAESO_POSTGRES_TCP_USER_TIMEOUT", "3s"),
+        ],
+    )
+    .await;
     let created = env
         .app
         .post(

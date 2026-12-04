@@ -165,7 +165,7 @@ Jedes Szenario prüft dasselbe: Jeder Zustand endet innerhalb einer Schranke, ni
 
 | Werkzeug | Macht |
 | --- | --- |
-| `kaeso_testkit::faults::FaultProxy` | Ein TCP-Proxy vor einem beliebigen Server. Er reicht Bytes durch, lehnt ab, hält an, verzögert oder tröpfelt sie, bricht die offenen Verbindungen ab, friert sie wie bei einem Failover ein, während neue durchgehen, oder lässt eine Anfrage durch und verliert ihre Antwort |
+| `kaeso_testkit::faults::FaultProxy` | Ein TCP-Proxy vor einem beliebigen Server. Er reicht Bytes durch, lehnt ab, hält an, verzögert oder tröpfelt sie, bricht die offenen Verbindungen ab, friert sie wie bei einem Failover ein, während neue durchgehen, nimmt nach einer Anfrage nichts mehr an, was eine Verbindung sendet, wie ein hängender Server, oder lässt eine Anfrage durch und verliert ihre Antwort |
 | `Stores` und `env_through` | Ein Fehler-Proxy vor jedem Speicher und ein Gateway, das seine Speicher über sie erreicht, während der Test sie direkt liest |
 | `Isolated` | Ein weiteres Gateway derselben Installation auf einer eigenen Runtime. `crash()` beendet es wie einen abgeschossenen Prozess, sodass ein Test prüft, was das andere Gateway übernimmt |
 | Die Marker des Mock-Anbieters | Ein Anbieter, der vor der Antwort oder mitten im Stream hängt, tröpfelt, die Verbindung abbricht oder in einem Sturm scheitert ([SDK-Suite](#sdk-suite)) |

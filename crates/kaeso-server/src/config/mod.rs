@@ -122,6 +122,20 @@ pub struct CorsConfig {
 pub struct PostgresConfig {
     pub url: SecretString,
     pub pool_size: u32,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub tcp_keepalive: Duration,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub tcp_user_timeout: Duration,
+}
+
+impl PostgresConfig {
+    pub fn tcp(&self) -> kaeso_store::pg::Tcp {
+        let set = |d: Duration| (!d.is_zero()).then_some(d);
+        kaeso_store::pg::Tcp {
+            keepalive: set(self.tcp_keepalive),
+            user_timeout: set(self.tcp_user_timeout),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -715,6 +729,16 @@ impl Config {
         }
         if self.postgres.pool_size == 0 {
             return invalid("postgres.pool_size", "must be at least 1".into());
+        }
+        for (key, value) in [
+            ("postgres.tcp_keepalive", self.postgres.tcp_keepalive),
+            ("postgres.tcp_user_timeout", self.postgres.tcp_user_timeout),
+        ] {
+            if !value.is_zero()
+                && !(Duration::from_secs(1)..=Duration::from_secs(3600)).contains(&value)
+            {
+                return invalid(key, "must be 0 or between 1s and 1h".into());
+            }
         }
         if self.clickhouse.database.is_empty()
             || !self

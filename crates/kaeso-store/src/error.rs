@@ -1,7 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("PostgreSQL: {0}")]
-    Postgres(#[from] sqlx::Error),
+    Postgres(#[source] sqlx::Error),
     #[error("PostgreSQL migrations: {0}")]
     Migrate(String),
     #[error("ClickHouse: {0}")]
@@ -16,9 +16,17 @@ pub enum StoreError {
     Corrupt(String),
 }
 
-const UNAVAILABLE_CODES: &[&str] = &["57P01", "57P02", "57P03", "53300"];
+// 25006: the server takes no writes, as a standby, until a writable one is reached.
+const UNAVAILABLE_CODES: &[&str] = &["57P01", "57P02", "57P03", "53300", "25006"];
 
 const CONFLICT_CODES: &[&str] = &["40001", "40P01"];
+
+impl From<sqlx::Error> for StoreError {
+    fn from(e: sqlx::Error) -> StoreError {
+        crate::pg::pool::noticed(&e);
+        StoreError::Postgres(e)
+    }
+}
 
 impl StoreError {
     // PostgreSQL's connection broke or the server ended it, so a statement sent on it may or may

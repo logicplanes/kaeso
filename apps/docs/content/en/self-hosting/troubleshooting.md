@@ -128,6 +128,8 @@ The console and the Platform API answer 503 with "Kaeso cannot reach its databas
 
 Requests work again as soon as the database is back, without a restart. The Platform API answers the same 503 when a request needs Valkey or ClickHouse and can't reach them.
 
+If the gateway's log says the server `takes no writes`, `KAESO_POSTGRES_URL` reaches a standby, as for a while after a failover. Requests work again once that address reaches the primary ([several gateways](scaling.md#when-postgresql-fails-over)).
+
 ## Someone lost their second factor
 
 An instance admin resets it under **Instance** › **Users**, in the person's sheet, with **Reset two-factor**. Without an instance admin who can sign in, reset it on the server:

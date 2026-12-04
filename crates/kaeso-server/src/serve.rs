@@ -91,7 +91,11 @@ pub async fn prepare(config: Config) -> Result<AppState, ServeError> {
 
 pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppState, ServeError> {
     let keyring = KeyRing::parse(&config.master_keys)?;
-    let pool = pg::connect(&config.postgres.url, config.postgres.pool_size)?;
+    let pool = pg::connect(
+        &config.postgres.url,
+        config.postgres.pool_size,
+        config.postgres.tcp(),
+    )?;
     migrate_postgres(&pool).await?;
     crate::services::master_key::check(&pool, &keyring).await?;
     let clickhouse = config

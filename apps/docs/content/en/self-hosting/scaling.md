@@ -22,6 +22,10 @@ Each gateway keeps to itself only what belongs to its process: the request log r
 > [!IMPORTANT]
 > Keep the gateways' clocks in sync, such as with NTP, to well within a minute. A gateway reads another's eval leases by its own clock, so one whose clock runs a minute ahead sends calls that another gateway is still sending.
 
+## When PostgreSQL fails over
+
+Point `KAESO_POSTGRES_URL` at an address that follows the primary, such as a managed database's writer endpoint or a name your failover tool moves. Each gateway then finds the new primary by itself. It replaces connections to a server that stopped answering or takes no writes, and fails a statement whose server vanished after `KAESO_POSTGRES_TCP_USER_TIMEOUT` ([databases](configuration.md#databases)). Requests that need PostgreSQL get a 503 until the address reaches the new primary.
+
 ## In the Compose package
 
 Set the number of gateways in `.env` and apply it:
