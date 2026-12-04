@@ -50,6 +50,7 @@ pub struct Inner {
     pub translating: crate::model_api::memory::Budget,
     pub availability: crate::services::availability::Recall,
     pub cooldowns: crate::services::cooldowns::Cooldowns,
+    pub measurements: crate::services::measurements::Measurements,
     pub dns: Arc<dyn crate::services::dns::TxtLookup>,
     pub accounts: crate::services::provider_accounts::Endpoints,
     pub google_tokens: crate::services::google_auth::GoogleTokens,
@@ -152,6 +153,7 @@ impl AppState {
             translating,
             availability: crate::services::availability::Recall::default(),
             cooldowns: crate::services::cooldowns::Cooldowns::default(),
+            measurements: crate::services::measurements::Measurements::default(),
             dns: p
                 .dns
                 .unwrap_or_else(|| Arc::new(crate::services::dns::SystemResolver::default())),

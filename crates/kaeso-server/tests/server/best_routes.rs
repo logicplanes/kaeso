@@ -66,9 +66,18 @@ async fn alias(env: &Env, name: &str, route: Value) {
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
 }
 
+// What the gateway's writer would do within half a second: share the samples its requests took.
+async fn written(app: &common::App) {
+    app.state.in_flight.settled().await;
+    app.state
+        .measurements
+        .write(&app.state.valkey, app.state.clock.now())
+        .await;
+}
+
 async fn ask_as(env: &Env, key: &str, model: &str, text: &str) -> Answer {
     let r = call(env, CHAT, Some(key), false, Some(chat(model, text))).await;
-    env.app.state.in_flight.settled().await;
+    written(&env.app).await;
     r
 }
 
@@ -80,7 +89,7 @@ async fn stream(env: &Env, model: &str, text: &str) -> Answer {
     let mut body = chat(model, text);
     body["stream"] = json!(true);
     let r = call(env, CHAT, Some(&env.key), false, Some(body)).await;
-    env.app.state.in_flight.settled().await;
+    written(&env.app).await;
     r
 }
 
@@ -142,14 +151,13 @@ async fn measured(
         output: Some(100),
     };
     for _ in 0..requests {
-        measurements::record(
-            &env.app.state.valkey,
-            &at,
+        env.app.state.measurements.add(
+            at.key(&env.app.state.valkey),
             sample,
             env.app.state.clock.now(),
-        )
-        .await;
+        );
     }
+    written(&env.app).await;
 }
 
 async fn key_for(env: &Env, models: &[&str]) -> String {
@@ -747,6 +755,7 @@ async fn without_valkey_the_branches_go_in_the_routes_order() {
     );
 
     valkey.cut();
+    env.app.clock.advance(measurements::REFRESH);
     for _ in 0..3 {
         let r = ask(&env, "fast", "Hi").await;
         assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -830,6 +839,77 @@ async fn every_gateway_sees_the_requests_another_one_answered() {
             < 26,
         "samples count less as they age"
     );
+}
+
+#[tokio::test]
+async fn a_gateway_shares_what_it_read_for_half_a_second_then_reads_another_gateways_numbers() {
+    let env = env().await;
+    let claude = model_id(&env, "claude-haiku-4-5").await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    alias(&env, "fast", best("latency", &[&claude, &gpt])).await;
+    let other = env.second_gateway().await;
+    let ask_other = || async {
+        let r = call_app(
+            &other,
+            CHAT,
+            Some(&env.key),
+            false,
+            Some(chat("fast", "Hi")),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        other.state.in_flight.settled().await;
+        r.header("kaeso-model").map(str::to_owned)
+    };
+    measured(&env, "anthropic", "claude-haiku-4-5", 25, 300, 50.0).await;
+    measured(&env, "openai", "gpt-4o", 25, 800, 20.0).await;
+    assert_eq!(ask_other().await.as_deref(), Some("claude-haiku-4-5"));
+
+    measured(&env, "anthropic", "claude-haiku-4-5", 200, 2000, 50.0).await;
+    for _ in 0..3 {
+        assert_eq!(
+            ask_other().await.as_deref(),
+            Some("claude-haiku-4-5"),
+            "within the refresh the other gateway's requests share what it read"
+        );
+    }
+    env.app.clock.advance(measurements::REFRESH);
+    assert_eq!(
+        ask_other().await.as_deref(),
+        Some("gpt-4o"),
+        "after it, they read the first gateway's numbers"
+    );
+}
+
+#[tokio::test]
+async fn a_gateway_writes_its_requests_samples_together() {
+    let env = env().await;
+    let claude = model_id(&env, "claude-haiku-4-5").await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    let route = best("latency", &[&claude, &gpt]);
+    alias(&env, "fast", route.clone()).await;
+    for _ in 0..6 {
+        let r = call(
+            &env,
+            CHAT,
+            Some(&env.key),
+            false,
+            Some(chat("claude-haiku-4-5", "Hi")),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+    env.app.state.in_flight.settled().await;
+    let samples = |t: &Value| t["steps"][0]["branches"][0]["samples"].as_u64();
+    let unwritten = trace(&env, &env.app, &route, json!({})).await;
+    assert_eq!(samples(&unwritten), None, "{unwritten}");
+
+    written(&env.app).await;
+    let shared = trace(&env, &env.app, &route, json!({})).await;
+    assert_eq!(samples(&shared), Some(6), "{shared}");
+    written(&env.app).await;
+    let again = trace(&env, &env.app, &route, json!({})).await;
+    assert_eq!(samples(&again), Some(6), "a write sends each sample once");
 }
 
 #[tokio::test]

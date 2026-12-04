@@ -269,6 +269,7 @@ pub async fn run(
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
     state.caches.spawn_keep_warm(shutdown.clone());
     crate::services::running::publish::spawn(state.clone(), shutdown.clone());
+    crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 
     crate::setup::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.
@@ -326,9 +327,10 @@ pub async fn run(
     flushing.cancel();
     // Usage goes to PostgreSQL and logs to ClickHouse: each gets its own window, side by side, so
     // the stop takes no longer than with one of them.
-    let (usage, written) = tokio::join!(
+    let (usage, written, ()) = tokio::join!(
         crate::services::usage::flush_at_shutdown(&state, USAGE_FLUSH_SHUTDOWN_WAIT),
         crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT),
+        state.measurements.write(&state.valkey, state.clock.now()),
     );
     tracing::info!(rows = usage.written, "usage written");
     let left = state.logs.held();

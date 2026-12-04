@@ -601,7 +601,15 @@ pub async fn trace(
     let compared = measurements::Compared::of(&state.valkey, org, &req.route, &models.catalogue);
     let scores = match &compared {
         Some(c) => {
-            let read = measurements::read(&state.valkey, &c.keys()).await;
+            let read: Option<Vec<Option<measurements::Record>>> =
+                measurements::read(&state.valkey, &c.keys())
+                    .await
+                    .map(|values| {
+                        values
+                            .iter()
+                            .map(|v| v.as_deref().and_then(measurements::Record::parse))
+                            .collect()
+                    });
             c.scores(
                 &state,
                 &models.catalogue,
