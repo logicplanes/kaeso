@@ -87,6 +87,7 @@ What changes for the install:
 
 What changes for apps:
 
+- **Videos and image generations that never end.** A video or ElevenLabs image generation that hasn't ended a day after it started ends as `failed`, with the error code `expired` or ElevenLabs' `failure_reason` `timeout`, billed as its provider last said, and lets go of what it held of the budget ([videos](../api/videos.md#costs-and-logs)). Ones an earlier release stopped asking about end the first time the gateway looks after its jobs after the upgrade, and the request log shows each end as `videos/expired` or `flows/image/expired`.
 - **Cost in replies.** A reply's usage carries `cost` for the Playground and for keys whose owner holds `costs.view`, on by default ([cost in replies](../api/model-api.md#cost-in-replies)). A project whose apps refuse fields they don't know turns **Cost in replies** off in its settings.
 - **Retries.** An error a retry can't fix carries `x-should-retry: false`. A used-up budget sends `Retry-After` with the seconds until it resets, and in OpenAI's formats it is 429 `insufficient_quota` instead of a rate limit ([retries](../api/errors.md#retries)).
 - **Guardrail refusals** on the newly checked endpoints are 400 in the app's format, 498 in Cohere's rerank format; ElevenLabs and Deepgram apps get 400 where a refusal used to be 500.

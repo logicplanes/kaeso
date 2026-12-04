@@ -257,6 +257,7 @@ e2e/.venv/bin/pytest -q e2e/sdk
 | 提示中的 `[mock:flaky=NAME N FIXTURE]` | 让携带它的前 N 个请求以该错误 fixture 失败（`drop` 表示连接中断），之后的请求正常回答 |
 | 提示中的 `[mock:key-fail=PART FIXTURE]` | 让服务商密钥包含 PART 的请求失败，使密钥池中的一个密钥失败而另一个正常回答 |
 | 批处理文件中的 `[mock:batch-running]`、`[mock:batch-fail]` | 让批处理保持运行，或用 400 回答该行 |
+| xAI 视频或 ElevenLabs 图片生成提示词中的 `[mock:job=running]`、`[mock:job=unanswered]` | 每次询问该任务时都回答它仍在运行，或对它的每次询问都回答 503 |
 | 以 `unserved-` 开头的模型 ID | 该格式的“模型不存在”错误 |
 | 服务商密钥中的 `[mock:gate=NAME]` | 挂起 `GET /v1/models` 和 `GET /v1/models/{id}` |
 | 服务商密钥中的 `[mock:models=absent]` | 两个模型端点都只返回一个裸 404 |

@@ -25,7 +25,7 @@ async fn env() -> Env {
     env
 }
 
-async fn charged_env() -> Env {
+pub(crate) async fn charged_env() -> Env {
     let env = common::v1::env_charged(std::sync::Arc::new(common::v1::Capture::default())).await;
     setup(&env).await;
     env
@@ -124,11 +124,11 @@ async fn send_with(
     }
 }
 
-async fn create(env: &Env, body: Value) -> Answer {
+pub(crate) async fn create(env: &Env, body: Value) -> Answer {
     send(env, "POST", "/v1/videos", &env.key, Some(body), None).await
 }
 
-async fn retrieve(env: &Env, id: &str) -> Answer {
+pub(crate) async fn retrieve(env: &Env, id: &str) -> Answer {
     send(
         env,
         "GET",
@@ -1389,11 +1389,11 @@ fn grok(seconds: &str) -> Value {
 }
 
 // Noon, so moving the clock by minutes never starts a new budget day.
-fn at_noon(env: &Env) {
+pub(crate) fn at_noon(env: &Env) {
     at(env, time::macros::time!(12:00));
 }
 
-fn at(env: &Env, time: time::Time) {
+pub(crate) fn at(env: &Env, time: time::Time) {
     let now = time::OffsetDateTime::now_utc();
     env.app.clock.set(now.replace_time(time));
 }
@@ -1437,7 +1437,7 @@ async fn billed(env: &Env) -> String {
         .to_string()
 }
 
-async fn run_media_jobs(env: &Env) {
+pub(crate) async fn run_media_jobs(env: &Env) {
     let job = kaeso_server::jobs::all()
         .into_iter()
         .find(|j| j.name == "media_jobs")

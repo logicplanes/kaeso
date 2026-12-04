@@ -773,6 +773,16 @@ const messages = (): Rule[] => [
   rule("errors.videosUnavailable", () => t("errors.videosUnavailable", "Kaeso cannot read its videos right now; try again shortly.")),
   rule("errors.videoNotRemixable", (v) => t("errors.videoNotRemixable", "`{id}` is {status}; only a completed video can be remixed.", v)),
   rule("errors.videoPathUnserved", (v) => t("errors.videoPathUnserved", "Kaeso does not serve `{path}`; remix a video or create a new one.", v)),
+  rule("errors.videoExpiredRunning", () =>
+    t("errors.videoExpiredRunning", "Kaeso stopped waiting a day after the video started; its provider never finished it."),
+  ),
+  rule("errors.videoExpiredUnasked", () =>
+    t("errors.videoExpiredUnasked", "Kaeso stopped waiting a day after the video started; it couldn't ask its provider."),
+  ),
+  rule("errors.imageExpiredRunning", () =>
+    t("errors.imageExpiredRunning", "Kaeso stopped waiting a day after the image started; ElevenLabs never finished it."),
+  ),
+  rule("errors.imageExpiredUnasked", () => t("errors.imageExpiredUnasked", "Kaeso stopped waiting a day after the image started; it couldn't ask ElevenLabs.")),
   rule("errors.videoModelGone", (v) => t("errors.videoModelGone", "{provider} no longer serves this video's model.", v)),
   rule("errors.videoKeyReplaced", () => t("errors.videoKeyReplaced", "The provider key that started this video was replaced, so Kaeso can't reach it.")),
   rule("errors.videoStillRunning", () => t("errors.videoStillRunning", "This video is still being made; delete it once it has ended.")),

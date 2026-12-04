@@ -257,6 +257,7 @@ Der Mock-Anbieter (`crates/kaeso-testkit/src/mock_provider.rs`) wählt seine Ant
 | `[mock:flaky=NAME N FIXTURE]` im Prompt | Lässt die ersten N Anfragen, die es tragen, mit diesem Fehler-Fixture scheitern, oder mit `drop` an einer abgebrochenen Verbindung, und beantwortet die folgenden |
 | `[mock:key-fail=PART FIXTURE]` im Prompt | Lässt die Anfragen scheitern, deren Anbieter-Schlüssel PART enthält, sodass ein Schlüssel eines Pools scheitert, während ein anderer antwortet |
 | `[mock:batch-running]`, `[mock:batch-fail]` in der Datei eines Batches | Hält den Batch am Laufen oder beantwortet diese Zeile mit einem 400 |
+| `[mock:job=running]`, `[mock:job=unanswered]` im Prompt eines xAI-Videos oder einer ElevenLabs-Bilderzeugung | Der Job antwortet bei jeder Frage als laufend, oder jede Frage nach ihm bekommt eine 503 |
 | Eine Modell-ID, die mit `unserved-` beginnt | Den Fehler „Modell nicht gefunden“ im Format des Anbieters |
 | `[mock:gate=NAME]` im Anbieter-Schlüssel | Hält `GET /v1/models` und `GET /v1/models/{id}` fest |
 | `[mock:models=absent]` im Anbieter-Schlüssel | Beantwortet beide Modell-Endpunkte mit einem bloßen 404 |

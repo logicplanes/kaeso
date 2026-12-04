@@ -66,6 +66,7 @@ export const ENDPOINTS: readonly LoggedEndpoint[] = [
   "embeddings",
   "flows/image",
   "flows/image/completed",
+  "flows/image/expired",
   "images/edits",
   "images/generations",
   "images/variations",
@@ -93,6 +94,7 @@ export const ENDPOINTS: readonly LoggedEndpoint[] = [
   "text-to-speech/stream-input",
   "videos",
   "videos/completed",
+  "videos/expired",
   "videos/remix",
   "voice-changer",
 ];

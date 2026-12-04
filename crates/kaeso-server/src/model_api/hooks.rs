@@ -22,21 +22,32 @@ pub struct Caller {
     pub service_account_id: Option<Uuid>,
 }
 
-/// Which step of a video job an outcome records: the request that started it, or the job's
-/// end, when its videos are billed.
+/// Which step of a video job an outcome records: the request that started it, the job's end,
+/// when its videos are billed, or the end Kaeso gave a job that never ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VideoCall {
     Create,
     Remix,
     Completed,
+    Expired(GaveUp),
 }
 
-/// Which step of an image generation an outcome records: the request that started it, or its
-/// end, when its image is billed.
+/// Which step of an image generation an outcome records: the request that started it, its end,
+/// when its image is billed, or the end Kaeso gave a generation that never ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GenerationCall {
     Create,
     Completed,
+    Expired(GaveUp),
+}
+
+/// What Kaeso last heard of a job it stopped waiting for a day after it started: its provider
+/// still said it was running, so it made and billed nothing; or the provider couldn't be asked,
+/// so what it billed is unknown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GaveUp {
+    StillRunning,
+    Unasked,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

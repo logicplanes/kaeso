@@ -1,7 +1,9 @@
 //! Video jobs and image generations at the mock provider, built from KPP's fixtures: each job
 //! answers as running the first time it is asked and as finished after, with its file served by the
 //! mock. An ElevenLabs image generation whose prompt carries `[mock:generation=failed]` ends as
-//! failed. fal's queue, told apart by its `Authorization: Key …`, answers images at once and videos
+//! failed. A job whose prompt carries `[mock:job=running]` (xAI's videos and ElevenLabs' image
+//! generations) answers as running every time, and one with `[mock:job=unanswered]` gets a 503
+//! whenever it is asked about. fal's queue, told apart by its `Authorization: Key …`, answers images at once and videos
 //! after one status call; a prompt with `[mock:fal=failed]` ends as failed and one with
 //! `[mock:fal=nsfw]` as FLUX's black safety image. Replicate's predictions answer images at once
 //! and videos after one poll; a prompt with `[mock:replicate=failed]` ends as failed, one with
@@ -18,6 +20,23 @@ use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 
 const FAILED: &str = "failed-";
+const RUNNING: &str = "running-";
+const UNANSWERED: &str = "unanswered-";
+
+// The id of a job whose prompt asks for it to never end, or for its provider to never answer.
+fn marked(body: &str, id: &str) -> Value {
+    Value::from(if body.contains("[mock:job=running]") {
+        format!("{RUNNING}{id}")
+    } else if body.contains("[mock:job=unanswered]") {
+        format!("{UNANSWERED}{id}")
+    } else {
+        id.to_owned()
+    })
+}
+
+fn unanswered() -> Response {
+    StatusCode::SERVICE_UNAVAILABLE.into_response()
+}
 
 /// The path the mock serves every made video's file at.
 pub const SAMPLE_PATH: &str = "/__mock/videos/sample.mp4";
@@ -124,7 +143,13 @@ pub(crate) fn answer(
     }
     Some(match path {
         "/v1/videos/generations" | "/v1/videos/edits" if post => {
-            json(read(fixtures, "xai_videos/responses/started.json"))
+            let mut started = read(fixtures, "xai_videos/responses/started.json");
+            let id = started["request_id"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            started["request_id"] = marked(body, &id);
+            json(started)
         }
         "/v1/videos" if post => json(read(fixtures, "openrouter_videos/responses/started.json")),
         // A server that speaks OpenAI's own Videos API, as a custom provider at `{mock}/openai`.
@@ -161,6 +186,9 @@ pub(crate) fn answer(
             let mut started = read(fixtures, "elevenlabs/image/responses/started.json");
             if body.contains("[mock:generation=failed]") {
                 started["id"] = Value::from(format!("{FAILED}JWr5N6X9ZTqf8jD2LmQb"));
+            } else {
+                let id = started["id"].as_str().unwrap_or_default().to_owned();
+                started["id"] = marked(body, &id);
             }
             json(started)
         }
@@ -205,6 +233,20 @@ pub(crate) fn answer(
             "veo/polls/done.json",
             &link,
         ),
+        _ if get
+            && [tail("/v1/videos/"), tail("/v1/flows/image/")]
+                .into_iter()
+                .flatten()
+                .any(|t| t.starts_with(UNANSWERED)) =>
+        {
+            unanswered()
+        }
+        _ if get && tail("/v1/videos/").is_some_and(|t| t.starts_with(RUNNING)) => {
+            json(read(fixtures, "xai_videos/polls/pending.json"))
+        }
+        _ if get && tail("/v1/flows/image/").is_some_and(|t| t.starts_with(RUNNING)) => {
+            json(read(fixtures, "elevenlabs/image/polls/generating.json"))
+        }
         _ if get && tail("/v1/videos/").is_some_and(|t| t.starts_with("gen-vid-")) => staged(
             polls,
             fixtures,

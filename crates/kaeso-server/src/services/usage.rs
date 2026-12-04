@@ -884,6 +884,9 @@ pub fn served(outcome: &Outcome) -> bool {
 /// Whether the request's cost is known; the start of a video job or an image generation is
 /// priced when it ends.
 pub fn cost_known(outcome: &Outcome) -> bool {
+    if ended_unasked(outcome) {
+        return false;
+    }
     if !served(outcome)
         || outcome.response_cache == Some(crate::services::response_cache::Verdict::Hit)
         || billed_when_done(outcome)
@@ -1068,8 +1071,22 @@ impl Sink for Accounting {
 // The end of a video job or an image generation adds its cost to the request that started it,
 // not a request of its own.
 fn completes_job(outcome: &Outcome) -> bool {
-    outcome.video == Some(crate::model_api::hooks::VideoCall::Completed)
-        || outcome.generation == Some(crate::model_api::hooks::GenerationCall::Completed)
+    use crate::model_api::hooks::{GenerationCall, VideoCall};
+    matches!(
+        outcome.video,
+        Some(VideoCall::Completed | VideoCall::Expired(_))
+    ) || matches!(
+        outcome.generation,
+        Some(GenerationCall::Completed | GenerationCall::Expired(_))
+    )
+}
+
+/// Whether the outcome ends a job Kaeso stopped waiting for without being able to ask its
+/// provider how it ended: what the provider billed for it is unknown.
+pub fn ended_unasked(outcome: &Outcome) -> bool {
+    use crate::model_api::hooks::{GaveUp, GenerationCall, VideoCall};
+    outcome.video == Some(VideoCall::Expired(GaveUp::Unasked))
+        || outcome.generation == Some(GenerationCall::Expired(GaveUp::Unasked))
 }
 
 pub fn billed_when_done(outcome: &Outcome) -> bool {

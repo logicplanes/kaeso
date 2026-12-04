@@ -5,6 +5,7 @@ mod clickhouse;
 mod evals;
 mod jobs;
 mod limits;
+mod media;
 mod postgres;
 mod streams;
 mod usage;

@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE image_generations SET status = 'failed', content_url = NULL, content_mime_type = NULL, failure_reason = $3, error_message = $4, completed_at = COALESCE(completed_at, $6), units = $5, cost = NULL, accounted_at = $6, tags = '{}', user_agent = NULL, alias = NULL, line = NULL WHERE org_id = $1 AND id = $2 AND accounted_at IS NULL RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "image_generations",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b429cc97ff3b04638364c34bf1f1cf28af1344af0356664a1be90068c2ca379b"
+}

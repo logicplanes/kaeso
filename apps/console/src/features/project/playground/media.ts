@@ -171,7 +171,10 @@ function video(ctx: MediaContext, m: PlaygroundModel, prompt: string): MediaRun 
             ...state,
             status: "failed",
             endedAt: ctx.now(),
-            error: str(obj(job.error)?.message) || t("playground.videoFailed", "The provider couldn't make the video. Try again."),
+            error:
+              str(obj(job.error)?.code) === "expired"
+                ? t("playground.videoExpired", "Kaeso stopped waiting for this video a day after it started. Try again.")
+                : str(obj(job.error)?.message) || t("playground.videoFailed", "The provider couldn't make the video. Try again."),
           };
         report(state);
         await wait(delay, signal);

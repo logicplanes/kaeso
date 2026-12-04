@@ -49,6 +49,7 @@
   "playground.emptyThread": "Unten einen Prompt senden, um zu beginnen.",
   "playground.emptyColumn": "Antworten erscheinen hier ab dem nächsten gesendeten Prompt.",
   "playground.videoFailed": "Der Anbieter konnte das Video nicht erstellen. Bitte erneut versuchen.",
+  "playground.videoExpired": "Kaeso hat einen Tag nach dem Start nicht länger auf dieses Video gewartet. Bitte erneut versuchen.",
   "playground.mode.decision": "Entscheidungen",
   "playground.decisions.count": "Fragen ({count})",
   "playground.decisions.emptyLevel": "Beschreiben Sie jede Stufe von {question}.",

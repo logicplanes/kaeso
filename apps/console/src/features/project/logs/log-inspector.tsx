@@ -553,7 +553,9 @@ function Overview({
             e.cost_basis === "none"
               ? t("logs.inspector.notBilled", "Not billed")
               : !e.cost_known
-                ? t("logs.inspector.costUnknown", "No price for what it made")
+                ? e.endpoint.endsWith("/expired")
+                  ? t("logs.inspector.costUnasked", "Kaeso couldn't ask the provider how the job ended")
+                  : t("logs.inspector.costUnknown", "No price for what it made")
                 : e.cost_basis === "measured"
                   ? t("logs.inspector.costMeasured", "From the audio's length, which Kaeso read from the file")
                   : e.cost_basis === "source"
