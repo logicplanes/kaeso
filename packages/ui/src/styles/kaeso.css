@@ -1852,11 +1852,23 @@
 }
 @keyframes k-row-fresh {
   from {
-    background-color: var(--k-fill-2);
+    opacity: 1;
   }
 }
+/* A fill under the row's cells fades out: an opacity runs on the compositor, a background colour paints the row every frame. */
 @utility animate-row-fresh {
-  animation: k-row-fresh var(--k-duration-fresh) var(--k-ease-standard);
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    background-color: var(--k-fill-2);
+    animation: k-row-fresh var(--k-duration-fresh) var(--k-ease-standard);
+  }
 }
 @utility dialog-limits {
   max-height: calc(100dvh - 48px);
