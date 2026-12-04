@@ -84,6 +84,7 @@
   "playground.streamEnded": "The stream ended before the model finished. Try again.",
   "playground.title": "Playground",
   "playground.undoClear": "Undo",
+  "playground.videoExpired": "Kaeso stopped waiting for this video a day after it started. Try again.",
   "playground.videoFailed": "The provider couldn't make the video. Try again.",
   "playground.viewInLog": "View in request log"
 }
