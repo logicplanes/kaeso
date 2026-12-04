@@ -11,6 +11,7 @@ import { Dialog } from "../dialog/dialog.js";
 import { Menu } from "../menu/menu.js";
 import { Button } from "../button/button.js";
 import { icons } from "../../icons/vocabulary.js";
+import { lazyModulesSettled } from "../../utils/lazy-module.js";
 
 const items = ["checkout-web", "checkout-worker", "ci-runner"].map((n) => ({ id: n, title: n }));
 
@@ -128,6 +129,8 @@ describe("List", () => {
   });
   it("keeps the selection without a floating bar when the host shows it", async () => {
     render(<List aria-label="Models" items={items} selectable selectionBar={false} />);
+    // The row's checkbox loads on its own: a stand-in box taken before it arrives can be swapped out before the click lands.
+    await act(() => lazyModulesSettled());
     await userEvent.click(screen.getByRole("checkbox", { name: "Select checkout-web" }));
     expect(screen.getAllByRole("gridcell")[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("region", { name: "Selection" })).not.toBeInTheDocument();
