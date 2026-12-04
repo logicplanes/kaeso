@@ -950,7 +950,11 @@ mod tests {
         );
         drop(read);
         assert_eq!(read_all(&spool.0, None).len(), 2, "let go again");
-        assert_eq!(spool.jsonl().len(), 5);
+        assert!(
+            !gone.dir().join(format!("{newest}{SUFFIX}")).exists(),
+            "the file of the write the joined one took in is removed"
+        );
+        assert_eq!(spool.jsonl().len(), 4, "two of each journal");
     }
 
     #[test]
