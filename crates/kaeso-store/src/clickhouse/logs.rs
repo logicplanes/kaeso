@@ -164,6 +164,7 @@ pub async fn already_written(
         .bind(i64::try_from(since.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
         .bind(ids)
         .fetch_all::<WrittenId>()
+        .bounded(ch)
         .await?
         .into_iter()
         .map(|r| r.id)
