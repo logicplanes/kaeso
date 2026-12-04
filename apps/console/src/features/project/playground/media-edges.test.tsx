@@ -143,6 +143,13 @@ describe("what a media turn sends and shows", () => {
     expect((await made(video, "A paper plane")).error).toBe("The provider couldn't make the video. Try again.");
   });
 
+  it("says Kaeso stopped waiting for a video that never ended, in its own words", async () => {
+    on("POST", route("videos"), () =>
+      json({ id: "video_1", status: "failed", error: { code: "expired", message: "Kaeso stopped waiting for this video a day after it started." } }),
+    );
+    expect((await made(video, "A paper plane")).error).toBe("Kaeso stopped waiting for this video a day after it started. Try again.");
+  });
+
   it("deletes a video only when it was cancelled, and gives up quietly when that fails", async () => {
     on("POST", route("videos"), () => json({ id: "video_1", status: "queued" }));
     on("GET", route("videos/:video"), () => apiError(429, "rate_limited", "Rate limit reached."));

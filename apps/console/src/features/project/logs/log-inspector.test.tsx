@@ -229,6 +229,19 @@ describe("LogInspector", () => {
     expect(within(sheetEl).getAllByText("Unknown").length).toBeGreaterThan(0);
   });
 
+  it("says the cost of a job Kaeso ended without hearing from its provider is unknown, and why", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ cost: "0", cost_known: false, status: 504 })],
+      entries: [logEntry({ endpoint: "videos/expired", status: 504, cost: "0", cost_known: false, cost_basis: "reported" })],
+    });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const sheetEl = await sheet();
+    expect(await within(sheetEl).findByText("Kaeso couldn't ask the provider how the job ended")).toBeInTheDocument();
+    expect(within(sheetEl).getAllByText("Unknown").length).toBeGreaterThan(0);
+  });
+
   it("says when a cost comes from the audio length Kaeso read from the file", async () => {
     signedIn();
     projectData();
