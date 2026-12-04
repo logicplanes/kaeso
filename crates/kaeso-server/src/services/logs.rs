@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -38,6 +38,8 @@ struct Entry {
     call: Option<Box<ToolCallRow>>,
     call_content: Option<Box<ToolCallContentRow>>,
     size: u64,
+    // A write took it before and failed or ran out of time, after ClickHouse may have stored it.
+    retried: bool,
 }
 
 impl Entry {
@@ -311,6 +313,62 @@ where
     }
 }
 
+async fn within_set<F>(
+    deadline: Option<tokio::time::Instant>,
+    read: F,
+) -> Option<Result<HashSet<Uuid>, StoreError>>
+where
+    F: Future<Output = Result<HashSet<Uuid>, StoreError>>,
+{
+    match deadline {
+        Some(d) => tokio::time::timeout_at(d, read).await.ok(),
+        None => Some(read.await),
+    }
+}
+
+// The rows of `stage` that an earlier write of the batch stored although it failed, as when
+// ClickHouse wrote them and the connection broke before its answer: they are not written twice.
+// Parts merge with their duplicates, so they are never asked about.
+async fn already_written(
+    clickhouse: &kaeso_store::clickhouse::ClickHouse,
+    stage: Stage,
+    batch: &[Entry],
+) -> Result<HashSet<Uuid>, StoreError> {
+    let tried = batch.iter().filter(|e| e.retried);
+    let (table, rows): (ch::Written, Vec<(Uuid, OffsetDateTime)>) = match stage {
+        Stage::Logs => (
+            ch::Written::Logs,
+            tried
+                .filter_map(|e| e.log.as_deref().map(|r| (r.request_id, r.started_at)))
+                .collect(),
+        ),
+        Stage::Contents => (
+            ch::Written::Contents,
+            tried
+                .filter_map(|e| e.content.as_deref().map(|r| (r.request_id, r.started_at)))
+                .collect(),
+        ),
+        Stage::Calls => (
+            ch::Written::Calls,
+            tried
+                .filter_map(|e| e.call.as_deref().map(|r| (r.id, r.started_at)))
+                .collect(),
+        ),
+        Stage::CallContents => (
+            ch::Written::CallContents,
+            tried
+                .filter_map(|e| e.call_content.as_deref().map(|r| (r.id, r.started_at)))
+                .collect(),
+        ),
+        Stage::Parts => return Ok(HashSet::new()),
+    };
+    let Some(since) = rows.iter().map(|(_, at)| *at).min() else {
+        return Ok(HashSet::new());
+    };
+    let ids: Vec<Uuid> = rows.into_iter().map(|(id, _)| id).collect();
+    ch::already_written(clickhouse, table, &ids, since).await
+}
+
 async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
     let writing = match deadline {
         Some(d) => tokio::time::timeout_at(d, state.logs.writing.lock())
@@ -352,8 +410,11 @@ impl<'a> InWrite<'a> {
 
     // Queuing the rows again lets go of their log entries in the same step; once they are queued,
     // another write may take them, so this one must not let go of them a second time.
-    fn put_back(mut self, entries: Vec<Entry>, cap: u64) {
+    fn put_back(mut self, mut entries: Vec<Entry>, cap: u64) {
         self.logs.clear();
+        for e in &mut entries {
+            e.retried = true;
+        }
         self.buffer.put_back(entries, cap);
     }
 }
@@ -390,14 +451,33 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
         Stage::CallContents,
     ] {
         let mut written_parts = Vec::new();
+        let stored = match within_set(deadline, already_written(clickhouse, stage, &batch)).await {
+            Some(Ok(stored)) => stored,
+            Some(Err(e)) => {
+                state.logs.wrote(false);
+                return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
+            }
+            None => {
+                in_write.put_back(batch, state.config.logs.buffer_size.0);
+                return Flushed::OutOfTime;
+            }
+        };
+        let fresh = |id: &Uuid| !stored.contains(id);
         let written = match stage {
             Stage::Logs => {
-                let rows: Vec<&LogRow> = batch.iter().filter_map(|e| e.log.as_deref()).collect();
+                let rows: Vec<&LogRow> = batch
+                    .iter()
+                    .filter_map(|e| e.log.as_deref())
+                    .filter(|r| fresh(&r.request_id))
+                    .collect();
                 within(deadline, ch::insert_logs(clickhouse, rows)).await
             }
             Stage::Calls => {
-                let rows: Vec<&ToolCallRow> =
-                    batch.iter().filter_map(|e| e.call.as_deref()).collect();
+                let rows: Vec<&ToolCallRow> = batch
+                    .iter()
+                    .filter_map(|e| e.call.as_deref())
+                    .filter(|r| fresh(&r.id))
+                    .collect();
                 within(deadline, tool_calls::insert_calls(clickhouse, rows)).await
             }
             Stage::Parts => {
@@ -405,14 +485,18 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
                 within(deadline, ch_parts::insert(clickhouse, &written_parts)).await
             }
             Stage::Contents => {
-                let rows: Vec<&ContentRow> =
-                    batch.iter().filter_map(|e| e.content.as_deref()).collect();
+                let rows: Vec<&ContentRow> = batch
+                    .iter()
+                    .filter_map(|e| e.content.as_deref())
+                    .filter(|r| fresh(&r.request_id))
+                    .collect();
                 within(deadline, ch::insert_contents(clickhouse, rows)).await
             }
             Stage::CallContents => {
                 let rows: Vec<&ToolCallContentRow> = batch
                     .iter()
                     .filter_map(|e| e.call_content.as_deref())
+                    .filter(|r| fresh(&r.id))
                     .collect();
                 within(deadline, tool_calls::insert_contents(clickhouse, rows)).await
             }
@@ -1192,6 +1276,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             call: None,
             call_content: None,
             size,
+            retried: false,
         },
         cfg.buffer_size.0,
         cfg.flush_rows as usize,
@@ -1260,6 +1345,7 @@ pub async fn record_tool_call(
             call: Some(Box::new(row)),
             call_content: call_content.map(Box::new),
             size,
+            retried: false,
         },
         limits.buffer_size.0,
         limits.flush_rows as usize,
@@ -1470,6 +1556,7 @@ mod tests {
             call: None,
             call_content: None,
             size,
+            retried: false,
         }
     }
 
@@ -1521,6 +1608,7 @@ mod tests {
             call: None,
             call_content: None,
             size,
+            retried: false,
         }
     }
 
