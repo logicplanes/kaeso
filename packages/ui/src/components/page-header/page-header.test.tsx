@@ -24,7 +24,7 @@ describe("PageHeader", () => {
     expect(screen.getByRole("banner")).toHaveClass("px-gutter");
   });
 
-  it("cuts a long title short before its tabs start to scroll, beside them on one line", () => {
+  it("keeps a page's whole title beside its tabs, which take the room that's left and scroll", () => {
     render(
       <PageHeader
         title="checkout-assistant-primary-reply-with-fallbacks-for-peak-traffic"
@@ -39,10 +39,12 @@ describe("PageHeader", () => {
         }
       />,
     );
-    // sm:flex-initial resets flex-shrink to 1, so the title and the tabs would give up room alike and the last tab
-    // would hide behind the list's edge while the title still had letters to spare.
+    // The tabs start at no width beside the title, so only the room the title leaves is theirs; a title gives way only once
+    // they're down to 160px, so a page's name is never cut short for a tab.
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading).toHaveClass("sm:flex-initial", "sm:shrink-1000");
+    expect(heading).toHaveClass("sm:flex-initial");
+    expect(heading.className).not.toMatch(/shrink-/);
+    expect(screen.getByRole("tablist").parentElement!.parentElement).toHaveClass("sm:flex-1", "min-w-160");
     // The box around a back button and the title steps aside, so the back button never shrinks under the tabs.
     expect(heading.parentElement).toHaveClass("sm:contents");
   });

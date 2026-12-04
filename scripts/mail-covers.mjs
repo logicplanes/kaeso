@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assets = join(root, "crates/kaeso-mail/assets");
 const { drawReleaseArt, serializeArt, RELEASE_ART_VIEW } = await import(join(root, "packages/ui/src/components/release-art/drawing.ts"));
+const { art } = await import(join(root, "packages/tokens/src/tokens.ts"));
 
 export const COVERS = [
   { name: "release", art: { version: 1, seed: 2611, style: "glow", palette: 1 } },
@@ -61,10 +63,28 @@ export function band(spec) {
   }
 }
 
+// The gateway draws a release's own cover from its stored artwork (crates/kaeso-mail/src/glow.rs). It reads the
+// lights from glows.json, and its drawing must give these covers byte for byte.
+export const SAMPLE_SEEDS = [1, 905, 2611, 65535, 1407972296, 2516674756, 3335140266, 4294967295];
+
+export const glows = () => `${JSON.stringify(art.glows.map((g) => g.stops))}\n`;
+
+export function samples() {
+  const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+  const all = [];
+  for (let palette = 0; palette < art.glows.length; palette++)
+    for (const seed of SAMPLE_SEEDS) all.push({ seed, palette, sha256: sha256(cover({ version: 1, seed, style: "glow", palette })) });
+  return `${JSON.stringify(all, null, 1)}\n`;
+}
+
+export const glowsFile = join(assets, "glows.json");
+export const samplesFile = join(assets, "release-covers.json");
 export const file = (name) => join(assets, `cover-${name}.svg`);
 export const bandFile = (name) => join(assets, `band-${name}.svg`);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const c of COVERS) writeFileSync(file(c.name), cover(c.art));
   for (const b of BANDS) writeFileSync(bandFile(b.name), band(b.art));
+  writeFileSync(glowsFile, glows());
+  writeFileSync(samplesFile, samples());
 }

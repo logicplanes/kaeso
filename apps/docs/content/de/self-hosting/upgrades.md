@@ -81,6 +81,7 @@ Was sich für die Installation ändert:
 - **Der Befehl des Gateways** heißt `kaeso-gateway`; `kaeso` funktioniert weiter ([Der Befehl des Gateways](#der-befehl-des-gateways-heißt-kaeso-gateway)).
 - **Post-Quanten-TLS.** Jede TLS-Verbindung, die das Gateway und der Updater öffnen, bietet zuerst `X25519MLKEM768` an und fällt bei einer Gegenstelle ohne es auf eine klassische Gruppe zurück. Caddy im Compose-Paket nimmt auch Clients an, die nur P-384 anbieten, und der Load Balancer der AWS-Vorlage wechselt auf eine Post-Quanten-Richtlinie. `kaeso-gateway tls check` zeigt, worauf sich jede Adresse einigt ([Post-Quanten-Kryptografie](post-quantum.md#eine-installation-prüfen)).
 - **Suchmaschinen.** Die Konsole und das Gateway bitten Suchmaschinen und KI-Crawler mit `robots.txt` und `X-Robots-Tag`, fernzubleiben. Damit sie die Anmeldeseite indexieren dürfen, setzen Sie `KAESO_SEARCH_ENGINES` ([Suchmaschinen](domains-and-tls.md#suchmaschinen)).
+- **Anonymer Nutzungsbericht.** Einmal am Tag teilt das Gateway `update.kaeso.app` seine Version, seinen Update-Kanal, wie es läuft, seine CPU-Architektur und Replikazahl sowie die Modellanfragen des Vortags als Bereich mit, unter einer zufälligen Installations-ID; nie Namen, Adressen oder Inhalte. Der erste Bericht geht eine Woche nach dem Upgrade hinaus, und die Konsole fragt einen Instanz-Admin einmal, ob er an bleiben soll. Um ihn vorab auszuschalten, ergänzen Sie `KAESO_USAGE_REPORT=off` in der `.env` ([Was Kaeso nach Hause sendet](usage-report.md)).
 
 Was sich für Apps ändert:
 
@@ -121,7 +122,7 @@ Auf einer Plattform, die das neue Gateway startet, bevor sie das alte anhält, e
 
 ## Neue Releases
 
-Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation außer der Version des Gateways, und eine unveränderte Liste kostet nur eine kurze Antwort `304`.
+Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation außer der Version des Gateways, und eine unveränderte Liste kostet nur eine kurze Antwort `304`. Einmal am Tag folgt auf eine Suche der anonyme [Nutzungsbericht](usage-report.md).
 
 Instanz-Admins sehen das Ergebnis unter **Instanz** › **Updates**. Die Seite zeigt die laufende Version, das neueste Release mit den Release-Notizen aller Releases seither und wann das Gateway zuletzt gesucht hat.
 

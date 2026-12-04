@@ -63,6 +63,7 @@ A request counts when its model is named or the provider that serves it is. A pr
 - **Alias routes.** Each step counts against the limits of its own model and provider. When a limit on one provider refuses a step, the route [falls back](../concepts/alias-routes.md) on `limited` to the next step. That step counts against its own provider's limits.
 - **Every kind of request.** Chats, embeddings, images, videos, audio, batches and realtime sessions count by the model and provider that serve them. A [source's](../sources/index.md) requests count by the provider it reported.
 - **Removed models.** When a model leaves the project, it leaves every limit that names it. A limit that named nothing else goes with it, as does one that named only a deleted custom provider.
+- **Rolling updates.** While gateways of an earlier release still serve, they check a limit that names one model, or no model, as before, and leave a limit that names several models or a provider unchecked.
 
 A tool call rate counts the project's tools, so it names no providers or models.
 

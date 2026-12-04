@@ -81,6 +81,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。
 - **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
 - **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
+- **匿名使用报告。** 网关每天一次以随机的实例 ID 告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围；从不发送名称、地址或内容。第一份报告在升级一周后发送，控制台会询问实例管理员一次是否保持开启。若要提前关闭，请在 `.env` 中添加 `KAESO_USAGE_REPORT=off`（[Kaeso 回传的数据](usage-report.md)）。
 
 应用的变化：
 
@@ -121,7 +122,7 @@ docker compose exec gateway kaeso-gateway setup-link
 
 ## 新版本
 
-网关每 5 分钟在 `update.kaeso.app` 上检查一次新版本，失败后 15 分钟再试。如果更新源要求等待更久，网关最多等待一小时。请求中除了网关的版本号，不包含任何关于您实例的信息；版本列表没有变化时，只会得到一个简短的 `304` 应答。
+网关每 5 分钟在 `update.kaeso.app` 上检查一次新版本，失败后 15 分钟再试。如果更新源要求等待更久，网关最多等待一小时。请求中除了网关的版本号，不包含任何关于您实例的信息；版本列表没有变化时，只会得到一个简短的 `304` 应答。每天会有一次检查之后紧接着发送匿名[使用报告](usage-report.md)。
 
 实例管理员在**实例** › **更新**中查看结果。该页面显示正在运行的版本、最新版本及其之后所有版本的说明，以及网关上次检查的时间。
 

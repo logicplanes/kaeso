@@ -119,7 +119,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     return isApiError(server.error) && server.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.instance}
         title={t("orgHome.mcp.notFound", "This server doesn't exist or was deleted.")}
         actions={<Button onClick={onClose}>{t("orgHome.mcp.backToServers", "Back to servers")}</Button>}
       />

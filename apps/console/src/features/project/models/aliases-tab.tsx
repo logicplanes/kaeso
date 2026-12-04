@@ -36,38 +36,38 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
   const list = aliases.data ?? [];
   return (
     <>
-      {aliases.isPending ? (
-        <List aria-label={t("models.aliases", "Aliases")} items={[]} loading />
-      ) : aliases.isError ? (
+      {aliases.isError ? (
         <LoadFailed query={aliases} title={t("models.alias.loadFailed", "The aliases couldn't load")} />
-      ) : list.length === 0 ? (
-        <Empty
-          icon={icons.alias}
-          title={t("models.alias.empty", "No aliases yet")}
-          description={tRich("models.alias.emptyHint", "A name like {name} that apps send as {field}; it falls back when a model fails.", {
-            name: <Code>{t("models.alias.nameExample", "fast")}</Code>,
-            field: <Code>{MODEL_FIELD}</Code>,
-          })}
-          actions={
-            <>
-              <Button
-                variant="primary"
-                leadingIcon={icons.add}
-                disabled={!canManage}
-                {...(canManage ? {} : { disabledReason: needs("models.manage") })}
-                onClick={create}
-              >
-                {t("models.createAlias", "Create alias")}
-              </Button>
-              <Link variant="action" href={docsPage("/concepts/alias-routes")} external>
-                {t("models.alias.readAbout", "Read about aliases")}
-              </Link>
-            </>
-          }
-        />
       ) : (
         <List
           aria-label={t("models.aliases", "Aliases")}
+          loading={aliases.isPending}
+          ghost={{ meta: 1 }}
+          empty={
+            <Empty
+              title={t("models.alias.empty", "No aliases yet")}
+              description={tRich("models.alias.emptyHint", "A name like {name} that apps send as {field}; it falls back when a model fails.", {
+                name: <Code>{t("models.alias.nameExample", "fast")}</Code>,
+                field: <Code>{MODEL_FIELD}</Code>,
+              })}
+              actions={
+                <>
+                  <Button
+                    variant="primary"
+                    leadingIcon={icons.add}
+                    disabled={!canManage}
+                    {...(canManage ? {} : { disabledReason: needs("models.manage") })}
+                    onClick={create}
+                  >
+                    {t("models.createAlias", "Create alias")}
+                  </Button>
+                  <Link variant="action" href={docsPage("/concepts/alias-routes")} external>
+                    {t("models.alias.readAbout", "Read about aliases")}
+                  </Link>
+                </>
+              }
+            />
+          }
           onOpen={(item) => open(item.id)}
           items={list.map((a) => {
             const removed = a.models.some((m) => !m.target);

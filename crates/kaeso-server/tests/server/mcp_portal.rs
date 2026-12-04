@@ -978,13 +978,18 @@ async fn a_servers_mcp_apps_views_reach_the_client_under_the_portals_names() {
     let asked = mock.seen();
     let read = asked.iter().find(|s| s.method == "resources/read").unwrap();
     assert_eq!(read.body["params"]["uri"], "ui://x/me");
-    let unknown = send(
-        &p,
-        Some(MODERN),
-        rpc(6, "resources/read", json!({ "uri": "ui://x/x/other" })),
-    )
-    .await;
-    assert_eq!(unknown.body["error"]["code"], -32002);
+    for (version, code) in [(MODERN, -32602), ("2025-11-25", -32002)] {
+        let unknown = send(
+            &p,
+            Some(version),
+            rpc(6, "resources/read", json!({ "uri": "ui://x/x/other" })),
+        )
+        .await;
+        assert_eq!(
+            unknown.body["error"]["code"], code,
+            "2026-07-28 answers an unknown resource as invalid params: {version}"
+        );
+    }
 
     p.app
         .call(
@@ -1002,7 +1007,7 @@ async fn a_servers_mcp_apps_views_reach_the_client_under_the_portals_names() {
     )
     .await;
     assert_eq!(
-        hidden.body["error"]["code"], -32002,
+        hidden.body["error"]["code"], -32602,
         "a view of a tool the caller may not use is unknown"
     );
     let resources = send(&p, Some(MODERN), rpc(8, "resources/list", json!({}))).await;

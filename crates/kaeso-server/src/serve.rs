@@ -122,6 +122,12 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         dns: overrides.dns,
         accounts: overrides.accounts,
     });
+    pg::usage_report::seed(
+        &state.pg,
+        &crate::services::usage_report::new_install_id(),
+        state.clock.now(),
+    )
+    .await?;
     crate::services::kpmr::init(&state).await?;
     crate::services::exchange_rates::load(&state).await?;
     Ok(state)
@@ -271,6 +277,7 @@ pub async fn run(
     crate::services::running::publish::spawn(state.clone(), shutdown.clone());
 
     crate::setup::announce(&state).await;
+    crate::services::usage_report::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.
     crate::services::updates::report_available(&state).await;
 

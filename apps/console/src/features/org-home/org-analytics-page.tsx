@@ -73,7 +73,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
       <AppFrame.Body padding="page">
         <div className="flex flex-col">
           {!o.canUsage ? (
-            <Empty icon={icons.security} title={t("orgHome.noUsage", "You can't see this organization's usage")} description={needs("usage.org.view")} />
+            <Empty icon={icons.usage} title={t("orgHome.noUsage", "You can't see this organization's usage")} description={needs("usage.org.view")} />
           ) : view === "reliability" ? (
             <Reliability o={o} />
           ) : view === "efficiency" ? (

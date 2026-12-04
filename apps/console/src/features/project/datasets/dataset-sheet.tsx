@@ -39,7 +39,7 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
     return isApiError(dataset.error) && dataset.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.success}
         title={t("project.datasets.notFound", "This dataset doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.datasets.back", "Back to datasets")}</Button>}
       />

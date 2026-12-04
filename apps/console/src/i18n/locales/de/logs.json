@@ -1,5 +1,6 @@
 {
   "logs.addFilter": "Filter hinzufügen",
+  "logs.clearFilters": "Filter zurücksetzen",
   "logs.column.duration": "Dauer",
   "logs.column.endpoint": "Endpunkt",
   "logs.column.firstByte": "Erstes Byte",
@@ -142,7 +143,7 @@
   "logs.live": "Live",
   "logs.loadFailed": "Anfragen konnten nicht geladen werden",
   "logs.noMatch": "Keine Anfragen passen zu diesen Filtern",
-  "logs.noMatchHint": "Einen Filter entfernen oder den Zeitraum erweitern.",
+  "logs.noMatchHint": "Entfernen Sie einen Filter oder erweitern Sie den Zeitraum.",
   "logs.off": "Anfrageprotokolle sind in dieser Installation ausgeschaltet",
   "logs.offHint": "Nutzung, Limits und Budgets zählen weiterhin jede Anfrage.",
   "logs.openById": "Anfrage per ID öffnen",

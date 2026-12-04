@@ -30,6 +30,7 @@ import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
+import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { kindName } from "~/kaeso/notification-kinds";
@@ -167,14 +168,13 @@ export function WebhooksPage({ org }: { org: string }) {
         aria-label={t("org.webhooks.title", "Webhooks")}
         items={items}
         loading={hooks.isPending}
+        ghost={!hooks.isError && { meta: 1 }}
         onOpen={(item) => setOpen(item.id)}
         empty={
           hooks.isError ? (
             <LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
           ) : (
             <Empty
-              icon={icons.send}
-              size="md"
               title={t("org.webhooks.none", "No webhooks yet")}
               description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
             />
@@ -221,7 +221,7 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
                   ? (projects.data?.find((p) => p.id === webhook.project)?.name ?? webhook.project)
                   : t("org.webhooks.wholeOrg", "The whole organization"),
               },
-              { label: t("org.webhooks.receives", "Receives"), value: webhook.kinds.map((k) => kindName(k, k)).join(", "), wrap: true },
+              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))), wrap: true },
             ]}
           />
           <Deliveries key={webhook.id} org={org} webhook={webhook.id} />
@@ -242,6 +242,7 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         aria-label={t("org.webhooks.lastDeliveries", "Last deliveries")}
         density="compact"
         loading={list.isPending}
+        ghost={!list.isError && {}}
         items={(list.data ?? []).map((d) => ({
           id: d.id,
           textValue: d.type,

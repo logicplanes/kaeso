@@ -606,6 +606,7 @@
   "models.unit.withoutVideo": "without an input video",
   "models.unit.withoutVoices": "without voice control",
   "models.unitPrice": "{price} per {unit} of {side}",
+  "models.unitPriceConditions": "{price} ({conditions})",
   "models.unitPriceEstimate": "{price}, estimated",
   "models.unitPriceSearch": "{price} per web search",
   "models.upstreamModelHint": "The ID the provider gets instead of the model's, such as an Azure deployment name. Empty sends the model's ID.",

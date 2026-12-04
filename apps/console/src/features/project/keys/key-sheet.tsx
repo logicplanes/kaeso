@@ -136,7 +136,7 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
     return isApiError(key.error) && key.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.key}
         title={t("keys.notFound", "This key doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("keys.backToKeys", "Back to keys")}</Button>}
       />

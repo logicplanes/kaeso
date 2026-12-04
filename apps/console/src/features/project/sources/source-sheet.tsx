@@ -96,7 +96,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
     return isApiError(source.error) && source.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.source}
         title={t("project.sources.notFound", "This source doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.sources.back", "Back to sources")}</Button>}
       />

@@ -45,7 +45,7 @@
   "common.total": "Gesamt",
   "common.tryAgain": "Erneut versuchen",
   "common.unknown": "Unbekannt",
-  "common.unreachable": "Gateway nicht erreichbar; bitte erneut versuchen.",
+  "common.unreachable": "Das Gateway ist nicht erreichbar; versuchen Sie es erneut.",
   "common.yes": "Ja",
   "common.discard": "Verwerfen",
   "common.loadMore": "Mehr laden"

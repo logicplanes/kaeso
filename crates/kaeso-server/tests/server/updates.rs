@@ -1984,6 +1984,48 @@ async fn a_releases_artwork_is_kept_as_the_feed_first_gave_it() {
     s.cleanup().await;
 }
 
+#[tokio::test]
+async fn after_an_update_the_list_is_read_whole_once_so_artwork_an_earlier_version_dropped_is_kept()
+{
+    let s = TestServices::start().await;
+    let (gh, url) = github(stable()).await;
+    let glow = json!({ "version": 1, "seed": 2_516_674_756_u32, "style": "glow", "palette": 11 });
+    gh.lock().unwrap().art = vec![(next_patch(), glow.clone())];
+    let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
+    let owner = app.setup().await;
+    app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+        .await;
+
+    sqlx::query("UPDATE update_releases SET art = NULL")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE update_settings SET etag_version = '0.0.1'")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+        .await;
+    let rows = updates::releases(&app.state.pg).await.unwrap();
+    assert_eq!(
+        art_of(&rows, &next_patch()),
+        Some(glow.clone()),
+        "the artwork a gateway that didn't know its style left out"
+    );
+
+    app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+        .await;
+    let requests = gh.lock().unwrap().requests.clone();
+    assert_eq!(
+        requests,
+        [None, None, Some(etag_of(&stable()))],
+        "the list is read whole once after an update, then conditionally again"
+    );
+    let rows = updates::releases(&app.state.pg).await.unwrap();
+    assert_eq!(art_of(&rows, &next_patch()), Some(glow));
+    s.cleanup().await;
+}
+
 async fn announced(app: &App) -> kaeso_mail::Rendered {
     run_update_check(app).await;
     app.state.mailer.flush().await;
@@ -2067,6 +2109,37 @@ async fn without_the_updater_a_new_release_is_announced_as_an_update_by_hand() {
         "{}",
         mail.text
     );
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_new_release_is_announced_with_its_own_glow_as_the_cover() {
+    let s = TestServices::start().await;
+    let (gh, url) = github(stable()).await;
+    gh.lock().unwrap().art = vec![(
+        next_patch(),
+        json!({ "version": 1, "seed": 2_516_674_756_u32, "style": "glow", "palette": 11 }),
+    )];
+    let app = App::start_with(
+        &s,
+        &[
+            ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
+        ],
+    )
+    .await;
+    app.setup().await;
+    let mail = announced(&app).await;
+    let own = kaeso_mail::glow::cover_jpeg(kaeso_mail::glow::Glow {
+        seed: 2_516_674_756,
+        palette: 11,
+    })
+    .unwrap();
+    assert!(mail.html.contains(r#"src="cid:cover-release@kaeso""#));
+    assert!(mail.html.contains("lit by a pink glow"), "{}", mail.html);
+    assert_eq!(mail.images.len(), 1);
+    assert_eq!(mail.images[0].cid, kaeso_mail::assets::COVER_RELEASE.cid);
+    assert_eq!(mail.images[0].jpeg.as_ref(), own.as_slice());
     s.cleanup().await;
 }
 

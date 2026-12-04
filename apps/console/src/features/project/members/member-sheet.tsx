@@ -84,7 +84,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
     return isApiError(member.error) && member.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.members}
         title={t("project.members.notFound", "This member doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.members.back", "Back to members")}</Button>}
       />

@@ -93,13 +93,13 @@ pub(super) async fn read(
         .and_then(|u| usable(snapshot, caller).find(|v| v.exposed == u))
     else {
         return error(RpcError::new(
-            code::RESOURCE_NOT_FOUND,
+            crate::mcp::server::resource_not_found(version),
             "No such resource in this project's portal; list the tools again.",
         ));
     };
     let Some(server) = snapshot.servers.get(view.server) else {
         return error(RpcError::new(
-            code::RESOURCE_NOT_FOUND,
+            crate::mcp::server::resource_not_found(version),
             "No such resource in this project's portal; list the tools again.",
         ));
     };

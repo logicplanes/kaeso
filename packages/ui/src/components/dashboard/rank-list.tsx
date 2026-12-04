@@ -103,20 +103,34 @@ export const RankList = forwardRef<
         ))}
       </div>
     ) : null;
-  // Standing in for the first row, the empty line is as tall as one, so a list that loads and turns out empty keeps its height.
+  // An empty list keeps the room of its rows too: faint, still bars, with its sentence in the middle row's place.
   if (items.length === 0)
     return (
-      <>
-        <p
-          className={cn(
-            "px-12 text-small text-pretty text-fg-secondary",
-            loading !== undefined ? cn("flex min-h-36 items-center py-6", onOpen && "coarse:min-h-44") : "py-8",
-          )}
-        >
-          {empty}
-        </p>
-        {spare(1)}
-      </>
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: rows }, (_, i) =>
+          i === rows >> 1 ? (
+            <p
+              key={i}
+              className={cn(
+                "flex min-h-36 items-center justify-center px-12 text-center text-small text-pretty text-fg-secondary",
+                onOpen && "coarse:min-h-44",
+              )}
+            >
+              {empty}
+            </p>
+          ) : (
+            <div
+              key={i}
+              aria-hidden
+              className={cn("flex h-36 items-center justify-between gap-12 px-12", onOpen && "coarse:h-44")}
+              style={{ opacity: (rows - i) / rows }}
+            >
+              <span className={cn("h-8 rounded-bar bg-fill-2", SKELETON_WIDTHS[i % SKELETON_WIDTHS.length])} />
+              <span className="h-8 w-40 rounded-bar bg-fill-2" />
+            </div>
+          ),
+        )}
+      </div>
     );
   const max = Math.max(...items.map((i) => i.share ?? 0), 0);
   const changes = items.some((i) => i.change !== undefined);

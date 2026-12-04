@@ -163,6 +163,20 @@ test("the Grok Build plugin asks for the instance's address and reaches its MCP 
   }
 });
 
+// The MCP server names each tool after its Platform API operation id in snake case and offers only operations an agent
+// may call, plus show_usage_stats, which draws its own view.
+test("every tool the skills name is one the MCP server offers", () => {
+  const snake = (id) => id.replace(/[A-Z]/g, (c, i) => (i ? "_" : "") + c.toLowerCase());
+  const offered = new Set(["show_usage_stats"]);
+  for (const item of Object.values(json("openapi.json").paths))
+    for (const op of Object.values(item)) if (op?.operationId && op.security?.some((req) => "agent" in req)) offered.add(snake(op.operationId));
+  for (const name of readdirSync(join(root, CLAUDE, "skills"))) {
+    const named = [...skill(`${CLAUDE}/skills/${name}/SKILL.md`).body.matchAll(/`((?:get|post|put|patch|delete|show)_[a-z_]+)`/g)].map((m) => m[1]);
+    assert.ok(named.length >= 20, `${name} names ${named.length} tools`);
+    for (const tool of named) assert.ok(offered.has(tool), `${name} names ${tool}, which the MCP server doesn't offer`);
+  }
+});
+
 test("the Grok Build plugin ships the Claude Code plugin's skills unchanged", () => {
   const skills = (dir) => readdirSync(join(root, dir, "skills")).sort();
   assert.deepEqual(skills(CURSOR), skills(CLAUDE));

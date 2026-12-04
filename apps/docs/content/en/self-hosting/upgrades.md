@@ -81,6 +81,7 @@ What changes for the install:
 - **The gateway's command** is `kaeso-gateway`; `kaeso` still works ([the gateway's command](#the-gateways-command-is-kaeso-gateway)).
 - **Post-quantum TLS.** Every TLS connection the gateway and the updater open offers `X25519MLKEM768` first, and falls back to a classical group for a peer without it. The Compose package's Caddy also takes clients that offer only P-384, and the AWS template's load balancer moves to a post-quantum policy. `kaeso-gateway tls check` shows what each address settles on ([post-quantum cryptography](post-quantum.md#check-an-install)).
 - **Search engines.** The console and the gateway ask search engines and AI crawlers to stay away, with `robots.txt` and `X-Robots-Tag`. To let them index the sign-in page, set `KAESO_SEARCH_ENGINES` ([search engines](domains-and-tls.md#search-engines)).
+- **Anonymous usage report.** Once a day, the gateway tells `update.kaeso.app` its version, update channel, how it runs, its CPU architecture and replica count, and the previous day's model requests as a range, under a random install id; never names, addresses or content. The first report goes out a week after the upgrade, and the console asks an instance admin once whether to keep it on. To turn it off beforehand, add `KAESO_USAGE_REPORT=off` to `.env` ([what Kaeso sends home](usage-report.md)).
 
 What changes for apps:
 
@@ -121,7 +122,7 @@ On a platform that starts the new gateway before it stops the old one, such as R
 
 ## New releases
 
-The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install but the gateway's version, and an unchanged list costs only a short `304` answer.
+The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install but the gateway's version, and an unchanged list costs only a short `304` answer. Once a day, a check is followed by the anonymous [usage report](usage-report.md).
 
 Instance admins see the result under **Instance** › **Updates**. The page shows the running version, the newest release with the notes of every release since, and when the gateway last looked.
 

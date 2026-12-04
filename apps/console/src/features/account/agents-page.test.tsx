@@ -373,9 +373,9 @@ describe("the agents tab", () => {
     agentApi();
     on("GET", "me/agents/:agent/activity", page([]));
     await renderApp(`/settings/account/agents/${AGENT}`);
-    const empty = (await screen.findByRole("heading", { name: "No tool calls yet" })).parentElement?.parentElement;
-    expect(empty).toHaveClass("py-32");
-    expect(empty).not.toHaveClass("pt-40");
+    const title = await screen.findByRole("heading", { name: "No tool calls yet" });
+    expect(title).toHaveClass("text-title-sm");
+    expect(title.closest(".optical-centre")).toHaveClass("py-24");
   });
 
   it("says when the activity couldn't load", async () => {

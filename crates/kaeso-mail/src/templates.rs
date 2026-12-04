@@ -1990,6 +1990,7 @@ mod tests {
                         markdown: RELEASE_NOTES,
                         url: "https://github.com/logicplanes/kaeso/releases/tag/v1.4.0",
                     }),
+                    glow: None,
                 },
                 Because::Right("instance.updates.manage"),
             ),
@@ -2272,6 +2273,60 @@ mod tests {
     }
 
     #[test]
+    fn a_release_email_opens_with_the_releases_own_glow_and_without_one_with_the_release_cover() {
+        use crate::glow::Glow;
+        use crate::layout::Cover;
+        use crate::notices::*;
+        let links = Links {
+            settings: "https://kaeso.example.com/settings".to_owned(),
+            unsubscribe: None,
+        };
+        let own = Glow {
+            seed: 2_516_674_756,
+            palette: 11,
+        };
+        let update = |change, glow| {
+            notice(
+                Locale::En,
+                TO,
+                None,
+                &Fact::InstanceUpdate {
+                    version: "1.4.0",
+                    change,
+                    notes: None,
+                    glow,
+                },
+                Because::Right("instance.updates.manage"),
+                "https://kaeso.example.com/settings/instance/updates",
+                &links,
+            )
+            .render(&instance())
+        };
+        let available = || Update::Available {
+            running: "0.5.6",
+            install: Install::FromConsole,
+        };
+        for change in [available(), Update::Finished] {
+            let drawn = update(change, Some(own));
+            assert_eq!(drawn.images.len(), 1);
+            let image = drawn.images.first().unwrap();
+            assert_eq!(image.cid, crate::assets::COVER_RELEASE.cid);
+            assert_eq!(
+                image.jpeg.as_ref(),
+                crate::glow::cover_jpeg(own).unwrap().as_slice()
+            );
+            assert!(drawn.html.contains(&format!(
+                r#"src="cid:cover-release@kaeso" width="560" height="240" alt="{}""#,
+                Cover::Glow(own).alt(Locale::En)
+            )));
+            assert!(drawn.html.contains("lit by a pink glow"));
+        }
+        let fixed = update(available(), None);
+        assert_eq!(fixed.images, vec![crate::assets::COVER_RELEASE]);
+        assert!(fixed.html.contains("lit by a blue glow"));
+    }
+
+    #[test]
     fn a_failed_update_has_no_cover_and_no_release_notes() {
         use crate::notices::*;
         let links = Links {
@@ -2290,6 +2345,7 @@ mod tests {
                         markdown: RELEASE_NOTES,
                         url: "https://github.com/logicplanes/kaeso/releases/tag/v1.4.0",
                     }),
+                    glow: None,
                 },
                 Because::Right("instance.updates.manage"),
                 "https://kaeso.example.com/settings/instance/updates",
@@ -2360,6 +2416,7 @@ mod tests {
                         install,
                     },
                     notes: Some(notes),
+                    glow: None,
                 },
                 Because::Right("instance.updates.manage"),
                 "https://kaeso.example.com/settings/instance/updates",
@@ -2400,6 +2457,10 @@ mod tests {
                 "An MCP client known by its metadata document signs in again after registration churn trimmed its registration.",
             ]
         );
+        let (items, _) = crate::notices::highlights(
+            "- Batch lines are recorded once ([#1672](https://github.com/logicplanes/kaeso/pull/1672), [#1673](https://github.com/logicplanes/kaeso/pull/1673))\n",
+        );
+        assert_eq!(items, ["Batch lines are recorded once."]);
         assert_eq!(crate::notices::highlights("No list here.\n"), (vec![], 0));
         let long = format!("- {}\n", "word ".repeat(60));
         let (items, _) = crate::notices::highlights(&long);
@@ -2408,6 +2469,22 @@ mod tests {
             "{}",
             items[0]
         );
+    }
+
+    #[test]
+    fn release_highlights_read_a_real_releases_notes_without_titles_or_pull_request_lists() {
+        let (items, more) =
+            crate::notices::highlights(include_str!("../tests/fixtures/release-notes.md"));
+        assert_eq!(
+            items,
+            [
+                "Projects keep versioned prompts that requests name, datasets of test requests, and evals that score a dataset against prompt versions or models.",
+                "Every TLS connection Kaeso opens prefers hybrid post-quantum key exchange, and KPMR and release signatures can carry ML-DSA-87.",
+                "Usage held while a gateway stops is spooled and counted once, and OpenAI-format batch lines are recorded exactly once.",
+                "In Live mode the request log shows the requests running now as rows of the log, with what each is doing (such as Starting, Streaming, Thinking or Falling…",
+            ]
+        );
+        assert_eq!(more, 14);
     }
 
     #[test]

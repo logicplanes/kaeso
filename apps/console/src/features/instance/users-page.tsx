@@ -162,12 +162,24 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
             error={users.isError && rows.length === 0 ? t("instance.usersFailed", "Users couldn't load") : undefined}
             onRetry={() => void users.refetch()}
             empty={
-              <Empty
-                icon={search.q ? icons.search : icons.members}
-                size="md"
-                title={search.q ? t("instance.noUsersMatch", "No users match") : search.state ? noUsersIn(search.state) : t("instance.noUsers", "No users")}
-                {...(search.q ? { description: t("instance.searchAnotherNameOrEmail", "Search by another name or email address.") } : {})}
-              />
+              search.q ? (
+                <Empty
+                  title={t("instance.noUsersMatchQuery", "No users match “{query}”", { query: search.q })}
+                  description={t("instance.searchAnotherNameOrEmail", "Search by another name or email address.")}
+                  actions={
+                    <Button
+                      onClick={() => {
+                        setQ("");
+                        setSearch({ q: undefined });
+                      }}
+                    >
+                      {t("instance.clearSearch", "Clear search")}
+                    </Button>
+                  }
+                />
+              ) : (
+                <Empty title={search.state ? noUsersIn(search.state) : t("instance.noUsers", "No users")} />
+              )
             }
             hasMore={users.hasNextPage}
             loadingMore={users.isFetchingNextPage}
@@ -282,7 +294,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
     return (
       <Empty
         size="md"
-        {...(gone ? { icon: icons.search } : { icon: icons.warning, tone: "error" as const })}
+        {...(gone ? { icon: icons.members } : { icon: icons.warning, tone: "error" as const })}
         title={gone ? t("instance.userGone", "This user doesn't exist.") : t("instance.userUnavailable", "This user can't be shown right now.")}
         actions={<Button onClick={onClose}>{t("instance.backToUsers", "Back to users")}</Button>}
       />

@@ -88,28 +88,37 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
             }
           />
         )}
-        {datasets.isPending ? (
-          <List aria-label={t("project.datasets.title", "Datasets")} items={[]} loading />
-        ) : datasets.isError ? (
+        {datasets.isError ? (
           <LoadFailed query={datasets} title={t("project.datasets.listFailed", "The datasets couldn't load")} size="md" />
-        ) : list.length === 0 && scope === "archived" ? (
-          <Empty size="md" title={t("project.datasets.noneArchived", "No archived datasets")} />
-        ) : list.length === 0 ? (
-          <Empty
-            icon={icons.list}
-            title={t("project.datasets.none", "No datasets yet")}
-            description={t("project.datasets.noneHint", "Collect test requests with what a good reply holds, then run evals on them.")}
-            actions={
-              <>
-                {addButton()}
-                <Link variant="action" href={docsPage("/console/datasets")} external>
-                  {t("project.datasets.readAbout", "Read about datasets")}
-                </Link>
-              </>
+        ) : (
+          <List
+            aria-label={t("project.datasets.title", "Datasets")}
+            items={items}
+            loading={datasets.isPending}
+            onOpen={(item) => setSearch({ dataset: item.id })}
+            ghost={{ meta: 1 }}
+            empty={
+              scope === "archived" ? (
+                <Empty
+                  title={t("project.datasets.noneArchived", "No archived datasets")}
+                  description={t("project.datasets.noneArchivedHint", "Archived datasets stay here, unchanged, for the evals that ran on them.")}
+                />
+              ) : (
+                <Empty
+                  title={t("project.datasets.none", "No datasets yet")}
+                  description={t("project.datasets.noneHint", "Collect test requests with what a good reply holds, then run evals on them.")}
+                  actions={
+                    <>
+                      {addButton()}
+                      <Link variant="action" href={docsPage("/console/datasets")} external>
+                        {t("project.datasets.readAbout", "Read about datasets")}
+                      </Link>
+                    </>
+                  }
+                />
+              )
             }
           />
-        ) : (
-          <List aria-label={t("project.datasets.title", "Datasets")} items={items} onOpen={(item) => setSearch({ dataset: item.id })} />
         )}
       </AppFrame.Body>
       <DatasetSheet org={org} project={project} datasetId={search.dataset} onClose={() => setSearch({ dataset: undefined })} />

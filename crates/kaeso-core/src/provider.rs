@@ -1175,12 +1175,14 @@ pub const PROVIDERS: &[Provider] = &[
             .tool_schema_root(ToolSchemaRoot::TypedObjectUnions)
             .tool_patterns(ToolPatterns::Compiled)
             .forced_tool_without_thinking()
+            .reasoning_on_tool_calls()
             .json_mode(),
         responses: ResponsesProfile::compatible("DeepSeek"),
         messages: MessagesProfile::compatible("DeepSeek")
             .refusing(&["top_k", "container", "mcp_servers"])
             .without_custom_tool_type()
-            .forced_tool_without_thinking(),
+            .forced_tool_without_thinking()
+            .thinking_on_tool_turns(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],

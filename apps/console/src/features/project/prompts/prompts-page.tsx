@@ -88,28 +88,37 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
         actions={bare ? undefined : addButton("sm")}
       />
       <AppFrame.Body padding="list">
-        {prompts.isPending ? (
-          <List aria-label={t("project.prompts.title", "Prompts")} items={[]} loading />
-        ) : prompts.isError ? (
+        {prompts.isError ? (
           <LoadFailed query={prompts} title={t("project.prompts.listFailed", "The prompts couldn't load")} size="md" />
-        ) : list.length === 0 && scope === "archived" ? (
-          <Empty size="md" title={t("project.prompts.noneArchived", "No archived prompts")} />
-        ) : list.length === 0 ? (
-          <Empty
-            icon={icons.pdf}
-            title={t("project.prompts.none", "No prompts yet")}
-            description={t("project.prompts.noneHint", "Keep your prompts here, versioned, and let apps name them instead of sending the text.")}
-            actions={
-              <>
-                {addButton()}
-                <Link variant="action" href={docsPage("/console/prompts")} external>
-                  {t("project.prompts.readAbout", "Read about prompts")}
-                </Link>
-              </>
+        ) : (
+          <List
+            aria-label={t("project.prompts.title", "Prompts")}
+            items={items}
+            loading={prompts.isPending}
+            onOpen={(item) => setSearch({ prompt: item.id })}
+            ghost={{ meta: 2 }}
+            empty={
+              scope === "archived" ? (
+                <Empty
+                  title={t("project.prompts.noneArchived", "No archived prompts")}
+                  description={t("project.prompts.noneArchivedHint", "Archived prompts stay here with their versions; requests that name them are refused.")}
+                />
+              ) : (
+                <Empty
+                  title={t("project.prompts.none", "No prompts yet")}
+                  description={t("project.prompts.noneHint", "Keep your prompts here, versioned, and let apps name them instead of sending the text.")}
+                  actions={
+                    <>
+                      {addButton()}
+                      <Link variant="action" href={docsPage("/console/prompts")} external>
+                        {t("project.prompts.readAbout", "Read about prompts")}
+                      </Link>
+                    </>
+                  }
+                />
+              )
             }
           />
-        ) : (
-          <List aria-label={t("project.prompts.title", "Prompts")} items={items} onOpen={(item) => setSearch({ prompt: item.id })} />
         )}
       </AppFrame.Body>
       <PromptSheet org={org} project={project} promptId={search.prompt} onClose={() => setSearch({ prompt: undefined })} />

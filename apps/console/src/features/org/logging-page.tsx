@@ -80,7 +80,7 @@ export function OrgLoggingPage({ org, tab }: { org: string; tab: LoggingTab }) {
 function LogsOff() {
   return (
     <Empty
-      icon={icons.hide}
+      icon={icons.requestLog}
       title={t("org.logging.off", "Request logs are off on this install")}
       description={t("org.logging.offHint", "Usage, limits and budgets still count every request; instance admins can turn logs on.")}
     />

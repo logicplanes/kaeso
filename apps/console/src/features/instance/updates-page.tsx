@@ -32,6 +32,7 @@ import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
 import { UpdateDialog, type Opened } from "./update-dialog";
+import { UsageReportSettings } from "./usage-report-settings";
 import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
@@ -65,6 +66,7 @@ export function InstanceUpdatesPage() {
           <UpdateSettings u={u} />
           {u.latest && <Latest u={u} latest={u.latest} />}
           <History />
+          <UsageReportSettings />
         </>
       )}
       <DialogScope open={open}>{opened && <UpdateDialog opened={opened} open={open} onOpenChange={setOpen} />}</DialogScope>
@@ -514,8 +516,6 @@ function History() {
         onLoadMore={() => void jobs.fetchNextPage()}
         empty={
           <Empty
-            icon={icons.update}
-            size="md"
             title={t("instance.updates.noHistory", "No updates yet")}
             description={t("instance.updates.noHistoryHint", "Updates applied from here show up with who started them and how they ended.")}
           />

@@ -83,7 +83,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
     return (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.members}
         title={gone ? t("org.member.gone", "This member doesn't exist or was removed.") : t("org.member.unavailable", "This member can't be shown right now.")}
         actions={<Button onClick={onClose}>{t("org.member.back", "Back to members")}</Button>}
       />

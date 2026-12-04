@@ -1,6 +1,6 @@
 ---
 name: kaeso
-description: Use when the user asks about their Kaeso AI gateway, such as its organizations, projects, API keys, models, aliases and their routes, provider keys, limits, usage, costs, request logs or audit log, or wants to change any of them.
+description: Use when the user asks about their Kaeso AI gateway, such as its organizations, projects, API keys, models, aliases and their routes, provider keys, limits, usage, costs, request logs, running requests, feedback scores, prompts, datasets, evals or audit log, or wants to change any of them.
 ---
 
 # Working with Kaeso
@@ -37,3 +37,15 @@ For anything else, go from wide to narrow. Each tool has a `get_orgs_org_project
 4. `get_orgs_org_projects_project_logs` lists the single requests behind a bucket: its range as `from` and `to`, then `failed=true` or `min_duration_ms`. There a member is `user` or `service_account`, and `model` is the provider's model id, with `provider` apart.
 
 Days and buckets are UTC. Costs are USD strings; `null` means you lack the right to see costs, not that nothing was spent. `converted_cost` is the same amount in the organization's `currency`, the one the console shows the user, so quote that. The timeline reaches back only as far as the organization keeps logs; use usage for older periods.
+
+## Requests running now and feedback
+
+- `get_orgs_org_projects_project_logs_running` answers at once with the requests running now: their model, phase, time so far and tokens. Call it again to see what changed; finished requests are in `get_orgs_org_projects_project_logs`.
+- Apps and members score requests: a number from 0 to 1, or `true` or `false`, under a name such as `helpful`. `get_orgs_org_projects_project_logs_log_feedback` reads a request's scores, and `post_orgs_org_projects_project_logs_log_feedback` sets one, replacing the score of that name. The log's `feedback`, `min_score` and `max_score` filters find scored requests.
+
+## Prompts, datasets and evals
+
+- A project keeps versioned prompts (`get_orgs_org_projects_project_prompts`). Apps name one in a model request with the `kaeso-prompt` header or the Responses `prompt` field, and a request that names no version gets the one labelled `production`.
+- To change a prompt, add a version with `post_orgs_org_projects_project_prompts_prompt_versions`. Moving `production` with `put_orgs_org_projects_project_prompts_prompt_labels_label` changes what every app gets at once, so confirm it with the user first. `get_orgs_org_projects_project_prompts_prompt_usage` compares how each version did.
+- A dataset holds test requests (`get_orgs_org_projects_project_datasets`); `post_orgs_org_projects_project_datasets_dataset_items_from_logs` copies logged requests into one.
+- An eval sends every item of a dataset to prompt versions or models and scores each answer. It calls models, which costs money: get the price from `post_orgs_org_projects_project_evals_estimate`, tell the user, and start it with `post_orgs_org_projects_project_evals` only when they agree. Read how it went with `get_orgs_org_projects_project_evals_eval` and each answer with `get_orgs_org_projects_project_evals_eval_results`.

@@ -133,36 +133,45 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
         }
       />
       <AppFrame.Body padding="list">
-        {sources.isPending ? (
-          <List aria-label={t("project.sources.title", "Sources")} items={[]} loading />
-        ) : sources.isError ? (
+        {sources.isError ? (
           <LoadFailed query={sources} title={t("project.sources.listFailed", "The sources couldn't load")} size="md" />
-        ) : list.length === 0 && scope === "archived" ? (
-          <Empty size="md" title={t("project.sources.noneArchived", "No archived sources")} />
-        ) : list.length === 0 ? (
-          <Empty
-            icon={icons.source}
-            title={t("project.sources.none", "No sources yet")}
-            description={t("project.sources.noneHint", "Count the requests Claude Code, Codex or a gateway make without going through Kaeso.")}
-            actions={
-              <>
-                <Button
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canAdd}
-                  {...(reason ? { disabledReason: reason } : {})}
-                  onClick={() => setAdding(true)}
-                >
-                  {t("project.sources.add", "Add source")}
-                </Button>
-                <Link variant="action" href={docsPage("/sources")} external>
-                  {t("project.sources.readAbout", "Read about sources")}
-                </Link>
-              </>
+        ) : (
+          <List
+            aria-label={t("project.sources.title", "Sources")}
+            items={items}
+            loading={sources.isPending}
+            onOpen={(item) => setSearch({ source: item.id })}
+            ghost={{ leading: true, meta: 1 }}
+            empty={
+              scope === "archived" ? (
+                <Empty
+                  title={t("project.sources.noneArchived", "No archived sources")}
+                  description={t("project.sources.noneArchivedHint", "Archived sources stay here with their requests; their keys no longer work.")}
+                />
+              ) : (
+                <Empty
+                  title={t("project.sources.none", "No sources yet")}
+                  description={t("project.sources.noneHint", "Count the requests Claude Code, Codex or a gateway make without going through Kaeso.")}
+                  actions={
+                    <>
+                      <Button
+                        variant="primary"
+                        leadingIcon={icons.add}
+                        disabled={!canAdd}
+                        {...(reason ? { disabledReason: reason } : {})}
+                        onClick={() => setAdding(true)}
+                      >
+                        {t("project.sources.add", "Add source")}
+                      </Button>
+                      <Link variant="action" href={docsPage("/sources")} external>
+                        {t("project.sources.readAbout", "Read about sources")}
+                      </Link>
+                    </>
+                  }
+                />
+              )
             }
           />
-        ) : (
-          <List aria-label={t("project.sources.title", "Sources")} items={items} onOpen={(item) => setSearch({ source: item.id })} />
         )}
       </AppFrame.Body>
       <SourceSheet org={org} project={project} sourceId={search.source} onClose={() => setSearch({ source: undefined })} />

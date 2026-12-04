@@ -156,6 +156,44 @@ async fn deepseeks_thinking_reaches_claude_neither_after_a_fallback_nor_after_a_
     );
 }
 
+// And back: after a switch from Claude to Grok, the TUI sends Claude's thinking signature as a
+// reasoning item's `encrypted_content`, which xAI can't decrypt (400).
+#[tokio::test]
+async fn claude_thinking_an_app_moves_into_grok_reasoning_is_left_out() {
+    let env = env().await;
+    let claude_signature = "CAQS+AUKEAgUGAI4AUIIdGhpbmtpbmcSDFgecEAqhXJnd6ibThoM85GfgtSg";
+    let r = call(
+        &env,
+        "/v1/responses",
+        Some(&env.key),
+        false,
+        Some(json!({
+            "model": "grok-4.7",
+            "store": false,
+            "include": ["reasoning.encrypted_content"],
+            "input": [
+                { "role": "user", "content": "Think about it." },
+                { "type": "reasoning", "id": "", "encrypted_content": claude_signature,
+                  "summary": [{ "type": "summary_text", "text": "Thinking it over." }] },
+                { "role": "assistant", "content": "Done." },
+                { "role": "user", "content": "Now in short." }
+            ],
+        })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-provider"), Some("xai"));
+    let sent = env.mock.last().unwrap().json();
+    assert!(
+        sent["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["type"] != "reasoning"),
+        "{sent}"
+    );
+}
+
 // Grok Build's TUI copies a Grok turn's reasoning `encrypted_content` into a thinking signature
 // when the session switches to Claude.
 #[tokio::test]

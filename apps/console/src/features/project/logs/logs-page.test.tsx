@@ -193,13 +193,16 @@ describe("LogsPage", () => {
     await hoverReason(user, exportButton, "No requests match these filters");
   });
 
-  it("suggests widening the search when the filters match nothing", async () => {
+  it("suggests widening the search when the filters match nothing, and clears every filter at once", async () => {
     signedIn();
-    projectData();
+    projectData({ models: [catalogueModel()] });
     logsData();
-    await renderApp(projectPath("logs?failed=true"));
+    const { user, router } = await renderApp(projectPath("logs?range=7d&failed=true&status=429&model=claude-sonnet-4-5"));
     expect(await screen.findByText("No requests match these filters")).toBeInTheDocument();
     expect(screen.getByText("Remove a filter or widen the time range.")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ range: "7d" }));
+    expect(await screen.findByText("No requests in this range")).toBeInTheDocument();
   });
 
   it("explains that request logs are unavailable", async () => {

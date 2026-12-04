@@ -167,7 +167,7 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
             className="-me-12"
             leadingIcon={copied ? icons.check : icons.copy}
             reserveLabels={[copyLabel, copiedLabel]}
-            onClick={() => void copy(list.map((d) => `${d.label}: ${d.value}`).join("\n"))}
+            onClick={() => void copy(list.map((d) => t("account.about.detailLine", "{label}: {value}", { label: d.label, value: d.value })).join("\n"))}
           >
             {copied ? copiedLabel : copyLabel}
           </Button>

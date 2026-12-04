@@ -331,8 +331,9 @@ describe("your API keys", () => {
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByRole("searchbox", { name: "Search keys" })).toHaveValue("");
     await user.type(screen.getByRole("searchbox", { name: "Search keys" }), "nothing");
-    expect(await screen.findByText("No keys match your search")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show every key" }));
+    expect(await screen.findByText("No keys match “nothing”")).toBeInTheDocument();
+    expect(screen.getByText("Search by another name or the start of a key.")).toBeInTheDocument();
+    await user.click(within(grid()).getByRole("button", { name: "Clear search" }));
     expect(await screen.findByText("ci-deploy")).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Sort" }));
     await user.click(await screen.findByRole("option", { name: "Name" }));

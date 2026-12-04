@@ -321,7 +321,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
               {loading
                 ? t("combobox.loading", "Loading…")
                 : (emptyText ??
-                  (query.trim() ? t("combobox.noMatch", "No matches for “{query}”", { query: query.trim() }) : t("combobox.noResults", "No results")))}
+                  (query.trim() ? t("combobox.noMatch", "No results for “{query}”", { query: query.trim() }) : t("combobox.noResults", "No results")))}
             </BaseCombobox.Empty>
             <BaseCombobox.List className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scrollbar-quiet">
               {(o: ComboboxOption | CreateItem) => (

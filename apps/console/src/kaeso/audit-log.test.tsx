@@ -281,7 +281,7 @@ describe("AuditLog", () => {
     orgLog([]);
     const { user, router } = await renderApp(`${PATH}?from=2026-10-01&to=2026-10-03`);
 
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
     expect(screen.getByText("Remove a filter or widen the days.")).toBeInTheDocument();
     expect(logQuery()).toContainEqual({ from: "2026-10-01T00:00:00.000Z", to: "2026-10-04T00:00:00.000Z", limit: "100" });
 
@@ -316,7 +316,7 @@ describe("AuditLog", () => {
     signedIn({ session: whoAmI({ timezone: "Asia/Tokyo", memberships: [membership({ rights: ALL_ORG_RIGHTS })] }) });
     const { user, router } = await renderApp(`${PATH}?from=2026-10-01&to=2026-10-03`);
 
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
     expect(logQuery()).toContainEqual({ from: "2026-09-30T15:00:00.000Z", to: "2026-10-03T15:00:00.000Z", limit: "100" });
     await user.click(screen.getByRole("button", { description: "Days" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Choose a date range" })).getByRole("option", { name: "Today" }));
@@ -535,7 +535,7 @@ describe("AuditLog", () => {
     on("GET", "orgs/:org/members", paged([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper", email: null } })]));
     const { user, router } = await renderApp(`${PATH}?actor=${OTHER_USER}&action=key.create`);
 
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
     const actor = screen.getByRole("combobox", { name: "Actor" });
     await waitFor(() => expect(actor).toHaveValue("Grace Hopper"));
     await user.clear(actor);
@@ -554,6 +554,16 @@ describe("AuditLog", () => {
     await user.type(target, "key_web");
     await user.tab();
     await waitFor(() => expect(router.state.location.search).toMatchObject({ target: "key_web" }));
+  });
+
+  it("clears every filter, the target too, from the empty state that nothing matches", async () => {
+    orgLog([]);
+    const { user, router } = await renderApp(`${PATH}?actor=${OTHER_USER}&action=key.create&target=key_web&from=2026-10-01&to=2026-10-03&by_agents=true`);
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(screen.getByRole("searchbox", { name: "Target id" })).toHaveValue("");
+    expect(await screen.findByText("No events yet")).toBeInTheDocument();
   });
 
   it("removes the target filter at once with Clear search or Escape", async () => {

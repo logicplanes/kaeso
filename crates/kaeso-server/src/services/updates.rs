@@ -57,6 +57,11 @@ static HTTP: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
         .ok()
 });
 
+// Shared with the usage report, so it goes over the release check's connection.
+pub(crate) fn client() -> Option<&'static reqwest::Client> {
+    HTTP.as_ref()
+}
+
 #[derive(Debug, Default)]
 pub struct GitHubStars(Mutex<Option<u64>>);
 
@@ -637,10 +642,13 @@ async fn check_locked(state: &AppState, trigger: Trigger) -> Result<Checked, Sto
     let incomplete = previous
         .iter()
         .any(|k| k.version > current && k.manifest.is_none());
+    // A list another version read may lack what this one keeps, such as artwork in a style that
+    // version didn't know, and an unchanged list would never bring it back.
+    let read_here = settings.etag_version.as_deref() == Some(current.to_string().as_str());
     let etag = settings
         .etag
         .as_deref()
-        .filter(|_| !previous.is_empty() && !incomplete);
+        .filter(|_| !previous.is_empty() && !incomplete && read_here);
     let fetched = fetch_list(state, etag).await;
     let now = state.clock.now();
     match fetched {
@@ -666,7 +674,8 @@ async fn check_locked(state: &AppState, trigger: Trigger) -> Result<Checked, Sto
             let downloads = downloads_of(&state.config.updates.releases_url);
             let rows = rows_of(releases, &previous, &downloads).await;
             let mut tx = state.pg.begin().await?;
-            updates::replace_releases(&mut tx, &rows, etag.as_deref()).await?;
+            updates::replace_releases(&mut tx, &rows, etag.as_deref(), &current.to_string())
+                .await?;
             updates::record_check(
                 &mut *tx,
                 now,
@@ -1179,6 +1188,7 @@ mod tests {
             channel: "stable".into(),
             mode: "manual".into(),
             etag: None,
+            etag_version: None,
             last_checked_at: Some(at),
             last_success_at: None,
             last_error: None,

@@ -78,6 +78,13 @@ describe("the playground export", () => {
     expect(conversationMarkdown(conversation())).toContain("- where: 上边 1，下边 2，左边 3，右边 4");
   });
 
+  it("writes its labels with the punctuation of the reader's language", async () => {
+    apply(await load("zh-CN"));
+    const md = conversationMarkdown(conversation());
+    expect(md).toContain("参数：`temperature=0.2`");
+    expect(md).toContain("附件：receipt.png (image/png)");
+  });
+
   it("names the file after the project and the time", () => {
     expect(exportName(conversation(), "md")).toBe("playground-checkout-web-2026-11-15-1430.md");
     expect(exportName({ ...conversation(), project: "!!" }, "json")).toBe("playground-project-2026-11-15-1430.json");

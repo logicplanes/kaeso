@@ -423,6 +423,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "rightsMatrix.added": "已添加",
   "rightsMatrix.alsoGranted": "同时授予：{rights}",
   "rightsMatrix.alsoRemoved": "同时移除：{rights}",
+  "rightsMatrix.clearSearch": "清除搜索",
   "rightsMatrix.everyRightIn": "{group}中的全部权限",
   "rightsMatrix.everyRightShownIn": "{group}中显示的全部权限",
   "rightsMatrix.fromRole": "来自角色",

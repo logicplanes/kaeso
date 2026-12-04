@@ -53,6 +53,11 @@ pub struct MessagesProfile {
     /// expect a call's arguments as they are written, as OpenAI's APIs stream them. A
     /// provider without it buffers each argument until Claude has written all of it.
     pub eager_input_streaming: bool,
+    /// Whether the provider needs a thinking block in every assistant message with a tool
+    /// call while it thinks, as DeepSeek does (400 "The `content[].thinking` in the thinking
+    /// mode must be passed back to the API"). A message whose thinking it didn't write, such
+    /// as another model's after a switch or an alias fallback, gets an empty one.
+    pub thinking_on_tool_turns: bool,
 }
 
 /// The video media types MiniMax takes in a `video` block's base64 source: `MediaSource`'s
@@ -109,6 +114,7 @@ impl MessagesProfile {
         forced_tool_without_thinking: false,
         custom_tool_type: true,
         eager_input_streaming: true,
+        thinking_on_tool_turns: false,
     };
 
     /// Another provider's Messages API, as Anthropic's until a setting says otherwise, except
@@ -169,6 +175,14 @@ impl MessagesProfile {
     #[must_use]
     pub const fn forced_tool_without_thinking(mut self) -> Self {
         self.forced_tool_without_thinking = true;
+        self
+    }
+
+    /// The provider needs a thinking block on every assistant tool call
+    /// ([`MessagesProfile::thinking_on_tool_turns`]).
+    #[must_use]
+    pub const fn thinking_on_tool_turns(mut self) -> Self {
+        self.thinking_on_tool_turns = true;
         self
     }
 
