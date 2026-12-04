@@ -23,16 +23,26 @@ struct Counters {
     open: AtomicUsize,
     broken: AtomicUsize,
     holding: AtomicUsize,
+    stalled: AtomicUsize,
 }
 
-// A request that, once the client has sent bytes containing `needle`, loses its answer: the
-// connection breaks when the server's first byte after it arrives, so the server did the work
-// and the client never hears about it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lose {
+    // The connection breaks when the server's first byte after the request arrives, so the server
+    // did the work and the client never hears about it.
+    Break,
+    // The answer never comes and the connection stays open.
+    Freeze,
+    // The proxy passes the request on and then stops reading what the client sends, as a server
+    // that hangs does: its receive window closes and stays closed.
+    Stall,
+}
+
+// What happens once the client has sent bytes containing `needle`.
 struct LostAnswer {
     needle: Vec<u8>,
     remaining: usize,
-    // The answer never comes and the connection stays open, instead of breaking.
-    freeze: bool,
+    lose: Lose,
 }
 
 struct Shared {
@@ -171,7 +181,7 @@ impl FaultProxy {
             .push(LostAnswer {
                 needle: needle.into(),
                 remaining: times,
-                freeze: false,
+                lose: Lose::Break,
             });
     }
 
@@ -183,7 +193,19 @@ impl FaultProxy {
             .push(LostAnswer {
                 needle: needle.into(),
                 remaining: times,
-                freeze: true,
+                lose: Lose::Freeze,
+            });
+    }
+
+    pub fn stall_after(&self, needle: impl Into<Vec<u8>>, times: usize) {
+        self.shared
+            .lose_answers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(LostAnswer {
+                needle: needle.into(),
+                remaining: times,
+                lose: Lose::Stall,
             });
     }
 
@@ -221,6 +243,10 @@ impl FaultProxy {
 
     pub fn broken(&self) -> usize {
         self.shared.counters.broken.load(Ordering::SeqCst)
+    }
+
+    pub fn stalled(&self) -> usize {
+        self.shared.counters.stalled.load(Ordering::SeqCst)
     }
 }
 
@@ -288,17 +314,21 @@ async fn serve(shared: Arc<Shared>, client: TcpStream, upstream: String) {
                     Ok(n) => n,
                 };
                 let chunk = buf.get(..n).unwrap_or_default();
-                if let Some(freeze) = loses_answer(&shared, &asked, chunk) {
-                    lose_next.store(
-                        if freeze { LOSE_FREEZE } else { LOSE_BREAK },
-                        Ordering::SeqCst,
-                    );
+                let lose = loses_answer(&shared, &asked, chunk);
+                match lose {
+                    Some(Lose::Break) => lose_next.store(LOSE_BREAK, Ordering::SeqCst),
+                    Some(Lose::Freeze) => lose_next.store(LOSE_FREEZE, Ordering::SeqCst),
+                    Some(Lose::Stall) | None => {}
                 }
                 thaw(&mut frozen, number).await;
                 if !held_while_paused(&shared, pace(&mut mode)).await
                     || to_server.write_all(chunk).await.is_err()
                 {
                     return;
+                }
+                if lose == Some(Lose::Stall) {
+                    shared.counters.stalled.fetch_add(1, Ordering::SeqCst);
+                    std::future::pending::<()>().await;
                 }
             }
         }
@@ -355,8 +385,8 @@ const LOSE_BREAK: u8 = 1;
 const LOSE_FREEZE: u8 = 2;
 
 // Notes what the client sent on this connection; once it holds a needle that still has answers
-// to lose, takes one from it and says whether the answer freezes rather than breaks.
-fn loses_answer(shared: &Shared, asked: &Mutex<Vec<u8>>, chunk: &[u8]) -> Option<bool> {
+// to lose, takes one from it and says what happens.
+fn loses_answer(shared: &Shared, asked: &Mutex<Vec<u8>>, chunk: &[u8]) -> Option<Lose> {
     let mut wanted = shared
         .lose_answers
         .lock()
@@ -371,7 +401,7 @@ fn loses_answer(shared: &Shared, asked: &Mutex<Vec<u8>>, chunk: &[u8]) -> Option
         .find(|w| w.remaining > 0 && contains(&seen, &w.needle))?;
     hit.remaining -= 1;
     seen.clear();
-    Some(hit.freeze)
+    Some(hit.lose)
 }
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
@@ -504,6 +534,26 @@ mod tests {
         assert!(ask(proxy.addr, b"INSERT 1").await.is_err());
         assert_eq!(proxy.lost_answers(), 1);
         assert_eq!(ask(proxy.addr, b"INSERT 2").await.unwrap(), b"INSERT 2");
+    }
+
+    #[tokio::test]
+    async fn a_stalled_connection_takes_in_nothing_after_the_request_and_new_ones_pass() {
+        let proxy = FaultProxy::start(&echo().await.to_string()).await;
+        proxy.stall_after(*b"BIG", 1);
+        let mut stalled = TcpStream::connect(proxy.addr).await.unwrap();
+        stalled.write_all(b"BIG").await.unwrap();
+        let mut echoed = [0_u8; 3];
+        stalled.read_exact(&mut echoed).await.unwrap();
+        assert_eq!(&echoed, b"BIG", "the request itself reaches the server");
+        assert_eq!(proxy.stalled(), 1);
+        let more = vec![b'x'; 64 * 1024 * 1024];
+        assert!(
+            tokio::time::timeout(Duration::from_millis(500), stalled.write_all(&more))
+                .await
+                .is_err(),
+            "nothing more is taken in"
+        );
+        assert_eq!(ask(proxy.addr, b"BIG again").await.unwrap(), b"BIG again");
     }
 
     #[tokio::test]

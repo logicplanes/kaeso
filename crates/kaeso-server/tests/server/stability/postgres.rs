@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use axum::http::StatusCode;
+use secrecy::ExposeSecret;
 
 use super::{Stores, env_through, settle_app, usage_requests, within};
 use crate::common::v1::{Env, call, messages};
@@ -25,6 +26,85 @@ async fn projects(env: &Env) -> StatusCode {
         )
         .await
         .status
+}
+
+async fn new_project(env: &Env, name: &str) -> StatusCode {
+    env.app
+        .post(
+            &format!("/orgs/{}/projects", env.owner.org_id),
+            serde_json::json!({ "name": name }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .status
+}
+
+async fn warm(env: &Env) {
+    let reads = tokio::join!(projects(env), projects(env), projects(env), projects(env));
+    assert_eq!(
+        reads,
+        (
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::OK
+        )
+    );
+    settle_app(&env.app).await;
+}
+
+// Turns the test's database into a server that takes no writes, as an old primary that came
+// back as a standby, for every session that starts from then on. Its own connection was opened
+// before, so it can turn it back.
+struct Standby {
+    admin: sqlx::PgConnection,
+    database: String,
+}
+
+impl Standby {
+    async fn of(env: &Env) -> Standby {
+        use sqlx::Connection;
+        let mut admin = sqlx::PgConnection::connect(env.services.pg_url.expose_secret())
+            .await
+            .unwrap();
+        let database = sqlx::query_scalar("SELECT current_database()")
+            .fetch_one(&mut admin)
+            .await
+            .unwrap();
+        Standby { admin, database }
+    }
+
+    async fn new_sessions_read_only(&mut self, read_only: bool) {
+        let change = if read_only {
+            "SET default_transaction_read_only = on"
+        } else {
+            "RESET default_transaction_read_only"
+        };
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "ALTER DATABASE \"{}\" {change}",
+            self.database
+        )))
+        .execute(&mut self.admin)
+        .await
+        .unwrap();
+    }
+}
+
+// What the gateway's pooled connections see when the server behind their address became a
+// standby: pings and reads answer, writes are refused.
+async fn pooled_connections_turn_read_only(env: &Env) -> usize {
+    let pool = &env.app.state.pg;
+    let mut held = Vec::new();
+    for _ in 0..pool.num_idle() {
+        held.push(pool.acquire().await.unwrap());
+    }
+    for conn in &mut held {
+        sqlx::raw_sql("SET default_transaction_read_only = on")
+            .execute(&mut **conn)
+            .await
+            .unwrap();
+    }
+    held.len()
 }
 
 #[tokio::test]
@@ -176,4 +256,139 @@ async fn usage_that_postgres_refuses_while_the_gateway_runs_is_written_once_it_i
         3,
         "written once, not per attempt"
     );
+}
+
+// The old primary came back as a standby behind the same address. Its pooled connections still
+// answer the pool's check, so only a refused write shows what they reach.
+#[tokio::test]
+async fn console_writes_land_again_once_the_old_postgres_primary_is_back_as_a_standby() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    warm(&env).await;
+    let mut standby = Standby::of(&env).await;
+    assert!(pooled_connections_turn_read_only(&env).await > 0);
+    standby.new_sessions_read_only(true).await;
+    assert_eq!(
+        within(
+            Duration::from_secs(20),
+            "a write to the standby",
+            new_project(&env, "Refused")
+        )
+        .await,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "a refused write is an outage to retry"
+    );
+    standby.new_sessions_read_only(false).await;
+    for n in 1..=4 {
+        assert_eq!(
+            within(
+                Duration::from_secs(20),
+                "a write after the failover",
+                new_project(&env, &format!("After {n}"))
+            )
+            .await,
+            StatusCode::CREATED,
+            "write {n} reached a connection to the standby"
+        );
+    }
+}
+
+// While the address still reaches the standby, new connections reach it too; the gateway closes
+// them instead of keeping them for half an hour.
+#[tokio::test]
+async fn the_gateway_keeps_no_postgres_connection_to_a_server_that_takes_no_writes() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    warm(&env).await;
+    let mut standby = Standby::of(&env).await;
+    standby.new_sessions_read_only(true).await;
+    stores.postgres.break_open_connections();
+    assert_eq!(
+        within(
+            Duration::from_secs(20),
+            "a read while only the standby answers",
+            projects(&env)
+        )
+        .await,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    standby.new_sessions_read_only(false).await;
+    assert_eq!(new_project(&env, "First").await, StatusCode::CREATED);
+    assert_eq!(projects(&env).await, StatusCode::OK);
+}
+
+async fn upload(env: &Env, dataset: &str, lines: &str) -> StatusCode {
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let request = axum::http::Request::builder()
+        .method("POST")
+        .uri(format!(
+            "/platform/v1/orgs/{}/projects/{}/datasets/{dataset}/items/upload",
+            env.owner.org_id, env.project
+        ))
+        .header(
+            "cookie",
+            format!("__Host-kaeso_session={}", env.owner.cookie),
+        )
+        .header("origin", crate::common::ORIGIN)
+        .header("content-type", "application/x-ndjson")
+        .body(axum::body::Body::from(lines.to_owned()))
+        .unwrap();
+    let response = env.app.router.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let _ = response.into_body().collect().await;
+    status
+}
+
+// A server that stops taking in what it is sent, as a hung server or pooler does: its receive
+// window closes for good while a dataset's items are on their way, and nothing in flight ever
+// counts as lost, so only the gateway's TCP user timeout ends the wait.
+#[tokio::test]
+async fn a_dataset_upload_whose_postgres_server_stops_taking_it_in_fails_within_the_user_timeout() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    let created = env
+        .app
+        .post(
+            &format!(
+                "/orgs/{}/projects/{}/datasets",
+                env.owner.org_id, env.project
+            ),
+            serde_json::json!({ "name": "Long mail" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let dataset = created.body["id"].as_str().unwrap().to_owned();
+    // More than the kernels and the gateway's socket buffers between them hold.
+    let item = serde_json::json!({
+        "input": { "messages": [{ "role": "user", "content": "x".repeat(200_000) }] }
+    })
+    .to_string();
+    let lines = vec![item; 120].join("\n");
+    // New connections prepare the insert afresh, so the proxy sees its text.
+    stores.postgres.break_open_connections();
+    stores.postgres.stall_after("INSERT INTO dataset_items", 1);
+    let started = std::time::Instant::now();
+    assert_eq!(
+        within(
+            Duration::from_secs(40),
+            "the upload",
+            upload(&env, &dataset, &lines)
+        )
+        .await,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(stores.postgres.stalled(), 1);
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(
+        super::postgres_count(&env, "SELECT count(*) FROM dataset_items").await,
+        0,
+        "all or nothing"
+    );
+    assert_eq!(projects(&env).await, StatusCode::OK);
 }
