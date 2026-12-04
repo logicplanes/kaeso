@@ -457,6 +457,7 @@ const messages = (): Rule[] => [
   rule("errors.eval.schemaMismatch", () => t("errors.eval.schemaMismatch", "The reply doesn't match the schema.")),
   rule("errors.eval.schemaMismatchAt", (v) => t("errors.eval.schemaMismatchAt", "The reply doesn't match the schema at `{at}`.", v)),
   rule("errors.eval.itemRemoved", () => t("errors.eval.itemRemoved", "The item was removed from the dataset.")),
+  rule("errors.eval.cancelledInFlight", () => t("errors.eval.cancelledInFlight", "The eval was cancelled before this call ended.")),
   rule("errors.eval.notReply", () => t("errors.eval.notReply", "The reply wasn't a Chat Completions reply Kaeso can read.")),
   rule("errors.eval.judgeNoScore", () => t("errors.eval.judgeNoScore", "The judge's answer wasn't a score.")),
   rule("errors.eval.cantScore", () => t("errors.eval.cantScore", "This scorer can't score.")),
@@ -1410,6 +1411,7 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.method", (v) => t("errors.modelApi.method", "`{path}` does not accept `{method}` requests.", v)),
   rule("errors.modelApi.restarting", () => t("errors.modelApi.restarting", "Kaeso is restarting and ended this request. Send it again.")),
   rule("errors.modelApi.appClosed", () => t("errors.modelApi.appClosed", "The app closed the connection before the reply was complete.")),
+  rule("errors.modelApi.evalCancelled", () => t("errors.modelApi.evalCancelled", "The eval was cancelled before the reply was complete.")),
   rule("errors.modelApi.appStalled", () => t("errors.modelApi.appStalled", "The app stopped reading the stream for too long; Kaeso ended it.")),
   rule(
     "errors.modelApi.timeout",

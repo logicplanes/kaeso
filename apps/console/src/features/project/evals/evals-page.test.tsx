@@ -9,7 +9,8 @@ import { logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { scorerBody } from "./new-eval-dialog";
-import { passRate, progress, scorerName, stateLabel, stateTone } from "./text";
+import { shownCost } from "~/format/currency";
+import { estimateText, isFree, passRate, progress, progressLabel, scorerName, shownState, stateLabel, stateTone } from "./text";
 
 const EVALS = "orgs/:org/projects/:project/evals";
 const EVAL = `${EVALS}/:eval`;
@@ -23,6 +24,8 @@ const candidate = (c: Partial<CandidateView> = {}): CandidateView => ({
   done: 2,
   failed: 0,
   open: 0,
+  running: 0,
+  skipped: 0,
   cost: "0.0042",
   converted_cost: "0.0042",
   input_tokens: 120,
@@ -209,7 +212,19 @@ describe("eval text", () => {
     expect(scorerName("json_schema")).toBe("JSON Schema");
     expect(scorerName("other")).toBe("other");
     expect(["running", "completed", "budget_exhausted", "failed", "queued"].map(stateTone)).toEqual(["info", "success", "warning", "danger", "neutral"]);
-    expect(progress(run())).toEqual({ ended: 4, total: 4 });
+    expect(progress(run())).toEqual({ ended: 4, total: 4, running: 0, skipped: 0 });
+    expect(progressLabel(run())).toBe("4 of 4");
+    const busy = run({ state: "running", item_count: 4, candidates: [candidate({ done: 1, open: 3, running: 2 })] });
+    expect(progressLabel(busy)).toBe("1 of 4, 2 running");
+    expect(progressLabel(run({ state: "cancelled", item_count: 4, candidates: [candidate({ done: 1, skipped: 3 })] }))).toBe("1 of 4, 3 skipped");
+    expect(shownState(busy)).toBe("running");
+    expect(stateLabel(shownState({ ...busy, cancel_requested_at: "2026-10-14T09:00:30Z" }))).toBe("Cancelling…");
+    expect(shownState(run({ state: "cancelled", cancel_requested_at: "2026-10-14T09:00:30Z" }))).toBe("cancelled");
+    const usd = shownCost({ cost: "0", currency: "USD" });
+    expect([isFree("0", true), isFree("0", false), isFree("0.01", true)]).toEqual([true, false, false]);
+    expect(estimateText(usd, true)).toBe("Free");
+    expect(estimateText(usd, false)).toBe("At least $0");
+    expect(estimateText(shownCost({ cost: "640.06", currency: "USD" }), true)).toBe("$640.06");
     expect(passRate(1, 4)).toBe("25%");
     expect(passRate(0, 0)).toBe("Not scored");
   });
@@ -420,10 +435,10 @@ describe("EvalsPage", () => {
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("eval"));
   });
 
-  it("shows a cancel already asked for, and why an eval or its results couldn't load", async () => {
+  it("asks for the right to cancel, and says why an eval or its results couldn't load", async () => {
     signedIn({ projectRights: without("evals.run") });
     projectData();
-    evalsApi([run({ state: "running", cancel_requested_at: "2026-10-14T09:00:30Z" })]);
+    evalsApi([run({ state: "running", finished_at: null })]);
     on("GET", `${EVAL}/results`, apiError(500, "internal", "Something went wrong."));
     const { user, router } = await renderApp(projectPath("evals?eval=eval_one"));
     const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
@@ -612,7 +627,136 @@ describe("the eval forms and sheets", () => {
 
     await router.navigate({ href: projectPath("evals?eval=eval_two") });
     const stopping = await screen.findByRole("dialog", { name: "Stopping" });
-    await hoverReason(user, await within(stopping).findByRole("button", { name: "Cancel eval" }), /Cancelling/);
+    expect(await within(stopping).findByText("Cancelling…")).toBeInTheDocument();
+    expect(within(stopping).queryByRole("button", { name: "Cancel eval" })).not.toBeInTheDocument();
+  });
+
+  it("shows the calls running now, the items an ended eval skipped, and a free estimate", async () => {
+    signedIn();
+    projectData();
+    const busy = run({
+      state: "running",
+      finished_at: null,
+      estimate: "0",
+      item_count: 4,
+      candidates: [candidate({ done: 1, open: 3, running: 2 })],
+    });
+    const stopped = run({ id: "eval_stopped", name: "Stopped", state: "cancelled", item_count: 4, candidates: [candidate({ done: 1, skipped: 3 })] });
+    evalsApi([busy, stopped]);
+    const live: EvalItemView[] = [
+      {
+        item_id: "ditem_4",
+        input: { messages: [{ role: "user", content: "Where is it now?" }] },
+        expected: null,
+        variables: {},
+        results: [result({ state: "running", text: null, request_id: "req_0004" })],
+      },
+      {
+        item_id: "ditem_5",
+        input: { messages: [{ role: "user", content: "Again?" }] },
+        expected: null,
+        variables: {},
+        results: [result({ state: "pending", text: null, request_id: "req_0005", error: "The provider didn't answer in time." })],
+      },
+      {
+        item_id: "ditem_6",
+        input: { messages: [{ role: "user", content: "Stopped?" }] },
+        expected: null,
+        variables: {},
+        results: [result({ state: "skipped", text: null, request_id: "req_0006", error: "The eval was cancelled before this call ended." })],
+      },
+      {
+        item_id: "ditem_7",
+        input: { messages: [{ role: "user", content: "Never sent?" }] },
+        expected: null,
+        variables: {},
+        results: [result({ state: "skipped", text: null })],
+      },
+    ];
+    on("GET", `${EVAL}/results`, page(live));
+    const { user, router } = await renderApp(projectPath("evals?eval=eval_one"));
+    const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
+    expect(await within(sheet).findByText("Free")).toBeInTheDocument();
+    expect(within(sheet).getByText("1 of 4, 2 running")).toBeInTheDocument();
+    const list = await within(sheet).findByRole("grid", { name: "Items" });
+    expect(list).toHaveTextContent("1: running");
+    expect(list).toHaveTextContent("1: waiting");
+    expect(list).toHaveTextContent("1: skipped");
+
+    const opened = async (title: string) => {
+      await user.click(within(list).getByText(title));
+      return screen.findByRole("dialog", { name: title });
+    };
+    let dialog = await opened("Where is it now?");
+    expect(dialog).toHaveTextContent("Its call is running now.");
+    expect(within(dialog).getByRole("link", { name: "req_0004" })).toHaveAttribute("href", expect.stringContaining("logs?log=req_0004"));
+    await user.keyboard("{Escape}");
+    dialog = await opened("Again?");
+    expect(dialog).toHaveTextContent("Its last call failed and is tried again: The provider didn't answer in time.");
+    await user.keyboard("{Escape}");
+    dialog = await opened("Stopped?");
+    expect(dialog).toHaveTextContent("The eval was cancelled before this call ended.");
+    await user.keyboard("{Escape}");
+    dialog = await opened("Never sent?");
+    expect(dialog).toHaveTextContent("Not sent; the eval ended first.");
+    await user.keyboard("{Escape}");
+
+    await router.navigate({ href: projectPath("evals") });
+    const grid = await screen.findByRole("grid", { name: "Evals" });
+    const rows = within(grid).getAllByRole("gridcell");
+    expect(rows[0]).toHaveTextContent("1 of 4, 2 running");
+    expect(rows[1]).toHaveTextContent("Cancelled");
+    expect(rows[1]).toHaveTextContent("1 of 4, 3 skipped");
+  });
+
+  it("asks once more before an eval of 1,000 calls or more", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-4o" })] });
+    evalsApi([]);
+    let estimate = { calls: 10000, cost: "0", converted_cost: "0", currency: "USD", complete: true };
+    on("POST", `${EVALS}/estimate`, () => estimate);
+    on("POST", EVALS, run({ id: "eval_new", name: "Big" }));
+    on("GET", `${EVALS}/eval_new`, run({ id: "eval_new", name: "Big" }));
+    const { user, router } = await renderApp(projectPath("evals?add=true&dataset=dset_support"));
+    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Big");
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
+    await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
+    expect(await within(dialog).findByText("Free for 10,000 calls; every model's price is zero")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Start eval" }));
+    let confirm = await screen.findByRole("alertdialog", { name: "Send 10,000 calls?" });
+    expect(confirm).toHaveTextContent("The models are free, but every call counts against your limits");
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(requests("POST", EVALS)).toHaveLength(0);
+
+    estimate = { calls: 10000, cost: "640.06", converted_cost: "640.06", currency: "USD", complete: true };
+    await user.clear(within(dialog).getByRole("textbox", { name: "Calls at once" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Calls at once" }), "8");
+    await user.click(within(dialog).getByRole("button", { name: "Remove scorer 1" }));
+    expect(await within(dialog).findByText("About $640.06 for 10,000 calls")).toBeInTheDocument();
+    await user.keyboard(ctrlEnter);
+    confirm = await screen.findByRole("alertdialog", { name: "Send 10,000 calls?" });
+    expect(confirm).toHaveTextContent("It may cost about $640.06");
+    await user.click(within(confirm).getByRole("button", { name: "Start eval" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ eval: "eval_new" }));
+    expect(requests("POST", EVALS)).toHaveLength(1);
+  });
+
+  it("names a lower bound when it asks before a large eval", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-4o" })] });
+    evalsApi([]);
+    on("POST", `${EVALS}/estimate`, { calls: 1000, cost: "12", converted_cost: "12", currency: "USD", complete: false });
+    const { user } = await renderApp(projectPath("evals?add=true&dataset=dset_support"));
+    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Big");
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
+    await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
+    await within(dialog).findByText(/At least \$12/);
+    await user.click(within(dialog).getByRole("button", { name: "Start eval" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Send 1,000 calls?" });
+    expect(confirm).toHaveTextContent("It costs at least $12.00, as some models have no price");
   });
 
   it("shows only the datasets to someone who may not see evals, and pages through many evals", async () => {

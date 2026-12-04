@@ -18043,7 +18043,7 @@
           "projects"
         ],
         "summary": "Cancels an eval: calls in flight end, and no more start. Results so far stay.",
-        "description": "**Right:** `evals.run` on the project in the path.",
+        "description": "The eval is `cancelled` at once. Its calls in flight stop within seconds on\nevery gateway, and its results that hadn't ended are `skipped`; calls answered before keep\ntheir replies and cost.\n\n**Right:** `evals.run` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectEvalsEvalCancel",
         "parameters": [
           {
@@ -34520,7 +34520,7 @@
           "tool": {
             "type": "string",
             "description": "The MCP tool it called.",
-            "example": "get_orgs_org_usage"
+            "example": "get_org_usage"
           }
         }
       },
@@ -35372,6 +35372,8 @@
           "done",
           "failed",
           "open",
+          "running",
+          "skipped",
           "cost",
           "input_tokens",
           "output_tokens",
@@ -35424,7 +35426,7 @@
           "open": {
             "type": "integer",
             "format": "int64",
-            "description": "Items still to send."
+            "description": "Items still to send, `running` included; 0 once the run ended."
           },
           "output_tokens": {
             "type": "integer",
@@ -35447,12 +35449,22 @@
               }
             ]
           },
+          "running": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items whose call is under way now; 0 once the run ended."
+          },
           "scorers": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScorerSummary"
             },
             "description": "Per scorer, how its replies did; only on one eval, empty in a list of them."
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items the run ended before their call did, such as when it was cancelled."
           }
         }
       },
@@ -42249,7 +42261,7 @@
                 "tool": {
                   "type": "string",
                   "description": "The MCP tool it called.",
-                  "example": "get_orgs_org_usage"
+                  "example": "get_org_usage"
                 }
               }
             },
@@ -55207,7 +55219,7 @@
               "string",
               "null"
             ],
-            "description": "Why it failed."
+            "description": "Why it failed; on a `pending` or `skipped` result, why its last call ended."
           },
           "feedback": {
             "type": "array",
@@ -55255,7 +55267,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/RequestId",
-                "description": "The logged request; `null` before its call."
+                "description": "The logged request of its last call, also while it runs; `null` before its first."
               },
               {
                 "type": "null"
@@ -55275,7 +55287,7 @@
           },
           "state": {
             "type": "string",
-            "description": "`pending`, `running`, `done` or `failed`."
+            "description": "`pending`, `running`, `done`, `failed`, or `skipped` when the run ended first."
           },
           "text": {
             "type": [

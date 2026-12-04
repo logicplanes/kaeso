@@ -128,7 +128,7 @@ def test_the_running_requests_answer_at_once_with_what_runs_now(install: Install
 
     async def steps(c: Client):
         return await c.call_tool(
-            "get_orgs_org_projects_project_logs_running",
+            "get_project_logs_running",
             {"org": install.org, "project": install.project, "agent_model": "claude"},
             read_timeout_seconds=15,
         )
