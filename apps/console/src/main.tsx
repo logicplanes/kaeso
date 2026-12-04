@@ -7,7 +7,7 @@ import { queryClient } from "./query";
 import { createAppRouter, loadPageChunks } from "./router";
 import { RouterLink } from "./shell/router-link";
 import { AppToaster } from "./shell/toaster";
-import { apply, load, resolve, storedChoice } from "./i18n";
+import { apply, load, resolve, storedChoice, translateRoutes } from "./i18n";
 import { I18nProvider } from "./i18n/provider";
 import "./styles.css";
 
@@ -15,6 +15,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 
 const router = createAppRouter();
+translateRoutes(router);
 void loadPageChunks(router, window.location.pathname);
 
 void load(resolve(storedChoice())).then((initial) => {

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { catalogs } from "./scripts/catalogs.mjs";
 
 const gateway = process.env.KAESO_GATEWAY_URL ?? `http://127.0.0.1:${process.env.KAESO_GATEWAY_PORT ?? 18080}`;
 const cacheDir = process.env.KAESO_VITE_CACHE ?? "node_modules/.vite";
@@ -238,6 +239,7 @@ export default defineConfig({
     libraryBuild(),
     uiEntryImports(),
     routePreloads(),
+    catalogs(),
     themeInit(),
     fontPreload(),
     robotsMeta(),

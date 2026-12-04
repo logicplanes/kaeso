@@ -1,6 +1,6 @@
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { afterEach, describe, expect, it } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { contextLabel, decisionLabels, dialectPill, tierLabels, unitPriceLabels } from "./model-fields";
 import { changedFields, decisionsOf, draftFrom, draftProblem, editBase, inCurrency, inOrgCurrency, startDraft } from "./model-form";
 import { moneyIn } from "~/format/currency";
@@ -75,11 +75,11 @@ describe("unitPriceLabels", () => {
 
   it("puts the conditions in the brackets and between the commas of the reader's language", async () => {
     const f = { unit_prices: [{ per: "image", of: "output", usd: "0.04", quality: "low", resolution: "1K" }] };
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     const [zh] = unitPriceLabels(f, dollars);
     expect(zh).toMatch(/（low、1K）$/);
     expect(zh).not.toMatch(/[(),]/);
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(unitPriceLabels(f, dollars)[0]).toMatch(/ \(low, 1K\)$/);
   });
 

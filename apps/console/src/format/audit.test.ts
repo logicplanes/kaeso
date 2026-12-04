@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AUDIT_ACTIONS, auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "./audit";
@@ -47,7 +47,7 @@ describe("rights change summary", () => {
   });
 
   it("is written in German", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(
       rightsChangeSummary({ name: "Lead", rights: ["a"], project_rights: [] }, { name: "Lead", rights: ["b"], project_rights: ["c"] }, (r) => r.toUpperCase()),
     ).toBe("Lead: + B, − A; in jedem Projekt + C");
@@ -114,10 +114,10 @@ describe("audit actions", () => {
   });
 
   it("are named in German and Chinese", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(auditActionLabel("security.sso_delete")).toBe("Single Sign-on getrennt");
     expect(auditActionOptions()[0]?.label).toBe("Aliase: jede Aktion");
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     expect(auditActionLabel("key.archive")).toBe("已归档密钥");
   });
 });
@@ -174,7 +174,7 @@ describe("target kinds", () => {
       "Key",
     ]);
     expect(targetKindLabel("teleport")).toBe("teleport");
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(kinds.map(targetKindLabel)).toEqual([
       "Benutzer",
       "Organisation",

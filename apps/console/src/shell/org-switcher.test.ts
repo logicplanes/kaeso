@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { deletionCaption } from "./org-switcher";
 
 describe("deletion caption", () => {
@@ -11,7 +11,7 @@ describe("deletion caption", () => {
     expect(deletionCaption("2027-01-05T12:00:00", now)).toBe("Deletion on 5 Jan 2027");
   });
   it("writes the day the reader's way in another language", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(deletionCaption("2026-10-20T12:00:00", now)).toBe("Löschung am 20. Okt.");
   });
   it("still says what is happening without a day", () => {

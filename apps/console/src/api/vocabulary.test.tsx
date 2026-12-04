@@ -1,7 +1,8 @@
 import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
-import { apply, load, type Locale } from "~/i18n";
+import { type Locale } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import german from "~/i18n/locales/de/rights.json";
 import { ORG, PROJECT, catalogue, signedIn } from "~/test/fixtures";
 import { member, paged } from "~/test/fixtures/org";
@@ -12,7 +13,7 @@ import { api, data } from "./client";
 import { rightEnglish, translateBody } from "./vocabulary";
 
 const speak = async (l: Locale) => {
-  apply(await load(l));
+  await applyLanguage(l);
   setFormatLocale(l);
 };
 afterEach(() => speak("en"));

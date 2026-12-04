@@ -4,7 +4,7 @@ import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { DataTable } from "@logicplanes/kaeso-ui";
 import { logRow } from "~/test/fixtures/project-logs";
 import { externalSource } from "~/test/fixtures/project";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { COLUMNS, isEmbedding, isRerank, logColumns, logsLayout, providerInModel, type LogsLayout } from "./columns";
 
 const OPTIONAL = ["source", "request", "agent", "client", "alias", "formats", "cache", "fallbacks", "upstream"];
@@ -24,10 +24,10 @@ describe("logsLayout", () => {
   it("keeps every column at full width in a 1440 pixel window, in every language", async () => {
     const grid1440 = 1136;
     for (const language of ["en", "de", "zh-CN"] as const) {
-      apply(await load(language));
+      await applyLanguage(language);
       expect(logsLayout(grid1440, false, true, shown), language).toBe("wide");
     }
-    apply(await load("en"));
+    await applyLanguage("en");
   });
 });
 
@@ -96,12 +96,12 @@ describe("logColumns", () => {
   });
 
   it("gives the phone's Started column room for its whole header in Chinese", async () => {
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     try {
       table("phone");
       expect(screen.getAllByRole("row")[1]?.style.gridTemplateColumns).toMatch(/^96px 80px /);
     } finally {
-      apply(await load("en"));
+      await applyLanguage("en");
     }
   });
 

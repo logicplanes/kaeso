@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { usage } from "~/test/fixtures/shell";
 import { moneyIn } from "~/format/currency";
 import { totals } from "./usage-panels";
@@ -18,10 +18,10 @@ describe("usage sums", () => {
   });
 
   it("says under a cent in a whole phrase in German and Chinese", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     setFormatLocale("de");
     expect(periodUSD("0.001")).toBe("unter 0,01\u00a0$");
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     setFormatLocale("zh-CN");
     expect(periodUSD("0.001")).toBe("低于 $0.01");
     setFormatLocale("en");
