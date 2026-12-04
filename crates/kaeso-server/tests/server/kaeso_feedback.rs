@@ -217,6 +217,7 @@ async fn receiver() -> (Shared, String) {
     (shared, format!("{base}/v1/releases.json"))
 }
 
+// The usage report on by configuration, so every test shows feedback working beside a report that goes out.
 async fn start(s: &TestServices, url: &str, extra: &[(&str, &str)]) -> App {
     let mut env = vec![
         ("KAESO_UPDATES_RELEASES_URL", url),
@@ -481,6 +482,9 @@ async fn it_is_off_with_its_setting_and_without_release_checks_but_not_without_t
     let s = TestServices::start().await;
     let app = start(&s, &url, &[("KAESO_USAGE_REPORT", "off")]).await;
     let owner = app.setup().await;
+    let report = app.get("/instance/usage-report", &owner.cookie).await.body;
+    assert_eq!(report["sending"], false, "`off` turns the report off");
+    assert_eq!(report["stopped_by"], "config");
     assert!(
         offered(&app, &owner).await,
         "feedback doesn't ride on the report"
@@ -520,7 +524,8 @@ async fn it_is_off_with_its_setting_and_without_release_checks_but_not_without_t
 async fn instance_admins_turn_it_off_for_everyone_and_the_reports_switch_leaves_it_alone() {
     let s = TestServices::start().await;
     let (_r, url) = receiver().await;
-    let app = start(&s, &url, &[]).await;
+    // `KAESO_USAGE_REPORT` unset, so the report's console switch decides and isn't overridden by the configuration.
+    let app = start(&s, &url, &[("KAESO_USAGE_REPORT", "")]).await;
     let owner = app.setup().await;
     let (member, _) = common::join(
         &app,
@@ -572,18 +577,23 @@ async fn instance_admins_turn_it_off_for_everyone_and_the_reports_switch_leaves_
     .await
     .expect_status(StatusCode::OK);
     assert!(offered(&app, &owner).await);
-    app.call(
-        Method::PATCH,
-        "/instance/usage-report",
-        Some(json!({ "enabled": false })),
-        Some(&owner.cookie),
-    )
-    .await
-    .expect_status(StatusCode::OK);
-    assert!(
-        offered(&app, &owner).await,
-        "the usage report's switch is the report's alone"
-    );
+    for enabled in [true, false] {
+        let report = app
+            .call(
+                Method::PATCH,
+                "/instance/usage-report",
+                Some(json!({ "enabled": enabled })),
+                Some(&owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::OK)
+            .body;
+        assert_eq!(report["sending"], enabled, "the switch decides the report");
+        assert!(
+            offered(&app, &owner).await,
+            "the usage report's switch is the report's alone"
+        );
+    }
     let audit = app
         .get(
             "/instance/audit-log?action=instance.feedback",
