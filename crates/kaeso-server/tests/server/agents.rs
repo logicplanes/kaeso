@@ -202,7 +202,35 @@ async fn tool(app: &App, token: &str, name: &str, args: Value) -> Value {
     .await
     .expect_status(StatusCode::OK);
     assert_eq!(r.body["id"], 7, "{:?}", r.body);
-    r.body["result"].clone()
+    let result = r.body["result"].clone();
+    meets_output_schema(name, &result);
+    result
+}
+
+// Clients such as the official SDKs check `structuredContent` against the tool's output schema
+// and refuse a result that doesn't match, so every call these tests make is checked the same way.
+fn meets_output_schema(name: &str, result: &Value) {
+    let Some(schema) = kaeso_server::mcp::tools::catalogue()
+        .get(name)
+        .and_then(|t| t.output_schema.clone())
+    else {
+        return;
+    };
+    if result["isError"] == true {
+        return;
+    }
+    let structured = result.get("structuredContent");
+    assert!(
+        structured.is_some(),
+        "{name} has an output schema but answered without structuredContent"
+    );
+    let structured = structured.unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(structured)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{name}: {errors:?}\n{structured}");
 }
 
 async fn mcp_at(app: &App, token: &str, uri: &str, method: &str, params: Value) -> common::Resp {
@@ -2516,18 +2544,24 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
     );
 
     let long = "a".repeat(60_000);
-    let mut create = at.clone();
-    create["body"] = json!({
-        "name": "long-one",
-        "version": { "messages": [{ "role": "system", "content": long }] },
-    });
-    let created = tool(&app, &a.access, "post_project_prompts", create).await;
-    assert_eq!(created["isError"], false, "{created:?}");
+    app.post(
+        &format!("/orgs/{}/projects/{project}/prompts", owner.org_id),
+        json!({
+            "name": "long-one",
+            "version": { "messages": [{ "role": "system", "content": long }] },
+        }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
     let mut read = at.clone();
     read["prompt"] = json!("long-one");
     read["version"] = json!("latest");
     let version = tool(&app, &a.access, "get_project_prompt_version", read).await;
-    assert_eq!(version["isError"], false);
+    assert_eq!(
+        version["isError"], true,
+        "a tool with an output schema sends a result it has to cut as an error"
+    );
     let text = version["content"][0]["text"].as_str().unwrap();
     assert!(text.len() < 48_200, "{}", text.len());
     assert!(
@@ -3687,4 +3721,220 @@ async fn a_subscription_hears_when_its_agent_turns_on_a_toolset() {
         .await
         .expect_status(StatusCode::OK);
     assert_eq!(legacy.body["error"]["code"], -32601);
+}
+
+async fn call_2026(app: &App, token: &str, name: &str, params: Value, elicitation: bool) -> Value {
+    let mut params = params;
+    let mut meta = json!({ "io.modelcontextprotocol/protocolVersion": "2026-07-28" });
+    if elicitation {
+        meta["io.modelcontextprotocol/clientCapabilities"] = json!({ "elicitation": {} });
+    }
+    params["_meta"] = meta;
+    params["name"] = json!(name);
+    let r = app
+        .raw(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/mcp")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header("mcp-protocol-version", "2026-07-28")
+                .header("mcp-method", "tools/call")
+                .header("mcp-name", name)
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": params })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    r.body["result"].clone()
+}
+
+#[tokio::test]
+async fn results_name_the_server_and_destructive_tools_ask_the_user_first() {
+    let (_s, app, owner) = setup().await;
+    let project = common::first_project(&app, &owner).await;
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(
+            &owner.org_id,
+            &["org.view"],
+            &["project.view", "keys.all.view", "keys.all.manage"],
+        ),
+    )
+    .await;
+    let keys = format!("/orgs/{}/projects/{project}/keys", owner.org_id);
+    let new_key = |name: &'static str| {
+        let app = &app;
+        let keys = keys.clone();
+        let cookie = owner.cookie.clone();
+        async move {
+            app.post(&keys, json!({ "name": name }), Some(&cookie))
+                .await
+                .expect_status(StatusCode::CREATED)
+                .body["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        }
+    };
+    let state_of = |key: String| {
+        let app = &app;
+        let keys = keys.clone();
+        let cookie = owner.cookie.clone();
+        async move {
+            app.get(&format!("{keys}/{key}"), &cookie)
+                .await
+                .expect_status(StatusCode::OK)
+                .body["state"]
+                .clone()
+        }
+    };
+    let first = new_key("first").await;
+    let args = |key: &str| json!({ "org": owner.org_id, "project": project, "key": key, "agent_model": "claude" });
+
+    let listed = mcp_at(
+        &app,
+        &a.access,
+        "/mcp?toolsets=all",
+        "tools/list",
+        json!({}),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let find = |name: &str| {
+        listed.body["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == name)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        find("post_project_key_disable")["annotations"]["destructiveHint"],
+        true
+    );
+    assert_eq!(
+        find("post_project_key_enable")["annotations"]["destructiveHint"],
+        false
+    );
+    let key_schema = &find("get_project_key")["outputSchema"];
+    assert_eq!(key_schema["type"], "object");
+    assert!(
+        key_schema["properties"]["state"].is_object(),
+        "{key_schema}"
+    );
+    let read = call_2026(
+        &app,
+        &a.access,
+        "get_project_key",
+        json!({ "arguments": args(&first) }),
+        true,
+    )
+    .await;
+    assert_eq!(
+        read["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "kaeso"
+    );
+    meets_output_schema("get_project_key", &read);
+
+    let asked = call_2026(
+        &app,
+        &a.access,
+        "post_project_key_disable",
+        json!({ "arguments": args(&first) }),
+        true,
+    )
+    .await;
+    assert_eq!(asked["resultType"], "input_required", "{asked}");
+    let request = &asked["inputRequests"]["confirm"];
+    assert_eq!(request["method"], "elicitation/create");
+    assert_eq!(request["params"]["mode"], "form");
+    let message = request["params"]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("Release helper asks to call post_project_key_disable on ")
+            && message.ends_with("Allow it?"),
+        "{message}"
+    );
+    let state = asked["requestState"].as_str().unwrap().to_owned();
+    assert_eq!(state_of(first.clone()).await, "active");
+
+    let answered = |action: &'static str, state: String, key: String| {
+        let app = &app;
+        let access = a.access.clone();
+        let arguments = args(&key);
+        async move {
+            call_2026(
+                app,
+                &access,
+                "post_project_key_disable",
+                json!({ "arguments": arguments, "inputResponses": { "confirm": { "action": action } }, "requestState": state }),
+                true,
+            )
+            .await
+        }
+    };
+    let declined = answered("decline", state.clone(), first.clone()).await;
+    assert_eq!(declined["isError"], true, "{declined}");
+    assert!(
+        declined["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("didn't allow")
+    );
+    assert_eq!(state_of(first.clone()).await, "active");
+    let tampered = answered("accept", format!("{state}x"), first.clone()).await;
+    assert_eq!(
+        tampered["resultType"], "input_required",
+        "a changed state asks again"
+    );
+    let second = new_key("second").await;
+    let other_key = answered("accept", state.clone(), second.clone()).await;
+    assert_eq!(
+        other_key["resultType"], "input_required",
+        "an answer holds only for the call it was asked for"
+    );
+    assert_eq!(state_of(second.clone()).await, "active");
+    let allowed = answered("accept", state.clone(), first.clone()).await;
+    assert_eq!(allowed["resultType"], "complete", "{allowed}");
+    assert_eq!(allowed["isError"], false, "{allowed}");
+    assert_eq!(
+        allowed["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "kaeso"
+    );
+    assert_eq!(state_of(first.clone()).await, "disabled");
+    let through_call_tool = call_2026(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "arguments": { "name": "post_project_key_disable", "arguments": args(&second) } }),
+        true,
+    )
+    .await;
+    assert_eq!(through_call_tool["resultType"], "input_required");
+
+    let without = call_2026(
+        &app,
+        &a.access,
+        "post_project_key_disable",
+        json!({ "arguments": args(&second) }),
+        false,
+    )
+    .await;
+    assert_eq!(
+        without["isError"], false,
+        "a client that can't answer gets the hint only: {without}"
+    );
+    assert_eq!(state_of(second).await, "disabled");
+    let third = new_key("third").await;
+    let legacy = tool(&app, &a.access, "post_project_key_disable", args(&third)).await;
+    assert_eq!(legacy["isError"], false, "{legacy}");
+    assert!(
+        legacy.get("_meta").is_none(),
+        "older versions name the server in initialize"
+    );
 }

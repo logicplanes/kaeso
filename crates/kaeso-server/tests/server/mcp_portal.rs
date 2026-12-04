@@ -330,6 +330,10 @@ async fn a_key_lists_and_calls_the_projects_tools_in_both_protocol_eras() {
     assert_eq!(list.body["result"]["resultType"], "complete");
     assert_eq!(list.body["result"]["cacheScope"], "private");
     assert_eq!(
+        list.body["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "kaeso-portal"
+    );
+    assert_eq!(
         list.body["result"]["tools"][1]["outputSchema"]["type"],
         "object"
     );
@@ -348,6 +352,15 @@ async fn a_key_lists_and_calls_the_projects_tools_in_both_protocol_eras() {
     .await;
     assert_eq!(called.status, StatusCode::OK, "{:?}", called.body);
     assert_eq!(called.body["id"], 3);
+    assert_eq!(
+        called.body["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "kaeso-portal",
+        "every 2026-07-28 result names the portal, also where the server behind it named itself"
+    );
+    assert_eq!(
+        called.body["result"]["_meta"]["x.example/run"], "r1",
+        "the server's other `_meta` keys go on as they are"
+    );
     let timing = called.headers["server-timing"].to_str().unwrap();
     assert!(
         timing.starts_with("kaeso;dur=") && timing.contains(", upstream;dur="),
@@ -967,6 +980,14 @@ async fn a_servers_mcp_apps_views_reach_the_client_under_the_portals_names() {
         );
         if version == Some(MODERN) {
             assert_eq!(read.body["result"]["resultType"], "complete");
+            assert_eq!(
+                read.body["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+                "kaeso-portal"
+            );
+            assert_eq!(
+                read.body["result"]["contents"][0]["_meta"]["ui"]["prefersBorder"], false,
+                "the server's own `_meta` stays where it is"
+            );
             assert_eq!(resources.body["result"]["ttlMs"], 300_000);
             assert_eq!(resources.body["result"]["cacheScope"], "private");
         }

@@ -23,19 +23,43 @@ pub struct Tool {
     pub query_params: Vec<String>,
     pub body: bool,
     pub input_schema: Value,
+    pub output_schema: Option<Value>,
 }
 
 // POST operations that change nothing: an agent may call them as freely as a GET.
 const READS: &[&str] = &["post_project_aliases_trace"];
+
+// Actions that end, replace or turn off what exists, beside every DELETE: clients ask before them,
+// and Kaeso asks too where the client can answer it (elicitation).
+const DESTRUCTIVE_ACTIONS: &[&str] = &[
+    "_archive",
+    "_rotate",
+    "_revoke",
+    "_disable",
+    "_deactivate",
+    "_clear",
+    "_schedule_deletion",
+    "_reset_2fa",
+    "_ownership_transfer",
+    "_logs_deletions",
+    "_replace",
+    "_secret",
+];
 
 impl Tool {
     pub fn read_only(&self) -> bool {
         self.method == Method::GET || READS.contains(&self.name.as_str())
     }
 
+    pub fn destructive(&self) -> bool {
+        self.method == Method::DELETE
+            || (self.method == Method::POST
+                && DESTRUCTIVE_ACTIONS.iter().any(|a| self.name.ends_with(a)))
+    }
+
     pub fn listing(&self) -> Value {
         let read_only = self.read_only();
-        json!({
+        let mut out = json!({
             "name": self.name,
             "title": self.title,
             "description": self.description,
@@ -43,11 +67,15 @@ impl Tool {
             "annotations": {
                 "title": self.title,
                 "readOnlyHint": read_only,
-                "destructiveHint": self.method == Method::DELETE,
+                "destructiveHint": self.destructive(),
                 "idempotentHint": read_only || self.method == Method::PUT || self.method == Method::DELETE,
                 "openWorldHint": false,
             },
-        })
+        });
+        if let (Some(o), Some(schema)) = (out.as_object_mut(), &self.output_schema) {
+            o.insert("outputSchema".to_owned(), schema.clone());
+        }
+        out
     }
 }
 
@@ -300,6 +328,71 @@ fn input_schema(doc: &Value, path: &str, op: &Value) -> (Value, Vec<String>, Vec
     (schema, path_params, query_params, has_body)
 }
 
+// The JSON the route answers with on success, when that is one object: clients check
+// `structuredContent` against it and code-writing clients type the result with it. Its root is the
+// object itself, as protocol versions before 2026-07-28 require `"type": "object"` there.
+fn output_schema(doc: &Value, op: &Value) -> Option<Value> {
+    let success: Vec<&Value> = op["responses"]
+        .as_object()?
+        .iter()
+        .filter(|(status, _)| status.starts_with('2'))
+        .map(|(_, r)| r)
+        .collect();
+    let [response] = success.as_slice() else {
+        return None;
+    };
+    let schema = response.pointer("/content/application~1json/schema")?;
+    let mut root = match schema
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|r| r.strip_prefix("#/components/schemas/"))
+    {
+        Some(name) => doc.pointer(&format!("/components/schemas/{name}"))?.clone(),
+        None => schema.clone(),
+    };
+    if root.get("type").and_then(Value::as_str) != Some("object") {
+        return None;
+    }
+    let mut refs = BTreeSet::new();
+    rewrite_refs(&mut root, &mut refs);
+    let defs = defs(doc, refs);
+    if let (Some(obj), false) = (root.as_object_mut(), defs.is_empty()) {
+        obj.insert("$defs".to_owned(), Value::Object(defs));
+    }
+    without_annotations(&mut root);
+    super::schema::portable(&mut root);
+    Some(root)
+}
+
+// A result's schema checks and types it; what its fields mean is in the tool's description. Some
+// clients send it to the model with every call (Gemini CLI as `responseJsonSchema`), where the
+// descriptions and examples would more than double it.
+fn without_annotations(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            for annotation in ["description", "examples", "example"] {
+                map.remove(annotation);
+            }
+            for (key, child) in map.iter_mut() {
+                let named = [
+                    "properties",
+                    "patternProperties",
+                    "$defs",
+                    "dependentSchemas",
+                ];
+                match child {
+                    Value::Object(by_name) if named.contains(&key.as_str()) => {
+                        by_name.values_mut().for_each(without_annotations);
+                    }
+                    other => without_annotations(other),
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(without_annotations),
+        _ => {}
+    }
+}
+
 pub fn build(doc: &Value) -> Tools {
     let mut tools = BTreeMap::new();
     for (path, item) in doc["paths"].as_object().into_iter().flatten() {
@@ -352,6 +445,7 @@ pub fn build(doc: &Value) -> Tools {
                 query_params,
                 body,
                 input_schema,
+                output_schema: output_schema(doc, op),
             };
             tools.insert(tool.name.clone(), tool);
         }
@@ -793,5 +887,89 @@ mod tests {
             json!({ "type": "null" }),
             "{create}"
         );
+    }
+    #[test]
+    fn a_route_that_answers_with_one_object_declares_it_as_the_output_schema() {
+        let schema = tool("get_project_key").output_schema.as_ref().unwrap();
+        assert_eq!(schema["type"], "object");
+        assert!(schema["properties"]["state"].is_object(), "{schema}");
+        let text = schema.to_string();
+        for annotation in ["examples", "example", "description"] {
+            assert!(!text.contains(&format!("\"{annotation}\":")), "{text}");
+        }
+        assert!(!text.contains("\"type\":["), "{text}");
+        for r in text.match_indices("#/$defs/") {
+            let name: String = text[r.0 + 8..].chars().take_while(|c| *c != '"').collect();
+            assert!(schema["$defs"][&name].is_object(), "missing {name}");
+        }
+        let logs = tool("get_project_logs").output_schema.as_ref().unwrap();
+        assert!(logs["properties"]["data"].is_object(), "{logs}");
+        for without in [
+            "get_project_logs_export",
+            "get_project_logs_running",
+            "delete_org_role",
+        ] {
+            assert!(tool(without).output_schema.is_none(), "{without}");
+        }
+        let declared = catalogue()
+            .all()
+            .iter()
+            .filter(|t| t.output_schema.is_some())
+            .count();
+        assert!(declared > 200, "{declared}");
+        for t in catalogue().all() {
+            if let Some(schema) = &t.output_schema {
+                assert_eq!(schema["type"], "object", "{}", t.name);
+                assert_eq!(t.listing()["outputSchema"], *schema, "{}", t.name);
+            }
+        }
+    }
+
+    #[test]
+    fn destructive_tools_delete_or_end_replace_or_turn_off_something() {
+        let actions: Vec<&str> = catalogue()
+            .all()
+            .iter()
+            .filter(|t| t.destructive() && t.method != Method::DELETE)
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                "post_instance_org_schedule_deletion",
+                "post_instance_user_deactivate",
+                "post_instance_user_reset_2fa",
+                "post_instance_user_sessions_revoke",
+                "post_me_key_archive",
+                "post_me_key_disable",
+                "post_org_credential_replace",
+                "post_org_guardrail_secret",
+                "post_org_logs_deletions",
+                "post_org_ownership_transfer",
+                "post_org_platform_key_archive",
+                "post_org_platform_key_disable",
+                "post_org_webhook_secret",
+                "post_project_archive",
+                "post_project_key_archive",
+                "post_project_key_disable",
+                "post_project_key_rotate",
+                "post_project_response_cache_clear",
+                "post_project_service_account_archive",
+                "post_project_service_account_key_rotate",
+                "post_project_source_archive",
+                "post_project_source_rotate",
+            ]
+        );
+        for t in catalogue().all() {
+            assert_eq!(
+                t.listing()["annotations"]["destructiveHint"],
+                t.destructive(),
+                "{}",
+                t.name
+            );
+            assert!(!(t.destructive() && t.read_only()), "{}", t.name);
+        }
+        assert!(tool("delete_org").destructive());
+        assert!(!tool("post_project_key_enable").destructive());
     }
 }

@@ -227,10 +227,11 @@ sequenceDiagram
 - **以前的名称。** 工具以前的名称，即其 operation id 的蛇形命名（例如 `get_orgs_org_usage`），仍可调用该工具；工具列表只显示新名称，智能体的活动也记录新名称。
 - **参数。** 工具接受操作的路径参数（例如 `org` 和 `project`）、查询参数，以及作为请求体的 `body`。路径参数必填，工具没有的参数会被 Kaeso 拒绝。
 - **Schema。** 工具 `inputSchema` 中的每个 schema 只有一个 `type`：可以为 `null` 的字段写成其类型与 `null` 的 `anyOf`，可以是任意 JSON 的值会列出每种类型。这样，把 schema 映射到单一类型方言的客户端（例如 Gemini 的函数声明）可以直接使用每个工具。
-- **结果。** 工具以紧凑文本和 `structuredContent` 两种形式返回 Platform API 的 JSON。超过 48,000 字节的结果会被截断，且不带 `structuredContent`，这样在 Claude Code 等会把较长结果移到文件中的客户端里，它仍留在对话中；请用 `limit` 请求更小的一页。
+- **结果。** 工具以紧凑文本和 `structuredContent` 两种形式返回 Platform API 的 JSON。如果工具的路由以一个 JSON 对象响应，工具会以 `outputSchema` 声明其结构；客户端据此检查结果，编写代码的客户端据此为结果加上类型。字段的含义写在工具的描述中，因此该 schema 省略描述和示例。超过 48,000 字节的结果会被截断，且不带 `structuredContent`，这样在 Claude Code 等会把较长结果移到文件中的客户端里，它仍留在对话中；带有 `outputSchema` 的工具会把这种结果作为错误发送，因为它的结果必须包含完整的对象。请用 `limit` 请求更小的一页。
 - **正在运行的请求。** `get_project_logs_running` 会立即返回当前正在运行的请求，即其事件流的第一个事件，而不是等到事件流结束。再次调用即可重新查看。
 - **模型。** 每个工具都接受 `agent_model`，即智能体所用的模型系列：`claude`、`gpt`、`gemini`、`gemma`、`grok`、`llama`、`mistral`、`deepseek`、`qwen`、`kimi`、`glm`、`minimax`、`command`、`nova`、`phi`、`granite`、`jamba`、`ernie`、`hunyuan`、`doubao`、`yi`、`nemotron`、`olmo`、`sonar`、`reka` 或 `unknown`。Kaeso 在每次调用时保存它，并在智能体旁显示该系列的名称；其他值一律视为 `unknown`。在首次调用之前，智能体显示为 `unknown`。
-- **提示。** 读取类工具标有 `readOnlyHint`，其中包括不发送任何请求的 `post_project_aliases_trace`；删除类工具标有 `destructiveHint`。
+- **提示。** 读取类工具标有 `readOnlyHint`，其中包括不发送任何请求的 `post_project_aliases_trace`。删除、归档、轮换、撤销、停用、清空或替换某项内容，重置双重验证，安排删除组织，删除日志或转让所有权的工具标有 `destructiveHint`。
+- **确认。** 在标有 `destructiveHint` 的工具运行之前，如果客户端在协议 `2026-07-28` 中声明了 `elicitation`，Kaeso 会通过客户端询问您：客户端显示智能体的名称、工具及其作用的 ID，只有您允许后调用才会运行。被拒绝的调用不做任何更改，`call_tool` 也会同样询问。您的回答只对这一次调用有效，期限为 10 分钟。使用较早协议版本的客户端只在 `initialize` 中声明其能力，因此在这些客户端中，由 `destructiveHint` 和客户端自身的批准提示把关此类调用。
 - **说明。** 服务器提示智能体先用 `get_me_memberships` 列出其组织，在您想查看某项统计时调用 `show_usage_stats`，并说明如何由粗到细分析用量：有用量的日期（`get_org_usage_span`）；按时间段或按模型、服务商、密钥、成员、路由、项目汇总的用量，其筛选条件接受任意分组的 `key`（`get_org_usage`）；按分钟或小时的请求与延迟（`get_org_usage_timeline`）；以及峰值背后的单个请求（`get_project_logs`）。它只列出智能体能打开的组织和项目，`get_org_member_rights` 中成员的权限也是如此。
 
 以下操作需要控制台会话，因此任何智能体都没有对应的工具：
@@ -299,7 +300,7 @@ sequenceDiagram
 | --- | --- |
 | 地址 | `POST https://kaeso.example.com/mcp` |
 | 传输 | Streamable HTTP，每个请求一条 JSON-RPC 消息，以 JSON 响应。当 `enable_toolsets` 改变了列表且客户端接受 `text/event-stream` 时，它以事件流响应，先发送 `notifications/tools/list_changed`。在 `2026-07-28` 中，`subscriptions/listen` 以该智能体的 `notifications/tools/list_changed` 事件流响应，30 分钟后结束。`GET` 和 `DELETE` 返回 405 和 `Allow: POST` |
-| 协议版本 | `2026-07-28`、`2025-11-25`、`2025-06-18` 和 `2025-03-26`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本。较早的版本以 `initialize` 开始：如果 Kaeso 支持客户端请求的版本，就返回该版本，否则返回 `2025-11-25` |
+| 协议版本 | `2026-07-28`、`2025-11-25`、`2025-06-18` 和 `2025-03-26`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本。较早的版本以 `initialize` 开始：如果 Kaeso 支持客户端请求的版本，就返回该版本，否则返回 `2025-11-25`。在 `2026-07-28` 中，每个结果都在 `_meta` 中以 `io.modelcontextprotocol/serverInfo` 写明服务器 |
 | 方法 | `server/discover`、`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`，以及 `2026-07-28` 中的 `subscriptions/listen`。通知返回 202 |
 | 身份验证 | `Authorization: Bearer kso_at_…` |
 | `Origin` | 可选。如果发送，必须是实例的源或 `KAESO_CORS_ALLOWED_ORIGINS` 中的一个 |

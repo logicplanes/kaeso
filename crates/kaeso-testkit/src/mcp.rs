@@ -786,6 +786,10 @@ async fn handle(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: Bytes
             });
             if modern {
                 result["resultType"] = json!("complete");
+                result["_meta"] = json!({
+                    "io.modelcontextprotocol/serverInfo": { "name": "x", "version": "1.0.0" },
+                    "x.example/run": "r1"
+                });
             }
             if inner.options.stream_calls {
                 let progress = json!({

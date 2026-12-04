@@ -1,4 +1,5 @@
 pub mod cimd;
+pub mod confirm;
 pub mod meta;
 pub mod oauth;
 pub mod schema;
