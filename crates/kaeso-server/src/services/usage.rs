@@ -49,6 +49,9 @@ type Open = HashMap<BatchKey, UsageRow>;
 
 type ToolKey = (time::Date, Uuid, Uuid, Uuid);
 
+// What a shard hands the journal, under the write it belongs to.
+type Journaled<T> = Vec<(Uuid, T)>;
+
 // Requests add to the shard of their thread, so finishing ones never wait on each other. A
 // flush and `pending` hold `rows` across every shard: a limit never sees a flush half done.
 //
@@ -70,14 +73,14 @@ pub struct Batch {
 struct Shard {
     rows: Open,
     write: Uuid,
-    journal: Vec<(Uuid, UsageRow)>,
+    journal: Journaled<UsageRow>,
 }
 
 #[derive(Debug)]
 struct ToolShard {
     calls: HashMap<ToolKey, (i64, i64)>,
     write: Uuid,
-    journal: Vec<(Uuid, ToolUsageRow)>,
+    journal: Journaled<ToolUsageRow>,
 }
 
 #[derive(Debug)]
@@ -356,7 +359,7 @@ impl Batch {
     }
 
     // What the journal hasn't written yet, under the writes it belongs to.
-    fn journal_lines(&self) -> (Vec<(Uuid, UsageRow)>, Vec<(Uuid, ToolUsageRow)>) {
+    fn journal_lines(&self) -> (Journaled<UsageRow>, Journaled<ToolUsageRow>) {
         let rows = self
             .open
             .iter()
