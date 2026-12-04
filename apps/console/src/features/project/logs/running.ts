@@ -53,6 +53,9 @@ export function runningMatch(f: LogFilters, today: string): boolean {
 }
 
 const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
+// Requests start and end several times a second on a busy project, and each change draws the whole table again: the rows
+// change at most once a second, and at once after a quiet second.
+const PUBLISH_EVERY_MS = 1000;
 // The log writer inserts a finished request within about a second; a row that isn't there yet is asked for again.
 const LAND_AFTER_MS = 1200;
 const LAND_TRIES = 8;
@@ -162,13 +165,23 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let landTimer: ReturnType<typeof setTimeout> | undefined;
+    let publishTimer: ReturnType<typeof setTimeout> | undefined;
+    let published = -Infinity;
     let total = 0;
 
     const sorted = () =>
       [...entries.values()].sort((a, b) => (a.started === b.started ? (a.row.id < b.row.id ? 1 : -1) : a.started < b.started ? 1 : -1)).map((e) => e.row);
-    const publish = () => {
+    const flush = () => {
+      clearTimeout(publishTimer);
+      publishTimer = undefined;
+      published = performance.now();
       const rows = sorted();
       show(() => ({ rows, total, ready: true }));
+    };
+    const publish = () => {
+      const wait = published + PUBLISH_EVERY_MS - performance.now();
+      if (wait <= 0) flush();
+      else publishTimer ??= setTimeout(flush, wait);
     };
     const forget = (id: string) => {
       landing.delete(id);
@@ -197,8 +210,11 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
       for (const [id] of landing) if (attempt >= LAND_TRIES) forget(id);
       // One update for the entries that landed and the rows they leave, so the page draws once.
       if (entries.size !== before) {
+        clearTimeout(publishTimer);
+        publishTimer = undefined;
+        published = performance.now();
         const rows = sorted();
-        show((s) => ({ rows, landed: found.length ? [...found, ...s.landed].slice(0, 500) : s.landed }));
+        show((s) => ({ rows, total, ready: true, landed: found.length ? [...found, ...s.landed].slice(0, 500) : s.landed }));
       }
       if (landing.size) landTimer = setTimeout(() => void land(attempt + 1), LAND_AFTER_MS);
     };
@@ -279,6 +295,7 @@ export function useRunningRows({ org, project, filters, enabled }: { org: string
       stopped = true;
       clearTimeout(timer);
       clearTimeout(landTimer);
+      clearTimeout(publishTimer);
       controller?.abort();
       document.removeEventListener("visibilitychange", visibility);
     };

@@ -1,45 +1,97 @@
-/** One clock for every number that counts up on the page: a frame loop that writes five times a second (once with reduced
- * motion), and none while the tab is hidden or nothing counts. */
 type Tick = (now: number) => void;
 
-const ticks = new Set<Tick>();
-let frame = 0;
-let last = 0;
+const TICK_MS = 200;
 
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const tickEvery = (): number => (reduced() ? 1000 : 200);
+// Each place that counts (a table row, a sheet's tiles) is watched once, however many numbers count in it.
+interface Place {
+  ticks: Set<Tick>;
+  shown: boolean;
+}
+const places = new Map<Element, Place>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let watcher: { of: unknown; seen: IntersectionObserver | null } | undefined;
 
-function step(now: number) {
-  frame = 0;
-  if (document.hidden || !ticks.size) return;
-  if (now - last >= tickEvery()) {
-    last = now;
-    for (const t of ticks) t(now);
-  }
-  frame = requestAnimationFrame(step);
+/** Whether numbers stay still: with reduced motion nothing on the page counts. */
+export const stillNumbers = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function write(place: Place, now: number) {
+  for (const tick of place.ticks) tick(now);
+}
+
+function writeShown() {
+  const now = performance.now();
+  for (const place of places.values()) if (place.shown) write(place, now);
+}
+
+function anyShown(): boolean {
+  for (const place of places.values()) if (place.shown) return true;
+  return false;
+}
+
+function step() {
+  timer = undefined;
+  if (document.hidden || !anyShown()) return;
+  writeShown();
+  timer = setTimeout(step, TICK_MS);
 }
 
 function start() {
-  if (!frame && ticks.size && !document.hidden) frame = requestAnimationFrame(step);
+  if (timer === undefined && !document.hidden && anyShown()) timer = setTimeout(step, TICK_MS);
 }
 
 function visibility() {
-  if (!document.hidden) start();
+  if (document.hidden) return;
+  writeShown();
+  start();
 }
 
-export function onTick(t: Tick): () => void {
-  if (!ticks.size) {
-    last = 0;
-    document.addEventListener("visibilitychange", visibility);
+// Rows the table keeps just above and below the screen, and a sheet's tiles under another sheet, aren't written until they show.
+function screen(): IntersectionObserver | null {
+  const of = typeof IntersectionObserver === "function" ? IntersectionObserver : null;
+  if (watcher?.of !== of)
+    watcher = {
+      of,
+      seen:
+        of &&
+        new of((entries) => {
+          const now = performance.now();
+          for (const e of entries) {
+            const place = places.get(e.target);
+            if (!place) continue;
+            place.shown = e.isIntersecting;
+            if (place.shown) write(place, now);
+          }
+          start();
+        }),
+    };
+  return watcher.seen;
+}
+
+/** One clock for every number that counts up on the page: `tick` writes five times a second while `el`'s row (or `el`, outside
+ * a table) is on screen, and never while the tab is hidden. */
+export function onTick(el: Element, tick: Tick): () => void {
+  if (!places.size) document.addEventListener("visibilitychange", visibility);
+  const at = el.closest("[role=row]") ?? el;
+  let place = places.get(at);
+  tick(performance.now());
+  if (!place) {
+    // On screen until the observer, which reports right after it starts watching, says otherwise.
+    place = { ticks: new Set(), shown: true };
+    places.set(at, place);
+    screen()?.observe(at);
   }
-  ticks.add(t);
-  t(performance.now());
+  place.ticks.add(tick);
   start();
+  const mine = place;
   return () => {
-    ticks.delete(t);
-    if (ticks.size) return;
+    mine.ticks.delete(tick);
+    if (!mine.ticks.size) {
+      places.delete(at);
+      watcher?.seen?.unobserve(at);
+    }
+    if (places.size) return;
     document.removeEventListener("visibilitychange", visibility);
-    cancelAnimationFrame(frame);
-    frame = 0;
+    clearTimeout(timer);
+    timer = undefined;
   };
 }

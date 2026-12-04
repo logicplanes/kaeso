@@ -5,7 +5,7 @@ import type { RunningPhase } from "~/api/generated/types";
 import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { outputRate, shownOutput, type LiveRow, type Output, type RunningState } from "./running";
-import { onTick } from "./ticker";
+import { onTick, stillNumbers } from "./ticker";
 import { startedLabel } from "./timing";
 
 export const phaseLabel = (phase: RunningPhase): string =>
@@ -22,11 +22,22 @@ export const phaseLabel = (phase: RunningPhase): string =>
 // Under a minute in tenths of a second, so the count moves; after that in whole seconds.
 export const elapsedText = (ms: number): string => formatDuration(Math.max(0, ms), { precise: ms < 60_000 });
 
-/** Text a clock writes straight into the page, so a count that moves redraws no row. `bare` takes the type of what holds
- * it, such as a tile's figures. */
-export function Ticking({ text, tone, bare }: { text: (now: number) => string; tone?: "secondary" | "tertiary" | undefined; bare?: boolean | undefined }) {
+/** Text a clock writes straight into the page, so a count that moves redraws no row; with reduced motion it shows `still` and
+ * never moves. `bare` takes the type of what holds it, such as a tile's figures. */
+export function Ticking({
+  text,
+  still,
+  tone,
+  bare,
+}: {
+  text: (now: number) => string;
+  still: string;
+  tone?: "secondary" | "tertiary" | undefined;
+  bare?: boolean | undefined;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const read = useRef(text);
+  const moving = !stillNumbers();
   const write = useRef((now: number) => {
     const el = ref.current;
     const next = read.current(now);
@@ -35,13 +46,14 @@ export function Ticking({ text, tone, bare }: { text: (now: number) => string; t
   // A row drawn again, such as one that just ended, shows its new text at once, not at the next tick.
   useLayoutEffect(() => {
     read.current = text;
-    write.current(performance.now());
+    if (moving) write.current(performance.now());
   });
-  useLayoutEffect(() => onTick((now) => write.current(now)), []);
-  if (bare) return <span ref={ref} />;
+  useLayoutEffect(() => (moving ? onTick(ref.current as HTMLSpanElement, (now) => write.current(now)) : undefined), [moving]);
+  const shown = moving ? undefined : still;
+  if (bare) return <span ref={ref}>{shown}</span>;
   return (
     <Text tabular tone={tone}>
-      <span ref={ref} />
+      <span ref={ref}>{shown}</span>
     </Text>
   );
 }
@@ -67,7 +79,7 @@ export function RunningStatus({ running, spinner }: { running: RunningState; spi
 export function RunningDuration({ running, bare }: { running: RunningState; bare?: boolean | undefined }) {
   const took = running.ended && (running.ended.durationMs === null ? "—" : formatDuration(running.ended.durationMs));
   if (took) return bare ? took : <Text tabular>{took}</Text>;
-  return <Ticking bare={bare} text={(now) => elapsedText(now - running.since)} />;
+  return <Ticking bare={bare} still="—" text={(now) => elapsedText(now - running.since)} />;
 }
 
 // Counts are written several times a second in every running row; one formatter per language serves them all.
@@ -83,6 +95,7 @@ const tokensText = (input: number | null, output: number | null) => `≈ ${input
 
 function counts(row: LiveRow, running: RunningState, output: ReadonlyMap<string, Output>) {
   return {
+    still: tokensText(running.inputTokens, null),
     text: (now: number) => {
       const o = output.get(row.id);
       return tokensText(running.inputTokens, o && (row.stream || o.to > 0) ? shownOutput(o, now, !!running.ended) : null);
@@ -97,12 +110,13 @@ function counts(row: LiveRow, running: RunningState, output: ReadonlyMap<string,
 export function RunningTokens({ row, output }: { row: LiveRow; output: ReadonlyMap<string, Output> }) {
   const running = row.running;
   if (!running) return null;
-  const { text, rate } = counts(row, running, output);
+  const { text, still, rate } = counts(row, running, output);
   return (
     <span className="inline-flex items-baseline gap-6">
-      <Ticking text={text} />
+      <Ticking text={text} still={still} />
       <Ticking
         tone="tertiary"
+        still=""
         text={(now) => {
           const r = rate(now);
           return r === null ? "" : t("logs.running.rate", "· {rate}/s", { rate: count(r) });
@@ -140,10 +154,11 @@ export function RunningSummary({ row, output }: { row: LiveRow; output: Readonly
         <Stat
           variant="tile"
           label={common.tokens()}
-          value={<Ticking bare text={tokens.text} />}
+          value={<Ticking bare text={tokens.text} still={tokens.still} />}
           detail={
             <Ticking
               bare
+              still={t("logs.inspector.estimated", "Estimated")}
               text={(now) => {
                 const r = tokens.rate(now);
                 return r === null ? t("logs.inspector.estimated", "Estimated") : t("logs.running.perSecond", "{rate} a second", { rate: formatNumber(r) });

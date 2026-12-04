@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runningView } from "~/test/fixtures/project-logs";
 import { view, type LiveRow, type Output, type RunningState } from "./running";
 import { RunningAnnouncer, RunningDuration, RunningStatus, RunningSummary, RunningTokens, Ticking, elapsedText, phaseLabel } from "./running-cells";
-import { onTick, tickEvery } from "./ticker";
+import { onTick, stillNumbers } from "./ticker";
 
 const state = (overrides: Partial<RunningState> = {}): RunningState => ({
   phase: "streaming",
@@ -22,7 +22,7 @@ let hidden = false;
 beforeEach(() => {
   reduced = false;
   hidden = false;
-  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout", "Date"] });
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduced && query.includes("reduce"), media: query }));
 });
@@ -33,58 +33,119 @@ afterEach(() => {
 });
 
 describe("the page's clock", () => {
-  it("writes five times a second, once with reduced motion, and never while hidden", () => {
+  it("writes five times a second, never while the tab is hidden, and at once when it shows again", () => {
     const seen: number[] = [];
-    const stop = onTick((now) => seen.push(now));
+    const stop = onTick(document.createElement("span"), (now) => seen.push(now));
     expect(seen).toHaveLength(1);
     vi.advanceTimersByTime(1000);
-    expect(seen.length).toBeGreaterThanOrEqual(5);
-    expect(seen.length).toBeLessThanOrEqual(6);
+    expect(seen).toHaveLength(6);
 
-    reduced = true;
-    expect(tickEvery()).toBe(1000);
-    const before = seen.length;
-    vi.advanceTimersByTime(2000);
-    expect(seen.length - before).toBeLessThanOrEqual(2);
-
-    reduced = false;
     hidden = true;
-    vi.advanceTimersByTime(100);
-    const whileHidden = seen.length;
+    document.dispatchEvent(new Event("visibilitychange"));
     vi.advanceTimersByTime(2000);
-    expect(seen).toHaveLength(whileHidden);
+    expect(seen).toHaveLength(6);
     hidden = false;
     document.dispatchEvent(new Event("visibilitychange"));
-    vi.advanceTimersByTime(500);
-    expect(seen.length).toBeGreaterThan(whileHidden);
+    expect(seen).toHaveLength(7);
+    vi.advanceTimersByTime(400);
+    expect(seen).toHaveLength(9);
 
     const second: number[] = [];
-    const stopSecond = onTick((now) => second.push(now));
+    const stopSecond = onTick(document.createElement("span"), (now) => second.push(now));
     stop();
-    vi.advanceTimersByTime(300);
-    const after = seen.length;
-    vi.advanceTimersByTime(300);
-    expect(seen).toHaveLength(after);
-    expect(second.length).toBeGreaterThan(1);
+    vi.advanceTimersByTime(400);
+    expect(seen).toHaveLength(9);
+    expect(second).toHaveLength(3);
     stopSecond();
-    hidden = true;
+    vi.advanceTimersByTime(1000);
+    expect(second).toHaveLength(3);
+  });
+
+  it("writes only rows on screen, watching each row once for all its numbers, and a row that comes on screen at once", () => {
+    const watched: { callback: IntersectionObserverCallback; targets: Element[] }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        targets: Element[] = [];
+        constructor(public callback: IntersectionObserverCallback) {
+          watched.push(this);
+        }
+        observe(el: Element) {
+          this.targets.push(el);
+        }
+        unobserve(el: Element) {
+          this.targets = this.targets.filter((t) => t !== el);
+        }
+      },
+    );
+    const row = document.createElement("div");
+    row.setAttribute("role", "row");
+    const [duration, tokens] = [document.createElement("span"), document.createElement("span")];
+    row.append(duration, tokens);
+    const seen: string[] = [];
+    const stopDuration = onTick(duration, () => seen.push("duration"));
+    const stopTokens = onTick(tokens, () => seen.push("tokens"));
+    const observer = watched.at(-1);
+    if (!observer) throw new Error("no observer");
+    expect(observer.targets).toEqual([row]);
+    const show = (isIntersecting: boolean) =>
+      observer.callback([{ target: row, isIntersecting } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    show(false);
+    observer.callback([{ target: document.createElement("div"), isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    const sheet: number[] = [];
+    const stopSheet = onTick(document.createElement("span"), (now) => sheet.push(now));
+    seen.length = 0;
+    vi.advanceTimersByTime(1000);
     document.dispatchEvent(new Event("visibilitychange"));
+    expect(seen).toEqual([]);
+    expect(sheet).toHaveLength(7);
+    stopSheet();
+    show(true);
+    expect(seen).toEqual(["duration", "tokens"]);
+    vi.advanceTimersByTime(400);
+    expect(seen).toHaveLength(6);
+    show(false);
+    vi.advanceTimersByTime(1000);
+    expect(seen).toHaveLength(6);
+    stopDuration();
+    expect(observer.targets).toEqual([row]);
+    stopTokens();
+    expect(observer.targets).toEqual([]);
   });
 
-  it("knows no matchMedia, as in an old browser", () => {
+  it("writes everything where the browser can't say what is on screen", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const seen: number[] = [];
+    const stop = onTick(document.createElement("span"), (now) => seen.push(now));
+    vi.advanceTimersByTime(400);
+    expect(seen).toHaveLength(3);
+    stop();
+  });
+
+  it("keeps numbers still with reduced motion, and moves them where a browser can't say", () => {
+    expect(stillNumbers()).toBe(false);
+    reduced = true;
+    expect(stillNumbers()).toBe(true);
     vi.stubGlobal("matchMedia", undefined);
-    expect(tickEvery()).toBe(200);
+    expect(stillNumbers()).toBe(false);
   });
 
-  it("writes its text into the page without drawing the row again", () => {
+  it("writes its text into the page without drawing the row again, and shows its still text with reduced motion", () => {
     let n = 0;
-    const { container, unmount } = render(<Ticking text={() => `${++n}`} />);
+    const { container, unmount } = render(<Ticking text={() => `${++n}`} still="—" />);
     const shown = () => Number(container.textContent);
     const first = shown();
     expect(first).toBeGreaterThan(0);
     act(() => void vi.advanceTimersByTime(250));
     expect(shown()).toBeGreaterThan(first);
     unmount();
+
+    reduced = true;
+    const still = render(<Ticking text={() => `${++n}`} still="—" />);
+    const asked = n;
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(still.container).toHaveTextContent("—");
+    expect(n).toBe(asked);
   });
 });
 
@@ -147,6 +208,19 @@ describe("a running request's cells", () => {
     expect(container).toHaveTextContent("≈ 1,200 / —");
     rerender(<RunningTokens row={{ ...row(state()), running: undefined }} output={output} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("stays still with reduced motion: no clock, no count, until the request ends", () => {
+    reduced = true;
+    const now = performance.now();
+    const output = new Map<string, Output>([["req_live", { from: 0, to: 300, at: now, firstAt: now - 3000 }]]);
+    const duration = render(<RunningDuration running={state({ since: now - 2000 })} />);
+    const tokens = render(<RunningTokens row={row(state())} output={output} />);
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(duration.container).toHaveTextContent(/^—$/);
+    expect(tokens.container).toHaveTextContent(/^≈ 1,200 \/ —$/);
+    duration.rerender(<RunningDuration running={state({ ended: { status: 200, durationMs: 4100 } })} />);
+    expect(duration.container).toHaveTextContent("4.1 s");
   });
 
   it("opens as the tiles its log entry fills in", () => {

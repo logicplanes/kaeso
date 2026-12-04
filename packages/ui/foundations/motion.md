@@ -26,7 +26,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-roll`                                  | A number's digits rolling to a new value                              |
 | `--k-duration-check`, `--k-duration-radio`           | The checkmark drawing in, the radio dot                               |
 | `--k-duration-copied`                                | How long "Copied" stays (not a motion)                                |
-| `--k-duration-fresh`                                 | How long a new table row keeps its highlight while it fades (a color) |
+| `--k-duration-fresh`                                 | How long a new table row keeps its highlight while its fill fades out |
 
 Every motion stays under 300ms: presses 120ms, tooltips and menus 180ms, dialogs 200ms, sheets 260ms. Leaving takes less time than arriving.
 
