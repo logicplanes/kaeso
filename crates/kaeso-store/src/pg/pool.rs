@@ -254,13 +254,13 @@ pub async fn reading<T>(
 ) -> Result<T, StoreError> {
     let first = {
         let mut conn = pool.acquire().await?;
-        read(&mut conn).await
+        read(&mut *conn).await
     };
     match first {
         Err(e) if e.lost_connection() => {
             tracing::warn!(error = %e, "a read lost its PostgreSQL connection; reading again on another");
             let mut conn = pool.acquire().await?;
-            read(&mut conn).await
+            read(&mut *conn).await
         }
         done => done,
     }
