@@ -86,6 +86,7 @@ def gateway():
         KAESO_MASTER_KEYS=subprocess.check_output([kaeso, "master-key", "generate"], text=True).strip(),
         KAESO_MAIL_TRANSPORT="log",
         KAESO_KPMR_SYNC="false",
+        KAESO_USAGE_REPORT="off",
         KAESO_LOG_FORMAT="json",
         KAESO_MCP_SERVERS_ALLOWED_NETWORKS="127.0.0.0/8",
     )

@@ -40,7 +40,7 @@ describe("the gateway's messages", () => {
   it("are shown in German with the values the gateway wrote", async () => {
     await speak("de");
     expect((await errorFromResponse(failure("Too many failed sign-ins; try again in 15 minutes or use a sign-in link.", 429))).message).toBe(
-      "Zu viele fehlgeschlagene Anmeldungen; in 15 Min. erneut versuchen oder einen Anmeldelink nutzen.",
+      "Zu viele fehlgeschlagene Anmeldungen; in 15 Min. erneut versuchen oder einen Anmeldelink nutzen.",
     );
     expect((await errorFromResponse(failure("No such project, or you cannot see it.", 404))).message).toBe("Projekt nicht gefunden oder nicht sichtbar.");
     expect((await errorFromResponse(failure("Several providers serve `gpt-5` here; name it as `provider/gpt-5`."))).message).toBe(
@@ -53,8 +53,8 @@ describe("the gateway's messages", () => {
     expect(await wait("1 minute")).toBe("Too many attempts from your address; try again in 1 minute.");
     expect(await wait("3 seconds")).toBe("Too many attempts from your address; try again in 3 seconds.");
     await speak("de");
-    expect(await wait("3 seconds")).toBe("Zu viele Versuche von Ihrer Adresse; in 3 Sek. erneut versuchen.");
-    expect(await wait("2 hours")).toBe("Zu viele Versuche von Ihrer Adresse; in 2 Std. erneut versuchen.");
+    expect(await wait("3 seconds")).toBe("Zu viele Versuche von Ihrer Adresse; in 3 Sek. erneut versuchen.");
+    expect(await wait("2 hours")).toBe("Zu viele Versuche von Ihrer Adresse; in 2 Std. erneut versuchen.");
     await speak("zh-CN");
     expect(await wait("1 minute")).toBe("来自您地址的尝试次数过多，请 1 分钟后重试。");
     expect(await wait("soon")).toBe("Too many attempts from your address; try again in soon.");

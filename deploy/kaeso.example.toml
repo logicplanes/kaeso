@@ -5,6 +5,8 @@ trusted_proxies = "127.0.0.0/8,::1/128"
 shutdown_grace = "30s"
 # The console's server reads only the variable: set KAESO_SEARCH_ENGINES for the gateway and the console instead.
 search_engines = false
+# The anonymous daily usage report to update.kaeso.app; `false` never sends it.
+usage_report = true
 
 [server]
 header_read_timeout = "30s"
@@ -21,6 +23,7 @@ pool_size = 20
 
 [clickhouse]
 database = "kaeso"
+read_timeout = "120s"
 
 [valkey]
 key_prefix = "kaeso:"

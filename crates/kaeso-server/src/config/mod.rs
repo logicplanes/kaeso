@@ -59,6 +59,7 @@ pub struct Config {
     #[serde(default)]
     pub legal: LegalConfig,
     pub search_engines: bool,
+    pub usage_report: bool,
     pub key_failures: KeyFailuresConfig,
     pub kpmr: KpmrConfig,
     pub exchange_rates: ExchangeRatesConfig,
@@ -125,6 +126,8 @@ pub struct PostgresConfig {
 pub struct ClickHouseConfig {
     pub url: Option<SecretString>,
     pub database: String,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub read_timeout: Duration,
 }
 
 #[derive(Debug, Deserialize)]
@@ -670,6 +673,14 @@ impl Config {
             return invalid(
                 "public_url",
                 "must be the bare origin of the install, without a path, query or user".into(),
+            );
+        }
+        if !(Duration::from_secs(1)..=Duration::from_secs(3600))
+            .contains(&self.clickhouse.read_timeout)
+        {
+            return invalid(
+                "clickhouse.read_timeout",
+                "must be between 1s and 1h".into(),
             );
         }
         if !(Duration::from_secs(1)..=Duration::from_secs(600))

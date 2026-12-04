@@ -3,8 +3,8 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::ClickHouse;
 use super::logs::TIMED;
+use super::{Bounded, ClickHouse};
 use crate::StoreError;
 
 /// What one version of a prompt served on one day, UTC.
@@ -53,8 +53,7 @@ pub async fn usage(
            AND started_at >= fromUnixTimestamp64Milli(?) AND started_at < fromUnixTimestamp64Milli(?) \
          GROUP BY version, day_unix ORDER BY version, day_unix"
     );
-    Ok(ch
-        .client()
+    ch.client()
         .query(&sql)
         .bind(org)
         .bind(project)
@@ -62,7 +61,8 @@ pub async fn usage(
         .bind(millis(from))
         .bind(millis(to))
         .fetch_all::<VersionDay>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 pub async fn scores(
@@ -75,7 +75,7 @@ pub async fn scores(
 ) -> Result<Vec<VersionScore>, StoreError> {
     // A score carries its request's start, so the same range keeps both sides to the
     // partitions they need.
-    Ok(ch
+    ch
         .client()
         .query(
             "SELECT l.prompt_version AS version, f.name AS name, count() AS count, avg(f.score) AS mean \
@@ -98,7 +98,8 @@ pub async fn scores(
         .bind(millis(from))
         .bind(millis(to))
         .fetch_all::<VersionScore>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 fn millis(t: OffsetDateTime) -> i64 {

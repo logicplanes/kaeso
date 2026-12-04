@@ -182,10 +182,42 @@ const MIGRATIONS: &[Migration] = &[
     },
 ];
 
+// ClickHouse's client sets no timeouts of its own. A server that stops answering without closing
+// the connection (a hung process, a network that drops packets) would hold a read, and the
+// request waiting on it, until the kernel gives the connection up, or for good.
+pub const READ_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+
 #[derive(Clone)]
 pub struct ClickHouse {
     client: clickhouse::Client,
     database: String,
+    read_wait: std::time::Duration,
+}
+
+pub(crate) trait Bounded<T> {
+    fn bounded<'a>(self, ch: &ClickHouse) -> futures::future::BoxFuture<'a, Result<T, StoreError>>
+    where
+        Self: 'a,
+        T: 'a;
+}
+
+impl<T: Send, F> Bounded<T> for F
+where
+    F: std::future::Future<Output = Result<T, clickhouse::error::Error>> + Send,
+{
+    fn bounded<'a>(self, ch: &ClickHouse) -> futures::future::BoxFuture<'a, Result<T, StoreError>>
+    where
+        Self: 'a,
+        T: 'a,
+    {
+        let wait = ch.read_wait;
+        Box::pin(async move {
+            match tokio::time::timeout(wait, self).await {
+                Ok(read) => Ok(read?),
+                Err(_) => Err(StoreError::ClickHouse(clickhouse::error::Error::TimedOut)),
+            }
+        })
+    }
 }
 
 impl std::fmt::Debug for ClickHouse {
@@ -217,7 +249,15 @@ impl ClickHouse {
         Ok(ClickHouse {
             client,
             database: database.to_owned(),
+            read_wait: READ_WAIT,
         })
+    }
+
+    /// How long a read waits for ClickHouse before it fails as unavailable.
+    #[must_use]
+    pub fn with_read_wait(mut self, wait: std::time::Duration) -> ClickHouse {
+        self.read_wait = wait;
+        self
     }
 
     pub fn client(&self) -> &clickhouse::Client {

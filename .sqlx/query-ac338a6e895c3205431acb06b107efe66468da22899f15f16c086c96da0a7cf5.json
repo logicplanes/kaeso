@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE usage_report SET last_sent_at = CASE WHEN $2::jsonb IS NULL THEN last_sent_at ELSE $1 END, last_report = COALESCE($2, last_report), last_error = $3, next_at = GREATEST(next_at, $4), updated_at = now() WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Jsonb",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ac338a6e895c3205431acb06b107efe66468da22899f15f16c086c96da0a7cf5"
+}

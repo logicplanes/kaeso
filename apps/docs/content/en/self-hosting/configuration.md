@@ -112,6 +112,7 @@ Without this setting, Kaeso sends no CORS headers. The [model API](../api/model-
 | `KAESO_POSTGRES_POOL_SIZE`<br>`postgres.pool_size` | integer | `20` | Size of each gateway instance's PostgreSQL connection pool, at least 1. Background jobs open up to 11 connections of their own outside it while they run, and each release check an instance admin starts one more. PostgreSQL's `max_connections` must cover both, for every instance. |
 | `KAESO_CLICKHOUSE_URL`<br>`clickhouse.url` | text, secret | — | ClickHouse HTTP URL with user and password, such as `http://kaeso:secret@clickhouse:8123`. Unset or empty turns request logs off. |
 | `KAESO_CLICKHOUSE_DATABASE`<br>`clickhouse.database` | text | `kaeso` | ClickHouse database for request logs, of letters, digits and `_`. The gateway creates it when it is missing. |
+| `KAESO_CLICKHOUSE_READ_TIMEOUT`<br>`clickhouse.read_timeout` | text | `120s` | How long a read of the request logs or their analytics waits for ClickHouse before it fails; 1s to 1h. A ClickHouse that stops answering then holds no console request for good. Raise it if long analytics ranges on a large install need more time. |
 | `KAESO_VALKEY_URL`<br>`valkey.url` | text, secret | required | Valkey (or Redis) URL with the password, such as `redis://:secret@valkey:6379`. |
 | `KAESO_VALKEY_KEY_PREFIX`<br>`valkey.key_prefix` | text | `kaeso:` | Prefix of every Valkey key and channel, to share one Valkey between installs that trust each other. |
 | `KAESO_VALKEY_CA`<br>`valkey.ca` | text | unset | PEM of the authority that signed the Valkey server's certificate, for a `rediss://` URL whose authority is private, as a managed database's often is. |
@@ -200,6 +201,7 @@ The gateway fetches the European Central Bank's reference rates for [currencies]
 | `KAESO_UPDATES_MODE`<br>`updates.mode` | text | `manual` | How a new install takes updates through the updater: `manual`, where an instance admin starts each one, or `automatic`, in the update window. |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | text | `https://update.kaeso.app/v1/releases.json` | Where the list of releases comes from: update.kaeso.app, or a mirror that answers like GitHub's releases API. |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | text | `compose` | How Kaeso was installed: `compose`, with the installer or Docker Compose, or `helm`, which the [Helm chart](platforms/kubernetes.md) sets. The console's **Updates** page shows the commands for it. |
+| `KAESO_USAGE_REPORT`<br>`usage_report` | bool | `true` | Send the anonymous [usage report](usage-report.md) once a day, after a release check. Off never sends it; with `updates.check` off, it isn't sent either. Instance admins also turn it off in the console. |
 | `KAESO_UPDATER_URL`<br>`updater.url` | text | `http://updater:8081` | Address of the updater. |
 | `KAESO_UPDATER_TOKEN`<br>`updater.token` | text, secret | — | The token the gateway and the updater share, at least 32 characters. Without it, the gateway never calls the updater. |
 

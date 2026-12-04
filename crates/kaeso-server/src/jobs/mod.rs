@@ -286,6 +286,7 @@ pub async fn tick(state: &AppState, job: Job) {
 }
 
 pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) {
+    spawn_beat(state, shutdown);
     for job in all() {
         let state = state.clone();
         let shutdown = shutdown.clone();
@@ -306,6 +307,22 @@ pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) {
             }
         });
     }
+}
+
+// Every process notes that it runs, outside the jobs' locks, so the usage report's replica count
+// sees each one.
+fn spawn_beat(state: &AppState, shutdown: &CancellationToken) {
+    let state = state.clone();
+    let shutdown = shutdown.clone();
+    tokio::spawn(async move {
+        loop {
+            crate::services::usage_report::beat(&state).await;
+            tokio::select! {
+                () = shutdown.cancelled() => return,
+                () = tokio::time::sleep(crate::services::usage_report::BEAT) => {}
+            }
+        }
+    });
 }
 
 #[cfg(test)]

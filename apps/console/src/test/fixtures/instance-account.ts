@@ -11,6 +11,7 @@ import type {
   SystemView,
   UpdateJobView,
   UpdatesView,
+  UsageReportView,
 } from "~/api/generated/types";
 import { NOW, ORG, PROJECT, USER } from "../fixtures";
 
@@ -234,6 +235,31 @@ export function updateJob(overrides: Partial<UpdateJobView> = {}): UpdateJobView
     automatic: false,
     started_at: NOW,
     finished_at: null,
+    ...overrides,
+  };
+}
+
+export function usageReport(overrides: Partial<UsageReportView> = {}): UsageReportView {
+  return {
+    sending: true,
+    enabled: true,
+    stopped_by: null,
+    destination: "https://update.kaeso.app/v1/reports",
+    next: {
+      schema: 1,
+      install_id: "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f",
+      version: "40.4.2",
+      channel: "stable",
+      deploy: "compose",
+      arch: "x86_64",
+      replicas: "1",
+      requests: "1000-9999",
+    },
+    next_at: "2026-10-16T12:20:00Z",
+    last_sent_at: null,
+    last: null,
+    last_error: null,
+    notice: false,
     ...overrides,
   };
 }

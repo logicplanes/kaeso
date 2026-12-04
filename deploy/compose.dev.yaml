@@ -92,6 +92,7 @@ services:
       KAESO_MCP_SERVERS_ALLOWED_NETWORKS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       KAESO_LOGS_FLUSH_INTERVAL: 500ms
       KAESO_UPDATES_CHECK: "false"
+      KAESO_USAGE_REPORT: "off"
       KAESO_UPDATES_RELEASES_URL: http://releases:8080/repos/logicplanes/kaeso/releases
       KAESO_UPDATER_URL: http://releases:8080/updater/
       KAESO_UPDATER_TOKEN: development-updater-token-not-a-secret
