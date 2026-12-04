@@ -13,7 +13,7 @@ If this conversation has no Kaeso tools, tell the user that you can't reach thei
 
 - Start with `get_me_memberships` to find the user's organizations. Ids look like `org_…` and `proj_…`.
 - Every tool takes `agent_model`: the model family you are, such as `claude`, or `unknown` if none in its list fits.
-- Your list starts with the core tools. When a tool named here isn't in it, call it with `call_tool` (its `name` and `arguments`), or add its toolset to your list with `enable_toolsets`; `search_tools` finds a tool by words, and `describe_tools` gives its arguments.
+- Your list starts with the core tools. When a tool named here isn't in it, call it with `call_tool` (its `name` and `arguments`), or add its toolset to your list with `enable_toolsets`; `search_tools` finds a tool by words, so look there before you decide Kaeso has no tool for something, and `describe_tools` gives its arguments.
 - You act for the user with the rights they gave you. A call that fails with `insufficient_rights` includes an `approve_url`; show it to the user and ask them to open it, then try again.
 - Prefer reading before changing. Say what you are about to change, and confirm before anything that deletes, archives or revokes.
 - Lists are paged: pass `limit`, and `after` with the `next_cursor` of the previous page.

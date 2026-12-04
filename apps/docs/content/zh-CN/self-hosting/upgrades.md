@@ -69,7 +69,7 @@ docker compose exec gateway kaeso-gateway setup-link
 ## 升级到 0.7.5
 
 > [!IMPORTANT]
-> **升级前**，请检查四件事：不通过 Kaeso 的 Compose 包或 Helm chart 运行的网关需要一个用量暂存区文件夹；您自己的反向代理必须放行 WebSocket 升级并以不缓冲的方式传输 `/platform/`；不在 UTC 时区的实例上的预算会改为按其时区计算；允许的网络现在也约束智能体和 MCP 门户登录。
+> **升级前**，请检查四件事：不通过 Kaeso 的 Compose 包或 Helm chart 运行的网关需要一个用量暂存区文件夹；您自己的反向代理必须放行 WebSocket 升级并以不缓冲的方式传输 `/platform/`；不在 UTC 时区的实例上的预算会改为按其时区计算；允许的网络现在也约束智能体和 MCP 门户登录，列表不包含网页版 Claude 的地址时，它将无法使用。
 
 安装实例的变化：
 
@@ -95,9 +95,9 @@ docker compose exec gateway kaeso-gateway setup-link
 - **Token 计数**：对服务商无法计数的模型，返回 Kaeso 的估算值并标记 `kaeso-adapted: count_estimated`，而不再返回 400。
 - **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
 - **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
-- **允许的网络约束智能体和门户登录。** 在设有[允许的网络](../console/api-keys.md#允许的网络)的组织或项目中，连接到 Kaeso MCP 服务器的智能体和登录到 MCP 门户的客户端只能在这些网络之内使用，与 API 密钥相同。从其开发商服务器访问 Kaeso 的客户端（例如网页版 Claude）在列表不包含这些服务器地址时将无法在那里使用；控制台会话不受影响。
-- **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。用旧名称调用仍然有效，但按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）需要改用新名称（[工具](../api/mcp.md#工具)）。
-- **MCP 工具集。** 连接到 Kaeso MCP 服务器的智能体从核心工具开始：组织和项目、用量、请求日志，以及项目的模型、别名和密钥。每次调用模型都发送所有已列出工具的客户端（例如 Codex 和 Gemini CLI）发送的内容因此约为之前的十分之一。智能体通过 `search_tools`、`describe_tools` 和 `call_tool` 使用其他所有工具，并通过 `enable_toolsets` 把工具集加入其列表。如需像以前一样列出全部工具，请在服务器地址后加上 `?toolsets=all`（[工具集](../api/mcp.md#工具集)）。
+- **允许的网络约束智能体和门户登录。** 这可能使目前正常工作的智能体无法使用。在设有[允许的网络](../console/api-keys.md#允许的网络)的组织或项目中，连接到 Kaeso MCP 服务器的智能体和登录到 MCP 门户的客户端只能在这些网络之内使用，与 API 密钥相同。网页版 Claude 以及其他从开发商服务器访问 Kaeso 的客户端，在列表不包含这些服务器地址时将无法在那里使用。控制台会话不受影响。
+- **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。旧名称已弃用：在 0.7.x 中用旧名称调用仍然有效，从下一个次版本起将不再有效。工具列表只显示新名称，因此按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）现在就需要改用新名称（[工具](../api/mcp.md#工具)）。
+- **MCP 工具集。** 连接到 Kaeso MCP 服务器的智能体从核心工具开始：组织和项目、用量、请求日志和正在运行的请求，以及项目的模型、别名和密钥。每次调用模型都发送所有已列出工具的客户端（例如 Codex 和 Gemini CLI）发送的内容因此约为之前的十分之一。智能体通过 `search_tools`、`describe_tools` 和 `call_tool` 使用其他所有工具，并通过 `enable_toolsets` 把工具集加入其列表。如需像以前一样列出全部工具，请在服务器地址后加上 `?toolsets=all`（[工具集](../api/mcp.md#工具集)）。
 
 当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
 

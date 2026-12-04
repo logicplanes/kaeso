@@ -27,19 +27,26 @@ fn toolset_list() -> String {
         .join("; ")
 }
 
+// The instructions say every Kaeso tool takes `agent_model`, so models send it here too; clients
+// such as Gemini CLI refuse a call whose arguments the schema doesn't name.
+fn agent_model() -> Value {
+    json!({ "type": "string", "description": "The model family you are, as for every Kaeso tool; optional here." })
+}
+
 pub fn listings() -> Vec<Value> {
     let read = |title: &str| json!({ "title": title, "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false });
     vec![
         json!({
             "name": SEARCH,
             "title": "Search Kaeso's tools",
-            "description": "Finds Kaeso tools by words, among every tool you may use, listed or not: say what you want to do, such as `rotate key` or `eval results`. Each hit names its toolset and whether it is listed; call one that isn't with `call_tool`, after `describe_tools` for its arguments. Leave `query` empty and pass `toolset` to see a whole toolset.",
+            "description": "Finds any Kaeso tool you may use by words, also the many your tool list doesn't show: say what you want to know or do, such as `rotate key`, `most common failures` or `eval results`. Look here before you decide Kaeso has no tool for something. Each hit names its toolset and whether it is listed; call one that isn't with `call_tool`, after `describe_tools` for its arguments. Leave `query` empty and pass `toolset` to see a whole toolset.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "query": { "type": "string", "description": "Words to look for in tools' names, titles and descriptions." },
                     "toolset": { "type": "string", "enum": toolset_names(), "description": "Only tools of this toolset." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": MAX_SEARCH_LIMIT, "description": "How many tools to return, 20 by default." },
+                    "agent_model": agent_model(),
                 },
                 "additionalProperties": false,
             },
@@ -53,6 +60,7 @@ pub fn listings() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "names": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": MAX_DESCRIBED, "description": "Tool names, as `search_tools` returns them." },
+                    "agent_model": agent_model(),
                 },
                 "required": ["names"],
                 "additionalProperties": false,
@@ -67,6 +75,7 @@ pub fn listings() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "toolsets": { "type": "array", "items": { "type": "string", "enum": toolset_names() }, "minItems": 1, "description": "The toolsets to turn on." },
+                    "agent_model": agent_model(),
                 },
                 "required": ["toolsets"],
                 "additionalProperties": false,
@@ -82,6 +91,7 @@ pub fn listings() -> Vec<Value> {
                 "properties": {
                     "name": { "type": "string", "description": "The tool's name." },
                     "arguments": { "type": "object", "additionalProperties": true, "description": "The tool's arguments." },
+                    "agent_model": agent_model(),
                 },
                 "required": ["name", "arguments"],
                 "additionalProperties": false,
@@ -133,14 +143,18 @@ impl Catalogue<'_> {
     }
 
     pub fn search(&self, chosen: &Chosen, args: &Map<String, Value>) -> Value {
-        let words: Vec<String> = args
-            .get("query")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_lowercase()
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|w| w.len() > 1)
-            .map(str::to_owned)
+        let asked = words(
+            args.get("query")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        );
+        // "right now" asks about time, not about rights, which tools name in `right`.
+        let query: Vec<String> = asked
+            .iter()
+            .enumerate()
+            .filter(|(i, w)| !(*w == "right" && asked.get(i + 1).is_some_and(|next| next == "now")))
+            .map(|(_, w)| w.clone())
+            .filter(|w| w.len() > 1 && !STOP_WORDS.contains(&w.as_str()))
             .collect();
         let toolset = args
             .get("toolset")
@@ -156,8 +170,8 @@ impl Catalogue<'_> {
             .entries()
             .filter(|(name, _)| toolset.is_none_or(|s| toolsets::of(name) == s))
             .filter_map(|(name, listing)| {
-                let score = score(&words, &name, &listing);
-                (words.is_empty() || score > 0).then_some((score, name, listing))
+                let score = score(&query, &name, &listing);
+                (query.is_empty() || score > 0).then_some((score, name, listing))
             })
             .collect();
         hits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
@@ -215,24 +229,38 @@ impl Catalogue<'_> {
     }
 }
 
-fn score(words: &[String], name: &str, listing: &Value) -> usize {
-    let text = |key: &str| {
-        listing
-            .get(key)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_lowercase()
-    };
+// Words a question is phrased with rather than about; every description has some of them.
+const STOP_WORDS: &[&str] = &[
+    "a", "an", "and", "any", "are", "at", "be", "by", "can", "do", "for", "how", "in", "is", "it",
+    "its", "me", "my", "of", "on", "or", "the", "to", "what", "which", "who",
+];
+
+// Lowercase words, a trailing `s` dropped, so `keys` meets `key`.
+fn words(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            w.strip_suffix('s')
+                .filter(|s| s.len() > 1)
+                .unwrap_or(w)
+                .to_owned()
+        })
+        .collect()
+}
+
+// Whole words only: `live` must not find every tool about deliveries.
+fn score(query: &[String], name: &str, listing: &Value) -> usize {
+    let text = |key: &str| words(listing.get(key).and_then(Value::as_str).unwrap_or_default());
+    let name = words(&name.replace('_', " "));
     let title = text("title");
     let description = text("description");
-    words
+    query
         .iter()
         .map(|w| {
-            let singular = w.strip_suffix('s').filter(|s| s.len() > 1).unwrap_or(w);
-            let in_name = name.split('_').any(|part| part == w || part == singular);
-            usize::from(in_name) * 4
-                + usize::from(title.contains(singular)) * 2
-                + usize::from(description.contains(singular))
+            usize::from(name.contains(w)) * 4
+                + usize::from(title.contains(w)) * 2
+                + usize::from(description.contains(w))
         })
         .sum()
 }
@@ -285,12 +313,47 @@ mod tests {
         assert_eq!(first["name"], "post_project_key_rotate", "{found}");
         assert_eq!(first["toolset"], "keys");
         assert_eq!(first["listed"], false);
-        let running = c.search(
-            &Chosen::parse(["logs"]),
-            json!({ "query": "running requests" }).as_object().unwrap(),
+        for query in [
+            "running requests",
+            "live",
+            "what is live right now",
+            "requests in flight",
+        ] {
+            let found = c.search(
+                &Chosen::default(),
+                json!({ "query": query }).as_object().unwrap(),
+            );
+            assert_eq!(
+                found["tools"][0]["name"], "get_project_logs_running",
+                "{query}: {found}"
+            );
+            assert_eq!(found["tools"][0]["listed"], true, "{query}");
+            assert_eq!(found["tools"][0]["toolset"], "core", "{query}");
+        }
+        let live = c.search(
+            &Chosen::default(),
+            json!({ "query": "live" }).as_object().unwrap(),
         );
-        assert_eq!(running["tools"][0]["name"], "get_project_logs_running");
-        assert_eq!(running["tools"][0]["listed"], true);
+        assert_eq!(
+            live["total"], 1,
+            "whole words only, so no deliveries: {live}"
+        );
+        let failures = c.search(
+            &Chosen::default(),
+            json!({ "query": "most common failures" })
+                .as_object()
+                .unwrap(),
+        );
+        assert_eq!(failures["tools"][0]["name"], "get_project_logs_errors");
+        assert_eq!(failures["tools"][0]["listed"], false);
+        let rights = c.search(
+            &Chosen::default(),
+            json!({ "query": "member rights" }).as_object().unwrap(),
+        );
+        assert_eq!(
+            rights["tools"][0]["name"], "get_org_member_rights",
+            "only `right now` drops the word: {rights}"
+        );
         let whole = c.search(
             &Chosen::default(),
             json!({ "toolset": "prompts", "limit": 50 })
@@ -328,7 +391,7 @@ mod tests {
             names,
             ["get_project_logs_running", "show_usage_stats", "get_org"]
         );
-        assert_eq!(d["tools"][0]["toolset"], "logs");
+        assert_eq!(d["tools"][0]["toolset"], "core");
         assert!(d["tools"][0]["inputSchema"]["properties"]["project"].is_object());
         assert_eq!(d["unknown"], json!(["delete_org"]));
         assert!(
@@ -351,6 +414,15 @@ mod tests {
         }
         let bytes = serde_json::to_string(&listed).unwrap().len();
         assert!(bytes < 90_000, "the default list is {bytes} bytes");
+        for meta in listings() {
+            let schema = &meta["inputSchema"];
+            assert_eq!(
+                schema["properties"]["agent_model"]["type"], "string",
+                "{meta}"
+            );
+            let required = schema["required"].as_array().cloned().unwrap_or_default();
+            assert!(!required.contains(&json!("agent_model")), "{meta}");
+        }
         let all = everything().listed(&Chosen::parse(["all"]));
         assert_eq!(all.len(), tools::catalogue().all().len() + 1 + ALL.len());
     }

@@ -92,7 +92,9 @@ impl Tools {
     }
 
     // A name from earlier releases (the operation id in snake case) still calls its tool, so
-    // scripts and allowlists written for those names keep working; lists show only the new one.
+    // scripts and client permission lists written for those names keep working; lists show only
+    // the new one. A deliberate exception to rule 9 of AGENTS.md (no aliases for renamed names)
+    // while the names are deprecated; `by_old_name` goes with #1739.
     pub fn get(&self, name: &str) -> Option<&Tool> {
         self.by_name
             .get(name)

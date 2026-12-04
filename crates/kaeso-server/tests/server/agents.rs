@@ -3403,12 +3403,16 @@ async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_tools
     ] {
         assert!(listed.contains(&core.to_owned()), "{core}: {listed:?}");
     }
-    assert!(!listed.contains(&"get_project_logs_running".to_owned()));
+    assert!(
+        listed.contains(&"get_project_logs_running".to_owned()),
+        "what runs now is in the core list"
+    );
+    assert!(!listed.contains(&"get_project_logs_errors".to_owned()));
     let everything = tool_names(&app, &a.access).await;
-    assert!(everything.contains(&"get_project_logs_running".to_owned()));
+    assert!(everything.contains(&"get_project_logs_errors".to_owned()));
     assert!(everything.len() > listed.len());
     let with_logs = listed_at(&app, &a.access, "/mcp?toolsets=logs,nope").await;
-    assert!(with_logs.contains(&"get_project_logs_running".to_owned()));
+    assert!(with_logs.contains(&"get_project_logs_errors".to_owned()));
     assert!(!with_logs.contains(&"get_project_key".to_owned()));
 
     let found = tool(
@@ -3420,6 +3424,22 @@ async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_tools
     .await;
     let first = &found["structuredContent"]["tools"][0];
     assert_eq!(first["name"], "get_project_logs_running", "{found}");
+    assert_eq!(first["listed"], true);
+    assert_eq!(first["toolset"], "core");
+    let live = tool(&app, &a.access, "search_tools", json!({ "query": "live" })).await;
+    assert_eq!(
+        live["structuredContent"]["tools"][0]["name"], "get_project_logs_running",
+        "{live}"
+    );
+    let failures = tool(
+        &app,
+        &a.access,
+        "search_tools",
+        json!({ "query": "most common failures" }),
+    )
+    .await;
+    let first = &failures["structuredContent"]["tools"][0];
+    assert_eq!(first["name"], "get_project_logs_errors", "{failures}");
     assert_eq!(first["listed"], false);
     assert_eq!(first["toolset"], "logs");
     let rotate = tool(
@@ -3537,7 +3557,7 @@ async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_tools
         "{result}"
     );
     let listed = listed_at(&app, &a.access, "/mcp").await;
-    assert!(listed.contains(&"get_project_logs_running".to_owned()));
+    assert!(listed.contains(&"get_project_logs_errors".to_owned()));
     assert!(listed.contains(&"get_project_key".to_owned()));
     let again = mcp(
         &app,
@@ -3564,7 +3584,7 @@ async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_tools
     assert!(
         !listed_at(&app, &other.access, "/mcp")
             .await
-            .contains(&"get_project_logs_running".to_owned()),
+            .contains(&"get_project_logs_errors".to_owned()),
         "toolsets belong to the agent that turned them on"
     );
     let activity = app

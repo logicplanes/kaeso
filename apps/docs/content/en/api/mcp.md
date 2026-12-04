@@ -224,7 +224,7 @@ The agent asks you to open the link. The console offers exactly that right, in t
 Every Platform API operation an agent can use is a tool, named after its method and route. A collection and its id, such as `projects/{project}`, is one word, and the organization is left out before a project: `GET /platform/v1/orgs/{org}/usage` is `get_org_usage`, and `GET /platform/v1/orgs/{org}/projects/{project}/logs/running` is `get_project_logs_running`. No name is longer than 48 characters, so it fits the 64 that models allow after a client's prefix, such as `mcp__kaeso__` in Claude Code and Codex or `mcp_kaeso_` in Gemini CLI. One more tool, `show_usage_stats`, draws usage as an interactive view; see [Interactive views](#interactive-views).
 
 - **Listing.** `tools/list` shows the tools of the agent's [toolsets](#toolsets) that it can use now, in any of its organizations and projects.
-- **Former names.** A tool's former name, its operation id in snake case such as `get_orgs_org_usage`, still calls it; tool lists show only the new name, and the agent's activity records it.
+- **Former names.** A tool's former name, its operation id in snake case such as `get_orgs_org_usage`, is deprecated: it still calls the tool until the next minor release, but tool lists show only the new name, and the agent's activity records it.
 - **Arguments.** A tool takes the operation's path parameters, such as `org` and `project`, its query parameters, and `body` for the request body. Path parameters are required, and Kaeso refuses an argument the tool doesn't have.
 - **Schemas.** Each schema in a tool's `inputSchema` has one `type`: a field that may be `null` is an `anyOf` of its type and `null`, and a value that may be any JSON lists every type, so clients that map schemas onto a single-type dialect, such as Gemini's function declarations, take every tool as it is.
 - **Results.** A tool answers with the Platform API's JSON as compact text and as `structuredContent`. A tool whose route answers with one JSON object declares its shape as `outputSchema`, which clients check results against and which clients that write code type them with; what the fields mean is in the tool's description, so the schema leaves out descriptions and examples. An answer over 48,000 bytes is cut and comes without `structuredContent`, so it stays in the conversation of clients that move longer results into a file, such as Claude Code; a tool with an `outputSchema` sends it as an error, since its results must carry the whole object. Ask for a smaller page with `limit`.
@@ -249,16 +249,16 @@ An agent can create API keys that call models only in projects where it holds `a
 
 Clients send the description of every listed tool with each model call, so an agent's list starts small: with every Kaeso tool listed, one call costs Codex about 200,000 tokens and Gemini CLI about 300,000. The other tools stay one call away.
 
-- **Core.** Every agent lists the core tools: its organizations and projects, usage, the request log, and a project's models, aliases and keys, together with `show_usage_stats` and the four tools below.
-- **Finding the rest.** `search_tools` finds tools by words among every tool the agent may use, listed or not, and `describe_tools` gives their descriptions and arguments. `call_tool` calls any of them by name, with the same rights and the same result as a direct call.
+- **Core.** Every agent lists the core tools: its organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys, together with `show_usage_stats` and the four tools below.
+- **Finding the rest.** `search_tools` finds tools by the words in their names, titles and descriptions among every tool the agent may use, listed or not, and `describe_tools` gives their descriptions and arguments. `call_tool` calls any of them by name, with the same rights and the same result as a direct call. The server's instructions ask the agent to search before it decides Kaeso has no tool for something.
 - **Turning a toolset on.** `enable_toolsets` adds whole toolsets to the agent's list. They stay on for that agent, in every session of its client, until you revoke it. Clients that follow `notifications/tools/list_changed` show the new tools at once: Kaeso sends it on the response to `enable_toolsets` when the client accepts an event stream, and on `subscriptions/listen` in protocol `2026-07-28`. Other clients show them when they list tools again and reach them through `call_tool` until then.
 - **In the address.** Add `?toolsets=` with toolset names, separated by commas, to list them from the start, or `?toolsets=all` for every tool: `https://kaeso.example.com/mcp?toolsets=prompts,evals`. Kaeso leaves out a name it doesn't know.
 - **Calls by name.** A client that calls a tool by name, such as a script with an MCP SDK, reaches every tool the agent may use, listed or not.
 
 | Toolset | Tools for |
 | --- | --- |
-| `core` | Organizations and projects, usage, the request log, and a project's models, aliases and keys; always listed |
-| `logs` | The request log in depth: running requests, errors, exports, tool calls, feedback, log settings and deletions |
+| `core` | Organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys; always listed |
+| `logs` | The request log in depth: errors, exports, tool calls, feedback, log settings and deletions |
 | `models` | A project's models and model lines, the model catalogue, deprecations and lifecycle |
 | `aliases` | Alias routes: creating, changing, deleting and tracing them |
 | `keys` | API keys, service accounts, sources, key policies and platform keys |

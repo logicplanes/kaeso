@@ -12,11 +12,11 @@ pub struct Toolset {
 pub const TOOLSETS: &[Toolset] = &[
     Toolset {
         name: CORE,
-        summary: "Organizations and projects, usage, the request log, and a project's models, aliases and keys; always listed",
+        summary: "Organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys; always listed",
     },
     Toolset {
         name: "logs",
-        summary: "The request log in depth: running requests, errors, exports, tool calls, feedback, log settings and deletions",
+        summary: "The request log in depth: errors, exports, tool calls, feedback, log settings and deletions",
     },
     Toolset {
         name: "models",
@@ -73,7 +73,7 @@ pub const TOOLSETS: &[Toolset] = &[
 ];
 
 // The tools most jobs start with: finding an org and project, reading usage and the request log,
-// and seeing what a project offers. They stay small, since clients send every listed tool's
+// seeing what runs now, and seeing what a project offers. They stay small, since clients send every listed tool's
 // schema with each model call.
 pub const CORE_TOOLS: &[&str] = &[
     "get_me_memberships",
@@ -87,6 +87,7 @@ pub const CORE_TOOLS: &[&str] = &[
     "get_project_usage_timeline",
     "get_project_logs",
     "get_project_log",
+    "get_project_logs_running",
     "get_project_models",
     "get_project_aliases",
     "get_project_keys",
@@ -290,7 +291,8 @@ mod tests {
     fn tools_land_in_the_toolset_of_their_route() {
         for (tool, set) in [
             ("get_project_logs", "core"),
-            ("get_project_logs_running", "logs"),
+            ("get_project_logs_running", "core"),
+            ("get_project_logs_errors", "logs"),
             ("get_org_logs_settings", "logs"),
             ("get_org_limits_models", "models"),
             ("patch_org_limit", "limits"),
@@ -319,7 +321,7 @@ mod tests {
             c.sets.iter().copied().collect::<Vec<_>>(),
             ["keys", "logs", "prompts"]
         );
-        assert!(c.lists("get_project_logs_running"));
+        assert!(c.lists("get_project_logs_errors"));
         assert!(c.lists("get_project_usage"));
         assert!(!c.lists("get_org_limits"));
         assert!(Chosen::from_query(Some("toolsets=all")).lists("get_instance_users"));

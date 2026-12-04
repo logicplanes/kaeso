@@ -423,8 +423,8 @@ impl Watching {
     get,
     path = "/orgs/{org}/projects/{project}/logs/running",
     summary = "The project's requests that are running now, as a stream of server-sent events.",
-    description = "The requests the gateways of the install serve now, with the request log's\n\
-    filters; filters on how a request ended (`status`, `failed`, cost, duration, cache,\n\
+    description = "The live view of the requests in flight: those the gateways of the install serve\n\
+    now, with the request log's filters; filters on how a request ended (`status`, `failed`, cost, duration, cache,\n\
     feedback, guardrails, `fell_back`) keep none. The first event, `snapshot`, names\n\
     them all; then an `update` event comes at most four times a second, and only when\n\
     something changed: requests that started or changed, the output of streams, and\n\

@@ -634,8 +634,7 @@ pub(crate) async fn rights_in(
     };
     match found {
         Ok((_, scope)) => Ok(scope.map(|s| s.rights)),
-        Err(ApiError::NotFound(_)) => Ok(None),
-        Err(ApiError::PermissionDenied(m)) if m == keys::agent_not_allowed_from(ctx.ip) => Ok(None),
+        Err(ApiError::NotFound(_) | ApiError::AddressNotAllowed(_)) => Ok(None),
         Err(e) => Err(e),
     }
 }
@@ -868,7 +867,9 @@ pub(crate) async fn agent_scope(
         .as_ref()
         .map_or(&[][..], |p| p.allowed_networks.as_slice());
     if keys::person_token_excluded_by(ip, &found.org.allowed_networks, project_networks).is_some() {
-        return Err(ApiError::PermissionDenied(keys::agent_not_allowed_from(ip)));
+        return Err(ApiError::AddressNotAllowed(keys::agent_not_allowed_from(
+            ip,
+        )));
     }
     let rights = agent_org_rights(grant.effective(), access.rights, policy.max);
     let every_project = grant
