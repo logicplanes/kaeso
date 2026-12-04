@@ -442,7 +442,9 @@ impl Measurements {
         }
     }
 
-    /// Writes every sample kept since the last write, up to `WRITE_BATCH` models a call.
+    /// Writes every sample kept since the last write, up to `WRITE_BATCH` models a call. A call
+    /// that fails drops the samples it and the calls after it held: Valkey is likely unreachable,
+    /// and a stopping gateway shouldn't wait out every call's deadline.
     pub async fn write(&self, valkey: &Valkey, now: OffsetDateTime) {
         let taken = std::mem::take(
             &mut *self
@@ -456,6 +458,7 @@ impl Measurements {
         #[allow(clippy::cast_precision_loss)]
         let ms = millis(now) as f64;
         let models: Vec<(String, Unwritten)> = taken.into_iter().collect();
+        let mut left = models.len();
         for batch in models.chunks(WRITE_BATCH) {
             let mut script = MERGE_SCRIPT.prepare_invoke();
             script
@@ -474,15 +477,17 @@ impl Measurements {
             let mut conn = valkey.bulk();
             match tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await
             {
-                Ok(Ok(_)) => {}
+                Ok(Ok(_)) => left -= batch.len(),
                 Ok(Err(e)) => {
-                    tracing::warn!(error = %e, models = batch.len(), "cannot share route measurements through Valkey");
+                    tracing::warn!(error = %e, models = left, "cannot share route measurements through Valkey");
+                    return;
                 }
                 Err(_) => {
                     tracing::warn!(
-                        models = batch.len(),
+                        models = left,
                         "sharing route measurements through Valkey took too long"
                     );
+                    return;
                 }
             }
         }
