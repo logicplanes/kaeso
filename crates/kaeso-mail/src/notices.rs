@@ -1,5 +1,6 @@
 use time::{Date, PrimitiveDateTime};
 
+use crate::glow::Glow;
 use crate::layout::{
     Content, Cover, Detail, Footnote, Group, Label, Link, List, Reason, Row, Stat, Table, never,
 };
@@ -735,6 +736,7 @@ pub enum Fact<'a> {
         version: &'a str,
         change: Update<'a>,
         notes: Option<Notes<'a>>,
+        glow: Option<Glow>,
     },
     SignedUp {
         person: &'a str,
@@ -811,8 +813,12 @@ impl Fact<'_> {
             Fact::InviteAccepted { .. } => Some(Cover::Welcome),
             Fact::InstanceUpdate {
                 change: Update::Available { .. } | Update::Finished,
+                glow,
                 ..
-            } => Some(Cover::Release),
+            } => Some(
+                glow.filter(|g| crate::glow::cover_jpeg(*g).is_some())
+                    .map_or(Cover::Release, Cover::Glow),
+            ),
             _ => None,
         }
     }

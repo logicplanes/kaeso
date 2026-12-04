@@ -2113,6 +2113,37 @@ async fn without_the_updater_a_new_release_is_announced_as_an_update_by_hand() {
 }
 
 #[tokio::test]
+async fn a_new_release_is_announced_with_its_own_glow_as_the_cover() {
+    let s = TestServices::start().await;
+    let (gh, url) = github(stable()).await;
+    gh.lock().unwrap().art = vec![(
+        next_patch(),
+        json!({ "version": 1, "seed": 2_516_674_756_u32, "style": "glow", "palette": 11 }),
+    )];
+    let app = App::start_with(
+        &s,
+        &[
+            ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
+        ],
+    )
+    .await;
+    app.setup().await;
+    let mail = announced(&app).await;
+    let own = kaeso_mail::glow::cover_jpeg(kaeso_mail::glow::Glow {
+        seed: 2_516_674_756,
+        palette: 11,
+    })
+    .unwrap();
+    assert!(mail.html.contains(r#"src="cid:cover-release@kaeso""#));
+    assert!(mail.html.contains("lit by a pink glow"), "{}", mail.html);
+    assert_eq!(mail.images.len(), 1);
+    assert_eq!(mail.images[0].cid, kaeso_mail::assets::COVER_RELEASE.cid);
+    assert_eq!(mail.images[0].jpeg.as_ref(), own.as_slice());
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn with_manual_updates_a_new_release_is_installed_from_the_console() {
     let s = TestServices::start().await;
     let (_, url) = github(stable()).await;

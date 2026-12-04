@@ -91,6 +91,8 @@ node scripts/mail-covers.mjs
 KAESO_UPDATE_MAIL_ASSETS=1 cargo test -p kaeso-mail assets
 ```
 
+The email about a new or installed version opens with that release's own glow instead: the artwork update.kaeso.app chose for it, which the gateway stores and the console's release banner and kaeso.app draw too. `crates/kaeso-mail/src/glow.rs` draws it as `scripts/mail-covers.mjs` would, from the lights in `assets/glows.json`, renders it the same way, keeps it under 40 KiB and draws it once per release. Tests hold the drawing to the script's byte for byte, through the five covers and `assets/release-covers.json`, 96 samples across every light, both of which the script writes. A release with no glow stored, such as one the gateway saw before it knew the style, keeps the fixed release cover. The cover's alt text names the release's light.
+
 The email about a new version writes the version as text, not into the cover. It lists the first four changes of the release notes and how many more there are, says whether the release installs by itself in the update window, from the updates page or by hand, and links to the notes.
 
 ## Dark mode

@@ -1,9 +1,11 @@
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+use std::borrow::Cow;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
     pub cid: &'static str,
     pub width: u32,
     pub height: u32,
-    pub jpeg: &'static [u8],
+    pub jpeg: Cow<'static, [u8]>,
 }
 
 macro_rules! cover {
@@ -12,7 +14,7 @@ macro_rules! cover {
             cid: concat!("cover-", $name, "@kaeso"),
             width: 560,
             height: 240,
-            jpeg: include_bytes!(concat!("../assets/cover-", $name, ".jpg")),
+            jpeg: Cow::Borrowed(include_bytes!(concat!("../assets/cover-", $name, ".jpg"))),
         }
     };
 }
@@ -37,7 +39,7 @@ macro_rules! band {
             cid: concat!("band-", $name, "@kaeso"),
             width: 560,
             height: 96,
-            jpeg: include_bytes!(concat!("../assets/band-", $name, ".jpg")),
+            jpeg: Cow::Borrowed(include_bytes!(concat!("../assets/band-", $name, ".jpg"))),
         }
     };
 }
@@ -61,37 +63,12 @@ mod tests {
 
     use super::*;
 
+    use crate::glow::{QUALITY, encode};
+
     const SCALE: u32 = 2;
-    // A glow is a smooth gradient: at this quality a JPEG of it is a fifth of a PNG's bytes,
-    // and the only loss is faint ringing at the wordmark's edges.
-    const QUALITY: u8 = 88;
 
     fn render(svg: &str, width: u32) -> (u32, u32, Vec<u8>) {
-        let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).unwrap();
-        let scale = width as f32 / tree.size().width();
-        let size = tree.size().to_int_size().scale_by(scale).unwrap();
-        let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width(), size.height()).unwrap();
-        resvg::render(
-            &tree,
-            resvg::tiny_skia::Transform::from_scale(scale, scale),
-            &mut pixmap.as_mut(),
-        );
-        let rgb = pixmap
-            .data()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .flat_map(|[r, g, b, _]| [*r, *g, *b])
-            .collect();
-        (size.width(), size.height(), rgb)
-    }
-
-    fn encode(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, QUALITY)
-            .encode(rgb, width, height, image::ExtendedColorType::Rgb8)
-            .unwrap();
-        out
+        crate::glow::render(svg, width).unwrap()
     }
 
     fn decode(jpeg: &[u8]) -> image::RgbImage {
@@ -122,10 +99,14 @@ mod tests {
             let svg = std::fs::read_to_string(format!("{dir}/{name}.svg")).unwrap();
             let (width, height, rgb) = render(&svg, image.width * SCALE);
             if std::env::var_os("KAESO_UPDATE_MAIL_ASSETS").is_some() {
-                std::fs::write(format!("{dir}/{name}.jpg"), encode(width, height, &rgb)).unwrap();
+                std::fs::write(
+                    format!("{dir}/{name}.jpg"),
+                    encode(width, height, &rgb, QUALITY).unwrap(),
+                )
+                .unwrap();
                 continue;
             }
-            let committed = decode(image.jpeg);
+            let committed = decode(&image.jpeg);
             assert_eq!(committed.dimensions(), (width, height), "{name}");
             let quality = psnr(committed.as_raw(), &rgb);
             assert!(
@@ -138,7 +119,7 @@ mod tests {
     #[test]
     fn covers_and_bands_are_twice_their_display_size_and_under_40_kib() {
         for image in COVERS.into_iter().chain(BANDS) {
-            let decoded = decode(image.jpeg);
+            let decoded = decode(&image.jpeg);
             assert_eq!(
                 decoded.dimensions(),
                 (image.width * SCALE, image.height * SCALE),
