@@ -12,7 +12,7 @@ export const docs = {
       data: "The rows.",
       density: "How much room each row gets.",
       empty:
-        'What to show when there are no rows: an `Empty` with the page\'s own sentence, such as "No requests yet" or, behind filters, "No requests match". Without it the table says "No rows".',
+        'What to show when there are no rows: an `Empty` with the page\'s own sentence, such as "No requests yet" or, behind filters, "No requests match" with Clear filters. On a page and in a card the table keeps its head and draws faint, still rows in its own columns around it, so the first real row lands where the first faint one was. Without it the table says "No rows".',
       error:
         "The rows failed to load: the table says so where its rows would be and offers Try again (`onRetry`), or, without it, says to reload the page. A string names what failed (\"Requests couldn't load\") and becomes the title; the gateway's message stays in the toast where the request fails.",
       freshRowIds: "Rows that just arrived (a live list): each shows a fill that fades out over a second.",

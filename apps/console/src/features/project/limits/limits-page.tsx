@@ -303,47 +303,47 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         }
       />
       <AppFrame.Body padding="list">
-        {limits.isPending || (search.provider && forProvider.isPending) ? (
-          <List aria-label={t("limits.title", "Limits")} items={[]} loading />
-        ) : limits.isError || forProvider.isError ? (
+        {limits.isError || forProvider.isError ? (
           <LoadFailed query={limits.isError ? limits : forProvider} title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
-        ) : groups.length === 0 && search.provider ? (
-          <Empty
-            size="md"
-            icon={icons.search}
-            title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
-            description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
-            actions={<Button onClick={() => go({ level: search.level, sort: search.sort })}>{t("limits.showAllProviders", "Show all providers")}</Button>}
-          />
-        ) : groups.length === 0 ? (
-          <Empty
-            {...(level ? { size: "md" as const } : { icon: icons.limit })}
-            title={level ? level.none : t("limits.none", "No limits yet")}
-            description={level ? level.empty : t("limits.emptyAll", "Spend budgets and rate limits; a request must pass every one that applies.")}
-            actions={
-              level ? undefined : (
-                <>
-                  <Button
-                    variant="primary"
-                    leadingIcon={icons.add}
-                    disabled={!canManage}
-                    {...(reason ? { disabledReason: reason } : {})}
-                    onClick={() => setAdding(true)}
-                  >
-                    {t("limits.add", "Add limit")}
-                  </Button>
-                  <Link variant="action" href={docsPage("/console/limits-and-budgets")} external>
-                    {t("limits.readAbout", "Read about limits")}
-                  </Link>
-                </>
-              )
-            }
-          />
         ) : (
           <List
             aria-label={t("limits.title", "Limits")}
             groups={groups}
+            loading={limits.isPending || (!!search.provider && forProvider.isPending)}
             {...(canManage ? { onOpen: (item: { id: string }) => setEditing(all.find((x) => x.id === item.id)) } : {})}
+            ghost={{ subtitle: false, meta: 1 }}
+            empty={
+              search.provider ? (
+                <Empty
+                  title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
+                  description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
+                  actions={<Button onClick={() => go({ level: search.level, sort: search.sort })}>{t("limits.clearFilters", "Clear filters")}</Button>}
+                />
+              ) : level ? (
+                <Empty title={level.none} description={level.empty} />
+              ) : (
+                <Empty
+                  title={t("limits.none", "No limits yet")}
+                  description={t("limits.emptyAll", "Spend budgets and rate limits; a request must pass every one that applies.")}
+                  actions={
+                    <>
+                      <Button
+                        variant="primary"
+                        leadingIcon={icons.add}
+                        disabled={!canManage}
+                        {...(reason ? { disabledReason: reason } : {})}
+                        onClick={() => setAdding(true)}
+                      >
+                        {t("limits.add", "Add limit")}
+                      </Button>
+                      <Link variant="action" href={docsPage("/console/limits-and-budgets")} external>
+                        {t("limits.readAbout", "Read about limits")}
+                      </Link>
+                    </>
+                  }
+                />
+              )
+            }
           />
         )}
       </AppFrame.Body>

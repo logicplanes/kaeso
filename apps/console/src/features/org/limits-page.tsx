@@ -175,13 +175,12 @@ export function OrgLimitsPage({ org }: { org: string }) {
         aria-label={t("org.limits.title", "Limits")}
         items={items}
         loading={limits.isPending}
+        ghost={!limits.isError && { subtitle: false, meta: 1 }}
         empty={
           limits.isError ? (
             <LoadFailed query={limits} title={t("org.limits.loadFailed", "The organization's limits couldn't load")} size="md" />
           ) : (
             <Empty
-              icon={icons.limit}
-              size="md"
               title={t("org.limits.none", "No organization limits yet")}
               description={t("org.limits.noneHint", "Add one to cap what every project spends together, such as $200 a month on Anthropic.")}
             />

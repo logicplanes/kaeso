@@ -70,6 +70,10 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const [query, setQuery] = useState("");
   const list = useMemo(() => findKeys(keys.data ?? [], query, search.sort), [keys.data, query, search.sort]);
   const narrowed = !!owner || !!query.trim();
+  const clearFilters = () => {
+    setQuery("");
+    setSearch({ owner: undefined });
+  };
   const bare = keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived";
   const groups: ListGroup[] = useMemo(
     () =>
@@ -175,67 +179,62 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             </div>
           </FilterRow>
         )}
-        {keys.isPending ? (
-          <List aria-label={t("keys.keys", "Keys")} items={[]} loading />
-        ) : keys.isError ? (
+        {keys.isError ? (
           <LoadFailed query={keys} title={t("keys.listFailed", "The keys couldn't load")} size="md" />
-        ) : narrowed && groups.length === 0 ? (
-          <Empty
-            size="md"
-            icon={icons.search}
-            title={t("keys.noneForFilter", "No keys for this filter")}
-            description={t("keys.clearFiltersHint", "Clear the search and the filter to see every key.")}
-            actions={
-              <Button
-                onClick={() => {
-                  setQuery("");
-                  setSearch({ owner: undefined });
-                }}
-              >
-                {t("keys.clearFilter", "Clear filter")}
-              </Button>
-            }
-          />
-        ) : scope === "archived" && groups.length === 0 ? (
-          <Empty
-            size="md"
-            title={t("keys.noneArchived", "No archived keys")}
-            description={t("keys.noneArchivedHint", "Archived keys stay here, unusable, for the audit trail.")}
-          />
-        ) : list.length > 0 && groups.length === 0 ? (
-          <Empty
-            size="md"
-            title={t("keys.noneActive", "No active keys")}
-            description={t("keys.noneActiveHint", "Disabled and expired keys are under All.")}
-            actions={<Button onClick={() => setSearch({ scope: "all" })}>{t("keys.showAll", "Show all keys")}</Button>}
-          />
-        ) : groups.length === 0 ? (
-          <Empty
-            icon={icons.key}
-            title={t("keys.none", "No keys yet")}
-            description={t("keys.noneHint", "Apps send a key with every request; each key gets its own limits and logs.")}
-            actions={
-              <>
-                <Button
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canCreate}
-                  {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
-                  onClick={() => setCreating(true)}
-                >
-                  {t("keys.create", "Create key")}
-                </Button>
-                <Link variant="action" href={docsPage("/console/api-keys")} external>
-                  {t("keys.readAbout", "Read about keys")}
-                </Link>
-              </>
-            }
-          />
         ) : (
           <List
             aria-label={t("keys.keys", "Keys")}
             {...(scope === "all" ? { groups } : { items: groups.flatMap((g) => g.items) })}
+            loading={keys.isPending}
             onOpen={(item) => setSearch({ key: item.id })}
+            ghost={{ meta: 1 }}
+            empty={
+              owner ? (
+                <Empty
+                  title={t("keys.noneForFilters", "No keys match these filters")}
+                  description={t("keys.noneForFiltersHint", "Remove a filter or clear the search to see more keys.")}
+                  actions={<Button onClick={clearFilters}>{t("keys.clearFilters", "Clear filters")}</Button>}
+                />
+              ) : query.trim() ? (
+                <Empty
+                  title={t("keys.noneForSearch", "No keys match “{query}”", { query: query.trim() })}
+                  description={t("keys.noneForSearchHint", "Search by another name or the start of a key.")}
+                  actions={<Button onClick={clearFilters}>{t("keys.clearSearch", "Clear search")}</Button>}
+                />
+              ) : scope === "archived" ? (
+                <Empty
+                  title={t("keys.noneArchived", "No archived keys")}
+                  description={t("keys.noneArchivedHint", "Archived keys stay here, unusable, for the audit trail.")}
+                />
+              ) : list.length > 0 ? (
+                <Empty
+                  title={t("keys.noneActive", "No active keys")}
+                  description={t("keys.noneActiveHint", "Disabled and expired keys are under All.")}
+                  actions={<Button onClick={() => setSearch({ scope: "all" })}>{t("keys.showAll", "Show all keys")}</Button>}
+                />
+              ) : (
+                <Empty
+                  title={t("keys.none", "No keys yet")}
+                  description={t("keys.noneHint", "Apps send a key with every request; each key gets its own limits and logs.")}
+                  actions={
+                    <>
+                      <Button
+                        variant="primary"
+                        leadingIcon={icons.add}
+                        disabled={!canCreate}
+                        {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
+                        onClick={() => setCreating(true)}
+                      >
+                        {t("keys.create", "Create key")}
+                      </Button>
+                      <Link variant="action" href={docsPage("/console/api-keys")} external>
+                        {t("keys.readAbout", "Read about keys")}
+                      </Link>
+                    </>
+                  }
+                />
+              )
+            }
           />
         )}
       </AppFrame.Body>

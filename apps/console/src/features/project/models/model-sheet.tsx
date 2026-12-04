@@ -88,7 +88,7 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
     return isApiError(model.error) && model.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.model}
         title={t("models.notFound", "This model doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("models.backToModels", "Back to models")}</Button>}
       />

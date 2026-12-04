@@ -8,6 +8,12 @@ import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, json, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
+/** The search field's own clear circle, which shares its name with the empty state's Clear search. */
+function fieldClear() {
+  const button = screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"));
+  if (!button) throw new Error("the search field has no clear button");
+  return button;
+}
 
 atFixtureTime();
 
@@ -76,11 +82,15 @@ describe("instance organizations list", () => {
     const { user } = await renderApp(PATH);
     await within(table()).findByText("Northwind Labs");
     await user.type(screen.getByRole("searchbox", { name: "Search organizations" }), " Nobody {Enter}");
-    expect(await screen.findByText("No organizations match")).toBeInTheDocument();
-    expect(screen.getByText("Search by another name.")).toBeInTheDocument();
+    expect(await screen.findByText("No organizations match these filters")).toBeInTheDocument();
+    expect(screen.getByText("Search by another name or show every kind of sign-in.")).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get("q")).toBe("Nobody");
     expect(orgQueries().at(-1)).toEqual({ limit: "100", search: "Nobody" });
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await user.click(within(table()).getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("searchbox", { name: "Search organizations" })).toHaveValue("");
+    await user.type(screen.getByRole("searchbox", { name: "Search organizations" }), "Nobody{Enter}");
+    await user.click(fieldClear());
+    await waitFor(() => expect(window.location.search).toBe(""));
     expect(await within(table()).findByText("Northwind Labs")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

@@ -4,6 +4,7 @@
   "logs.cache.bypass": "Bypass",
   "logs.cache.hit": "Hit",
   "logs.cache.miss": "Miss",
+  "logs.clearFilters": "Clear filters",
   "logs.column.alias": "Alias",
   "logs.column.clientIp": "Client IP",
   "logs.column.duration": "Duration",

@@ -65,7 +65,7 @@ export const docs = {
       "The top rows of a breakdown, largest first: the label, the share and the number in columns that line up from row to row, with each row's share of the largest drawn behind it in a neutral fill. Rows open something when `onOpen` is set, such as the request logs filtered to that model.",
     props: {
       "aria-label": "The list's accessible name.",
-      empty: 'What an empty list says: "Nothing in this period".',
+      empty: 'What an empty list says, in the middle of faint, still rows that keep the list\'s room: "Nothing in this period".',
       error:
         "Set when the rows couldn't load. With no rows yet it takes the place of the list, so a failure never reads as nothing in this period; rows already shown stay after a failed refresh. A string becomes its title.",
       items:
@@ -73,7 +73,7 @@ export const docs = {
       loading: "While the rows load: `rows` lines of their shape.",
       onOpen: "Called with a row's id when it is chosen; without it, rows are plain text. Rows that open something grow to 44px on a touch screen.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
-      rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) an empty or short list keeps that room, so nothing under it moves.",
+      rows: "How many lines the list holds room for: the loading state shows that many, an empty list draws that many faintly, and while it can load (`loading` is passed) a short list keeps that room, so nothing under it moves.",
     },
   },
   ModelCard: {
