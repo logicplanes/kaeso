@@ -2315,11 +2315,11 @@ async fn a_write_clickhouse_stored_but_never_answered_is_not_logged_twice() {
         .services
         .clickhouse
         .client()
-        .query("SELECT sum(requests) FROM usage_daily")
+        .query("SELECT count() FROM request_log")
         .fetch_one::<u64>()
         .await
         .unwrap();
-    assert_eq!(counted, 1, "analytics count the request once");
+    assert_eq!(counted, 1, "the timeline and error counts read one row");
     losing.abort();
 }
 
