@@ -27,17 +27,28 @@ describe("appearance", () => {
     expect(requests("PATCH", "me")).toHaveLength(0);
   });
 
-  it("saves the language to the account and shows the page in it", async () => {
+  it("shows the language chosen while saving it, then the page in it", async () => {
     signedIn();
-    on("PATCH", "me", ({ body }: { body: Parameters<typeof me>[0] }) => {
-      on("GET", "auth/session", whoAmI(body));
-      return me(body);
-    });
+    let save!: () => void;
+    on(
+      "PATCH",
+      "me",
+      ({ body }: { body: Parameters<typeof me>[0] }) =>
+        new Promise((resolve) => {
+          save = () => {
+            on("GET", "auth/session", whoAmI(body));
+            resolve(me(body));
+          };
+        }),
+    );
     const { user } = await renderApp(PATH);
     const language = await screen.findByRole("combobox", { name: "Language" });
     expect(language).toHaveTextContent("Automatic (English)");
     await user.click(language);
     await user.click(await screen.findByRole("option", { name: "Deutsch" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Language" })).toHaveTextContent("Deutsch"));
+    expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeInTheDocument();
+    save();
     await waitFor(() => expect(screen.getByRole("heading", { name: "Darstellung", level: 1 })).toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Sprache" })).toHaveTextContent("Deutsch"));
     expect(requests("PATCH", "me").map((r) => r.body)).toEqual([{ locale: "de" }]);
