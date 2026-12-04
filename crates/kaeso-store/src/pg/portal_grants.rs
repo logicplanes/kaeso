@@ -360,6 +360,22 @@ pub async fn access_hashes(
     .await?)
 }
 
+pub async fn access_hashes_in(
+    db: impl PgExecutor<'_>,
+    org: Uuid,
+    project: Option<Uuid>,
+) -> Result<Vec<Vec<u8>>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT t.token_hash FROM portal_tokens t JOIN portal_grants g ON g.id = t.grant_id \
+         WHERE g.org_id = $1 AND ($2::uuid IS NULL OR g.project_id = $2) AND t.kind = 'access' \
+         AND t.revoked_at IS NULL",
+        org,
+        project
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn sweep(db: impl PgExecutor<'_>, before: OffsetDateTime) -> Result<u64, StoreError> {
     Ok(sqlx::query!(
         "DELETE FROM portal_tokens WHERE (expires_at IS NOT NULL AND expires_at < $1) \

@@ -1098,6 +1098,7 @@ pub async fn allowed_networks(
     })
     .await?;
     crate::services::keys::forget_org(&state, org).await;
+    crate::portal::auth::forget_in(&state, org, None).await;
     Ok(view)
 }
 

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.token_hash FROM portal_tokens t JOIN portal_grants g ON g.id = t.grant_id WHERE g.org_id = $1 AND ($2::uuid IS NULL OR g.project_id = $2) AND t.kind = 'access' AND t.revoked_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "token_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "portal_tokens",
+            "name": "token_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5bb383fc69e58cf2dde3d348c9c54eb4e79c1c67de71574fd63067bfef093773"
+}

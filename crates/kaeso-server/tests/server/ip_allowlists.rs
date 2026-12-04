@@ -1100,3 +1100,136 @@ async fn the_organizations_security_admins_and_webhooks_hear_about_a_changed_lis
     assert_eq!(event["data"]["change"], "allowed_networks");
     assert_eq!(event["data"]["by"], "Grace Hopper");
 }
+
+#[tokio::test]
+async fn agents_and_portal_sign_ins_meet_the_organizations_and_projects_lists() {
+    let env = env().await;
+    let org = env.owner.org_id.clone();
+    let agent =
+        common::clients::agent_with(&env.app, &env.owner.cookie, &org, &["project.view"]).await;
+    let signed_in = common::clients::portal(&env.app, &env.owner.cookie, &env.project).await;
+    let project_path = format!("/orgs/{org}/projects/{}", env.project);
+    let org_path = format!("/orgs/{org}");
+    let agent_refused = |a: &Answer, address: &str| {
+        assert_eq!(a.status, StatusCode::FORBIDDEN, "{:?}", a.body);
+        assert_eq!(a.body["error"]["type"], "permission_denied");
+        assert_eq!(
+            a.message(),
+            format!("This agent is not allowed from `{address}` here; ask an admin to add it.")
+        );
+    };
+    let ping = |token: String, peer: &'static str| {
+        let req = Request::builder()
+            .method("POST")
+            .uri(format!("/mcp/{}", env.project))
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2025-11-25")
+            .body(Body::from(
+                json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }).to_string(),
+            ))
+            .unwrap();
+        send(&env.app, req, peer, None)
+    };
+    let through_mcp = |peer: &'static str| {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header("authorization", format!("Bearer {}", agent.access_token()))
+            .header("content-type", "application/json")
+            .body(Body::from(
+                json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "get_project", "arguments": { "org": org, "project": env.project, "agent_model": "claude" } } })
+                    .to_string(),
+            ))
+            .unwrap();
+        send(&env.app, req, peer, None)
+    };
+
+    for peer in ["198.51.100.1", "2001:db8::1"] {
+        let open = platform(&env.app, agent.access_token(), &project_path, peer).await;
+        assert_eq!(open.status, StatusCode::OK, "no list: {:?}", open.body);
+    }
+    set(&env, "/security", &["203.0.113.0/24"]).await;
+    platform(&env.app, agent.access_token(), &project_path, "203.0.113.7")
+        .await
+        .expect(StatusCode::OK);
+    agent_refused(
+        &platform(
+            &env.app,
+            agent.access_token(),
+            &project_path,
+            "198.51.100.1",
+        )
+        .await,
+        "198.51.100.1",
+    );
+    agent_refused(
+        &platform(&env.app, agent.access_token(), &org_path, "198.51.100.1").await,
+        "198.51.100.1",
+    );
+    let called = through_mcp("198.51.100.1").await.expect(StatusCode::OK);
+    assert_eq!(called.body["result"]["isError"], true, "{:?}", called.body);
+    assert!(
+        called.body["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("This agent is not allowed from `198.51.100.1` here"),
+        "{:?}",
+        called.body
+    );
+    let inside = through_mcp("203.0.113.7").await.expect(StatusCode::OK);
+    assert_eq!(inside.body["result"]["isError"], false, "{:?}", inside.body);
+
+    ping(signed_in.access_token().to_owned(), "203.0.113.7")
+        .await
+        .expect(StatusCode::OK);
+    let outside = ping(signed_in.access_token().to_owned(), "198.51.100.1").await;
+    assert_eq!(outside.status, StatusCode::FORBIDDEN, "{:?}", outside.body);
+    assert_eq!(outside.body["error"]["type"], "permission_denied");
+    assert_eq!(
+        outside.message(),
+        "This sign-in is not allowed from `198.51.100.1`; ask an admin to add it."
+    );
+
+    set(
+        &env,
+        &format!("/projects/{}", env.project),
+        &["203.0.113.8/32"],
+    )
+    .await;
+    agent_refused(
+        &platform(&env.app, agent.access_token(), &project_path, "203.0.113.7").await,
+        "203.0.113.7",
+    );
+    platform(&env.app, agent.access_token(), &org_path, "203.0.113.7")
+        .await
+        .expect(StatusCode::OK);
+    platform(&env.app, agent.access_token(), &project_path, "203.0.113.8")
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(
+        ping(signed_in.access_token().to_owned(), "203.0.113.7")
+            .await
+            .status,
+        StatusCode::FORBIDDEN,
+        "the changed project list reaches a cached sign-in at once"
+    );
+    ping(signed_in.access_token().to_owned(), "203.0.113.8")
+        .await
+        .expect(StatusCode::OK);
+
+    set(&env, &format!("/projects/{}", env.project), &[]).await;
+    set(&env, "/security", &[]).await;
+    platform(
+        &env.app,
+        agent.access_token(),
+        &project_path,
+        "198.51.100.1",
+    )
+    .await
+    .expect(StatusCode::OK);
+    ping(signed_in.access_token().to_owned(), "198.51.100.1")
+        .await
+        .expect(StatusCode::OK);
+}

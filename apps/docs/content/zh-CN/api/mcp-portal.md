@@ -60,7 +60,7 @@ console.log(tools.map((tool) => tool.name));
 
 没有有效登录的请求会收到 401，并带有 `WWW-Authenticate: Bearer resource_metadata="…"`。`/.well-known/oauth-protected-resource/mcp/<项目 ID>` 的元数据把 Kaeso 列为授权服务器，范围为 `tools`。客户端用客户端 ID 元数据文档表明身份，或自行注册。它们的令牌只在签发它们的门户有效，**工具**下的**断开连接**会立即使其失效。
 
-无论哪种方式，调用都以个人或服务账号的身份运行：密钥的所有者，或允许该客户端的人。他们需要项目中的 `tools.use`，其工具访问权限决定他们能看到哪些工具（见[工具](../console/tools.md#决定谁可以调用哪个工具)）。
+无论哪种方式，调用都以个人或服务账号的身份运行：密钥的所有者，或允许该客户端的人。他们需要项目中的 `tools.use`，其工具访问权限决定他们能看到哪些工具（见[工具](../console/tools.md#决定谁可以调用哪个工具)）。两者都只能在组织和项目的[允许的网络](../console/api-keys.md#允许的网络)之内使用，密钥还必须在其自身的列表之内；来自其他地方的调用，门户会以写明调用方地址的 403 `permission_denied` 拒绝。
 
 ## 版本和方法
 

@@ -269,7 +269,7 @@ pub async fn mute(
 ) -> ApiResult<Json<MembershipNotifications>> {
     let me = ctx.user_id()?;
     if let Some(agent) = ctx.agent() {
-        agent_scope(&state, agent, org, None, true)
+        agent_scope(&state, agent, ctx.ip, org, None, true)
             .await
             .map_err(|e| match e {
                 ApiError::NotFound(_) => ApiError::not_found("membership"),

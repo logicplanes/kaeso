@@ -564,7 +564,9 @@ async fn check(
                 Caller::Session(_) => org_scope(state, &ctx, org, None, changes_org).await?,
                 Caller::OrgKey(_) | Caller::ProjectKey(_) | Caller::Agent(_) => {
                     let scope = match &ctx.caller {
-                        Caller::Agent(a) => agent_scope(state, a, org, None, changes_org).await?,
+                        Caller::Agent(a) => {
+                            agent_scope(state, a, ctx.ip, org, None, changes_org).await?
+                        }
                         _ => key_scope(state, &ctx, org, None).await?,
                     };
                     if session_only {
@@ -589,7 +591,9 @@ async fn check(
                 Caller::OrgKey(_) | Caller::ProjectKey(_) => {
                     key_scope(state, &ctx, org, Some(project)).await?
                 }
-                Caller::Agent(a) => agent_scope(state, a, org, Some(project), changes_org).await?,
+                Caller::Agent(a) => {
+                    agent_scope(state, a, ctx.ip, org, Some(project), changes_org).await?
+                }
                 Caller::Anonymous => return Err(ApiError::Authentication("Sign in first.".into())),
             };
             let project_scope = project_scope.ok_or_else(|| ApiError::not_found("project"))?;
@@ -625,12 +629,13 @@ pub(crate) async fn rights_in(
         Caller::OrgKey(_) | Caller::ProjectKey(_) => {
             key_scope(state, &ctx.0, org, Some(project)).await
         }
-        Caller::Agent(a) => agent_scope(state, a, org, Some(project), false).await,
+        Caller::Agent(a) => agent_scope(state, a, ctx.ip, org, Some(project), false).await,
         Caller::Anonymous => return Ok(None),
     };
     match found {
         Ok((_, scope)) => Ok(scope.map(|s| s.rights)),
         Err(ApiError::NotFound(_)) => Ok(None),
+        Err(ApiError::PermissionDenied(m)) if m == keys::agent_not_allowed_from(ctx.ip) => Ok(None),
         Err(e) => Err(e),
     }
 }
@@ -824,6 +829,7 @@ async fn key_scope(
 pub(crate) async fn agent_scope(
     state: &AppState,
     agent: &AgentCaller,
+    ip: Option<IpAddr>,
     org: OrgId,
     project: Option<ProjectId>,
     changes: bool,
@@ -857,6 +863,13 @@ pub(crate) async fn agent_scope(
         return Err(ApiError::OrgScheduledForDeletion);
     }
     require_policy(state, &agent.sign_in, Area::of_org(&found.org)).await?;
+    let project_networks = found
+        .project
+        .as_ref()
+        .map_or(&[][..], |p| p.allowed_networks.as_slice());
+    if keys::person_token_excluded_by(ip, &found.org.allowed_networks, project_networks).is_some() {
+        return Err(ApiError::PermissionDenied(keys::agent_not_allowed_from(ip)));
+    }
     let rights = agent_org_rights(grant.effective(), access.rights, policy.max);
     let every_project = grant
         .every_project()

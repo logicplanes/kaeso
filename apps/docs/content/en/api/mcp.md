@@ -366,6 +366,8 @@ Two policies limit every agent, and no agent can change them:
 
 Narrowing a policy applies to every agent at its next request. With agents off for the install, every agent gets 403. With agents off for an organization, agents get 403 there and keep working elsewhere.
 
+An organization's and a project's [allowed networks](../console/api-keys.md#allowed-networks) hold agents too: in an organization or project with a list, an agent's call passes only from an address inside it, and otherwise gets 403 `permission_denied` that names the address. The agent's other organizations aren't affected.
+
 ## Activity and audit
 
 Kaeso keeps every tool call an agent makes for 90 days: the tool, its target, the result, the time and the IP address. You read it on the agent's page under **Account** › **Agents** ([manage your agents](../console/account.md#manage-your-agents)).
