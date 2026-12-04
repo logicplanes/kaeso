@@ -234,12 +234,24 @@ describe("LogInspector", () => {
     projectData();
     logsData({
       rows: [logRow({ cost: "0", cost_known: false, status: 504 })],
-      entries: [logEntry({ endpoint: "videos/expired", status: 504, cost: "0", cost_known: false, cost_basis: "reported" })],
+      entries: [
+        logEntry({
+          endpoint: "videos/expired",
+          status: 504,
+          error_kind: "timeout",
+          error_message: "Kaeso stopped waiting a day after the video started; it couldn't ask its provider.",
+          cost: "0",
+          cost_known: false,
+          cost_basis: "reported",
+        }),
+      ],
     });
     await renderApp(projectPath("logs?log=req_0001"));
     const sheetEl = await sheet();
     expect(await within(sheetEl).findByText("Kaeso couldn't ask the provider how the job ended")).toBeInTheDocument();
     expect(within(sheetEl).getAllByText("Unknown").length).toBeGreaterThan(0);
+    expect(within(section(sheetEl, "Outcome")).queryByText(/Message from/)).toBeNull();
+    expect(within(sheetEl).getByText("Kaeso stopped waiting a day after the video started; it couldn't ask its provider.")).toBeInTheDocument();
   });
 
   it("says when a cost comes from the audio length Kaeso read from the file", async () => {

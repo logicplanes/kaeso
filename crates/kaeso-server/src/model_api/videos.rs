@@ -1130,10 +1130,10 @@ async fn give_up(state: &AppState, row: &VideoRow, gave_up: GaveUp) -> bool {
     let now = state.clock.now();
     let message = match gave_up {
         GaveUp::StillRunning => {
-            "Kaeso stopped waiting for this video a day after it started; its provider never finished it."
+            "Kaeso stopped waiting a day after the video started; its provider never finished it."
         }
         GaveUp::Unasked => {
-            "Kaeso stopped waiting for this video a day after it started; its provider couldn't be asked how it ended."
+            "Kaeso stopped waiting a day after the video started; it couldn't ask its provider."
         }
     };
     let progress = VideoProgress {

@@ -145,7 +145,11 @@ describe("what a media turn sends and shows", () => {
 
   it("says Kaeso stopped waiting for a video that never ended, in its own words", async () => {
     on("POST", route("videos"), () =>
-      json({ id: "video_1", status: "failed", error: { code: "expired", message: "Kaeso stopped waiting for this video a day after it started." } }),
+      json({
+        id: "video_1",
+        status: "failed",
+        error: { code: "expired", message: "Kaeso stopped waiting a day after the video started; its provider never finished it." },
+      }),
     );
     expect((await made(video, "A paper plane")).error).toBe("Kaeso stopped waiting for this video a day after it started. Try again.");
   });

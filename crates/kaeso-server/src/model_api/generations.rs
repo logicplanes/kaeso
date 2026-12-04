@@ -681,10 +681,10 @@ async fn give_up(state: &AppState, row: &ImageGenerationRow, gave_up: GaveUp) ->
     let now = state.clock.now();
     let message = match gave_up {
         GaveUp::StillRunning => {
-            "Kaeso stopped waiting for this image a day after it started; ElevenLabs never finished it."
+            "Kaeso stopped waiting a day after the image started; ElevenLabs never finished it."
         }
         GaveUp::Unasked => {
-            "Kaeso stopped waiting for this image a day after it started; ElevenLabs couldn't be asked how it ended."
+            "Kaeso stopped waiting a day after the image started; it couldn't ask ElevenLabs."
         }
     };
     let units = (gave_up == GaveUp::StillRunning)
