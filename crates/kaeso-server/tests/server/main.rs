@@ -155,6 +155,7 @@ mod sso_groups;
 mod stored_responses;
 mod streams;
 mod tenancy;
+mod thinking_binding;
 mod thinking_signatures;
 mod time_zone;
 mod togetherai;
