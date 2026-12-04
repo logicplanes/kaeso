@@ -3683,8 +3683,8 @@
         "tags": [
           "instance"
         ],
-        "summary": "Turns the anonymous usage report on or off.",
-        "description": "Either choice also answers the notice instance admins see, so the console doesn't show it again. While the gateway's configuration turns the report off, the switch is kept but nothing is sent.\n\n**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
+        "summary": "Agrees to the anonymous usage report, or withdraws.",
+        "description": "Records an instance admin's choice for the report's current schema; a new schema asks again. Either choice answers the question instance admins see. The audit log keeps who chose what, when and for which schema. While the gateway's configuration sets `usage_report`, the configuration decides and the choice waits.\n\n**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
         "operationId": "patchInstanceUsageReport",
         "requestBody": {
           "content": {
@@ -3723,57 +3723,6 @@
           },
           "413": {
             "$ref": "#/components/responses/TooLarge"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/Internal"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        },
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "x-kaeso-access": "instance_admin"
-      }
-    },
-    "/platform/v1/instance/usage-report/install-id": {
-      "post": {
-        "tags": [
-          "instance"
-        ],
-        "summary": "Gives the install a new random id for the anonymous usage report.",
-        "description": "Reports from now on can't be told to come from the same install as the earlier ones. The audit log records that it changed, never the id.\n\n**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
-        "operationId": "postInstanceUsageReportInstallId",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UsageReportView"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/InvalidRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -61656,7 +61605,6 @@
         "description": "The anonymous usage report, exactly as the gateway sends it: no names, addresses, models, keys or content, and the request count only as a range.",
         "required": [
           "schema",
-          "install_id",
           "version",
           "channel",
           "deploy",
@@ -61680,11 +61628,6 @@
             "description": "How Kaeso runs: `compose`, `helm`, `kubernetes`, `cloud-run`, `ecs`, `fly`, `render`, `railway`, `azure-container-apps` or `other`.",
             "example": "compose"
           },
-          "install_id": {
-            "type": "string",
-            "description": "A random id made once for the install and tied to nothing else in it; instance admins replace it.",
-            "example": "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f"
-          },
           "replicas": {
             "type": "string",
             "description": "Gateway processes running in the last 15 minutes, as a range: `1`, `2-3`, `4-9` or `10+`.",
@@ -61699,7 +61642,7 @@
             "type": "integer",
             "format": "int32",
             "description": "The report's format.",
-            "example": 1,
+            "example": 2,
             "minimum": 0
           },
           "version": {
@@ -61712,14 +61655,14 @@
       },
       "UsageReportChange": {
         "type": "object",
-        "description": "Whether the gateway sends the anonymous usage report.",
+        "description": "An instance admin's answer: whether the gateway sends the anonymous usage report.",
         "required": [
           "enabled"
         ],
         "properties": {
           "enabled": {
             "type": "boolean",
-            "description": "On sends it once a day; off never sends it. Either answers the notice."
+            "description": "`true` agrees to send it once a day; `false` doesn't. Either answers the question for the report's current schema."
           }
         },
         "additionalProperties": false
@@ -61734,6 +61677,14 @@
           "notice"
         ],
         "properties": {
+          "config": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "What the gateway's configuration says (`usage_report`): `true` sends it without asking, `false` never sends it, `null` leaves it to instance admins.",
+            "example": null
+          },
           "destination": {
             "type": [
               "string",
@@ -61744,7 +61695,7 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "The instance admins' switch."
+            "description": "Whether an instance admin agreed to send the report, for its current schema; `false` until one does."
           },
           "last": {
             "oneOf": [
@@ -61782,15 +61733,15 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The earliest time the next report goes out; `null` while it is off."
+            "description": "The earliest time the next report goes out, at a release check from then on; `null` while it is off."
           },
           "notice": {
             "type": "boolean",
-            "description": "Whether instance admins are still to be told about the report: it is on and no instance admin chose yet."
+            "description": "Whether instance admins are still to be asked: the configuration leaves it to them, nothing stops the report and no instance admin answered for its current schema."
           },
           "sending": {
             "type": "boolean",
-            "description": "Whether the gateway sends the report: the switch is on and nothing in its configuration stops it."
+            "description": "Whether the gateway sends the report: it has consent, from the configuration or an instance admin, and nothing in its configuration stops it."
           },
           "stopped_by": {
             "type": [
@@ -62572,7 +62523,7 @@
           },
           "usage_report_notice": {
             "type": "boolean",
-            "description": "Whether the console shows this instance admin the notice about the\nanonymous usage report: it is on and no instance admin chose yet\n(`instance/usage-report`). Always `false` for everyone else."
+            "description": "Whether the console asks this instance admin about the anonymous\nusage report: the configuration leaves it to instance admins and none\nanswered for the report's current schema (`instance/usage-report`).\nAlways `false` for everyone else."
           },
           "user": {
             "$ref": "#/components/schemas/UserView",

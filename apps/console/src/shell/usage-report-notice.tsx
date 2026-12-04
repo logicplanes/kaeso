@@ -26,7 +26,11 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
         queryClient.invalidateQueries({ queryKey: usageReportQuery.queryKey }),
         queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),
       ]);
-      if (!enabled) toast.success(t("instance.usageReport.turnedOff", "Kaeso no longer sends a usage report"));
+      toast.success(
+        enabled
+          ? t("instance.usageReport.turnedOn", "Kaeso sends the usage report once a day")
+          : t("instance.usageReport.turnedOff", "Kaeso doesn't send the usage report"),
+      );
       close();
     } catch {
       toast.error(t("shell.usageReport.failed", "Your choice couldn't be saved; try again."));
@@ -41,18 +45,19 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
         open={open}
         onOpenChange={(next) => !next && close()}
         size="md"
-        title={t("shell.usageReport.title", "Kaeso now sends an anonymous usage report")}
-        description={t("shell.usageReport.description", "You choose whether it stays on")}
+        title={t("shell.usageReport.title", "Send Kaeso an anonymous usage report?")}
+        description={t("shell.usageReport.description", "Nothing is sent unless you agree.")}
         footer={
           <>
             <Link className="mr-auto" href={docsPage(USAGE_REPORT_DOCS)} external>
               {t("instance.usageReport.docs", "What's sent")}
             </Link>
+            {/* Two answers of the same weight, neither picked for you: consent has to be a free choice. */}
             <Button disabled={saving !== null} onClick={() => void choose(false)}>
-              {t("shell.usageReport.turnOff", "Turn it off")}
+              {t("shell.usageReport.decline", "Don't send")}
             </Button>
-            <Button variant="primary" disabled={saving !== null} onClick={() => void choose(true)}>
-              {t("shell.usageReport.keep", "Keep it on")}
+            <Button disabled={saving !== null} onClick={() => void choose(true)}>
+              {t("shell.usageReport.agree", "Send the report")}
             </Button>
           </>
         }
@@ -61,13 +66,13 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
           <Text>
             {t(
               "shell.usageReport.text",
-              "Once a day, Kaeso tells {host} which version runs here and roughly how much it's used, so its maintainers know which versions are still in use. It never sends names, addresses, models, keys or content.",
+              "If you agree, Kaeso tells {host} once a day which version runs here and roughly how much it's used, so its maintainers know which versions are still in use. It never sends an id, names, addresses, models, keys or content.",
               { host: reportHost(r) },
             )}
           </Text>
-          <CodeBlock title={t("shell.usageReport.preview", "This is all it sends")} lang="json" code={reportJson(r)} collapseAfter={0} wrap="phone" />
+          <CodeBlock title={t("shell.usageReport.preview", "This is all it would send")} lang="json" code={reportJson(r)} collapseAfter={0} wrap="phone" />
           <Text variant="small" tone="secondary">
-            {t("shell.usageReport.later", "Until you choose, nothing goes out for a week. You can change it any time under Instance › Updates.")}
+            {t("shell.usageReport.later", "Until an instance admin chooses, nothing is sent. You can change the choice any time under Instance › Updates.")}
           </Text>
         </div>
       </Dialog>

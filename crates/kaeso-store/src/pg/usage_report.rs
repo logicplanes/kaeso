@@ -6,84 +6,62 @@ use crate::StoreError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
+    // An instance admin's choice, which holds only for the report schema it was given for.
     pub enabled: bool,
-    pub install_id: String,
-    pub started_at: OffsetDateTime,
-    pub notice_closed_at: Option<OffsetDateTime>,
+    pub consent_schema: Option<i16>,
     pub next_at: Option<OffsetDateTime>,
     pub last_sent_at: Option<OffsetDateTime>,
     pub last_report: Option<serde_json::Value>,
     pub last_error: Option<String>,
 }
 
-pub async fn seed(
-    db: impl PgExecutor<'_>,
-    install_id: &str,
-    at: OffsetDateTime,
-) -> Result<(), StoreError> {
-    sqlx::query!(
-        "INSERT INTO usage_report (id, install_id, started_at) VALUES (1, $1, $2) \
-         ON CONFLICT (id) DO NOTHING",
-        install_id,
-        at,
-    )
-    .execute(db)
-    .await?;
+pub async fn seed(db: impl PgExecutor<'_>) -> Result<(), StoreError> {
+    sqlx::query!("INSERT INTO usage_report (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        .execute(db)
+        .await?;
     Ok(())
 }
 
 pub async fn get(db: impl PgExecutor<'_>) -> Result<Row, StoreError> {
     sqlx::query_as!(
         Row,
-        "SELECT enabled, install_id, started_at, notice_closed_at, next_at, last_sent_at, \
-         last_report, last_error FROM usage_report WHERE id = 1"
+        "SELECT enabled, consent_schema, next_at, last_sent_at, last_report, last_error \
+         FROM usage_report WHERE id = 1"
     )
     .fetch_optional(db)
     .await?
     .ok_or_else(|| StoreError::Corrupt("the usage report row is missing".into()))
 }
 
-// Either choice answers the notice, so it isn't shown again.
-pub async fn set_enabled(
-    db: impl PgExecutor<'_>,
-    enabled: bool,
-    at: OffsetDateTime,
-) -> Result<(), StoreError> {
+// Either choice answers the question for this schema, so it isn't asked again until a new one.
+pub async fn choose(db: impl PgExecutor<'_>, enabled: bool, schema: i16) -> Result<(), StoreError> {
     sqlx::query!(
-        "UPDATE usage_report SET enabled = $1, notice_closed_at = COALESCE(notice_closed_at, $2), \
-         updated_at = now() WHERE id = 1",
+        "UPDATE usage_report SET enabled = $1, consent_schema = $2, updated_at = now() WHERE id = 1",
         enabled,
-        at,
+        schema,
     )
     .execute(db)
     .await?;
     Ok(())
 }
 
-pub async fn replace_install_id(
-    db: impl PgExecutor<'_>,
-    install_id: &str,
-) -> Result<(), StoreError> {
-    sqlx::query!(
-        "UPDATE usage_report SET install_id = $1, updated_at = now() WHERE id = 1",
-        install_id,
-    )
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-// Moves the next report before sending, so two replicas never send for the same period.
+// Moves the next report before sending, so two replicas never send for the same day, and checks
+// the consent again in the same statement, so a choice made meanwhile is never overtaken.
 pub async fn claim(
     db: impl PgExecutor<'_>,
     now: OffsetDateTime,
     next: OffsetDateTime,
+    by_config: bool,
+    schema: i16,
 ) -> Result<bool, StoreError> {
     let claimed = sqlx::query!(
         "UPDATE usage_report SET next_at = $2, updated_at = now() \
-         WHERE id = 1 AND enabled AND (next_at IS NULL OR next_at <= $1)",
+         WHERE id = 1 AND (next_at IS NULL OR next_at <= $1) \
+         AND ($3 OR (enabled AND consent_schema = $4))",
         now,
         next,
+        by_config,
+        schema,
     )
     .execute(db)
     .await?;

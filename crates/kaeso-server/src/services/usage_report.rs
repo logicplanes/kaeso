@@ -9,20 +9,21 @@ use crate::state::AppState;
 use kaeso_store::StoreError;
 use kaeso_store::pg::usage_report::{self as store, Row};
 
-// A new field means a new number, and a new notice to admins.
-pub const SCHEMA: u8 = 1;
+// A new field means a new number, and instance admins are asked again: a choice holds only for the
+// schema it was given for.
+pub const SCHEMA: u8 = 2;
 pub const PATH: &str = "/v1/reports";
-pub const EVERY: time::Duration = time::Duration::hours(24);
-// Time for admins to read the notice and turn the report off before the first one goes out.
-pub const GRACE: time::Duration = time::Duration::days(7);
 pub const REPLICA_WINDOW: time::Duration = time::Duration::minutes(15);
 // Well inside REPLICA_WINDOW, so a running process is never missed.
 pub const BEAT: std::time::Duration = std::time::Duration::from_secs(300);
-const JITTER_SECONDS: u32 = 3600;
+// The report carries no id, so the reports of a UTC day count the installs: one per install and
+// UTC day, at a random time that ends an hour before midnight so a check every 5 minutes still
+// sends it that day.
+const LATEST_IN_DAY_SECONDS: u32 = 23 * 3600;
 const MAX_WAIT: time::Duration = time::Duration::days(7);
 
-// Never the exact number: an exact daily count is unique enough to follow an install through a
-// new install id, and an operator's traffic is theirs.
+// Never the exact number: an exact daily count is unique enough to follow an install from day to
+// day, and an operator's traffic is theirs.
 pub const REQUEST_RANGES: [&str; 8] = [
     "0",
     "1-99",
@@ -56,11 +57,8 @@ pub const DEPLOY_KINDS: [&str; 10] = [
 )]
 pub struct UsageReport {
     #[doc = "The report's format."]
-    #[schema(example = 1)]
+    #[schema(example = 2)]
     pub schema: u8,
-    #[doc = "A random id made once for the install and tied to nothing else in it; instance admins replace it."]
-    #[schema(example = "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f")]
-    pub install_id: String,
     #[doc = "The Kaeso version the gateway runs."]
     #[schema(example = json!(env!("CARGO_PKG_VERSION")))]
     pub version: String,
@@ -142,11 +140,17 @@ pub fn arch() -> &'static str {
     }
 }
 
-pub fn new_install_id() -> String {
-    kaeso_crypto::random_bytes::<16>()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+pub fn next_day(now: OffsetDateTime, offset: u32) -> OffsetDateTime {
+    let tomorrow = now
+        .to_offset(time::UtcOffset::UTC)
+        .date()
+        .next_day()
+        .unwrap_or(time::Date::MAX)
+        .midnight()
+        .assume_utc();
+    tomorrow.saturating_add(time::Duration::seconds(i64::from(
+        offset.min(LATEST_IN_DAY_SECONDS),
+    )))
 }
 
 // A mirror of the release list gets the report instead of update.kaeso.app; GitHub takes none.
@@ -180,7 +184,7 @@ impl StoppedBy {
 }
 
 pub fn stopped_by(config: &Config) -> Option<StoppedBy> {
-    if !config.usage_report {
+    if config.usage_report == Some(false) {
         Some(StoppedBy::Config)
     } else if !config.updates.check {
         Some(StoppedBy::UpdateChecks)
@@ -191,26 +195,41 @@ pub fn stopped_by(config: &Config) -> Option<StoppedBy> {
     }
 }
 
+fn schema() -> i16 {
+    i16::from(SCHEMA)
+}
+
+/// Whether an instance admin answered for the report's current schema.
+pub fn decided(row: &Row) -> bool {
+    row.consent_schema == Some(schema())
+}
+
+// Consent (§ 25 TDDDG): the configuration's `usage_report` when it is set, else an instance admin's
+// choice for this schema. Nothing else, and never a default, turns the report on.
+pub fn consented(config: &Config, row: &Row) -> bool {
+    match config.usage_report {
+        Some(on) => on,
+        None => decided(row) && row.enabled,
+    }
+}
+
 pub fn sending(config: &Config, row: &Row) -> bool {
-    stopped_by(config).is_none() && row.enabled
+    stopped_by(config).is_none() && consented(config, row)
 }
 
-pub fn due_at(row: &Row) -> OffsetDateTime {
-    let start = if row.notice_closed_at.is_some() {
-        row.started_at
-    } else {
-        row.started_at.saturating_add(GRACE)
-    };
-    row.next_at.map_or(start, |next| next.max(start))
+/// When the next report goes out at the earliest, at a release check from then on.
+pub fn due_at(row: &Row, now: OffsetDateTime) -> OffsetDateTime {
+    row.next_at.map_or(now, |next| next.max(now))
 }
 
+/// Whether instance admins are still to be asked: the configuration leaves it to them, nothing
+/// else stops the report and nobody answered for this schema.
 pub fn notice(config: &Config, row: &Row) -> bool {
-    sending(config, row) && row.notice_closed_at.is_none()
+    config.usage_report.is_none() && stopped_by(config).is_none() && !decided(row)
 }
 
 #[derive(Clone, Debug)]
 pub struct Facts<'a> {
-    pub install_id: &'a str,
     pub version: String,
     pub channel: &'a str,
     pub deploy: &'static str,
@@ -222,7 +241,6 @@ pub struct Facts<'a> {
 pub fn build(f: &Facts<'_>) -> UsageReport {
     UsageReport {
         schema: SCHEMA,
-        install_id: f.install_id.to_owned(),
         version: f.version.clone(),
         channel: if f.channel == "prerelease" {
             "prerelease"
@@ -237,7 +255,7 @@ pub fn build(f: &Facts<'_>) -> UsageReport {
     }
 }
 
-pub async fn report(state: &AppState, row: &Row) -> Result<UsageReport, StoreError> {
+pub async fn report(state: &AppState) -> Result<UsageReport, StoreError> {
     let now = state.clock.now();
     let yesterday = now
         .to_offset(time::UtcOffset::UTC)
@@ -248,7 +266,6 @@ pub async fn report(state: &AppState, row: &Row) -> Result<UsageReport, StoreErr
     let replicas = store::replicas(&state.pg, now.saturating_sub(REPLICA_WINDOW)).await?;
     let settings = kaeso_store::pg::updates::settings(&state.pg).await?;
     Ok(build(&Facts {
-        install_id: &row.install_id,
         version: crate::services::updates::running().to_string(),
         channel: &settings.channel,
         deploy: deploy_kind(
@@ -268,9 +285,8 @@ pub async fn beat(state: &AppState) {
     }
 }
 
-fn jitter() -> time::Duration {
-    let random = u32::from_le_bytes(kaeso_crypto::random_bytes::<4>());
-    time::Duration::seconds(i64::from(random % JITTER_SECONDS))
+fn random_offset() -> u32 {
+    u32::from_le_bytes(kaeso_crypto::random_bytes::<4>()) % LATEST_IN_DAY_SECONDS
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -290,16 +306,17 @@ pub async fn send_if_due(state: &AppState) -> Result<Sent, StoreError> {
     };
     let row = store::get(&state.pg).await?;
     let now = state.clock.now();
-    if !row.enabled || now < due_at(&row) {
+    if !consented(&state.config, &row) || row.next_at.is_some_and(|next| now < next) {
         return Ok(Sent::Not);
     }
-    // One attempt a period: a failure waits for the next one like a success, so failures never
-    // pile up into retries.
-    let next = now.saturating_add(EVERY).saturating_add(jitter());
-    if !store::claim(&state.pg, now, next).await? {
+    // One attempt a day: a failure waits for the next day like a success, so failures never pile up
+    // into retries.
+    let next = next_day(now, random_offset());
+    let by_config = state.config.usage_report == Some(true);
+    if !store::claim(&state.pg, now, next, by_config, schema()).await? {
         return Ok(Sent::Not);
     }
-    let report = report(state, &row).await?;
+    let report = report(state).await?;
     // Serialized from the struct, not a `Value`, so the bytes keep the order the console's preview shows.
     let bytes = serde_json::to_vec(&report).map_err(|e| StoreError::Corrupt(e.to_string()))?;
     let body = serde_json::to_value(&report).map_err(|e| StoreError::Corrupt(e.to_string()))?;
@@ -357,15 +374,20 @@ async fn post(url: &url::Url, bytes: Vec<u8>) -> Result<(), (String, Option<time
     Err((format!("{host} answered {}", status.as_u16()), wait))
 }
 
-// So an install whose admins never open the console still learns about the report.
+// Once at start, neutrally: an install nobody signs in to learns how to turn the report on, and one
+// that sends it how to turn it off. An admin's "no" isn't repeated.
 pub async fn announce(state: &AppState) {
     let Ok(row) = store::get(&state.pg).await else {
         return;
     };
     match (stopped_by(&state.config), destination(&state.config)) {
-        (None, Some(url)) if row.enabled => tracing::info!(
+        (None, Some(url)) if consented(&state.config, &row) => tracing::info!(
             destination = %url,
-            "Kaeso sends an anonymous usage report once a day: a random install id, the version, update channel, how it runs, CPU architecture, the replica count and yesterday's model requests as a range; never names, addresses or content. Turn it off with KAESO_USAGE_REPORT=off or under Instance › Updates in the console"
+            "Kaeso sends an anonymous usage report once a day, without any id: the version, update channel, how it runs, CPU architecture, the replica count and yesterday's model requests as a range; never names, addresses or content. Turn it off with KAESO_USAGE_REPORT=off or under Instance › Updates in the console"
+        ),
+        (None, Some(url)) if notice(&state.config, &row) => tracing::info!(
+            destination = %url,
+            "The anonymous usage report is off. It would tell Kaeso's maintainers once a day, without any id, the version, update channel, how Kaeso runs, CPU architecture, the replica count and yesterday's model requests as a range. An instance admin turns it on under Instance › Updates in the console, or set KAESO_USAGE_REPORT=on"
         ),
         _ => tracing::debug!("the anonymous usage report is off"),
     }
@@ -507,7 +529,6 @@ mod tests {
 
     fn facts(requests: i64) -> Facts<'static> {
         Facts {
-            install_id: "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f",
             version: "40.2.0".to_owned(),
             channel: "stable",
             deploy: "compose",
@@ -522,7 +543,7 @@ mod tests {
         let text = serde_json::to_string(&build(&facts(4_321))).unwrap();
         assert_eq!(
             text,
-            r#"{"schema":1,"install_id":"5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f","version":"40.2.0","channel":"stable","deploy":"compose","arch":"x86_64","replicas":"1","requests":"1000-9999"}"#
+            r#"{"schema":2,"version":"40.2.0","channel":"stable","deploy":"compose","arch":"x86_64","replicas":"1","requests":"1000-9999"}"#
         );
         assert!(text.len() < 1024);
     }
@@ -552,42 +573,94 @@ mod tests {
     }
 
     #[test]
-    fn install_ids_are_random_hex() {
-        let a = new_install_id();
-        let b = new_install_id();
-        assert_eq!(a.len(), 32);
-        assert!(
-            a.bytes()
-                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-        );
-        assert_ne!(a, b);
+    fn one_report_a_utc_day_at_a_random_time_before_its_last_hour() {
+        let start = time::macros::datetime!(2026-12-04 00:00 UTC);
+        let late = time::macros::datetime!(2026-12-03 23:59:30 UTC);
+        let early = time::macros::datetime!(2026-12-03 00:00:01 UTC);
+        assert_eq!(next_day(late, 0), start);
+        assert_eq!(next_day(early, 0), start);
+        assert_eq!(next_day(late, 3600), start + time::Duration::hours(1));
+        assert_eq!(next_day(late, u32::MAX), start + time::Duration::hours(23));
+        let berlin = time::macros::datetime!(2026-12-04 00:30 +01:00);
+        assert_eq!(next_day(berlin, 0), start);
+        for _ in 0..1000 {
+            let next = next_day(late, random_offset());
+            assert_eq!(next.date(), start.date());
+            assert!(next < start + time::Duration::hours(23));
+        }
     }
 
-    fn row(notice: bool, next: Option<OffsetDateTime>) -> Row {
-        let started = time::macros::datetime!(2026-12-03 12:00 UTC);
+    fn row(enabled: bool, consent_schema: Option<i16>) -> Row {
         Row {
-            enabled: true,
-            install_id: new_install_id(),
-            started_at: started,
-            notice_closed_at: notice.then_some(started),
-            next_at: next,
+            enabled,
+            consent_schema,
+            next_at: None,
             last_sent_at: None,
             last_report: None,
             last_error: None,
         }
     }
 
+    fn config(usage_report: &str) -> Config {
+        let source = crate::config::MapSource::new()
+            .set("KAESO_PUBLIC_URL", "https://kaeso.example.com")
+            .set("KAESO_POSTGRES_URL", "postgres://kaeso@db/kaeso")
+            .set("KAESO_CLICKHOUSE_URL", "http://kaeso:pw@clickhouse:8123")
+            .set("KAESO_VALKEY_URL", "redis://valkey:6379")
+            .set("KAESO_MASTER_KEYS", "k1:AAAA")
+            .set("KAESO_MAIL_TRANSPORT", "log")
+            .set("KAESO_USAGE_REPORT", usage_report);
+        crate::config::load(&source).unwrap()
+    }
+
     #[test]
-    fn the_first_report_waits_a_week_unless_an_admin_answered_the_notice() {
-        let started = time::macros::datetime!(2026-12-03 12:00 UTC);
-        assert_eq!(due_at(&row(false, None)), started + time::Duration::days(7));
-        assert_eq!(due_at(&row(true, None)), started);
-        let later = time::macros::datetime!(2026-12-20 08:00 UTC);
-        assert_eq!(due_at(&row(false, Some(later))), later);
-        let early = time::macros::datetime!(2026-12-04 08:00 UTC);
-        assert_eq!(
-            due_at(&row(false, Some(early))),
-            started + time::Duration::days(7)
+    fn nothing_is_sent_without_consent_for_this_schema() {
+        let now = i16::from(SCHEMA);
+        let unset = config("");
+        assert_eq!(unset.usage_report, None);
+        assert!(!sending(&unset, &row(false, None)), "undecided");
+        assert!(notice(&unset, &row(false, None)));
+        assert!(sending(&unset, &row(true, Some(now))));
+        assert!(!notice(&unset, &row(true, Some(now))));
+        assert!(!sending(&unset, &row(false, Some(now))), "declined");
+        assert!(!notice(&unset, &row(false, Some(now))));
+        assert!(
+            !sending(&unset, &row(true, Some(now - 1))),
+            "an earlier schema's yes"
         );
+        assert!(notice(&unset, &row(true, Some(now - 1))), "asked again");
+
+        let on = config("on");
+        assert!(
+            sending(&on, &row(false, None)),
+            "the configuration consents"
+        );
+        assert!(!notice(&on, &row(false, None)));
+        let off = config("off");
+        assert!(!sending(&off, &row(true, Some(now))));
+        assert!(!notice(&off, &row(false, None)));
+        assert_eq!(stopped_by(&off), Some(StoppedBy::Config));
+
+        let mut no_checks = config("");
+        no_checks.updates.check = false;
+        assert!(!sending(&no_checks, &row(true, Some(now))));
+        assert!(
+            !notice(&no_checks, &row(false, None)),
+            "nothing to ask about"
+        );
+    }
+
+    #[test]
+    fn the_first_report_goes_at_the_next_check_and_later_ones_wait_for_their_day() {
+        let now = time::macros::datetime!(2026-12-04 08:00 UTC);
+        assert_eq!(due_at(&row(true, Some(2)), now), now);
+        let mut r = row(true, Some(2));
+        r.next_at = Some(time::macros::datetime!(2026-12-05 03:00 UTC));
+        assert_eq!(
+            due_at(&r, now),
+            time::macros::datetime!(2026-12-05 03:00 UTC)
+        );
+        r.next_at = Some(time::macros::datetime!(2026-12-01 03:00 UTC));
+        assert_eq!(due_at(&r, now), now);
     }
 }

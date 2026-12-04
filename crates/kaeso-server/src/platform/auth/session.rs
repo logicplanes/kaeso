@@ -114,9 +114,10 @@ pub struct WhoAmI {
     pub demo: bool,
     #[doc = "The operator's legal pages, which the console links (`legal.*`)."]
     pub legal: super::methods::LegalLinksView,
-    #[doc = "Whether the console shows this instance admin the notice about the\n\
-        anonymous usage report: it is on and no instance admin chose yet\n\
-        (`instance/usage-report`). Always `false` for everyone else."]
+    #[doc = "Whether the console asks this instance admin about the anonymous\n\
+        usage report: the configuration leaves it to instance admins and none\n\
+        answered for the report's current schema (`instance/usage-report`).\n\
+        Always `false` for everyone else."]
     pub usage_report_notice: bool,
     #[doc = "Whether the console's account menu offers Send feedback (`me/feedback`):\n\
         on unless the install, its instance admins, the usage report or update\n\

@@ -10,8 +10,7 @@ describe("the usage report's words", () => {
 
   it("shows the report as indented JSON in the order it is sent", () => {
     const next = {
-      schema: 1,
-      install_id: "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f",
+      schema: 2,
       version: "40.4.2",
       channel: "stable",
       deploy: "compose",
@@ -23,6 +22,6 @@ describe("the usage report's words", () => {
       reportJson({ next })
         .split("\n")
         .map((l) => l.trim().split(":")[0]),
-    ).toEqual(["{", '"schema"', '"install_id"', '"version"', '"channel"', '"deploy"', '"arch"', '"replicas"', '"requests"', "}"]);
+    ).toEqual(["{", '"schema"', '"version"', '"channel"', '"deploy"', '"arch"', '"replicas"', '"requests"', "}"]);
   });
 });

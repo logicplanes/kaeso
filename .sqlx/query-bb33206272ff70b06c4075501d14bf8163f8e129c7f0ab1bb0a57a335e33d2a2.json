@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO usage_report (id) VALUES (1) ON CONFLICT (id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "bb33206272ff70b06c4075501d14bf8163f8e129c7f0ab1bb0a57a335e33d2a2"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE usage_report SET enabled = $1, consent_schema = $2, updated_at = now() WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd23c3ec3c4fd97dfdb7cd8e59584244815b01f60b14a7d1dd5694768019edeb"
+}
