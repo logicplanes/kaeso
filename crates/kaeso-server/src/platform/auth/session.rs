@@ -114,6 +114,10 @@ pub struct WhoAmI {
     pub demo: bool,
     #[doc = "The operator's legal pages, which the console links (`legal.*`)."]
     pub legal: super::methods::LegalLinksView,
+    #[doc = "Whether the console shows this instance admin the notice about the\n\
+        anonymous usage report: it is on and no instance admin chose yet\n\
+        (`instance/usage-report`). Always `false` for everyone else."]
+    pub usage_report_notice: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -192,6 +196,13 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         .collect::<ApiResult<Vec<_>>>()?;
     let instance = kaeso_store::pg::instance::get(&state.pg).await?;
     let admin_sso = kaeso_store::pg::instance::admin_sso_org(&state.pg).await?;
+    let can_administer_instance = session.is_instance_admin
+        && policy_gap(session, managed, Area::Instance { admin_sso }).is_none();
+    let usage_report_notice = can_administer_instance
+        && crate::services::usage_report::notice(
+            &state.config,
+            &kaeso_store::pg::usage_report::get(&state.pg).await?,
+        );
     Ok(Json(WhoAmI {
         org_deletion: OrgDeletionPolicy {
             allowed: instance.org_deletion,
@@ -212,8 +223,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         can_create_orgs: policy_gap(session, managed, Area::Account).is_none()
             && crate::services::accounts::policy(&instance)
                 .may_create_orgs(session.is_instance_admin, user.email.as_deref()),
-        can_administer_instance: session.is_instance_admin
-            && policy_gap(session, managed, Area::Instance { admin_sso }).is_none(),
+        can_administer_instance,
         managed_by: manager.map(|m| ManagedBy::new(m.org_id, m.org_name)),
         locale: crate::platform::me::profile::UserLocale::from_stored(
             users::get_locale(&state.pg, user.id).await?.as_deref(),
@@ -222,6 +232,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         request_logs: state.request_logs(),
         demo: state.config.auth.demo_user().is_some(),
         legal: super::methods::LegalLinksView::of(&state),
+        usage_report_notice,
     }))
 }
 

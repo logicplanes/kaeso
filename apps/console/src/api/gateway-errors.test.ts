@@ -56,7 +56,7 @@ describe("a model name several aliases spell", () => {
     const message = "The alias `opus-5.5` differs from this name only in case, `_` or `-`; choose another name.";
     await speak("de");
     expect((await errorFromResponse(refusal(message))).message).toBe(
-      "Der Alias `opus-5.5` unterscheidet sich von diesem Namen nur in Groß- und Kleinschreibung, `_` oder `-`; einen anderen Namen wählen.",
+      "Der Alias `opus-5.5` unterscheidet sich von diesem Namen nur in Groß- und Kleinschreibung, `_` oder `-`; wählen Sie einen anderen Namen.",
     );
     await speak("zh-CN");
     expect((await errorFromResponse(refusal(message))).message).toBe("别名 `opus-5.5` 与此名称仅在大小写、`_` 或 `-` 上不同；请换一个名称。");
@@ -87,7 +87,7 @@ describe("a refusal with a budget or a rate", () => {
   it("keeps an amount that isn't a number as the gateway wrote it", async () => {
     await speak("de");
     const error = await errorFromResponse(refusal("Rate limit reached: the project's request rate of many requests per minute; retry in 3 seconds."));
-    expect(error.message).toBe("Ratenlimit des Projekts erreicht (Anfragerate von many Anfragen pro Minute); in 3 Sek. erneut versuchen.");
+    expect(error.message).toBe("Ratenlimit des Projekts erreicht (Anfragerate von many Anfragen pro Minute); in 3 Sek. erneut versuchen.");
   });
 });
 
@@ -322,7 +322,7 @@ describe("a refusal of a timeline's range or step", () => {
     await speak("de");
     expect((await errorFromResponse(refusal("Use `minute` or `hour`."))).message).toBe("`minute` oder `hour` verwenden.");
     expect((await errorFromResponse(refusal("By minute, `from` and `to` are at most 2 days apart; use `hour`."))).message).toBe(
-      "Pro Minute liegen `from` und `to` höchstens 2 Tage auseinander; `hour` verwenden.",
+      "Pro Minute liegen `from` und `to` höchstens 2 Tage auseinander; `hour` verwenden.",
     );
     await speak("zh-CN");
     expect((await errorFromResponse(refusal("By hour, `from` and `to` are at most 62 days apart; use the daily usage."))).message).toBe(

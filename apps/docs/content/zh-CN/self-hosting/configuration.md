@@ -112,6 +112,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_POSTGRES_POOL_SIZE`<br>`postgres.pool_size` | 整数 | `20` | 每个网关实例的 PostgreSQL 连接池大小，至少为 1。后台任务运行时会在连接池之外另开最多 11 条连接，实例管理员每发起一次版本检查再多开一条。PostgreSQL 的 `max_connections` 须为每个实例同时容纳这两部分。 |
 | `KAESO_CLICKHOUSE_URL`<br>`clickhouse.url` | 文本，机密 | — | 带用户和密码的 ClickHouse HTTP URL，例如 `http://kaeso:secret@clickhouse:8123`。不设置或为空时关闭请求日志。 |
 | `KAESO_CLICKHOUSE_DATABASE`<br>`clickhouse.database` | 文本 | `kaeso` | 存放请求日志的 ClickHouse 数据库，由字母、数字和 `_` 组成。不存在时网关会创建它。 |
+| `KAESO_CLICKHOUSE_READ_TIMEOUT`<br>`clickhouse.read_timeout` | 文本 | `120s` | 读取请求日志或其分析数据时等待 ClickHouse 的最长时间，超时即失败；1s 到 1h。这样，停止应答的 ClickHouse 不会让控制台的请求一直挂起。如果大型安装上较长的分析时间范围需要更多时间，请调大此值。 |
 | `KAESO_VALKEY_URL`<br>`valkey.url` | 文本，机密 | 必填 | 带密码的 Valkey（或 Redis）URL，例如 `redis://:secret@valkey:6379`。 |
 | `KAESO_VALKEY_KEY_PREFIX`<br>`valkey.key_prefix` | 文本 | `kaeso:` | 每个 Valkey 键和频道的前缀，便于相互信任的多个安装共用一个 Valkey。 |
 | `KAESO_VALKEY_CA`<br>`valkey.ca` | 文本 | 未设置 | 签发 Valkey 服务器证书的机构的 PEM，用于机构为私有的 `rediss://` URL，托管数据库通常如此。 |
@@ -200,6 +201,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_UPDATES_MODE`<br>`updates.mode` | 文本 | `manual` | 新实例通过更新器获取更新的方式：`manual`，由实例管理员逐次启动；或 `automatic`，在更新窗口内自动安装。 |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | 文本 | `https://update.kaeso.app/v1/releases.json` | 版本列表的来源：update.kaeso.app，或以 GitHub Releases API 格式响应的镜像。 |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | 文本 | `compose` | Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose），或由 [Helm chart](platforms/kubernetes.md) 设置的 `helm`。控制台的**更新**页面会显示对应的更新命令。 |
+| `KAESO_USAGE_REPORT`<br>`usage_report` | 布尔 | `true` | 每天在版本检查之后发送一次匿名[使用报告](usage-report.md)。关闭后从不发送；`updates.check` 关闭时也不发送。实例管理员也可以在控制台中关闭。 |
 | `KAESO_UPDATER_URL`<br>`updater.url` | 文本 | `http://updater:8081` | 更新器的地址。 |
 | `KAESO_UPDATER_TOKEN`<br>`updater.token` | 文本，机密 | — | 网关和更新器共享的令牌，至少 32 个字符。没有它，网关从不调用更新器。 |
 

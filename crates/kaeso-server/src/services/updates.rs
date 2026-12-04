@@ -57,6 +57,11 @@ static HTTP: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
         .ok()
 });
 
+// Shared with the usage report, so it goes over the release check's connection.
+pub(crate) fn client() -> Option<&'static reqwest::Client> {
+    HTTP.as_ref()
+}
+
 #[derive(Debug, Default)]
 pub struct GitHubStars(Mutex<Option<u64>>);
 

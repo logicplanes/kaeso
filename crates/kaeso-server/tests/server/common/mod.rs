@@ -57,6 +57,7 @@ pub fn config_result(
         .set("KAESO_KPMR_PUBLIC_KEYS", kpmr::PUBLIC_KEYS.as_str())
         .set("KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS", "true")
         .set("KAESO_UPDATES_CHECK", "false")
+        .set("KAESO_USAGE_REPORT", "off")
         .set("KAESO_UPDATES_RELEASES_URL", "http://127.0.0.1:9/releases")
         .set("KAESO_EXCHANGE_RATES_URL", "http://127.0.0.1:9/ecb/");
     for (k, v) in extra {
@@ -233,7 +234,7 @@ impl App {
         .await
     }
 
-    async fn from_state(
+    pub async fn from_state(
         state: AppState,
         mail: MemorySink,
         clock: ManualClock,

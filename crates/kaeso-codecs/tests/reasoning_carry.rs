@@ -776,7 +776,12 @@ fn models_that_do_not_check_the_binding_get_rebuilt_thinking_as_before() {
 
 #[test]
 fn anthropic_apps_and_requests_without_claude_thinking_keep_their_thinking_setting() {
-    for name in ["thinking-interleaved-tools", "thinking-redacted-replay"] {
+    for name in [
+        "thinking-interleaved-tools",
+        "thinking-redacted-replay",
+        "thinking-adaptive-interleaved-tools",
+        "grok-build-tui-model-switch",
+    ] {
         let body = fixture(A, "requests", &format!("{name}.json"));
         let req =
             dispatch::decode_request(A, RequestKind::Generate, &body, &HeaderList::new()).unwrap();
@@ -794,6 +799,236 @@ fn anthropic_apps_and_requests_without_claude_thinking_keep_their_thinking_setti
     let (body, headers) = binding_ctx(&chat_next_turn(&message, "claude-sonnet-5-5"), &[]);
     assert!(body["thinking"].get("block_binding").is_none(), "{body}");
     assert_eq!(headers.get("anthropic-beta"), None);
+}
+
+const SIGNATURE: &str = "EqQBCkYIBxgCKkBsaWtlLWEtcmVhbC1zaWduYXR1cmUtYnV0LW1hZGUtdXA=";
+
+fn tools() -> Value {
+    json!([
+        {"name": "run_terminal_command", "description": "Run a shell command.",
+         "input_schema": {"type": "object", "properties": {"command": {"type": "string"}}}},
+        {"name": "search_replace", "description": "Replace text in a file.",
+         "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}}}
+    ])
+}
+
+// The shape of the Grok Build TUI's side request after a few turns on Claude: the whole
+// conversation, Claude's signed thinking in it, the app's thinking settings, and no `tools`.
+fn side_request(tools: Option<Value>, thinking: Option<Value>) -> Value {
+    let mut body = json!({
+        "model": "claude-sonnet-5-5",
+        "max_tokens": 128000,
+        "stream": true,
+        "system": [{"type": "text", "text": "You are a coding agent in the user's repository."}],
+        "messages": [
+            {"role": "user", "content": [{"type": "text", "text": "Find why the discount test fails."}]},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01A",
+                "name": "run_terminal_command", "input": {"command": "python -m unittest"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_01A",
+                "content": "FAILED (failures=1)"}]},
+            {"role": "assistant", "content": [
+                {"type": "thinking", "thinking": "The loop stops one item short.", "signature": SIGNATURE},
+                {"type": "text", "text": "The loop in `discount` skips the last item."}]},
+            {"role": "user", "content": [{"type": "text", "text": "Fix it."}]},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01B",
+                "name": "search_replace", "input": {"path": "shop.py"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_01B",
+                "content": "ok"}]},
+            {"role": "assistant", "content": [{"type": "text", "text": "Fixed; the tests pass."}]},
+            {"role": "user", "content": [{"type": "text", "text": "Summarize this session in one paragraph."}]}
+        ]
+    });
+    if let Some(tools) = tools {
+        body["tools"] = tools;
+    }
+    if let Some(thinking) = thinking {
+        body["thinking"] = thinking;
+        body["output_config"] = json!({"effort": "medium"});
+    }
+    body
+}
+
+fn adaptive() -> Value {
+    json!({"type": "adaptive", "display": "summarized"})
+}
+
+fn sent_to_claude(
+    body: &Value,
+    kind: RequestKind,
+    headers: HeaderList,
+) -> (Value, HeaderList, EgressCtx) {
+    let req =
+        dispatch::decode_request(A, kind, &serde_json::to_vec(body).unwrap(), &headers).unwrap();
+    let mut ctx = EgressCtx::new(&req)
+        .with_provider("anthropic")
+        .with_adaptive_thinking(true)
+        .with_thinking_binding(true);
+    let enc = dispatch::encode_request(A, &req, &mut ctx).unwrap();
+    (serde_json::from_slice(&enc.body).unwrap(), enc.headers, ctx)
+}
+
+fn sent_thinking_blocks(body: &Value) -> usize {
+    body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|m| m["content"].as_array().cloned().unwrap_or_default())
+        .filter(|b| b["type"] == "thinking")
+        .count()
+}
+
+#[test]
+fn an_anthropic_app_that_leaves_out_its_tools_has_claude_drop_the_thinking_they_bound() {
+    for kind in [RequestKind::Generate, RequestKind::CountTokens] {
+        let mut body = side_request(None, Some(adaptive()));
+        if kind == RequestKind::CountTokens {
+            for field in ["max_tokens", "stream"] {
+                body.as_object_mut().unwrap().remove(field);
+            }
+        }
+        let (sent, headers, ctx) = sent_to_claude(&body, kind, HeaderList::new());
+        assert_eq!(
+            sent["thinking"],
+            json!({"type": "adaptive", "display": "summarized", "block_binding": drop_block()}),
+            "{sent}"
+        );
+        assert_eq!(
+            headers.get("anthropic-beta"),
+            Some(BINDING_BETA),
+            "{kind:?}"
+        );
+        assert_eq!(sent["messages"], body["messages"], "{kind:?}");
+        assert!(sent.get("tools").is_none(), "{sent}");
+        assert_eq!(ctx.adapted, ["thinking"], "{kind:?}");
+        assert!(ctx.left_out.is_empty(), "{:?}", ctx.left_out);
+    }
+
+    let mut fewer = tools();
+    fewer.as_array_mut().unwrap().pop();
+    let (sent, headers, _) = sent_to_claude(
+        &side_request(Some(fewer), Some(adaptive())),
+        RequestKind::Generate,
+        HeaderList::new(),
+    );
+    assert_eq!(sent["thinking"]["block_binding"], drop_block(), "{sent}");
+    assert_eq!(headers.get("anthropic-beta"), Some(BINDING_BETA));
+}
+
+#[test]
+fn an_anthropic_app_that_keeps_its_tools_sends_its_thinking_as_written() {
+    let mut more = tools();
+    more.as_array_mut()
+        .unwrap()
+        .push(json!({"name": "web_search", "type": "web_search_20250305"}));
+    for tools in [tools(), more] {
+        let body = side_request(Some(tools), Some(adaptive()));
+        let (sent, headers, ctx) = sent_to_claude(&body, RequestKind::Generate, HeaderList::new());
+        assert_eq!(sent["thinking"], adaptive(), "{sent}");
+        assert_eq!(headers.get("anthropic-beta"), None);
+        assert!(ctx.adapted.is_empty(), "{:?}", ctx.adapted);
+    }
+
+    let mut inline = side_request(None, Some(adaptive()));
+    let messages = inline["messages"].as_array_mut().unwrap();
+    let defined: Vec<Value> = tools()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|definition| {
+            json!({"type": "tool_addition",
+                "tool": {"type": "tool_definition", "definition": definition}})
+        })
+        .collect();
+    messages.insert(1, json!({"role": "system", "content": defined}));
+    let (sent, headers, _) = sent_to_claude(&inline, RequestKind::Generate, HeaderList::new());
+    assert_eq!(sent["thinking"], adaptive(), "{sent}");
+    assert_eq!(headers.get("anthropic-beta"), None);
+}
+
+#[test]
+fn an_anthropic_apps_own_binding_and_beta_are_kept() {
+    let mut chose = adaptive();
+    chose["block_binding"] = json!({"prefix_mismatch_behavior": "error"});
+    let beta = format!("{BINDING_BETA},interleaved-thinking-2025-05-14");
+    let headers = HeaderList::new().with("anthropic-beta", beta.clone());
+    let (sent, sent_headers, ctx) = sent_to_claude(
+        &side_request(None, Some(chose.clone())),
+        RequestKind::Generate,
+        headers.clone(),
+    );
+    assert_eq!(sent["thinking"], chose, "{sent}");
+    assert_eq!(sent_headers.get("anthropic-beta"), Some(beta.as_str()));
+    assert!(ctx.adapted.is_empty(), "{:?}", ctx.adapted);
+
+    let (sent, sent_headers, _) = sent_to_claude(
+        &side_request(None, Some(adaptive())),
+        RequestKind::Generate,
+        headers,
+    );
+    assert_eq!(sent["thinking"]["block_binding"], drop_block(), "{sent}");
+    assert_eq!(sent_headers.get("anthropic-beta"), Some(beta.as_str()));
+}
+
+#[test]
+fn an_anthropic_app_without_thinking_settings_gets_adaptive_thinking_with_the_binding() {
+    let mut body = side_request(None, None);
+    body["temperature"] = json!(0.2);
+    let (sent, headers, ctx) = sent_to_claude(&body, RequestKind::Generate, HeaderList::new());
+    assert_eq!(
+        sent["thinking"],
+        json!({"type": "adaptive", "block_binding": drop_block()}),
+        "{sent}"
+    );
+    assert!(sent.get("temperature").is_none(), "{sent}");
+    assert_eq!(headers.get("anthropic-beta"), Some(BINDING_BETA));
+    assert_eq!(ctx.adapted, ["thinking"]);
+    assert_eq!(ctx.left_out, ["temperature"]);
+    assert_eq!(sent_thinking_blocks(&sent), 1, "{sent}");
+}
+
+#[test]
+fn thinking_that_cannot_take_the_binding_leaves_the_apps_signed_thinking_out() {
+    let mut forced = side_request(None, None);
+    forced["tools"] = json!([{"name": "session_title", "input_schema": {"type": "object"}}]);
+    forced["tool_choice"] = json!({"type": "tool", "name": "session_title"});
+    for body in [
+        side_request(None, Some(json!({"type": "disabled"}))),
+        forced,
+    ] {
+        let (sent, headers, ctx) = sent_to_claude(&body, RequestKind::Generate, HeaderList::new());
+        assert_eq!(sent_thinking_blocks(&sent), 0, "{sent}");
+        assert_eq!(sent["thinking"], body["thinking"], "{sent}");
+        assert_eq!(headers.get("anthropic-beta"), None);
+        assert_eq!(ctx.left_out, ["messages[3].content[0]"]);
+        assert_eq!(
+            sent["messages"][3]["content"],
+            json!([{"type": "text", "text": "The loop in `discount` skips the last item."}])
+        );
+    }
+}
+
+#[test]
+fn models_that_do_not_check_the_binding_get_an_anthropic_apps_thinking_as_written() {
+    let body = side_request(None, Some(adaptive()));
+    let req = dispatch::decode_request(
+        A,
+        RequestKind::Generate,
+        &serde_json::to_vec(&body).unwrap(),
+        &HeaderList::new(),
+    )
+    .unwrap();
+    for ctx in [
+        EgressCtx::new(&req).with_provider("amazon-bedrock"),
+        EgressCtx::new(&req)
+            .with_provider("anthropic")
+            .with_thinking_binding(false),
+    ] {
+        let mut ctx = ctx;
+        let enc = dispatch::encode_request(A, &req, &mut ctx).unwrap();
+        let sent: Value = serde_json::from_slice(&enc.body).unwrap();
+        assert_eq!(sent["thinking"], adaptive(), "{sent}");
+        assert_eq!(enc.headers.get("anthropic-beta"), None);
+    }
 }
 
 #[test]

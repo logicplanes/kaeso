@@ -1076,6 +1076,25 @@ mod tests {
     }
 
     #[test]
+    fn the_clickhouse_read_timeout_is_two_minutes_and_bounded() {
+        let c = load(&Map::minimal()).unwrap();
+        assert_eq!(c.clickhouse.read_timeout.as_secs(), 120);
+        for (ok, secs) in [("1s", 1), ("10m", 600), ("1h", 3600)] {
+            let c = load(&Map::minimal().set("KAESO_CLICKHOUSE_READ_TIMEOUT", ok)).unwrap();
+            assert_eq!(c.clickhouse.read_timeout.as_secs(), secs);
+        }
+        for bad in ["0s", "500ms", "3601s"] {
+            let err = load(&Map::minimal().set("KAESO_CLICKHOUSE_READ_TIMEOUT", bad))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.starts_with("KAESO_CLICKHOUSE_READ_TIMEOUT (clickhouse.read_timeout)"),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
     fn the_header_read_timeout_is_bounded() {
         for (ok, secs) in [("1s", 1), ("90s", 90), ("10m", 600)] {
             let c = load(&Map::minimal().set("KAESO_SERVER_HEADER_READ_TIMEOUT", ok)).unwrap();

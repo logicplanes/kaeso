@@ -54,5 +54,6 @@ pub mod stored_responses;
 pub mod updater;
 pub mod updates;
 pub mod usage;
+pub mod usage_report;
 pub mod users;
 pub mod webhooks;

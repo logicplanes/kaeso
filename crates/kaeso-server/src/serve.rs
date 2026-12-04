@@ -98,7 +98,10 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         .clickhouse
         .url
         .as_ref()
-        .map(|url| ClickHouse::new(url, &config.clickhouse.database))
+        .map(|url| {
+            ClickHouse::new(url, &config.clickhouse.database)
+                .map(|ch| ch.with_read_wait(config.clickhouse.read_timeout))
+        })
         .transpose()?;
     let valkey = Valkey::new(
         &config.valkey.url,
@@ -122,6 +125,12 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         dns: overrides.dns,
         accounts: overrides.accounts,
     });
+    pg::usage_report::seed(
+        &state.pg,
+        &crate::services::usage_report::new_install_id(),
+        state.clock.now(),
+    )
+    .await?;
     crate::services::kpmr::init(&state).await?;
     crate::services::exchange_rates::load(&state).await?;
     Ok(state)
@@ -272,6 +281,7 @@ pub async fn run(
     crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 
     crate::setup::announce(&state).await;
+    crate::services::usage_report::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.
     crate::services::updates::report_available(&state).await;
 

@@ -375,6 +375,39 @@ fn claude_signed(body: &[u8], fixtures: &Path) -> bool {
         .all(|b| b["signature"].as_str().is_some_and(|s| written.contains(s)))
 }
 
+// `[mock:bound-tools=a,b]` makes Anthropic's own path check signed `thinking` against the tools
+// Claude wrote it under, as preserved thinking's prefix check does: a request whose `tools` names
+// differ is refused unless it asks, with the beta header, for such blocks to be dropped.
+fn bound_elsewhere(body: &[u8], text: &str, headers: &HeaderMap) -> bool {
+    let Some(bound) = marker(text, "bound-tools") else {
+        return false;
+    };
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return false;
+    };
+    let signed = v["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .any(|b| b["type"] == "thinking" && b["signature"].as_str().is_some_and(|s| !s.is_empty()));
+    let tools: Vec<&str> = v["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    let drops = v["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
+        && headers
+            .get_all("anthropic-beta")
+            .iter()
+            .filter_map(|h| h.to_str().ok())
+            .flat_map(|h| h.split(','))
+            .any(|b| b.trim() == "thinking-binding-controls-2026-08-01");
+    signed && tools != bound.split(',').collect::<Vec<_>>() && !drops
+}
+
 fn claude_signatures(fixtures: &Path) -> std::collections::HashSet<String> {
     let mut written = std::collections::HashSet::new();
     for folder in ["responses", "streams"] {
@@ -764,6 +797,9 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     if anthropics_own && text.contains("[mock:signatures]") && !claude_signed(&body, &ctx.fixtures)
     {
         return error_response(&dir, "invalid-request-thinking-signature");
+    }
+    if anthropics_own && bound_elsewhere(&body, &text, &headers) {
+        return error_response(&dir, "invalid-request-thinking-bound-tools");
     }
     if method == Method::POST
         && let Some(resp) = dashscope(&ctx.fixtures, &path, &text, &headers)

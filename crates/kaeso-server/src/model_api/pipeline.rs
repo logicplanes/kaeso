@@ -2979,6 +2979,10 @@ async fn attempt(
     }
     ectx.left_out.splice(0..0, plan.left_out.iter().cloned());
     ectx.adapted.splice(0..0, plan.adapted.iter().cloned());
+    for named in [&mut ectx.left_out, &mut ectx.adapted] {
+        let mut seen = std::collections::HashSet::new();
+        named.retain(|field| seen.insert(field.clone()));
+    }
     rec.outcome().cache_breakpoints = ectx.cache_breakpoints;
     rec.outcome().reasoning_effort = sent_effort(&req);
     if !ectx.left_out.is_empty() {

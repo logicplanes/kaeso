@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{ClickHouse, parts};
+use super::{Bounded, ClickHouse, parts};
 use crate::StoreError;
 use crate::pg::usage::{Filter as UsageFilter, Member};
 
@@ -116,6 +116,59 @@ pub struct ContentRow {
     pub request_parts: u32,
     /// The values the request gave its prompt's variables, as JSON; empty without a prompt.
     pub prompt_variables: String,
+}
+
+/// A table the request log writes, each row known by its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    Logs,
+    Contents,
+    Calls,
+    CallContents,
+}
+
+#[derive(Row, Deserialize)]
+struct WrittenId {
+    #[serde(with = "clickhouse::serde::uuid")]
+    id: Uuid,
+}
+
+/// Which of `ids`, of rows that started at `since` or later, `table` already holds: a write
+/// whose answer was lost may have been written all the same.
+pub async fn already_written(
+    ch: &ClickHouse,
+    table: Written,
+    ids: &[Uuid],
+    since: OffsetDateTime,
+) -> Result<std::collections::HashSet<Uuid>, StoreError> {
+    if ids.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let sql = match table {
+        Written::Logs => {
+            "SELECT DISTINCT request_id AS id FROM request_log WHERE started_at >= fromUnixTimestamp64Milli(?) AND request_id IN ?"
+        }
+        Written::Contents => {
+            "SELECT DISTINCT request_id AS id FROM request_content WHERE started_at >= fromUnixTimestamp64Milli(?) AND request_id IN ?"
+        }
+        Written::Calls => {
+            "SELECT DISTINCT id FROM tool_calls WHERE started_at >= fromUnixTimestamp64Milli(?) AND id IN ?"
+        }
+        Written::CallContents => {
+            "SELECT DISTINCT id FROM tool_call_content WHERE started_at >= fromUnixTimestamp64Milli(?) AND id IN ?"
+        }
+    };
+    Ok(ch
+        .client()
+        .query(sql)
+        .bind(i64::try_from(since.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
+        .bind(ids)
+        .fetch_all::<WrittenId>()
+        .bounded(ch)
+        .await?
+        .into_iter()
+        .map(|r| r.id)
+        .collect())
 }
 
 pub async fn insert_logs<'a>(
@@ -300,7 +353,7 @@ pub async fn search(
     for b in q_parts {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<LogRow>().await?)
+    q.fetch_all::<LogRow>().bounded(ch).await
 }
 
 enum Bind {
@@ -544,7 +597,7 @@ pub async fn common_errors(
     for b in binds {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<ErrorGroup>().await?)
+    q.fetch_all::<ErrorGroup>().bounded(ch).await
 }
 
 pub async fn get(
@@ -553,14 +606,15 @@ pub async fn get(
     project: Uuid,
     id: Uuid,
 ) -> Result<Option<LogRow>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query("SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ? AND request_id = ? LIMIT 1")
         .bind(org)
         .bind(project)
         .bind(id)
         .fetch_optional::<LogRow>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 pub async fn contents(
@@ -579,6 +633,7 @@ pub async fn contents(
         .bind(project)
         .bind(ids)
         .fetch_all::<ContentRow>()
+        .bounded(ch)
         .await?;
     let wanted: Vec<parts::Hash> = rows
         .iter()
@@ -613,7 +668,7 @@ pub struct ProjectStorage {
 }
 
 pub async fn storage(ch: &ClickHouse, org: Uuid) -> Result<Vec<ProjectStorage>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query(
             "SELECT project_id, count() AS entries, countIf(has_content) AS with_content, sum(logical_bytes) AS logical_bytes \
@@ -621,7 +676,8 @@ pub async fn storage(ch: &ClickHouse, org: Uuid) -> Result<Vec<ProjectStorage>, 
         )
         .bind(org)
         .fetch_all::<ProjectStorage>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Row, Deserialize)]
@@ -643,6 +699,7 @@ pub async fn table_size(ch: &ClickHouse, table: &str) -> Result<TableSize, Store
         .bind(ch.database())
         .bind(table)
         .fetch_optional::<TableSize>()
+        .bounded(ch)
         .await?
         .unwrap_or_default())
 }
@@ -658,6 +715,7 @@ pub async fn logical_total(ch: &ClickHouse) -> Result<u64, StoreError> {
         .client()
         .query("SELECT toUInt64(sum(logical_bytes)) AS bytes FROM request_log")
         .fetch_one::<Total>()
+        .bounded(ch)
         .await?
         .bytes)
 }
@@ -694,6 +752,7 @@ pub async fn shorten_expiry(
             .bind(org)
             .bind(days)
             .execute()
+            .bounded(ch)
             .await?;
     }
     Ok(())
@@ -738,7 +797,7 @@ pub async fn delete_range(
         if let Some(p) = project {
             q = q.bind(p);
         }
-        q.execute().await?;
+        q.execute().bounded(ch).await?;
     }
     delete_parts(ch, org, project, from, to).await
 }
@@ -769,7 +828,7 @@ async fn delete_parts(
     if let Some(p) = project {
         q = q.bind(p);
     }
-    q.execute().await?;
+    q.execute().bounded(ch).await?;
     Ok(())
 }
 
@@ -793,6 +852,7 @@ pub async fn delete_org(ch: &ClickHouse, org: Uuid) -> Result<(), StoreError> {
             .bind(clickhouse::sql::Identifier(table))
             .bind(org)
             .execute()
+            .bounded(ch)
             .await?;
     }
     Ok(())
@@ -805,14 +865,14 @@ pub struct Disk {
 }
 
 pub async fn disk(ch: &ClickHouse) -> Result<Disk, StoreError> {
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT sum(bytes_on_disk) AS bytes, sumIf(rows, table = 'request_log') AS rows \
              FROM system.parts WHERE active AND database = currentDatabase()",
         )
         .fetch_one::<Disk>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -995,7 +1055,7 @@ pub async fn timeline(
     for b in binds {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<TimelineRow>().await?)
+    q.fetch_all::<TimelineRow>().bounded(ch).await
 }
 
 #[cfg(test)]
