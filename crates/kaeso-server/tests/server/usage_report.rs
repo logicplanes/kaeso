@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use common::{App, Owner};
+use kaeso_server::services::usage_report::{self, REPLICA_WINDOW};
 use kaeso_testkit::services::TestServices;
 use serde_json::{Value, json};
 
@@ -63,14 +64,23 @@ async fn release_server() -> (Arc<Mutex<Server>>, String) {
 }
 
 // `KAESO_USAGE_REPORT` unset, as on an install whose operator didn't choose: instance admins decide.
-async fn start(s: &TestServices, url: &str, extra: &[(&str, &str)]) -> App {
+fn env<'a>(url: &'a str, extra: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
     let mut env = vec![
         ("KAESO_UPDATES_RELEASES_URL", url),
         ("KAESO_UPDATES_CHECK", "true"),
         ("KAESO_USAGE_REPORT", ""),
     ];
     env.extend_from_slice(extra);
-    App::start_with(s, &env).await
+    env
+}
+
+async fn start(s: &TestServices, url: &str, extra: &[(&str, &str)]) -> App {
+    App::start_with(s, &env(url, extra)).await
+}
+
+// A gateway sends only once it has run as long as the replica count looks back.
+fn settle(app: &App) {
+    app.clock.advance(REPLICA_WINDOW);
 }
 
 async fn tick(app: &App) {
@@ -245,6 +255,7 @@ async fn the_request_count_is_the_previous_utc_days_as_a_range() {
     let s = TestServices::start().await;
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
+    settle(&app);
     let owner = app.setup().await;
     let projects = app
         .get(&format!("/orgs/{}/projects", owner.org_id), &owner.cookie)
@@ -299,6 +310,7 @@ async fn withdrawing_is_as_easy_as_agreeing_and_the_audit_log_keeps_each_answer_
     let s = TestServices::start().await;
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
+    settle(&app);
     let owner = app.setup().await;
 
     let declined = choose(&app, &owner, false).await;
@@ -436,7 +448,17 @@ async fn the_configuration_decides_when_it_is_set() {
     assert_eq!(v["notice"], false, "nobody to ask");
     assert!(!notice(&app, &owner).await);
     tick(&app).await;
-    assert_eq!(sent(&server).len(), 1, "at the first check, without a wait");
+    assert!(
+        sent(&server).is_empty(),
+        "a gateway that just started waits until one it replaced has left the replica count"
+    );
+    settle(&app);
+    tick(&app).await;
+    assert_eq!(
+        sent(&server).len(),
+        1,
+        "at the first check 15 minutes after the start, without asking"
+    );
     s.cleanup().await;
 }
 
@@ -469,6 +491,7 @@ async fn a_refused_report_waits_a_day_and_a_long_retry_after_is_honoured() {
     let s = TestServices::start().await;
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
+    settle(&app);
     let owner = app.setup().await;
     server.lock().unwrap().refuse = Some((500, None));
     app.call(
@@ -521,6 +544,7 @@ async fn an_earlier_report_keeps_no_install_id_and_none_is_sent_or_shown() {
     let s = TestServices::start().await;
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
+    settle(&app);
     let owner = app.setup().await;
     sqlx::query("UPDATE usage_report SET last_report = $1, last_sent_at = now()")
         .bind(json!({ "schema": 2, "version": RUNNING, "channel": "stable", "deploy": "other", "arch": "x86_64", "replicas": "1", "requests": "0" }))
@@ -580,5 +604,117 @@ async fn only_instance_admins_in_a_console_session_change_it() {
     let still = view(&app, &owner).await;
     assert_eq!(still["enabled"], false);
     assert_eq!(still["notice"], true);
+    s.cleanup().await;
+}
+
+// A restart to turn the report on, or an update, replaces the gateway. The one it replaced may stop
+// without taking itself out of the count (killed, crashed): its last beat stays for 15 minutes.
+#[tokio::test]
+async fn a_gateway_that_replaced_another_counts_only_itself() {
+    let s = TestServices::start().await;
+    let (server, url) = release_server().await;
+    let env = env(&url, &[("KAESO_USAGE_REPORT", "on")]);
+    let old = App::start_with(&s, &env).await;
+    usage_report::beat(&old.state).await;
+    old.clock.advance(time::Duration::minutes(5));
+    let new = old.second_instance_with(&s, &env).await;
+    usage_report::beat(&new.state).await;
+    let owner = new.setup().await;
+    assert_eq!(
+        view(&new, &owner).await["next"]["replicas"],
+        "1",
+        "the preview leaves out the gateway this one replaced"
+    );
+
+    tick(&new).await;
+    next_check(&new).await;
+    assert!(
+        sent(&server).is_empty(),
+        "nothing before the replaced gateway's last beat is out of the count"
+    );
+    new.clock
+        .advance(REPLICA_WINDOW - time::Duration::minutes(6));
+    tick(&new).await;
+    let reports = sent(&server);
+    assert_eq!(
+        reports.len(),
+        1,
+        "at the first check 15 minutes after the start"
+    );
+    assert_eq!(reports[0]["replicas"], "1");
+    assert_eq!(view(&new, &owner).await["last"], reports[0]);
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn replicas_that_keep_running_count_and_one_that_ran_longer_sends_meanwhile() {
+    let s = TestServices::start().await;
+    let (server, url) = release_server().await;
+    let env = env(&url, &[("KAESO_USAGE_REPORT", "on")]);
+    let first = App::start_with(&s, &env).await;
+    usage_report::beat(&first.state).await;
+    settle(&first);
+    let second = first.second_instance_with(&s, &env).await;
+    usage_report::beat(&second.state).await;
+    let owner = second.setup().await;
+    first.clock.advance(time::Duration::minutes(1));
+    usage_report::beat(&first.state).await;
+    assert_eq!(
+        view(&second, &owner).await["next"]["replicas"],
+        "2-3",
+        "a replica that beat since this one started runs"
+    );
+
+    tick(&second).await;
+    assert!(sent(&server).is_empty(), "the new replica waits");
+    next_check(&first).await;
+    let reports = sent(&server);
+    assert_eq!(reports.len(), 1, "the replica that ran longer sends");
+    assert_eq!(reports[0]["replicas"], "2-3");
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_gateway_that_stops_leaves_the_replica_count_at_once() {
+    let s = TestServices::start().await;
+    let state = kaeso_server::serve::prepare_with(
+        common::config(
+            &s,
+            &[
+                ("KAESO_LISTEN", "127.0.0.1:0"),
+                ("KAESO_METRICS_LISTEN", "127.0.0.1:0"),
+            ],
+        ),
+        kaeso_server::serve::Overrides::default(),
+    )
+    .await
+    .unwrap();
+    let replica = state.running.replica();
+    let counted = move |pg: sqlx::PgPool| async move {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM gateway_replicas WHERE replica = $1")
+            .bind(replica)
+            .fetch_one(&pg)
+            .await
+            .unwrap()
+    };
+    let pg = s.pg.clone();
+    let stop_once_counted = async move {
+        common::eventually("the gateway's first beat", || {
+            let pg = pg.clone();
+            async move { counted(pg).await == 1 }
+        })
+        .await;
+    };
+    let metrics = metrics_exporter_prometheus::PrometheusBuilder::new()
+        .build_recorder()
+        .handle();
+    kaeso_server::serve::run(state, metrics, stop_once_counted)
+        .await
+        .unwrap();
+    assert_eq!(
+        counted(s.pg.clone()).await,
+        0,
+        "a gateway that stopped is out of the count"
+    );
     s.cleanup().await;
 }

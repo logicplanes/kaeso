@@ -45,6 +45,8 @@ pub struct Inner {
     pub webhooks: crate::services::webhooks::Http,
     pub in_flight: crate::model_api::in_flight::InFlight,
     pub running: crate::services::running::Running,
+    /// When this gateway process started, on [`Inner::clock`].
+    pub started_at: time::OffsetDateTime,
     pub evals: crate::services::evals::Flights,
     pub recent_input: crate::services::recent_input::RecentInput,
     pub translating: crate::model_api::memory::Budget,
@@ -106,6 +108,7 @@ impl AppState {
                 })
                 .ok()
         });
+        let started_at = p.clock.now();
         AppState(Arc::new(Inner {
             config: p.config,
             pg: p.pg,
@@ -163,6 +166,7 @@ impl AppState {
             webhooks,
             in_flight: crate::model_api::in_flight::InFlight::default(),
             running: crate::services::running::Running::default(),
+            started_at,
             evals: crate::services::evals::Flights::default(),
             recent_input: crate::services::recent_input::RecentInput::default(),
             translating,

@@ -122,6 +122,13 @@ pub async fn beat(db: &sqlx::PgPool, replica: Uuid, at: OffsetDateTime) -> Resul
     Ok(())
 }
 
+pub async fn leave(db: impl PgExecutor<'_>, replica: Uuid) -> Result<(), StoreError> {
+    sqlx::query!("DELETE FROM gateway_replicas WHERE replica = $1", replica)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn replicas(db: impl PgExecutor<'_>, since: OffsetDateTime) -> Result<i64, StoreError> {
     Ok(sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM gateway_replicas WHERE seen_at >= $1"#,
