@@ -34520,7 +34520,7 @@
           "tool": {
             "type": "string",
             "description": "The MCP tool it called.",
-            "example": "get_orgs_org_usage"
+            "example": "get_org_usage"
           }
         }
       },
@@ -42249,7 +42249,7 @@
                 "tool": {
                   "type": "string",
                   "description": "The MCP tool it called.",
-                  "example": "get_orgs_org_usage"
+                  "example": "get_org_usage"
                 }
               }
             },

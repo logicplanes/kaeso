@@ -319,16 +319,13 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
     assert_eq!(note.status, StatusCode::ACCEPTED);
 
     let names = tool_names(&app, &a.access).await;
+    assert!(names.contains(&"get_org_usage".to_owned()), "{names:?}");
     assert!(
-        names.contains(&"get_orgs_org_usage".to_owned()),
+        names.contains(&"get_project_models".to_owned()),
         "{names:?}"
     );
     assert!(
-        names.contains(&"get_orgs_org_projects_project_models".to_owned()),
-        "{names:?}"
-    );
-    assert!(
-        !names.contains(&"post_orgs_org_projects".to_owned()),
+        !names.contains(&"post_org_projects".to_owned()),
         "not granted"
     );
     assert!(
@@ -340,20 +337,31 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         "never a tool"
     );
 
-    let org = tool(
+    let org = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
+    assert_eq!(org["isError"], false, "{org:?}");
+    assert_eq!(org["structuredContent"]["name"], "Acme");
+    assert!(
+        names.iter().all(|n| n.len() <= 48),
+        "{:?}",
+        names.iter().max_by_key(|n| n.len())
+    );
+    assert!(
+        !names.contains(&"get_orgs_org".to_owned()),
+        "old names aren't listed"
+    );
+    let by_old_name = tool(
         &app,
         &a.access,
         "get_orgs_org",
         json!({ "org": owner.org_id }),
     )
     .await;
-    assert_eq!(org["isError"], false, "{org:?}");
-    assert_eq!(org["structuredContent"]["name"], "Acme");
+    assert_eq!(by_old_name["structuredContent"]["name"], "Acme");
 
     let refused = tool(
         &app,
         &a.access,
-        "post_orgs_org_projects",
+        "post_org_projects",
         json!({ "org": owner.org_id, "body": { "name": "New" } }),
     )
     .await;
@@ -382,12 +390,16 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         .await
         .expect_status(StatusCode::OK);
     let calls = activity.body["data"].as_array().unwrap();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0]["tool"], "post_orgs_org_projects");
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[0]["tool"], "post_org_projects");
+    assert_eq!(
+        calls[1]["tool"], "get_org",
+        "an old name is recorded as the tool it reaches"
+    );
     assert_eq!(calls[0]["result"], "insufficient_rights");
     assert_eq!(calls[0]["status"], 403);
     assert_eq!(calls[0]["org_id"], owner.org_id);
-    assert_eq!(calls[1]["result"], "ok");
+    assert_eq!(calls[2]["result"], "ok");
 }
 
 #[tokio::test]
@@ -671,7 +683,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     let projects = tool(
         &app,
         &a.access,
-        "get_orgs_org_projects",
+        "get_org_projects",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -688,7 +700,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     let usage = tool(
         &app,
         &a.access,
-        "get_orgs_org_usage",
+        "get_org_usage",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -699,7 +711,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     assert!(
         !tool_names(&app, &a.access)
             .await
-            .contains(&"get_orgs_org_usage".to_owned())
+            .contains(&"get_org_usage".to_owned())
     );
 
     app.call(
@@ -710,13 +722,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     )
     .await
     .expect_status(StatusCode::OK);
-    let closed = tool(
-        &app,
-        &a.access,
-        "get_orgs_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let closed = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(closed["isError"], true);
     assert!(
         closed["content"][0]["text"]
@@ -754,7 +760,7 @@ async fn the_org_policy_caps_rights_and_only_sessions_change_policies() {
     assert!(
         tool_names(&app, &a.access)
             .await
-            .contains(&"post_orgs_org_projects".to_owned())
+            .contains(&"post_org_projects".to_owned())
     );
     app.call(
         Method::PUT,
@@ -767,7 +773,7 @@ async fn the_org_policy_caps_rights_and_only_sessions_change_policies() {
     assert!(
         !tool_names(&app, &a.access)
             .await
-            .contains(&"post_orgs_org_projects".to_owned())
+            .contains(&"post_org_projects".to_owned())
     );
     let policy = app
         .get(
@@ -942,7 +948,7 @@ async fn audit_logs_name_the_agent_and_filter_by_agents() {
     let made = tool(
         &app,
         &a.access,
-        "post_orgs_org_projects",
+        "post_org_projects",
         json!({ "org": owner.org_id, "body": { "name": "Agent work" }, "agent_model": "gpt" }),
     )
     .await;
@@ -979,7 +985,7 @@ async fn audit_logs_name_the_agent_and_filter_by_agents() {
     let odd = tool(
         &app,
         &a.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": owner.org_id, "agent_model": "parrot" }),
     )
     .await;
@@ -1049,7 +1055,7 @@ async fn the_agents_tab_lists_renames_regrants_and_revokes() {
     assert!(
         tool_names(&app, &a.access)
             .await
-            .contains(&"post_orgs_org_projects".to_owned())
+            .contains(&"post_org_projects".to_owned())
     );
 
     let org_view = app
@@ -1066,13 +1072,7 @@ async fn the_agents_tab_lists_renames_regrants_and_revokes() {
     )
     .await
     .expect_status(StatusCode::NO_CONTENT);
-    let closed = tool(
-        &app,
-        &a.access,
-        "get_orgs_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let closed = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(closed["isError"], true);
     assert_eq!(closed["structuredContent"]["error"]["type"], "not_found");
 
@@ -1202,7 +1202,7 @@ async fn mcp_speaks_json_rpc_and_refuses_strangers() {
     let bad_args = tool(
         &app,
         &a.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": owner.org_id, "extra": 1 }),
     )
     .await;
@@ -1603,19 +1603,19 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let seen = tool(
         &app,
         &a.access,
-        "get_orgs_org_projects",
+        "get_org_projects",
         json!({ "org": owner.org_id }),
     )
     .await;
     assert_eq!(listed_ids(&seen), vec![first.clone()], "only its project");
     let keys = tool(&app, &a.access, "get_me_keys", json!({})).await;
     assert!(listed_ids(&keys).is_empty(), "the key's project is closed");
-    let one = tool(&app, &a.access, "get_me_keys_key", json!({ "key": key })).await;
+    let one = tool(&app, &a.access, "get_me_key", json!({ "key": key })).await;
     assert_eq!(one["structuredContent"]["error"]["type"], "not_found");
     let disable = tool(
         &app,
         &a.access,
-        "post_me_keys_key_disable",
+        "post_me_key_disable",
         json!({ "key": key }),
     )
     .await;
@@ -1629,7 +1629,7 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let b = sign_in(&app, &owner.cookie, wide).await;
     let keys = tool(&app, &b.access, "get_me_keys", json!({})).await;
     assert_eq!(listed_ids(&keys), vec![key.clone()]);
-    let one = tool(&app, &b.access, "get_me_keys_key", json!({ "key": key })).await;
+    let one = tool(&app, &b.access, "get_me_key", json!({ "key": key })).await;
     assert_eq!(one["isError"], false, "{one:?}");
 
     app.call(
@@ -1645,7 +1645,7 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let disable = tool(
         &app,
         &b.access,
-        "post_me_keys_key_disable",
+        "post_me_key_disable",
         json!({ "key": key }),
     )
     .await;
@@ -1656,7 +1656,7 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let left = tool(
         &app,
         &b.access,
-        "delete_me_memberships_org",
+        "delete_me_membership",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -1734,7 +1734,7 @@ async fn an_agent_sees_only_the_orgs_and_projects_it_can_open() {
     let rights = tool(
         &app,
         &a.access,
-        "get_orgs_org_members_user_rights",
+        "get_org_member_rights",
         json!({ "org": owner.org_id, "user": owner.user_id }),
     )
     .await;
@@ -1786,7 +1786,7 @@ async fn a_closed_org_cant_be_left_by_the_agent() {
     let left = tool(
         &app,
         &a.access,
-        "delete_me_memberships_org",
+        "delete_me_membership",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -1834,7 +1834,7 @@ async fn orgs_joined_later_show_as_open_and_stay_open_after_a_save() {
         .await
         .expect_status(StatusCode::OK);
     assert_eq!(saved.body["grant"], viewed.body["grant"]);
-    let org = tool(&app, &a.access, "get_orgs_org", json!({ "org": later })).await;
+    let org = tool(&app, &a.access, "get_org", json!({ "org": later })).await;
     assert_eq!(org["isError"], false, "{org:?}");
 }
 
@@ -2422,14 +2422,8 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
     )
     .await;
     let names = tool_names(&app, &reader.access).await;
-    assert!(!names.contains(&"get_orgs_org_projects_project_logs_running".to_owned()));
-    let refused = tool(
-        &app,
-        &reader.access,
-        "get_orgs_org_projects_project_prompts",
-        at.clone(),
-    )
-    .await;
+    assert!(!names.contains(&"get_project_logs_running".to_owned()));
+    let refused = tool(&app, &reader.access, "get_project_prompts", at.clone()).await;
     assert_eq!(refused["isError"], true);
     assert_eq!(
         refused["structuredContent"]["error"]["right"], "prompts.view",
@@ -2458,7 +2452,7 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
         .as_array()
         .unwrap()
         .iter()
-        .find(|t| t["name"] == "get_orgs_org_projects_project_logs_running")
+        .find(|t| t["name"] == "get_project_logs_running")
         .unwrap()
         .clone();
     assert!(
@@ -2469,13 +2463,7 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
         "{running:?}"
     );
     let started = std::time::Instant::now();
-    let now = tool(
-        &app,
-        &a.access,
-        "get_orgs_org_projects_project_logs_running",
-        at.clone(),
-    )
-    .await;
+    let now = tool(&app, &a.access, "get_project_logs_running", at.clone()).await;
     assert!(
         started.elapsed() < std::time::Duration::from_secs(5),
         "the stream lasts two minutes; the tool answers with its first event"
@@ -2497,24 +2485,12 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
         "name": "long-one",
         "version": { "messages": [{ "role": "system", "content": long }] },
     });
-    let created = tool(
-        &app,
-        &a.access,
-        "post_orgs_org_projects_project_prompts",
-        create,
-    )
-    .await;
+    let created = tool(&app, &a.access, "post_project_prompts", create).await;
     assert_eq!(created["isError"], false, "{created:?}");
     let mut read = at.clone();
     read["prompt"] = json!("long-one");
     read["version"] = json!("latest");
-    let version = tool(
-        &app,
-        &a.access,
-        "get_orgs_org_projects_project_prompts_prompt_versions_version",
-        read,
-    )
-    .await;
+    let version = tool(&app, &a.access, "get_project_prompt_version", read).await;
     assert_eq!(version["isError"], false);
     let text = version["content"][0]["text"].as_str().unwrap();
     assert!(text.len() < 48_200, "{}", text.len());
@@ -2714,8 +2690,8 @@ async fn mcp_speaks_the_stateless_protocol_and_the_older_ones() {
         &app,
         &a.access,
         "tools/call",
-        Some("get_orgs_org"),
-        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+        Some("get_org"),
+        json!({ "name": "get_org", "arguments": { "org": owner.org_id } }),
     )
     .await
     .expect_status(StatusCode::OK);
@@ -2732,8 +2708,8 @@ async fn mcp_speaks_the_stateless_protocol_and_the_older_ones() {
         &app,
         &a.access,
         "tools/call",
-        Some("delete_orgs_org"),
-        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+        Some("delete_org"),
+        json!({ "name": "get_org", "arguments": { "org": owner.org_id } }),
     )
     .await
     .expect_status(StatusCode::BAD_REQUEST);
@@ -2878,7 +2854,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called = tool(
         &app,
         &vault_agent.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": strict_org }),
     )
     .await;
@@ -2886,7 +2862,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called_open_key = tool(
         &app,
         &vault_agent.access,
-        "get_me_keys_key",
+        "get_me_key",
         json!({ "key": open_key }),
     )
     .await;
@@ -2894,7 +2870,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called_strict_key = tool(
         &app,
         &vault_agent.access,
-        "get_me_keys_key",
+        "get_me_key",
         json!({ "key": strict_key }),
     )
     .await;
@@ -2902,7 +2878,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called_inst_user = tool(
         &app,
         &vault_agent.access,
-        "get_instance_users_user",
+        "get_instance_user",
         json!({ "user": owner.user_id }),
     )
     .await;
@@ -2953,7 +2929,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["tool"] == "get_orgs_org")
+        .find(|e| e["tool"] == "get_org")
         .unwrap();
     assert_eq!(org_call["org_id"], Value::Null);
     assert_eq!(org_call["target"], Value::Null);
@@ -3007,7 +2983,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let still_closed = tool(
         &app,
         &no_2fa_future.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": strict_org }),
     )
     .await;
@@ -3039,7 +3015,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let kept = tool(
         &app,
         &vault_agent.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": strict_org }),
     )
     .await;
@@ -3251,7 +3227,7 @@ async fn an_agent_shares_only_what_its_grant_lets_it_see() {
     let usage = tool(
         &app,
         &a.access,
-        "get_orgs_org_usage",
+        "get_org_usage",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -3266,7 +3242,7 @@ async fn an_agent_shares_only_what_its_grant_lets_it_see() {
             tool(
                 app,
                 &token,
-                "post_orgs_org_shared_links",
+                "post_org_shared_links",
                 json!({ "org": org, "body": body }),
             )
             .await

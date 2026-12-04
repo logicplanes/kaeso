@@ -92,6 +92,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **Token 计数**：对服务商无法计数的模型，返回 Kaeso 的估算值并标记 `kaeso-adapted: count_estimated`，而不再返回 400。
 - **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
 - **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
+- **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。用旧名称调用仍然有效，但按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）需要改用新名称（[工具](../api/mcp.md#工具)）。
 
 当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
 

@@ -1,5 +1,6 @@
 pub mod cimd;
 pub mod oauth;
+pub mod schema;
 pub mod server;
 pub mod stats;
 pub mod tools;

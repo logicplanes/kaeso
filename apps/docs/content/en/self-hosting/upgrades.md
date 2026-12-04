@@ -92,6 +92,7 @@ What changes for apps:
 - **Token counts** for a model whose provider can't count get Kaeso's estimate, marked `kaeso-adapted: count_estimated`, instead of a 400.
 - **Alias names.** Creating or renaming an alias whose name differs from another alias only in case, `_` or `-` is refused. Existing pairs keep working by their exact names, and the console marks them **Name clash** ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
 - **Console-only routes.** Project routes meant for console sessions, such as the Playground's, refuse project keys with platform access, org platform keys and agents with 403 `permission_denied`.
+- **MCP tool names.** Kaeso's MCP server names a tool after its route without the ids the path repeats, so `get_orgs_org_projects_project_logs` is now `get_project_logs`, and no name is longer than 48 characters, which Gemini CLI no longer shortens. A call by the old name still works, but client settings that allow tools by name, such as Claude Code's `permissions.allow`, need the new names ([tools](../api/mcp.md#tools)).
 
 While gateways of the previous release and this one run side by side, as during a rolling update on Kubernetes or a platform, the previous release can't read limits once the new one has migrated the database. Until it is replaced, it answers model requests with 503 and `Retry-After`. Compose stops the old gateway before it starts the new one, so a Compose install doesn't see this.
 
