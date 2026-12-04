@@ -110,6 +110,8 @@ Without this setting, Kaeso sends no CORS headers. The [model API](../api/model-
 | --- | --- | --- | --- |
 | `KAESO_POSTGRES_URL`<br>`postgres.url` | text, secret | required | PostgreSQL connection URL. |
 | `KAESO_POSTGRES_POOL_SIZE`<br>`postgres.pool_size` | integer | `20` | Size of each gateway instance's PostgreSQL connection pool, at least 1. Background jobs open up to 11 connections of their own outside it while they run, and each release check an instance admin starts one more. PostgreSQL's `max_connections` must cover both, for every instance. |
+| `KAESO_POSTGRES_TCP_KEEPALIVE`<br>`postgres.tcp_keepalive` | text | `10s` | How long a PostgreSQL connection may be silent before the gateway sends TCP keepalive probes, then one at each such interval; `0` for none, else 1s to 1h. Without them, a statement waiting on a server that vanished waits for good. |
+| `KAESO_POSTGRES_TCP_USER_TIMEOUT`<br>`postgres.tcp_user_timeout` | text | `30s` | How long data or keepalive probes the gateway sent to PostgreSQL may go unanswered before it closes the connection; `0` for the system's limit, about 15 minutes, else 1s to 1h. A long statement on a server that answers is never cut. |
 | `KAESO_CLICKHOUSE_URL`<br>`clickhouse.url` | text, secret | — | ClickHouse HTTP URL with user and password, such as `http://kaeso:secret@clickhouse:8123`. Unset or empty turns request logs off. |
 | `KAESO_CLICKHOUSE_DATABASE`<br>`clickhouse.database` | text | `kaeso` | ClickHouse database for request logs, of letters, digits and `_`. The gateway creates it when it is missing. |
 | `KAESO_CLICKHOUSE_READ_TIMEOUT`<br>`clickhouse.read_timeout` | text | `120s` | How long a read of the request logs or their analytics waits for ClickHouse before it fails; 1s to 1h. A ClickHouse that stops answering then holds no console request for good. Raise it if long analytics ranges on a large install need more time. |
@@ -118,6 +120,10 @@ Without this setting, Kaeso sends no CORS headers. The [model API](../api/model-
 | `KAESO_VALKEY_CA`<br>`valkey.ca` | text | unset | PEM of the authority that signed the Valkey server's certificate, for a `rediss://` URL whose authority is private, as a managed database's often is. |
 
 The gateway checks a pooled PostgreSQL connection before each use, for at most 2 seconds. One that doesn't answer, as after a failover that left the old server's connections hanging, is closed together with every connection opened before it, and the request gets a new connection: it waits those 2 seconds once instead of failing. Connections are replaced after 30 minutes, so a gateway reaches a server's new address, and after 5 idle minutes. When the connection breaks while a request reads who is signed in or what they may do in an organization, the gateway reads once more on another connection; it never sends a write twice, since PostgreSQL may have carried it out before the answer was lost.
+
+After a failover, the old primary may come back as a standby that answers but takes no writes. The gateway keeps no new connection to a server whose `transaction_read_only` is `on`: a request waits up to 5 seconds for one that takes writes, then gets a 503. The first write PostgreSQL refuses as read-only gets a 503 too, and the gateway then replaces every connection opened before it, so the next writes reach the new primary as soon as its address does.
+
+A server whose host or network vanishes while a statement runs sends nothing more, not even an error. TCP keepalive and the user timeout end such a connection after `KAESO_POSTGRES_TCP_USER_TIMEOUT`, and the request gets a 503. Behind PgBouncer or another proxy, they see only the proxy, so they end a connection only when the proxy itself vanishes. Both apply on Linux, where Kaeso's images run; a gateway built for macOS or Windows leaves its PostgreSQL connections without them.
 
 ### Master keys
 

@@ -128,6 +128,8 @@ Konsole und Platform API antworten 503 mit „Kaeso erreicht seine Datenbank ger
 
 Anfragen funktionieren wieder, sobald die Datenbank zurück ist, ohne Neustart. Dieselbe 503 gibt die Platform API, wenn eine Anfrage Valkey oder ClickHouse braucht und sie nicht erreicht.
 
+Steht im Log des Gateways, dass der Server `takes no writes`, erreicht `KAESO_POSTGRES_URL` einen Standby, wie eine Weile nach einem Failover. Anfragen funktionieren wieder, sobald diese Adresse den Primary erreicht ([Mehrere Gateways](scaling.md#bei-einem-postgresql-failover)).
+
 ## Jemand hat seinen zweiten Faktor verloren
 
 Ein Instanz-Admin setzt ihn unter **Instanz** › **Benutzer** zurück, im Sheet der Person, mit **Zwei-Faktor zurücksetzen**. Ohne einen Instanz-Admin, der sich anmelden kann, setzen Sie ihn auf dem Server zurück:

@@ -165,7 +165,7 @@ Each scenario checks the same things: every state ends within a bound, nothing i
 
 | Tool | Does |
 | --- | --- |
-| `kaeso_testkit::faults::FaultProxy` | A TCP proxy in front of any server. It passes, refuses, pauses, delays or trickles bytes, breaks the open connections, freezes them as a failover does while new ones pass, or lets a request through and loses its answer |
+| `kaeso_testkit::faults::FaultProxy` | A TCP proxy in front of any server. It passes, refuses, pauses, delays or trickles bytes, breaks the open connections, freezes them as a failover does while new ones pass, stops taking in what a connection sends after a request as a hung server does, or lets a request through and loses its answer |
 | `Stores` and `env_through` | A fault proxy in front of each store, and a gateway that reaches its stores through them while the test reads them directly |
 | `Isolated` | Another gateway of the same install on a runtime of its own. `crash()` ends it as a killed process ends, so a test checks what the other gateway takes over |
 | The mock provider's markers | A provider that hangs before it answers or mid-stream, trickles, breaks the connection or fails in a storm ([SDK suite](#sdk-suite)) |

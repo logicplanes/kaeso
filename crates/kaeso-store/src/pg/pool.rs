@@ -1,10 +1,10 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Row};
 
 use crate::StoreError;
 
@@ -17,18 +17,33 @@ const MAX_LIFETIME: Duration = Duration::from_secs(30 * 60);
 // without closing its connections, as after a failover, and the acquire must not wait for it.
 pub const PING_WAIT: Duration = Duration::from_secs(2);
 
-pub fn connect(url: &SecretString, pool_size: u32) -> Result<PgPool, StoreError> {
+// SQLSTATE read_only_sql_transaction: the server takes no writes, as a standby or a server with
+// `default_transaction_read_only` on.
+const READ_ONLY: &str = "25006";
+
+/// TCP options for the gateway's PostgreSQL connections; `None` leaves one off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tcp {
+    pub keepalive: Option<Duration>,
+    pub user_timeout: Option<Duration>,
+}
+
+pub fn connect(url: &SecretString, pool_size: u32, tcp: Tcp) -> Result<PgPool, StoreError> {
     let options: PgConnectOptions = url.expose_secret().parse().map_err(|_| {
         StoreError::Config("KAESO_POSTGRES_URL is not a valid PostgreSQL URL".into())
     })?;
     let options = options.application_name("kaeso");
+    let (options, connector) = dialled(options, tcp);
     let health = Arc::new(Health::new());
     let released = health.clone();
-    Ok(PgPoolOptions::new()
+    let pool = PgPoolOptions::new()
         .max_connections(pool_size)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .idle_timeout(IDLE_TIMEOUT)
         .max_lifetime(MAX_LIFETIME)
+        // The pool tries again until the acquire times out, so a request waits for a server that
+        // takes writes instead of keeping a connection to a standby for its whole lifetime.
+        .after_connect(|conn, _| Box::pin(refuse_read_only(conn)))
         // sqlx's own check pings without a deadline: a connection to a server that vanished
         // would hold the acquire until it times out, and fail the request that waited.
         .test_before_acquire(false)
@@ -40,63 +55,157 @@ pub fn connect(url: &SecretString, pool_size: u32) -> Result<PgPool, StoreError>
             let outlived = released.outlived(meta.age);
             Box::pin(async move { if outlived { Err(gone()) } else { Ok(true) } })
         })
-        .connect_lazy_with(options))
+        .connect_lazy_with(options);
+    connector.serve(&pool);
+    Ok(pool)
+}
+
+#[cfg(target_os = "linux")]
+fn dialled(options: PgConnectOptions, tcp: Tcp) -> (PgConnectOptions, super::connector::Serving) {
+    super::connector::Serving::bind(options, tcp)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn dialled(options: PgConnectOptions, _: Tcp) -> (PgConnectOptions, Direct) {
+    (options, Direct)
+}
+
+#[cfg(not(target_os = "linux"))]
+struct Direct;
+
+#[cfg(not(target_os = "linux"))]
+impl Direct {
+    fn serve(self, _: &PgPool) {}
 }
 
 fn gone() -> sqlx::Error {
     sqlx::Error::Io(std::io::ErrorKind::TimedOut.into())
 }
 
-// What the pool learnt about its server: when a pooled connection last stopped answering.
+fn read_only_server() -> sqlx::Error {
+    sqlx::Error::Io(std::io::Error::other(
+        "the PostgreSQL server takes no writes (transaction_read_only is on), as a standby does",
+    ))
+}
+
+pub(crate) async fn refuse_read_only(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
+    match tokio::time::timeout(PING_WAIT, read_only(conn)).await {
+        Ok(Ok(false)) => Ok(()),
+        Ok(Ok(true)) => Err(read_only_server()),
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err(gone()),
+    }
+}
+
+async fn read_only(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {
+    let row = sqlx::raw_sql("SHOW transaction_read_only")
+        .fetch_one(&mut *conn)
+        .await?;
+    Ok(row.try_get::<String, _>(0)? == "on")
+}
+
+// One clock for every pool, so a write refused through any of them dates the connections of each.
+static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
+
+// When a statement last failed because its server takes no writes, in nanoseconds after EPOCH;
+// 0 while none has. The error reaches the store's callers, not the pool, so it is noted here.
+static REFUSED_WRITE_AT: AtomicU64 = AtomicU64::new(0);
+
+fn now() -> u64 {
+    nanos(EPOCH.elapsed())
+}
+
+fn nanos(d: Duration) -> u64 {
+    u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
+}
+
+pub(crate) fn noticed(e: &sqlx::Error) {
+    if refused_write(e) {
+        REFUSED_WRITE_AT.fetch_max(now().max(1), Ordering::Relaxed);
+    }
+}
+
+fn refused_write(e: &sqlx::Error) -> bool {
+    matches!(e, sqlx::Error::Database(db) if db.code().as_deref() == Some(READ_ONLY))
+}
+
+// What the pool learnt about its server: since when its older connections are to be replaced.
 #[derive(Debug)]
 struct Health {
-    born: Instant,
-    // Nanoseconds after `born`; 0 while no connection has stopped answering.
-    lost_at: AtomicU64,
+    // Connections opened at or before this, in nanoseconds after EPOCH, are closed unused; 0
+    // while none are.
+    stale_at: AtomicU64,
+    // The latest refused write this pool has looked into.
+    checked: AtomicU64,
 }
 
 impl Health {
     fn new() -> Health {
         Health {
-            born: Instant::now(),
-            lost_at: AtomicU64::new(0),
+            stale_at: AtomicU64::new(0),
+            checked: AtomicU64::new(0),
         }
     }
 
-    fn now(&self) -> u64 {
-        u64::try_from(self.born.elapsed().as_nanos()).unwrap_or(u64::MAX)
-    }
-
     fn note_lost(&self) {
-        self.note_lost_at(self.now());
+        self.stale_at.fetch_max(now().max(1), Ordering::Relaxed);
         tracing::warn!(
             "a pooled PostgreSQL connection stopped answering; the connections opened before it are replaced"
         );
     }
 
-    fn note_lost_at(&self, at: u64) {
-        self.lost_at.fetch_max(at.max(1), Ordering::Relaxed);
+    fn note_read_only(&self, refused_at: u64) {
+        self.stale_at.fetch_max(refused_at, Ordering::Relaxed);
+        tracing::warn!(
+            "PostgreSQL refused a write because its server takes no writes, as an old primary that came back as a standby; the connections opened before it are replaced"
+        );
     }
 
     fn outlived(&self, age: Duration) -> bool {
-        self.outlived_at(self.now(), age)
+        self.outlived_at(now(), age)
     }
 
-    // Opened before a connection was found silent: it most likely reached the same server, so it
-    // is closed unused instead of costing another request a ping's wait.
+    // Opened before a connection was found silent or read-only: it most likely reached the same
+    // server, so it is closed unused instead of costing another request a wait or a refused write.
     fn outlived_at(&self, now: u64, age: Duration) -> bool {
-        let lost = self.lost_at.load(Ordering::Relaxed);
-        let age = u64::try_from(age.as_nanos()).unwrap_or(u64::MAX);
-        lost != 0 && now.saturating_sub(age) <= lost
+        let stale = self.stale_at.load(Ordering::Relaxed);
+        stale != 0 && now.saturating_sub(nanos(age)) <= stale
+    }
+
+    // A connection opened before a write was refused may reach the server that refused it. Any
+    // pool's write may have been, so the first such connection is asked whether its server takes
+    // writes, in place of the ping, before this pool replaces every connection that old.
+    fn suspect(&self, refused: u64, now: u64, age: Duration) -> bool {
+        refused > self.checked.load(Ordering::Relaxed) && now.saturating_sub(nanos(age)) <= refused
     }
 
     async fn check(&self, conn: &mut PgConnection, age: Duration) -> Result<bool, sqlx::Error> {
-        if self.outlived(age) {
+        let now = now();
+        if self.outlived_at(now, age) {
             return Err(gone());
         }
-        match tokio::time::timeout(PING_WAIT, conn.ping()).await {
-            // An error means this connection closed; the pool opens another in its place.
-            Ok(answered) => answered.map(|()| true),
+        let refused = REFUSED_WRITE_AT.load(Ordering::Relaxed);
+        if !self.suspect(refused, now, age) {
+            return match tokio::time::timeout(PING_WAIT, conn.ping()).await {
+                // An error means this connection closed; the pool opens another in its place.
+                Ok(answered) => answered.map(|()| true),
+                Err(_) => {
+                    self.note_lost();
+                    Err(gone())
+                }
+            };
+        }
+        match tokio::time::timeout(PING_WAIT, read_only(conn)).await {
+            Ok(Ok(false)) => {
+                self.checked.fetch_max(refused, Ordering::Relaxed);
+                Ok(true)
+            }
+            Ok(Ok(true)) => {
+                self.checked.fetch_max(refused, Ordering::Relaxed);
+                self.note_read_only(refused);
+                Err(gone())
+            }
+            Ok(Err(e)) => Err(e),
             Err(_) => {
                 self.note_lost();
                 Err(gone())
@@ -142,7 +251,7 @@ mod tests {
             !health.outlived_at(10 * SECOND, Duration::from_secs(10)),
             "nothing lost yet"
         );
-        health.note_lost_at(4 * SECOND);
+        health.stale_at.fetch_max(4 * SECOND, Ordering::Relaxed);
         assert!(
             health.outlived_at(10 * SECOND, Duration::from_secs(7)),
             "opened at 3 s"
@@ -155,10 +264,37 @@ mod tests {
             !health.outlived_at(10 * SECOND, Duration::from_secs(5)),
             "opened at 5 s"
         );
-        health.note_lost_at(2 * SECOND);
+        health.stale_at.fetch_max(2 * SECOND, Ordering::Relaxed);
         assert!(
             !health.outlived_at(10 * SECOND, Duration::from_secs(5)),
             "the latest loss counts"
+        );
+    }
+
+    #[test]
+    fn a_connection_older_than_a_refused_write_is_asked_once_per_refusal() {
+        const SECOND: u64 = 1_000_000_000;
+        let health = Health::new();
+        assert!(
+            !health.suspect(0, 10 * SECOND, Duration::from_secs(10)),
+            "nothing refused yet"
+        );
+        assert!(
+            health.suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(3)),
+            "opened before the refusal"
+        );
+        assert!(
+            !health.suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(1)),
+            "opened after it, so checked when it connected"
+        );
+        health.checked.fetch_max(8 * SECOND, Ordering::Relaxed);
+        assert!(
+            !health.suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(3)),
+            "already looked into"
+        );
+        assert!(
+            health.suspect(9 * SECOND, 10 * SECOND, Duration::from_secs(3)),
+            "a later refusal is looked into again"
         );
     }
 }

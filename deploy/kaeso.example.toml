@@ -23,6 +23,8 @@ allowed_headers = ""
 
 [postgres]
 pool_size = 20
+tcp_keepalive = "10s"
+tcp_user_timeout = "30s"
 
 [clickhouse]
 database = "kaeso"

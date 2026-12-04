@@ -249,7 +249,7 @@ impl From<kaeso_store::StoreError> for ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> ApiError {
-        kaeso_store::StoreError::Postgres(e).into()
+        kaeso_store::StoreError::from(e).into()
     }
 }
 
