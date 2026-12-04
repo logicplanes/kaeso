@@ -131,7 +131,7 @@ async fn an_eval_whose_gateway_crashed_mid_call_is_taken_up_after_its_lease_and_
     assert_eq!(sent(&env), 2, "nothing is sent again while the lease holds");
 
     gate.open();
-    env.app.clock.advance(time::Duration::minutes(16));
+    env.app.clock.advance(time::Duration::minutes(2));
     let v = step_until_ended(&env, &id, time::Duration::seconds(5), 5).await;
     assert_eq!(v["state"], "completed", "{v}");
     assert_eq!(v["candidates"][0]["done"], 2, "{v}");
@@ -163,6 +163,7 @@ async fn an_eval_of_ten_thousand_items_runs_to_the_end_with_each_item_sent_once(
         kaeso_server::services::evals::step(&env.app.state)
             .await
             .unwrap();
+        env.app.state.evals.idle().await;
         v = get(&env, &id).await;
         if !open(&v) {
             break;

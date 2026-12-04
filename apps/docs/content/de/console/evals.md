@@ -14,7 +14,7 @@ Sie benötigen das Recht **Evals ansehen**, um die Evals auf der Seite **Evals**
 2. Geben Sie einen Namen ein und wählen Sie den Datensatz.
 3. Fügen Sie bis zu 8 Kandidaten hinzu. Jeder nennt ein Modell aus dem Katalog des Projekts und optional einen Prompt aus der Bibliothek mit seiner Version; ohne Version nimmt er die mit dem Label `production`, und das Eval behält diese Nummer.
 4. Fügen Sie bis zu 16 Bewerter hinzu und wählen Sie, wie viele Aufrufe gleichzeitig laufen, von 1 bis 16.
-5. Prüfen Sie die Schätzung und wählen Sie **Eval starten**.
+5. Prüfen Sie die Schätzung und wählen Sie **Eval starten**. Ein Eval mit 1.000 oder mehr Aufrufen fragt vor dem Start noch einmal nach.
 
 Ein Eval ruft die Modelle als Sie auf, wie der Playground: Ihr Modellzugriff, die Limits und Budgets des Projekts und Ihre eigenen sowie die Guardrails gelten. Jeder Aufruf wird mit der Quelle **Eval** protokolliert und dem Projekt berechnet. Ein Projekt führt 2 Evals gleichzeitig aus; die übrigen warten als **In der Warteschlange**. Während ein Eval läuft, können sich die Einträge seines Datensatzes nicht ändern.
 
@@ -35,13 +35,19 @@ Ein Eintrag ohne erwartete Antwort wird von der exakten Übereinstimmung und von
 
 ## Schätzung und Limits
 
-Die Schätzung addiert die Eingabe-Tokens jedes Eintrags, grob aus seiner Größe gezählt, und seine meisten Ausgabe-Tokens zu den Preisen jedes Modells sowie die Aufrufe des bewertenden Modells. **Mindestens** heißt, dass ein Modell keinen Preis oder kein Ausgabelimit hat, das Eval also mehr kosten kann.
+Die Schätzung addiert die Eingabe-Tokens jedes Eintrags, grob aus seiner Größe gezählt, und seine meisten Ausgabe-Tokens zu den Preisen jedes Modells sowie die Aufrufe des bewertenden Modells. **Mindestens** heißt, dass ein Modell keinen Preis oder kein Ausgabelimit hat, das Eval also mehr kosten kann. **Kostenlos** heißt, dass jedes Modell den Preis null hat; die Aufrufe zählen trotzdem gegen Ihre Limits.
 
-Lehnt ein Rate-Limit einen Aufruf ab, wartet das Eval, bis es zurückgesetzt wird, und macht weiter. Ist ein Budget aufgebraucht, endet das Eval als **Budget aufgebraucht** und behält seine Ergebnisse. **Eval abbrechen** beendet laufende Aufrufe und startet keine weiteren.
+Lehnt ein Rate-Limit einen Aufruf ab, wartet das Eval, bis es zurückgesetzt wird, und macht weiter. Scheitert ein Anbieter oder antwortet er nicht rechtzeitig, versucht das Eval den Eintrag bis zu 3 Mal. Ist ein Budget aufgebraucht, endet das Eval als **Budget aufgebraucht** und behält seine Ergebnisse.
+
+## Ein Eval abbrechen
+
+**Eval abbrechen** beendet das Eval sofort als **Abgebrochen**. Seine laufenden Aufrufe enden innerhalb von Sekunden, auf welchem Gateway sie auch laufen, und keine weiteren starten. Beantwortete Aufrufe behalten ihre Antworten, ihre Kosten und ihren Platz im Anfrageprotokoll; ein beendeter Aufruf steht dort mit dem Status 499. Einträge, die das Eval nicht fertig bearbeitet hat, erscheinen als **übersprungen**.
+
+Startet ein Gateway während eines Evals neu, übernimmt ein anderes Gateway seine Einträge sofort; hält ein Gateway ohne Vorwarnung an, übernimmt ein anderes sie innerhalb einer Minute.
 
 ## Die Ergebnisse lesen
 
-Öffnen Sie ein Eval, um seinen Status, seinen Fortschritt und das Abschneiden jedes Kandidaten zu sehen. **Einträge** listet jeden Eintrag mit den bestandenen Bewertern jedes Kandidaten; öffnen Sie einen, um die Anfrage, die erwartete Antwort, die Antwort jedes Kandidaten mit Bewertungen und Begründungen, die Feedback-Bewertungen seiner Anfrage und einen Link zu dieser Anfrage im Anfrageprotokoll zu sehen. **Exportieren** speichert die Ergebnisse als CSV, eine Zeile je Eintrag und Kandidat.
+Öffnen Sie ein Eval, um seinen Status, seinen Fortschritt und das Abschneiden jedes Kandidaten zu sehen. Der Fortschritt zählt die beendeten Aufrufe sowie die gerade laufenden oder übersprungenen. Ein Eintrag, dessen Aufruf läuft, verlinkt seine Anfrage, die das Anfrageprotokoll unter den laufenden Anfragen zeigt. **Einträge** listet jeden Eintrag mit den bestandenen Bewertern jedes Kandidaten; öffnen Sie einen, um die Anfrage, die erwartete Antwort, die Antwort jedes Kandidaten mit Bewertungen und Begründungen, die Feedback-Bewertungen seiner Anfrage und einen Link zu dieser Anfrage im Anfrageprotokoll zu sehen. **Exportieren** speichert die Ergebnisse als CSV, eine Zeile je Eintrag und Kandidat.
 
 ## Nächste Schritte
 

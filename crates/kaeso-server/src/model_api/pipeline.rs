@@ -386,8 +386,13 @@ pub(super) fn shutting_down() -> KppError {
 fn mark_cancelled(o: &mut Outcome) {
     o.cancelled = true;
     o.error_kind = Some(CLIENT_DISCONNECTED.to_owned());
-    o.error_message =
-        Some("The app closed the connection before the reply was complete.".to_owned());
+    // An eval's call has no app: only cancelling the eval stops it.
+    let message = if o.source == Source::Eval {
+        "The eval was cancelled before the reply was complete."
+    } else {
+        "The app closed the connection before the reply was complete."
+    };
+    o.error_message = Some(message.to_owned());
 }
 
 pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {

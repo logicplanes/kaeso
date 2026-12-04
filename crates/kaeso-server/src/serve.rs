@@ -296,11 +296,13 @@ pub async fn run(
     let metrics_app = crate::metrics::router(metrics);
     let trigger = shutdown.clone();
     let closing = state.running.closing();
+    let stopping = state.clone();
     tokio::spawn(async move {
         signal.await;
         tracing::info!("shutting down: no new connections; waiting for in-flight requests");
         trigger.cancel();
         closing.cancel();
+        stopping.evals.close();
     });
     let header_read_timeout = config.server.header_read_timeout;
     let (public, internal) = tokio::join!(

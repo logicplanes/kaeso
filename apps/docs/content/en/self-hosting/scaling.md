@@ -15,8 +15,12 @@ Every gateway of an install reads the same PostgreSQL, Valkey and ClickHouse, an
 | PostgreSQL | Users, sessions, organizations, projects, keys, catalogues, limits, usage and audit logs; a session signed in on one gateway is valid on every other |
 | Valkey | Rate, token and budget counters, so a limit holds across all gateways; the [response cache](../console/response-cache.md); reasoning continuity; the shared caches of keys, catalogues and settings, with invalidations every gateway receives within a second; which [alias route](../concepts/alias-routes.md#steps-that-are-skipped) steps just failed, so one gateway's failed call spares the others; the measurements [best steps](../concepts/alias-routes.md#best) compare by |
 | PostgreSQL locks | Background jobs: the KPMR sync, update checks, notifications and cleanups run on one gateway at a time, never once per gateway |
+| PostgreSQL leases | [Eval](../console/evals.md) calls: the gateway sending one holds it for a minute and renews that while the call runs; when the lease runs out, because that gateway stopped, another sends the call |
 
 Each gateway keeps to itself only what belongs to its process: the request log rows it writes every second, the usage it records every 10 seconds, the best steps' measurements it writes twice a second, its memory budget for translating streams, and its metrics. Each journals the usage it hasn't written yet in a folder of its own in the [usage spool](configuration.md#usage-spool), which the Compose package's gateways share; a gateway that starts writes what stopped or killed ones left there. It also counts the requests it is sending to each model, which `least_busy` best steps compare. Scrape every gateway's `/metrics`; the counters add up ([health and metrics](monitoring.md#metrics)).
+
+> [!IMPORTANT]
+> Keep the gateways' clocks in sync, such as with NTP, to well within a minute. A gateway reads another's eval leases by its own clock, so one whose clock runs a minute ahead sends calls that another gateway is still sending.
 
 ## In the Compose package
 

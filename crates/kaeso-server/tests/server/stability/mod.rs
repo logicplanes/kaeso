@@ -212,6 +212,8 @@ pub(crate) async fn settle(env: &Env) {
 }
 
 pub(crate) async fn settle_app(app: &App) {
+    // A step only starts an eval's calls; they run on until their results are written.
+    app.state.evals.idle().await;
     app.state.in_flight.settled().await;
     kaeso_server::services::usage::flush(&app.state)
         .await

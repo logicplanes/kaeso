@@ -1,3 +1,4 @@
+pub mod flights;
 pub mod scorers;
 
 use std::collections::HashMap;
@@ -20,6 +21,7 @@ use crate::jobs::{JobError, Ran};
 use crate::model_api::hooks::{Caller as ModelCaller, Source};
 use crate::model_api::pipeline::{self, Failure, Incoming, Stage};
 use crate::state::AppState;
+pub use flights::Flights;
 use scorers::{Score, Scorer};
 
 pub const CANDIDATES_MAX: usize = 8;
@@ -27,9 +29,9 @@ pub const CONCURRENCY_DEFAULT: i32 = 4;
 pub const CONCURRENCY_MAX: i32 = 16;
 pub const RUNNING_PER_PROJECT: i64 = 2;
 
-// Longer than any model call the pipeline lets run, so a lease runs out only when the gateway
-// that took it stopped.
-const LEASE: Duration = Duration::minutes(15);
+// The gateway sending a result's call renews its lease every `flights::RENEW_EVERY`, so a lease
+// runs out only when that gateway stopped, and another takes the result over within a minute.
+pub(crate) const LEASE: Duration = Duration::seconds(60);
 const TRIES: i32 = 3;
 // A provider can answer 429 for good, such as a model whose quota is gone without saying so; the
 // result fails after this many tries so its run still ends. Kaeso's own rate limits always lift
@@ -40,6 +42,7 @@ const REPLY_BYTES_MAX: usize = 4 * 1024 * 1024;
 
 pub const ITEM_REMOVED: &str = "The item was removed from the dataset.";
 const NOT_JSON: &str = "The reply wasn't a Chat Completions reply Kaeso can read.";
+pub const CANCELLED_IN_FLIGHT: &str = "The eval was cancelled before this call ended.";
 
 /// The calls a run makes and what they may cost, in US dollars.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -152,8 +155,13 @@ fn caller_of(run: &Run) -> ModelCaller {
     }
 }
 
-async fn call(state: &AppState, run: &Run, headers: HeaderMap, body: Vec<u8>) -> Called {
-    let request_id = RequestId::new();
+async fn call(
+    state: &AppState,
+    run: &Run,
+    request_id: RequestId,
+    headers: HeaderMap,
+    body: Vec<u8>,
+) -> Called {
     let seen: Arc<Mutex<Option<Refused>>> = Arc::new(Mutex::new(None));
     let noted = seen.clone();
     let incoming = Incoming {
@@ -252,9 +260,24 @@ fn reply_of(body: &Value) -> Option<Reply> {
 /// What to do with a result after its call.
 enum Next {
     Done(EvalResult),
-    Wait(OffsetDateTime),
+    /// Try again from `at`; the call that failed stays to be seen.
+    Wait(OffsetDateTime, Option<Failed>),
     /// The run can't go on, such as a used-up budget; the result waits as it was.
-    EndRun(&'static str, String),
+    EndRun(&'static str, String, Failed),
+}
+
+struct Failed {
+    request_id: Uuid,
+    error: String,
+}
+
+impl Failed {
+    fn of(called: &Called, refused: &Refused) -> Failed {
+        Failed {
+            request_id: called.request_id,
+            error: refused.message.clone(),
+        }
+    }
 }
 
 fn header(name: &'static str, value: &str) -> Option<(HeaderName, HeaderValue)> {
@@ -298,20 +321,27 @@ fn failed(mut r: EvalResult, error: &str, now: OffsetDateTime) -> EvalResult {
 fn after_refusal(state: &AppState, r: EvalResult, called: &Called, refused: &Refused) -> Next {
     let now = state.clock.now();
     let wait = |d: std::time::Duration| now + Duration::try_from(d).unwrap_or(RATE_LIMIT_WAIT);
+    let failed_call = || Failed::of(called, refused);
     match (&refused.stage, refused.retry, &refused.kind) {
         (Stage::Limits, Some(Retry::AfterReset), _) => {
-            Next::EndRun("budget_exhausted", refused.message.clone())
+            Next::EndRun("budget_exhausted", refused.message.clone(), failed_call())
         }
         (Stage::Caller | Stage::NoApiAccess(_), _, _) => {
-            Next::EndRun("failed", refused.message.clone())
+            Next::EndRun("failed", refused.message.clone(), failed_call())
         }
         (Stage::Limits, _, ErrorKind::RateLimited) if refused.retry != Some(Retry::Futile) => {
-            Next::Wait(refused.retry_after.map_or(now + RATE_LIMIT_WAIT, wait))
+            Next::Wait(
+                refused.retry_after.map_or(now + RATE_LIMIT_WAIT, wait),
+                Some(failed_call()),
+            )
         }
         (_, _, ErrorKind::RateLimited)
             if refused.retry != Some(Retry::Futile) && r.attempts < PROVIDER_RATE_LIMITED_TRIES =>
         {
-            Next::Wait(refused.retry_after.map_or(now + RATE_LIMIT_WAIT, wait))
+            Next::Wait(
+                refused.retry_after.map_or(now + RATE_LIMIT_WAIT, wait),
+                Some(failed_call()),
+            )
         }
         (_, _, ErrorKind::Overloaded | ErrorKind::Timeout | ErrorKind::ProviderError)
             if r.attempts < TRIES
@@ -319,7 +349,7 @@ fn after_refusal(state: &AppState, r: EvalResult, called: &Called, refused: &Ref
                     || refused.kind != ErrorKind::ProviderError
                     || called.status >= 500) =>
         {
-            Next::Wait(now + RATE_LIMIT_WAIT * r.attempts)
+            Next::Wait(now + RATE_LIMIT_WAIT * r.attempts, Some(failed_call()))
         }
         _ => {
             let mut r = failed(r, &refused.message, now);
@@ -353,6 +383,7 @@ async fn judge(
     let called = call(
         state,
         run,
+        RequestId::new(),
         HeaderMap::new(),
         serde_json::to_vec(&body).unwrap_or_default(),
     )
@@ -382,6 +413,7 @@ async fn execute(
     candidate: &Candidate,
     scorers: &[Scorer],
     mut r: EvalResult,
+    request_id: RequestId,
 ) -> Next {
     let now = state.clock.now();
     let item = match items::item(&state.pg, run.dataset_id, r.item_id).await {
@@ -389,7 +421,7 @@ async fn execute(
         Ok(None) => return Next::Done(failed(r, ITEM_REMOVED, now)),
         Err(e) => {
             tracing::warn!(error = %e, "an eval result couldn't read its item; trying again");
-            return Next::Wait(now + RATE_LIMIT_WAIT);
+            return Next::Wait(now + RATE_LIMIT_WAIT, None);
         }
     };
     let input = match &item.input {
@@ -411,7 +443,10 @@ async fn execute(
         }
     }
     let body = crate::services::datasets::request_body(&input, &candidate.model);
-    let called = call(state, run, headers, body).await;
+    if let Err(e) = store::sending(&state.pg, &r, request_id.uuid()).await {
+        tracing::warn!(error = %e, "an eval result couldn't note its request; sending anyway");
+    }
+    let called = call(state, run, request_id, headers, body).await;
     if let Some(refused) = &called.refused {
         return after_refusal(state, r, &called, refused);
     }
@@ -453,11 +488,122 @@ async fn execute(
     Next::Done(r)
 }
 
+/// What every call of a run needs.
+struct Plan {
+    run: Run,
+    candidates: Vec<Candidate>,
+    scorers: Vec<Scorer>,
+}
+
+/// How a result's call ended on this gateway.
+enum Landed {
+    Ran(Next),
+    /// The run was cancelled during the call, which stopped it.
+    Cancelled,
+    /// The gateway is stopping and cut the call short; the result goes back for any gateway.
+    Stopping,
+}
+
+/// Ends a run whose results have all ended; true when this call ended it.
+async fn complete_if_done(state: &AppState, run: Uuid) -> Result<bool, kaeso_store::StoreError> {
+    Ok(!store::has_open_results(&state.pg, run).await?
+        && store::end(&state.pg, run, "completed", "", state.clock.now()).await?)
+}
+
+/// Sends one result's call, stopping it when its run is cancelled or the gateway stops, and
+/// records how it ended. True when the worker may take the run's next result.
+async fn send(
+    state: &AppState,
+    plan: &Plan,
+    r: EvalResult,
+) -> Result<bool, kaeso_store::StoreError> {
+    let Some(candidate) = plan.candidates.iter().find(|c| c.id == r.candidate_id) else {
+        store::give_back(&state.pg, &r).await?;
+        return Ok(false);
+    };
+    let key = r.clone();
+    // The pipeline ends its own calls at shutdown, as Kaeso restarting, and logs them so.
+    let cut = state.in_flight.cut();
+    let landed = {
+        let flight = flights::board(state, plan.run.id, (r.item_id, r.candidate_id));
+        tokio::select! {
+            biased;
+            () = flight.stop.cancelled() => Landed::Cancelled,
+            next = execute(state, &plan.run, candidate, &plan.scorers, r, RequestId::new()) => {
+                Landed::Ran(next)
+            }
+        }
+    };
+    // Only a reply counts from a call the shutdown cut short.
+    let landed = match landed {
+        Landed::Ran(Next::Done(r)) if cut.is_cancelled() && r.state != "done" => Landed::Stopping,
+        Landed::Ran(Next::Wait(..) | Next::EndRun(..)) if cut.is_cancelled() => Landed::Stopping,
+        other => other,
+    };
+    match landed {
+        Landed::Ran(Next::Done(r)) => store::finish(&state.pg, &r).await?,
+        Landed::Ran(Next::Wait(at, f)) => {
+            store::release(
+                &state.pg,
+                &key,
+                Some(at),
+                f.as_ref().map(|f| f.request_id),
+                f.as_ref().map(|f| f.error.as_str()),
+            )
+            .await?;
+        }
+        Landed::Ran(Next::EndRun(name, reason, f)) => {
+            store::release(&state.pg, &key, None, Some(f.request_id), Some(&f.error)).await?;
+            store::end(&state.pg, plan.run.id, name, &reason, state.clock.now()).await?;
+            return Ok(false);
+        }
+        Landed::Cancelled => {
+            store::release(&state.pg, &key, None, None, Some(CANCELLED_IN_FLIGHT)).await?;
+            return Ok(false);
+        }
+        Landed::Stopping => {
+            store::give_back(&state.pg, &key).await?;
+            return Ok(false);
+        }
+    }
+    Ok(!cut.is_cancelled())
+}
+
+/// Works through a run's results one after another, as long as the run has room for this slot,
+/// so a slot never waits for the job's next step; ends the run when nothing is left.
+async fn work(state: AppState, plan: Arc<Plan>, first: EvalResult, _working: flights::Working) {
+    let mut next = Some(first);
+    while let Some(r) = next.take() {
+        let went_on = async {
+            if !send(&state, &plan, r).await? || state.evals.closed() {
+                return Ok(None);
+            }
+            let now = state.clock.now();
+            let mut claimed = store::claim(&state.pg, plan.run.id, 1, now, now + LEASE).await?;
+            if claimed.is_empty() {
+                complete_if_done(&state, plan.run.id).await?;
+            }
+            Ok::<_, kaeso_store::StoreError>(claimed.pop())
+        }
+        .await;
+        match went_on {
+            Ok(r) => next = r,
+            Err(e) => {
+                tracing::warn!(error = %e, "an eval call couldn't be recorded; its lease hands it on");
+            }
+        }
+    }
+}
+
 /// One step of every open run: ends the cancelled ones, starts queued ones while their project
-/// has room, sends the results each running run may have in flight, and ends the runs with
-/// nothing left to do.
+/// has room, starts a worker for each call a running run has room for, and ends the runs with
+/// nothing left to do. The calls run on tasks of their own, so a slow provider never holds the
+/// step, and a cancel reaches them in seconds.
 pub async fn step(state: &AppState) -> Result<Ran, JobError> {
     let now = state.clock.now();
+    if state.evals.closed() {
+        return Ok(Ran::idle("shutting down"));
+    }
     let runs = store::open(&state.pg, 200).await?;
     if runs.is_empty() {
         return Ok(Ran::idle("no open evals"));
@@ -473,6 +619,7 @@ pub async fn step(state: &AppState) -> Result<Ran, JobError> {
             if store::end(&state.pg, r.id, "cancelled", "", now).await? {
                 ended += 1;
             }
+            state.evals.stop(r.id);
             continue;
         }
         if r.state == "queued" {
@@ -488,55 +635,42 @@ pub async fn step(state: &AppState) -> Result<Ran, JobError> {
     }
     let ids: Vec<Uuid> = live.iter().map(|r| r.id).collect();
     let candidates = store::candidates(&state.pg, &ids).await?;
-    let mut work = Vec::new();
-    for run in &live {
-        let room = i64::from(run.concurrency) - store::in_flight(&state.pg, run.id, now).await?;
-        if room <= 0 {
+    let mut started = 0;
+    for run in live {
+        let claimed = store::claim(
+            &state.pg,
+            run.id,
+            i64::from(run.concurrency),
+            now,
+            now + LEASE,
+        )
+        .await?;
+        if claimed.is_empty() {
+            if complete_if_done(state, run.id).await? {
+                ended += 1;
+            }
             continue;
         }
-        let claimed = store::claim(&state.pg, run.id, room, now, now + LEASE).await?;
-        let scorers: Vec<Scorer> = serde_json::from_value(run.scorers.clone()).unwrap_or_default();
+        let plan = Arc::new(Plan {
+            candidates: candidates
+                .iter()
+                .filter(|c| c.run_id == run.id)
+                .cloned()
+                .collect(),
+            scorers: serde_json::from_value(run.scorers.clone()).unwrap_or_default(),
+            run,
+        });
         for r in claimed {
-            let Some(c) = candidates.iter().find(|c| c.id == r.candidate_id).cloned() else {
-                continue;
-            };
-            work.push((run.clone(), c, scorers.clone(), r));
-        }
-    }
-    let sent = work.len();
-    let outcomes =
-        futures::future::join_all(work.into_iter().map(|(run, c, scorers, r)| async move {
-            let key = r.clone();
-            let next = execute(state, &run, &c, &scorers, r).await;
-            (run, key, next)
-        }))
-        .await;
-    let mut done = 0;
-    for (run, key, next) in outcomes {
-        match next {
-            Next::Done(r) => {
-                store::finish(&state.pg, &r).await?;
-                done += 1;
-            }
-            Next::Wait(at) => store::release(&state.pg, &key, at).await?,
-            Next::EndRun(state_name, reason) => {
-                store::release(&state.pg, &key, state.clock.now()).await?;
-                if store::end(&state.pg, run.id, state_name, &reason, state.clock.now()).await? {
-                    ended += 1;
-                }
-            }
-        }
-    }
-    for run in &live {
-        if !store::has_open_results(&state.pg, run.id).await?
-            && store::end(&state.pg, run.id, "completed", "", state.clock.now()).await?
-        {
-            ended += 1;
+            started += 1;
+            let working = flights::Working::new(state);
+            state
+                .in_flight
+                .spawn(work(state.clone(), plan.clone(), r, working));
         }
     }
     Ok(Ran::of(
-        format!("{sent} sent, {done} done, {ended} runs ended"),
-        sent > 0 || ended > 0,
+        format!("{started} calls started, {ended} runs ended"),
+        started > 0 || ended > 0,
     ))
 }
 

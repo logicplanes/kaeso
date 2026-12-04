@@ -15,8 +15,12 @@ Jedes Gateway einer Installation liest dasselbe PostgreSQL, Valkey und ClickHous
 | PostgreSQL | Benutzer, Sitzungen, Organisationen, Projekte, Schlüssel, Kataloge, Limits, Nutzung und Audit-Logs; eine Sitzung, die sich an einem Gateway angemeldet hat, gilt an jedem anderen |
 | Valkey | Raten-, Token- und Budgetzähler, ein Limit gilt also über alle Gateways hinweg; der [Antwort-Cache](../console/response-cache.md); Reasoning-Kontinuität; die geteilten Caches für Schlüssel, Kataloge und Einstellungen, deren Invalidierungen jedes Gateway innerhalb einer Sekunde erhält; welche Schritte von [Alias-Routen](../concepts/alias-routes.md#übersprungene-schritte) gerade scheiterten, sodass der gescheiterte Aufruf eines Gateways den anderen erspart bleibt; die Messwerte, nach denen [Bestes-Schritte](../concepts/alias-routes.md#bestes) vergleichen |
 | PostgreSQL-Sperren | Hintergrundjobs: KPMR-Sync, Update-Prüfungen, Benachrichtigungen und Aufräumarbeiten laufen auf jeweils einem Gateway, nie einmal je Gateway |
+| PostgreSQL-Leases | Aufrufe von [Evals](../console/evals.md): Das Gateway, das einen sendet, hält ihn für eine Minute und verlängert das, solange der Aufruf läuft; läuft die Lease ab, weil dieses Gateway anhielt, sendet ein anderes den Aufruf |
 
 Jedes Gateway behält nur für sich, was zu seinem Prozess gehört: die Anfrageprotokoll-Zeilen, die es jede Sekunde schreibt, die Nutzung, die es alle 10 Sekunden festhält, die Messungen für Bestes-Schritte, die es zweimal pro Sekunde schreibt, sein Speicherbudget für das Übersetzen von Streams und seine Metriken. Jedes protokolliert die Nutzung, die es noch nicht geschrieben hat, in einem eigenen Ordner im [Nutzungs-Spool](configuration.md#nutzungs-spool), den die Gateways des Compose-Pakets teilen; ein startendes Gateway schreibt, was gestoppte oder abgebrochene dort hinterlassen haben. Es zählt auch die Anfragen, die es gerade an jedes Modell sendet, nach denen `least_busy`-Bestes-Schritte vergleichen. Fragen Sie `/metrics` jedes Gateways ab; die Zähler addieren sich ([Zustand und Metriken](monitoring.md#metriken)).
+
+> [!IMPORTANT]
+> Halten Sie die Uhren der Gateways synchron, etwa mit NTP, auf deutlich unter eine Minute. Ein Gateway liest die Eval-Leases eines anderen nach seiner eigenen Uhr; geht seine Uhr eine Minute vor, sendet es Aufrufe, die ein anderes Gateway noch sendet.
 
 ## Im Compose-Paket
 
