@@ -43,7 +43,7 @@ Für `deploy` liest das Gateway nur, ob diese Variablen gesetzt sind, nie ihre W
 - Die genaue Zahl der Anfragen, Tokens oder Kosten
 - Die Zeitzone der Installation, ihre Einstellungen oder irgendetwas über die Menschen, die sie nutzen
 
-Die Anfrage trägt den `User-Agent` des Gateways (`kaeso-gateway/<version>`) und sonst nichts von Belang: keine Cookies, keine Schlüssel. Wie jede Verbindung kommt sie von der IP-Adresse Ihres Servers. `update.kaeso.app` speichert sie nicht mit dem Bericht.
+Die Anfrage trägt `User-Agent: kaeso-gateway` ohne Version (die steht im Bericht) und sonst nichts von Belang: keine Cookies, keine Schlüssel. Wie jede Verbindung kommt sie von der IP-Adresse Ihres Servers. `update.kaeso.app` speichert sie nicht mit dem Bericht.
 
 ## Aus, bis Sie zustimmen
 

@@ -37,12 +37,17 @@ const MAX_LIST: usize = 4 << 20;
 const MAX_PAGES: usize = 10;
 const MAX_NOTES: usize = 64 << 10;
 const STARS: &str = "kaeso-stars";
+/// What the gateway calls itself to Kaeso's own services: the release check, the usage report and
+/// feedback (update.kaeso.app), and the model data (KPMR).
+// No version: those services answer every version alike, and which version an install runs is
+// only ours to know through the usage report its operator agreed to, which carries it in its body.
+pub const USER_AGENT: &str = "kaeso-gateway";
 
 static HTTP: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .connect_timeout(Duration::from_secs(10))
-        .user_agent(concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")))
+        .user_agent(USER_AGENT)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let downgrade = attempt.url().scheme() != "https"
                 && attempt.previous().iter().any(|u| u.scheme() == "https");

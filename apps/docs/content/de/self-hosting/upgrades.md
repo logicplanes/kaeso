@@ -84,6 +84,7 @@ Was sich für die Installation ändert:
 - **Suchmaschinen.** Die Konsole und das Gateway bitten Suchmaschinen und KI-Crawler mit `robots.txt` und `X-Robots-Tag`, fernzubleiben. Damit sie die Anmeldeseite indexieren dürfen, setzen Sie `KAESO_SEARCH_ENGINES` ([Suchmaschinen](domains-and-tls.md#suchmaschinen)).
 - **Anonymer Nutzungsbericht.** Einmal am Tag teilt das Gateway `update.kaeso.app` seine Version, seinen Update-Kanal, wie es läuft, seine CPU-Architektur und Replikazahl sowie die Modellanfragen des Vortags als Bereich mit, ohne jede Kennung; nie Namen, Adressen oder Inhalte. Er ist aus, bis Sie zustimmen: Die Konsole fragt einen Instanz-Admin einmal, mit dem genauen Bericht und zwei gleichwertigen Antworten, und vor einem Ja wird nichts gesendet. Installationen, bei denen sich niemand anmeldet, senden ihn nur mit `KAESO_USAGE_REPORT=on` in der `.env`; `off` sendet ihn nie und fragt nicht ([Was Kaeso nach Hause sendet](usage-report.md)).
 - **Feedback senden.** Alle, die in der Konsole angemeldet sind, finden **Feedback senden** im Kontomenü. Das Gateway leitet weiter, was sie schreiben, signiert mit einem Schlüssel, den es beim ersten Feedback erzeugt, an `update.kaeso.app`; ein ausgeschalteter Nutzungsbericht lässt es an. Um es auszublenden, ergänzen Sie `KAESO_FEEDBACK=off` in der `.env` oder schalten es unter **Instanz** › **Updates** aus ([Feedback aus der Konsole](feedback.md)).
+- **Keine Version in Anfragen an Kaesos Dienste.** Die Release-Suche, der Abruf der [Modelldaten](../kpmr/sync.md), der Nutzungsbericht und Feedback senden `User-Agent: kaeso-gateway` ohne die Version des Gateways. Die Version erreicht `update.kaeso.app` nur im Nutzungsbericht, dem ein Instanz-Admin zugestimmt hat, und in Feedback, dem die sendende Person die technischen Details anhängt.
 
 Was sich für Apps ändert:
 
@@ -128,7 +129,7 @@ Auf einer Plattform, die das neue Gateway startet, bevor sie das alte anhält, e
 
 ## Neue Releases
 
-Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation außer der Version des Gateways, und eine unveränderte Liste kostet nur eine kurze Antwort `304`. Einmal am Tag folgt auf eine Suche der anonyme [Nutzungsbericht](usage-report.md).
+Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation, nicht einmal ihre Version: Sie sagt nur `User-Agent: kaeso-gateway`. Eine unveränderte Liste kostet nur eine kurze Antwort `304`. Hat ein Instanz-Admin zugestimmt, folgt einmal am Tag auf eine Suche der anonyme [Nutzungsbericht](usage-report.md).
 
 Instanz-Admins sehen das Ergebnis unter **Instanz** › **Updates**. Die Seite zeigt die laufende Version, das neueste Release mit den Release-Notizen aller Releases seither und wann das Gateway zuletzt gesucht hat.
 

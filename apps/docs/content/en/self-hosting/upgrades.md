@@ -84,6 +84,7 @@ What changes for the install:
 - **Search engines.** The console and the gateway ask search engines and AI crawlers to stay away, with `robots.txt` and `X-Robots-Tag`. To let them index the sign-in page, set `KAESO_SEARCH_ENGINES` ([search engines](domains-and-tls.md#search-engines)).
 - **Anonymous usage report.** Once a day, the gateway tells `update.kaeso.app` its version, update channel, how it runs, its CPU architecture and replica count, and the previous day's model requests as a range, without any identifier; never names, addresses or content. It's off until you agree: the console asks an instance admin once, with the exact report and two equal answers, and nothing is sent before a yes. Installs nobody signs in to send it only with `KAESO_USAGE_REPORT=on` in `.env`; `off` never sends it and doesn't ask ([what Kaeso sends home](usage-report.md)).
 - **Send feedback.** Everyone signed in to the console finds **Send feedback** in the account menu. The gateway forwards what they write, signed with a key it makes at the first feedback, to `update.kaeso.app`; turning off the usage report leaves it on. To hide it, add `KAESO_FEEDBACK=off` to `.env` or turn it off under **Instance** › **Updates** ([feedback from the console](feedback.md)).
+- **No version in requests to Kaeso's services.** The release check, the [model data](../kpmr/sync.md) fetch, the usage report and feedback send `User-Agent: kaeso-gateway` without the gateway's version. The version reaches `update.kaeso.app` only in the usage report an instance admin agreed to, and in feedback whose sender attaches the technical details.
 
 What changes for apps:
 
@@ -128,7 +129,7 @@ On a platform that starts the new gateway before it stops the old one, such as R
 
 ## New releases
 
-The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install but the gateway's version, and an unchanged list costs only a short `304` answer. Once a day, a check is followed by the anonymous [usage report](usage-report.md).
+The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install, not even its version: it says only `User-Agent: kaeso-gateway`. An unchanged list costs only a short `304` answer. Once an instance admin agrees, a check is followed once a day by the anonymous [usage report](usage-report.md).
 
 Instance admins see the result under **Instance** › **Updates**. The page shows the running version, the newest release with the notes of every release since, and when the gateway last looked.
 

@@ -64,6 +64,7 @@ struct GitHub {
     releases: Vec<(String, bool, bool)>,
     status: Option<(u16, Option<&'static str>)>,
     requests: Vec<Option<String>>,
+    agents: Vec<Option<String>>,
     base: String,
     download_base: Option<String>,
     downloads: u32,
@@ -93,6 +94,7 @@ async fn list(
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
     gh.requests.push(conditional.clone());
+    gh.agents.push(user_agent(&headers));
     if let Some((status, retry)) = gh.status {
         let mut resp = StatusCode::from_u16(status).unwrap().into_response();
         if let Some(r) = retry {
@@ -143,9 +145,21 @@ async fn list(
     resp
 }
 
-async fn download(State(gh): State<Arc<Mutex<GitHub>>>, OriginalUri(uri): OriginalUri) -> Response {
+fn user_agent(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+}
+
+async fn download(
+    State(gh): State<Arc<Mutex<GitHub>>>,
+    headers: HeaderMap,
+    OriginalUri(uri): OriginalUri,
+) -> Response {
     let mut gh = gh.lock().unwrap();
     gh.downloads += 1;
+    gh.agents.push(user_agent(&headers));
     let tag = uri.path().split('/').nth(2).unwrap_or_default().to_owned();
     let version = tag.trim_start_matches('v');
     match gh.releases.iter().find(|(v, _, _)| v == version) {
@@ -368,6 +382,15 @@ async fn checking_finds_newer_releases_with_their_notes_and_asks_github_conditio
         .await;
     let requests = gh.lock().unwrap().requests.clone();
     assert_eq!(requests, [None, Some(etag_of(&stable()))]);
+    let agents = gh.lock().unwrap().agents.clone();
+    assert!(
+        agents.len() > requests.len(),
+        "the list and the manifests: {agents:?}"
+    );
+    assert!(
+        agents.iter().all(|a| a.as_deref() == Some("kaeso-gateway")),
+        "the gateway's name and never its version: {agents:?}"
+    );
     let again = app.get("/instance/updates", &owner.cookie).await;
     assert_eq!(again.body["latest"]["version"], next_patch());
 

@@ -43,7 +43,7 @@ For `deploy`, the gateway reads only whether these variables are set, never thei
 - The exact number of requests, tokens or spend
 - The install's time zone, settings or anything about the people who use it
 
-The request carries the gateway's `User-Agent` (`kaeso-gateway/<version>`) and nothing else of note: no cookies, no keys. Like every connection, it comes from your server's IP address. `update.kaeso.app` doesn't store it with the report.
+The request carries `User-Agent: kaeso-gateway`, without the version (that's in the report), and nothing else of note: no cookies, no keys. Like every connection, it comes from your server's IP address. `update.kaeso.app` doesn't store it with the report.
 
 ## Off until you agree
 
