@@ -681,11 +681,11 @@ fn adopt(dir: &Path) -> Vec<Taken> {
             folder: Some(folder.clone()),
             read_back: true,
         });
-        let writes = writes(lines, &absorbed, &from);
-        if writes.is_empty() {
+        let found = writes(lines, &absorbed, &from);
+        if found.is_empty() {
             let _ = std::fs::remove_file(from.path());
         }
-        read.extend(writes);
+        read.extend(found);
     }
     if read.is_empty() {
         let _ = std::fs::remove_file(dir.join(LOCK));
