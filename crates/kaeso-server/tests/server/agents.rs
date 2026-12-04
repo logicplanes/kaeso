@@ -205,8 +205,38 @@ async fn tool(app: &App, token: &str, name: &str, args: Value) -> Value {
     r.body["result"].clone()
 }
 
+async fn mcp_at(app: &App, token: &str, uri: &str, method: &str, params: Value) -> common::Resp {
+    app.raw(
+        Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .body(Body::from(
+                json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params })
+                    .to_string(),
+            ))
+            .unwrap(),
+    )
+    .await
+}
+
+async fn listed_at(app: &App, token: &str, uri: &str) -> Vec<String> {
+    let r = mcp_at(app, token, uri, "tools/list", json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    r.body["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+// Every tool the agent may use, whatever toolsets it lists.
 async fn tool_names(app: &App, token: &str) -> Vec<String> {
-    let r = mcp(app, token, "tools/list", json!({}))
+    let r = mcp_at(app, token, "/mcp?toolsets=all", "tools/list", json!({}))
         .await
         .expect_status(StatusCode::OK);
     r.body["result"]["tools"]
@@ -2445,9 +2475,15 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
         ),
     )
     .await;
-    let listed = mcp(&app, &a.access, "tools/list", json!({}))
-        .await
-        .expect_status(StatusCode::OK);
+    let listed = mcp_at(
+        &app,
+        &a.access,
+        "/mcp?toolsets=logs",
+        "tools/list",
+        json!({}),
+    )
+    .await
+    .expect_status(StatusCode::OK);
     let running = listed.body["result"]["tools"]
         .as_array()
         .unwrap()
@@ -3290,4 +3326,365 @@ async fn an_agent_shares_only_what_its_grant_lets_it_see() {
         seen["structuredContent"]["link"]["hide_members"], true,
         "the grant has no `members.view`"
     );
+}
+
+fn reader(grant_org: &str) -> Value {
+    grant(
+        grant_org,
+        &["org.view", "usage.org.view"],
+        &[
+            "project.view",
+            "usage.view",
+            "logs.metadata.view",
+            "models.view",
+            "keys.all.view",
+        ],
+    )
+}
+
+fn sse_messages(bytes: &[u8]) -> Vec<Value> {
+    String::from_utf8_lossy(bytes)
+        .split("\n\n")
+        .filter_map(|block| block.strip_prefix("data: "))
+        .map(|data| serde_json::from_str(data).unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_toolsets() {
+    let (_s, app, owner) = setup().await;
+    let project = projects_of(&app, &owner).await.remove(0);
+    let a = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+
+    let listed = listed_at(&app, &a.access, "/mcp").await;
+    for core in [
+        "get_me_memberships",
+        "get_project_logs",
+        "get_project_keys",
+        "show_usage_stats",
+        "search_tools",
+        "describe_tools",
+        "enable_toolsets",
+        "call_tool",
+    ] {
+        assert!(listed.contains(&core.to_owned()), "{core}: {listed:?}");
+    }
+    assert!(!listed.contains(&"get_project_logs_running".to_owned()));
+    let everything = tool_names(&app, &a.access).await;
+    assert!(everything.contains(&"get_project_logs_running".to_owned()));
+    assert!(everything.len() > listed.len());
+    let with_logs = listed_at(&app, &a.access, "/mcp?toolsets=logs,nope").await;
+    assert!(with_logs.contains(&"get_project_logs_running".to_owned()));
+    assert!(!with_logs.contains(&"get_project_key".to_owned()));
+
+    let found = tool(
+        &app,
+        &a.access,
+        "search_tools",
+        json!({ "query": "requests running now" }),
+    )
+    .await;
+    let first = &found["structuredContent"]["tools"][0];
+    assert_eq!(first["name"], "get_project_logs_running", "{found}");
+    assert_eq!(first["listed"], false);
+    assert_eq!(first["toolset"], "logs");
+    let rotate = tool(
+        &app,
+        &a.access,
+        "search_tools",
+        json!({ "query": "rotate" }),
+    )
+    .await;
+    assert!(
+        rotate["structuredContent"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| !t["name"].as_str().unwrap().contains("rotate")),
+        "a tool the agent may not use isn't found: {rotate}"
+    );
+    let described = tool(
+        &app,
+        &a.access,
+        "describe_tools",
+        json!({ "names": ["get_project_logs_running", "post_project_key_rotate"] }),
+    )
+    .await;
+    assert_eq!(
+        described["structuredContent"]["tools"][0]["inputSchema"]["required"],
+        json!(["org", "project", "agent_model"])
+    );
+    assert_eq!(
+        described["structuredContent"]["unknown"],
+        json!(["post_project_key_rotate"])
+    );
+    let called = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "get_project_logs_running", "arguments": { "org": owner.org_id, "project": project, "agent_model": "claude" } }),
+    )
+    .await;
+    assert_eq!(called["isError"], false, "{called}");
+    assert!(
+        called["structuredContent"]["running"].is_array(),
+        "{called}"
+    );
+    let by_old_name = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+    )
+    .await;
+    assert_eq!(by_old_name["isError"], false, "{by_old_name}");
+    let nested = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "call_tool", "arguments": {} }),
+    )
+    .await;
+    assert_eq!(nested["isError"], true);
+    let searched = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "search_tools", "arguments": { "query": "running" } }),
+    )
+    .await;
+    assert_eq!(
+        searched["structuredContent"]["tools"][0]["name"], "get_project_logs_running",
+        "call_tool reaches the other meta tools too: {searched}"
+    );
+
+    let enabled = mcp_at(
+        &app,
+        &a.access,
+        "/mcp",
+        "tools/call",
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["logs"] } }),
+    )
+    .await;
+    assert_eq!(
+        enabled.headers[header::CONTENT_TYPE],
+        "text/event-stream",
+        "a client that takes a stream hears the list changed first"
+    );
+    let (_, _, raw) = app
+        .raw_bytes(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/mcp")
+                .header(header::AUTHORIZATION, format!("Bearer {}", a.access))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ACCEPT, "application/json, text/event-stream")
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": { "name": "enable_toolsets", "arguments": { "toolsets": ["logs", "keys"] } } })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await;
+    let messages = sse_messages(&raw);
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert_eq!(messages[0]["method"], "notifications/tools/list_changed");
+    assert_eq!(messages[1]["id"], 8);
+    let result = &messages[1]["result"];
+    assert_eq!(
+        result["structuredContent"]["toolsets"],
+        json!(["keys", "logs"])
+    );
+    assert!(
+        result["structuredContent"]["added"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("get_project_key")),
+        "{result}"
+    );
+    let listed = listed_at(&app, &a.access, "/mcp").await;
+    assert!(listed.contains(&"get_project_logs_running".to_owned()));
+    assert!(listed.contains(&"get_project_key".to_owned()));
+    let again = mcp(
+        &app,
+        &a.access,
+        "tools/call",
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["logs"] } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        again.body["result"]["structuredContent"]["added"],
+        json!([])
+    );
+    let wrong = tool(
+        &app,
+        &a.access,
+        "enable_toolsets",
+        json!({ "toolsets": ["everything"] }),
+    )
+    .await;
+    assert_eq!(wrong["isError"], true);
+
+    let other = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+    assert!(
+        !listed_at(&app, &other.access, "/mcp")
+            .await
+            .contains(&"get_project_logs_running".to_owned()),
+        "toolsets belong to the agent that turned them on"
+    );
+    let activity = app
+        .get(&format!("/me/agents/{}/activity", a.agent), &owner.cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    let tools: Vec<&str> = activity.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["tool"].as_str().unwrap())
+        .collect();
+    assert!(tools.contains(&"enable_toolsets"), "{tools:?}");
+    assert!(tools.contains(&"get_project_logs_running"), "{tools:?}");
+    assert!(!tools.contains(&"search_tools"), "{tools:?}");
+}
+
+#[tokio::test]
+async fn a_subscription_hears_when_its_agent_turns_on_a_toolset() {
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let (_s, app, owner) = setup().await;
+    let a = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+    let b = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+    let discovered = stateless(&app, &a.access, "server/discover", None, json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(
+        discovered.body["result"]["capabilities"]["tools"]["listChanged"],
+        true
+    );
+    let listen = |token: &str, notifications: Value| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/mcp")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2026-07-28")
+            .header("mcp-method", "subscriptions/listen")
+            .body(Body::from(
+                json!({ "jsonrpc": "2.0", "id": "sub-1", "method": "subscriptions/listen", "params": { "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }, "notifications": notifications } })
+                    .to_string(),
+            ))
+            .unwrap()
+    };
+    async fn next(body: &mut Body) -> Value {
+        loop {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(10), body.frame())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            if let Ok(data) = frame.into_data()
+                && let Some(m) = sse_messages(&data).into_iter().next()
+            {
+                return m;
+            }
+        }
+    }
+    let res = app
+        .router
+        .clone()
+        .oneshot(listen(
+            &a.access,
+            json!({ "toolsListChanged": true, "promptsListChanged": true }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "text/event-stream");
+    let mut body = res.into_body();
+    let ack = next(&mut body).await;
+    assert_eq!(ack["method"], "notifications/subscriptions/acknowledged");
+    assert_eq!(
+        ack["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        "sub-1"
+    );
+    assert_eq!(
+        ack["params"]["notifications"],
+        json!({ "toolsListChanged": true })
+    );
+
+    let by_b = stateless(
+        &app,
+        &b.access,
+        "tools/call",
+        Some("enable_toolsets"),
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["models"] } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(by_b.body["result"]["isError"], false, "{:?}", by_b.body);
+    let by_a = stateless(
+        &app,
+        &a.access,
+        "tools/call",
+        Some("enable_toolsets"),
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["logs"] } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        by_a.headers[header::CONTENT_TYPE],
+        "application/json",
+        "2026-07-28 tells listeners, not the response"
+    );
+    let changed = next(&mut body).await;
+    assert_eq!(
+        changed["method"], "notifications/tools/list_changed",
+        "only a's own change: {changed}"
+    );
+    assert_eq!(
+        changed["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        "sub-1"
+    );
+    let mut more = reader(&owner.org_id);
+    more["orgs"][0]["projects"]["rights"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("limits.view"));
+    app.call(
+        Method::PUT,
+        &format!("/me/agents/{}/rights", a.agent),
+        Some(more),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let regranted = next(&mut body).await;
+    assert_eq!(
+        regranted["method"], "notifications/tools/list_changed",
+        "approving a right changes the list too"
+    );
+
+    let nothing = app
+        .router
+        .clone()
+        .oneshot(listen(
+            &a.access,
+            json!({ "resourceSubscriptions": ["ui://kaeso/stats"] }),
+        ))
+        .await
+        .unwrap();
+    let all = axum::body::to_bytes(nothing.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let messages = sse_messages(&all);
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert_eq!(messages[0]["params"]["notifications"], json!({}));
+    assert_eq!(messages[1]["id"], "sub-1");
+    assert_eq!(messages[1]["result"]["resultType"], "complete");
+
+    let legacy = mcp(&app, &a.access, "subscriptions/listen", json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(legacy.body["error"]["code"], -32601);
 }

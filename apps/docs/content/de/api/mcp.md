@@ -14,7 +14,7 @@ Fügen Sie ihn mit der Adresse Ihrer Installation zu Claude Code hinzu:
 claude mcp add --transport http kaeso https://kaeso.example.com/mcp
 ```
 
-Führen Sie dann `/mcp` in Claude Code aus und wählen Sie `kaeso`, um sich anzumelden. Ihr Browser öffnet die Konsole, die fragt, was der Agent darf. Nach **Autorisieren** stehen die Tools des Agenten bereit.
+Führen Sie dann `/mcp` in Claude Code aus und wählen Sie `kaeso`, um sich anzumelden. Ihr Browser öffnet die Konsole, die fragt, was der Agent darf. Nach **Autorisieren** stehen die Tools des Agenten bereit. Der Agent beginnt mit den Kern-Tools und findet die übrigen selbst; siehe [Toolsets](#toolsets).
 
 ## Clients
 
@@ -24,7 +24,7 @@ Jeder Client unten meldet sich selbst per OAuth an. Er findet die Anmeldung von 
 
 ### Claude Code
 
-Der Befehl oben fügt den Server dem aktuellen Projekt hinzu. Mit `--scope user` steht er in jedem Projekt bereit. `/mcp` meldet an und meldet erneut an, nachdem Sie den Agenten widerrufen haben. Listet `/mcp` noch kein `kaeso`, starten Sie Claude Code neu.
+Der Befehl oben fügt den Server dem aktuellen Projekt hinzu. Mit `--scope user` steht er in jedem Projekt bereit. Claude Code lädt Tools erst, wenn seine Tool-Suche sie findet, daher kosten dort alle Kaeso-Tools wenig: Fügen Sie den Server als `https://kaeso.example.com/mcp?toolsets=all` hinzu, um alle zu listen. `/mcp` meldet an und meldet erneut an, nachdem Sie den Agenten widerrufen haben. Listet `/mcp` noch kein `kaeso`, starten Sie Claude Code neu.
 
 Das Kaeso-Plugin fügt den Skill von Kaeso hinzu, der dem Agenten beibringt, wie er die Tools des Servers nutzt. Das Plugin enthält keinen Server, fügen Sie den Server also zusätzlich mit dem Befehl oben hinzu:
 
@@ -62,6 +62,8 @@ Melden Sie sich dann in einem Terminal an:
 ```bash
 codex mcp login kaeso
 ```
+
+Codex sendet jedes gelistete Tool mit jedem Modellaufruf. Behalten Sie daher die Standardliste, und hängen Sie ein Toolset, das Sie täglich nutzen, an die Adresse an, etwa `https://kaeso.example.com/mcp?toolsets=prompts` ([Toolsets](#toolsets)).
 
 ### Grok Build
 
@@ -110,7 +112,7 @@ Fügen Sie den Server in `~/.gemini/settings.json` hinzu:
 }
 ```
 
-Führen Sie dann `/mcp auth kaeso` in Gemini CLI aus.
+Führen Sie dann `/mcp auth kaeso` in Gemini CLI aus. Wie Codex sendet Gemini CLI jedes gelistete Tool mit jedem Modellaufruf; behalten Sie daher die Standardliste ([Toolsets](#toolsets)).
 
 ### OpenCode
 
@@ -132,7 +134,7 @@ OpenCode meldet sich an, wenn es den Server zum ersten Mal nutzt. Um sich vorher
 
 ### Andere Clients
 
-Jeder MCP-Client, der Streamable HTTP und OAuth 2.1 mit dynamischer Client-Registrierung spricht, verbindet sich auf dieselbe Weise.
+Jeder MCP-Client, der Streamable HTTP und OAuth 2.1 mit dynamischer Client-Registrierung spricht, verbindet sich auf dieselbe Weise. Ein Client, der seine Tools durchsucht, bevor er sie lädt, verträgt `?toolsets=all`; einer, der jedes Tool mit jedem Aufruf sendet, fährt mit der Standardliste besser ([Toolsets](#toolsets)).
 
 ## Anmeldung
 
@@ -215,13 +217,13 @@ Braucht ein Tool ein Recht, das der Agent nicht hat, schlägt der Aufruf mit `in
 }
 ```
 
-Der Agent bittet Sie, den Link zu öffnen. Die Konsole bietet genau dieses Recht an, in dieser Organisation und diesem Projekt, und es gelten dieselben Regeln wie auf der Zustimmungsseite. Kaeso meldet die neuen Tools nicht, also listet der Agent sie danach erneut.
+Der Agent bittet Sie, den Link zu öffnen. Die Konsole bietet genau dieses Recht an, in dieser Organisation und diesem Projekt, und es gelten dieselben Regeln wie auf der Zustimmungsseite. Sobald Sie zustimmen, sagt Kaeso es Clients, die in Protokoll `2026-07-28` auf `notifications/tools/list_changed` hören; andere Clients listen die Tools danach erneut.
 
 ## Tools
 
 Jede Operation der Platform API, die ein Agent nutzen kann, ist ein Tool, benannt nach ihrer Methode und Route. Eine Sammlung mit ihrer ID, etwa `projects/{project}`, ist ein Wort, und die Organisation fällt vor einem Projekt weg: `GET /platform/v1/orgs/{org}/usage` ist `get_org_usage`, und `GET /platform/v1/orgs/{org}/projects/{project}/logs/running` ist `get_project_logs_running`. Kein Name ist länger als 48 Zeichen, damit er in die 64 passt, die Modelle nach dem Präfix eines Clients erlauben, etwa `mcp__kaeso__` in Claude Code und Codex oder `mcp_kaeso_` in Gemini CLI. Ein weiteres Tool, `show_usage_stats`, zeigt die Nutzung als interaktive Ansicht; siehe [Interaktive Ansichten](#interaktive-ansichten).
 
-- **Auflistung.** `tools/list` zeigt nur die Tools, die der Agent jetzt nutzen kann, in einer seiner Organisationen und Projekte.
+- **Auflistung.** `tools/list` zeigt die Tools der [Toolsets](#toolsets) des Agenten, die er jetzt nutzen kann, in einer seiner Organisationen und Projekte.
 - **Frühere Namen.** Der frühere Name eines Tools, seine Operation-ID in Snake Case wie `get_orgs_org_usage`, ruft es weiterhin auf; Tool-Listen zeigen nur den neuen Namen, und die Aktivität des Agenten verzeichnet ihn.
 - **Argumente.** Ein Tool nimmt die Pfadparameter der Operation, etwa `org` und `project`, ihre Query-Parameter und `body` für den Anfragekörper. Pfadparameter sind Pflicht, und Kaeso lehnt ein Argument ab, das das Tool nicht hat.
 - **Schemas.** Jedes Schema im `inputSchema` eines Tools hat genau einen `type`: Ein Feld, das `null` sein darf, ist ein `anyOf` aus seinem Typ und `null`, und ein Wert, der beliebiges JSON sein darf, nennt jeden Typ. So nehmen Clients, die Schemas auf einen Dialekt mit einem Typ je Schema abbilden, etwa die Funktionsdeklarationen von Gemini, jedes Tool so, wie es ist.
@@ -241,6 +243,34 @@ Diese Aktionen brauchen eine Konsolensitzung, daher hat kein Agent ein Tool daf�
 - Plattform-Schlüssel erstellen oder rotieren, Schlüssel mit Plattformzugriff erstellen und der Playground.
 
 Ein Agent kann API-Schlüssel, die Modelle aufrufen, nur in Projekten erstellen, in denen er `api.request` hat.
+
+## Toolsets
+
+Clients senden die Beschreibung jedes gelisteten Tools mit jedem Modellaufruf, daher beginnt die Liste eines Agenten klein: Mit allen Kaeso-Tools kostet ein Aufruf Codex etwa 200.000 Token und Gemini CLI etwa 300.000. Die übrigen Tools bleiben einen Aufruf entfernt.
+
+- **Kern.** Jeder Agent listet die Kern-Tools: seine Organisationen und Projekte, die Nutzung, das Anfrageprotokoll sowie die Modelle, Aliase und Schlüssel eines Projekts, dazu `show_usage_stats` und die vier Tools unten.
+- **Den Rest finden.** `search_tools` findet Tools nach Wörtern unter allen Tools, die der Agent nutzen darf, gelistet oder nicht, und `describe_tools` liefert ihre Beschreibungen und Argumente. `call_tool` ruft jedes davon beim Namen auf, mit denselben Rechten und demselben Ergebnis wie ein direkter Aufruf.
+- **Ein Toolset einschalten.** `enable_toolsets` fügt der Liste des Agenten ganze Toolsets hinzu. Sie bleiben für diesen Agenten eingeschaltet, in jeder Sitzung seines Clients, bis Sie ihn widerrufen. Clients, die `notifications/tools/list_changed` folgen, zeigen die neuen Tools sofort: Kaeso sendet die Benachrichtigung in der Antwort auf `enable_toolsets`, wenn der Client einen Event-Stream annimmt, und in Protokoll `2026-07-28` über `subscriptions/listen`. Andere Clients zeigen sie, wenn sie die Tools erneut listen, und erreichen sie bis dahin über `call_tool`.
+- **In der Adresse.** Hängen Sie `?toolsets=` mit Toolset-Namen an, durch Kommas getrennt, um sie von Anfang an zu listen, oder `?toolsets=all` für alle Tools: `https://kaeso.example.com/mcp?toolsets=prompts,evals`. Einen Namen, den Kaeso nicht kennt, lässt es weg.
+- **Aufrufe beim Namen.** Ein Client, der ein Tool beim Namen aufruft, etwa ein Skript mit einem MCP-SDK, erreicht jedes Tool, das der Agent nutzen darf, gelistet oder nicht.
+
+| Toolset | Tools für |
+| --- | --- |
+| `core` | Organisationen und Projekte, Nutzung, das Anfrageprotokoll sowie die Modelle, Aliase und Schlüssel eines Projekts; immer gelistet |
+| `logs` | Das Anfrageprotokoll im Detail: laufende Anfragen, Fehler, Exporte, Tool-Aufrufe, Feedback, Protokolleinstellungen und Löschungen |
+| `models` | Die Modelle und Modelllinien eines Projekts, der Modellkatalog, Abkündigungen und Lebenszyklus |
+| `aliases` | Alias-Routen: anlegen, ändern, löschen und nachverfolgen |
+| `keys` | API-Schlüssel, Dienstkonten, Quellen, Schlüsselrichtlinien und Plattform-Schlüssel |
+| `limits` | Limits und Budgets von Organisationen und Projekten |
+| `guardrails` | Guardrails und die Projekte, die sie prüfen |
+| `caching` | Der Antwort-Cache und gespeicherte Antworten |
+| `prompts` | Die Prompt-Bibliothek: Prompts, Versionen, Labels und Nutzung |
+| `evals` | Datensätze und Evals |
+| `mcp` | MCP-Server, ihre Tools sowie das MCP-Portal und der Tool-Zugriff eines Projekts |
+| `members` | Mitglieder, Einladungen, Rollen, Rechte und Agenten von Organisationen und Projekten |
+| `providers` | Anbieterschlüssel und eigene Anbieter |
+| `settings` | Einstellungen von Organisation, Projekt und Konto: Sicherheit, Webhooks, geteilte Links, Audit-Logs, Avatare, Archivieren |
+| `instance` | Die Instanz, für Instanz-Admins: Benutzer, Organisationen, Einstellungen, Audit-Log und Updates |
 
 ## Interaktive Ansichten
 
@@ -268,9 +298,9 @@ Das Tool verknüpft seine Ansicht mit `_meta.ui.resourceUri`, und die Ansicht is
 | Thema | Regel |
 | --- | --- |
 | Adresse | `POST https://kaeso.example.com/mcp` |
-| Transport | Streamable HTTP mit einer JSON-RPC-Nachricht pro Anfrage, beantwortet mit JSON. Kaeso öffnet keinen Event-Stream: `GET` und `DELETE` erhalten 405 mit `Allow: POST` |
+| Transport | Streamable HTTP mit einer JSON-RPC-Nachricht pro Anfrage, beantwortet mit JSON. `enable_toolsets` antwortet mit einem Event-Stream, der zuerst `notifications/tools/list_changed` trägt, wenn es die Liste geändert hat und der Client `text/event-stream` annimmt. In `2026-07-28` antwortet `subscriptions/listen` mit einem Stream von `notifications/tools/list_changed` für den Agenten, der nach 30 Minuten endet. `GET` und `DELETE` erhalten 405 mit `Allow: POST` |
 | Protokollversionen | `2026-07-28`, `2025-11-25`, `2025-06-18` und `2025-03-26`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call` und `resources/read` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein. Ältere Versionen beginnen mit `initialize`, das die Version des Clients erhält, wenn Kaeso sie spricht, sonst `2025-11-25` |
-| Methoden | `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list` und `resources/read`. Benachrichtigungen erhalten 202 |
+| Methoden | `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read` und, in `2026-07-28`, `subscriptions/listen`. Benachrichtigungen erhalten 202 |
 | Authentifizierung | `Authorization: Bearer kso_at_…` |
 | `Origin` | Optional. Wenn gesendet, muss es der Origin Ihrer Installation oder einer aus `KAESO_CORS_ALLOWED_ORIGINS` sein |
 | Body | Höchstens `KAESO_BODY_LIMITS_PLATFORM_API`, standardmäßig 1 MiB |
