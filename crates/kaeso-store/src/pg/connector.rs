@@ -196,6 +196,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn without_keepalive_or_a_user_timeout_sqlx_connects_directly() {
+        let options: PgConnectOptions = "postgres://u:p@db.example.com:6543/kaeso".parse().unwrap();
+        let (options, serving) = Serving::bind(options, Tcp::default());
+        assert!(options.get_socket().is_none());
+        assert!(serving.0.is_none());
+        let only_keepalive = Tcp {
+            keepalive: Some(Duration::from_secs(10)),
+            user_timeout: None,
+        };
+        let (options, serving) = Serving::bind(options, only_keepalive);
+        assert!(options.get_socket().is_some());
+        assert!(serving.0.is_some());
+    }
+
+    #[tokio::test]
     async fn a_dialled_connection_carries_keepalive_and_the_user_timeout() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let tcp = Tcp {

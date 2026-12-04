@@ -1057,8 +1057,13 @@ async fn a_pool_and_its_locks_keep_no_connection_to_a_server_that_takes_no_write
     s.cleanup().await;
 }
 
+// A refused write makes every pool in the process check its older connections, so a test that
+// expects its own first write to be refused can't overlap another test's refusal.
+static REFUSALS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn a_write_refused_as_read_only_replaces_every_connection_opened_before_it() {
+    let _alone = REFUSALS.lock().await;
     let s = TestServices::start().await;
     let pool = kaeso_store::pg::connect(&s.pg_url, 3, TCP).unwrap();
     let mut held = Vec::new();
@@ -1087,6 +1092,60 @@ async fn a_write_refused_as_read_only_replaces_every_connection_opened_before_it
         .await
         .unwrap_or_else(|e| panic!("write {n} reached a read-only connection: {e}"));
     }
+    pool.close().await;
+    s.cleanup().await;
+}
+
+async fn idle_reaches(pool: &sqlx::PgPool, n: usize) {
+    let back = tokio::time::timeout(Duration::from_secs(5), async {
+        while pool.num_idle() < n {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    assert!(back.is_ok(), "{n} connections back in the pool");
+}
+
+// Older connections may reach different servers, as when the address already led some of them
+// to the new primary before the old one came back as a standby: a writable one passing the check
+// must not leave a read-only one in the pool.
+#[tokio::test]
+async fn a_writable_older_connection_leaves_no_read_only_one_in_the_pool() {
+    let _alone = REFUSALS.lock().await;
+    let s = TestServices::start().await;
+    let pool = kaeso_store::pg::connect(&s.pg_url, 3, kaeso_store::pg::Tcp::default()).unwrap();
+    let mut standby = pool.acquire().await.unwrap();
+    let primary = pool.acquire().await.unwrap();
+    let mut also_standby = pool.acquire().await.unwrap();
+    for conn in [&mut standby, &mut also_standby] {
+        sqlx::raw_sql("SET default_transaction_read_only = on")
+            .execute(&mut **conn)
+            .await
+            .unwrap();
+    }
+    // The idle queue hands connections out in the order they came back.
+    for (n, conn) in [standby, primary, also_standby].into_iter().enumerate() {
+        drop(conn);
+        idle_reaches(&pool, n + 1).await;
+    }
+    let refused = StoreError::from(
+        sqlx::raw_sql("CREATE TABLE refused (x int)")
+            .execute(&pool)
+            .await
+            .unwrap_err(),
+    );
+    assert!(refused.is_unavailable(), "{refused:?}");
+    idle_reaches(&pool, 3).await;
+    let read: i32 = sqlx::query_scalar("SELECT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(read, 1);
+    idle_reaches(&pool, 3).await;
+    sqlx::raw_sql("CREATE TABLE written (x int)")
+        .execute(&pool)
+        .await
+        .unwrap_or_else(|e| panic!("the write reached the other read-only connection: {e}"));
     pool.close().await;
     s.cleanup().await;
 }

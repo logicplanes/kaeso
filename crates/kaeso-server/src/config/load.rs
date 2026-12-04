@@ -1096,22 +1096,28 @@ mod tests {
     }
 
     #[test]
-    fn postgres_connections_carry_keepalive_and_a_user_timeout_unless_turned_off() {
+    fn postgres_connections_carry_keepalive_and_a_user_timeout_only_when_turned_on() {
         let c = load(&Map::minimal()).unwrap();
         assert_eq!(
             c.postgres.tcp(),
+            kaeso_store::pg::Tcp::default(),
+            "a direct connection by default"
+        );
+        let on = load(
+            &Map::minimal()
+                .set("KAESO_POSTGRES_TCP_KEEPALIVE", "10s")
+                .set("KAESO_POSTGRES_TCP_USER_TIMEOUT", "30s"),
+        )
+        .unwrap();
+        assert_eq!(
+            on.postgres.tcp(),
             kaeso_store::pg::Tcp {
                 keepalive: Some(Duration::from_secs(10)),
                 user_timeout: Some(Duration::from_secs(30)),
             }
         );
-        let off = load(
-            &Map::minimal()
-                .set("KAESO_POSTGRES_TCP_KEEPALIVE", "0")
-                .set("KAESO_POSTGRES_TCP_USER_TIMEOUT", "0s"),
-        )
-        .unwrap();
-        assert_eq!(off.postgres.tcp(), kaeso_store::pg::Tcp::default());
+        let zero = load(&Map::minimal().set("KAESO_POSTGRES_TCP_USER_TIMEOUT", "0s")).unwrap();
+        assert_eq!(zero.postgres.tcp(), kaeso_store::pg::Tcp::default());
         for (env, key) in [
             ("KAESO_POSTGRES_TCP_KEEPALIVE", "postgres.tcp_keepalive"),
             (
