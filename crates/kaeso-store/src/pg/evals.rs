@@ -1,6 +1,6 @@
 use rust_decimal::Decimal;
 use serde_json::Value;
-use sqlx::PgExecutor;
+use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -63,7 +63,9 @@ pub struct Tally {
     pub candidate_id: Uuid,
     pub done: i64,
     pub failed: i64,
+    /// Pending and running.
     pub open: i64,
+    pub running: i64,
     pub cost: Option<Decimal>,
     pub input_tokens: Option<i64>,
     pub output_tokens: Option<i64>,
@@ -286,31 +288,40 @@ pub async fn end(
         > 0)
 }
 
-/// Results of the run that are being worked on and whose lease hasn't run out.
-pub async fn in_flight(
-    db: impl PgExecutor<'_>,
-    run: Uuid,
-    now: OffsetDateTime,
-) -> Result<i64, StoreError> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM eval_results WHERE run_id = $1 AND state = 'running' AND lease_until > $2"#,
-        run,
-        now
-    )
-    .fetch_one(db)
-    .await?)
-}
-
-/// Takes up to `n` results of the run to work on: pending ones that may go, and ones whose lease
-/// ran out because the gateway working on them stopped.
+/// Takes up to `n` results of a running run to work on, never more than its `concurrency` minus
+/// the results in flight on any gateway: pending ones that may go, and ones whose lease ran out
+/// because the gateway working on them stopped. A run someone cancelled gives none.
 pub async fn claim(
-    db: impl PgExecutor<'_>,
+    pool: &PgPool,
     run: Uuid,
     n: i64,
     now: OffsetDateTime,
     lease_until: OffsetDateTime,
 ) -> Result<Vec<EvalResult>, StoreError> {
-    Ok(sqlx::query_as!(
+    let mut tx = pool.begin().await?;
+    // The run's row is locked so two gateways claiming at once can't both see room.
+    let Some(concurrency) = sqlx::query_scalar!(
+        "SELECT concurrency FROM eval_runs \
+         WHERE id = $1 AND state = 'running' AND cancel_requested_at IS NULL FOR UPDATE",
+        run
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    else {
+        return Ok(Vec::new());
+    };
+    let in_flight = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM eval_results WHERE run_id = $1 AND state = 'running' AND lease_until > $2"#,
+        run,
+        now
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    let n = n.min(i64::from(concurrency) - in_flight);
+    if n <= 0 {
+        return Ok(Vec::new());
+    }
+    let claimed = sqlx::query_as!(
         EvalResult,
         "UPDATE eval_results r SET state = 'running', lease_until = $4, attempts = r.attempts + 1 \
          FROM (SELECT run_id, item_id, candidate_id FROM eval_results \
@@ -325,23 +336,98 @@ pub async fn claim(
         now,
         lease_until
     )
-    .fetch_all(db)
-    .await?)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(claimed)
 }
 
-/// Puts a result back to wait, such as after a rate limit; `attempts` keeps counting.
-pub async fn release(
+/// Names the request a result's call is being sent as, so it can be found while it runs.
+pub async fn sending(
     db: impl PgExecutor<'_>,
     r: &EvalResult,
-    not_before: OffsetDateTime,
+    request_id: Uuid,
 ) -> Result<(), StoreError> {
     sqlx::query!(
-        "UPDATE eval_results SET state = 'pending', not_before = $4, lease_until = NULL \
-         WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3",
+        "UPDATE eval_results SET request_id = $4, error = NULL \
+         WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3 AND state = 'running'",
         r.run_id,
         r.item_id,
         r.candidate_id,
-        not_before
+        request_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Moves the leases of results still being worked on to `until`.
+pub async fn renew(
+    db: impl PgExecutor<'_>,
+    run: Uuid,
+    keys: &[(Uuid, Uuid)],
+    until: OffsetDateTime,
+) -> Result<(), StoreError> {
+    let (items, candidates): (Vec<Uuid>, Vec<Uuid>) = keys.iter().copied().unzip();
+    sqlx::query!(
+        "UPDATE eval_results SET lease_until = $4 \
+         WHERE run_id = $1 AND state = 'running' \
+           AND (item_id, candidate_id) IN (SELECT * FROM unnest($2::uuid[], $3::uuid[]))",
+        run,
+        &items,
+        &candidates,
+        until
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Whether the run's calls must stop: someone cancelled it, or it is gone.
+pub async fn stopping(db: impl PgExecutor<'_>, run: Uuid) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT (cancel_requested_at IS NOT NULL OR state = 'cancelled') AS "stop!" FROM eval_runs WHERE id = $1"#,
+        run
+    )
+    .fetch_optional(db)
+    .await?
+    .unwrap_or(true))
+}
+
+/// Puts a result back to wait, such as after a rate limit or when its run was cancelled during
+/// its call; `attempts` keeps counting, and the last call's request and error stay to be seen.
+pub async fn release(
+    db: impl PgExecutor<'_>,
+    r: &EvalResult,
+    not_before: Option<OffsetDateTime>,
+    request_id: Option<Uuid>,
+    error: Option<&str>,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE eval_results SET state = 'pending', not_before = $4, lease_until = NULL, \
+           request_id = coalesce($5, request_id), error = $6 \
+         WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3 AND state = 'running'",
+        r.run_id,
+        r.item_id,
+        r.candidate_id,
+        not_before,
+        request_id,
+        error
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Hands a result back untried, as a gateway that stops does, for any gateway to take at once.
+pub async fn give_back(db: impl PgExecutor<'_>, r: &EvalResult) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE eval_results SET state = 'pending', not_before = NULL, lease_until = NULL, \
+           attempts = greatest(attempts - 1, 0) \
+         WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3 AND state = 'running'",
+        r.run_id,
+        r.item_id,
+        r.candidate_id
     )
     .execute(db)
     .await?;
@@ -393,6 +479,7 @@ pub async fn tallies(
              count(*) FILTER (WHERE state = 'done') AS "done!",
              count(*) FILTER (WHERE state = 'failed') AS "failed!",
              count(*) FILTER (WHERE state IN ('pending', 'running')) AS "open!",
+             count(*) FILTER (WHERE state = 'running') AS "running!",
              sum(cost) AS cost, sum(input_tokens)::bigint AS input_tokens,
              sum(output_tokens)::bigint AS output_tokens, avg(latency_ms)::float8 AS mean_latency_ms
            FROM eval_results WHERE run_id = ANY($1) GROUP BY run_id, candidate_id"#,
@@ -410,6 +497,7 @@ pub async fn tallies(
                     done: r.done,
                     failed: r.failed,
                     open: r.open,
+                    running: r.running,
                     cost: r.cost,
                     input_tokens: r.input_tokens,
                     output_tokens: r.output_tokens,

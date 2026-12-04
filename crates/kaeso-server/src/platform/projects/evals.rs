@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::body::{Body as HttpBody, Bytes};
@@ -146,8 +147,12 @@ pub struct CandidateView {
     pub done: i64,
     #[doc = "Items whose call failed."]
     pub failed: i64,
-    #[doc = "Items still to send."]
+    #[doc = "Items still to send, `running` included; 0 once the run ended."]
     pub open: i64,
+    #[doc = "Items whose call is under way now; 0 once the run ended."]
+    pub running: i64,
+    #[doc = "Items the run ended before their call did, such as when it was cancelled."]
+    pub skipped: i64,
     #[doc = "What its calls and their judging cost in USD, as a decimal string."]
     pub cost: String,
     #[doc = "The same in the organization's currency, at today's rate; `null` without one."]
@@ -215,6 +220,19 @@ pub struct EvalView {
 
 fn dec(d: Option<Decimal>) -> Decimal {
     d.unwrap_or_default()
+}
+
+fn ended(run: &Run) -> bool {
+    !matches!(run.state.as_str(), "queued" | "running")
+}
+
+/// A result's state as people see it: one still open when its run ended was skipped, whichever
+/// gateway had it.
+fn result_state<'a>(run: &Run, state: &'a str) -> &'a str {
+    match state {
+        "pending" | "running" if ended(run) => "skipped",
+        other => other,
+    }
 }
 
 fn summaries(scorers: &[Scorer], scores: &[&Value]) -> Vec<ScorerSummary> {
@@ -292,6 +310,13 @@ fn view(
                         .collect()
                 });
                 let cost = dec(t.as_ref().and_then(|t| t.cost));
+                let open = t.as_ref().map_or(0, |t| t.open);
+                let running = t.as_ref().map_or(0, |t| t.running);
+                let (open, running, skipped) = if ended(run) {
+                    (0, 0, open)
+                } else {
+                    (open, running, 0)
+                };
                 CandidateView {
                     id: EvalCandidateId::from_uuid(c.id),
                     position: c.position,
@@ -303,7 +328,9 @@ fn view(
                     }),
                     done: t.as_ref().map_or(0, |t| t.done),
                     failed: t.as_ref().map_or(0, |t| t.failed),
-                    open: t.as_ref().map_or(0, |t| t.open),
+                    open,
+                    running,
+                    skipped,
                     cost: cost.normalize().to_string(),
                     converted_cost: money.now(cost).map(|c| money.text(c)),
                     input_tokens: t.as_ref().and_then(|t| t.input_tokens).unwrap_or(0),
@@ -723,6 +750,9 @@ pub async fn get(
     post,
     path = "/orgs/{org}/projects/{project}/evals/{eval}/cancel",
     summary = "Cancels an eval: calls in flight end, and no more start. Results so far stay.",
+    description = "The eval is `cancelled` at once. Its calls in flight stop within seconds on\n\
+    every gateway, and its results that hadn't ended are `skipped`; calls answered before keep\n\
+    their replies and cost.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("eval" = EvalRunId, Path)),
     responses((status = 200, body = EvalView))
@@ -738,9 +768,7 @@ pub async fn cancel(
         return Err(ApiError::Conflict("The eval has ended already.".into()));
     }
     store::request_cancel(&mut *tx, run.id, ctx.now).await?;
-    if run.state == "queued" {
-        store::end(&mut *tx, run.id, "cancelled", "", ctx.now).await?;
-    }
+    store::end(&mut *tx, run.id, "cancelled", "", ctx.now).await?;
     ctx.audit(Some(ctx.org()?.id()), Action::EvalCancel)
         .target("eval", EvalRunId::from_uuid(run.id))
         .before(json!({ "name": run.name, "state": run.state }))
@@ -752,6 +780,8 @@ pub async fn cancel(
     let money = Money::of(&state, &ctx.org()?.org.currency);
     let v = full_view(&mut tx, &after, &money).await?;
     tx.commit().await?;
+    // Other gateways stop the run's calls when they next look, within a second or two.
+    state.evals.stop(run.id);
     Ok(Json(v))
 }
 
@@ -760,9 +790,9 @@ pub async fn cancel(
 pub struct ResultView {
     #[doc = "The candidate."]
     pub candidate_id: EvalCandidateId,
-    #[doc = "`pending`, `running`, `done` or `failed`."]
+    #[doc = "`pending`, `running`, `done`, `failed`, or `skipped` when the run ended first."]
     pub state: String,
-    #[doc = "The logged request; `null` before its call."]
+    #[doc = "The logged request of its last call, also while it runs; `null` before its first."]
     pub request_id: Option<RequestId>,
     #[doc = "The reply's text."]
     pub text: Option<String>,
@@ -781,7 +811,7 @@ pub struct ResultView {
     pub output_tokens: Option<i64>,
     #[doc = "How long the call took in milliseconds."]
     pub latency_ms: Option<i32>,
-    #[doc = "Why it failed."]
+    #[doc = "Why it failed; on a `pending` or `skipped` result, why its last call ended."]
     pub error: Option<String>,
     #[doc = "The feedback scores its request got, as the request log shows them."]
     pub feedback: Vec<FeedbackView>,
@@ -876,7 +906,7 @@ pub async fn results(
                     .into_iter()
                     .map(|r| ResultView {
                         candidate_id: EvalCandidateId::from_uuid(r.candidate_id),
-                        state: r.state.clone(),
+                        state: result_state(&run, &r.state).to_owned(),
                         request_id: r.request_id.map(RequestId::from_uuid),
                         text: r
                             .reply
@@ -953,11 +983,13 @@ pub async fn export(
     let pg = state.pg.clone();
     let run_id = run.id;
     let count = scorers.len();
+    let run = Arc::new(run);
     let stream = futures::stream::unfold(
         (Some(head), None::<Uuid>, false),
         move |(head, after, done)| {
             let pg = pg.clone();
             let by_id = by_id.clone();
+            let run = run.clone();
             async move {
                 if let Some(h) = head {
                     return Some((Ok::<_, std::io::Error>(Bytes::from(h)), (None, after, done)));
@@ -1001,7 +1033,7 @@ pub async fn export(
                             c.and_then(|c| c.prompt_version)
                                 .map(|v| v.to_string())
                                 .unwrap_or_default(),
-                            csv_text(&r.state),
+                            csv_text(result_state(&run, &r.state)),
                             csv_text(
                                 &r.request_id
                                     .map(|q| RequestId::from_uuid(q).to_string())
@@ -1046,7 +1078,7 @@ pub async fn export(
     );
     if let Ok(v) = HeaderValue::from_str(&format!(
         "attachment; filename=\"kaeso-eval-{}.csv\"",
-        EvalRunId::from_uuid(run.id)
+        EvalRunId::from_uuid(run_id)
     )) {
         resp.headers_mut().insert(header::CONTENT_DISPOSITION, v);
     }

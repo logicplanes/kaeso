@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { evalsQuery } from "~/api/queries/evals";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -15,7 +15,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { EvalSheet } from "./eval-sheet";
 import { NewEvalDialog } from "./new-eval-dialog";
-import { progress, stateLabel, stateTone } from "./text";
+import { progressLabel, shownState, stateLabel, stateTone } from "./text";
 
 export type EvalsSearch = { eval?: string; add?: boolean; dataset?: string };
 
@@ -40,7 +40,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
   };
   const datasetName = (id: string) => datasets.data?.find((d) => d.id === id)?.name ?? id;
   const items = (evals.data ?? []).map((e) => {
-    const { ended, total } = progress(e);
+    const state = shownState(e);
     return {
       id: e.id,
       textValue: e.name,
@@ -51,8 +51,8 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
       }),
       meta: (
         <span className="flex flex-wrap items-center justify-end gap-8">
-          <Badge tone={stateTone(e.state)}>{stateLabel(e.state)}</Badge>
-          <Badge>{t("project.evals.calls", "{ended} of {total}", { ended: formatNumber(ended), total: formatNumber(total) })}</Badge>
+          <Badge tone={stateTone(state)}>{stateLabel(state)}</Badge>
+          <Badge>{progressLabel(e)}</Badge>
         </span>
       ),
       date: formatRelative(e.created_at),

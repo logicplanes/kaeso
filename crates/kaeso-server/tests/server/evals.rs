@@ -2,12 +2,14 @@
 
 use crate::common;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
+use common::App;
 use common::v1::Env;
 use http_body_util::BodyExt;
+use kaeso_testkit::mock_provider::Gate;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -31,7 +33,10 @@ fn base(env: &Env) -> String {
     format!("/orgs/{}/projects/{}", env.owner.org_id, env.project)
 }
 
+/// Waits for the calls this gateway's steps started, then writes their usage, as a gateway's
+/// background work would.
 async fn settle(env: &Env) {
+    env.app.state.evals.idle().await;
     env.app.state.in_flight.settled().await;
     kaeso_server::services::usage::flush(&env.app.state)
         .await
@@ -98,26 +103,103 @@ async fn get(env: &Env, id: &str) -> Value {
         .body
 }
 
-/// Runs the eval job until the run ends, settling usage between steps as a gateway's
-/// background work would.
+/// One run of the eval job on a gateway. It starts calls and returns: a step never waits for a
+/// provider, which a cancel would then wait for too.
+async fn step(app: &App) {
+    let ran = tokio::time::timeout(
+        Duration::from_secs(10),
+        kaeso_server::services::evals::step(&app.state),
+    )
+    .await;
+    assert!(ran.is_ok(), "a step returns without waiting for its calls");
+    ran.unwrap().unwrap();
+}
+
+fn ended(v: &Value) -> bool {
+    !matches!(v["state"].as_str(), Some("queued" | "running"))
+}
+
+fn calls_running(v: &Value) -> i64 {
+    v["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["running"].as_i64().unwrap_or(0))
+        .sum()
+}
+
 async fn run(env: &Env, id: &str) -> Value {
+    run_on(&env.app, env, id).await
+}
+
+/// Runs the eval job on a gateway until the run ends, settling usage between steps as the
+/// gateway's background work would.
+async fn run_on(app: &App, env: &Env, id: &str) -> Value {
     for _ in 0..20 {
-        kaeso_server::services::evals::step(&env.app.state)
+        step(app).await;
+        let mut v = get(env, id).await;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !ended(&v) && calls_running(&v) > 0 && Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            v = get(env, id).await;
+        }
+        app.state.in_flight.settled().await;
+        kaeso_server::services::usage::flush(&app.state)
             .await
             .unwrap();
-        settle(env).await;
-        let v = get(env, id).await;
-        if !matches!(v["state"].as_str(), Some("queued" | "running")) {
+        if ended(&v) {
             return v;
         }
     }
     let v = get(env, id).await;
-    assert!(
-        !matches!(v["state"].as_str(), Some("queued" | "running")),
-        "the eval didn't end: {v}"
-    );
+    assert!(ended(&v), "the eval didn't end: {v}");
     v
 }
+
+async fn results(env: &Env, id: &str) -> Vec<Value> {
+    env.app
+        .get(
+            &format!("{}/evals/{id}/results", base(env)),
+            &env.owner.cookie,
+        )
+        .await
+        .expect_status(StatusCode::OK)
+        .body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|item| item["results"].as_array().unwrap().clone())
+        .collect()
+}
+
+async fn cancel(app: &App, env: &Env, id: &str) -> Value {
+    app.post(
+        &format!("{}/evals/{id}/cancel", base(env)),
+        json!({}),
+        Some(&env.owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK)
+    .body
+}
+
+/// Waits until the mock provider saw `n` calls give up on their answer, and says how long that
+/// took.
+async fn abandoned(env: &Env, n: usize, since: Instant) -> Duration {
+    common::eventually("the calls in flight to end", || {
+        let gone = env.mock.abandoned();
+        async move { gone >= n }
+    })
+    .await;
+    since.elapsed()
+}
+
+fn held(gate: &Gate, text: &str) -> Value {
+    item(&format!("{text} {}", gate.marker()), None)
+}
+
+// How soon a cancel must reach the calls in flight, on any gateway.
+const STOPS_WITHIN: Duration = Duration::from_secs(5);
 
 async fn raw(env: &Env, path: &str) -> (StatusCode, String) {
     let req = Request::builder()
@@ -427,7 +509,13 @@ async fn a_used_up_budget_ends_the_run_and_keeps_its_results() {
     assert_eq!(done["state"], "budget_exhausted", "{done}");
     assert!(!done["state_reason"].as_str().unwrap().is_empty());
     assert_eq!(done["candidates"][0]["done"], 1);
-    assert_eq!(done["candidates"][0]["open"], 2);
+    assert_eq!(
+        (
+            &done["candidates"][0]["open"],
+            &done["candidates"][0]["skipped"]
+        ),
+        (&json!(0), &json!(2))
+    );
 }
 
 #[tokio::test]
@@ -453,18 +541,9 @@ async fn a_cancelled_eval_stops_and_frees_its_dataset() {
         refused.body["error"]["message"],
         "An eval runs on this dataset; wait for it to end or cancel it."
     );
-    let cancelled = env
-        .app
-        .post(
-            &format!("{}/evals/{id}/cancel", base(&env)),
-            json!({}),
-            Some(&env.owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::OK)
-        .body;
+    let cancelled = cancel(&env.app, &env, id).await;
     assert_eq!(cancelled["state"], "cancelled");
-    assert!(cancelled["cancel_requested_at"].is_string());
+    assert!(cancelled["cancel_requested_at"].is_string() && cancelled["finished_at"].is_string());
     let again = env
         .app
         .post(
@@ -474,14 +553,19 @@ async fn a_cancelled_eval_stops_and_frees_its_dataset() {
         )
         .await;
     assert_eq!(again.status, StatusCode::CONFLICT);
-    kaeso_server::services::evals::step(&env.app.state)
-        .await
-        .unwrap();
+    let sent = env.mock.received().len();
+    step(&env.app).await;
+    let after = get(&env, id).await;
     assert_eq!(
-        get(&env, id).await["candidates"][0]["open"],
-        1,
-        "nothing was sent"
+        (
+            &after["candidates"][0]["open"],
+            &after["candidates"][0]["skipped"]
+        ),
+        (&json!(0), &json!(1)),
+        "nothing was sent: {after}"
     );
+    assert_eq!(env.mock.received().len(), sent);
+    assert_eq!(results(&env, id).await[0]["state"], "skipped");
     env.app
         .post(
             &format!("{}/datasets/{set}/items", base(&env)),
@@ -490,37 +574,249 @@ async fn a_cancelled_eval_stops_and_frees_its_dataset() {
         )
         .await
         .expect_status(StatusCode::CREATED);
+}
 
-    let running = start(
+#[tokio::test]
+async fn a_cancel_stops_the_calls_in_flight_within_seconds_and_sends_no_more() {
+    let env = env().await;
+    let mut gate = env.mock.gate();
+    // The first item is answered at once; the others hang at the provider until the gate opens.
+    let set = dataset(
         &env,
-        json!({ "name": "Running", "dataset_id": set, "candidates": [{ "model": "gpt-4o" }], "concurrency": 1 }),
+        &[
+            item("Answered", None),
+            held(&gate, "Two"),
+            held(&gate, "Three"),
+            held(&gate, "Four"),
+        ],
     )
     .await;
-    let rid = running["id"].as_str().unwrap();
-    kaeso_server::services::evals::step(&env.app.state)
-        .await
-        .unwrap();
-    assert_eq!(get(&env, rid).await["state"], "running");
-    env.app
-        .post(
-            &format!("{}/evals/{rid}/cancel", base(&env)),
-            json!({}),
-            Some(&env.owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::OK);
-    kaeso_server::services::evals::step(&env.app.state)
-        .await
-        .unwrap();
-    let ended = get(&env, rid).await;
-    assert_eq!(ended["state"], "cancelled");
+    let created = start(
+        &env,
+        json!({ "name": "Hangs", "dataset_id": set, "candidates": [{ "model": "gpt-4o" }], "concurrency": 2 }),
+    )
+    .await;
+    let id = created["id"].as_str().unwrap();
+    let sent = env.mock.received().len();
+    step(&env.app).await;
+    gate.wait_for(2).await;
+
+    let running = get(&env, id).await;
+    assert_eq!(running["state"], "running");
     assert_eq!(
         (
-            &ended["candidates"][0]["done"],
-            &ended["candidates"][0]["open"]
+            &running["candidates"][0]["done"],
+            &running["candidates"][0]["running"]
         ),
-        (&json!(1), &json!(1))
+        (&json!(1), &json!(2)),
+        "{running}"
     );
+    let in_flight: Vec<String> = results(&env, id)
+        .await
+        .iter()
+        .filter(|r| r["state"] == "running")
+        .filter_map(|r| r["request_id"].as_str().map(str::to_owned))
+        .collect();
+    assert_eq!(in_flight.len(), 2, "each call in flight names its request");
+    let live: Vec<String> = env
+        .app
+        .state
+        .running
+        .project(
+            common::uuid(&env.owner.org_id),
+            common::uuid(&env.project),
+            std::time::Instant::now(),
+        )
+        .iter()
+        .filter(|s| s.source == "eval")
+        .map(|s| kaeso_core::id::RequestId::from_uuid(s.id).to_string())
+        .collect();
+    for request in &in_flight {
+        assert!(live.contains(request), "{request} runs: {live:?}");
+    }
+
+    let asked = Instant::now();
+    let cancelled = cancel(&env.app, &env, id).await;
+    assert_eq!(cancelled["state"], "cancelled", "the run ends at once");
+    assert!(cancelled["finished_at"].is_string());
+    let took = abandoned(&env, 2, asked).await;
+    assert!(took < STOPS_WITHIN, "the calls stopped after {took:?}");
+
+    gate.open();
+    step(&env.app).await;
+    assert_eq!(gate.arrived(), 2, "no further call went out");
+    assert_eq!(env.mock.received().len(), sent + 3);
+
+    let ended = get(&env, id).await;
+    let c = &ended["candidates"][0];
+    assert_eq!(
+        (
+            &c["done"],
+            &c["failed"],
+            &c["running"],
+            &c["open"],
+            &c["skipped"]
+        ),
+        (&json!(1), &json!(0), &json!(0), &json!(0), &json!(3)),
+        "{ended}"
+    );
+    assert!(
+        c["cost"].as_str().unwrap().parse::<f64>().unwrap() > 0.0,
+        "the answered call keeps its cost"
+    );
+    common::eventually("the stopped calls to say why", || async {
+        results(&env, id)
+            .await
+            .iter()
+            .filter(|r| r["error"] == "The eval was cancelled before this call ended.")
+            .count()
+            == 2
+    })
+    .await;
+    let after = results(&env, id).await;
+    assert_eq!(
+        after
+            .iter()
+            .map(|r| r["state"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["done", "skipped", "skipped", "skipped"]
+    );
+    for r in after.iter().filter(|r| r["error"].is_string()) {
+        assert!(in_flight.contains(&r["request_id"].as_str().unwrap().to_owned()));
+    }
+
+    flush(&env).await;
+    let logs = env
+        .app
+        .get(&format!("{}/logs?eval={id}", base(&env)), &env.owner.cookie)
+        .await
+        .expect_status(StatusCode::OK)
+        .body;
+    let stopped: Vec<&Value> = logs["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| in_flight.contains(&e["id"].as_str().unwrap().to_owned()))
+        .collect();
+    assert_eq!(stopped.len(), 2, "{logs}");
+    for e in stopped {
+        assert_eq!(e["status"], 499);
+        assert_eq!(
+            e["error_message"],
+            "The eval was cancelled before the reply was complete."
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_cancel_another_gateway_takes_stops_this_gateways_calls() {
+    let env = env().await;
+    let other = env.second_gateway().await;
+    let mut gate = env.mock.gate();
+    let set = dataset(
+        &env,
+        &[held(&gate, "One"), held(&gate, "Two"), held(&gate, "Three")],
+    )
+    .await;
+    let created = start(
+        &env,
+        json!({ "name": "Two gateways", "dataset_id": set, "candidates": [{ "model": "gpt-4o" }], "concurrency": 2 }),
+    )
+    .await;
+    let id = created["id"].as_str().unwrap();
+    step(&env.app).await;
+    gate.wait_for(2).await;
+
+    let asked = Instant::now();
+    assert_eq!(cancel(&other, &env, id).await["state"], "cancelled");
+    let took = abandoned(&env, 2, asked).await;
+    assert!(took < STOPS_WITHIN, "the calls stopped after {took:?}");
+
+    gate.open();
+    step(&env.app).await;
+    step(&other).await;
+    assert_eq!(gate.arrived(), 2, "no further call went out");
+    let ended = get(&env, id).await;
+    assert_eq!(ended["candidates"][0]["skipped"], 3, "{ended}");
+}
+
+#[tokio::test]
+async fn a_gateway_that_shuts_down_mid_run_hands_its_calls_to_another_at_once() {
+    let env = env().await;
+    let other = env.second_gateway().await;
+    let mut gate = env.mock.gate();
+    let set = dataset(
+        &env,
+        &[held(&gate, "One"), held(&gate, "Two"), held(&gate, "Three")],
+    )
+    .await;
+    let created = start(
+        &env,
+        json!({ "name": "Restarted", "dataset_id": set, "candidates": [{ "model": "gpt-4o" }], "concurrency": 2 }),
+    )
+    .await;
+    let id = created["id"].as_str().unwrap();
+    step(&env.app).await;
+    gate.wait_for(2).await;
+
+    // As at the end of a shutdown's grace: the gateway cuts what still runs and waits for it.
+    assert_eq!(
+        env.app.state.in_flight.end(Duration::from_secs(10)).await,
+        0,
+        "the gateway's eval calls ended with it"
+    );
+    let handed = get(&env, id).await;
+    assert_eq!(
+        (
+            &handed["candidates"][0]["running"],
+            &handed["candidates"][0]["open"]
+        ),
+        (&json!(0), &json!(3)),
+        "{handed}"
+    );
+
+    step(&other).await;
+    gate.wait_for(4).await;
+    gate.open();
+    let done = run_on(&other, &env, id).await;
+    assert_eq!(done["state"], "completed", "{done}");
+    assert_eq!(done["candidates"][0]["done"], 3);
+    let attempts: i32 =
+        sqlx::query_scalar("SELECT max(attempts) FROM eval_results WHERE run_id = $1")
+            .bind(common::uuid(id))
+            .fetch_one(&env.app.state.pg)
+            .await
+            .unwrap();
+    assert_eq!(
+        attempts, 1,
+        "a call the shutdown cut doesn't count as a try"
+    );
+}
+
+#[tokio::test]
+async fn calls_whose_gateway_stopped_renewing_their_lease_go_to_another_within_a_minute() {
+    let env = env().await;
+    let other = env.second_gateway().await;
+    let mut gate = env.mock.gate();
+    let set = dataset(&env, &[held(&gate, "One"), held(&gate, "Two")]).await;
+    let created = start(
+        &env,
+        json!({ "name": "Lost gateway", "dataset_id": set, "candidates": [{ "model": "gpt-4o" }], "concurrency": 2 }),
+    )
+    .await;
+    let id = created["id"].as_str().unwrap();
+    step(&env.app).await;
+    gate.wait_for(2).await;
+    step(&other).await;
+    assert_eq!(gate.arrived(), 2, "a lease that holds keeps its result");
+
+    env.app.clock.advance(time::Duration::seconds(61));
+    step(&other).await;
+    gate.wait_for(4).await;
+    gate.open();
+    let done = run_on(&other, &env, id).await;
+    assert_eq!(done["state"], "completed", "{done}");
+    assert_eq!(done["candidates"][0]["done"], 2);
 }
 
 #[tokio::test]
@@ -536,22 +832,12 @@ async fn a_project_runs_two_evals_at_once_and_the_next_waits() {
         .await;
         ids.push(created["id"].as_str().unwrap().to_owned());
     }
-    kaeso_server::services::evals::step(&env.app.state)
-        .await
-        .unwrap();
-    let states: Vec<Value> = futures::future::join_all(ids.iter().map(|id| get(&env, id)))
-        .await
-        .into_iter()
-        .map(|v| v["state"].clone())
-        .collect();
-    assert_eq!(
-        states,
-        [json!("completed"), json!("completed"), json!("queued")]
-    );
-    kaeso_server::services::evals::step(&env.app.state)
-        .await
-        .unwrap();
-    assert_eq!(get(&env, &ids[2]).await["state"], "completed");
+    step(&env.app).await;
+    assert_eq!(get(&env, &ids[2]).await["state"], "queued");
+    for id in &ids[..2] {
+        assert_eq!(run(&env, id).await["state"], "completed");
+    }
+    assert_eq!(run(&env, &ids[2]).await["state"], "completed");
 }
 
 #[tokio::test]

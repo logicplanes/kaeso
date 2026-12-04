@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_results SET lease_until = $4 WHERE run_id = $1 AND state = 'running' AND (item_id, candidate_id) IN (SELECT * FROM unnest($2::uuid[], $3::uuid[]))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc9290610c3f6a7568af71fc99762c901507b9d0549a7e1a123de3df9ca23424"
+}
