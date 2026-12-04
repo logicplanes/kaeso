@@ -52,7 +52,7 @@ function FailedCell({ o, className }: { o: Overview; className: string }) {
               error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
               onRetry={() => void o.daily.refetch()}
               empty={!o.daily.isPending && o.now.errors === 0}
-              emptyText={t("project.overview.noErrors", "No failed requests.")}
+              emptyText={t("project.overview.noErrors", "No failed requests")}
             />
           </div>
         </div>
@@ -87,7 +87,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
         error={failures.isError}
         onRetry={failures.refetch}
         rows={ROWS}
-        empty={t("project.overview.noErrors", "No failed requests.")}
+        empty={t("project.overview.noErrors", "No failed requests")}
         {...(logs
           ? { onOpen: (kind: string) => void navigate({ href: `${logs}?failed=true${kind ? `&error=${encodeURIComponent(kind)}` : ""}&${logsRange(o)}` }) }
           : {})}
@@ -110,7 +110,7 @@ function FailedByCell({ o }: { o: Overview }) {
         error={r.failed}
         onRetry={r.retry}
         rows={ROWS}
-        empty={t("project.overview.noErrors", "No failed requests.")}
+        empty={t("project.overview.noErrors", "No failed requests")}
         {...(open ? { onOpen: open } : {})}
       />
     </DashboardCell>

@@ -1,5 +1,6 @@
 {
   "logs.addFilter": "添加筛选",
+  "logs.clearFilters": "清除筛选",
   "logs.column.duration": "耗时",
   "logs.column.endpoint": "端点",
   "logs.column.firstByte": "首字节",

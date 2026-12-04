@@ -176,7 +176,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
       />
       <AppFrame.Body padding="list">
         {!canView ? (
-          <Empty icon={icons.security} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
+          <Empty icon={icons.instance} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
         ) : (
           <DataTable
             aria-label={t("orgHome.mcp.title", "MCP servers")}
@@ -191,7 +191,6 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
             activeRowId={search.server}
             empty={
               <Empty
-                icon={icons.instance}
                 title={t("orgHome.mcp.empty", "No MCP servers yet")}
                 description={t("orgHome.mcp.emptyHint", "Add a server so your projects' portals can offer its tools.")}
                 actions={

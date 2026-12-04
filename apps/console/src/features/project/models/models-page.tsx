@@ -311,46 +311,13 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           )}
           <AppFrame.Body padding="list">
             <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
-            {catalogue.isPending ? (
-              <List aria-label={common.models()} items={[]} loading />
-            ) : catalogue.isError ? (
+            {catalogue.isError ? (
               <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />
-            ) : filtered.length === 0 ? (
-              <Empty
-                {...(filtering ? { size: "md" as const, icon: icons.search } : { icon: icons.model })}
-                title={filtering ? t("models.noMatches", "No models match these filters") : t("models.empty", "No models yet")}
-                description={
-                  filtering
-                    ? t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")
-                    : t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")
-                }
-                actions={
-                  filtering ? (
-                    <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
-                      {t("models.clearFilters", "Clear filters")}
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="primary"
-                        leadingIcon={icons.add}
-                        disabled={!canManage}
-                        {...(reason ? { disabledReason: reason } : {})}
-                        onClick={create.run}
-                      >
-                        {create.label}
-                      </Button>
-                      <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
-                        {t("models.readAbout", "Read about models")}
-                      </Link>
-                    </>
-                  )
-                }
-              />
             ) : (
               <List
                 aria-label={common.models()}
                 groups={groups}
+                loading={catalogue.isPending}
                 headings={{
                   title: t("models.heading.model", "Model"),
                   meta: (
@@ -362,6 +329,41 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                   date: t("models.field.released", "Released"),
                 }}
                 onOpen={(item) => setSearch({ model: item.id })}
+                ghost={{ leading: true, meta: 2 }}
+                empty={
+                  filtering ? (
+                    <Empty
+                      title={t("models.noMatches", "No models match these filters")}
+                      description={t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")}
+                      actions={
+                        <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
+                          {t("models.clearFilters", "Clear filters")}
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <Empty
+                      title={t("models.empty", "No models yet")}
+                      description={t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")}
+                      actions={
+                        <>
+                          <Button
+                            variant="primary"
+                            leadingIcon={icons.add}
+                            disabled={!canManage}
+                            {...(reason ? { disabledReason: reason } : {})}
+                            onClick={create.run}
+                          >
+                            {create.label}
+                          </Button>
+                          <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
+                            {t("models.readAbout", "Read about models")}
+                          </Link>
+                        </>
+                      }
+                    />
+                  )
+                }
               />
             )}
           </AppFrame.Body>

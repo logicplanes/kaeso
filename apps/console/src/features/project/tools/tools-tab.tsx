@@ -15,7 +15,6 @@ import {
   Switch,
   Text,
   Toolbar,
-  icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
@@ -254,41 +253,47 @@ export function ToolsTab({
             {t("project.tools.heldHint", "The portal offers a changed tool again once an admin approves the change.")}
           </Banner>
         )}
-        {tools.isPending || servers.isPending ? (
-          <List aria-label={t("project.tools.title", "Tools")} items={[]} loading />
-        ) : tools.isError || servers.isError ? (
+        {tools.isError || servers.isError ? (
           <LoadFailed query={tools.isError ? tools : servers} title={t("project.tools.loadFailed", "The tools couldn't load")} />
-        ) : groups.length === 0 ? (
-          <Empty
-            {...(filtering ? { size: "md" as const, icon: icons.search } : { icon: icons.tools })}
-            title={filtering ? t("project.tools.noMatches", "No tools match") : t("project.tools.empty", "No tools yet")}
-            description={
-              filtering
-                ? t("project.tools.noMatchesHint", "Clear the search and filters to see every tool.")
-                : t("project.tools.emptyHint", "Use one of your organization's MCP servers to offer its tools here.")
-            }
-            actions={
+        ) : (
+          <List
+            aria-label={t("project.tools.title", "Tools")}
+            groups={groups}
+            loading={tools.isPending || servers.isPending}
+            onOpen={(item) => setSearch({ tool: item.id })}
+            ghost={{ meta: 1 }}
+            empty={
               filtering ? (
-                <Button
-                  onClick={() => {
-                    setQuery("");
-                    setSearch({ server: undefined, state: undefined, hint: undefined });
-                  }}
-                >
-                  {t("project.tools.clearFilters", "Clear filters")}
-                </Button>
+                <Empty
+                  title={t("project.tools.noMatches", "No tools match these filters")}
+                  description={t("project.tools.noMatchesHint", "Clear the search and filters to see every tool.")}
+                  actions={
+                    <Button
+                      onClick={() => {
+                        setQuery("");
+                        setSearch({ server: undefined, state: undefined, hint: undefined });
+                      }}
+                    >
+                      {t("project.tools.clearFilters", "Clear filters")}
+                    </Button>
+                  }
+                />
               ) : (
-                <>
-                  <Button onClick={() => setSearch({ tab: "servers" })}>{t("project.tools.useServer", "Use a server")}</Button>
-                  <Link variant="action" href={docsPage("/console/tools")} external>
-                    {t("project.tools.readAbout", "Read about tools")}
-                  </Link>
-                </>
+                <Empty
+                  title={t("project.tools.empty", "No tools yet")}
+                  description={t("project.tools.emptyHint", "Use one of your organization's MCP servers to offer its tools here.")}
+                  actions={
+                    <>
+                      <Button onClick={() => setSearch({ tab: "servers" })}>{t("project.tools.useServer", "Use a server")}</Button>
+                      <Link variant="action" href={docsPage("/console/tools")} external>
+                        {t("project.tools.readAbout", "Read about tools")}
+                      </Link>
+                    </>
+                  }
+                />
               )
             }
           />
-        ) : (
-          <List aria-label={t("project.tools.title", "Tools")} groups={groups} onOpen={(item) => setSearch({ tool: item.id })} />
         )}
       </AppFrame.Body>
     </>

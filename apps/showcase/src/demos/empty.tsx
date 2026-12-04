@@ -1,4 +1,4 @@
-import { Empty, Button, InsetContent, Link, icons } from "@logicplanes/kaeso-ui";
+import { Empty, Button, InsetContent, Link, List, icons } from "@logicplanes/kaeso-ui";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
@@ -9,12 +9,44 @@ export const meta = {
   import: "Empty",
 };
 export const examples = [
-  { id: "page", title: "In a page", fn: "Page" },
+  {
+    id: "list",
+    title: "Where a list would be",
+    fn: "InList",
+    description: "Given to the list as its empty state: faint rows of the list's own shape, the words between them.",
+    minHeight: 520,
+  },
+  { id: "page", title: "In a page", fn: "Page", description: "Centred, two fifths of the way down, under the place's own icon." },
   { id: "filtered", title: "Nothing matches", fn: "Filtered", description: "The filter is the reason, so the action clears it." },
   { id: "error", title: "Couldn't load", fn: "LoadError", description: "What failed, the gateway's reason and a way to try again." },
-  { id: "card", title: "In a card", fn: "InCard", description: "At the top of the card, on its text edge, never centered in a tall box." },
+  { id: "card", title: "In a card", fn: "InCard", description: "Centred in the card, small, without an icon." },
   { id: "compact", title: "In a table", fn: "Compact" },
 ];
+export function InList() {
+  return (
+    <List
+      aria-label="Keys"
+      items={[]}
+      ghost={{ meta: 1 }}
+      empty={
+        <Empty
+          title="No keys yet"
+          description="Keys let apps call the gateway; each request names one."
+          actions={
+            <>
+              <Button variant="primary" leadingIcon={icons.add}>
+                Create key
+              </Button>
+              <Link variant="action" href="https://docs.kaeso.app/console/api-keys" external>
+                Read about keys
+              </Link>
+            </>
+          }
+        />
+      }
+    />
+  );
+}
 export function Page() {
   return (
     <Empty
@@ -36,12 +68,11 @@ export function Page() {
 }
 export function Filtered() {
   return (
-    <Empty
-      size="md"
-      icon={icons.search}
-      title="No keys match “ci-runner”"
-      description="Search names and key prefixes, or clear the search."
-      actions={<Button>Clear search</Button>}
+    <List
+      aria-label="Keys"
+      items={[]}
+      ghost={{ meta: 1 }}
+      empty={<Empty title="No keys match “ci-runner”" description="Search by another name or the start of a key." actions={<Button>Clear search</Button>} />}
     />
   );
 }

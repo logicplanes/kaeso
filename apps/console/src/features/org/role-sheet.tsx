@@ -95,7 +95,7 @@ export function RoleSheet({
         ) : !role ? (
           <Empty
             size="md"
-            icon={icons.search}
+            icon={icons.members}
             title={t("org.role.gone", "This role doesn't exist or was deleted.")}
             actions={<Button onClick={onClose}>{t("org.role.back", "Back to roles")}</Button>}
           />

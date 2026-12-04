@@ -94,7 +94,7 @@ describe("Combobox", () => {
   it("names the query when nothing matches", async () => {
     render(<Combobox aria-label="Model" options={[{ value: "gpt-5", label: "gpt-5" }]} />);
     await userEvent.type(screen.getByRole("combobox", { name: "Model" }), "sonnet");
-    expect(await screen.findByText("No matches for “sonnet”")).toBeInTheDocument();
+    expect(await screen.findByText("No results for “sonnet”")).toBeInTheDocument();
   });
   it("offers its options from a button with chips too, and sizes the chip field", () => {
     render(<Combobox multiple size="sm" aria-label="Models" options={[{ value: "gpt-5", label: "gpt-5" }]} defaultValue={["gpt-5"]} />);

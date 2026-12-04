@@ -52,7 +52,7 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
     return isApiError(prompt.error) && prompt.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.pdf}
         title={t("project.prompts.notFound", "This prompt doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.prompts.back", "Back to prompts")}</Button>}
       />

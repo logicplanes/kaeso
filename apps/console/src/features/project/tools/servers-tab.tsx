@@ -140,24 +140,23 @@ function Servers({
   onTools: () => void;
   onStop: (s: ProjectMcpServerView) => void;
 }) {
-  if (pending) return <List aria-label={t("project.tools.tabServers", "Servers")} items={[]} loading />;
   if (failed) return <LoadFailed query={failed} title={t("project.tools.serversFailed", "The servers couldn't load")} />;
-  if (list.length === 0)
-    return (
-      <Empty
-        icon={icons.instance}
-        title={t("project.tools.noServers", "No servers yet")}
-        description={t("project.tools.noServersHint", "Use one of your organization's MCP servers to offer its tools.")}
-        actions={
-          <Link variant="action" href={docsPage("/console/mcp-servers")} external>
-            {t("project.tools.readAboutServers", "Read about MCP servers")}
-          </Link>
-        }
-      />
-    );
   return (
     <List
       aria-label={t("project.tools.tabServers", "Servers")}
+      loading={pending}
+      ghost={{ meta: 2 }}
+      empty={
+        <Empty
+          title={t("project.tools.noServers", "No servers yet")}
+          description={t("project.tools.noServersHint", "Use one of your organization's MCP servers to offer its tools.")}
+          actions={
+            <Link variant="action" href={docsPage("/console/mcp-servers")} external>
+              {t("project.tools.readAboutServers", "Read about MCP servers")}
+            </Link>
+          }
+        />
+      }
       onOpen={onTools}
       items={list.map((s) => {
         const word = projectServerWord(s);

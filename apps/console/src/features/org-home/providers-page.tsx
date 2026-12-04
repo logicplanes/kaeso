@@ -461,7 +461,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
           <AppFrame.Body padding="list">
             {!canView ? (
               <Empty
-                icon={icons.security}
+                icon={icons.provider}
                 title={t("orgHome.providersHidden", "You can't see the providers here")}
                 description={needs("provider_credentials.view")}
               />
@@ -479,14 +479,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                 empty={
                   keys.length > 0 ? (
                     <Empty
-                      size="md"
-                      icon={icons.search}
-                      title={t("orgHome.noProviderKeysMatch", "No provider keys match")}
+                      title={t("orgHome.noProviderKeysMatch", "No provider keys match “{query}”", { query: query.trim() })}
                       description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
+                      actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
                     />
                   ) : (
                     <Empty
-                      icon={icons.providerKey}
                       title={t("orgHome.noProviderKeys", "No provider keys yet")}
                       description={t("orgHome.noProviderKeysHint", "A provider key lets this organization's projects call that provider's models.")}
                       actions={

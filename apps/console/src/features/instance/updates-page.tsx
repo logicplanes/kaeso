@@ -514,8 +514,6 @@ function History() {
         onLoadMore={() => void jobs.fetchNextPage()}
         empty={
           <Empty
-            icon={icons.update}
-            size="md"
             title={t("instance.updates.noHistory", "No updates yet")}
             description={t("instance.updates.noHistoryHint", "Updates applied from here show up with who started them and how they ended.")}
           />

@@ -6,6 +6,7 @@ import { CheckboxBox } from "../checkbox/checkbox.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Input } from "../input/input.js";
 import { Empty } from "../empty/empty.js";
+import { Button } from "../button/button.js";
 import { Badge } from "../badge/badge.js";
 import { Highlight } from "../combobox/combobox.js";
 import { groupCascade, rightsCascade, type RightChange } from "./rights-logic.js";
@@ -204,6 +205,11 @@ export const RightsMatrix = forwardRef<HTMLDivElement, RightsMatrixProps>(functi
           size="compact"
           title={t("rightsMatrix.noMatch", "No rights match")}
           description={t("rightsMatrix.noMatchHint", "Try a right's name, its code, or a word from its description.")}
+          actions={
+            <Button size="sm" onClick={() => setQuery("")}>
+              {t("rightsMatrix.clearSearch", "Clear search")}
+            </Button>
+          }
         />
       )}
       {shown.map((g, gi) => {

@@ -119,7 +119,7 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
     const chart = cell("Requests per day, UTC");
-    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period."));
+    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period"));
     expect(within(chart).queryByText("This period", { selector: "li > span" })).toBeNull();
     expect(chart.querySelector(".line-clamp-2")?.textContent).toBe("\u00a0");
     expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
@@ -135,7 +135,7 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath("analytics?period=all"));
     const chart = (await screen.findByText(/^Requests per /)).closest("section") as HTMLElement;
-    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period."));
+    await waitFor(() => expect(chart).toHaveTextContent("No requests in this period"));
     expect(within(chart).queryByText(/^vs\. /, { selector: "li > span" })).toBeNull();
     expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
   });
@@ -366,7 +366,7 @@ describe("the analytics control room", () => {
 
     await view("Reliability");
     await waitFor(() => expect(within(cell("Slowest hours, 95th percentile")).getByRole("button")).toHaveTextContent(/Oct 11.*2 requests1 min/));
-    expect(cell("Failures by kind")).toHaveTextContent("No failed requests.");
+    expect(cell("Failures by kind")).toHaveTextContent("No failed requests");
     await view("Cost and efficiency");
     await waitFor(() => expect(cell("Cache hit")).toHaveTextContent(/%↑\d+% better.*500 input tokens from cache/));
     expect(cell("Tokens per request")).toHaveTextContent(/ in, .* out/);
