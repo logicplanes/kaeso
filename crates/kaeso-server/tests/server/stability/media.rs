@@ -47,6 +47,41 @@ async fn a_day_later(env: &Env) {
     run_media_jobs(env).await;
 }
 
+// Started in the Playground, whose answers carry `kaeso-cost` once the job has ended.
+async fn start_in_playground(env: &Env, prompt: &str) -> String {
+    let r = env
+        .app
+        .post(
+            &format!("{}/playground/videos", project_path(env)),
+            video(prompt, "8"),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    r.body["id"].as_str().unwrap().to_owned()
+}
+
+async fn shown_in_playground(env: &Env, id: &str) -> (Value, Option<String>) {
+    let r = env
+        .app
+        .get(
+            &format!("{}/playground/videos/{id}", project_path(env)),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let cost = r
+        .headers
+        .get("kaeso-cost")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    (r.body, cost)
+}
+
+fn project_path(env: &Env) -> String {
+    format!("/orgs/{}/projects/{}", env.owner.org_id, env.project)
+}
+
 // A job whose provider never says it ended, or can't be asked, may not stay "running" forever:
 // a day after it started Kaeso ends it, with what its provider billed, and lets go of its hold.
 #[tokio::test]
@@ -67,14 +102,6 @@ async fn a_video_its_provider_never_finishes_ends_as_failed_a_day_later_and_lets
     let shown = retrieve(&env, &id).await;
     assert_eq!(shown.json()["status"], "failed", "{}", shown.text());
     assert_eq!(shown.json()["error"]["code"], "expired");
-    assert_eq!(
-        shown
-            .headers
-            .get("kaeso-cost")
-            .and_then(|v| v.to_str().ok()),
-        Some("0"),
-        "a job its provider never finished cost nothing"
-    );
     let [end] = &ends(&env).await[..] else {
         panic!("one end: {:?}", ends(&env).await);
     };
@@ -106,31 +133,44 @@ async fn a_video_its_provider_never_finishes_ends_as_failed_a_day_later_and_lets
     );
 }
 
+// What a video Kaeso ended cost: nothing when its provider still made it, unknown when the
+// provider couldn't be asked, as the Playground shows it.
 #[tokio::test]
-async fn a_video_whose_provider_cannot_be_asked_ends_a_day_later_with_its_cost_unknown() {
+async fn a_video_kaeso_ends_costs_nothing_when_its_provider_still_ran_it_and_is_unknown_when_unasked()
+ {
     let env = charged_env().await;
     at_noon(&env);
-    let started = create(&env, video("A lake [mock:job=unanswered]", "8")).await;
+    let running = start_in_playground(&env, "A lake [mock:job=running]").await;
+    let unasked = start_in_playground(&env, "A pond [mock:job=unanswered]").await;
+    let started = create(&env, video("A river [mock:job=unanswered]", "8")).await;
     assert_eq!(started.status, StatusCode::OK, "{}", started.text());
     let id = started.json()["id"].as_str().unwrap().to_owned();
     a_day_later(&env).await;
 
+    let (job, cost) = shown_in_playground(&env, &running).await;
+    assert_eq!(
+        (job["status"].as_str(), job["error"]["code"].as_str()),
+        (Some("failed"), Some("expired")),
+        "{job}"
+    );
+    assert_eq!(cost.as_deref(), Some("0"));
+    let (job, cost) = shown_in_playground(&env, &unasked).await;
+    assert_eq!(job["error"]["code"], "expired", "{job}");
+    assert_eq!(cost.as_deref(), Some("unknown"));
     let shown = retrieve(&env, &id).await;
     assert_eq!(shown.json()["status"], "failed", "{}", shown.text());
     assert_eq!(shown.json()["error"]["code"], "expired");
-    assert_eq!(
-        shown
-            .headers
-            .get("kaeso-cost")
-            .and_then(|v| v.to_str().ok()),
-        Some("unknown")
-    );
-    let [end] = &ends(&env).await[..] else {
-        panic!("one end: {:?}", ends(&env).await);
-    };
-    assert_eq!(end.video, Some(VideoCall::Expired(GaveUp::Unasked)));
-    assert!(!kaeso_server::services::usage::cost_known(end));
-    assert_eq!(kaeso_server::services::usage::media_sums(end).unpriced, 1);
+    let ended = ends(&env).await;
+    assert_eq!(ended.len(), 3, "{ended:?}");
+    let unpriced: Vec<&Outcome> = ended
+        .iter()
+        .filter(|o| !kaeso_server::services::usage::cost_known(o))
+        .collect();
+    assert_eq!(unpriced.len(), 2, "{ended:?}");
+    for end in unpriced {
+        assert_eq!(end.video, Some(VideoCall::Expired(GaveUp::Unasked)));
+        assert_eq!(kaeso_server::services::usage::media_sums(end).unpriced, 1);
+    }
 }
 
 #[tokio::test]
