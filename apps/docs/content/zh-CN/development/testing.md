@@ -153,6 +153,23 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 
 另有三个测试守护文本。`crates/kaeso-server/tests/server/error_copy.rs` 按照[错误文案规则](architecture/gateway.md#错误消息)检查 Platform API 可能发送的每条消息。`crates/xtask/tests/docs_paths.rs` 检查根目录以及 `crates/`、`deploy/`、`e2e/`、`fuzz/` 和 `.github/` 中 Markdown 文件里的每个仓库路径和相对链接都指向存在的内容。`crates/kaeso-core/tests/supported_providers.rs` 检查[支持的服务商](../concepts/supported-providers.md)在每种语言中都列出了 `PROVIDERS` 中的每个服务商及其格式和主机，因此添加服务商时要在那里添加一行。
 
+### 稳定性测试套件
+
+`crates/kaeso-server/tests/server/stability` 让长时间运行、在后台运行或跨多个网关运行的功能经受线上安装会遇到的故障：服务商挂起、缓慢输出、断开连接或成批拒绝；PostgreSQL、ClickHouse 和 Valkey 停止应答、拒绝连接、发生故障切换或丢失应答；网关在操作中途崩溃；两个网关争抢同一项工作。每个场景都检查同样的内容：每个状态都在限定时间内结束，不会重复计费或漏计费，取消后不再发送任何请求，Platform API 显示的就是存储的内容。运行 `cargo test -p kaeso-server --test server stability::` 即可执行。
+
+| 工具 | 作用 |
+| --- | --- |
+| `kaeso_testkit::faults::FaultProxy` | 位于任意服务器前的 TCP 代理。它可以放行、拒绝、暂停、延迟或缓慢传递字节，断开已打开的连接，像故障切换那样冻结它们而让新连接通过，或者放行一个请求后丢失其应答 |
+| `Stores` 和 `env_through` | 每个存储前各有一个故障代理，网关通过它们访问存储，而测试直接读取存储 |
+| `Isolated` | 同一安装中运行在独立运行时上的另一个网关。`crash()` 会像进程被杀死那样结束它，测试据此检查另一个网关接管了什么 |
+| 模拟服务商的标记 | 让服务商在应答前或流中途挂起、缓慢输出、断开连接或成批失败（[SDK 测试套件](#sdk-测试套件)） |
+
+耗时数分钟的场景（例如包含 10,000 个条目的评估）标记为 `#[ignore = "stability: nightly"]`。每个拉取请求都会随网关测试运行其余场景。**Stability** 工作流每晚以及每次推送到 `prod` 时运行全部场景，与此命令相同：
+
+```bash
+cargo nextest run --profile stability -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'
+```
+
 ## 端到端测试
 
 `e2e/` 中的套件用 `e2e/requirements.txt` 中固定版本的 OpenAI、Anthropic、Google Gen AI、ElevenLabs、TypeSafe 和 MCP 官方 Python SDK，测试 KPP 的编码器、网关、其 MCP 门户、全新实例和 Helm chart。先设置一次它们的虚拟环境：
@@ -227,6 +244,9 @@ e2e/.venv/bin/pytest -q e2e/sdk
 | 提示中的 `[mock:delta=C]` 与 `[mock:gen=N]` | 让编造的回复中每个文本增量至少有 C 个字符，而不是 16 个 |
 | 提示中的 `[mock:events=N]` | 只发送流 fixture 的前 N 个事件并在那里结束流；与 `[mock:cut]` 一起使用时，连接在这些事件之后断开，而不是在流的一半之后 |
 | 提示中的 `[mock:tag=NAME]` | 为流命名，使 `MockProvider::closed_at(NAME)` 返回它在结束前被关闭的时间 |
+| 提示中的 `[mock:stall]` | 完整回复永不回答；流在第一个事件后停止且永不结束 |
+| 提示中的 `[mock:slow=MS]` | 在流的第一个事件之后，每个事件前等待 MS 毫秒 |
+| 提示中的 `[mock:silence=MS]` | 在流的第一个事件之后等待一次 MS 毫秒 |
 | 提示中的 `[mock:fail=MODEL FIXTURE]` | 用该错误 fixture 回答发往该模型的请求；`stall` 永不回答，第三部分以毫秒为单位时会延迟这么久再回答 |
 | 提示中的 `[mock:flaky=NAME N FIXTURE]` | 让携带它的前 N 个请求以该错误 fixture 失败（`drop` 表示连接中断），之后的请求正常回答 |
 | 提示中的 `[mock:key-fail=PART FIXTURE]` | 让服务商密钥包含 PART 的请求失败，使密钥池中的一个密钥失败而另一个正常回答 |
@@ -333,8 +353,9 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 
 端到端分片失败时，**End-to-end console report** 或 **End-to-end showcase report** 作业会把各分片的结果合并成一份 HTML 报告，即制品 `playwright-console` 或 `playwright-showcase`。
 
-有三个工作流按计划运行：
+有四个工作流按计划运行：
 
 - **Fuzz** 每晚运行，见[模糊测试](#模糊测试)。
+- **Stability** 每晚以及每次推送到 `prod` 时运行：完整的[稳定性测试套件](#稳定性测试套件)，包括耗时数分钟的场景。
 - **Audits** 每周一运行：对工作区和 KPP 运行 `cargo deny check`，并对所有依赖（包括开发依赖）运行 `pnpm audit --audit-level high`。这样即使没有任何改动，新的安全公告也会被发现。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。

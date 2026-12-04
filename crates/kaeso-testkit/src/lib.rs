@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod faults;
 pub mod google;
 pub mod grok;
 pub mod guardrail;

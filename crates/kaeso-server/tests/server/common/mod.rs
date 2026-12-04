@@ -233,7 +233,7 @@ impl App {
         .await
     }
 
-    async fn from_state(
+    pub async fn from_state(
         state: AppState,
         mail: MemorySink,
         clock: ManualClock,

@@ -153,6 +153,23 @@ Manche Tests vergleichen mit geprüften `insta`-Snapshots. Ändert sich einer, p
 
 Drei weitere Tests wachen über Texte. `crates/kaeso-server/tests/server/error_copy.rs` prüft jede Meldung, die die Platform API senden kann, gegen die [Regeln für Fehlermeldungen](architecture/gateway.md#fehlermeldungen). `crates/xtask/tests/docs_paths.rs` prüft, dass jeder Repository-Pfad und jeder relative Link in den Markdown-Dateien im Wurzelverzeichnis und in `crates/`, `deploy/`, `e2e/`, `fuzz/` und `.github/` auf etwas Vorhandenes zeigt. `crates/kaeso-core/tests/supported_providers.rs` prüft, dass [Unterstützte Anbieter](../concepts/supported-providers.md) in jeder Sprache jeden Anbieter aus `PROVIDERS` mit seinen Formaten und seinem Host listet; ein neuer Anbieter bekommt dort also eine Zeile.
 
+### Stabilitätssuite
+
+`crates/kaeso-server/tests/server/stability` setzt die Funktionen, die lange, im Hintergrund oder über mehrere Gateways laufen, den Fehlern aus, die eine Live-Installation trifft: Anbieter, die hängen, tröpfeln, die Verbindung abbrechen oder in einem Sturm ablehnen; PostgreSQL, ClickHouse und Valkey, die nicht mehr antworten, ablehnen, umschalten oder eine Antwort verlieren; ein Gateway, das mitten in einer Operation abstürzt; zwei Gateways, die um dieselbe Arbeit konkurrieren. Jedes Szenario prüft dasselbe: Jeder Zustand endet innerhalb einer Schranke, nichts wird doppelt oder gar nicht abgerechnet, nach einem Abbruch wird nichts mehr gesendet, und die Platform API zeigt, was gespeichert ist. `cargo test -p kaeso-server --test server stability::` führt sie aus.
+
+| Werkzeug | Macht |
+| --- | --- |
+| `kaeso_testkit::faults::FaultProxy` | Ein TCP-Proxy vor einem beliebigen Server. Er reicht Bytes durch, lehnt ab, hält an, verzögert oder tröpfelt sie, bricht die offenen Verbindungen ab, friert sie wie bei einem Failover ein, während neue durchgehen, oder lässt eine Anfrage durch und verliert ihre Antwort |
+| `Stores` und `env_through` | Ein Fehler-Proxy vor jedem Speicher und ein Gateway, das seine Speicher über sie erreicht, während der Test sie direkt liest |
+| `Isolated` | Ein weiteres Gateway derselben Installation auf einer eigenen Runtime. `crash()` beendet es wie einen abgeschossenen Prozess, sodass ein Test prüft, was das andere Gateway übernimmt |
+| Die Marker des Mock-Anbieters | Ein Anbieter, der vor der Antwort oder mitten im Stream hängt, tröpfelt, die Verbindung abbricht oder in einem Sturm scheitert ([SDK-Suite](#sdk-suite)) |
+
+Ein Szenario, das Minuten dauert, etwa eine Evaluierung mit 10.000 Einträgen, ist mit `#[ignore = "stability: nightly"]` markiert. Jeder Pull Request führt die übrigen mit den Tests des Gateways aus. Der Workflow **Stability** führt sie jede Nacht und bei jedem Push auf `prod` alle aus, wie dieser Befehl:
+
+```bash
+cargo nextest run --profile stability -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'
+```
+
 ## End-to-End-Tests
 
 Die Suites in `e2e/` führen die offiziellen Python-SDKs von OpenAI, Anthropic, Google Gen AI, ElevenLabs, TypeSafe und MCP, festgelegt in `e2e/requirements.txt`, gegen die Encoder von KPP, das Gateway, sein MCP-Portal, eine frische Installation und das Helm-Chart aus. Richten Sie ihre virtuelle Umgebung einmalig ein:
@@ -227,6 +244,9 @@ Der Mock-Anbieter (`crates/kaeso-testkit/src/mock_provider.rs`) wählt seine Ant
 | `[mock:delta=C]` mit `[mock:gen=N]` im Prompt | Macht jedes Text-Delta der erfundenen Antwort mindestens C Zeichen lang statt 16 |
 | `[mock:events=N]` im Prompt | Sendet nur die ersten N Ereignisse einer Stream-Fixture und beendet den Stream dort; mit `[mock:cut]` bricht die Verbindung nach ihnen ab statt nach der Hälfte des Streams |
 | `[mock:tag=NAME]` im Prompt | Benennt den Stream, sodass `MockProvider::closed_at(NAME)` angibt, wann er vor seinem Ende geschlossen wurde |
+| `[mock:stall]` im Prompt | Beantwortet eine ganze Antwort nie; ein Stream hält nach seinem ersten Event an und endet nie |
+| `[mock:slow=MS]` im Prompt | Wartet vor jedem Event eines Streams nach dem ersten MS Millisekunden |
+| `[mock:silence=MS]` im Prompt | Wartet nach dem ersten Event eines Streams einmal MS Millisekunden |
 | `[mock:fail=MODEL FIXTURE]` im Prompt | Beantwortet die Anfragen an dieses Modell mit diesem Fehler-Fixture; `stall` antwortet nie, und ein dritter Teil in Millisekunden antwortet so spät |
 | `[mock:flaky=NAME N FIXTURE]` im Prompt | Lässt die ersten N Anfragen, die es tragen, mit diesem Fehler-Fixture scheitern, oder mit `drop` an einer abgebrochenen Verbindung, und beantwortet die folgenden |
 | `[mock:key-fail=PART FIXTURE]` im Prompt | Lässt die Anfragen scheitern, deren Anbieter-Schlüssel PART enthält, sodass ein Schlüssel eines Pools scheitert, während ein anderer antwortet |
@@ -333,8 +353,9 @@ Jobs, die `packages/tokens` und `packages/ui` gebaut brauchen, holen den Build a
 
 Schlägt ein End-to-End-Shard fehl, führt der Job **End-to-end console report** oder **End-to-end showcase report** die Ergebnisse der Shards zu einem HTML-Bericht zusammen, dem Artefakt `playwright-console` oder `playwright-showcase`.
 
-Drei Workflows laufen nach Zeitplan:
+Vier Workflows laufen nach Zeitplan:
 
 - **Fuzz** läuft jede Nacht, wie unter [Fuzzing](#fuzzing) beschrieben.
+- **Stability** läuft jede Nacht und bei jedem Push auf `prod`: die ganze [Stabilitätssuite](#stabilitätssuite), einschließlich der Szenarien, die Minuten dauern.
 - **Audits** läuft jeden Montag: `cargo deny check` für den Workspace und KPP und `pnpm audit --audit-level high` für alle Abhängigkeiten, auch die für die Entwicklung. So fällt eine neue Sicherheitsmeldung auf, auch wenn sich nichts ändert.
 - **Scorecard** läuft jeden Dienstag und nach jedem Push auf `dev`. Die [OpenSSF Scorecard](https://scorecard.dev) prüft die Sicherheitspraktiken des Repositorys, etwa angepinnte Actions, Token-Rechte und Branch-Schutz. Sie veröffentlicht die Bewertung und zeigt ihre Befunde unter **Security › Code scanning**.
