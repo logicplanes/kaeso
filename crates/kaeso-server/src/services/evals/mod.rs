@@ -31,6 +31,10 @@ pub const RUNNING_PER_PROJECT: i64 = 2;
 // that took it stopped.
 const LEASE: Duration = Duration::minutes(15);
 const TRIES: i32 = 3;
+// A provider can answer 429 for good, such as a model whose quota is gone without saying so; the
+// result fails after this many tries so its run still ends. Kaeso's own rate limits always lift
+// with their window, so a result waits them out however often.
+const PROVIDER_RATE_LIMITED_TRIES: i32 = 20;
 const RATE_LIMIT_WAIT: Duration = Duration::seconds(30);
 const REPLY_BYTES_MAX: usize = 4 * 1024 * 1024;
 
@@ -301,7 +305,12 @@ fn after_refusal(state: &AppState, r: EvalResult, called: &Called, refused: &Ref
         (Stage::Caller | Stage::NoApiAccess(_), _, _) => {
             Next::EndRun("failed", refused.message.clone())
         }
-        (_, _, ErrorKind::RateLimited) if refused.retry != Some(Retry::Futile) => {
+        (Stage::Limits, _, ErrorKind::RateLimited) if refused.retry != Some(Retry::Futile) => {
+            Next::Wait(refused.retry_after.map_or(now + RATE_LIMIT_WAIT, wait))
+        }
+        (_, _, ErrorKind::RateLimited)
+            if refused.retry != Some(Retry::Futile) && r.attempts < PROVIDER_RATE_LIMITED_TRIES =>
+        {
             Next::Wait(refused.retry_after.map_or(now + RATE_LIMIT_WAIT, wait))
         }
         (_, _, ErrorKind::Overloaded | ErrorKind::Timeout | ErrorKind::ProviderError)

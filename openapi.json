@@ -3510,6 +3510,173 @@
         "x-kaeso-access": "right:instance.updates.manage"
       }
     },
+    "/platform/v1/instance/usage-report": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "The anonymous usage report: whether it is sent, and exactly what.",
+        "description": "**Right:** `instance.system.view`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
+        "operationId": "getInstanceUsageReport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReportView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:instance.system.view"
+      },
+      "patch": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Turns the anonymous usage report on or off.",
+        "description": "Either choice also answers the notice instance admins see, so the console doesn't show it again. While the gateway's configuration turns the report off, the switch is kept but nothing is sent.\n\n**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
+        "operationId": "patchInstanceUsageReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageReportChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReportView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "instance_admin"
+      }
+    },
+    "/platform/v1/instance/usage-report/install-id": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Gives the install a new random id for the anonymous usage report.",
+        "description": "Reports from now on can't be told to come from the same install as the earlier ones. The audit log records that it changed, never the id.\n\n**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
+        "operationId": "postInstanceUsageReportInstallId",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReportView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "instance_admin"
+      }
+    },
     "/platform/v1/instance/users": {
       "get": {
         "tags": [
@@ -60976,6 +61143,157 @@
           }
         }
       },
+      "UsageReport": {
+        "type": "object",
+        "description": "The anonymous usage report, exactly as the gateway sends it: no names, addresses, models, keys or content, and the request count only as a range.",
+        "required": [
+          "schema",
+          "install_id",
+          "version",
+          "channel",
+          "deploy",
+          "arch",
+          "replicas",
+          "requests"
+        ],
+        "properties": {
+          "arch": {
+            "type": "string",
+            "description": "The gateway's CPU architecture: `x86_64`, `aarch64` or `other`.",
+            "example": "x86_64"
+          },
+          "channel": {
+            "type": "string",
+            "description": "The install's update channel: `stable` or `prerelease`.",
+            "example": "stable"
+          },
+          "deploy": {
+            "type": "string",
+            "description": "How Kaeso runs: `compose`, `helm`, `kubernetes`, `cloud-run`, `ecs`, `fly`, `render`, `railway`, `azure-container-apps` or `other`.",
+            "example": "compose"
+          },
+          "install_id": {
+            "type": "string",
+            "description": "A random id made once for the install and tied to nothing else in it; instance admins replace it.",
+            "example": "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f"
+          },
+          "replicas": {
+            "type": "string",
+            "description": "Gateway processes running in the last 15 minutes, as a range: `1`, `2-3`, `4-9` or `10+`.",
+            "example": "1"
+          },
+          "requests": {
+            "type": "string",
+            "description": "Model requests the gateway processed on the previous UTC day, as a range: `0`, `1-99`, `100-999` and so on up to `10000000+`.",
+            "example": "1000-9999"
+          },
+          "schema": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The report's format.",
+            "example": 1,
+            "minimum": 0
+          },
+          "version": {
+            "type": "string",
+            "description": "The Kaeso version the gateway runs.",
+            "example": "0.7.5-rc.10"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UsageReportChange": {
+        "type": "object",
+        "description": "Whether the gateway sends the anonymous usage report.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "On sends it once a day; off never sends it. Either answers the notice."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UsageReportView": {
+        "type": "object",
+        "description": "The anonymous usage report: whether the gateway sends it, and exactly what it sends.",
+        "required": [
+          "sending",
+          "enabled",
+          "next",
+          "notice"
+        ],
+        "properties": {
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the report goes: `/v1/reports` on the server the release list comes from; `null` when that server takes no reports.",
+            "example": "https://update.kaeso.app/v1/reports"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The instance admins' switch."
+          },
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageReport",
+                "description": "The last report the gateway sent; `null` when it never did."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the last attempt failed; `null` when it went through."
+          },
+          "last_sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the gateway last sent a report; `null` when it never did."
+          },
+          "next": {
+            "$ref": "#/components/schemas/UsageReport",
+            "description": "The report as the gateway would send it now, field for field."
+          },
+          "next_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The earliest time the next report goes out; `null` while it is off."
+          },
+          "notice": {
+            "type": "boolean",
+            "description": "Whether instance admins are still to be told about the report: it is on and no instance admin chose yet."
+          },
+          "sending": {
+            "type": "boolean",
+            "description": "Whether the gateway sends the report: the switch is on and nothing in its configuration stops it."
+          },
+          "stopped_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What stops the report whatever the switch says: `config` (`usage_report = false`), `update_checks` (`updates.check = false`, so there is no release check to send it after) or `release_server` (the release list comes from GitHub, which takes no reports); `null` when nothing does.",
+            "example": null
+          }
+        }
+      },
       "UsageRow": {
         "type": "object",
         "description": "Usage of one group.",
@@ -61676,7 +61994,8 @@
           "timezone",
           "request_logs",
           "demo",
-          "legal"
+          "legal",
+          "usage_report_notice"
         ],
         "properties": {
           "can_administer_instance": {
@@ -61737,6 +62056,10 @@
           "totp_enabled": {
             "type": "boolean",
             "description": "Whether the user has confirmed TOTP."
+          },
+          "usage_report_notice": {
+            "type": "boolean",
+            "description": "Whether the console shows this instance admin the notice about the\nanonymous usage report: it is on and no instance admin chose yet\n(`instance/usage-report`). Always `false` for everyone else."
           },
           "user": {
             "$ref": "#/components/schemas/UserView",

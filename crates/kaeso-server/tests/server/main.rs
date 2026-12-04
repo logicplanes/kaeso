@@ -166,6 +166,7 @@ mod updates;
 mod usage;
 mod usage_cost;
 mod usage_estimates;
+mod usage_report;
 mod videos;
 mod webhooks;
 mod whats_new;

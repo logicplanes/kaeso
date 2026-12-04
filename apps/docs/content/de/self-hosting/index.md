@@ -17,6 +17,7 @@ Kaeso läuft auf Ihrem Server als ein Docker-Compose-Projekt. Der [Schnellstart]
 - [Anmeldung und Single Sign-on](sign-in.md): Legen Sie fest, wie sich Personen anmelden, und kommen Sie wieder hinein, wenn nichts mehr geht.
 - [SAML-Single-Sign-on](sign-in-saml.md): Verbinden Sie einen Identitätsanbieter per SAML 2.0, mit Schritten für Okta, Entra ID und Google Workspace.
 - [Upgrades](upgrades.md): Aktualisieren Sie auf ein neues Release, von Hand, aus der Konsole oder automatisch.
+- [Was Kaeso nach Hause sendet](usage-report.md): Sehen Sie den anonymen täglichen Nutzungsbericht Feld für Feld, und schalten Sie ihn aus.
 - [Backups und Hauptschlüssel](backups.md): Sichern Sie die Datenbanken und Hauptschlüssel und rotieren Sie den Hauptschlüssel.
 - [Zustand und Metriken](monitoring.md): Prüfen Sie den Zustand, lesen Sie Prometheus-Metriken ab und lesen Sie die Protokolle.
 - [Fehlerbehebung](troubleshooting.md): Finden Sie die Lösung für ein Problem, das Sie sehen.

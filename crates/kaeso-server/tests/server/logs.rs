@@ -2208,6 +2208,121 @@ pub(crate) async fn hold_the_first_log_insert(listener: tokio::net::TcpListener,
     }
 }
 
+// Passes everything through to ClickHouse, but breaks the connection of the first insert into the
+// request log when its answer comes: ClickHouse stored the rows, and the gateway never hears so.
+async fn lose_the_answer_to_the_first_log_insert(
+    listener: tokio::net::TcpListener,
+    upstream: String,
+) {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let lost = Arc::new(AtomicBool::new(false));
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, lost) = (upstream.clone(), lost.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (mut from_client, mut to_client) = client.into_split();
+            let (mut from_server, mut to_server) = server.into_split();
+            let losing = Arc::new(AtomicBool::new(false));
+            let back = {
+                let losing = losing.clone();
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 64 * 1024];
+                    loop {
+                        let n = match from_server.read(&mut buf).await {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => n,
+                        };
+                        if losing.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        let chunk = buf.get(..n).unwrap_or_default();
+                        if to_client.write_all(chunk).await.is_err() {
+                            break;
+                        }
+                    }
+                })
+            };
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                let n = match from_client.read(&mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let chunk = buf.get(..n).unwrap_or_default();
+                let has = |m: &[u8]| chunk.windows(m.len()).any(|w| w == m);
+                if has(b"INSERT") && has(b"%60request_log%60") && !lost.swap(true, Ordering::SeqCst)
+                {
+                    losing.store(true, Ordering::SeqCst);
+                }
+                if to_server.write_all(chunk).await.is_err() {
+                    break;
+                }
+            }
+            back.abort();
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_write_clickhouse_stored_but_never_answered_is_not_logged_twice() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let losing = tokio::spawn(lose_the_answer_to_the_first_log_insert(proxy, upstream));
+    let env = env(&[("KAESO_CLICKHOUSE_URL", url.as_str())]).await;
+    let state = &env.app.state;
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&state.pg)
+        .await
+        .unwrap();
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Hello")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    state.in_flight.settled().await;
+    assert!(
+        kaeso_server::services::logs::flush_once(state)
+            .await
+            .is_err(),
+        "the write's answer was lost"
+    );
+    assert_eq!(state.logs.len(), 1, "the row waits to be written again");
+    flush(&env).await;
+    let logged = logs(&env, "").await;
+    assert_eq!(
+        logged["data"].as_array().unwrap().len(),
+        1,
+        "the request is logged once: {logged}"
+    );
+    let counted = env
+        .services
+        .clickhouse
+        .client()
+        .query("SELECT count() FROM request_log")
+        .fetch_one::<u64>()
+        .await
+        .unwrap();
+    assert_eq!(counted, 1, "the timeline and error counts read one row");
+    losing.abort();
+}
+
 #[tokio::test]
 async fn a_stuck_write_does_not_keep_the_last_flush_from_writing_what_is_queued() {
     let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -3599,5 +3714,52 @@ async fn the_log_and_its_export_say_what_each_cost_rests_on() {
         exported,
         ["estimated", "measured", "none", "reported"],
         "{csv}"
+    );
+}
+
+// A request's row waits in the gateway's memory until the next write, about a second, and for as
+// long as ClickHouse is away; a deletion asked for meanwhile runs on what ClickHouse holds.
+#[tokio::test]
+async fn a_request_deleted_while_its_row_waits_to_be_written_stays_deleted() {
+    let env = env(&[]).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Something private")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    env.app.state.in_flight.settled().await;
+    assert_eq!(env.app.state.logs.len(), 1, "the row waits to be written");
+    let now = env.app.state.clock.now();
+    let rfc = |t: OffsetDateTime| {
+        t.format(&time::format_description::well_known::Rfc3339)
+            .unwrap()
+    };
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/logs/deletions", env.owner.org_id),
+            json!({ "from": rfc(now - time::Duration::hours(1)), "to": rfc(now + time::Duration::seconds(1)) }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{:?}", r.body);
+    let deletions = format!("/orgs/{}/logs/deletions", env.owner.org_id);
+    common::eventually("the deletion ran", || async {
+        kaeso_server::services::logs::run_jobs(&env.app.state)
+            .await
+            .unwrap();
+        env.app.get(&deletions, &env.owner.cookie).await.body["data"][0]["state"] == "done"
+    })
+    .await;
+    flush(&env).await;
+    let logged = logs(&env, "").await;
+    assert_eq!(
+        logged["data"].as_array().unwrap().len(),
+        0,
+        "the deleted request stays deleted: {logged}"
     );
 }
