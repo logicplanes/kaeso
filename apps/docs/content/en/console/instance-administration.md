@@ -83,7 +83,7 @@ Only an instance admin's console session changes the policy; no agent can. An ag
 
 The history lists every update, with who started it, or **Automatically**, and how it ended.
 
-**Anonymous usage report** shows the report the gateway sends `update.kaeso.app` once a day, exactly as it would send it next, and when it last went out. **Send the usage report** turns it off for the install, and **New install id** replaces its random id. The first time an instance admin opens the console after the report arrives, a dialog asks whether to keep it on ([what Kaeso sends home](../self-hosting/usage-report.md)).
+**Anonymous usage report** shows the report the gateway sends `update.kaeso.app` once a day, exactly as it would send it next, and when it last went out. Nothing is sent until an instance admin agrees: the first time one opens the console after the report arrives, a dialog shows the report and asks, with two equal answers, whether to send it. **Send the usage report** changes the answer any time, and the audit log records each one ([what Kaeso sends home](../self-hosting/usage-report.md)).
 
 **Feedback from the console** shows whether people can send feedback from the account menu, the fingerprint of the key the install signs it with, and when feedback last went out. **Let people send feedback** hides **Send feedback** for everyone ([feedback from the console](../self-hosting/feedback.md)).
 

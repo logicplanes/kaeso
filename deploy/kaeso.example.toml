@@ -5,8 +5,9 @@ trusted_proxies = "127.0.0.0/8,::1/128"
 shutdown_grace = "30s"
 # The console's server reads only the variable: set KAESO_SEARCH_ENGINES for the gateway and the console instead.
 search_engines = false
-# The anonymous daily usage report to update.kaeso.app; `false` never sends it.
-usage_report = true
+# The anonymous daily usage report to update.kaeso.app: empty leaves it to instance admins, and nothing is sent until
+# one agrees in the console; `true` sends it without asking; `false` never sends it.
+usage_report = ""
 # Feedback people send from the console's account menu, through the gateway to update.kaeso.app; `false` hides it.
 feedback = true
 

@@ -125,12 +125,7 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         dns: overrides.dns,
         accounts: overrides.accounts,
     });
-    pg::usage_report::seed(
-        &state.pg,
-        &crate::services::usage_report::new_install_id(),
-        state.clock.now(),
-    )
-    .await?;
+    pg::usage_report::seed(&state.pg).await?;
     crate::services::usage::spool::spawn_journal(&state);
     crate::services::kpmr::init(&state).await?;
     crate::services::exchange_rates::load(&state).await?;

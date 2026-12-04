@@ -14,15 +14,8 @@ use kaeso_testkit::services::TestServices;
 use serde_json::{Value, json};
 
 const RUNNING: &str = env!("CARGO_PKG_VERSION");
-const FIELDS: [&str; 8] = [
-    "schema",
-    "install_id",
-    "version",
-    "channel",
-    "deploy",
-    "arch",
-    "replicas",
-    "requests",
+const FIELDS: [&str; 7] = [
+    "schema", "version", "channel", "deploy", "arch", "replicas", "requests",
 ];
 
 #[derive(Default)]
@@ -69,11 +62,12 @@ async fn release_server() -> (Arc<Mutex<Server>>, String) {
     (server, format!("{base}/v1/releases.json"))
 }
 
+// `KAESO_USAGE_REPORT` unset, as on an install whose operator didn't choose: instance admins decide.
 async fn start(s: &TestServices, url: &str, extra: &[(&str, &str)]) -> App {
     let mut env = vec![
         ("KAESO_UPDATES_RELEASES_URL", url),
         ("KAESO_UPDATES_CHECK", "true"),
-        ("KAESO_USAGE_REPORT", "on"),
+        ("KAESO_USAGE_REPORT", ""),
     ];
     env.extend_from_slice(extra);
     App::start_with(s, &env).await
@@ -107,6 +101,24 @@ async fn view(app: &App, owner: &Owner) -> Value {
         .body
 }
 
+async fn choose(app: &App, owner: &Owner, enabled: bool) -> Value {
+    app.call(
+        axum::http::Method::PATCH,
+        "/instance/usage-report",
+        Some(json!({ "enabled": enabled })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK)
+    .body
+}
+
+// The next scheduled release check, which a report goes out after.
+async fn next_check(app: &App) {
+    app.clock.advance(time::Duration::minutes(6));
+    tick(app).await;
+}
+
 async fn notice(app: &App, owner: &Owner) -> bool {
     app.get("/auth/session", &owner.cookie).await.body["usage_report_notice"]
         .as_bool()
@@ -114,16 +126,19 @@ async fn notice(app: &App, owner: &Owner) -> bool {
 }
 
 #[tokio::test]
-async fn the_report_goes_once_a_day_after_a_week_with_exactly_the_documented_fields() {
+async fn nothing_is_sent_until_an_instance_admin_agrees_then_exactly_the_documented_fields_once_a_day()
+ {
     let s = TestServices::start().await;
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
     let owner = app.setup().await;
 
     let before = view(&app, &owner).await;
-    assert_eq!(before["sending"], true);
-    assert_eq!(before["enabled"], true);
+    assert_eq!(before["sending"], false);
+    assert_eq!(before["enabled"], false);
+    assert_eq!(before["config"], Value::Null);
     assert_eq!(before["stopped_by"], Value::Null);
+    assert_eq!(before["next_at"], Value::Null);
     assert_eq!(before["notice"], true);
     assert!(notice(&app, &owner).await);
     assert_eq!(
@@ -141,27 +156,34 @@ async fn the_report_goes_once_a_day_after_a_week_with_exactly_the_documented_fie
     for f in FIELDS {
         assert!(next.get(f).is_some(), "{f} in {next}");
     }
-    assert_eq!(next["schema"], 1);
+    assert_eq!(next["schema"], 2);
     assert_eq!(next["version"], RUNNING);
     assert_eq!(next["channel"], "stable");
     assert_eq!(next["deploy"], "other");
     assert_eq!(next["replicas"], "1");
     assert_eq!(next["requests"], "0");
-    let id = next["install_id"].as_str().unwrap().to_owned();
-    assert_eq!(id.len(), 32);
     assert_eq!(before["last"], Value::Null);
 
     tick(&app).await;
     assert_eq!(server.lock().unwrap().checks, 1);
-    assert!(sent(&server).is_empty(), "nothing in the first week");
+    assert!(sent(&server).is_empty(), "nothing without consent");
+    // Days later, within the test session's lifetime: nothing goes out without an answer.
+    for _ in 0..2 {
+        app.clock.advance(time::Duration::days(3));
+        tick(&app).await;
+    }
+    assert!(
+        sent(&server).is_empty(),
+        "nor days later, without an answer"
+    );
+    assert!(notice(&app, &owner).await, "still asked");
 
-    app.clock.advance(time::Duration::days(6));
-    tick(&app).await;
-    assert!(sent(&server).is_empty(), "nothing in the first week");
-
-    app.clock
-        .advance(time::Duration::days(1) + time::Duration::minutes(1));
-    tick(&app).await;
+    let agreed = choose(&app, &owner, true).await;
+    assert_eq!(agreed["sending"], true);
+    assert_eq!(agreed["enabled"], true);
+    assert_eq!(agreed["notice"], false);
+    assert!(!notice(&app, &owner).await);
+    next_check(&app).await;
     let reports = sent(&server);
     assert_eq!(reports.len(), 1);
     let (headers, raw) = server.lock().unwrap().reports[0].clone();
@@ -180,7 +202,7 @@ async fn the_report_goes_once_a_day_after_a_week_with_exactly_the_documented_fie
     assert_eq!(
         String::from_utf8(raw).unwrap(),
         format!(
-            r#"{{"schema":1,"install_id":"{id}","version":"{RUNNING}","channel":"stable","deploy":"other","arch":"{}","replicas":"1","requests":"0"}}"#,
+            r#"{{"schema":2,"version":"{RUNNING}","channel":"stable","deploy":"other","arch":"{}","replicas":"1","requests":"0"}}"#,
             kaeso_server::services::usage_report::arch()
         ),
         "the fields in their documented order and nothing else"
@@ -193,15 +215,28 @@ async fn the_report_goes_once_a_day_after_a_week_with_exactly_the_documented_fie
     assert!(row.last_sent_at.is_some());
     assert_eq!(row.last_error, None);
 
-    for _ in 0..4 {
-        app.clock.advance(time::Duration::hours(5));
-        tick(&app).await;
-    }
-    assert_eq!(sent(&server).len(), 1, "at most one a day");
-    app.clock.advance(time::Duration::hours(6));
+    let midnight = next_midnight(&app);
+    app.clock.set(midnight - time::Duration::minutes(1));
     tick(&app).await;
-    assert_eq!(sent(&server).len(), 2, "the next day's");
+    assert_eq!(sent(&server).len(), 1, "one a UTC day");
+    app.clock.set(midnight + time::Duration::hours(23));
+    tick(&app).await;
+    assert_eq!(
+        sent(&server).len(),
+        2,
+        "the next UTC day's, before its last hour"
+    );
     s.cleanup().await;
+}
+
+fn next_midnight(app: &App) -> time::OffsetDateTime {
+    kaeso_core::clock::Clock::now(&app.clock)
+        .to_offset(time::UtcOffset::UTC)
+        .date()
+        .next_day()
+        .unwrap()
+        .midnight()
+        .assume_utc()
 }
 
 #[tokio::test]
@@ -259,43 +294,31 @@ async fn the_request_count_is_the_previous_utc_days_as_a_range() {
 }
 
 #[tokio::test]
-async fn keeping_it_on_in_the_notice_starts_it_at_once_and_turning_it_off_stops_it() {
+async fn withdrawing_is_as_easy_as_agreeing_and_the_audit_log_keeps_each_answer_with_its_schema() {
     let s = TestServices::start().await;
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
     let owner = app.setup().await;
 
-    let kept = app
-        .call(
-            axum::http::Method::PATCH,
-            "/instance/usage-report",
-            Some(json!({ "enabled": true })),
-            Some(&owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::OK);
-    assert_eq!(kept.body["notice"], false);
+    let declined = choose(&app, &owner, false).await;
+    assert_eq!(declined["notice"], false, "a no answers the question too");
     assert!(!notice(&app, &owner).await);
     tick(&app).await;
-    assert_eq!(sent(&server).len(), 1, "an answered notice skips the week");
+    assert!(sent(&server).is_empty());
 
-    let off = app
-        .call(
-            axum::http::Method::PATCH,
-            "/instance/usage-report",
-            Some(json!({ "enabled": false })),
-            Some(&owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::OK);
-    assert_eq!(off.body["sending"], false);
-    assert_eq!(off.body["enabled"], false);
-    assert_eq!(off.body["next_at"], Value::Null);
+    choose(&app, &owner, true).await;
+    next_check(&app).await;
+    assert_eq!(sent(&server).len(), 1, "agreeing sends at the next check");
+
+    let off = choose(&app, &owner, false).await;
+    assert_eq!(off["sending"], false);
+    assert_eq!(off["enabled"], false);
+    assert_eq!(off["next_at"], Value::Null);
     for _ in 0..3 {
         app.clock.advance(time::Duration::days(2));
         tick(&app).await;
     }
-    assert_eq!(sent(&server).len(), 1, "off sends nothing");
+    assert_eq!(sent(&server).len(), 1, "withdrawn sends nothing");
     assert!(
         server.lock().unwrap().checks >= 4,
         "the release check goes on"
@@ -308,9 +331,32 @@ async fn keeping_it_on_in_the_notice_starts_it_at_once_and_turning_it_off_stops_
         )
         .await;
     let events = audit.body["data"].as_array().unwrap();
-    assert_eq!(events.len(), 2);
-    assert_eq!(events[0]["before"], json!({ "enabled": true }));
-    assert_eq!(events[0]["after"], json!({ "enabled": false }));
+    assert_eq!(events.len(), 3);
+    let newest_first: Vec<(Value, Value)> = events
+        .iter()
+        .map(|e| (e["before"].clone(), e["after"].clone()))
+        .collect();
+    assert_eq!(
+        newest_first,
+        vec![
+            (
+                json!({ "enabled": true, "schema": 2 }),
+                json!({ "enabled": false, "schema": 2 })
+            ),
+            (
+                json!({ "enabled": false, "schema": 2 }),
+                json!({ "enabled": true, "schema": 2 })
+            ),
+            (
+                json!({ "enabled": false, "schema": null }),
+                json!({ "enabled": false, "schema": 2 })
+            ),
+        ]
+    );
+    for e in events {
+        assert_eq!(e["actor"]["kind"], "user", "who: {e}");
+        assert!(e["at"].is_string(), "when: {e}");
+    }
 
     let unknown = app
         .call(
@@ -330,7 +376,30 @@ async fn keeping_it_on_in_the_notice_starts_it_at_once_and_turning_it_off_stops_
 }
 
 #[tokio::test]
-async fn the_configuration_turns_it_off_whatever_the_switch_says() {
+async fn an_answer_holds_only_for_the_schema_it_was_given_for() {
+    let s = TestServices::start().await;
+    let (server, url) = release_server().await;
+    let app = start(&s, &url, &[]).await;
+    let owner = app.setup().await;
+    for (enabled, what) in [(true, "a yes"), (false, "a no")] {
+        sqlx::query("UPDATE usage_report SET enabled = $1, consent_schema = 1")
+            .bind(enabled)
+            .execute(&app.state.pg)
+            .await
+            .unwrap();
+        let v = view(&app, &owner).await;
+        assert_eq!(v["sending"], false, "{what} for schema 1");
+        assert_eq!(v["enabled"], false, "{what} for schema 1");
+        assert_eq!(v["notice"], true, "{what} for schema 1 asks again");
+        assert!(notice(&app, &owner).await, "{what}");
+        tick(&app).await;
+        assert!(sent(&server).is_empty(), "{what} for schema 1");
+    }
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_configuration_decides_when_it_is_set() {
     let (server, url) = release_server().await;
     for (env, stopped_by) in [
         (("KAESO_USAGE_REPORT", "off"), "config"),
@@ -340,9 +409,9 @@ async fn the_configuration_turns_it_off_whatever_the_switch_says() {
         let s = TestServices::start().await;
         let app = start(&s, &url, &[env]).await;
         let owner = app.setup().await;
+        choose(&app, &owner, true).await;
         let v = view(&app, &owner).await;
         assert_eq!(v["sending"], false, "{env:?}");
-        assert_eq!(v["enabled"], true, "{env:?}");
         assert_eq!(v["stopped_by"], stopped_by, "{env:?}");
         assert_eq!(v["notice"], false, "{env:?}");
         assert_eq!(v["next_at"], Value::Null, "{env:?}");
@@ -352,6 +421,22 @@ async fn the_configuration_turns_it_off_whatever_the_switch_says() {
         assert!(sent(&server).is_empty(), "{env:?}");
         s.cleanup().await;
     }
+
+    let s = TestServices::start().await;
+    let app = start(&s, &url, &[("KAESO_USAGE_REPORT", "on")]).await;
+    let owner = app.setup().await;
+    let v = view(&app, &owner).await;
+    assert_eq!(v["config"], true);
+    assert_eq!(
+        v["sending"], true,
+        "the operator agreed in the configuration"
+    );
+    assert_eq!(v["enabled"], false, "no instance admin chose");
+    assert_eq!(v["notice"], false, "nobody to ask");
+    assert!(!notice(&app, &owner).await);
+    tick(&app).await;
+    assert_eq!(sent(&server).len(), 1, "at the first check, without a wait");
+    s.cleanup().await;
 }
 
 #[tokio::test]
@@ -404,60 +489,75 @@ async fn a_refused_report_waits_a_day_and_a_long_retry_after_is_honoured() {
         "{failed}"
     );
     assert_eq!(failed["last"], Value::Null);
-    for _ in 0..4 {
-        app.clock.advance(time::Duration::hours(5));
-        tick(&app).await;
-    }
-    assert_eq!(sent(&server).len(), 1, "no retries before the next day");
+    let midnight = next_midnight(&app);
+    app.clock.set(midnight - time::Duration::minutes(1));
+    tick(&app).await;
+    assert_eq!(sent(&server).len(), 1, "no retries before the next UTC day");
 
     server.lock().unwrap().refuse = Some((429, Some("259200")));
-    app.clock.advance(time::Duration::hours(6));
+    let asked = midnight + time::Duration::hours(23);
+    app.clock.set(asked);
     tick(&app).await;
     assert_eq!(sent(&server).len(), 2);
-    app.clock.advance(time::Duration::days(2));
+    app.clock.set(asked + time::Duration::days(2));
     tick(&app).await;
     assert_eq!(sent(&server).len(), 2, "the server asked for three days");
     server.lock().unwrap().refuse = None;
     app.clock
-        .advance(time::Duration::days(1) + time::Duration::minutes(1));
+        .set(asked + time::Duration::days(3) + time::Duration::minutes(1));
     tick(&app).await;
     assert_eq!(sent(&server).len(), 3);
-    let ok = view(&app, &owner).await;
-    assert_eq!(ok["last_error"], Value::Null);
-    assert!(ok["last"].is_object());
+    let row = kaeso_store::pg::usage_report::get(&app.state.pg)
+        .await
+        .unwrap();
+    assert_eq!(row.last_error, None);
+    assert!(row.last_report.is_some());
     s.cleanup().await;
 }
 
 #[tokio::test]
-async fn a_new_install_id_is_random_and_the_audit_log_never_holds_it() {
+async fn an_earlier_report_keeps_no_install_id_and_none_is_sent_or_shown() {
     let s = TestServices::start().await;
-    let (_server, url) = release_server().await;
+    let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
     let owner = app.setup().await;
-    let before = view(&app, &owner).await["next"]["install_id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let after = app
-        .post(
-            "/instance/usage-report/install-id",
-            json!({}),
-            Some(&owner.cookie),
-        )
+    sqlx::query("UPDATE usage_report SET last_report = $1, last_sent_at = now()")
+        .bind(json!({ "schema": 2, "version": RUNNING, "channel": "stable", "deploy": "other", "arch": "x86_64", "replicas": "1", "requests": "0" }))
+        .execute(&app.state.pg)
         .await
-        .expect_status(StatusCode::OK);
-    let id = after.body["next"]["install_id"].as_str().unwrap();
-    assert_ne!(id, before);
-    assert_eq!(id.len(), 32);
-    let audit = app
-        .get(
-            "/instance/audit-log?action=instance.usage_report_id",
-            &owner.cookie,
-        )
-        .await;
-    let text = audit.body.to_string();
-    assert_eq!(audit.body["data"].as_array().unwrap().len(), 1);
-    assert!(!text.contains(id) && !text.contains(&before), "{text}");
+        .unwrap();
+    let v = view(&app, &owner).await;
+    assert!(v["last"].is_object());
+    let text = v.to_string();
+    assert!(!text.contains("install_id"), "{text}");
+    let columns: Vec<String> = sqlx::query_scalar(
+        "SELECT column_name::text FROM information_schema.columns WHERE table_name = 'usage_report'",
+    )
+    .fetch_all(&app.state.pg)
+    .await
+    .unwrap();
+    assert!(
+        !columns.iter().any(|c| c.contains("install")),
+        "{columns:?}"
+    );
+    app.post(
+        "/instance/usage-report/install-id",
+        json!({}),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::NOT_FOUND);
+    app.call(
+        axum::http::Method::PATCH,
+        "/instance/usage-report",
+        Some(json!({ "enabled": true })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    tick(&app).await;
+    let raw = server.lock().unwrap().reports[0].1.clone();
+    assert!(!String::from_utf8(raw).unwrap().contains("install"));
     s.cleanup().await;
 }
 
@@ -471,12 +571,13 @@ async fn only_instance_admins_in_a_console_session_change_it() {
         .call(
             axum::http::Method::PATCH,
             "/instance/usage-report",
-            Some(json!({ "enabled": false })),
+            Some(json!({ "enabled": true })),
             None,
         )
         .await;
     assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
     let still = view(&app, &owner).await;
-    assert_eq!(still["enabled"], true);
+    assert_eq!(still["enabled"], false);
+    assert_eq!(still["notice"], true);
     s.cleanup().await;
 }

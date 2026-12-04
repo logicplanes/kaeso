@@ -18,10 +18,13 @@ use crate::state::AppState;
     description = "The anonymous usage report: whether the gateway sends it, and exactly what it sends."
 )]
 pub struct UsageReportView {
-    #[doc = "Whether the gateway sends the report: the switch is on and nothing in its configuration stops it."]
+    #[doc = "Whether the gateway sends the report: it has consent, from the configuration or an instance admin, and nothing in its configuration stops it."]
     pub sending: bool,
-    #[doc = "The instance admins' switch."]
+    #[doc = "Whether an instance admin agreed to send the report, for its current schema; `false` until one does."]
     pub enabled: bool,
+    #[doc = "What the gateway's configuration says (`usage_report`): `true` sends it without asking, `false` never sends it, `null` leaves it to instance admins."]
+    #[schema(example = json!(null))]
+    pub config: Option<bool>,
     #[doc = "What stops the report whatever the switch says: `config` (`usage_report = false`), `update_checks` (`updates.check = false`, so there is no release check to send it after) or `release_server` (the release list comes from GitHub, which takes no reports); `null` when nothing does."]
     #[schema(example = json!(null))]
     pub stopped_by: Option<&'static str>,
@@ -30,7 +33,7 @@ pub struct UsageReportView {
     pub destination: Option<String>,
     #[doc = "The report as the gateway would send it now, field for field."]
     pub next: UsageReport,
-    #[doc = "The earliest time the next report goes out; `null` while it is off."]
+    #[doc = "The earliest time the next report goes out, at a release check from then on; `null` while it is off."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub next_at: Option<OffsetDateTime>,
     #[doc = "When the gateway last sent a report; `null` when it never did."]
@@ -40,7 +43,7 @@ pub struct UsageReportView {
     pub last: Option<UsageReport>,
     #[doc = "Why the last attempt failed; `null` when it went through."]
     pub last_error: Option<String>,
-    #[doc = "Whether instance admins are still to be told about the report: it is on and no instance admin chose yet."]
+    #[doc = "Whether instance admins are still to be asked: the configuration leaves it to them, nothing stops the report and no instance admin answered for its current schema."]
     pub notice: bool,
 }
 
@@ -49,11 +52,12 @@ async fn view(state: &AppState) -> ApiResult<UsageReportView> {
     let sending = service::sending(&state.config, &row);
     Ok(UsageReportView {
         sending,
-        enabled: row.enabled,
+        enabled: service::decided(&row) && row.enabled,
+        config: state.config.usage_report,
         stopped_by: service::stopped_by(&state.config).map(service::StoppedBy::as_str),
         destination: service::destination(&state.config).map(|u| u.to_string()),
-        next: service::report(state, &row).await?,
-        next_at: sending.then(|| service::due_at(&row)),
+        next: service::report(state).await?,
+        next_at: sending.then(|| service::due_at(&row, state.clock.now())),
         last_sent_at: row.last_sent_at,
         last: row
             .last_report
@@ -77,17 +81,19 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<UsageReportVie
 
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(description = "Whether the gateway sends the anonymous usage report.")]
+#[schema(
+    description = "An instance admin's answer: whether the gateway sends the anonymous usage report."
+)]
 pub struct UsageReportChange {
-    #[doc = "On sends it once a day; off never sends it. Either answers the notice."]
+    #[doc = "`true` agrees to send it once a day; `false` doesn't. Either answers the question for the report's current schema."]
     pub enabled: bool,
 }
 
 #[utoipa::path(
     patch,
     path = "/instance/usage-report",
-    summary = "Turns the anonymous usage report on or off.",
-    description = "Either choice also answers the notice instance admins see, so the console doesn't show it again. While the gateway's configuration turns the report off, the switch is kept but nothing is sent.",
+    summary = "Agrees to the anonymous usage report, or withdraws.",
+    description = "Records an instance admin's choice for the report's current schema; a new schema asks again. Either choice answers the question instance admins see. The audit log keeps who chose what, when and for which schema. While the gateway's configuration sets `usage_report`, the configuration decides and the choice waits.",
     tag = "instance",
     request_body = UsageReportChange,
     responses((status = 200, body = UsageReportView))
@@ -99,31 +105,11 @@ pub async fn set(
 ) -> ApiResult<Json<UsageReportView>> {
     let mut tx = state.pg.begin().await?;
     let before = store::get(&mut *tx).await?;
-    store::set_enabled(&mut *tx, req.enabled, ctx.now).await?;
+    store::choose(&mut *tx, req.enabled, i16::from(service::SCHEMA)).await?;
+    // The consent record: who and when are the audit entry's own.
     ctx.audit(None, Action::InstanceUsageReport)
-        .before(json!({ "enabled": before.enabled }))
-        .after(json!({ "enabled": req.enabled }))
-        .write(&mut tx)
-        .await?;
-    tx.commit().await?;
-    Ok(Json(view(&state).await?))
-}
-
-#[utoipa::path(
-    post,
-    path = "/instance/usage-report/install-id",
-    summary = "Gives the install a new random id for the anonymous usage report.",
-    description = "Reports from now on can't be told to come from the same install as the earlier ones. The audit log records that it changed, never the id.",
-    tag = "instance",
-    responses((status = 200, body = UsageReportView))
-)]
-pub async fn new_install_id(
-    State(state): State<AppState>,
-    ctx: Ctx,
-) -> ApiResult<Json<UsageReportView>> {
-    let mut tx = state.pg.begin().await?;
-    store::replace_install_id(&mut *tx, &service::new_install_id()).await?;
-    ctx.audit(None, Action::InstanceUsageReportId)
+        .before(json!({ "enabled": before.enabled, "schema": before.consent_schema }))
+        .after(json!({ "enabled": req.enabled, "schema": service::SCHEMA }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;

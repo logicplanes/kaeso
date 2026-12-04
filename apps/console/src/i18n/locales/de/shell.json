@@ -168,13 +168,11 @@
   "shell.settings.limits": "Limits",
   "shell.page.prompts": "Prompts",
   "shell.page.evals": "Evals",
-  "shell.usageReport.title": "Kaeso sendet jetzt einen anonymen Nutzungsbericht",
-  "shell.usageReport.description": "Sie entscheiden, ob er an bleibt",
-  "shell.usageReport.turnOff": "Ausschalten",
-  "shell.usageReport.keep": "Anlassen",
-  "shell.usageReport.text": "Einmal am Tag teilt Kaeso {host} mit, welche Version hier läuft und wie viel sie ungefähr genutzt wird, damit seine Entwickler wissen, welche Versionen noch im Einsatz sind. Namen, Adressen, Modelle, Schlüssel oder Inhalte sendet es nie.",
-  "shell.usageReport.preview": "Mehr sendet es nicht",
-  "shell.usageReport.later": "Bis Sie entscheiden, geht eine Woche lang nichts hinaus. Sie können es jederzeit unter Instanz › Updates ändern.",
+  "shell.usageReport.title": "Kaeso einen anonymen Nutzungsbericht senden?",
+  "shell.usageReport.description": "Es wird nichts gesendet, solange Sie nicht zustimmen.",
+  "shell.usageReport.text": "Wenn Sie zustimmen, teilt Kaeso {host} einmal am Tag mit, welche Version hier läuft und wie viel sie ungefähr genutzt wird, damit seine Entwickler wissen, welche Versionen noch im Einsatz sind. Es sendet nie eine Kennung, Namen, Adressen, Modelle, Schlüssel oder Inhalte.",
+  "shell.usageReport.preview": "Mehr würde es nicht senden",
+  "shell.usageReport.later": "Bis ein Instanz-Admin entscheidet, wird nichts gesendet. Sie können die Wahl jederzeit unter Instanz › Updates ändern.",
   "shell.usageReport.failed": "Ihre Wahl konnte nicht gespeichert werden; versuchen Sie es erneut.",
   "shell.feedback": "Feedback senden",
   "shell.feedback.addressFirst": "Geben Sie die Adresse an, unter der Kaeso antworten darf",
@@ -205,5 +203,7 @@
   "shell.feedback.thanksText": "Kaesos Entwickler lesen jede Nachricht.",
   "shell.feedback.tooLong": "{count, plural, one {# Zeichen zu viel} other {# Zeichen zu viel}}",
   "shell.feedback.tooLongReason": "Kürzen Sie zuerst die Nachricht",
-  "shell.feedback.writeFirst": "Schreiben Sie zuerst eine Nachricht"
+  "shell.feedback.writeFirst": "Schreiben Sie zuerst eine Nachricht",
+  "shell.usageReport.decline": "Nicht senden",
+  "shell.usageReport.agree": "Bericht senden"
 }

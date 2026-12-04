@@ -356,8 +356,7 @@
   "format.audit.action.evalExport": "Eval-Ergebnisse exportiert",
   "format.audit.action.evalStart": "Eval gestartet",
   "format.targetKind.eval": "Eval",
-  "format.audit.action.instanceUsageReport": "Nutzungsbericht ein- oder ausgeschaltet",
-  "format.audit.action.instanceUsageReportId": "Installations-ID des Nutzungsberichts ersetzt",
+  "format.audit.action.instanceUsageReport": "Nutzungsbericht zugestimmt oder abgelehnt",
   "format.audit.action.instanceFeedback": "Feedback senden ein- oder ausgeschaltet",
   "format.audit.action.instanceFeedbackSent": "Feedback an Kaesos Entwickler gesendet"
 }

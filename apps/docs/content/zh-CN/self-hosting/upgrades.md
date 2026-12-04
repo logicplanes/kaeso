@@ -82,7 +82,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。
 - **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
 - **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
-- **匿名使用报告。** 网关每天一次以随机的实例 ID 告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围；从不发送名称、地址或内容。第一份报告在升级一周后发送，控制台会询问实例管理员一次是否保持开启。若要提前关闭，请在 `.env` 中添加 `KAESO_USAGE_REPORT=off`（[Kaeso 回传的数据](usage-report.md)）。
+- **匿名使用报告。** 网关每天一次告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围，不带任何标识；从不发送名称、地址或内容。在您同意之前它保持关闭：控制台会询问实例管理员一次，展示确切的报告并提供两个同等的回答，得到同意之前不会发送任何内容。无人登录的实例只有在 `.env` 中设置 `KAESO_USAGE_REPORT=on` 时才会发送；设置为 `off` 则从不发送，也不会询问（[Kaeso 回传的数据](usage-report.md)）。
 - **发送反馈。** 所有登录控制台的人都能在账户菜单中找到**发送反馈**。网关用首次反馈时生成的密钥签名后，把他们写的内容转发给 `update.kaeso.app`；关闭使用报告不会关闭它。若要隐藏，请在 `.env` 中添加 `KAESO_FEEDBACK=off`，或在**实例** › **更新**中关闭（[来自控制台的反馈](feedback.md)）。
 
 应用的变化：

@@ -677,7 +677,7 @@ describe("instance updates page", () => {
     await waitFor(() => expect(within(link).getByText("New")).toBeInTheDocument());
   });
 
-  it("shows the usage report exactly as it would be sent, and turns it off", async () => {
+  it("shows the usage report exactly as it would be sent, and withdraws as easily as it agreed", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
     history();
@@ -686,8 +686,9 @@ describe("instance updates page", () => {
     expect(await screen.findByRole("heading", { name: "Anonymous usage report" })).toBeInTheDocument();
     expect(await screen.findByText("What Kaeso sends update.kaeso.app next")).toBeInTheDocument();
     const preview = screen.getByText("What Kaeso sends update.kaeso.app next").closest("figure, section, div")?.parentElement as HTMLElement;
-    expect(preview).toHaveTextContent('"schema": 1');
-    expect(preview).toHaveTextContent('"install_id": "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f"');
+    expect(preview).toHaveTextContent('"schema": 2');
+    expect(preview).toHaveTextContent('"deploy": "compose"');
+    expect(preview).not.toHaveTextContent("install");
     expect(screen.getByText(/^Next 16 Oct 2026/)).toBeInTheDocument();
     const section = screen.getByRole("heading", { name: "Anonymous usage report" }).closest("section") as HTMLElement;
     expect(within(section).getByText("Not yet")).toBeInTheDocument();
@@ -696,7 +697,7 @@ describe("instance updates page", () => {
     expect(toggle).toBeChecked();
     await user.click(toggle);
     await waitFor(() => expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: false }]));
-    expect(await notifications().findByText("Kaeso no longer sends a usage report")).toBeInTheDocument();
+    expect(await notifications().findByText("Kaeso doesn't send the usage report")).toBeInTheDocument();
   });
 
   it.each([
@@ -719,6 +720,18 @@ describe("instance updates page", () => {
     expect(toggle).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("leaves the switch to the configuration when it turns the report on", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on("GET", "instance/usage-report", usageReport({ config: true, enabled: false }));
+    await renderApp(PATH);
+    expect(await screen.findByText("On in the gateway's configuration (KAESO_USAGE_REPORT=on).")).toBeInTheDocument();
+    const toggle = screen.getByRole("switch", { name: "Send the usage report" });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("names a mirror that gets the report, the last report and why it wasn't taken", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
@@ -738,20 +751,17 @@ describe("instance updates page", () => {
     expect(screen.getByText(/^14 Oct 2026/)).toBeInTheDocument();
   });
 
-  it("gives the install a new id on request", async () => {
+  it("offers no install id to replace", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
     history();
-    const renewed = usageReport();
-    renewed.next = { ...renewed.next, install_id: "0123456789abcdef0123456789abcdef" };
-    on("POST", "instance/usage-report/install-id", renewed);
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "New install id" }));
-    await waitFor(() => expect(requests("POST", "instance/usage-report/install-id")).toHaveLength(1));
-    expect(await notifications().findByText("New install id saved")).toBeInTheDocument();
+    await renderApp(PATH);
+    await screen.findByRole("heading", { name: "Anonymous usage report" });
+    expect(screen.queryByRole("button", { name: /install id/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/install id/i)).not.toBeInTheDocument();
   });
 
-  it("turns the usage report on again, and says nothing is sent while it is off", async () => {
+  it("turns the usage report on, and says nothing is sent until an instance admin does", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
     history();
@@ -759,7 +769,7 @@ describe("instance updates page", () => {
     let answer: (value: unknown) => void = () => undefined;
     on("PATCH", "instance/usage-report", () => new Promise((resolve) => (answer = resolve)));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Nothing is sent.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing is sent until an instance admin turns it on.")).toBeInTheDocument();
     const toggle = screen.getByRole("switch", { name: "Send the usage report" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, CodeBlock, Link, Section, SettingsGroup, SettingsRow, Status, Switch } from "@logicplanes/kaeso-ui";
+import { CodeBlock, Link, Section, SettingsGroup, SettingsRow, Status, Switch } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { UsageReportView } from "~/api/generated/types";
@@ -37,9 +37,12 @@ function stoppedText(stoppedBy: string): string {
   }
 }
 
+const onInConfig = () => t("instance.usageReport.onInConfig", "On in the gateway's configuration (KAESO_USAGE_REPORT=on).");
+
 function switchText(r: UsageReportView): string {
   if (r.stopped_by) return stoppedText(r.stopped_by);
-  if (!r.enabled) return t("instance.usageReport.offHint", "Nothing is sent.");
+  if (!r.sending) return t("instance.usageReport.offHint", "Nothing is sent until an instance admin turns it on.");
+  if (r.config === true) return onInConfig();
   return r.next_at
     ? t("instance.usageReport.nextHint", "Next {date}, after a release check; never names, addresses or content.", {
         date: formatDate(r.next_at, { time: true }),
@@ -54,7 +57,7 @@ export function UsageReportSettings() {
     <Section
       spacing="settings"
       title={t("instance.usageReport.title", "Anonymous usage report")}
-      description={t("instance.usageReport.hint", "Tells Kaeso's maintainers which versions are still in use.")}
+      description={t("instance.usageReport.hint", "Tells Kaeso's maintainers which versions are in use, if you agree.")}
       actions={
         <Link href={docsPage(USAGE_REPORT_DOCS)} external variant="quiet">
           {t("instance.usageReport.docs", "What's sent")}
@@ -80,16 +83,12 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
       toast.success(
         v.enabled
           ? t("instance.usageReport.turnedOn", "Kaeso sends the usage report once a day")
-          : t("instance.usageReport.turnedOff", "Kaeso no longer sends a usage report"),
+          : t("instance.usageReport.turnedOff", "Kaeso doesn't send the usage report"),
       ),
-  });
-  const renew = useApiMutation({
-    mutationFn: async () => data(await api.POST("/platform/v1/instance/usage-report/install-id")),
-    invalidates: [["instance", "usage-report"]],
-    onSuccess: () => toast.success(t("instance.usageReport.newIdSaved", "New install id saved")),
   });
   const on = save.isPending && save.variables !== undefined ? save.variables : r.enabled;
   const stopped = r.stopped_by !== null;
+  const byConfig = r.config === true && !stopped;
   return (
     <div className="flex flex-col gap-16">
       <SettingsGroup>
@@ -99,9 +98,9 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
           control={
             <Switch
               aria-label={t("instance.usageReport.send", "Send the usage report")}
-              checked={on && !stopped}
-              disabled={stopped || save.isPending}
-              {...(r.stopped_by ? { disabledReason: stoppedText(r.stopped_by) } : {})}
+              checked={byConfig || (on && !stopped)}
+              disabled={stopped || byConfig || save.isPending}
+              {...(r.stopped_by ? { disabledReason: stoppedText(r.stopped_by) } : byConfig ? { disabledReason: onInConfig() } : {})}
               onCheckedChange={(next) => save.mutate(next)}
             />
           }
@@ -113,15 +112,6 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
             <Status tone={r.last_error ? "warning" : r.last_sent_at ? "success" : "neutral"}>
               {r.last_sent_at ? formatDate(r.last_sent_at, { time: true }) : t("instance.usageReport.never", "Not yet")}
             </Status>
-          }
-        />
-        <SettingsRow
-          title={t("instance.usageReport.installId", "Install id")}
-          description={t("instance.usageReport.installIdHint", "Random and tied to nothing; a new one breaks the link.")}
-          control={
-            <Button size="sm" disabled={renew.isPending} onClick={() => renew.mutate()}>
-              {t("instance.usageReport.newId", "New install id")}
-            </Button>
           }
         />
       </SettingsGroup>

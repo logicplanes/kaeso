@@ -168,13 +168,11 @@
   "shell.settings.limits": "限额",
   "shell.page.prompts": "提示词",
   "shell.page.evals": "评估",
-  "shell.usageReport.title": "Kaeso 现在会发送匿名使用报告",
-  "shell.usageReport.description": "由您决定是否保持开启",
-  "shell.usageReport.turnOff": "关闭",
-  "shell.usageReport.keep": "保持开启",
-  "shell.usageReport.text": "Kaeso 每天一次告知 {host} 此处运行的版本及其大致使用量，让维护者了解哪些版本仍在使用。它从不发送名称、地址、模型、密钥或内容。",
-  "shell.usageReport.preview": "这就是它发送的全部内容",
-  "shell.usageReport.later": "在您做出选择之前，一周内不会发送任何内容。您可以随时在“实例 › 更新”中更改。",
+  "shell.usageReport.title": "向 Kaeso 发送匿名使用报告？",
+  "shell.usageReport.description": "除非您同意，否则不会发送任何内容。",
+  "shell.usageReport.text": "如果您同意，Kaeso 每天会告诉 {host} 一次这里运行的是哪个版本以及大致的使用量，让维护者了解哪些版本仍在使用。它从不发送任何标识、名称、地址、模型、密钥或内容。",
+  "shell.usageReport.preview": "它只会发送这些内容",
+  "shell.usageReport.later": "在实例管理员做出选择之前，不会发送任何内容。您可以随时在“实例 › 更新”中更改选择。",
   "shell.usageReport.failed": "无法保存您的选择；请重试。",
   "shell.feedback": "发送反馈",
   "shell.feedback.addressFirst": "请输入 Kaeso 可以回复的地址",
@@ -205,5 +203,7 @@
   "shell.feedback.thanksText": "Kaeso 的开发者会阅读每一条消息。",
   "shell.feedback.tooLong": "{count, plural, other {超出 # 个字符}}",
   "shell.feedback.tooLongReason": "请先缩短消息",
-  "shell.feedback.writeFirst": "请先写一条消息"
+  "shell.feedback.writeFirst": "请先写一条消息",
+  "shell.usageReport.decline": "不发送",
+  "shell.usageReport.agree": "发送报告"
 }

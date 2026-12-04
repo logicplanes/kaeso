@@ -245,11 +245,11 @@ export function usageReport(overrides: Partial<UsageReportView> = {}): UsageRepo
   return {
     sending: true,
     enabled: true,
+    config: null,
     stopped_by: null,
     destination: "https://update.kaeso.app/v1/reports",
     next: {
-      schema: 1,
-      install_id: "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f",
+      schema: 2,
       version: "40.4.2",
       channel: "stable",
       deploy: "compose",

@@ -59,7 +59,9 @@ pub struct Config {
     #[serde(default)]
     pub legal: LegalConfig,
     pub search_engines: bool,
-    pub usage_report: bool,
+    // Unset leaves the choice to instance admins, and nothing is sent until one agrees.
+    #[serde(default, deserialize_with = "maybe_bool")]
+    pub usage_report: Option<bool>,
     pub feedback: bool,
     pub key_failures: KeyFailuresConfig,
     pub kpmr: KpmrConfig,
@@ -999,6 +1001,25 @@ impl Config {
             );
         }
         Ok(())
+    }
+}
+
+// A bool a file may also leave empty (`""`), meaning unset.
+fn maybe_bool<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Bool(bool),
+        Text(String),
+    }
+    match Raw::deserialize(d)? {
+        Raw::Bool(b) => Ok(Some(b)),
+        Raw::Text(t) => match t.trim() {
+            "" => Ok(None),
+            "true" | "1" | "yes" | "on" => Ok(Some(true)),
+            "false" | "0" | "no" | "off" => Ok(Some(false)),
+            _ => Err(serde::de::Error::custom("must be true, false or empty")),
+        },
     }
 }
 
