@@ -675,3 +675,49 @@ async fn evals_hold_replies_so_viewers_dont_see_them() {
         .await
         .expect_status(StatusCode::OK);
 }
+
+// A provider can answer 429 for good, such as a model whose quota ran out without saying so;
+// the run must still end.
+#[tokio::test]
+async fn an_eval_against_a_model_that_always_answers_429_fails_that_result_and_ends() {
+    let env = env().await;
+    let set = dataset(
+        &env,
+        &[item("One [mock:fail=gpt-4o rate-limit-tokens-429]", None)],
+    )
+    .await;
+    let created = start(
+        &env,
+        json!({ "name": "Rate limited", "dataset_id": set, "candidates": [{ "model": "gpt-4o" }], "concurrency": 1 }),
+    )
+    .await;
+    let id = created["id"].as_str().unwrap();
+    let mut v = get(&env, id).await;
+    for _ in 0..60 {
+        kaeso_server::services::evals::step(&env.app.state)
+            .await
+            .unwrap();
+        settle(&env).await;
+        v = get(&env, id).await;
+        if !matches!(v["state"].as_str(), Some("queued" | "running")) {
+            break;
+        }
+        env.app.clock.advance(time::Duration::minutes(5));
+    }
+    assert_eq!(
+        v["state"], "completed",
+        "still open after five hours of 429s: {v}"
+    );
+    assert_eq!(
+        (&v["candidates"][0]["done"], &v["candidates"][0]["failed"]),
+        (&json!(0), &json!(1)),
+        "{v}"
+    );
+    let sent = env
+        .mock
+        .received()
+        .iter()
+        .filter(|r| r.method == "POST" && r.path == "/v1/responses")
+        .count();
+    assert_eq!(sent, 20, "tried a bounded number of times");
+}
