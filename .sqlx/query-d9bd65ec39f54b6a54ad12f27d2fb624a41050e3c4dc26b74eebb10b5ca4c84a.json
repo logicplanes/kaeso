@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_results SET state = 'pending', not_before = $4, lease_until = NULL, request_id = coalesce($5, request_id), error = $6 WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d9bd65ec39f54b6a54ad12f27d2fb624a41050e3c4dc26b74eebb10b5ca4c84a"
+}

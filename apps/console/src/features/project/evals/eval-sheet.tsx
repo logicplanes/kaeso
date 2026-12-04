@@ -40,7 +40,7 @@ import { toast } from "~/shell/toast";
 import { expectedText, itemTitle } from "../datasets/text";
 import { usePartyName } from "../keys/party";
 import { versionName } from "../prompts/text";
-import { isOpen, passRate, progress, scorerName, stateLabel, stateTone } from "./text";
+import { estimateText, isOpen, passRate, progress, progressLabel, scorerName, shownState, stateLabel, stateTone } from "./text";
 
 type Score = { scorer: number; name: string; score: number | null; passed: boolean | null; reason?: string };
 
@@ -93,6 +93,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
   }
   const e = run.data;
   const { ended, total } = progress(e);
+  const state = shownState(e);
   const dataset = datasets.data?.find((d) => d.id === e.dataset_id);
   const canRun = rights.has("evals.run");
   const by = e.started_by_user ? partyName({ kind: "user", id: e.started_by_user }) : partyName({ kind: "service_account", id: e.started_by_service_account });
@@ -105,7 +106,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
       )}
       <KeyValue
         items={[
-          { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(e.state)}>{stateLabel(e.state)}</Badge> },
+          { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(state)}>{stateLabel(state)}</Badge> },
           {
             label: t("project.evals.dataset", "Dataset"),
             value: <Link href={`/orgs/${org}/projects/${project}/evals?tab=datasets&dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,
@@ -115,37 +116,20 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
             value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }),
             wrap: true,
           },
-          ...(estimate
-            ? [
-                {
-                  label: t("project.evals.estimateLabel", "Estimate"),
-                  value: e.estimate_complete
-                    ? estimate.money.cost(estimate.amount)
-                    : t("project.evals.atLeast", "At least {cost}", { cost: estimate.money.cost(estimate.amount) }),
-                },
-              ]
-            : []),
+          ...(estimate ? [{ label: t("project.evals.estimateLabel", "Estimate"), value: estimateText(estimate, e.estimate_complete) }] : []),
           ...(e.finished_at ? [{ label: t("project.evals.ended", "Ended"), value: formatDate(e.finished_at, { time: true }) }] : []),
         ]}
       />
-      <Meter
-        tone="neutral"
-        value={total ? ended / total : 0}
-        label={t("project.evals.progress", "Calls")}
-        valueLabel={t("project.evals.calls", "{ended} of {total}", { ended: formatNumber(ended), total: formatNumber(total) })}
-      />
+      <Meter tone="neutral" value={total ? ended / total : 0} label={t("project.evals.progress", "Calls")} valueLabel={progressLabel(e)} />
       <div className="flex flex-wrap gap-8">
-        {isOpen(e) && (
+        {isOpen(e) && !e.cancel_requested_at && (
           <Button
             size="sm"
             variant="danger"
             leadingIcon={icons.stop}
-            disabled={!canRun || !!e.cancel_requested_at}
-            {...(!canRun
-              ? { disabledReason: needs("evals.run") }
-              : e.cancel_requested_at
-                ? { disabledReason: t("project.evals.cancelling", "Cancelling") }
-                : {})}
+            disabled={!canRun}
+            {...(!canRun ? { disabledReason: needs("evals.run") } : {})}
+            loading={cancel.isPending}
             onClick={() => setCancelling(true)}
           >
             {t("project.evals.cancel", "Cancel eval")}
@@ -220,7 +204,7 @@ function Summary({ run }: { run: EvalView }) {
 }
 
 function Results({ org, project, run, onOpen }: { org: string; project: string; run: EvalView; onOpen: (item: EvalItemView) => void }) {
-  const results = useInfiniteQuery(evalResultsQuery(org, project, run.id));
+  const results = useInfiniteQuery(evalResultsQuery(org, project, run.id, run.state));
   const rows = results.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <Section title={t("project.evals.items", "Items")} spacing="none">
@@ -266,12 +250,28 @@ function ResultBadge({ n, result }: { n: number; result: ResultView }) {
   const scores = scoresOf(result).filter((s) => s.passed !== null);
   const passed = scores.filter((s) => s.passed).length;
   if (result.state === "failed") return <Badge tone="danger">{t("project.evals.badgeFailed", "{n}: failed", { n })}</Badge>;
+  if (result.state === "running") return <Badge tone="info">{t("project.evals.badgeRunning", "{n}: running", { n })}</Badge>;
+  if (result.state === "skipped") return <Badge>{t("project.evals.badgeSkipped", "{n}: skipped", { n })}</Badge>;
   if (result.state !== "done") return <Badge>{t("project.evals.badgeWaiting", "{n}: waiting", { n })}</Badge>;
   return (
     <Badge tone={scores.length === 0 ? "neutral" : passed === scores.length ? "success" : passed === 0 ? "danger" : "warning"}>
       {t("project.evals.badgePassed", "{n}: {passed} of {count}", { n, passed, count: scores.length })}
     </Badge>
   );
+}
+
+function ResultText({ result: r }: { result: ResultView }) {
+  if (r.state === "failed" && r.error) return <Text tone="danger">{translateMessage(r.error)}</Text>;
+  if (r.text !== null && r.text !== undefined) return <CodeBlock lang="text" code={r.text || t("project.evals.emptyReply", "An empty reply")} wrap />;
+  if (r.state === "running") return <Text tone="secondary">{t("project.evals.sending", "Its call is running now.")}</Text>;
+  if (r.state === "skipped") {
+    return <Text tone="secondary">{r.error ? translateMessage(r.error) : t("project.evals.skippedHint", "Not sent; the eval ended first.")}</Text>;
+  }
+  if (r.error)
+    return (
+      <Text tone="secondary">{t("project.evals.retrying", "Its last call failed and is tried again: {error}", { error: translateMessage(r.error) })}</Text>
+    );
+  return <Text tone="secondary">{t("project.evals.notYet", "Not sent yet.")}</Text>;
 }
 
 function ResultDialog({ org, project, run, item, onClose }: { org: string; project: string; run: EvalView; item: EvalItemView; onClose: () => void }) {
@@ -294,13 +294,7 @@ function ResultDialog({ org, project, run, item, onClose }: { org: string; proje
           return (
             <Section key={r.candidate_id} title={c ? candidateName(c) : r.candidate_id} spacing="none">
               <div className="flex flex-col gap-12">
-                {r.error ? (
-                  <Text tone="danger">{translateMessage(r.error)}</Text>
-                ) : r.text !== null && r.text !== undefined ? (
-                  <CodeBlock lang="text" code={r.text || t("project.evals.emptyReply", "An empty reply")} wrap />
-                ) : (
-                  <Text tone="secondary">{t("project.evals.notYet", "Not sent yet.")}</Text>
-                )}
+                <ResultText result={r} />
                 <KeyValue
                   items={[
                     ...scoresOf(r).map((s) => ({

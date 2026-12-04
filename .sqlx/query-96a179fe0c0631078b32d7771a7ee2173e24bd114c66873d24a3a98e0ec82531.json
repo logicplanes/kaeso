@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT concurrency FROM eval_runs WHERE id = $1 AND state = 'running' AND cancel_requested_at IS NULL FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "concurrency",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "eval_runs",
+            "name": "concurrency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "96a179fe0c0631078b32d7771a7ee2173e24bd114c66873d24a3a98e0ec82531"
+}

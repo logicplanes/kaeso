@@ -18,7 +18,7 @@ function agentApi(view = agentView()) {
       {
         id: "act_1",
         at: "2026-10-15T11:00:00Z",
-        tool: "get_orgs_org_usage",
+        tool: "get_org_usage",
         org_id: ORG,
         project_id: null,
         target: null,
@@ -29,7 +29,7 @@ function agentApi(view = agentView()) {
       {
         id: "act_2",
         at: "2026-10-15T10:00:00Z",
-        tool: "post_orgs_org_projects",
+        tool: "post_org_projects",
         org_id: ORG,
         project_id: null,
         target: null,
@@ -117,7 +117,7 @@ describe("the agents tab", () => {
     agentApi();
     on("PATCH", "me/agents/:agent", agentView({ name: "Ops" }));
     const { user } = await renderApp(`/settings/account/agents/${AGENT}`);
-    expect(await screen.findByText("get_orgs_org_usage")).toBeInTheDocument();
+    expect(await screen.findByText("get_org_usage")).toBeInTheDocument();
     expect(screen.getByText(/^Missing a right · /)).toBeInTheDocument();
     const name = screen.getByLabelText("Name");
     await user.clear(name);
@@ -275,7 +275,7 @@ describe("the agents tab", () => {
               {
                 id: "act_1",
                 at: "2026-10-15T11:00:00Z",
-                tool: "get_orgs_org_usage",
+                tool: "get_org_usage",
                 org_id: ORG,
                 project_id: null,
                 target: null,
@@ -302,7 +302,7 @@ describe("the agents tab", () => {
         {
           id: "act_p",
           at: "2026-10-15T11:00:00Z",
-          tool: "get_orgs_org_projects_project_usage",
+          tool: "get_project_usage",
           org_id: ORG,
           project_id: PROJECT,
           target: null,
@@ -313,7 +313,7 @@ describe("the agents tab", () => {
         {
           id: "act_o",
           at: "2026-10-15T11:00:00Z",
-          tool: "get_orgs_org_usage",
+          tool: "get_org_usage",
           org_id: ORG,
           project_id: null,
           target: null,
@@ -324,7 +324,7 @@ describe("the agents tab", () => {
         {
           id: "act_g",
           at: "2026-10-15T11:00:00Z",
-          tool: "delete_orgs_org_credentials_credential",
+          tool: "delete_org_credential",
           org_id: "org_gone",
           project_id: "prj_gone",
           target: null,
@@ -337,9 +337,9 @@ describe("the agents tab", () => {
     );
     await renderApp(`/settings/account/agents/${AGENT}`);
     const title = async (tool: string) => (await screen.findByText(tool)).parentElement;
-    expect(await title("get_orgs_org_projects_project_usage")).toHaveTextContent(/^get_orgs_org_projects_project_usageNorthwind › Checkout$/);
-    expect(await title("get_orgs_org_usage")).toHaveTextContent(/^get_orgs_org_usageNorthwind$/);
-    expect(await title("delete_orgs_org_credentials_credential")).toHaveTextContent(/^delete_orgs_org_credentials_credentialorg_gone › prj_gone$/);
+    expect(await title("get_project_usage")).toHaveTextContent(/^get_project_usageNorthwind › Checkout$/);
+    expect(await title("get_org_usage")).toHaveTextContent(/^get_org_usageNorthwind$/);
+    expect(await title("delete_org_credential")).toHaveTextContent(/^delete_org_credentialorg_gone › prj_gone$/);
     expect(await title("get_me")).toHaveTextContent(/^get_me$/);
   });
 
@@ -354,7 +354,7 @@ describe("the agents tab", () => {
         {
           id: "act_l",
           at: "2026-10-15T11:00:00Z",
-          tool: "get_orgs_org_projects_project_usage",
+          tool: "get_project_usage",
           org_id: ORG,
           project_id: PROJECT,
           target: null,
@@ -365,7 +365,7 @@ describe("the agents tab", () => {
       ]),
     );
     await renderApp(`/settings/account/agents/${AGENT}`);
-    expect((await screen.findByText("get_orgs_org_projects_project_usage")).parentElement).toHaveTextContent(/Northwind Labs › proj_\w+$/);
+    expect((await screen.findByText("get_project_usage")).parentElement).toHaveTextContent(/Northwind Labs › proj_\w+$/);
   });
 
   it("says when there are no tool calls yet, at a section's size rather than a page's", async () => {
