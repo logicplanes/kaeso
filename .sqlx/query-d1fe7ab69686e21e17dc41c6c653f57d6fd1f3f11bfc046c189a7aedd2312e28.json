@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_results SET request_id = $4, error = NULL WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d1fe7ab69686e21e17dc41c6c653f57d6fd1f3f11bfc046c189a7aedd2312e28"
+}

@@ -508,6 +508,7 @@
   "errors.modelApi.accountRefused": "服务商因计费或配额原因拒绝了此项目的服务商密钥。请组织管理员在“服务商”中检查。",
   "errors.modelApi.ambiguous": "此项目中有多个服务商提供模型名称 `{model}`（{providers}）。请使用带前缀的名称，例如 `{provider}/{model}`。",
   "errors.modelApi.appClosed": "回复完成前，应用关闭了连接。",
+  "errors.modelApi.evalCancelled": "回复完成前，评估已被取消。",
   "errors.modelApi.appStalled": "应用过长时间未读取流，Kaeso 已将其结束。",
   "errors.modelApi.bodyTimeout": "请求体未及时到达，请重新发送。",
   "errors.modelApi.bodyBrokeOff": "请求体在完整到达前中断，请重新发送。",
@@ -1142,6 +1143,7 @@
   "errors.eval.schemaMismatch": "该回复与 Schema 不符。",
   "errors.eval.schemaMismatchAt": "该回复在 `{at}` 处与 Schema 不符。",
   "errors.eval.itemRemoved": "该条目已从数据集中移除。",
+  "errors.eval.cancelledInFlight": "评估在此调用结束前已被取消。",
   "errors.eval.notReply": "该回复不是 Kaeso 能读取的 Chat Completions 回复。",
   "errors.eval.judgeNoScore": "评判模型的回答不是分数。",
   "errors.eval.cantScore": "此评分器无法评分。"

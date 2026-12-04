@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
 import { api, data } from "~/api/client";
@@ -19,7 +19,7 @@ import { catalogueModelOption } from "~/kaeso/model-options";
 import { useModelPickerProviders } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
 import { versionName } from "../prompts/text";
-import { SCORER_TYPES, type ScorerType, scorerName } from "./text";
+import { SCORER_TYPES, type ScorerType, isFree, scorerName } from "./text";
 
 type CandidateDraft = { model: string; prompt: string; version: string };
 type ScorerDraft = { type: ScorerType; text: string; pattern: string; schema: string; model: string; rubric: string; threshold: string };
@@ -27,6 +27,8 @@ type ScorerDraft = { type: ScorerType; text: string; pattern: string; schema: st
 // The Prompt field's own choice for "no library prompt"; an empty value would read as nothing chosen.
 const NONE = "none";
 const PRODUCTION = "production";
+// From this many calls, Start asks once more: such a run takes long and may cost a lot.
+const LARGE_RUN = 1000;
 
 const freshCandidate = (): CandidateDraft => ({ model: "", prompt: NONE, version: PRODUCTION });
 const freshScorer = (type: ScorerType = "exact_match"): ScorerDraft => ({ type, text: "", pattern: "", schema: "", model: "", rubric: "", threshold: "" });
@@ -143,6 +145,13 @@ export function NewEvalDialog({
   const setCandidate = (i: number, c: Partial<CandidateDraft>) => setCandidates(candidates.map((x, j) => (j === i ? { ...x, ...c } : x)));
   const setScorer = (i: number, s: Partial<ScorerDraft>) => setScorers(scorers.map((x, j) => (j === i ? { ...x, ...s } : x)));
   const shown = estimate.data && shownCost(estimate.data);
+  const [confirming, setConfirming] = useState(false);
+  const large = !!estimate.data && estimate.data.calls >= LARGE_RUN;
+  const go = () => {
+    if (reason) return;
+    if (large) setConfirming(true);
+    else start.mutate();
+  };
 
   return (
     <Dialog
@@ -153,19 +162,13 @@ export function NewEvalDialog({
       anchor="top"
       title={t("project.evals.add", "New eval")}
       description={t("project.evals.addHint", "Each item goes to each candidate as you, counted against your limits and budgets.")}
-      onSubmit={() => !reason && start.mutate()}
+      onSubmit={go}
       footer={
         <>
           <Dialog.Close>
             <Button>{common.cancel()}</Button>
           </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={start.isPending}
-            onClick={() => start.mutate()}
-          >
+          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={start.isPending} onClick={go}>
             {t("project.evals.start", "Start eval")}
           </Button>
         </>
@@ -369,19 +372,45 @@ export function NewEvalDialog({
             {estimate.isError
               ? estimate.error.message
               : shown
-                ? estimate.data.complete
-                  ? t("project.evals.estimate", "About {cost} for {calls, plural, one {# call} other {# calls}}", {
-                      cost: shown.money.cost(shown.amount),
+                ? isFree(shown.amount, estimate.data.complete)
+                  ? t("project.evals.estimateFree", "Free for {calls, plural, one {# call} other {# calls}}; every model's price is zero", {
                       calls: estimate.data.calls,
                     })
-                  : t("project.evals.estimateAtLeast", "At least {cost} for {calls, plural, one {# call} other {# calls}}; some models have no price", {
-                      cost: shown.money.cost(shown.amount),
-                      calls: estimate.data.calls,
-                    })
+                  : estimate.data.complete
+                    ? t("project.evals.estimate", "About {cost} for {calls, plural, one {# call} other {# calls}}", {
+                        cost: shown.money.cost(shown.amount),
+                        calls: estimate.data.calls,
+                      })
+                    : t("project.evals.estimateAtLeast", "At least {cost} for {calls, plural, one {# call} other {# calls}}; some models have no price", {
+                        cost: shown.money.cost(shown.amount),
+                        calls: estimate.data.calls,
+                      })
                 : t("project.evals.estimating", "Estimating the cost…")}
           </Text>
         )}
       </div>
+      {large && shown && (
+        <AlertDialog
+          open={confirming}
+          onOpenChange={setConfirming}
+          tone="warning"
+          title={t("project.evals.largeTitle", "Send {calls, plural, one {# call} other {# calls}}?", { calls: estimate.data.calls })}
+          description={
+            isFree(shown.amount, estimate.data.complete)
+              ? t("project.evals.largeFree", "The models are free, but every call counts against your limits; you can cancel it while it runs.")
+              : estimate.data.complete
+                ? t("project.evals.largeCost", "It may cost about {cost}; you can cancel it while it runs, and answered calls stay charged.", {
+                    cost: shown.money.cost(shown.amount),
+                  })
+                : t("project.evals.largeAtLeast", "It costs at least {cost}, as some models have no price; you can cancel it while it runs.", {
+                    cost: shown.money.cost(shown.amount),
+                  })
+          }
+          confirmLabel={t("project.evals.start", "Start eval")}
+          loading={start.isPending}
+          onConfirm={() => start.mutate()}
+        />
+      )}
     </Dialog>
   );
 }

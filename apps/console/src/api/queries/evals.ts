@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import type { EvalView } from "../generated/types";
 import { allPages, nextPageParam } from "../paging";
@@ -30,9 +30,12 @@ export const evalQuery = (org: string, project: string, run: string) =>
     refetchInterval: (q) => (open(q.state.data) ? 5_000 : false),
   });
 
-export const evalResultsQuery = (org: string, project: string, run: string) =>
+/** An eval's results; read again while it runs, and once more when its state changes. */
+export const evalResultsQuery = (org: string, project: string, run: string, state: string) =>
   infiniteQueryOptions({
-    queryKey: [...evalsKey(org, project), "one", run, "results"],
+    queryKey: [...evalsKey(org, project), "one", run, "results", state],
+    refetchInterval: state === "queued" || state === "running" ? 5_000 : false,
+    placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
       data(

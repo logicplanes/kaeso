@@ -508,6 +508,7 @@
   "errors.modelApi.accountRefused": "Der Anbieter hat den Anbieter-Schlüssel dieses Projekts aus Abrechnungs- oder Kontingentgründen abgelehnt. Einen Admin der Organisation bitten, ihn unter Anbieter zu prüfen.",
   "errors.modelApi.ambiguous": "Den Modellnamen `{model}` bieten in diesem Projekt mehrere Anbieter an ({providers}). Einen Namen mit Präfix wie `{provider}/{model}` verwenden.",
   "errors.modelApi.appClosed": "Die App hat die Verbindung geschlossen, bevor die Antwort vollständig war.",
+  "errors.modelApi.evalCancelled": "Das Eval wurde abgebrochen, bevor die Antwort vollständig war.",
   "errors.modelApi.appStalled": "Die App hat den Stream zu lange nicht gelesen; Kaeso hat ihn beendet.",
   "errors.modelApi.bodyTimeout": "Der Anfrage-Body ist nicht rechtzeitig angekommen; erneut senden.",
   "errors.modelApi.bodyBrokeOff": "Der Anfrage-Body ist abgebrochen, bevor er vollständig war; erneut senden.",
@@ -1142,6 +1143,7 @@
   "errors.eval.schemaMismatch": "Die Antwort passt nicht zum Schema.",
   "errors.eval.schemaMismatchAt": "Die Antwort passt an `{at}` nicht zum Schema.",
   "errors.eval.itemRemoved": "Der Eintrag wurde aus dem Datensatz entfernt.",
+  "errors.eval.cancelledInFlight": "Das Eval wurde abgebrochen, bevor dieser Aufruf endete.",
   "errors.eval.notReply": "Die Antwort war keine Chat-Completions-Antwort, die Kaeso lesen kann.",
   "errors.eval.judgeNoScore": "Die Antwort des Bewerters war keine Bewertung.",
   "errors.eval.cantScore": "Dieser Bewerter kann nicht bewerten."
