@@ -79,6 +79,8 @@ const ACTION_LABELS: Record<string, () => string> = {
   "instance.update_finish": () => t("format.audit.action.instanceUpdateFinish", "Update finished"),
   "instance.usage_report": () => t("format.audit.action.instanceUsageReport", "Usage report turned on or off"),
   "instance.usage_report_id": () => t("format.audit.action.instanceUsageReportId", "Usage report install id replaced"),
+  "instance.feedback": () => t("format.audit.action.instanceFeedback", "Send feedback turned on or off"),
+  "instance.feedback_sent": () => t("format.audit.action.instanceFeedbackSent", "Feedback sent to Kaeso's maintainers"),
   "instance.agents_policy": () => t("format.audit.action.instanceAgentsPolicy", "Instance agent policy changed"),
   "invite.create": () => t("format.audit.action.inviteCreate", "Invitation sent"),
   "invite.resend": () => t("format.audit.action.inviteResend", "Invitation sent again"),

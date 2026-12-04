@@ -1841,6 +1841,122 @@
         "x-kaeso-access": "right:instance.audit_log.view"
       }
     },
+    "/platform/v1/instance/feedback": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Feedback from the console to Kaeso's maintainers: whether it is offered, and the install's signing key.",
+        "description": "**Right:** `instance.system.view`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
+        "operationId": "getInstanceFeedback",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceFeedbackView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:instance.system.view"
+      },
+      "patch": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Turns Send feedback in the console on or off for everyone.",
+        "description": "**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
+        "operationId": "patchInstanceFeedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceFeedbackChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceFeedbackView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "instance_admin"
+      }
+    },
     "/platform/v1/instance/kpmr/sync": {
       "post": {
         "tags": [
@@ -5920,6 +6036,119 @@
           }
         ],
         "x-kaeso-access": "right:account.view"
+      }
+    },
+    "/platform/v1/me/feedback": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Whether feedback to Kaeso's maintainers can be sent from this install now.",
+        "description": "**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "getMeFeedback",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Sends feedback to Kaeso's maintainers through the release server.",
+        "description": "The gateway checks every field, signs the feedback with this install's key and forwards exactly this body to the release server (update.kaeso.app by default); the browser never talks to it. Takes about a second for the release server's proof of work. At most 5 a person an hour and 30 an install a day. The instance audit log records that someone sent feedback and its kind, never the message.\n\n**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "postMeFeedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Feedback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
       }
     },
     "/platform/v1/me/keys": {
@@ -37503,6 +37732,49 @@
         },
         "additionalProperties": false
       },
+      "Details": {
+        "type": "object",
+        "description": "The technical details a person may attach: never more than these five values.",
+        "required": [
+          "version",
+          "deploy",
+          "page"
+        ],
+        "properties": {
+          "browser": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The browser and its major version, such as `Firefox 140`; `null` when the console can't tell.",
+            "example": "Firefox 140"
+          },
+          "deploy": {
+            "type": "string",
+            "description": "How Kaeso runs, as in the usage report: `compose`, `helm`, `kubernetes`, `cloud-run`, `ecs`, `fly`, `render`, `railway`, `azure-container-apps` or `other`.",
+            "example": "compose"
+          },
+          "page": {
+            "type": "string",
+            "description": "The console page as its route, with `$org`, `$project` and the like where ids stand, and no query.",
+            "example": "/orgs/$org/projects/$project/logs"
+          },
+          "system": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The operating system: `iPadOS`, `iOS`, `Android`, `ChromeOS`, `Windows`, `macOS` or `Linux`; `null` when the console can't tell.",
+            "example": "macOS"
+          },
+          "version": {
+            "type": "string",
+            "description": "The Kaeso version this gateway runs.",
+            "example": "0.7.5-rc.10"
+          }
+        },
+        "additionalProperties": false
+      },
       "DetectedModelView": {
         "type": "object",
         "description": "A model a server's model listing names.",
@@ -38425,6 +38697,161 @@
             "description": "The status the step failed with.",
             "example": 503,
             "minimum": 0
+          }
+        }
+      },
+      "Feedback": {
+        "type": "object",
+        "description": "Feedback for Kaeso's maintainers, exactly as the gateway forwards it to the release server: no logs, keys, prompts, names, ids or addresses.",
+        "required": [
+          "schema",
+          "kind",
+          "message"
+        ],
+        "properties": {
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Details",
+                "description": "Technical details, only when the person attached them; `null` otherwise."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "`problem`, `idea` or `other`.",
+            "example": "problem"
+          },
+          "message": {
+            "type": "string",
+            "description": "What the person wrote: 1 to 2,000 characters.",
+            "example": "The request log stays empty after I added a key."
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where Kaeso's maintainers may answer, only when the person ticked it; `null` otherwise.",
+            "example": "owner@example.com"
+          },
+          "schema": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The format: `1`.",
+            "example": 1,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "FeedbackInfo": {
+        "type": "object",
+        "description": "Whether feedback can be sent from this install now, and what the console needs to show exactly what goes out.",
+        "required": [
+          "state",
+          "version",
+          "deploy",
+          "max_message"
+        ],
+        "properties": {
+          "deploy": {
+            "type": "string",
+            "description": "`details.deploy` of a feedback: how Kaeso runs.",
+            "example": "compose"
+          },
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host the gateway forwards feedback to: the release server's.",
+            "example": "update.kaeso.app"
+          },
+          "max_message": {
+            "type": "integer",
+            "description": "The most characters a message may have.",
+            "example": 2000,
+            "minimum": 0
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account's email address, which the console offers as the reply address.",
+            "example": "owner@example.com"
+          },
+          "retry_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Until when the release server takes no feedback, while `state` is `closed`."
+          },
+          "state": {
+            "type": "string",
+            "description": "`ready`; `offline` when the last release check didn't reach the release server; `closed` while the release server takes no feedback (until `retry_at`); `off` when nothing is sent (`stopped_by` says why).",
+            "example": "ready"
+          },
+          "stopped_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why feedback is off: `config` (`feedback = false`), `admin` (the instance admins' switch), `update_checks` (release checks are off), `release_server` (the release list comes from GitHub) or `demo`; `null` when it is on.",
+            "example": null
+          },
+          "version": {
+            "type": "string",
+            "description": "`details.version` of a feedback: the Kaeso version this gateway runs.",
+            "example": "0.7.5-rc.10"
+          }
+        }
+      },
+      "FeedbackKeyView": {
+        "type": "object",
+        "description": "The key this install signs its feedback with.",
+        "required": [
+          "fingerprint"
+        ],
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "The first 16 hex characters of the public key's SHA-256; the release server shows the same.",
+            "example": "b600306cfa76723f"
+          },
+          "registered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the release server took the key; `null` until the next feedback registers it."
+          }
+        }
+      },
+      "FeedbackSent": {
+        "type": "object",
+        "description": "A feedback the release server took.",
+        "required": [
+          "id",
+          "destination"
+        ],
+        "properties": {
+          "destination": {
+            "type": "string",
+            "description": "The host it went to.",
+            "example": "update.kaeso.app"
+          },
+          "id": {
+            "type": "string",
+            "description": "The release server's reference for it, to quote in a later email.",
+            "example": "fb_7k2m9q4x"
           }
         }
       },
@@ -40544,6 +40971,73 @@
           }
         },
         "additionalProperties": false
+      },
+      "InstanceFeedbackChange": {
+        "type": "object",
+        "description": "Whether signed-in people may send feedback from the console.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "On offers Send feedback in the account menu; off hides it for everyone."
+          }
+        },
+        "additionalProperties": false
+      },
+      "InstanceFeedbackView": {
+        "type": "object",
+        "description": "Feedback from the console to Kaeso's maintainers: whether people are offered it, and the install's key.",
+        "required": [
+          "enabled",
+          "offered"
+        ],
+        "properties": {
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host feedback goes to; `null` when the release server takes none.",
+            "example": "update.kaeso.app"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The instance admins' switch."
+          },
+          "key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackKeyView",
+                "description": "The signing key the release server knows this install by; `null` until the first feedback."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When someone last sent feedback from this install."
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether signed-in people see Send feedback in the account menu: the switch is on and nothing else stops it."
+          },
+          "stopped_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What stops it whatever the switch says: `config`, `update_checks`, `release_server` or `demo`; `null` when nothing does.",
+            "example": null
+          }
+        }
       },
       "InstanceInvite": {
         "type": "object",
@@ -62007,7 +62501,8 @@
           "request_logs",
           "demo",
           "legal",
-          "usage_report_notice"
+          "usage_report_notice",
+          "feedback"
         ],
         "properties": {
           "can_administer_instance": {
@@ -62021,6 +62516,10 @@
           "demo": {
             "type": "boolean",
             "description": "Whether the install is a public, read-only demo (`auth.demo_user`):\nevery visitor is its demo user, and every change is refused."
+          },
+          "feedback": {
+            "type": "boolean",
+            "description": "Whether the console's account menu offers Send feedback (`me/feedback`):\non unless the install, its instance admins, the usage report or update\nchecks turn it off."
           },
           "legal": {
             "$ref": "#/components/schemas/LegalLinksView",

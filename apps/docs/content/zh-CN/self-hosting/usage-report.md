@@ -90,6 +90,7 @@ docker compose up -d --wait
 
 ## 下一步
 
+- [来自控制台的反馈](feedback.md)：查看用户按下“发送反馈”时会发送什么。
 - [升级](upgrades.md)：更新 Kaeso，并选择向实例提供哪些版本。
 - [配置](configuration.md#更新)：在 `.env` 或 TOML 文件中设置报告和版本检查。
 - [要求](requirements.md#网络)：查看实例建立的每个连接。

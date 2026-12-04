@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kaeso_feedback SET wrapped_key = $2, key_id = $3 WHERE id = 1 AND wrapped_key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb89d49240a3df457c39688df3946f435bdbdda11ef290da7684452f09d0cbfe"
+}

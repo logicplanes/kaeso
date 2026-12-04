@@ -162,6 +162,10 @@ Under **Appearance**:
 
 Product names and model ids stay as they are in every language.
 
+## Send feedback
+
+**Send feedback**, in the same menu, tells Kaeso's maintainers about a problem or an idea. Choose **Problem**, **Idea** or **Something else**, write up to 2,000 characters, and decide whether they may answer you by email and whether to attach technical details: the version, how Kaeso runs, your browser and system, and the page without ids. **What's sent** shows the exact text before you send it. It goes through your install to `update.kaeso.app` and takes about a second; the dialog then shows its reference. Instance admins can turn it off ([feedback from the console](../self-hosting/feedback.md)).
+
 ## Leave an organization or delete your account
 
 **Leave organization**, under **Memberships**, takes you out of the organization and its projects and archives your keys there. Its only owner can't leave until someone else is an owner too.

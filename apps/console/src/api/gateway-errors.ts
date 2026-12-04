@@ -1675,6 +1675,31 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.noProviderKey", (v) =>
     t("errors.modelApi.noProviderKey", "This project has no provider key for {provider}. Ask an organization admin to add one under Providers.", v),
   ),
+  rule("errors.feedback.schema", () => t("errors.feedback.schema", "The feedback's schema must be 1.")),
+  rule("errors.feedback.kind", () => t("errors.feedback.kind", "Choose problem, idea or other as the kind.")),
+  rule("errors.feedback.write", () => t("errors.feedback.write", "Write a message.")),
+  rule("errors.feedback.tooLong", () => t("errors.feedback.tooLong", "A message has at most 2,000 characters.")),
+  rule("errors.feedback.character", () => t("errors.feedback.character", "The message holds a character that can't be sent; remove it.")),
+  rule("errors.feedback.replyTo", () => t("errors.feedback.replyTo", "Enter an email address Kaeso can answer at, such as ada@example.com.")),
+  rule("errors.feedback.details", () => t("errors.feedback.details", "The details no longer match this gateway; open the dialog again.")),
+  rule("errors.feedback.browser", () => t("errors.feedback.browser", "The browser must be a name and a major version, such as Firefox 140.")),
+  rule("errors.feedback.system", () => t("errors.feedback.system", "The system must be iPadOS, iOS, Android, ChromeOS, Windows, macOS or Linux.")),
+  rule("errors.feedback.page", () => t("errors.feedback.page", "The page must be a console route without ids, such as /orgs/$org/logs.")),
+  rule("errors.feedback.off", () => t("errors.feedback.off", "Sending feedback is turned off on this install.")),
+  rule("errors.feedback.unreachable", (v) => t("errors.feedback.unreachable", "{host} can't be reached right now; try again later.", v)),
+  rule("errors.feedback.closed", (v) => t("errors.feedback.closed", "{host} isn't taking feedback right now; try again later.", v)),
+  rule("errors.feedback.limited", (v) => t("errors.feedback.limited", "{host} takes no more feedback from this install for now; try again in {wait}.", v), {
+    wait: "wait",
+  }),
+  rule("errors.feedback.blocked", (v) => t("errors.feedback.blocked", "{host} refuses feedback from this install.", v)),
+  rule("errors.feedback.refused", (v) => t("errors.feedback.refused", "{host} refused the feedback; try again later.", v)),
+  rule("errors.feedback.proof", () => t("errors.feedback.proof", "The proof of work didn't finish in time; try again.")),
+  rule("errors.feedback.perUser", (v) => t("errors.feedback.perUser", "You sent a lot of feedback in the last hour; try again in {wait}.", v), {
+    wait: "wait",
+  }),
+  rule("errors.feedback.perInstance", (v) => t("errors.feedback.perInstance", "This install sent a lot of feedback today; try again in {wait}.", v), {
+    wait: "wait",
+  }),
   // Entries logged before the message changed.
   rule("errors.modelApi.noCredential", (v) =>
     t(

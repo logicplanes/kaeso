@@ -1,4 +1,6 @@
 import type {
+  FeedbackInfo,
+  InstanceFeedbackView,
   InstanceOrgUsage,
   InstanceOrgView,
   InstanceUserView,
@@ -260,6 +262,32 @@ export function usageReport(overrides: Partial<UsageReportView> = {}): UsageRepo
     last: null,
     last_error: null,
     notice: false,
+    ...overrides,
+  };
+}
+
+export function feedbackInfo(overrides: Partial<FeedbackInfo> = {}): FeedbackInfo {
+  return {
+    state: "ready",
+    stopped_by: null,
+    destination: "update.kaeso.app",
+    retry_at: null,
+    version: "40.4.2",
+    deploy: "compose",
+    reply_to: "ada@example.com",
+    max_message: 2000,
+    ...overrides,
+  };
+}
+
+export function instanceFeedback(overrides: Partial<InstanceFeedbackView> = {}): InstanceFeedbackView {
+  return {
+    enabled: true,
+    offered: true,
+    stopped_by: null,
+    destination: "update.kaeso.app",
+    key: { fingerprint: "b600306cfa76723f", registered_at: "2026-10-15T09:00:00Z" },
+    last_sent_at: "2026-10-15T09:00:01Z",
     ...overrides,
   };
 }

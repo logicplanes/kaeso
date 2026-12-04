@@ -162,6 +162,10 @@ Unter **Darstellung**:
 
 Produktnamen und Modell-IDs bleiben in jeder Sprache, wie sie sind.
 
+## Feedback senden
+
+**Feedback senden** im selben Menü schickt Kaesos Entwicklern ein Problem oder eine Idee. Wählen Sie **Problem**, **Idee** oder **Sonstiges**, schreiben Sie bis zu 2.000 Zeichen und entscheiden Sie, ob die Entwickler Ihnen per E-Mail antworten dürfen und ob technische Details angehängt werden: die Version, wie Kaeso läuft, Ihr Browser und System und die Seite ohne IDs. **Was gesendet wird** zeigt den genauen Text, bevor Sie ihn senden. Er geht über Ihre Installation an `update.kaeso.app` und braucht etwa eine Sekunde; danach zeigt der Dialog seine Referenz. Instanz-Admins können es ausschalten ([Feedback aus der Konsole](../self-hosting/feedback.md)).
+
 ## Organisation verlassen oder Konto löschen
 
 **Organisation verlassen** unter **Mitgliedschaften** nimmt Sie aus der Organisation und ihren Projekten und archiviert Ihre Schlüssel dort. Ihr einziger Inhaber kann sie erst verlassen, wenn jemand anderes ebenfalls Inhaber ist.

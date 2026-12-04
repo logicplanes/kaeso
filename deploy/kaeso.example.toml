@@ -7,6 +7,8 @@ shutdown_grace = "30s"
 search_engines = false
 # The anonymous daily usage report to update.kaeso.app; `false` never sends it.
 usage_report = true
+# Feedback people send from the console's account menu, through the gateway to update.kaeso.app; `false` hides it.
+feedback = true
 
 [server]
 header_read_timeout = "30s"

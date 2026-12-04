@@ -90,6 +90,7 @@ A daily count to the request is unique enough to follow an install from day to d
 
 ## Next steps
 
+- [Feedback from the console](feedback.md): See what people send when they press Send feedback.
 - [Upgrades](upgrades.md): Update Kaeso and choose which releases it's offered.
 - [Configuration](configuration.md#updates): Set the report and the release check in `.env` or the TOML file.
 - [Requirements](requirements.md#network): See every connection an install makes.
