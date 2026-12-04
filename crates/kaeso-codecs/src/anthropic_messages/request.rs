@@ -1123,10 +1123,13 @@ fn app_thinking_paths(r: &GenerateRequest, target: &Origin) -> Vec<String> {
         .iter()
         .enumerate()
         .flat_map(|(mi, m)| {
-            m.blocks.iter().enumerate().filter_map(move |(bi, b)| {
-                matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, target))
-                    .then(|| format!("messages[{mi}].content[{bi}]"))
-            })
+            m.blocks
+                .iter()
+                .enumerate()
+                .filter(
+                    |(_, b)| matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, target)),
+                )
+                .map(move |(bi, _)| format!("messages[{mi}].content[{bi}]"))
         })
         .collect()
 }
