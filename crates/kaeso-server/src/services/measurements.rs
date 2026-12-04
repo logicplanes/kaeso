@@ -1,5 +1,6 @@
+use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use kaeso_core::catalogue::Entry;
@@ -11,6 +12,7 @@ use kaeso_kpp::Usage;
 use kaeso_store::valkey::Valkey;
 use redis::Script;
 use time::OffsetDateTime;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::state::AppState;
@@ -23,46 +25,61 @@ const KEPT_MS: u64 = 7_200_000;
 const VALKEY_DEADLINE: Duration = Duration::from_millis(500);
 const FORMAT: &str = "2";
 
+/// How long a gateway's requests share the records it read. With `WRITE_EVERY`, a choice trails
+/// what another gateway measured by at most a second: a thousandth of the ten minutes an
+/// average spans.
+pub const REFRESH: time::Duration = time::Duration::milliseconds(500);
+/// How often a gateway writes the samples its requests took, all models in one call.
+pub const WRITE_EVERY: Duration = Duration::from_millis(500);
+// Models a gateway keeps read records or unwritten samples of; more are read or written by the
+// requests themselves.
+const MOST_KEPT: usize = 4096;
+// Models one call writes.
+const WRITE_BATCH: usize = 128;
+
 // The figures a model's record holds, each as a sum and a weight: first token, whole reply,
 // stream rate, reply rate and output tokens, in this order.
 const FIGURES: usize = 5;
 
-// KEYS[1] the model's record; ARGV: now in ms, the window in ms, how long to keep the key in
-// ms, then each figure's new value or -1. The record is the format, a sum and a weight for
-// each figure, and when it was last aged.
-const RECORD: &str = r"
-local now, window = tonumber(ARGV[1]), tonumber(ARGV[2])
-local n = #ARGV - 3
-local sums, weights, at = {}, {}, now
-for i = 1, n do sums[i], weights[i] = 0, 0 end
-local stored = redis.call('GET', KEYS[1])
-if stored then
-  local parts = {}
-  for p in string.gmatch(stored, '%S+') do parts[#parts + 1] = p end
-  if parts[1] == '2' and #parts == 2 * n + 2 then
-    for i = 1, n do
-      sums[i], weights[i] = tonumber(parts[2 * i]) or 0, tonumber(parts[2 * i + 1]) or 0
+// KEYS: the models' records; ARGV: now in ms, the window in ms, how long to keep a key in ms,
+// the number of figures, then for each key each figure's sum and weight of new samples, already
+// aged to now. A record is the format, a sum and a weight for each figure, and when it was last
+// aged: the format gateways that write one sample at a time also write.
+const MERGE: &str = r"
+local now, window, kept, n = tonumber(ARGV[1]), tonumber(ARGV[2]), ARGV[3], tonumber(ARGV[4])
+for k = 1, #KEYS do
+  local sums, weights, at = {}, {}, now
+  for i = 1, n do sums[i], weights[i] = 0, 0 end
+  local stored = redis.call('GET', KEYS[k])
+  if stored then
+    local parts = {}
+    for p in string.gmatch(stored, '%S+') do parts[#parts + 1] = p end
+    if parts[1] == '2' and #parts == 2 * n + 2 then
+      for i = 1, n do
+        sums[i], weights[i] = tonumber(parts[2 * i]) or 0, tonumber(parts[2 * i + 1]) or 0
+      end
+      at = tonumber(parts[2 * n + 2]) or now
     end
-    at = tonumber(parts[2 * n + 2]) or now
   end
+  if now > at then
+    local keep = math.exp((at - now) / window)
+    for i = 1, n do sums[i], weights[i] = sums[i] * keep, weights[i] * keep end
+    at = now
+  end
+  local out = {'2'}
+  local base = 4 + (k - 1) * 2 * n
+  for i = 1, n do
+    local s, w = tonumber(ARGV[base + 2 * i - 1]), tonumber(ARGV[base + 2 * i])
+    if w > 0 then sums[i], weights[i] = sums[i] + s, weights[i] + w end
+    out[#out + 1] = string.format('%.3f %.4f', sums[i], weights[i])
+  end
+  out[#out + 1] = string.format('%.0f', at)
+  redis.call('SET', KEYS[k], table.concat(out, ' '), 'PX', kept)
 end
-if now > at then
-  local keep = math.exp((at - now) / window)
-  for i = 1, n do sums[i], weights[i] = sums[i] * keep, weights[i] * keep end
-  at = now
-end
-local out = {'2'}
-for i = 1, n do
-  local v = tonumber(ARGV[3 + i])
-  if v >= 0 then sums[i], weights[i] = sums[i] + v, weights[i] + 1 end
-  out[#out + 1] = string.format('%.3f %.4f', sums[i], weights[i])
-end
-out[#out + 1] = string.format('%.0f', at)
-redis.call('SET', KEYS[1], table.concat(out, ' '), 'PX', ARGV[3])
-return 1
+return #KEYS
 ";
 
-static RECORD_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(RECORD));
+static MERGE_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(MERGE));
 
 // The organization's account at a provider and the model it calls: a line such as
 // `claude-opus-latest` is measured as the model it points at now.
@@ -91,6 +108,10 @@ impl Measuring {
             provider: entry.provider.clone(),
             model: entry.called().to_owned(),
         }
+    }
+
+    pub fn key(&self, valkey: &Valkey) -> String {
+        key(valkey, self.org, &self.provider, &self.model)
     }
 }
 
@@ -229,40 +250,58 @@ fn millis(at: OffsetDateTime) -> i64 {
     i64::try_from(at.unix_timestamp_nanos() / 1_000_000).unwrap_or(i64::MAX)
 }
 
-#[allow(clippy::cast_precision_loss)]
-pub fn parse(stored: &str, now: OffsetDateTime) -> Option<Measured> {
-    let mut parts = stored.split(' ');
-    if parts.next()? != FORMAT {
-        return None;
-    }
-    let numbers: Vec<f64> = parts
-        .map(|p| p.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0))
-        .collect::<Option<_>>()?;
-    let (&at, pairs) = numbers.split_last()?;
-    let (pairs, []) = pairs.as_chunks::<2>() else {
-        return None;
-    };
-    let [first_token, reply, stream_rate, reply_rate, output] = pairs else {
-        return None;
-    };
-    let keep = (-(millis(now) as f64 - at).max(0.0) / WINDOW_MS).exp();
-    let figure = |&[sum, weight]: &[f64; 2]| {
-        if weight > 0.0 {
-            Figure {
-                mean: sum / weight,
-                weight: weight * keep,
-            }
-        } else {
-            Figure::default()
+/// A model's record as Valkey holds it: a sum and a weight for each figure, aged to `at`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Record {
+    pairs: [[f64; 2]; FIGURES],
+    at: f64,
+}
+
+impl Record {
+    pub fn parse(stored: &str) -> Option<Record> {
+        let mut parts = stored.split(' ');
+        if parts.next()? != FORMAT {
+            return None;
         }
-    };
-    Some(Measured {
-        first_token: figure(first_token),
-        reply: figure(reply),
-        stream_rate: figure(stream_rate),
-        reply_rate: figure(reply_rate),
-        output: figure(output),
-    })
+        let numbers: Vec<f64> = parts
+            .map(|p| p.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0))
+            .collect::<Option<_>>()?;
+        let (&at, pairs) = numbers.split_last()?;
+        let (pairs, []) = pairs.as_chunks::<2>() else {
+            return None;
+        };
+        Some(Record {
+            pairs: <[[f64; 2]; FIGURES]>::try_from(pairs).ok()?,
+            at,
+        })
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    pub fn aged(&self, now: OffsetDateTime) -> Measured {
+        let keep = (-(millis(now) as f64 - self.at).max(0.0) / WINDOW_MS).exp();
+        let figure = |&[sum, weight]: &[f64; 2]| {
+            if weight > 0.0 {
+                Figure {
+                    mean: sum / weight,
+                    weight: weight * keep,
+                }
+            } else {
+                Figure::default()
+            }
+        };
+        let [first_token, reply, stream_rate, reply_rate, output] = &self.pairs;
+        Measured {
+            first_token: figure(first_token),
+            reply: figure(reply),
+            stream_rate: figure(stream_rate),
+            reply_rate: figure(reply_rate),
+            output: figure(output),
+        }
+    }
+}
+
+pub fn parse(stored: &str, now: OffsetDateTime) -> Option<Measured> {
+    Record::parse(stored).map(|r| r.aged(now))
 }
 
 /// Reads measurements on their own, for the console; a request reads them with its cooldowns.
@@ -291,24 +330,184 @@ pub async fn read(valkey: &Valkey, keys: &[String]) -> Option<Vec<Option<String>
     }
 }
 
-pub async fn record(valkey: &Valkey, at: &Measuring, sample: Sample, now: OffsetDateTime) {
-    let values = sample.values();
-    if values.iter().all(|v| *v < 0.0) {
-        return;
-    }
-    let mut conn = valkey.conn();
-    let mut script = RECORD_SCRIPT.key(key(valkey, at.org, &at.provider, &at.model));
-    script.arg(millis(now)).arg(WINDOW_MS).arg(KEPT_MS);
-    for v in values {
-        script.arg(v);
-    }
-    match tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await {
-        Ok(Ok(_)) => {}
-        Ok(Err(e)) => {
-            tracing::warn!(error = %e, "cannot share a route measurement through Valkey");
+// Samples a gateway took since its last write, a sum and a weight for each figure, aged to `at`
+// the way Valkey ages a record, so one write adds what writing each sample would have.
+#[derive(Clone, Copy, Debug)]
+struct Unwritten {
+    pairs: [[f64; 2]; FIGURES],
+    at: f64,
+}
+
+impl Unwritten {
+    fn age_to(&mut self, now: f64) {
+        if now > self.at {
+            let keep = ((self.at - now) / WINDOW_MS).exp();
+            for [sum, weight] in &mut self.pairs {
+                *sum *= keep;
+                *weight *= keep;
+            }
+            self.at = now;
         }
-        Err(_) => tracing::warn!("sharing a route measurement through Valkey took too long"),
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Read {
+    record: Option<Record>,
+    at: OffsetDateTime,
+}
+
+/// What one gateway holds of the measurements: the records it read in the last `REFRESH`,
+/// which its requests share instead of reading them each, and the samples it hasn't written.
+#[derive(Debug, Default)]
+pub struct Measurements {
+    read: Mutex<HashMap<String, Read>>,
+    unwritten: Mutex<HashMap<String, Unwritten>>,
+}
+
+impl Measurements {
+    /// The keys a request has to read: those this gateway read longer than `REFRESH` ago, or never.
+    pub fn stale(&self, keys: &[String], now: OffsetDateTime) -> Vec<String> {
+        let read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+        keys.iter()
+            .filter(|k| read.get(*k).is_none_or(|r| now - r.at >= REFRESH))
+            .cloned()
+            .collect()
+    }
+
+    /// Keeps what a request read for its `stale` keys, then gives the records of all its keys.
+    /// Without an answer from Valkey the stale keys are forgotten, and a request whose keys
+    /// aren't all fresh compares nothing, as when nothing can be read.
+    #[allow(clippy::significant_drop_tightening)]
+    pub fn records(
+        &self,
+        keys: &[String],
+        stale: &[String],
+        answer: Option<Vec<Option<String>>>,
+        now: OffsetDateTime,
+    ) -> Option<Vec<Option<Record>>> {
+        let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+        match answer {
+            Some(values) => {
+                if read.len() + stale.len() > MOST_KEPT {
+                    read.retain(|_, r| now - r.at < REFRESH);
+                }
+                for (key, value) in stale.iter().zip(values) {
+                    if read.len() < MOST_KEPT || read.contains_key(key) {
+                        let record = value.as_deref().and_then(Record::parse);
+                        read.insert(key.clone(), Read { record, at: now });
+                    }
+                }
+            }
+            None => {
+                for key in stale {
+                    read.remove(key);
+                }
+            }
+        }
+        keys.iter()
+            .map(|k| {
+                read.get(k)
+                    .filter(|r| now - r.at < REFRESH)
+                    .map(|r| r.record)
+            })
+            .collect()
+    }
+
+    /// Keeps a sample of the model whose record is `key` for the next write.
+    #[allow(clippy::cast_precision_loss)]
+    pub fn add(&self, key: String, sample: Sample, now: OffsetDateTime) {
+        let values = sample.values();
+        if values.iter().all(|v| *v < 0.0) {
+            return;
+        }
+        let now = millis(now) as f64;
+        let mut unwritten = self
+            .unwritten
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if unwritten.len() >= MOST_KEPT && !unwritten.contains_key(&key) {
+            return;
+        }
+        let kept = unwritten.entry(key).or_insert(Unwritten {
+            pairs: [[0.0; 2]; FIGURES],
+            at: now,
+        });
+        kept.age_to(now);
+        for ([sum, weight], v) in kept.pairs.iter_mut().zip(values) {
+            if v >= 0.0 {
+                *sum += v;
+                *weight += 1.0;
+            }
+        }
+    }
+
+    /// Writes every sample kept since the last write, up to `WRITE_BATCH` models a call. A call
+    /// that fails drops the samples it and the calls after it held: Valkey is likely unreachable,
+    /// and a stopping gateway shouldn't wait out every call's deadline.
+    pub async fn write(&self, valkey: &Valkey, now: OffsetDateTime) {
+        let taken = std::mem::take(
+            &mut *self
+                .unwritten
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        if taken.is_empty() {
+            return;
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let ms = millis(now) as f64;
+        let models: Vec<(String, Unwritten)> = taken.into_iter().collect();
+        let mut left = models.len();
+        for batch in models.chunks(WRITE_BATCH) {
+            let mut script = MERGE_SCRIPT.prepare_invoke();
+            script
+                .arg(millis(now))
+                .arg(WINDOW_MS)
+                .arg(KEPT_MS)
+                .arg(FIGURES);
+            for (key, unwritten) in batch {
+                let mut unwritten = *unwritten;
+                unwritten.age_to(ms);
+                script.key(key);
+                for [sum, weight] in unwritten.pairs {
+                    script.arg(sum).arg(weight);
+                }
+            }
+            let mut conn = valkey.bulk();
+            match tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await
+            {
+                Ok(Ok(_)) => left -= batch.len(),
+                Ok(Err(e)) => {
+                    tracing::warn!(error = %e, models = left, "cannot share route measurements through Valkey");
+                    return;
+                }
+                Err(_) => {
+                    tracing::warn!(
+                        models = left,
+                        "sharing route measurements through Valkey took too long"
+                    );
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Writes the gateway's samples every `WRITE_EVERY`, and once more when it stops.
+pub fn spawn_writer(state: AppState, stop: CancellationToken) {
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                () = stop.cancelled() => return,
+                () = tokio::time::sleep(WRITE_EVERY) => {}
+            }
+            state
+                .measurements
+                .write(&state.valkey, state.clock.now())
+                .await;
+        }
+    });
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -380,7 +579,7 @@ impl Compared {
             .collect()
     }
 
-    /// `read` holds a value for each of `keys()`, or nothing when Valkey gave no answer.
+    /// `read` holds a record for each of `keys()`, or nothing when Valkey gave no answer.
     #[allow(clippy::too_many_arguments)]
     pub fn scores(
         &self,
@@ -388,7 +587,7 @@ impl Compared {
         catalogue: &Catalogue,
         providers: &OrgProviders,
         ask: Ask,
-        read: Option<&[Option<String>]>,
+        read: Option<&[Option<Record>]>,
         now: OffsetDateTime,
         usable: &dyn Fn(CatalogueModelId) -> bool,
     ) -> Scores {
@@ -399,10 +598,10 @@ impl Compared {
             .iter()
             .map(|m| {
                 let stored = match (&m.at, values.as_mut()) {
-                    (Some(_), Some(values)) => values.next().and_then(Option::as_deref),
+                    (Some(_), Some(values)) => values.next().copied().flatten(),
                     _ => None,
                 };
-                stored.and_then(|s| parse(s, now)).unwrap_or_default()
+                stored.map(|r| r.aged(now)).unwrap_or_default()
             })
             .collect();
         let output =
@@ -527,6 +726,70 @@ mod tests {
         ] {
             assert_eq!(parse(unread, at), None, "{unread}");
         }
+    }
+
+    #[test]
+    fn a_gateway_reads_a_record_again_only_after_the_refresh() {
+        let at = OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap();
+        let m = Measurements::default();
+        let keys = vec!["fast".to_owned(), "new".to_owned()];
+        assert_eq!(m.stale(&keys, at), keys, "never read");
+        let stored = record(&[(300.0, 1.0); FIGURES], at);
+        let read = m
+            .records(&keys, &keys, Some(vec![Some(stored.clone()), None]), at)
+            .unwrap();
+        assert_eq!(read, vec![Record::parse(&stored), None]);
+
+        let soon = at + REFRESH - time::Duration::milliseconds(1);
+        assert!(m.stale(&keys, soon).is_empty());
+        assert_eq!(
+            m.records(&keys, &[], None, soon),
+            Some(read),
+            "a request that reads nothing keeps the shared records, whatever its cooldowns got"
+        );
+
+        let later = at + REFRESH;
+        assert_eq!(m.stale(&keys, later), keys);
+        assert_eq!(
+            m.records(&keys, &keys, None, later),
+            None,
+            "no answer from Valkey: nothing to compare"
+        );
+        assert_eq!(m.stale(&keys, later), keys, "and nothing kept");
+    }
+
+    #[test]
+    fn samples_kept_for_a_write_add_up_as_if_written_one_at_a_time() {
+        let at = OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap();
+        let m = Measurements::default();
+        let whole = |ms: u64, output: u64| Sample {
+            reply: Some(Duration::from_millis(ms)),
+            output: Some(output),
+            ..Sample::default()
+        };
+        m.add("model".to_owned(), whole(1000, 100), at);
+        m.add(
+            "model".to_owned(),
+            whole(400, 300),
+            at + time::Duration::minutes(10),
+        );
+        m.add("model".to_owned(), Sample::default(), at);
+        let kept = m.unwritten.lock().unwrap();
+        assert_eq!(kept.len(), 1, "a sample without numbers keeps nothing");
+        let model = kept.get("model").unwrap();
+        let fade = (-1.0f64).exp();
+        let [streams, [reply, replies], _, _, [output, outputs]] = model.pairs;
+        assert!((reply - (1000.0 * fade + 400.0)).abs() < 1e-6, "{reply}");
+        assert!((replies - (fade + 1.0)).abs() < 1e-9, "{replies}");
+        assert!((output - (100.0 * fade + 300.0)).abs() < 1e-6, "{output}");
+        assert!((outputs - replies).abs() < 1e-9);
+        assert!(
+            streams.iter().all(|v| v.abs() < f64::EPSILON),
+            "streams stay unmeasured"
+        );
+        #[allow(clippy::cast_precision_loss)]
+        let ten = millis(at + time::Duration::minutes(10)) as f64;
+        assert!((model.at - ten).abs() < 1.0);
     }
 
     #[test]

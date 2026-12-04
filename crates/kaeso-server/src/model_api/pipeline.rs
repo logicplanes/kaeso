@@ -304,7 +304,9 @@ impl Recording {
             crate::services::guardrails::rules::mask_logged(&mut o);
             sink.finish_charged(&state, o, done).await;
             if let Some((at, sample)) = sample {
-                measurements::record(&state.valkey, &at, sample, state.clock.now()).await;
+                state
+                    .measurements
+                    .add(at.key(&state.valkey), sample, state.clock.now());
             }
         });
         (noted, charged)
@@ -4075,21 +4077,25 @@ async fn route(
             model: *model,
         })
         .collect();
-    let also = compared
+    let measured = compared
         .as_ref()
         .map(measurements::Compared::keys)
         .unwrap_or_default();
+    let stale = state.measurements.stale(&measured, state.clock.now());
     let (mut held_steps, read) = state
         .cooldowns
-        .lookup_with(&state.valkey, &steps, &also, state.clock.now())
+        .lookup_with(&state.valkey, &steps, &stale, state.clock.now())
         .await;
+    let records = state
+        .measurements
+        .records(&measured, &stale, read, state.clock.now());
     let scores = compared.as_ref().map(|c| {
         c.scores(
             state,
             catalogue,
             &sh.models.providers,
             ask,
-            read.as_deref(),
+            records.as_deref(),
             state.clock.now(),
             &|m| access.allows(m.uuid()),
         )
