@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { playgroundModel } from "~/test/fixtures/project-logs";
 import { columnsOf, conversationJson, conversationMarkdown, exportName, saveText, type Conversation } from "./export";
 import { newResponse, type ResponseState, type Turn } from "./responses";
@@ -72,14 +72,14 @@ const conversation = (): Conversation => ({
 
 describe("the playground export", () => {
   it("writes where a box is in the reader's language", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(conversationMarkdown(conversation())).toContain("- where: oben 1, unten 2, links 3, rechts 4");
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     expect(conversationMarkdown(conversation())).toContain("- where: 上边 1，下边 2，左边 3，右边 4");
   });
 
   it("writes its labels with the punctuation of the reader's language", async () => {
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     const md = conversationMarkdown(conversation());
     expect(md).toContain("参数：`temperature=0.2`");
     expect(md).toContain("附件：receipt.png (image/png)");

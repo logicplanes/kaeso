@@ -1,5 +1,7 @@
 import { formatMessage, preferredUiLocale, UI_LOCALES, type MessageValues, type UiLocale, type UiMessages } from "@logicplanes/kaeso-ui/i18n";
 import type { LocaleProvider } from "@logicplanes/kaeso-ui/i18n";
+import type { AnyRouter } from "@tanstack/react-router";
+import type { Catalog } from "./translated";
 import { readStored, writeStored } from "~/storage";
 
 export type Locale = UiLocale;
@@ -33,9 +35,9 @@ export function storeChoice(choice: LocaleChoice): void {
   writeStored(STORAGE_KEY, choice === "auto" ? null : choice);
 }
 
-const catalogs: Record<Exclude<Locale, "en">, () => Promise<{ default: UiMessages }>> = {
-  de: () => import("./locales/de"),
-  "zh-CN": () => import("./locales/zh-CN"),
+const catalogs: Record<Exclude<Locale, "en">, () => Promise<Catalog>> = {
+  de: () => import("virtual:kaeso-catalog/de"),
+  "zh-CN": () => import("virtual:kaeso-catalog/zh-CN"),
 };
 
 export interface Loaded {
@@ -46,15 +48,21 @@ export interface Loaded {
 }
 
 let provider: typeof LocaleProvider | undefined;
+let routes: AnyRouter | undefined;
+
+export function translateRoutes(router: AnyRouter): void {
+  routes = router;
+}
 
 export async function load(next: Locale): Promise<Loaded> {
   const english: Loaded = { locale: "en", messages: {}, ui: {}, provider };
   if (next === "en") return english;
   try {
-    const library = import("./library");
-    const [own, { LocaleProvider: libraryProvider }, ui] = await Promise.all([catalogs[next](), library, library.then((m) => m.loadUiMessages(next))]);
-    provider = libraryProvider;
-    return { locale: next, messages: own.default, ui, provider };
+    const translated = import("./translated");
+    const own = catalogs[next]().catch(() => undefined);
+    const loaded = await (await translated).translate(next, own, routes);
+    provider = loaded.provider;
+    return loaded;
   } catch {
     return english;
   }

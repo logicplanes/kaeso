@@ -68,7 +68,9 @@ The sidebar's menus and the calendar also load once the page is idle, so the fir
 - Give code that the entry imports, but that later pages use, a module of its own.
 - Load what the first paint doesn't draw when it is used, or when the page is idle.
 
-The check counts the gzipped JavaScript a route loads first. It measures each content hash in a file name as a stand-in of the same length that depends only on the file the name points to: a chunk's hash changes whenever a chunk it imports changes, and new hashes gzip a little differently, so a change elsewhere would move a route's number by up to 0.1 kB. Each line says how many bytes are left under the ceiling, or how many over it.
+German and Chinese texts load by route the same way: the entry holds none, a language's first texts load before the first paint, and each route brings the texts its code can show ([catalogs by route](../translations.md#catalogs-by-route)).
+
+The check counts the gzipped JavaScript a route loads first, in English and, with the texts they load first, in German and Chinese. It measures each content hash in a file name as a stand-in of the same length that depends only on the file the name points to: a chunk's hash changes whenever a chunk it imports changes, and new hashes gzip a little differently, so a change elsewhere would move a route's number by up to 0.1 kB. Each line says how many bytes are left under the ceiling, or how many over it.
 
 ## Errors
 

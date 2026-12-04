@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { axisLabelIndexes } from "@logicplanes/kaeso-ui";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { analyticsGranularity, bucketAxisLabel, bucketLabel, bucketsBetween, granularity, mondayOf, partialBuckets, spansYears } from "./buckets";
 import { periodSearch } from "./period";
 import { comparedWith, presetDays, resolvePeriod } from "./presets";
@@ -177,7 +177,7 @@ describe("the period in the address", () => {
 
 describe("buckets in German and Chinese", () => {
   it("label days, weeks and months in the language's own form", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(bucketLabel("2026-08-03", "week")).toBe("Woche vom 3. Aug.");
     expect(bucketLabel("2026-01-05", "week")).toBe("Woche vom 5. Jan. 2026");
     expect(bucketLabel("2026-08-01", "month")).toBe("Aug. 2026");
@@ -185,7 +185,7 @@ describe("buckets in German and Chinese", () => {
     expect(bucketLabel("2027-01-01", "day")).toBe("1. Jan. 2027");
     expect(bucketAxisLabel("2026-08-03", "week")).toBe("3. Aug.");
     expect(bucketAxisLabel("2027-01-01", "month")).toBe("2027");
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     expect(bucketLabel("2026-08-03", "week")).toBe("8月3日 起的一周");
     expect(bucketLabel("2026-08-01", "month")).toBe("2026年8月");
     expect(bucketAxisLabel("2026-01-05", "week")).toBe("2026年1月5日");

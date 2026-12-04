@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
-import { apply, load, type Locale } from "~/i18n";
+import { type Locale } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import englishErrors from "~/i18n/locales/en/errors.json";
 import { agentRightIds } from "./vocabulary-agents";
 
@@ -12,7 +13,7 @@ const { pattern, rules } = await import("./gateway-errors");
 const { knownRights, rightEnglish } = await import("./vocabulary");
 
 const speak = async (l: Locale) => {
-  apply(await load(l));
+  await applyLanguage(l);
   setFormatLocale(l);
 };
 afterEach(() => speak("en"));

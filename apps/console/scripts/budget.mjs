@@ -6,21 +6,32 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
+// the UI library's (see .vite/catalogs.json); most of those first texts are the gateway's error messages.
 export const BUDGETS = [
   // Every gateway message has a rule in api/gateway-errors.ts, and the rules and the English error catalog load with
   // the entry, so the sign-in page grows a little with each new message. The entry also names each route's loader.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145 },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145, languages: { de: 198, "zh-CN": 197 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
   // their icons (65 B, 72 B) and the Evals route (91 B).
-  { name: "project overview", route: "src/routes/_app/orgs/$org/projects/$project/index.tsx", also: ["src/auth/route-gates.ts"], target: 180, ceiling: 219.21 },
+  {
+    name: "project overview",
+    route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
+    also: ["src/auth/route-gates.ts"],
+    target: 180,
+    ceiling: 219.21,
+    languages: { de: 275.5, "zh-CN": 275 },
+  },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
   // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
   // Evals route (92 B).
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.22 },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.22, languages: { de: 277.5, "zh-CN": 276.5 } },
 ];
+
+const CATALOGS = ".vite/catalogs.json";
 
 const HASH_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const HASH = /^[\w-]{6,16}$/;
@@ -169,19 +180,50 @@ export function checkBudgets({ root = ROOT, dist = join(root, "dist"), budgets =
     }
     const keys = new Set(initial);
     for (const k of [...routeKeys, ...also.map((a) => a.key)]) closure(k, keys);
-    const bytes = Math.round(
-      [...keys]
-        .map((k) => manifest[k]?.file)
-        .filter((f) => f?.endsWith(".js"))
-        .reduce((sum, f) => sum + gz(f), 0),
-    );
+    const bytesOf = (set) =>
+      Math.round(
+        [...set]
+          .map((k) => manifest[k]?.file)
+          .filter((f) => f?.endsWith(".js"))
+          .reduce((sum, f) => sum + gz(f), 0),
+      );
+    const bytes = bytesOf(keys);
     const kb = bytes / 1024;
     const left = Math.round(b.ceiling * 1024) - bytes;
     const target = kb <= b.target ? "within the target" : `target ${b.target} kB not met`;
     const ceiling = left >= 0 ? `ok, ${left} B left` : `EXCEEDED by ${-left} B`;
     (left >= 0 ? notes : problems).push(`budget: ${b.name}: ${kb.toFixed(1)} kB gzipped JS; ceiling ${b.ceiling} kB ${ceiling}; ${target}`);
+    for (const [language, limit] of Object.entries(b.languages ?? {})) {
+      const files = languageFiles(language, routeChain(b.route));
+      if (typeof files === "string") {
+        problems.push(`budget: ${b.name} (${language}): ${files}`);
+        continue;
+      }
+      const all = new Set(keys);
+      for (const k of files) closure(k, all);
+      const total = bytesOf(all);
+      const room = Math.round(limit * 1024) - total;
+      (room >= 0 ? notes : problems).push(
+        `budget: ${b.name} (${language}): ${(total / 1024).toFixed(1)} kB gzipped JS; ceiling ${limit} kB ${room >= 0 ? `ok, ${room} B left` : `EXCEEDED by ${-room} B`}`,
+      );
+    }
   }
   return { notes, problems };
+
+  // What a German or Chinese first paint loads besides the English one: the console's shell texts and those of each route
+  // on the way to the page, the code that loads them, and the UI library's texts.
+  function languageFiles(language, chain) {
+    const report = existsSync(join(dist, CATALOGS)) ? JSON.parse(readFileSync(join(dist, CATALOGS), "utf8"))[language] : undefined;
+    if (!report) return `the build has no catalogs in ${CATALOGS}`;
+    const byFile = new Map(Object.entries(manifest).map(([k, c]) => [c.file, k]));
+    const loader = "src/i18n/translated.ts";
+    const library = [...closure(loader)]
+      .flatMap((k) => manifest[k].dynamicImports ?? [])
+      .find((k) => new RegExp(`/dist/chunks/${language}-[\\w-]+\\.js$`).test(k));
+    const catalogs = [report.shell, ...chain.map((r) => report.routes[r]).filter(Boolean)].map((f) => byFile.get(f));
+    if (!manifest[loader] || !library || catalogs.some((k) => !k)) return "can't find the chunks that load its texts";
+    return [loader, library, ...catalogs];
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

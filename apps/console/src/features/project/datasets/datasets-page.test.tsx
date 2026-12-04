@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { DatasetItemView, DatasetView, FromLogsAdded } from "~/api/generated/types";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
@@ -95,7 +95,7 @@ describe("dataset text", () => {
   });
 
   it("joins what copying left out with the reader's semicolon", async () => {
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     expect(leftOut({ added: 0, no_content: 2, not_text: 0, unwritable: 0, too_large: 0, not_found: 1, capped: false })).toBe(
       "已省略：2 个没有记录内容；1 个不在日志中",
     );

@@ -5,7 +5,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { LinkProvider, ThemeProvider, TooltipProvider } from "@logicplanes/kaeso-ui";
-import { apply, load, type Locale } from "~/i18n";
+import { apply, load, translateRoutes, type Locale } from "~/i18n";
 import { I18nProvider } from "~/i18n/provider";
 import { queryClient } from "~/query";
 import { createAppRouter } from "~/router";
@@ -41,6 +41,7 @@ async function providers(children: ReactNode, locale: Locale): Promise<ReactNode
 export async function renderApp(path: string, { locale = "en" }: { locale?: Locale } = {}): Promise<RenderedApp> {
   window.history.replaceState(null, "", path);
   const router = createAppRouter();
+  translateRoutes(router);
   onTestFinished(() => router.history.destroy());
   const view = render(await providers(<RouterProvider router={router} />, locale));
   await waitFor(() => expect(router.state.resolvedLocation && router.state.status === "idle").toBe(true));

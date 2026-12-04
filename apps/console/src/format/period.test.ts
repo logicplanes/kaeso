@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { expiryRequest } from "~/kaeso/expiry-picker";
 import { dayLabel, daysBetween, fullDayLabel, monthLabel, parseDay, periodSearch, previousPeriod, utcDay } from "./period";
 import { pickedDay, pickerDate } from "./picked-day";
@@ -87,11 +87,11 @@ describe("day labels", () => {
   });
 
   it("are written the German and Chinese way", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(dayLabel("2026-01-05")).toBe("5. Jan.");
     expect(monthLabel("2026-01-05")).toBe("Jan. 2026");
     expect(fullDayLabel("2026-01-05")).toBe("5. Jan. 2026");
-    apply(await load("zh-CN"));
+    await applyLanguage("zh-CN");
     expect(dayLabel("2026-01-05")).toBe("1月5日");
     expect(monthLabel("2026-01-05")).toBe("2026年1月");
     expect(fullDayLabel("2026-01-05")).toBe("2026年1月5日");

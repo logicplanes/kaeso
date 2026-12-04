@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { catalogModules } from "./catalogs.mjs";
+import { catalogPlan, extract } from "./i18n.mjs";
+
+describe("the catalogs a translated language loads", () => {
+  const plan = catalogPlan();
+
+  it("put the frame, the shared words and the gateway's errors first, and leave each page's own texts to its route", () => {
+    expect(plan.problems).toEqual([]);
+    expect(plan.shell).toEqual(expect.arrayContaining(["shell.loading", "common.save", "errors.sessionEnded"]));
+    const logs = plan.routes.get("/_app/orgs/$org/projects/$project/logs");
+    expect(logs?.file).toBe("src/routes/_app/orgs/$org/projects/$project/logs.tsx");
+    expect(logs?.texts).toEqual(expect.arrayContaining(["logs.inspector.overview"]));
+    expect(plan.shell).not.toContain("logs.inspector.overview");
+    expect(plan.routes.get("/_app/settings/about")?.texts).toContain("account.about.tagline");
+  });
+
+  it("hold every text of the source, each route's at most once beside the shell's", () => {
+    const shell = new Set(plan.shell);
+    const everywhere = new Set([...shell, ...[...plan.routes.values()].flatMap((r) => r.texts)]);
+    expect([...extract().keys.keys()].filter((k) => !everywhere.has(k))).toEqual([]);
+    for (const { texts } of plan.routes.values()) expect(texts.filter((k) => shell.has(k))).toEqual([]);
+  });
+
+  it("give routes with the same texts one catalog and leave out what a language lacks", () => {
+    const routes = new Map([
+      ["/a", { file: "src/routes/a.tsx", texts: ["keys.title"] }],
+      ["/b", { file: "src/routes/b.tsx", texts: ["keys.title"] }],
+      ["/c", { file: "src/routes/c.tsx", texts: ["logs.title", "logs.missing"] }],
+    ]);
+    const modules = catalogModules({ shell: ["common.save"], routes, problems: [] }, (locale) => ({
+      "common.save": `save in ${locale}`,
+      "keys.title": `keys in ${locale}`,
+      "logs.title": `logs in ${locale}`,
+    }));
+    expect(modules.get("de")).toBe(
+      'export const shell = {"common.save":"save in de"};\nexport const routes = {' +
+        '"/a": () => import("virtual:kaeso-catalog/de-0"), "/b": () => import("virtual:kaeso-catalog/de-0"), "/c": () => import("virtual:kaeso-catalog/de-1")};',
+    );
+    expect(modules.get("de-1")).toBe('export default {"logs.title":"logs in de"};');
+    expect(modules.get("zh-CN-0")).toBe('export default {"keys.title":"keys in zh-CN"};');
+    expect([...modules.keys()].sort()).toEqual(["de", "de-0", "de-1", "zh-CN", "zh-CN-0", "zh-CN-1"]);
+  });
+});

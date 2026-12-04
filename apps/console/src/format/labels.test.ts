@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
-import { apply, load, type Locale } from "~/i18n";
+import { type Locale } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import {
   accessLabel,
   dialectLabel,
@@ -21,7 +22,7 @@ import {
 } from "./labels";
 
 const speak = async (l: Locale) => {
-  apply(await load(l));
+  await applyLanguage(l);
   setFormatLocale(l);
 };
 afterEach(() => setFormatLocale("en"));

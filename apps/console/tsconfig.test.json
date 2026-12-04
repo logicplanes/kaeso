@@ -5,6 +5,6 @@
     "types": ["vite/client", "node"],
     "allowJs": true
   },
-  "include": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test"],
+  "include": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test", "src/**/*.d.ts"],
   "exclude": []
 }

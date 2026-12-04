@@ -1,12 +1,13 @@
 import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
 import { afterEach, describe, expect, it } from "vitest";
-import { apply, load, type Locale } from "~/i18n";
+import { type Locale } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { apiError, json, noContent, on, requests } from "~/test/network";
 import { api, data, ifMatch } from "./client";
 import { ApiError, isApiError } from "./errors";
 
 const speak = async (l: Locale) => {
-  apply(await load(l));
+  await applyLanguage(l);
   setFormatLocale(l);
 };
 afterEach(() => setFormatLocale("en"));

@@ -153,6 +153,44 @@ describe("the bundle budgets", () => {
     expect(drawn.filter((h) => "BCD".includes(h[0])).length / drawn.length).toBeCloseTo(0.76, 1);
   });
 
+  it("add to a route's first load in German what German loads first: the shell's and the route's texts, their loader and the library's texts", () => {
+    const translated = {
+      ...manifest,
+      "src/i18n/translated.ts": {
+        file: "assets/translated-Bq2Lw8x.js",
+        name: "translated",
+        isDynamicEntry: true,
+        dynamicImports: ["../../packages/ui/dist/chunks/de-CdlagGzS.js"],
+      },
+      "../../packages/ui/dist/chunks/de-CdlagGzS.js": { file: "assets/de-CdlagGzS-Dm4Kq1p.js", name: "de-CdlagGzS", isDynamicEntry: true },
+      "virtual:kaeso-catalog/de": { file: "assets/de-Bz7Rk2m.js", name: "de", isDynamicEntry: true },
+      "virtual:kaeso-catalog/de-0": { file: "assets/de-0-Cy3Pn5w.js", name: "de-0", isDynamicEntry: true },
+      "virtual:kaeso-catalog/de-1": { file: "assets/de-1-Dk8Tq4z.js", name: "de-1", isDynamicEntry: true },
+    };
+    const texts = Array.from({ length: 40 }, (_, i) => createHash("sha256").update(`text ${i}`).digest("hex")).join("");
+    const { root, dist } = build({ manifest: translated, maps: gatesMap, contents: { "assets/de-0-Cy3Pn5w.js": `export default "${texts}";` } });
+    const catalogs = (routes) => writeFileSync(join(dist, ".vite/catalogs.json"), JSON.stringify({ de: { shell: "assets/de-Bz7Rk2m.js", routes } }));
+    const german = { ...budget, ceiling: 20, languages: { de: 20 } };
+    catalogs({ "src/routes/page.tsx": "assets/de-0-Cy3Pn5w.js", "src/routes/other.tsx": "assets/de-1-Dk8Tq4z.js" });
+    const { notes, problems } = checkBudgets({ root, dist, budgets: [german] });
+    expect(problems).toEqual([]);
+    expect(notes[1]).toMatch(/^budget: page \(de\): \d+\.\d kB gzipped JS; ceiling 20 kB ok, \d+ B left$/);
+    const withRoute = left(notes[0]) - left(notes[1]);
+
+    catalogs({});
+    const withoutRoute = left(notes[0]) - left(checkBudgets({ root, dist, budgets: [german] }).notes[1]);
+    expect(withRoute - withoutRoute).toBeGreaterThan(1000);
+    expect(withoutRoute).toBeGreaterThan(3 * 20);
+    expect(checkBudgets({ root, dist, budgets: [{ ...german, languages: { de: 0.1 } }] }).problems).toEqual([
+      expect.stringMatching(/^budget: page \(de\): \d+\.\d kB gzipped JS; ceiling 0\.1 kB EXCEEDED by \d+ B$/),
+    ]);
+    expect(checkBudgets({ root, dist, budgets: [{ ...german, languages: { "zh-CN": 20 } }] }).problems).toEqual([
+      "budget: page (zh-CN): the build has no catalogs in .vite/catalogs.json",
+    ]);
+    catalogs({ "src/routes/page.tsx": "assets/de-9-Bx0Lm2n.js" });
+    expect(checkBudgets({ root, dist, budgets: [german] }).problems).toEqual(["budget: page (de): can't find the chunks that load its texts"]);
+  });
+
   it("fail when it can't tell the content hash in a file name", () => {
     const { root, dist } = build({ manifest: { ...manifest, "_Cw7pL2z.js": { file: "assets/gates.js", name: "gates" } }, maps: gatesMap });
     expect(checkBudgets({ root, dist, budgets: [budget] }).problems).toEqual([
