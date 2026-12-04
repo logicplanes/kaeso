@@ -118,6 +118,10 @@ pub struct WhoAmI {
         anonymous usage report: it is on and no instance admin chose yet\n\
         (`instance/usage-report`). Always `false` for everyone else."]
     pub usage_report_notice: bool,
+    #[doc = "Whether the console's account menu offers Send feedback (`me/feedback`):\n\
+        on unless the install, its instance admins, the usage report or update\n\
+        checks turn it off."]
+    pub feedback: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -233,6 +237,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         demo: state.config.auth.demo_user().is_some(),
         legal: super::methods::LegalLinksView::of(&state),
         usage_report_notice,
+        feedback: crate::services::kaeso_feedback::offered(&state).await?,
     }))
 }
 

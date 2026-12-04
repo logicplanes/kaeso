@@ -60,6 +60,7 @@ pub struct Config {
     pub legal: LegalConfig,
     pub search_engines: bool,
     pub usage_report: bool,
+    pub feedback: bool,
     pub key_failures: KeyFailuresConfig,
     pub kpmr: KpmrConfig,
     pub exchange_rates: ExchangeRatesConfig,

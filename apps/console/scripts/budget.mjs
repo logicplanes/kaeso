@@ -7,28 +7,30 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
-// the UI library's (see .vite/catalogs.json); most of those first texts are the gateway's error messages.
+// the UI library's (see .vite/catalogs.json); most of those first texts are the gateway's error messages. 1.2 kB of each
+// language's ceiling are the feedback dialog's texts and the gateway's feedback messages (1.15 kB in German, 1.2 kB in Chinese).
 export const BUDGETS = [
   // Every gateway message has a rule in api/gateway-errors.ts, and the rules and the English error catalog load with
   // the entry, so the sign-in page grows a little with each new message. The entry also names each route's loader.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145, languages: { de: 198, "zh-CN": 197 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145, languages: { de: 199.2, "zh-CN": 198.2 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
-  // their icons (65 B, 72 B) and the Evals route (91 B).
+  // their icons (65 B, 72 B) and the Evals route (91 B). 0.05 kB are the names of three chunks the feedback dialog
+  // shares with pages (the Collapsible, React Query's mutations, browser names), which the entry's preload lists carry.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 219.21,
-    languages: { de: 275.5, "zh-CN": 275 },
+    ceiling: 219.26,
+    languages: { de: 276.7, "zh-CN": 276.2 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
   // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
-  // Evals route (92 B).
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.22, languages: { de: 277.5, "zh-CN": 276.5 } },
+  // Evals route (92 B), and 0.04 kB the names of the chunks the feedback dialog shares with pages.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.26, languages: { de: 278.7, "zh-CN": 277.7 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

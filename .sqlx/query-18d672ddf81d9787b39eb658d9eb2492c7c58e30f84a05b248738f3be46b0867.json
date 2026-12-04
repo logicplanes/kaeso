@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kaeso_feedback SET registered_at = $2, updated_at = now() WHERE id = 1 AND public_key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "18d672ddf81d9787b39eb658d9eb2492c7c58e30f84a05b248738f3be46b0867"
+}

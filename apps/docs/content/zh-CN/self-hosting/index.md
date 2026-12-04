@@ -18,6 +18,7 @@ Kaeso 以一个 Docker Compose 项目的形式运行在您的服务器上。[快
 - [SAML 单点登录](sign-in-saml.md)：通过 SAML 2.0 连接身份提供商，附 Okta、Entra ID 和 Google Workspace 的设置步骤。
 - [升级](upgrades.md)：手动、在控制台中或自动更新到新版本。
 - [Kaeso 回传的数据](usage-report.md)：逐个字段查看匿名的每日使用报告，并将其关闭。
+- [来自控制台的反馈](feedback.md)：查看“发送反馈”会发送什么、网关如何签名，并将其关闭。
 - [备份和主密钥](backups.md)：备份数据库和主密钥，并轮换主密钥。
 - [健康状态和指标](monitoring.md)：检查健康状态、抓取 Prometheus 指标并阅读日志。
 - [故障排除](troubleshooting.md)：为遇到的问题找到解决方法。

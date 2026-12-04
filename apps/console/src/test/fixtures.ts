@@ -14,7 +14,7 @@ import rightsCatalogue from "./fixtures/rights.json";
 import roleList from "./fixtures/roles.json";
 import providerList from "./fixtures/providers.json";
 import { noContent, on, page } from "./network";
-import { me, usageReport } from "./fixtures/instance-account";
+import { feedbackInfo, instanceFeedback, me, usageReport } from "./fixtures/instance-account";
 
 export const ORG = "org_northwind";
 export const PROJECT = "proj_checkout";
@@ -87,6 +87,7 @@ export function whoAmI(overrides: Partial<WhoAmI> = {}): WhoAmI {
     demo: false,
     legal: { imprint_url: null, privacy_url: null },
     usage_report_notice: false,
+    feedback: false,
     ...overrides,
   } as WhoAmI;
 }
@@ -215,6 +216,8 @@ export function signedIn(options: SignedInOptions = {}): WhoAmI {
   on("GET", "me", () => me());
   on("GET", "me/exchange-rates", exchangeRates());
   on("GET", "instance/usage-report", usageReport());
+  on("GET", "instance/feedback", instanceFeedback());
+  on("GET", "me/feedback", feedbackInfo());
   on("GET", "orgs/:org/security", {
     require_2fa: false,
     require_sso: false,

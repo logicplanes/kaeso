@@ -172,6 +172,8 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::InstanceUpdateSettings
         | A::InstanceUpdateStart
         | A::InstanceUsageReport
+        | A::InstanceFeedback
+        | A::InstanceFeedbackSent
         | A::InstanceUsageReportId
         | A::InviteCreate
         | A::InviteResend

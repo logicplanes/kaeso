@@ -202,6 +202,7 @@ The gateway fetches the European Central Bank's reference rates for [currencies]
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | text | `https://update.kaeso.app/v1/releases.json` | Where the list of releases comes from: update.kaeso.app, or a mirror that answers like GitHub's releases API. |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | text | `compose` | How Kaeso was installed: `compose`, with the installer or Docker Compose, or `helm`, which the [Helm chart](platforms/kubernetes.md) sets. The console's **Updates** page shows the commands for it. |
 | `KAESO_USAGE_REPORT`<br>`usage_report` | bool | `true` | Send the anonymous [usage report](usage-report.md) once a day, after a release check. Off never sends it; with `updates.check` off, it isn't sent either. Instance admins also turn it off in the console. |
+| `KAESO_FEEDBACK`<br>`feedback` | bool | `true` | Offer **Send feedback** in the console's account menu; the gateway forwards each message, signed, to the release server ([feedback from the console](feedback.md)). Off hides it; so does `updates.check` being off. Instance admins also turn it off in the console. |
 | `KAESO_UPDATER_URL`<br>`updater.url` | text | `http://updater:8081` | Address of the updater. |
 | `KAESO_UPDATER_TOKEN`<br>`updater.token` | text, secret | — | The token the gateway and the updater share, at least 32 characters. Without it, the gateway never calls the updater. |
 

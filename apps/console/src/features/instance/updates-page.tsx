@@ -33,6 +33,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
 import { UpdateDialog, type Opened } from "./update-dialog";
 import { UsageReportSettings } from "./usage-report-settings";
+import { FeedbackSettings } from "./feedback-settings";
 import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
@@ -67,6 +68,7 @@ export function InstanceUpdatesPage() {
           {u.latest && <Latest u={u} latest={u.latest} />}
           <History />
           <UsageReportSettings />
+          <FeedbackSettings />
         </>
       )}
       <DialogScope open={open}>{opened && <UpdateDialog opened={opened} open={open} onOpenChange={setOpen} />}</DialogScope>

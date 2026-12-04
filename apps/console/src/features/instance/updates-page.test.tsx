@@ -482,7 +482,7 @@ describe("instance updates page", () => {
     await choose(user, "Releases", "Stable releases");
     await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(2));
     expect(requests("PATCH", "instance/updates/settings").map((r) => r.body)).toEqual([{ channel: "prerelease" }, { channel: "stable" }]);
-    expect(screen.queryAllByRole("switch").map((s) => s.getAttribute("aria-label"))).toEqual(["Send the usage report"]);
+    expect(screen.queryAllByRole("switch").map((s) => s.getAttribute("aria-label"))).toEqual(["Send the usage report", "Let people send feedback"]);
     expect(screen.queryByText("Updater")).not.toBeInTheDocument();
   });
 
@@ -689,8 +689,9 @@ describe("instance updates page", () => {
     expect(preview).toHaveTextContent('"schema": 1');
     expect(preview).toHaveTextContent('"install_id": "5f0c9a1e5b7d4c2a8e6f1b0d9c7a5e3f"');
     expect(screen.getByText(/^Next 16 Oct 2026/)).toBeInTheDocument();
-    expect(screen.getByText("Not yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /What's sent/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/usage-report");
+    const section = screen.getByRole("heading", { name: "Anonymous usage report" }).closest("section") as HTMLElement;
+    expect(within(section).getByText("Not yet")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: /What's sent/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/usage-report");
     const toggle = screen.getByRole("switch", { name: "Send the usage report" });
     expect(toggle).toBeChecked();
     await user.click(toggle);

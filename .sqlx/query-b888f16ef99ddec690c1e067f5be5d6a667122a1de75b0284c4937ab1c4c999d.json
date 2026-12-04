@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ciphertext AS \"ciphertext!\", nonce AS \"nonce!\", wrapped_key AS \"wrapped_key!\",\n           key_id AS \"key_id!\" FROM kaeso_feedback WHERE id = 1 AND ciphertext IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ciphertext!",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "ciphertext"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "nonce!",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "nonce"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "wrapped_key!",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "wrapped_key"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "key_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "kaeso_feedback",
+            "name": "key_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b888f16ef99ddec690c1e067f5be5d6a667122a1de75b0284c4937ab1c4c999d"
+}

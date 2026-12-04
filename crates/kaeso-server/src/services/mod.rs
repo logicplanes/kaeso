@@ -19,6 +19,7 @@ pub mod feedback;
 pub mod google_auth;
 pub mod guardrails;
 pub mod invites;
+pub mod kaeso_feedback;
 pub mod key_endpoint;
 pub mod key_pool;
 pub mod keys;
