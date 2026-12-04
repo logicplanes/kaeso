@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -1568,6 +1567,7 @@ async fn key_owner(
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
 
     use super::*;
 
