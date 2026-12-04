@@ -51,7 +51,7 @@ async fn a_new_user_sees_nothing_and_an_old_one_sees_every_release_since() {
         art: Some(art.clone()),
         ..release("0.0.2")
     };
-    updates::replace_releases(&mut tx, &[release("0.0.1"), drawn], None)
+    updates::replace_releases(&mut tx, &[release("0.0.1"), drawn], None, "0.0.2")
         .await
         .unwrap();
     tx.commit().await.unwrap();

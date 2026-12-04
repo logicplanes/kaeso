@@ -476,6 +476,10 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const setFilter = (id: string, v: string | undefined) =>
     isChoice(id) ? setSearch({ ...CHOICE_PATCH[id](v), log: undefined }) : setSearch({ [id]: v ? true : undefined, log: undefined });
   const filtered = filterDefs.some((f) => f.value !== undefined);
+  const clearFilters = () =>
+    setSearch(
+      Object.assign({ log: undefined }, ...filterIds.map((id): SearchPatch<LogsSearch> => (isChoice(id) ? CHOICE_PATCH[id](undefined) : { [id]: undefined }))),
+    );
 
   const canExport = rights.has("logs.export");
   const nothingToExport = logs.isSuccess && rows.length === 0;
@@ -590,24 +594,23 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             error={logs.isError && !unavailable && rows.length === 0 ? t("logs.loadFailed", "Requests couldn't load") : undefined}
             onRetry={() => void logs.refetch()}
             empty={
-              <Empty
-                size="md"
-                icon={filtered && !unavailable ? icons.search : icons.requestLog}
-                title={
-                  unavailable
-                    ? t("logs.unavailable", "Request logs are unavailable for now")
-                    : filtered
-                      ? t("logs.noMatch", "No requests match these filters")
-                      : t("logs.emptyRange", "No requests in this range")
-                }
-                description={
-                  unavailable
-                    ? t("logs.unavailableHint", "Usage and limits still work.")
-                    : filtered
-                      ? t("logs.noMatchHint", "Remove a filter or widen the time range.")
-                      : t("logs.emptyRangeHint", "Requests appear here as apps call the gateway with this project's keys.")
-                }
-              />
+              unavailable ? (
+                <Empty
+                  title={t("logs.unavailable", "Request logs are unavailable for now")}
+                  description={t("logs.unavailableHint", "Usage and limits still work.")}
+                />
+              ) : filtered ? (
+                <Empty
+                  title={t("logs.noMatch", "No requests match these filters")}
+                  description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
+                  actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+                />
+              ) : (
+                <Empty
+                  title={t("logs.emptyRange", "No requests in this range")}
+                  description={t("logs.emptyRangeHint", "Requests appear here as apps call the gateway with this project's keys.")}
+                />
+              )
             }
             hasMore={hasNextPage}
             loadingMore={logs.isFetchingNextPage}

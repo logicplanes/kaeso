@@ -221,7 +221,7 @@ function Usage({ v }: { v: SharedView }) {
                 tickAt="points"
                 formatTime={(time: Date) => fullDayLabel(utcDay(time))}
                 empty={rows.length === 0}
-                emptyText={t("kaeso.share.noRequests", "No requests in this period.")}
+                emptyText={t("kaeso.share.noRequests", "No requests in this period")}
                 series={[
                   {
                     id: metric,

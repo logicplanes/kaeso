@@ -520,4 +520,15 @@ describe("Exporting tool calls", () => {
     await screen.findByRole("heading", { name: "No tool calls match these filters" });
     expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute("aria-disabled", "true");
   });
+
+  it("clears every filter at once when no call matches", async () => {
+    signedIn();
+    projectData();
+    calls([]);
+    const { user, router } = await renderApp(projectPath("logs?kind=tools&call_status=refused&call_tool=x__get_me"));
+    await screen.findByRole("heading", { name: "No tool calls match these filters" });
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ kind: "tools" }));
+    expect(await screen.findByRole("heading", { name: "No tool calls in this range" })).toBeInTheDocument();
+  });
 });

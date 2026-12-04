@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import userEvent from "@testing-library/user-event";
 import { List, SelectionAction, SelectionBar } from "./list.js";
-import { InsetContent } from "../../utils/inset.js";
+import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { Empty } from "../empty/empty.js";
 import { Dialog } from "../dialog/dialog.js";
 import { Menu } from "../menu/menu.js";
@@ -74,7 +74,7 @@ describe("List", () => {
     expect(screen.getByRole("gridcell").lastElementChild).toHaveTextContent("Expires in 30 days");
   });
 
-  it("names its columns in a heading row above the rows, and draws none over an empty list", () => {
+  it("names its columns in a heading row above the rows, also over an empty list's faint rows", () => {
     const headings = { title: "Model", meta: "Price per 1M", date: "Released" };
     const { rerender } = render(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10", date: "Sep 2026" }]} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
@@ -84,8 +84,10 @@ describe("List", () => {
     rerender(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10" }]} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M"]);
     rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" />);
-    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
     expect(screen.getByText("No models yet")).toBeInTheDocument();
+    rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" ghost={false} />);
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
   });
   it("puts a leading avatar before the title", () => {
     render(<List aria-label="Members" items={[{ id: "ada", title: "Ada", leading: <span data-testid="avatar" /> }]} />);
@@ -151,6 +153,50 @@ describe("List", () => {
     );
     expect(screen.getByRole("grid", { name: "Invitations" })).toHaveClass("rounded-group");
     expect(within(screen.getByRole("grid", { name: "Invitations" })).getByText("No invitations yet")).toBeInTheDocument();
+  });
+  it("draws ten faint, still rows of its own shape around an empty list's message on a page, three in a card, none in a sheet", () => {
+    const faint = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[role=gridcell] > [aria-hidden]")];
+    const empty = <Empty title="No keys yet" description="Apps send a key with every request." />;
+    const { container, rerender } = render(<List aria-label="Keys" items={[]} empty={empty} />);
+    expect(faint(container)).toHaveLength(10);
+    const cell = screen.getByRole("heading", { name: "No keys yet" }).closest("[role=gridcell]")!;
+    expect([...cell.children].findIndex((c) => !c.hasAttribute("aria-hidden"))).toBe(2);
+    expect(faint(container)[0]).toHaveClass("px-gutter");
+    expect(faint(container)[0]!.firstElementChild).toHaveClass("h-44", "row-rule");
+    expect(
+      faint(container)
+        .map((r) => r.style.opacity)
+        .slice(0, 3),
+    ).toEqual(["1", "1", String(8 / 9)]);
+    expect(container.querySelector(".animate-pulse-quiet")).toBeNull();
+    expect(screen.getByRole("grid", { name: "Keys" })).not.toHaveAttribute("aria-busy");
+    rerender(
+      <InsetContent>
+        <List aria-label="Keys" items={[]} empty={empty} />
+      </InsetContent>,
+    );
+    expect(faint(container)).toHaveLength(3);
+    expect(faint(container)[0]!.firstElementChild).toHaveClass("h-48", "px-20");
+    expect(faint(container)[1]).toHaveClass("hairline-t");
+    rerender(
+      <GutterContent>
+        <List aria-label="Keys" items={[]} empty={empty} />
+      </GutterContent>,
+    );
+    expect(faint(container)).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "No keys yet" })).toBeInTheDocument();
+  });
+  it("shapes its faint rows like its real ones: a second line, badges, a date and a picture, or none", () => {
+    const bars = (c: HTMLElement) => c.querySelector("[role=gridcell] > [aria-hidden]")!.firstElementChild!;
+    const { container, rerender } = render(<List aria-label="Keys" items={[]} empty="No keys yet" />);
+    expect(bars(container).querySelectorAll(".rounded-bar")).toHaveLength(3);
+    rerender(<List aria-label="Keys" items={[]} empty="No keys yet" ghost={{ subtitle: false, date: false, meta: 2, leading: true }} />);
+    expect(bars(container).querySelectorAll(".rounded-bar")).toHaveLength(1);
+    expect(bars(container).querySelectorAll(".rounded-code")).toHaveLength(2);
+    expect(bars(container).querySelectorAll(".rounded-avatar")).toHaveLength(1);
+    rerender(<List aria-label="Keys" items={[]} empty="No keys yet" ghost={false} />);
+    expect(container.querySelector("[role=gridcell] > [aria-hidden]")).toBeNull();
+    expect(screen.getByText("No keys yet")).toBeInTheDocument();
   });
   it("shows loading rows, not the empty state, while loading", () => {
     render(<List aria-label="Invitations" items={[]} loading empty={<Empty title="No invitations yet" />} />);

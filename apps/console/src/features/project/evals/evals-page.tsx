@@ -82,26 +82,30 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
         actions={bare ? undefined : addButton("sm")}
       />
       <AppFrame.Body padding="list">
-        {evals.isPending ? (
-          <List aria-label={t("project.evals.title", "Evals")} items={[]} loading />
-        ) : evals.isError ? (
+        {evals.isError ? (
           <LoadFailed query={evals} title={t("project.evals.listFailed", "The evals couldn't load")} size="md" />
-        ) : items.length === 0 ? (
-          <Empty
-            icon={icons.chart}
-            title={t("project.evals.none", "No evals yet")}
-            description={t("project.evals.noneHint", "Send a dataset to models and prompt versions, and compare how their replies score.")}
-            actions={
-              <>
-                {addButton()}
-                <Link variant="action" href={docsPage("/console/evals")} external>
-                  {t("project.evals.readAbout", "Read about evals")}
-                </Link>
-              </>
+        ) : (
+          <List
+            aria-label={t("project.evals.title", "Evals")}
+            items={items}
+            loading={evals.isPending}
+            onOpen={(item) => setSearch({ eval: item.id })}
+            ghost={{ meta: 2 }}
+            empty={
+              <Empty
+                title={t("project.evals.none", "No evals yet")}
+                description={t("project.evals.noneHint", "Send a dataset to models and prompt versions, and compare how their replies score.")}
+                actions={
+                  <>
+                    {addButton()}
+                    <Link variant="action" href={docsPage("/console/evals")} external>
+                      {t("project.evals.readAbout", "Read about evals")}
+                    </Link>
+                  </>
+                }
+              />
             }
           />
-        ) : (
-          <List aria-label={t("project.evals.title", "Evals")} items={items} onOpen={(item) => setSearch({ eval: item.id })} />
         )}
       </AppFrame.Body>
       <EvalSheet org={org} project={project} evalId={search.eval} onClose={() => setSearch({ eval: undefined })} />

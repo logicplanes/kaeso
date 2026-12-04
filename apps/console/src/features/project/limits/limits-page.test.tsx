@@ -914,7 +914,7 @@ describe("LimitsPage", () => {
     expect(screen.queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
   });
 
-  it("says when no limit counts the provider in the address, and offers every provider again", async () => {
+  it("says when no limit counts the provider in the address, and clears the filter", async () => {
     signedIn();
     stubProject({ limits: scoped() });
     const { user, router } = await renderApp(projectPath("limits?provider=mistral"));
@@ -922,7 +922,7 @@ describe("LimitsPage", () => {
     expect(await screen.findByText("No limits count Mistral")).toBeInTheDocument();
     expect(screen.getByRole("button", { description: "Provider" }), "the picker names the provider the list shows").toHaveTextContent("Mistral");
     expect(screen.getByText("A limit counts a provider when it names the provider or one of its models.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show all providers" }));
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     expect(await screen.findAllByRole("gridcell")).toHaveLength(4);
   });

@@ -225,6 +225,8 @@
   "org.member.unavailable": "暂时无法显示该成员。",
   "org.member.userId": "用户 ID",
   "org.members.builtInRoles": "内置角色",
+  "org.members.clearFilters": "清除筛选",
+  "org.members.clearSearch": "清除搜索",
   "org.members.customRoles": "自定义角色",
   "org.members.description": "组织中有哪些成员、邀请了谁，以及每个角色能做什么。",
   "org.members.everyRole": "所有角色",
@@ -236,7 +238,7 @@
   "org.members.loadFailed": "无法加载成员",
   "org.members.nameOrEmail": "名称或邮箱",
   "org.members.none": "暂无成员",
-  "org.members.noneMatch": "没有匹配的成员",
+  "org.members.noneMatch": "没有与“{query}”匹配的成员",
   "org.members.noneWithRole": "没有角色为“{role}”的成员",
   "org.members.noneWithRoleHint": "选择其他角色或所有角色以查看其他成员。",
   "org.members.people": "人员",
@@ -858,5 +860,6 @@
   "org.sso.samlMetadataStepHint": "来自地址时，Kaeso 会跟随证书更换；粘贴的 XML 保持不变。",
   "org.sso.samlAttributesStep": "哪些值标识用户？",
   "org.sso.samlAttributesStepHint": "名称 ID 用于关联账户；除非您指定属性，否则地址取自名称 ID。",
-  "org.guardrails.endpoint": "端点"
+  "org.guardrails.endpoint": "端点",
+  "org.guardrails.failureStatus": "{failure}（{status}）"
 }

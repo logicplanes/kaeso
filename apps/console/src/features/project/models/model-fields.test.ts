@@ -1,5 +1,6 @@
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { afterEach, describe, expect, it } from "vitest";
+import { apply, load } from "~/i18n";
 import { contextLabel, decisionLabels, dialectPill, tierLabels, unitPriceLabels } from "./model-fields";
 import { changedFields, decisionsOf, draftFrom, draftProblem, editBase, inCurrency, inOrgCurrency, startDraft } from "./model-form";
 import { moneyIn } from "~/format/currency";
@@ -70,6 +71,16 @@ describe("unitPriceLabels", () => {
     expect(unitPriceLabels({}, dollars)).toEqual([]);
     expect(dialectPill("openai_images")).toBe("images");
     expect(dialectPill("minimax_images")).toBe("images");
+  });
+
+  it("puts the conditions in the brackets and between the commas of the reader's language", async () => {
+    const f = { unit_prices: [{ per: "image", of: "output", usd: "0.04", quality: "low", resolution: "1K" }] };
+    apply(await load("zh-CN"));
+    const [zh] = unitPriceLabels(f, dollars);
+    expect(zh).toMatch(/（low、1K）$/);
+    expect(zh).not.toMatch(/[(),]/);
+    apply(await load("de"));
+    expect(unitPriceLabels(f, dollars)[0]).toMatch(/ \(low, 1K\)$/);
   });
 
   it("names audio units, the sound condition and a minimum", () => {

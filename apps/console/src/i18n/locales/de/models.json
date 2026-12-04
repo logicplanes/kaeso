@@ -125,10 +125,10 @@
   "models.noEffortLevels": "Keine Aufwandsstufen",
   "models.noLongerInKpmr": "KPMR führt {model} nicht mehr.",
   "models.noMatches": "Keine Modelle passen zu diesen Filtern",
-  "models.noMatchesHint": "Filter zurücksetzen, um den ganzen Katalog zu sehen.",
+  "models.noMatchesHint": "Setzen Sie die Filter zurück, um den ganzen Katalog zu sehen.",
   "models.noProviderKey": "Anfragen an diese Modelle schlagen fehl, bis jemand unter „Anbieter“ einen {provider}-Schlüssel hinzufügt.",
   "models.noneFound": "Keine Modelle gefunden",
-  "models.noneFoundHint": "Einen anderen Namen versuchen oder veraltete Modelle anzeigen.",
+  "models.noneFoundHint": "Versuchen Sie einen anderen Namen, oder zeigen Sie veraltete Modelle an.",
   "models.noneListed": "KPMR führt keine {provider}-Modelle.",
   "models.notFound": "Dieses Modell existiert nicht oder wurde entfernt.",
   "models.inKpmr": "Modelle in KPMR",
@@ -610,5 +610,6 @@
   "models.alias.byMixed": "Leitet über mehrere Schritte an {count, plural, one {# Modell} other {# Modelle}}",
   "models.route.best.forCost": "Für eine Anfrage mit {count} Eingabe-Token, wie auf dem Tab Testen eingestellt, und der Ausgabe, die diese Modelle üblicherweise schreiben.",
   "models.route.best.forStreamed": "Für gestreamte Anfragen, wie auf dem Tab Testen eingestellt.",
-  "models.route.best.forWhole": "Für Anfragen ohne Streaming, wie auf dem Tab Testen eingestellt."
+  "models.route.best.forWhole": "Für Anfragen ohne Streaming, wie auf dem Tab Testen eingestellt.",
+  "models.unitPriceConditions": "{price} ({conditions})"
 }

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { DatasetItemView, DatasetView, FromLogsAdded } from "~/api/generated/types";
+import { apply, load } from "~/i18n";
 import { signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
@@ -90,6 +91,13 @@ describe("dataset text", () => {
     expect(leftOut(none)).toBeUndefined();
     expect(leftOut({ added: 0, no_content: 2, not_text: 1, unwritable: 1, too_large: 1, not_found: 1, capped: true })).toBe(
       "Left out: Only the newest 1,000 requests were copied; 2 without logged content; 1 that generates no text; 1 Chat Completions can't hold; 1 larger than 256 KiB; 1 not in the log",
+    );
+  });
+
+  it("joins what copying left out with the reader's semicolon", async () => {
+    apply(await load("zh-CN"));
+    expect(leftOut({ added: 0, no_content: 2, not_text: 0, unwritable: 0, too_large: 0, not_found: 1, capped: false })).toBe(
+      "已省略：2 个没有记录内容；1 个不在日志中",
     );
   });
 });

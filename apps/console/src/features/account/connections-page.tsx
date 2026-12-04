@@ -71,7 +71,7 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Empty
-          icon={icons.instance}
+          icon={icons.provider}
           title={t("account.connections.empty", "No servers ask for your own account")}
           description={t("account.connections.emptyHint", "When an organization adds a server where each person signs in, it shows here.")}
         />

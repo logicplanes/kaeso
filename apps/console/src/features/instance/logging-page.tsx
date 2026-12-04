@@ -23,7 +23,7 @@ export function InstanceLoggingPage() {
     >
       {!requestLogs ? (
         <Empty
-          icon={icons.hide}
+          icon={icons.requestLog}
           title={t("instance.logsOff", "Request logs are off on this install")}
           description={t("instance.logsOffHint", "Set KAESO_CLICKHOUSE_URL and restart the gateway to keep request logs.")}
         />

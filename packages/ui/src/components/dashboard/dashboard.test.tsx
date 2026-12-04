@@ -232,23 +232,29 @@ describe("RankList", () => {
     for (const row of screen.getAllByRole("listitem")) expect(row.firstElementChild).not.toHaveClass("coarse:h-44");
   });
   it("keeps the room of its rows while it can load, empty or short, so nothing under it moves when the rows arrive", () => {
-    const room = (c: HTMLElement) => c.querySelectorAll("ol > li, p, div[aria-hidden] > div").length;
+    const room = (c: HTMLElement) => c.querySelectorAll("ol > li, div[aria-hidden] > div").length;
     const { container, rerender } = render(<RankList aria-label="Keys" items={[]} loading rows={5} />);
     expect(room(container)).toBe(5);
     rerender(<RankList aria-label="Keys" items={items} loading={false} rows={5} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(room(container)).toBe(5);
-    rerender(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" />);
-    expect(screen.getByText("Nothing in this period")).toBeInTheDocument();
-    expect(room(container)).toBe(5);
-    // The empty line is one row tall, also where rows that open grow on a touch screen.
-    expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36");
-    rerender(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" onOpen={() => {}} />);
-    expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36", "coarse:min-h-44");
-    rerender(<RankList aria-label="Keys" items={[]} empty="Nothing in this period" />);
-    expect(screen.getByText("Nothing in this period")).toHaveClass("py-8");
     rerender(<RankList aria-label="Keys" items={items} rows={5} />);
     expect(room(container)).toBe(2);
+  });
+  it("draws an empty list as faint, still rows with its sentence in the middle one's place, one row tall", () => {
+    const { container, rerender } = render(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" />);
+    const line = screen.getByText("Nothing in this period");
+    expect(line.parentElement!.children).toHaveLength(5);
+    expect([...line.parentElement!.children].indexOf(line)).toBe(2);
+    expect(line).toHaveClass("min-h-36");
+    const faint = container.querySelectorAll<HTMLElement>("div[aria-hidden]");
+    expect(faint).toHaveLength(4);
+    expect([...faint].map((r) => r.style.opacity)).toEqual(["1", "0.8", "0.4", "0.2"]);
+    expect(container.querySelector(".animate-pulse-quiet")).toBeNull();
+    expect(screen.getByText("Nothing in this period").closest("[aria-busy]")).toBeNull();
+    rerender(<RankList aria-label="Keys" items={[]} rows={3} empty="Nothing in this period" onOpen={() => {}} />);
+    expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36", "coarse:min-h-44");
+    expect(screen.getByText("Nothing in this period").parentElement!.children).toHaveLength(3);
   });
   it("ends every number at the row's right edge, so values line up between rows", () => {
     render(<RankList aria-label="Models by requests" items={items} />);

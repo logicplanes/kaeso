@@ -145,6 +145,7 @@ fn reports(l: Locale, to: &str) -> Vec<Email> {
                 markdown: "### Added\n\n- Cerebras is a built-in provider [#642](https://github.com/logicplanes/kaeso/pull/642)\n",
                 url: "https://github.com/logicplanes/kaeso/releases/tag/v1.4.0",
             }),
+            glow: None,
         },
     ];
     facts

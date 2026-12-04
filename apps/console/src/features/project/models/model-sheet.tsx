@@ -88,7 +88,7 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
     return isApiError(model.error) && model.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.model}
         title={t("models.notFound", "This model doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("models.backToModels", "Back to models")}</Button>}
       />
@@ -100,7 +100,9 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
   const shown = inUse(m);
   const base = editBase(shown, m.overrides);
   const provider = providers.name(m.provider);
-  const dialects = providers.get(m.provider) ? providers.dialects(m.provider) : shown.egress_dialect ? [shown.egress_dialect] : [];
+  const spoken = providers.get(m.provider) ? providers.dialects(m.provider) : [];
+  // A media or rerank model goes in its provider's API for it, which isn't among the formats its text models take.
+  const dialects = shown.egress_dialect && !spoken.includes(shown.egress_dialect) ? [...spoken, shown.egress_dialect] : spoken;
   const reason = canManage ? undefined : needs("models.manage");
 
   if (editing) {

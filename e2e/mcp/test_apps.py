@@ -1,7 +1,9 @@
 import asyncio
 import base64
 import hashlib
+import json
 import secrets
+import time
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -16,7 +18,7 @@ REDIRECT = "http://127.0.0.1:50000/callback"
 VIEW = "ui://kaeso/stats"
 
 
-def agent_token(install: Install) -> str:
+def agent_token(install: Install, project_rights: tuple[str, ...] = ("project.view", "usage.view", "costs.view")) -> str:
     http = httpx.Client(base_url=install.url, timeout=30)
     registered = http.post(
         "/oauth/register",
@@ -51,7 +53,7 @@ def agent_token(install: Install) -> str:
                 "org": install.org,
                 "included": True,
                 "rights": ["org.view", "usage.org.view", "costs.org.view"],
-                "projects": {"all": True, "rights": ["project.view", "usage.view", "costs.view"], "selected": []},
+                "projects": {"all": True, "rights": list(project_rights), "selected": []},
             }
         ],
         "future_orgs": None,
@@ -69,13 +71,13 @@ def agent_token(install: Install) -> str:
 MODES = [("auto", "2026-07-28"), ("legacy", "2025-11-25")]
 
 
-def run(install: Install, mode: str, version: str, steps):
+def run(install: Install, mode: str, version: str, steps, token: str | None = None):
     statuses: list[int] = []
 
     async def seen(response: httpx2.Response) -> None:
         statuses.append(response.status_code)
 
-    http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {agent_token(install)}"}, event_hooks={"response": [seen]})
+    http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {token or agent_token(install)}"}, event_hooks={"response": [seen]})
 
     async def session():
         async with Client(streamable_http_client(f"{install.url}/mcp", http_client=http), mode=mode) as c:
@@ -118,3 +120,22 @@ def test_the_usage_tool_answers_with_text_and_the_data_the_view_draws(install: I
     assert (data["metric"], data["range"], data["group_by"], data["step"]) == ("requests", "7d", "provider", "day")
     assert len(data["series"]) == 7
     assert data["scope"]["org"] == {"id": install.org, "name": "E2E"}
+
+
+@pytest.mark.parametrize(("mode", "version"), MODES)
+def test_the_running_requests_answer_at_once_with_what_runs_now(install: Install, mode: str, version: str) -> None:
+    token = agent_token(install, ("project.view", "logs.metadata.view"))
+
+    async def steps(c: Client):
+        return await c.call_tool(
+            "get_orgs_org_projects_project_logs_running",
+            {"org": install.org, "project": install.project, "agent_model": "claude"},
+            read_timeout_seconds=15,
+        )
+
+    started = time.monotonic()
+    result = run(install, mode, version, steps, token)
+    assert time.monotonic() - started < 15, "the stream lasts two minutes; the tool answers with its first event"
+    assert result.is_error is False
+    assert result.structured_content == {"kind": "snapshot", "running": [], "progress": [], "ended": [], "total": 0}
+    assert json.loads(result.content[0].text) == result.structured_content

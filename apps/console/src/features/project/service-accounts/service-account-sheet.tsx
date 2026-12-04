@@ -117,7 +117,7 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
     return isApiError(account.error) && account.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.serviceAccount}
         title={t("project.serviceAccounts.notFound", "This service account doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("project.serviceAccounts.back", "Back to service accounts")}</Button>}
       />

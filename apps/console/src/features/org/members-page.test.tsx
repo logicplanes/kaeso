@@ -4,6 +4,12 @@ import { ORG, membership, roles, signedIn, whoAmI, withRights } from "~/test/fix
 import { OTHER_USER, THIRD_USER, hoverReason, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+/** The search field's own clear circle, which shares its name with the empty state's Clear search. */
+function fieldClear() {
+  const button = screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"));
+  if (!button) throw new Error("the search field has no clear button");
+  return button;
+}
 
 const PATH = `/settings/orgs/${ORG}/members`;
 
@@ -79,9 +85,13 @@ describe("organization members", () => {
     expect(await screen.findByRole("gridcell", { name: /Linus Park/ })).toBeInTheDocument();
     await user.clear(search);
     await user.type(search, "nobody");
-    expect(await screen.findByText("No members match")).toBeInTheDocument();
+    expect(await screen.findByText("No members match “nobody”")).toBeInTheDocument();
     expect(screen.getByText("Search by another name or email address.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await user.click(within(screen.getByRole("grid", { name: "Members" })).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    await user.type(search, "nobody");
+    await user.click(fieldClear());
+    expect(search).toHaveValue("");
     await waitFor(() => expect(rowNames(screen.getByRole("grid", { name: "Members" }))).toHaveLength(3));
   });
 
@@ -119,12 +129,15 @@ describe("organization members", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it("says when no member has the chosen role", async () => {
+  it("says when no member has the chosen role, and clears the role", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged(people));
-    await renderApp(`${PATH}?role=billing`);
+    const { user, router } = await renderApp(`${PATH}?role=billing`);
     expect(await screen.findByText("No members with the Billing role")).toBeInTheDocument();
     expect(screen.getByText("Choose another role, or every role, to see the others.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(await screen.findByRole("gridcell", { name: /Grace Hopper/ })).toBeInTheDocument();
   });
 
   it("keeps a role from the URL that the organization doesn't have", async () => {

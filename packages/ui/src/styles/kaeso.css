@@ -1986,8 +1986,16 @@
 @utility ring-step {
   box-shadow: inset 0 0 0 1px var(--k-ink);
 }
-@utility max-w-44ch {
-  max-width: 44ch;
+/* Free room above and below a flex column's content in two parts to three: the content sits two fifths of the way down. */
+@utility optical-centre {
+  &::before {
+    content: "";
+    flex: 2;
+  }
+  &::after {
+    content: "";
+    flex: 3;
+  }
 }
 @utility width-motion {
   transition-property: width;

@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DATA_TABLE_GROW_MIN, DataTable, fitColumns } from "./data-table.js";
 import { col } from "./columns.js";
-import { GutterContent } from "../../utils/inset.js";
+import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { Empty } from "../empty/empty.js";
 
 type Row = { id: string; key: string; cost: string };
@@ -242,6 +242,32 @@ describe("DataTable on the gutter", () => {
     expect(screen.getByRole("heading", { name: "No requests in this range" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
     rerender(<DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} error="Requests couldn't load" />);
     expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
+  });
+  it("keeps its head over an empty table and draws ten faint rows in its own columns around the message, three in a card, none in a sheet", () => {
+    const faint = () => [...document.querySelectorAll<HTMLElement>("[role=rowgroup] [aria-hidden].grid")];
+    const { rerender } = render(<DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} empty={<Empty title="No costs yet" />} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost"]);
+    expect(faint()).toHaveLength(10);
+    expect(faint()[0]!.children).toHaveLength(2);
+    expect(faint()[0]!.children[1]).toHaveClass("justify-end");
+    expect(faint()[0]).toHaveClass("row-rule");
+    expect(faint()[9]!.style.opacity).toBe(String(1 / 9));
+    expect(screen.getByRole("heading", { name: "No costs yet" })).toHaveClass("text-title-sm");
+    expect(document.querySelector(".animate-pulse-quiet")).toBeNull();
+    rerender(
+      <InsetContent>
+        <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />
+      </InsetContent>,
+    );
+    expect(faint()).toHaveLength(3);
+    expect(screen.getByRole("heading", { name: "No rows" })).toBeInTheDocument();
+    rerender(
+      <GutterContent>
+        <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />
+      </GutterContent>,
+    );
+    expect(faint()).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "No rows" })).toBeInTheDocument();
   });
   it("fits columns to the width inside the gutter without reserving it twice", () => {
     const c = (id: string, size: number, priority: number) => ({ id, size, priority, grow: false, minWidth: undefined });

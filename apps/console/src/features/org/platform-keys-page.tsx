@@ -183,13 +183,13 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         aria-label={t("org.platformKeys.title", "Platform keys")}
         items={items}
         loading={keys.isPending}
+        ghost={!keys.isError && { meta: 1 }}
         onOpen={(item) => onOpen(item.id)}
         empty={
           keys.isError ? (
             <LoadFailed query={keys} title={t("org.platformKeys.loadFailed", "The platform keys couldn't load")} size="md" />
           ) : (
             <Empty
-              size="md"
               title={
                 scope === "all"
                   ? t("org.platformKeys.noneYet", "No platform keys yet")
@@ -401,7 +401,7 @@ function PlatformKeySheet({
         isApiError(key.error) && key.error.type === "not_found" ? (
           <Empty
             size="md"
-            icon={icons.search}
+            icon={icons.key}
             title={t("org.platformKeys.notFound", "This platform key doesn't exist or was removed.")}
             actions={<Button onClick={onClose}>{t("org.platformKeys.back", "Back to platform keys")}</Button>}
           />

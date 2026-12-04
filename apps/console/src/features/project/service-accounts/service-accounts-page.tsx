@@ -110,36 +110,48 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
         }
       />
       <AppFrame.Body padding="list">
-        {accounts.isPending ? (
-          <List aria-label={t("project.serviceAccounts.title", "Service accounts")} items={[]} loading />
-        ) : accounts.isError ? (
+        {accounts.isError ? (
           <LoadFailed query={accounts} title={t("project.serviceAccounts.listFailed", "The service accounts couldn't load")} size="md" />
-        ) : scope === "archived" && list.length === 0 ? (
-          <Empty size="md" title={t("project.serviceAccounts.noneArchived", "No archived service accounts")} />
-        ) : list.length === 0 ? (
-          <Empty
-            icon={icons.serviceAccount}
-            title={t("project.serviceAccounts.none", "No service accounts yet")}
-            description={t("project.serviceAccounts.noneHint", "Give a deployment or a pipeline keys that outlast the people who made them.")}
-            actions={
-              <>
-                <Button
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canCreate}
-                  {...(reason ? { disabledReason: reason } : {})}
-                  onClick={() => setCreating(true)}
-                >
-                  {t("project.serviceAccounts.create", "Create service account")}
-                </Button>
-                <Link variant="action" href={docsPage("/console/members-and-roles")} external>
-                  {t("project.serviceAccounts.readAbout", "Read about service accounts")}
-                </Link>
-              </>
+        ) : (
+          <List
+            aria-label={t("project.serviceAccounts.title", "Service accounts")}
+            items={items}
+            loading={accounts.isPending}
+            onOpen={(item) => setSearch({ account: item.id })}
+            ghost={{ meta: 1 }}
+            empty={
+              scope === "archived" ? (
+                <Empty
+                  title={t("project.serviceAccounts.noneArchived", "No archived service accounts")}
+                  description={t(
+                    "project.serviceAccounts.noneArchivedHint",
+                    "Archived service accounts stay here with their history; their keys were archived too.",
+                  )}
+                />
+              ) : (
+                <Empty
+                  title={t("project.serviceAccounts.none", "No service accounts yet")}
+                  description={t("project.serviceAccounts.noneHint", "Give a deployment or a pipeline keys that outlast the people who made them.")}
+                  actions={
+                    <>
+                      <Button
+                        variant="primary"
+                        leadingIcon={icons.add}
+                        disabled={!canCreate}
+                        {...(reason ? { disabledReason: reason } : {})}
+                        onClick={() => setCreating(true)}
+                      >
+                        {t("project.serviceAccounts.create", "Create service account")}
+                      </Button>
+                      <Link variant="action" href={docsPage("/console/members-and-roles")} external>
+                        {t("project.serviceAccounts.readAbout", "Read about service accounts")}
+                      </Link>
+                    </>
+                  }
+                />
+              )
             }
           />
-        ) : (
-          <List aria-label={t("project.serviceAccounts.title", "Service accounts")} items={items} onOpen={(item) => setSearch({ account: item.id })} />
         )}
       </AppFrame.Body>
       <ServiceAccountSheet org={org} project={project} accountId={search.account} onClose={() => setSearch({ account: undefined })} />

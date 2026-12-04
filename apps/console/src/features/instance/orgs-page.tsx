@@ -191,12 +191,24 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
         error={orgs.isError && rows.length === 0 ? t("instance.orgsFailed", "Organizations couldn't load") : undefined}
         onRetry={() => void orgs.refetch()}
         empty={
-          <Empty
-            icon={search.q ? icons.search : icons.organization}
-            size="md"
-            title={search.q ? t("instance.noOrgsMatch", "No organizations match") : t("instance.noOrgs", "No organizations")}
-            {...(search.q ? { description: t("instance.searchAnotherName", "Search by another name.") } : {})}
-          />
+          search.q || search.sso ? (
+            <Empty
+              title={t("instance.noOrgsMatch", "No organizations match these filters")}
+              description={t("instance.noOrgsMatchHint", "Search by another name or show every kind of sign-in.")}
+              actions={
+                <Button
+                  onClick={() => {
+                    setQ("");
+                    show({ q: undefined, sso: undefined });
+                  }}
+                >
+                  {t("instance.clearFilters", "Clear filters")}
+                </Button>
+              }
+            />
+          ) : (
+            <Empty title={t("instance.noOrgs", "No organizations")} />
+          )
         }
         hasMore={orgs.hasNextPage}
         loadingMore={orgs.isFetchingNextPage}

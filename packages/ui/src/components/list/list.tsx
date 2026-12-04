@@ -20,6 +20,7 @@ import { Button } from "../button/button.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { Skeleton } from "../skeleton/skeleton.js";
+import { ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
@@ -71,6 +72,18 @@ export interface ListGroup {
 
 type Flat = { kind: "header"; group: ListGroup; key: string } | { kind: "row"; item: ListItemData; depth: 0 | 1; lastChild: boolean; key: string };
 
+/** The shape of the faint rows an empty list draws behind its message, like its real rows. */
+export interface ListGhost {
+  /** A second line of text beside the title, as most rows have (default). */
+  subtitle?: boolean | undefined;
+  /** How many badges a row carries before its date. */
+  meta?: number | undefined;
+  /** A date at the row's end (default). */
+  date?: boolean | undefined;
+  /** A picture or mark before the title. */
+  leading?: boolean | undefined;
+}
+
 export interface ListHeadings {
   title?: ReactNode | undefined;
   meta?: ReactNode | undefined;
@@ -93,6 +106,7 @@ export interface ListProps {
   selectionBar?: boolean | undefined;
   loading?: boolean | undefined;
   empty?: ReactNode | undefined;
+  ghost?: ListGhost | false | undefined;
   "aria-label": string;
   className?: string | undefined;
   "data-force-row"?: string | undefined;
@@ -131,6 +145,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     selectionBar = true,
     loading,
     empty,
+    ghost = {},
     className,
     "aria-label": ariaLabel,
     "data-force-row": forceRow,
@@ -138,6 +153,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   ref,
 ) {
   const inset = useInset();
+  const padded = useGutterPadded();
   const [selectedInner, setSelectedInner] = useState<Set<string>>(new Set());
   const selected = selectedProp ?? selectedInner;
   const setSelected = useCallback(
@@ -167,7 +183,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const firstRow = flat.findIndex((f) => f.kind === "row");
   const dated = flat.some((f) => f.kind === "row" && f.item.date !== undefined);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
-  const headed = !!headings && !narrow && !none;
+  // An empty list on a page or in a card draws faint rows behind its message; in a sheet or a dialog the message stands alone.
+  const ghosted = none && !!empty && !loading && !!ghost && (inset || !padded);
+  const headed = !!headings && !narrow && (!none || ghosted);
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
@@ -414,10 +432,10 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
           <LoadingRows density={density} grouped={!!groups} />
         ) : none && empty ? (
           <div role="row">
-            <div role="gridcell">{empty}</div>
+            <div role="gridcell">{ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), empty) : empty}</div>
           </div>
         ) : null}
-        {headed && <Headings headings={headings} dated={dated} selectable={!!selectable} ruled={!groups} />}
+        {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
         {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
           <VirtualRows
             count={flat.length}
@@ -532,6 +550,34 @@ function LoadingRows({ density, grouped }: { density: keyof typeof KAESO_LIST_VA
       ))}
     </div>
   );
+}
+
+const GHOST_TITLE = [136, 176, 112, 160, 128, 184, 104, 152, 120, 168];
+const GHOST_LINE = [184, 128, 216, 152, 200, 120, 168, 232, 144, 192];
+
+function Bar({ w, faint }: { w: number; faint?: boolean | undefined }) {
+  return <span className={cn("h-8 shrink-0 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
+}
+
+// Still bars in the places of a row's text, as many rows as fill a page (three in a card), each with its rule.
+function ghostRows(shape: ListGhost, density: keyof typeof KAESO_LIST_VARIANTS.density, narrow: boolean, card: boolean, padded: boolean) {
+  const count = card ? 3 : 10;
+  return GHOST_TITLE.slice(0, count).map((w, i) => (
+    <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : padded ? "" : "px-gutter"} style={{ opacity: ghostOpacity(i, count) }}>
+      <div className={cn("flex items-center gap-12", card ? "h-48 px-20" : cn("px-12 row-rule", KAESO_LIST_VARIANTS.density[density].classes))}>
+        {shape.leading && <span className="size-20 shrink-0 rounded-avatar bg-fill-1" />}
+        <Bar w={narrow ? w * 0.75 : w} />
+        {shape.subtitle !== false && !narrow && <Bar w={GHOST_LINE[i]!} faint />}
+        <span className="flex-1" />
+        {!narrow && Array.from({ length: shape.meta ?? 0 }, (_, m) => <span key={m} className="h-20 w-48 shrink-0 rounded-code bg-fill-1" />)}
+        {shape.date !== false && (
+          <span className="flex shrink-0 justify-end" style={{ minWidth: narrow ? 0 : "max(112px, var(--k-list-date, 0px))" }}>
+            <Bar w={56 + (i % 3) * 8} />
+          </span>
+        )}
+      </div>
+    </div>
+  ));
 }
 
 export interface ListRowProps {

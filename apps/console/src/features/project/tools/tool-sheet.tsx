@@ -19,7 +19,7 @@ export function ToolSheet({ org, project, toolId, onClose }: { org: string; proj
 }
 
 function Gone() {
-  return <Empty size="md" icon={icons.search} title={t("project.tools.gone", "This tool isn't in the project anymore.")} />;
+  return <Empty size="md" icon={icons.tools} title={t("project.tools.gone", "This tool isn't in the project anymore.")} />;
 }
 
 function ToolBody({ org, project, tool }: { org: string; project: string; tool: ProjectToolView }) {
