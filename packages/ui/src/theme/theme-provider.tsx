@@ -97,9 +97,13 @@ export function ThemeProvider({ children, defaultTheme = "system", target }: The
   useEffect(() => {
     if (chosen === null) return;
     const el = target ? target() : document.documentElement;
+    const next = chosen === "system" ? null : chosen;
+    // On mount the head script has usually applied this theme already. Holding transitions then would restyle the
+    // whole page twice for nothing, which on a large page is the longest task of its load.
+    if (el.getAttribute("data-theme") === next) return;
     const release = holdTransitions(el);
-    if (chosen === "system") el.removeAttribute("data-theme");
-    else el.setAttribute("data-theme", chosen);
+    if (next === null) el.removeAttribute("data-theme");
+    else el.setAttribute("data-theme", next);
     return release;
   }, [chosen, target]);
 
