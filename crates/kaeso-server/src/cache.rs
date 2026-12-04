@@ -1019,6 +1019,8 @@ pub struct Caches {
     pub client_documents: Cache<String, Arc<kaeso_store::pg::agents::Client>>,
     pub portal_tokens: TieredCache<crate::portal::auth::TokenAuth>,
     pub kpmr_changed: Arc<tokio::sync::Notify>,
+    /// Agents whose MCP tool list changed, on any gateway, for the streams that tell clients.
+    pub agent_tools: tokio::sync::broadcast::Sender<uuid::Uuid>,
     pub touched: Cache<uuid::Uuid, ()>,
     pub unknown_keys: Cache<String, ()>,
     pub key_blocks: Cache<String, time::OffsetDateTime>,
@@ -1108,6 +1110,7 @@ impl Caches {
                 mac.clone(),
             ),
             kpmr_changed: Arc::new(tokio::sync::Notify::new()),
+            agent_tools: tokio::sync::broadcast::channel(256).0,
             touched: Cache::builder()
                 .max_capacity(1_000_000)
                 .time_to_live(TOUCH_EVERY)
@@ -1144,6 +1147,20 @@ impl Caches {
 
     pub fn is_subscribed(&self) -> bool {
         self.subscription.seen().subscribed
+    }
+
+    // Through Valkey every gateway hears it, this one too; without the subscription only this
+    // gateway's streams can.
+    pub async fn agent_tools_changed(&self, valkey: &Valkey, agent: uuid::Uuid) {
+        if self.is_subscribed()
+            && valkey
+                .publish_invalidation(&format!("agtl:{agent}"))
+                .await
+                .is_ok()
+        {
+            return;
+        }
+        let _ = self.agent_tools.send(agent);
     }
 
     // One look over every cache that loads its entries ahead of time; see `KEEP_WARM`.
@@ -1210,6 +1227,11 @@ impl Caches {
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
                 Some(("grd", group)) => self.guardrails.drop_group(group),
                 Some(("kpmr", _)) => self.kpmr_changed.notify_one(),
+                Some(("agtl", agent)) => {
+                    if let Ok(id) = agent.parse() {
+                        let _ = self.agent_tools.send(id);
+                    }
+                }
                 _ => self.clear_local(),
             },
         }

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT toolsets FROM agent_toolsets WHERE agent_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "toolsets",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "agent_toolsets",
+            "name": "toolsets"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "771041186d8f4b45a135f113978f1eefca8ad0bf50aea52639bc1b4529bd85b1"
+}
