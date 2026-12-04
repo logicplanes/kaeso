@@ -320,10 +320,7 @@ pub async fn send_if_due(state: &AppState) -> Result<Sent, StoreError> {
     }
 }
 
-async fn post(
-    url: &url::Url,
-    bytes: Vec<u8>,
-) -> Result<(), (String, Option<time::Duration>)> {
+async fn post(url: &url::Url, bytes: Vec<u8>) -> Result<(), (String, Option<time::Duration>)> {
     let host = url.host_str().unwrap_or("the release server").to_owned();
     let client =
         crate::services::updates::client().ok_or_else(|| ("no HTTP client".to_owned(), None))?;

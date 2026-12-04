@@ -130,6 +130,7 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
         lang="json"
         code={reportJson(r)}
         collapseAfter={0}
+        wrap="phone"
       />
     </div>
   );

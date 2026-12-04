@@ -65,7 +65,7 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
               { host: reportHost(r) },
             )}
           </Text>
-          <CodeBlock title={t("shell.usageReport.preview", "This is all it sends")} lang="json" code={reportJson(r)} collapseAfter={0} />
+          <CodeBlock title={t("shell.usageReport.preview", "This is all it sends")} lang="json" code={reportJson(r)} collapseAfter={0} wrap="phone" />
           <Text variant="small" tone="secondary">
             {t("shell.usageReport.later", "Until you choose, nothing goes out for a week. You can change it any time under Instance › Updates.")}
           </Text>

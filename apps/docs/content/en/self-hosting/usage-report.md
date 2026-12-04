@@ -49,7 +49,7 @@ The request carries the gateway's `User-Agent` (`kaeso-gateway/<version>`) and n
 ## When it goes out
 
 - Once every 24 hours plus up to an hour at random, right after a scheduled release check that reached the server, over the same connection. Never while a request is answered.
-- The first report waits a week after the install first runs 0.7.5 or later, as an upgrade or a new install, so you can read the notice and turn it off first. When an instance admin answers the notice in the console and keeps it on, it starts at once.
+- The first report waits a week after the install first runs a release that sends it, after an upgrade as after a new install, so you can read the notice and turn it off first. When an instance admin answers the notice in the console and keeps it on, it starts at once.
 - One attempt a day. A failed report is not tried again until the next day; when the server asks to wait longer, the gateway waits up to a week.
 - With [several gateways](scaling.md), one of them sends it.
 

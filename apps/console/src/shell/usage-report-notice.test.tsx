@@ -5,6 +5,8 @@ import { usageReport } from "~/test/fixtures/instance-account";
 import { notifications } from "~/test/fixtures/org";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { act } from "@testing-library/react";
+import { showWhatsNew } from "./whats-new-request";
 
 const PATH = `/orgs/${ORG}`;
 const TITLE = "Kaeso now sends an anonymous usage report";
@@ -63,6 +65,15 @@ describe("the usage report notice", () => {
     on("GET", "me/whats-new", { current: "40.5.0", seen: "40.5.0", releases: [], running: release("40.5.0") });
     await user.click(within(news).getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("dialog", { name: TITLE })).toBeInTheDocument();
+  });
+
+  it("steps aside when someone opens What's new by hand", async () => {
+    signedIn({ session: whoAmI({ usage_report_notice: true }) });
+    await renderApp(PATH);
+    await screen.findByRole("dialog", { name: TITLE });
+    act(() => showWhatsNew());
+    expect(await screen.findByRole("dialog", { name: "What's new in Kaeso" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: TITLE })).not.toBeInTheDocument();
   });
 
   it("isn't shown when nothing is to be answered", async () => {

@@ -49,7 +49,7 @@ Die Anfrage trägt den `User-Agent` des Gateways (`kaeso-gateway/<version>`) und
 ## Wann er gesendet wird
 
 - Einmal alle 24 Stunden plus bis zu einer zufälligen Stunde, direkt nach einer geplanten Release-Suche, die den Server erreicht hat, über dieselbe Verbindung. Nie, während eine Anfrage beantwortet wird.
-- Der erste Bericht wartet eine Woche, nachdem die Installation zum ersten Mal 0.7.5 oder neuer ausführt, als Upgrade oder neue Installation, damit Sie den Hinweis lesen und ihn vorher ausschalten können. Wenn ein Instanz-Admin den Hinweis in der Konsole beantwortet und ihn anlässt, beginnt er sofort.
+- Der erste Bericht wartet eine Woche, nachdem die Installation zum ersten Mal ein Release ausführt, das ihn sendet, nach einem Upgrade wie nach einer Neuinstallation, damit Sie den Hinweis lesen und ihn vorher ausschalten können. Wenn ein Instanz-Admin den Hinweis in der Konsole beantwortet und ihn anlässt, beginnt er sofort.
 - Ein Versuch am Tag. Ein fehlgeschlagener Bericht wird erst am nächsten Tag erneut gesendet; bittet der Server, länger zu warten, wartet das Gateway bis zu einer Woche.
 - Mit [mehreren Gateways](scaling.md) sendet ihn eines von ihnen.
 

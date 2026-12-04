@@ -749,4 +749,42 @@ describe("instance updates page", () => {
     await waitFor(() => expect(requests("POST", "instance/usage-report/install-id")).toHaveLength(1));
     expect(await notifications().findByText("New install id saved")).toBeInTheDocument();
   });
+
+  it("turns the usage report on again, and says nothing is sent while it is off", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on("GET", "instance/usage-report", usageReport({ enabled: false, sending: false, next_at: null }));
+    let answer: (value: unknown) => void = () => undefined;
+    on("PATCH", "instance/usage-report", () => new Promise((resolve) => (answer = resolve)));
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText("Nothing is sent.")).toBeInTheDocument();
+    const toggle = screen.getByRole("switch", { name: "Send the usage report" });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Send the usage report" })).toBeChecked());
+    answer(usageReport({ last_sent_at: "2026-10-15T11:00:00Z" }));
+    await waitFor(() => expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: true }]));
+    expect(await notifications().findByText("Kaeso sends the usage report once a day")).toBeInTheDocument();
+  });
+
+  it("names the day the last report went out, and the rhythm before the first is planned", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on("GET", "instance/usage-report", usageReport({ next_at: null, last_sent_at: "2026-10-14T12:20:00Z" }));
+    await renderApp(PATH);
+    expect(await screen.findByText("Once a day, after a release check; never names, addresses or content.")).toBeInTheDocument();
+    expect(screen.getByText(/^14 Oct 2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/wasn't taken/)).not.toBeInTheDocument();
+  });
+
+  it("says when the usage report can't load", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on("GET", "instance/usage-report", apiError(500, "internal", "Something went wrong."));
+    await renderApp(PATH);
+    expect(await screen.findByText("The usage report couldn't load")).toBeInTheDocument();
+  });
 });
