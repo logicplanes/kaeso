@@ -63,8 +63,7 @@ pub async fn of_requests(
     if requests.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT ?fields FROM request_feedback FINAL \
              WHERE org_id = ? AND project_id = ? AND request_id IN ? AND NOT deleted \
@@ -75,7 +74,7 @@ pub async fn of_requests(
         .bind(requests)
         .fetch_all::<FeedbackRow>()
         .bounded(ch)
-        .await?)
+        .await
 }
 
 pub async fn get(
@@ -85,8 +84,7 @@ pub async fn get(
     request: Uuid,
     name: &str,
 ) -> Result<Option<FeedbackRow>, StoreError> {
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT ?fields FROM request_feedback FINAL \
              WHERE org_id = ? AND project_id = ? AND request_id = ? AND name = ? AND NOT deleted \
@@ -98,5 +96,5 @@ pub async fn get(
         .bind(name)
         .fetch_optional::<FeedbackRow>()
         .bounded(ch)
-        .await?)
+        .await
 }

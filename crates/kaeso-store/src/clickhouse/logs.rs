@@ -300,7 +300,7 @@ pub async fn search(
     for b in q_parts {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<LogRow>().bounded(ch).await?)
+    q.fetch_all::<LogRow>().bounded(ch).await
 }
 
 enum Bind {
@@ -544,7 +544,7 @@ pub async fn common_errors(
     for b in binds {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<ErrorGroup>().bounded(ch).await?)
+    q.fetch_all::<ErrorGroup>().bounded(ch).await
 }
 
 pub async fn get(
@@ -553,7 +553,7 @@ pub async fn get(
     project: Uuid,
     id: Uuid,
 ) -> Result<Option<LogRow>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query("SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ? AND request_id = ? LIMIT 1")
         .bind(org)
@@ -561,7 +561,7 @@ pub async fn get(
         .bind(id)
         .fetch_optional::<LogRow>()
         .bounded(ch)
-        .await?)
+        .await
 }
 
 pub async fn contents(
@@ -615,7 +615,7 @@ pub struct ProjectStorage {
 }
 
 pub async fn storage(ch: &ClickHouse, org: Uuid) -> Result<Vec<ProjectStorage>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query(
             "SELECT project_id, count() AS entries, countIf(has_content) AS with_content, sum(logical_bytes) AS logical_bytes \
@@ -624,7 +624,7 @@ pub async fn storage(ch: &ClickHouse, org: Uuid) -> Result<Vec<ProjectStorage>, 
         .bind(org)
         .fetch_all::<ProjectStorage>()
         .bounded(ch)
-        .await?)
+        .await
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Row, Deserialize)]
@@ -812,15 +812,14 @@ pub struct Disk {
 }
 
 pub async fn disk(ch: &ClickHouse) -> Result<Disk, StoreError> {
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT sum(bytes_on_disk) AS bytes, sumIf(rows, table = 'request_log') AS rows \
              FROM system.parts WHERE active AND database = currentDatabase()",
         )
         .fetch_one::<Disk>()
         .bounded(ch)
-        .await?)
+        .await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1003,7 +1002,7 @@ pub async fn timeline(
     for b in binds {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<TimelineRow>().bounded(ch).await?)
+    q.fetch_all::<TimelineRow>().bounded(ch).await
 }
 
 #[cfg(test)]
