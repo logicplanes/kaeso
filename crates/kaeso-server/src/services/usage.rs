@@ -482,17 +482,26 @@ async fn write(state: &AppState, taken: Taken) -> Result<usize, StoreError> {
     Ok(written)
 }
 
+// A write normally takes milliseconds. One whose server stopped answering without closing the
+// connection, as after a failover, would otherwise hold every later write until the kernel gives
+// the connection up, about 15 minutes later.
+const WRITE_WAIT: Duration = Duration::from_secs(15);
+
 // A write that may already have been committed, whose answer was lost or which another gateway
 // replayed from the spool, adds nothing the second time.
 async fn write_once(state: &AppState, taken: &Taken) -> Result<usize, StoreError> {
-    let added = store::add_usage_once(
-        &state.pg,
-        taken.id,
-        state.clock.now(),
-        &taken.rows,
-        &taken.tools,
+    let added = tokio::time::timeout(
+        WRITE_WAIT,
+        store::add_usage_once(
+            &state.pg,
+            taken.id,
+            state.clock.now(),
+            &taken.rows,
+            &taken.tools,
+        ),
     )
-    .await?;
+    .await
+    .map_err(|_| StoreError::Postgres(sqlx::Error::Io(std::io::ErrorKind::TimedOut.into())))??;
     let n = if added { taken.len() } else { 0 };
     if taken.from.is_some() {
         metrics::counter!(crate::metrics::USAGE_ROWS_REPLAYED).increment(n as u64);
