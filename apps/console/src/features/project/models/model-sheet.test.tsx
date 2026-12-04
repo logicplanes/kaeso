@@ -533,6 +533,29 @@ describe("ModelSheet", () => {
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["OpenAI Chat Completions", "OpenAI Embeddings"]);
   });
 
+  it("names a media model's format in the editor and leaves it alone when nothing changed", async () => {
+    const model = catalogueModel({
+      id: "cm_tts",
+      provider: "openai",
+      model_id: "tts-1",
+      egress_dialect: "openai_speech",
+      effective: { ...catalogueModel().effective, display_name: "TTS-1", input_modalities: ["text"], output_modalities: ["audio"], egress_dialect: null },
+    });
+    setUp([model]);
+    on("PATCH", ONE_MODEL, model);
+    const { user } = await renderApp(projectPath("models?model=cm_tts"));
+
+    const s = await sheet("TTS-1");
+    expect(await within(s).findByText("Values in use")).toBeInTheDocument();
+    expect(s).toHaveTextContent("Sends asOpenAI SpeechKaeso");
+    await user.click(within(s).getByRole("button", { name: "Edit overrides" }));
+    expect(within(s).getByRole("combobox", { name: "Sends as" })).toHaveTextContent("OpenAI Speech");
+    await user.type(within(s).getByRole("textbox", { name: "Display name" }), " HD");
+    await user.click(within(s).getByRole("button", { name: "Save overrides" }));
+    expect(await notifications().findByText("Overrides saved")).toBeInTheDocument();
+    expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([{ overrides: { display_name: "TTS-1 HD" } }]);
+  });
+
   it("says when someone else changed the model meanwhile, and reloads it", async () => {
     setUp();
     on("PATCH", ONE_MODEL, apiError(412, "conflict", "This catalogue model was changed since you loaded it; reload it and try again."));

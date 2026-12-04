@@ -76,6 +76,16 @@ describe("the About page", () => {
     expect(screen.getByRole("link", { name: /Report a problem/ })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso/issues/new/choose");
   });
 
+  it("copies the details with the colons of the reader's language", async () => {
+    signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }), locale: "zh-CN" }) });
+    on("GET", "me/whats-new", running());
+    inBrowser(CHROME_ON_MAC);
+    const { user } = await renderApp(PATH, { locale: "zh-CN" });
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(await screen.findByRole("button", { name: "复制信息" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`版本：40.5.0-rc.1\n控制台：${consoleVersion}\n浏览器：macOS 上的 Chrome 142`));
+  });
+
   it("leaves the browser out when the user agent names none", async () => {
     member();
     inBrowser("Mozilla/5.0 (X11; Linux x86_64) Gecko");

@@ -858,5 +858,6 @@
   "org.sso.samlMetadataStepHint": "Von einer Adresse folgt Kaeso Zertifikatswechseln; eingefügtes XML bleibt, wie es ist.",
   "org.sso.samlAttributesStep": "Welche Werte benennen die Person?",
   "org.sso.samlAttributesStepHint": "Die Name-ID verknüpft das Konto; die Adresse kommt aus ihr, außer Sie nennen ein Attribut.",
-  "org.guardrails.endpoint": "Endpunkt"
+  "org.guardrails.endpoint": "Endpunkt",
+  "org.guardrails.failureStatus": "{failure} ({status})"
 }

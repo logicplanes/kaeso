@@ -82,7 +82,26 @@ export function States() {
           <WithTabsAndPrimary />
         </div>
       </StateSection>
-      <StateSection title="A long German title shrinks first and shows in full on hover and focus">
+      <StateSection title="A page's name stays whole beside more tabs than fit, which scroll">
+        <div className="w-640 rounded-well shadow-frame">
+          <PageHeader
+            title="Analytics"
+            tabs={
+              <Tabs variant="pill" defaultValue="overview">
+                <Tabs.List aria-label="Analytics views">
+                  {["Overview", "Reliability", "Efficiency", "Breakdown", "Models", "Providers", "Keys", "Clients"].map((v) => (
+                    <Tabs.Tab key={v} value={v.toLowerCase()}>
+                      {v}
+                    </Tabs.Tab>
+                  ))}
+                </Tabs.List>
+              </Tabs>
+            }
+            actions={actions}
+          />
+        </div>
+      </StateSection>
+      <StateSection title="A long German title gives way once the tabs are down to 160px, and shows in full on hover and focus">
         <div className="w-480 rounded-well shadow-frame">
           <PageHeader
             title="Anfrageprotokolle für alle Projekte dieser Organisation"

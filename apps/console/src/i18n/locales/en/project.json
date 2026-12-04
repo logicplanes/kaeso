@@ -47,6 +47,7 @@
   "project.datasets.leftNotFound": "{count} not in the log",
   "project.datasets.leftNotText": "{count, plural, one {# that generates no text} other {# that generate no text}}",
   "project.datasets.leftOut": "Left out: {list}",
+  "project.datasets.leftOutSeparator": "; ",
   "project.datasets.leftTooLarge": "{count} larger than 256 KiB",
   "project.datasets.leftUnwritable": "{count} Chat Completions can't hold",
   "project.datasets.lineError": "Line {line}: {message}",
