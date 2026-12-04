@@ -255,6 +255,21 @@ pub fn build(f: &Facts<'_>) -> UsageReport {
     }
 }
 
+/// Where the replica count starts: the last [`REPLICA_WINDOW`], but never before this process
+/// started. A gateway that just replaced another doesn't count the one it replaced, which may have
+/// stopped without taking itself out (a crash, a kill); a replica that keeps running beats again
+/// within [`BEAT`] and counts.
+pub fn replicas_since(started_at: OffsetDateTime, now: OffsetDateTime) -> OffsetDateTime {
+    now.saturating_sub(REPLICA_WINDOW).max(started_at)
+}
+
+/// Whether this process has run for the whole [`REPLICA_WINDOW`], so its count no longer leaves
+/// anything out. Only then does it send; in an install with more replicas, one that has run longer
+/// sends meanwhile.
+pub fn settled(started_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    now >= started_at.saturating_add(REPLICA_WINDOW)
+}
+
 pub async fn report(state: &AppState) -> Result<UsageReport, StoreError> {
     let now = state.clock.now();
     let yesterday = now
@@ -263,7 +278,7 @@ pub async fn report(state: &AppState) -> Result<UsageReport, StoreError> {
         .previous_day()
         .unwrap_or(time::Date::MIN);
     let requests = store::requests_on(&state.pg, yesterday).await?;
-    let replicas = store::replicas(&state.pg, now.saturating_sub(REPLICA_WINDOW)).await?;
+    let replicas = store::replicas(&state.pg, replicas_since(state.started_at, now)).await?;
     let settings = kaeso_store::pg::updates::settings(&state.pg).await?;
     Ok(build(&Facts {
         version: crate::services::updates::running().to_string(),
@@ -282,6 +297,14 @@ pub async fn report(state: &AppState) -> Result<UsageReport, StoreError> {
 pub async fn beat(state: &AppState) {
     if let Err(e) = store::beat(&state.pg, state.running.replica(), state.clock.now()).await {
         tracing::debug!(error = %e, "cannot note this gateway for the replica count");
+    }
+}
+
+/// A gateway that stops takes itself out of the replica count, so a report soon after a restart
+/// or a rolling update counts only the gateways that run.
+pub async fn leave(state: &AppState) {
+    if let Err(e) = store::leave(&state.pg, state.running.replica()).await {
+        tracing::debug!(error = %e, "cannot take this gateway out of the replica count");
     }
 }
 
@@ -304,8 +327,12 @@ pub async fn send_if_due(state: &AppState) -> Result<Sent, StoreError> {
     else {
         return Ok(Sent::Not);
     };
-    let row = store::get(&state.pg).await?;
     let now = state.clock.now();
+    // Until this gateway has run for the whole window, one it replaced may still be in the count.
+    if !settled(state.started_at, now) {
+        return Ok(Sent::Not);
+    }
+    let row = store::get(&state.pg).await?;
     if !consented(&state.config, &row) || row.next_at.is_some_and(|next| now < next) {
         return Ok(Sent::Not);
     }
@@ -432,6 +459,19 @@ mod tests {
         for (count, _) in cases {
             assert!(REQUEST_RANGES.contains(&requests_range(count)));
         }
+    }
+
+    #[test]
+    fn the_replica_count_starts_with_this_process_and_it_sends_after_the_whole_window() {
+        let started = OffsetDateTime::UNIX_EPOCH + time::Duration::days(1);
+        let minutes = time::Duration::minutes;
+        assert_eq!(replicas_since(started, started + minutes(5)), started);
+        assert_eq!(
+            replicas_since(started, started + minutes(40)),
+            started + minutes(25)
+        );
+        assert!(!settled(started, started + minutes(14)));
+        assert!(settled(started, started + REPLICA_WINDOW));
     }
 
     #[test]

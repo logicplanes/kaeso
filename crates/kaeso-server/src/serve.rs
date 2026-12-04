@@ -62,6 +62,7 @@ const METRICS_SHUTDOWN_GRACE: Duration = Duration::from_secs(1);
 const IN_FLIGHT_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
 const LOG_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
 const USAGE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
+const REPLICA_LEAVE_WAIT: Duration = Duration::from_secs(10);
 const TRACE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 const OVERDUE_ANSWER_WAIT: Duration = Duration::from_secs(1);
 const METRICS_MAX_CONNECTIONS: usize = 64;
@@ -269,7 +270,7 @@ pub async fn run(
     let shutdown = CancellationToken::new();
     crate::services::kpmr::spawn_reloader(&state);
     spawn_clickhouse_migrations(state.clone(), shutdown.clone());
-    crate::jobs::spawn_all(&state, &shutdown);
+    let beat = crate::jobs::spawn_all(&state, &shutdown);
     let flushing = CancellationToken::new();
     spawn_usage_flusher(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::usage::spool::spawn_replay(state.clone());
@@ -339,10 +340,12 @@ pub async fn run(
     flushing.cancel();
     // Usage goes to PostgreSQL and logs to ClickHouse: each gets its own window, side by side, so
     // the stop takes no longer than with one of them.
-    let (usage, written, ()) = tokio::join!(
+    let (usage, written, (), _) = tokio::join!(
         crate::services::usage::flush_at_shutdown(&state, USAGE_FLUSH_SHUTDOWN_WAIT),
         crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT),
         state.measurements.write(&state.valkey, state.clock.now()),
+        // Out of the replica count before the pool closes; a beat stuck on PostgreSQL can't hold the stop.
+        tokio::time::timeout(REPLICA_LEAVE_WAIT, beat),
     );
     tracing::info!(rows = usage.written, "usage written");
     let left = state.logs.held();

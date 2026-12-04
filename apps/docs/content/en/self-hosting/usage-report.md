@@ -29,7 +29,7 @@ This is a whole report. The console shows the one your install sends next under 
 | `channel` | `stable`, `prerelease` | The releases the install is offered ([which releases](upgrades.md#which-releases-the-updater-installs)). |
 | `deploy` | `compose`, `helm`, `kubernetes`, `cloud-run`, `ecs`, `fly`, `render`, `railway`, `azure-container-apps`, `other` | How Kaeso runs: `helm` with the Helm chart; a platform, told by a variable it sets in every container; `compose` with the updater set up, as the installer does; `other` for anything else. |
 | `arch` | `x86_64`, `aarch64`, `other` | The gateway's CPU architecture. |
-| `replicas` | `1`, `2-3`, `4-9`, `10+` | Gateways that ran in the last 15 minutes, as a range ([several gateways](scaling.md)). |
+| `replicas` | `1`, `2-3`, `4-9`, `10+` | Gateways that ran in the last 15 minutes, as a range ([several gateways](scaling.md)). A gateway that shuts down leaves the count at once. |
 | `requests` | `0`, `1-99`, `100-999`, `1000-9999`, `10000-99999`, `100000-999999`, `1000000-9999999`, `10000000+` | Model requests the gateway processed on the previous day (UTC), all organizations together, as a range. Requests that [external sources](../sources/index.md) only report aren't counted. |
 
 For `deploy`, the gateway reads only whether these variables are set, never their values: `K_SERVICE` (Cloud Run), `AWS_EXECUTION_ENV` starting with `AWS_ECS_` (Amazon ECS), `FLY_APP_NAME` (Fly.io), `RENDER` set to `true` (Render), `RAILWAY_SERVICE_ID` (Railway), `CONTAINER_APP_NAME` (Azure Container Apps) and `KUBERNETES_SERVICE_HOST` (other Kubernetes).
@@ -59,9 +59,9 @@ The gateway logs one line at start: that the report is off and how to turn it on
 ## When it goes out
 
 - Once per UTC day, at a random time before its last hour, right after a scheduled release check that reached the server, over the same connection. Never while a request is answered.
-- The first report goes out at the next release check after an instance admin or the configuration agrees.
+- The first report goes out at the first release check at least 15 minutes after the gateway started, once an instance admin or the configuration agrees. By then a gateway it replaced, in a restart or an update, is out of the replica count, also one that was stopped without shutting down.
 - One attempt a day. A failed report is not tried again until the next day; when the server asks to wait longer, the gateway waits up to a week.
-- With [several gateways](scaling.md), one of them sends it.
+- With [several gateways](scaling.md), one that has run for at least 15 minutes sends it.
 
 ## Turn it off
 

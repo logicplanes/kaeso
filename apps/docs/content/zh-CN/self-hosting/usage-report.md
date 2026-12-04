@@ -29,7 +29,7 @@ order: 8
 | `channel` | `stable`、`prerelease` | 向实例提供的版本（[更新器会安装哪些版本](upgrades.md#更新器会安装哪些版本)）。 |
 | `deploy` | `compose`、`helm`、`kubernetes`、`cloud-run`、`ecs`、`fly`、`render`、`railway`、`azure-container-apps`、`other` | Kaeso 的运行方式：使用 Helm chart 时为 `helm`；平台则根据它在每个容器中设置的变量识别；设置了更新器（如安装程序所做）时为 `compose`；其他情况为 `other`。 |
 | `arch` | `x86_64`、`aarch64`、`other` | 网关的 CPU 架构。 |
-| `replicas` | `1`、`2-3`、`4-9`、`10+` | 最近 15 分钟内运行的网关数量，以范围表示（[多个网关](scaling.md)）。 |
+| `replicas` | `1`、`2-3`、`4-9`、`10+` | 最近 15 分钟内运行的网关数量，以范围表示（[多个网关](scaling.md)）。关闭的网关会立即不再计入。 |
 | `requests` | `0`、`1-99`、`100-999`、`1000-9999`、`10000-99999`、`100000-999999`、`1000000-9999999`、`10000000+` | 网关在前一天（UTC）处理的模型请求，所有组织合计，以范围表示。仅由[外部来源](../sources/index.md)上报的请求不计入。 |
 
 对于 `deploy`，网关只读取以下变量是否已设置，从不读取其值：`K_SERVICE`（Cloud Run）、以 `AWS_ECS_` 开头的 `AWS_EXECUTION_ENV`（Amazon ECS）、`FLY_APP_NAME`（Fly.io）、值为 `true` 的 `RENDER`（Render）、`RAILWAY_SERVICE_ID`（Railway）、`CONTAINER_APP_NAME`（Azure Container Apps）以及 `KUBERNETES_SERVICE_HOST`（其他 Kubernetes）。
@@ -59,9 +59,9 @@ order: 8
 ## 何时发送
 
 - 每个 UTC 日一次，在当天最后一小时之前的随机时间，紧接在一次成功连到服务器的定时版本检查之后，通过同一连接发送。从不在回答请求的过程中发送。
-- 实例管理员或配置同意后，第一份报告会在下一次版本检查时发送。
+- 实例管理员或配置同意后，第一份报告会在网关启动至少 15 分钟后的第一次版本检查时发送。到那时，重启或更新时被它替换的网关已不再计入网关数量，即使那个网关是未经关闭就被停止的。
 - 每天只尝试一次。发送失败的报告要到第二天才会再次发送；若服务器要求等待更久，网关最多等待一周。
-- 运行[多个网关](scaling.md)时，由其中一个发送。
+- 运行[多个网关](scaling.md)时，由其中一个已运行至少 15 分钟的网关发送。
 
 ## 关闭报告
 

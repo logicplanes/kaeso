@@ -29,7 +29,7 @@ Das ist ein ganzer Bericht. Die Konsole zeigt den, den Ihre Installation als Nä
 | `channel` | `stable`, `prerelease` | Die Releases, die der Installation angeboten werden ([welche Releases](upgrades.md#welche-releases-der-updater-installiert)). |
 | `deploy` | `compose`, `helm`, `kubernetes`, `cloud-run`, `ecs`, `fly`, `render`, `railway`, `azure-container-apps`, `other` | Wie Kaeso läuft: `helm` mit dem Helm-Chart; eine Plattform, erkannt an einer Variable, die sie in jedem Container setzt; `compose` mit eingerichtetem Updater, wie der Installer ihn einrichtet; `other` für alles andere. |
 | `arch` | `x86_64`, `aarch64`, `other` | Die CPU-Architektur des Gateways. |
-| `replicas` | `1`, `2-3`, `4-9`, `10+` | Gateways, die in den letzten 15 Minuten liefen, als Bereich ([mehrere Gateways](scaling.md)). |
+| `replicas` | `1`, `2-3`, `4-9`, `10+` | Gateways, die in den letzten 15 Minuten liefen, als Bereich ([mehrere Gateways](scaling.md)). Ein Gateway, das herunterfährt, zählt sofort nicht mehr mit. |
 | `requests` | `0`, `1-99`, `100-999`, `1000-9999`, `10000-99999`, `100000-999999`, `1000000-9999999`, `10000000+` | Modellanfragen, die das Gateway am Vortag (UTC) verarbeitet hat, alle Organisationen zusammen, als Bereich. Anfragen, die [externe Quellen](../sources/index.md) nur melden, zählen nicht. |
 
 Für `deploy` liest das Gateway nur, ob diese Variablen gesetzt sind, nie ihre Werte: `K_SERVICE` (Cloud Run), `AWS_EXECUTION_ENV` mit dem Anfang `AWS_ECS_` (Amazon ECS), `FLY_APP_NAME` (Fly.io), `RENDER` mit dem Wert `true` (Render), `RAILWAY_SERVICE_ID` (Railway), `CONTAINER_APP_NAME` (Azure Container Apps) und `KUBERNETES_SERVICE_HOST` (anderes Kubernetes).
@@ -59,9 +59,9 @@ Das Gateway protokolliert beim Start eine Zeile: dass der Bericht aus ist und wi
 ## Wann er gesendet wird
 
 - Einmal pro UTC-Tag, zu einer zufälligen Zeit vor seiner letzten Stunde, direkt nach einer geplanten Release-Suche, die den Server erreicht hat, über dieselbe Verbindung. Nie, während eine Anfrage beantwortet wird.
-- Der erste Bericht geht bei der nächsten Release-Suche hinaus, nachdem ein Instanz-Admin oder die Konfiguration zugestimmt hat.
+- Der erste Bericht geht bei der ersten Release-Suche hinaus, die mindestens 15 Minuten nach dem Start des Gateways stattfindet, sobald ein Instanz-Admin oder die Konfiguration zugestimmt hat. Bis dahin zählt ein Gateway, das es bei einem Neustart oder Update ersetzt hat, nicht mehr mit, auch eines, das ohne Herunterfahren beendet wurde.
 - Ein Versuch am Tag. Ein fehlgeschlagener Bericht wird erst am nächsten Tag erneut gesendet; bittet der Server, länger zu warten, wartet das Gateway bis zu einer Woche.
-- Mit [mehreren Gateways](scaling.md) sendet ihn eines von ihnen.
+- Mit [mehreren Gateways](scaling.md) sendet ihn eines, das seit mindestens 15 Minuten läuft.
 
 ## Ausschalten
 
