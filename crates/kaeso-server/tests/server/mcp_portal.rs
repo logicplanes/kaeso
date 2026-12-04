@@ -1155,6 +1155,7 @@ async fn the_portal_offers_the_projects_prompts_to_callers_who_may_read_them() {
         "moving the label changes what the next client gets"
     );
 
+    // The key comes after the portal answered others, and still reaches the tools at once.
     let base = format!("/orgs/{}/projects/{}", p.owner.org_id, p.project);
     let account = p
         .app

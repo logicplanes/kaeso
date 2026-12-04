@@ -41,11 +41,11 @@ fn listed(name: &str, description: &str, t: &Template) -> Value {
             None => json!({ "name": v.name, "required": true }),
         })
         .collect();
-    let mut out = json!({ "name": name, "arguments": arguments });
-    if !description.is_empty() {
-        out["description"] = json!(description);
+    if description.is_empty() {
+        json!({ "name": name, "arguments": arguments })
+    } else {
+        json!({ "name": name, "description": description, "arguments": arguments })
     }
-    out
 }
 
 // The project's prompts go to a caller who may read them (`prompts.view`); for anyone else the
@@ -72,12 +72,16 @@ pub(super) async fn list(
         .iter()
         .map(|(p, t)| listed(&p.name, &p.description, t))
         .collect();
-    let mut out = json!({ "prompts": listed });
-    if version.is_stateless() {
-        out["resultType"] = json!("complete");
-        out["ttlMs"] = json!(super::LIST_TTL_MS);
-        out["cacheScope"] = json!("private");
-    }
+    let out = if version.is_stateless() {
+        json!({
+            "prompts": listed,
+            "resultType": "complete",
+            "ttlMs": super::LIST_TTL_MS,
+            "cacheScope": "private",
+        })
+    } else {
+        json!({ "prompts": listed })
+    };
     json_bytes(StatusCode::OK, result_bytes(id, &out.to_string()))
 }
 
@@ -162,10 +166,11 @@ pub(super) async fn get(
         .into_iter()
         .map(|t| json!({ "role": role(t.role), "content": { "type": "text", "text": t.content } }))
         .collect();
-    let mut out = json!({ "messages": messages });
-    if version.is_stateless() {
-        out["resultType"] = json!("complete");
-    }
+    let out = if version.is_stateless() {
+        json!({ "messages": messages, "resultType": "complete" })
+    } else {
+        json!({ "messages": messages })
+    };
     json_bytes(StatusCode::OK, result_bytes(id, &out.to_string()))
 }
 
