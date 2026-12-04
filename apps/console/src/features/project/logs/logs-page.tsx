@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -11,6 +11,7 @@ import {
   Toolbar,
   icons,
   useProviderGroups,
+  type DataTableProps,
   type FilterChipChoice,
   type FilterChipProps,
 } from "@logicplanes/kaeso-ui";
@@ -38,7 +39,7 @@ import { ExportDialog } from "./export-dialog";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
-import { mergeRunning, runningMatch, useRunningRows } from "./running";
+import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
 import { LogInspector } from "./log-inspector";
 import { KindSwitch } from "./tool-calls";
@@ -313,21 +314,10 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
     cut,
     showPending: showPendingLogged,
   } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
-  const watching = !!live && runningMatch(filters, formatISODate(new Date(), { utc: !!filters.utc }));
-  const running = useRunningRows({ org, project, filters, enabled: watching });
-  const ran = useMemo(() => [...running.rows, ...running.landed], [running.rows, running.landed]);
-  const { held, fresh, showHeld } = useNewRunning(ran, freshLogged, scroller);
-  const rows = useMemo(() => mergeRunning(logged, running.rows, running.landed, held), [logged, running.rows, running.landed, held]);
-  const waiting = pending.length + [...held].filter((id) => !pending.some((p) => p.id === id)).length;
-  const showPending = () => {
-    showHeld();
-    showPendingLogged();
-  };
   // Shown above the failures, and the message filter's choices; the same query either way.
   const commonErrors = useQuery({ ...logErrorsQuery(org, project, filters), enabled: filters.failed === true });
   const hasNextPage = logs.hasNextPage && !cut;
   useLoadMoreNearEnd(scroller, { ...logs, hasNextPage });
-  useRowStepping(rows, log, (id) => setSearch({ log: id }));
 
   const spansDays = filters.from ? filters.from !== filters.to : filters.range !== "1h";
   const phone = usePhone();
@@ -337,21 +327,24 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
   // table hands back the rows it drew instead of drawing every one again. The time zone is in the time column's header.
   const timeZone = formatTimeZone();
-  const shownColumns = useMemo(() => {
-    const all = logColumns({
-      spansDays,
-      layout,
-      withProvider,
-      keyName,
-      partyName,
-      providerName: catalog.name,
-      sourceOf: sources.source,
-      errors,
-      timeZone,
-      output: running.output,
-    });
-    return COLUMNS.filter((c) => columns.includes(c) && !(withProvider && c === "provider")).map((c) => all[c]);
-  }, [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone, running.output]);
+  const columnsFor = useCallback(
+    (output: ReadonlyMap<string, Output>) => {
+      const all = logColumns({
+        spansDays,
+        layout,
+        withProvider,
+        keyName,
+        partyName,
+        providerName: catalog.name,
+        sourceOf: sources.source,
+        errors,
+        timeZone,
+        output,
+      });
+      return COLUMNS.filter((c) => columns.includes(c) && !(withProvider && c === "provider")).map((c) => all[c]);
+    },
+    [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone],
+  );
 
   const requested = useMemo(() => requestedNames(catalogue.data ?? [], aliases.data ?? []), [catalogue.data, aliases.data]);
   const modelLabel = (id: string) => {
@@ -375,13 +368,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                 : id === "requested_model"
                   ? requested
                   : id === "tag"
-                    ? tagChoices(rows, filters.tag)
+                    ? tagChoices(logged, filters.tag)
                     : id === "feedback"
-                      ? feedbackChoices(rows, filters.feedback)
+                      ? feedbackChoices(logged, filters.feedback)
                       : id === "prompt"
-                        ? promptChoices(rows, filters.prompt)
+                        ? promptChoices(logged, filters.prompt)
                         : id === "prompt_version"
-                          ? promptVersions(rows, filters.prompt, filters.prompt_version)
+                          ? promptVersions(logged, filters.prompt, filters.prompt_version)
                           : id === "min_score" || id === "max_score"
                             ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
                             : id === "error_message"
@@ -482,7 +475,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
     );
 
   const canExport = rights.has("logs.export");
-  const nothingToExport = logs.isSuccess && rows.length === 0;
+  const nothingToExport = logs.isSuccess && logged.length === 0;
   const unavailable = logs.error && isApiError(logs.error) && logs.error.type === "unavailable";
 
   return (
@@ -563,6 +556,123 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           }}
         />
       </Toolbar>
+      <LogsBody
+        org={org}
+        project={project}
+        filters={filters}
+        live={!!live}
+        log={log}
+        logged={logged}
+        pending={pending}
+        freshLogged={freshLogged}
+        showPendingLogged={showPendingLogged}
+        scroller={scroller}
+        columnsFor={columnsFor}
+        keyName={keyName}
+        setSearch={setSearch}
+        above={
+          filters.failed === true && (
+            <div className="mx-16 my-12">
+              <CommonErrors
+                org={org}
+                project={project}
+                filters={filters}
+                providerName={catalog.name}
+                onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
+              />
+            </div>
+          )
+        }
+        table={{
+          density,
+          loading: logs.isPending,
+          error: logs.isError && !unavailable ? t("logs.loadFailed", "Requests couldn't load") : undefined,
+          onRetry: () => void logs.refetch(),
+          empty: unavailable ? (
+            <Empty
+              title={t("logs.unavailable", "Request logs are unavailable for now")}
+              description={t("logs.unavailableHint", "Usage and limits still work.")}
+            />
+          ) : filtered ? (
+            <Empty
+              title={t("logs.noMatch", "No requests match these filters")}
+              description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
+              actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+            />
+          ) : (
+            <Empty
+              title={t("logs.emptyRange", "No requests in this range")}
+              description={t("logs.emptyRangeHint", "Requests appear here as apps call the gateway with this project's keys.")}
+            />
+          ),
+          hasMore: hasNextPage,
+          loadingMore: logs.isFetchingNextPage,
+          onLoadMore: () => void logs.fetchNextPage(),
+          onHiddenColumnsChange: setSqueezed,
+        }}
+      />
+    </>
+  );
+}
+
+type LogColumn = ReturnType<typeof logColumns>[ColumnId];
+type TableProps = Pick<
+  DataTableProps<LiveRow>,
+  "density" | "loading" | "onRetry" | "empty" | "hasMore" | "loadingMore" | "onLoadMore" | "onHiddenColumnsChange"
+> & { error: string | undefined };
+
+// The requests that run come and go several times a second; they live here, below the page, so only the table and its sheet
+// draw again for them, not the header, the filters and the dialogs.
+function LogsBody({
+  org,
+  project,
+  filters,
+  live,
+  log,
+  logged,
+  pending,
+  freshLogged,
+  showPendingLogged,
+  scroller,
+  columnsFor,
+  keyName,
+  setSearch,
+  above,
+  table,
+}: {
+  org: string;
+  project: string;
+  filters: LogFilters;
+  live: boolean;
+  log: string | undefined;
+  logged: LogView[];
+  pending: readonly { id: string }[];
+  freshLogged: ReadonlySet<string>;
+  showPendingLogged: () => void;
+  scroller: RefObject<HTMLDivElement | null>;
+  columnsFor: (output: ReadonlyMap<string, Output>) => LogColumn[];
+  keyName: (id: string) => string;
+  setSearch: (patch: SearchPatch<LogsSearch>) => void;
+  above: ReactNode;
+  table: TableProps;
+}) {
+  const watching = live && runningMatch(filters, formatISODate(new Date(), { utc: !!filters.utc }));
+  const running = useRunningRows({ org, project, filters, enabled: watching });
+  const ran = useMemo(() => [...running.rows, ...running.landed], [running.rows, running.landed]);
+  const { held, fresh, showHeld } = useNewRunning(ran, freshLogged, scroller);
+  const rows = useMemo(() => mergeRunning(logged, running.rows, running.landed, held), [logged, running.rows, running.landed, held]);
+  const waiting = pending.length + [...held].filter((id) => !pending.some((p) => p.id === id)).length;
+  const showPending = () => {
+    showHeld();
+    showPendingLogged();
+  };
+  useRowStepping(rows, log, (id) => setSearch({ log: id }));
+  // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
+  // table hands back the rows it drew instead of drawing every one again.
+  const columns = useMemo(() => columnsFor(running.output), [columnsFor, running.output]);
+  const { error, ...rest } = table;
+  return (
+    <>
       <AppFrame.Body padding="none">
         <div ref={scroller} className="flex min-h-0 flex-col">
           {waiting > 0 && (
@@ -573,52 +683,17 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             </div>
           )}
           <RunningAnnouncer count={running.total} on={running.ready} />
-          {filters.failed === true && (
-            <div className="mx-16 my-12">
-              <CommonErrors
-                org={org}
-                project={project}
-                filters={filters}
-                providerName={catalog.name}
-                onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
-              />
-            </div>
-          )}
+          {above}
           <DataTable
+            {...rest}
             aria-label={common.requests()}
             data={rows}
-            columns={shownColumns}
+            columns={columns}
             getRowId={(r) => r.id}
-            density={density}
-            loading={logs.isPending}
-            error={logs.isError && !unavailable && rows.length === 0 ? t("logs.loadFailed", "Requests couldn't load") : undefined}
-            onRetry={() => void logs.refetch()}
-            empty={
-              unavailable ? (
-                <Empty
-                  title={t("logs.unavailable", "Request logs are unavailable for now")}
-                  description={t("logs.unavailableHint", "Usage and limits still work.")}
-                />
-              ) : filtered ? (
-                <Empty
-                  title={t("logs.noMatch", "No requests match these filters")}
-                  description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
-                  actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
-                />
-              ) : (
-                <Empty
-                  title={t("logs.emptyRange", "No requests in this range")}
-                  description={t("logs.emptyRangeHint", "Requests appear here as apps call the gateway with this project's keys.")}
-                />
-              )
-            }
-            hasMore={hasNextPage}
-            loadingMore={logs.isFetchingNextPage}
-            onLoadMore={() => void logs.fetchNextPage()}
+            error={rows.length === 0 ? error : undefined}
             onRowClick={(r) => setSearch({ log: r.id })}
             activeRowId={log}
             freshRowIds={fresh}
-            onHiddenColumnsChange={setSqueezed}
           />
         </div>
       </AppFrame.Body>

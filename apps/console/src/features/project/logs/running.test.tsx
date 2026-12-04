@@ -156,6 +156,31 @@ describe("watching running requests", () => {
     expect(result.current.landed.map((r) => r.id)).toEqual(["req_live"]);
   });
 
+  it("changes its rows at most once a second while requests come and go, and at once after a quiet second", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"], shouldAdvanceTime: true });
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const { result } = watch();
+    await waitFor(() => expect(requests("GET", RUNNING)).toHaveLength(1));
+    const ids = () => result.current.rows.map((r) => r.id);
+    s.send("snapshot", { running: [runningView({ id: "req_a", started_at: "2026-10-15T11:59:00Z" })], total: 1 });
+    await waitFor(() => expect(ids()).toEqual(["req_a"]));
+
+    s.send("update", { running: [runningView({ id: "req_b", started_at: "2026-10-15T11:59:10Z" })], total: 2 });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    s.send("update", { running: [runningView({ id: "req_c", started_at: "2026-10-15T11:59:20Z" })], total: 3 });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(ids()).toEqual(["req_a"]);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(ids()).toEqual(["req_c", "req_b", "req_a"]);
+    expect(result.current.total).toBe(3);
+
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    s.send("update", { running: [runningView({ id: "req_d", started_at: "2026-10-15T11:59:30Z" })], total: 4 });
+    await waitFor(() => expect(ids()).toEqual(["req_d", "req_c", "req_b", "req_a"]));
+    s.end();
+  });
+
   it("asks again for a log entry that isn't written yet, and lets the row go after a while", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     const s = liveStream();

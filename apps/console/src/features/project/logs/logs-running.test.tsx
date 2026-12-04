@@ -6,6 +6,18 @@ import { listPage, liveStream, logRow, runningView } from "~/test/fixtures/proje
 import { on, requests, type ApiRequest } from "~/test/network";
 import { renderApp } from "~/test/render";
 
+const filterBar = vi.hoisted(() => ({ drawn: 0 }));
+vi.mock("./toolbar", async (actual) => {
+  const real = await actual<typeof import("./toolbar")>();
+  return {
+    ...real,
+    FilterBar: (props: Parameters<typeof real.FilterBar>[0]) => {
+      filterBar.drawn++;
+      return real.FilterBar(props);
+    },
+  };
+});
+
 const LOGS = "orgs/:org/projects/:project/logs";
 const RUNNING = "orgs/:org/projects/:project/logs/running";
 const ENTRY = "orgs/:org/projects/:project/logs/:log";
@@ -108,6 +120,27 @@ describe("Running requests in the request log", () => {
     s.end();
   });
 
+  it("draws only the table again as requests start and end, not the filters above it", async () => {
+    signedIn();
+    projectData();
+    on("GET", LOGS, listPage([logRow()]));
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const { user } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await goLive(user);
+    s.send("snapshot", { running: [runningView()], total: 1 });
+    await screen.findByRole("row", { name: /claude-sonnet-4-5/ });
+    const drawn = filterBar.drawn;
+
+    s.send("update", { running: [runningView({ id: "req_two", started_at: "2026-10-15T11:59:59Z", model: "gpt-6-sol", provider: "openai" })], total: 2 });
+    await screen.findByRole("row", { name: /gpt-6-sol/ });
+    s.send("update", { ended: [{ id: "req_two", status: 200, duration_ms: 900 }], total: 1 });
+    await waitFor(() => expect(screen.getByRole("row", { name: /gpt-6-sol/ })).not.toHaveTextContent("Running"));
+    expect(filterBar.drawn).toBe(drawn);
+  });
+
   it("keeps held requests behind the button with the new log entries, also once they ended, and shows them all on a click", async () => {
     signedIn();
     projectData();
@@ -134,7 +167,8 @@ describe("Running requests in the request log", () => {
     await screen.findByRole("button", { name: "Show 3 new requests" });
 
     s.send("update", { ended: [{ id: "req_live", status: 200, duration_ms: 1500 }], total: 1 });
-    await waitFor(() => expect(requests("GET", LOGS).some((r) => r.query.get("to") === "2026-10-15T11:59:58.001Z")).toBe(true));
+    // waitFor checks on DOM changes alone while setInterval is faked, and an ended request that is held changes none.
+    await vi.waitFor(() => expect(requests("GET", LOGS).some((r) => r.query.get("to") === "2026-10-15T11:59:58.001Z")).toBe(true), { timeout: 3000 });
     await vi.advanceTimersByTimeAsync(0);
     expect(screen.getByRole("button", { name: "Show 3 new requests" })).toBeInTheDocument();
     expect(within(table()).getAllByRole("row")).toHaveLength(2);
