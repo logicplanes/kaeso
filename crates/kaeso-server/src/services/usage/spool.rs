@@ -362,8 +362,10 @@ impl Journal {
         &self.dir
     }
 
+    // Called for every row counted: a read first, so requests on many threads don't all write
+    // one shared flag.
     pub(super) fn wake(&self) {
-        if !self.pending.swap(true, Ordering::AcqRel) {
+        if !self.pending.load(Ordering::Acquire) && !self.pending.swap(true, Ordering::AcqRel) {
             self.wake.notify_one();
         }
     }
