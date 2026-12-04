@@ -20,6 +20,60 @@ pub struct LogJob {
     pub done_at: Option<OffsetDateTime>,
 }
 
+/// A deletion of an organization's logs in a time range, asked for at `created_at`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Deletion {
+    pub org_id: Uuid,
+    pub project_id: Option<Uuid>,
+    pub from_at: OffsetDateTime,
+    pub to_at: OffsetDateTime,
+    pub created_at: OffsetDateTime,
+}
+
+impl Deletion {
+    /// Whether it covers a request of `org`'s `project` that started at `at`, before the
+    /// deletion was asked for: such a request's log was meant to go with it.
+    pub fn covers(&self, org: Uuid, project: Uuid, at: OffsetDateTime) -> bool {
+        self.org_id == org
+            && self.project_id.is_none_or(|p| p == project)
+            && self.from_at <= at
+            && at < self.to_at
+            && at < self.created_at
+    }
+}
+
+/// The deletions asked for after `since`.
+pub async fn deletions_since(
+    db: impl PgExecutor<'_>,
+    since: OffsetDateTime,
+) -> Result<Vec<Deletion>, StoreError> {
+    let rows: Vec<(
+        Uuid,
+        Option<Uuid>,
+        OffsetDateTime,
+        OffsetDateTime,
+        OffsetDateTime,
+    )> = sqlx::query_as(
+        "SELECT org_id, project_id, from_at, to_at, created_at FROM log_jobs \
+             WHERE kind = 'deletion' AND created_at > $1",
+    )
+    .bind(since)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(org_id, project_id, from_at, to_at, created_at)| Deletion {
+                org_id,
+                project_id,
+                from_at,
+                to_at,
+                created_at,
+            },
+        )
+        .collect())
+}
+
 pub struct NewLogJob<'a> {
     pub id: Uuid,
     pub org_id: Uuid,
