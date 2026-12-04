@@ -194,7 +194,8 @@ async fn nothing_is_sent_until_an_instance_admin_agrees_then_exactly_the_documen
     );
     assert_eq!(
         headers.get(header::USER_AGENT).unwrap().to_str().unwrap(),
-        format!("kaeso-gateway/{RUNNING}")
+        "kaeso-gateway",
+        "the version is in the report, not the request"
     );
     for private in [header::COOKIE, header::AUTHORIZATION, header::REFERER] {
         assert!(headers.get(&private).is_none(), "{private}");

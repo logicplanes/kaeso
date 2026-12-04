@@ -33,6 +33,7 @@ struct Receiver {
     known: HashSet<String>,
     challenges: u32,
     feedback: Vec<(HeaderMap, Vec<u8>)>,
+    agents: Vec<(&'static str, Option<String>)>,
     forget_once: bool,
     refuse: Option<(u16, &'static str, Option<&'static str>)>,
 }
@@ -110,7 +111,16 @@ fn verified(uri: &Uri, headers: &HeaderMap, body: &[u8], extra: &[&str]) -> Resu
     Ok(keyid)
 }
 
-async fn releases() -> Response {
+fn saw(r: &Shared, path: &'static str, headers: &HeaderMap) {
+    let agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    r.lock().unwrap().agents.push((path, agent));
+}
+
+async fn releases(State(r): State<Shared>, headers: HeaderMap) -> Response {
+    saw(&r, "releases", &headers);
     ([(header::ETAG, "\"empty\"")], axum::Json(json!([]))).into_response()
 }
 
@@ -120,6 +130,7 @@ async fn register(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
+    saw(&r, "keys", &headers);
     let keyid = match verified(&uri, &headers, &body, &[]) {
         Ok(k) => k,
         Err(e) => return refusal(401, &format!("bad_signature {e}"), None),
@@ -142,6 +153,7 @@ async fn challenge(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
+    saw(&r, "challenge", &headers);
     let keyid = match verified(&uri, &headers, &body, &[]) {
         Ok(k) => k,
         Err(e) => return refusal(401, &format!("bad_signature {e}"), None),
@@ -173,6 +185,7 @@ async fn take(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
+    saw(&r, "feedback", &headers);
     let keyid = match verified(
         &uri,
         &headers,
@@ -320,7 +333,17 @@ async fn a_feedback_goes_signed_with_proof_and_exactly_the_body_the_console_show
     );
     assert_eq!(
         headers[header::USER_AGENT].to_str().unwrap(),
-        format!("kaeso-gateway/{RUNNING}")
+        "kaeso-gateway"
+    );
+    let agents = r.lock().unwrap().agents.clone();
+    for path in ["keys", "challenge", "feedback"] {
+        assert!(agents.iter().any(|(p, _)| *p == path), "{path}: {agents:?}");
+    }
+    assert!(
+        agents
+            .iter()
+            .all(|(_, a)| a.as_deref() == Some("kaeso-gateway")),
+        "every request to the release server names the gateway, never its version: {agents:?}"
     );
     for private in [
         header::COOKIE,

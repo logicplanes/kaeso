@@ -43,7 +43,7 @@ order: 8
 - 请求、Token 或费用的确切数量
 - 实例的时区、设置，或任何关于使用者的信息
 
-请求带有网关的 `User-Agent`（`kaeso-gateway/<version>`），除此之外没有值得一提的内容：没有 Cookie，也没有密钥。和所有连接一样，它来自您服务器的 IP 地址。`update.kaeso.app` 不会将地址与报告一起保存。
+请求带有 `User-Agent: kaeso-gateway`，不含版本号（版本号在报告中），除此之外没有值得一提的内容：没有 Cookie，也没有密钥。和所有连接一样，它来自您服务器的 IP 地址。`update.kaeso.app` 不会将地址与报告一起保存。
 
 ## 在您同意之前保持关闭
 

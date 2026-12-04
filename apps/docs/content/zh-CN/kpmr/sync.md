@@ -61,7 +61,7 @@ KPMR 没有新内容时，它会打印 `The model data is current: KPMR has noth
 
 ## 网关应用的内容
 
-请求列出此版本 Kaeso 调用的服务商，要求 `application/vnd.kaeso.kpmr+json; version=1`，并发送 `User-Agent: kaeso-gateway/<version>`；不附带实例的任何数据。重定向必须留在同一主机，且不能离开 `https`，最多三次。耗时超过 60 秒的获取或超过 64 MiB 的文档会失败。
+请求列出此版本 Kaeso 调用的服务商，要求 `application/vnd.kaeso.kpmr+json; version=1`，并发送不含版本号的 `User-Agent: kaeso-gateway`；不附带实例的任何数据。重定向必须留在同一主机，且不能离开 `https`，最多三次。耗时超过 60 秒的获取或超过 64 MiB 的文档会失败。
 
 网关应用新目录时：
 
