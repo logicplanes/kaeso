@@ -200,6 +200,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_UPDATES_MODE`<br>`updates.mode` | 文本 | `manual` | 新实例通过更新器获取更新的方式：`manual`，由实例管理员逐次启动；或 `automatic`，在更新窗口内自动安装。 |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | 文本 | `https://update.kaeso.app/v1/releases.json` | 版本列表的来源：update.kaeso.app，或以 GitHub Releases API 格式响应的镜像。 |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | 文本 | `compose` | Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose），或由 [Helm chart](platforms/kubernetes.md) 设置的 `helm`。控制台的**更新**页面会显示对应的更新命令。 |
+| `KAESO_USAGE_REPORT`<br>`usage_report` | 布尔 | `true` | 每天在版本检查之后发送一次匿名[使用报告](usage-report.md)。关闭后从不发送；`updates.check` 关闭时也不发送。实例管理员也可以在控制台中关闭。 |
 | `KAESO_UPDATER_URL`<br>`updater.url` | 文本 | `http://updater:8081` | 更新器的地址。 |
 | `KAESO_UPDATER_TOKEN`<br>`updater.token` | 文本，机密 | — | 网关和更新器共享的令牌，至少 32 个字符。没有它，网关从不调用更新器。 |
 

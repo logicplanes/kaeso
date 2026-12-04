@@ -167,5 +167,13 @@
   "shell.settings.sharedLinks": "Geteilte Links",
   "shell.settings.limits": "Limits",
   "shell.page.prompts": "Prompts",
-  "shell.page.evals": "Evals"
+  "shell.page.evals": "Evals",
+  "shell.usageReport.title": "Kaeso sendet jetzt einen anonymen Nutzungsbericht",
+  "shell.usageReport.description": "Sie entscheiden, ob er an bleibt",
+  "shell.usageReport.turnOff": "Ausschalten",
+  "shell.usageReport.keep": "Anlassen",
+  "shell.usageReport.text": "Einmal am Tag teilt Kaeso {host} mit, welche Version hier läuft und wie viel sie ungefähr genutzt wird, damit seine Entwickler wissen, welche Versionen noch im Einsatz sind. Namen, Adressen, Modelle, Schlüssel oder Inhalte sendet es nie.",
+  "shell.usageReport.preview": "Mehr sendet es nicht",
+  "shell.usageReport.later": "Bis Sie entscheiden, geht eine Woche lang nichts hinaus. Sie können es jederzeit unter Instanz › Updates ändern.",
+  "shell.usageReport.failed": "Ihre Wahl konnte nicht gespeichert werden; versuchen Sie es erneut."
 }

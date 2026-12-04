@@ -355,5 +355,7 @@
   "format.audit.action.evalCancel": "Eval abgebrochen",
   "format.audit.action.evalExport": "Eval-Ergebnisse exportiert",
   "format.audit.action.evalStart": "Eval gestartet",
-  "format.targetKind.eval": "Eval"
+  "format.targetKind.eval": "Eval",
+  "format.audit.action.instanceUsageReport": "Nutzungsbericht ein- oder ausgeschaltet",
+  "format.audit.action.instanceUsageReportId": "Installations-ID des Nutzungsberichts ersetzt"
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO gateway_replicas (replica, seen_at) VALUES ($1, $2) ON CONFLICT (replica) DO UPDATE SET seen_at = GREATEST(gateway_replicas.seen_at, EXCLUDED.seen_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "75b5b29dbfa8976ff52d95af646be7498acabd52e088666742cf329629f70455"
+}
