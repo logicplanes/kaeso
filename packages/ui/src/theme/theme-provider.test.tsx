@@ -110,6 +110,46 @@ describe("ThemeProvider", () => {
     expect(seen.filter((v) => v !== "dark")).toEqual([]);
   });
 
+  it("restyles nothing while it mounts on the theme the head script applied", () => {
+    mockSystem(false);
+    const frame = vi.spyOn(window, "requestAnimationFrame");
+    const root = document.documentElement;
+    for (const stored of ["dark", "light", null] as const) {
+      if (stored) localStorage.setItem(THEME_STORAGE_KEY, stored);
+      else localStorage.removeItem(THEME_STORAGE_KEY);
+      if (stored) root.setAttribute("data-theme", stored);
+      else root.removeAttribute("data-theme");
+      const observer = new MutationObserver(() => undefined);
+      observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-k-theming"] });
+      const { unmount } = render(
+        <ThemeProvider>
+          <Probe />
+        </ThemeProvider>,
+      );
+      expect(observer.takeRecords()).toEqual([]);
+      observer.disconnect();
+      unmount();
+    }
+    expect(frame).not.toHaveBeenCalled();
+  });
+
+  it("holds transitions while it mounts when the page's theme differs from the stored one", () => {
+    mockSystem(false);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    const root = document.documentElement;
+    expect(root).toHaveAttribute("data-theme", "dark");
+    expect(root).toHaveAttribute("data-k-theming");
+    act(() => frames.splice(0).forEach((cb) => cb(0)));
+    expect(root).not.toHaveAttribute("data-k-theming");
+  });
+
   it("starts from a stored theme, or from defaultTheme when none is stored", () => {
     mockSystem(false);
     localStorage.setItem(THEME_STORAGE_KEY, "dark");
