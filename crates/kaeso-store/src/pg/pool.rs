@@ -135,15 +135,12 @@ struct Health {
     // Connections opened at or before this, in nanoseconds after EPOCH, are closed unused; 0
     // while none are.
     stale_at: AtomicU64,
-    // The latest refused write this pool has looked into.
-    checked: AtomicU64,
 }
 
 impl Health {
     fn new() -> Health {
         Health {
             stale_at: AtomicU64::new(0),
-            checked: AtomicU64::new(0),
         }
     }
 
@@ -172,11 +169,12 @@ impl Health {
         stale != 0 && now.saturating_sub(nanos(age)) <= stale
     }
 
-    // A connection opened before a write was refused may reach the server that refused it. Any
-    // pool's write may have been, so the first such connection is asked whether its server takes
-    // writes, in place of the ping, before this pool replaces every connection that old.
-    fn suspect(&self, refused: u64, now: u64, age: Duration) -> bool {
-        refused > self.checked.load(Ordering::Relaxed) && now.saturating_sub(nanos(age)) <= refused
+    // A connection opened before a write was refused may reach the server that refused it, so
+    // each one is asked whether its server takes writes, in place of the ping. Older connections
+    // can reach different servers (an address that moved before the old primary came back), so
+    // one that does take writes clears only itself, never the others.
+    fn suspect(refused: u64, now: u64, age: Duration) -> bool {
+        refused != 0 && now.saturating_sub(nanos(age)) <= refused
     }
 
     async fn check(&self, conn: &mut PgConnection, age: Duration) -> Result<bool, sqlx::Error> {
@@ -185,7 +183,7 @@ impl Health {
             return Err(gone());
         }
         let refused = REFUSED_WRITE_AT.load(Ordering::Relaxed);
-        if !self.suspect(refused, now, age) {
+        if !Health::suspect(refused, now, age) {
             return match tokio::time::timeout(PING_WAIT, conn.ping()).await {
                 // An error means this connection closed; the pool opens another in its place.
                 Ok(answered) => answered.map(|()| true),
@@ -196,12 +194,8 @@ impl Health {
             };
         }
         match tokio::time::timeout(PING_WAIT, read_only(conn)).await {
-            Ok(Ok(false)) => {
-                self.checked.fetch_max(refused, Ordering::Relaxed);
-                Ok(true)
-            }
+            Ok(Ok(false)) => Ok(true),
             Ok(Ok(true)) => {
-                self.checked.fetch_max(refused, Ordering::Relaxed);
                 self.note_read_only(refused);
                 Err(gone())
             }
@@ -272,29 +266,23 @@ mod tests {
     }
 
     #[test]
-    fn a_connection_older_than_a_refused_write_is_asked_once_per_refusal() {
+    fn every_connection_older_than_a_refused_write_is_asked_at_its_next_use() {
         const SECOND: u64 = 1_000_000_000;
-        let health = Health::new();
         assert!(
-            !health.suspect(0, 10 * SECOND, Duration::from_secs(10)),
+            !Health::suspect(0, 10 * SECOND, Duration::from_secs(10)),
             "nothing refused yet"
         );
         assert!(
-            health.suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(3)),
+            Health::suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(3)),
             "opened before the refusal"
         );
         assert!(
-            !health.suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(1)),
+            Health::suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(5)),
+            "another one opened before it, even after one answered that it takes writes"
+        );
+        assert!(
+            !Health::suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(1)),
             "opened after it, so checked when it connected"
-        );
-        health.checked.fetch_max(8 * SECOND, Ordering::Relaxed);
-        assert!(
-            !health.suspect(8 * SECOND, 10 * SECOND, Duration::from_secs(3)),
-            "already looked into"
-        );
-        assert!(
-            health.suspect(9 * SECOND, 10 * SECOND, Duration::from_secs(3)),
-            "a later refusal is looked into again"
         );
     }
 }
