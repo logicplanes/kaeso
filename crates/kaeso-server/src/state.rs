@@ -35,7 +35,6 @@ pub struct Inner {
     pub limits: Arc<dyn crate::model_api::hooks::Limits>,
     pub sink: Arc<dyn crate::model_api::hooks::Sink>,
     pub usage: crate::services::usage::Batch,
-    pub tool_usage: crate::services::usage::ToolBatch,
     pub distrusted: crate::services::limits::Distrusted,
     pub rebuilds: crate::services::limits::Rebuilds,
     pub charging: crate::services::limits::Charging,
@@ -76,6 +75,14 @@ pub struct Parts {
 }
 
 impl AppState {
+    pub(crate) fn downgrade(&self) -> std::sync::Weak<Inner> {
+        Arc::downgrade(&self.0)
+    }
+
+    pub(crate) fn upgrade(gateway: &std::sync::Weak<Inner>) -> Option<AppState> {
+        gateway.upgrade().map(AppState)
+    }
+
     pub fn new(p: Parts) -> AppState {
         let caches = Caches::new(&p.valkey, &p.keyring);
         let response_cache = crate::services::response_cache::Shared::new(&p.keyring);
@@ -92,6 +99,13 @@ impl AppState {
             crate::services::webhooks::Http::new(p.config.webhooks.allowed_networks.clone());
         caches.listen(&p.valkey);
         p.valkey.keep_healthy();
+        let journal = p.config.usage.spool().and_then(|dir| {
+            crate::services::usage::spool::Journal::open(&dir)
+                .inspect_err(|e| {
+                    tracing::warn!(error = %e, dir = %dir.display(), "the usage spool folder can't be written: usage of a gateway that is killed or stops while PostgreSQL is away would be lost; set KAESO_USAGE_SPOOL_DIR to a folder on a volume");
+                })
+                .ok()
+        });
         AppState(Arc::new(Inner {
             config: p.config,
             pg: p.pg,
@@ -140,8 +154,7 @@ impl AppState {
             sink: p
                 .sink
                 .unwrap_or_else(|| Arc::new(crate::services::logs::Recorder)),
-            usage: crate::services::usage::Batch::default(),
-            tool_usage: crate::services::usage::ToolBatch::default(),
+            usage: crate::services::usage::Batch::new(journal),
             distrusted: crate::services::limits::Distrusted::default(),
             rebuilds: crate::services::limits::Rebuilds::default(),
             charging: crate::services::limits::Charging::default(),

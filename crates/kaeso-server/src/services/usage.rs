@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -48,21 +47,47 @@ const SHARDS: usize = 16;
 
 type Open = HashMap<BatchKey, UsageRow>;
 
+type ToolKey = (time::Date, Uuid, Uuid, Uuid);
+
+// What a shard hands the journal, under the write it belongs to.
+type Journaled<T> = Vec<(Uuid, T)>;
+
 // Requests add to the shard of their thread, so finishing ones never wait on each other. A
 // flush and `pending` hold `rows` across every shard: a limit never sees a flush half done.
-#[derive(Debug, Default)]
+//
+// What is counted belongs to the open write, whose id is fixed when it opens. Each shard keeps
+// that id beside what it counts and tags what it hands the journal with it, under one lock, so
+// the journal's lines of a write are exactly what its write takes.
+#[derive(Debug)]
 pub struct Batch {
-    open: [Mutex<Open>; SHARDS],
+    open: [Mutex<Shard>; SHARDS],
+    tools: [Mutex<ToolShard>; SHARDS],
     rows: Mutex<Rows>,
     // Held by a flush from the moment it takes usage until PostgreSQL has it or it waits again,
     // so the last flush at shutdown knows when no write is under way.
     writing: tokio::sync::Mutex<()>,
+    journal: Option<Arc<spool::Journal>>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
+struct Shard {
+    rows: Open,
+    write: Uuid,
+    journal: Journaled<UsageRow>,
+}
+
+#[derive(Debug)]
+struct ToolShard {
+    calls: HashMap<ToolKey, (i64, i64)>,
+    write: Uuid,
+    journal: Journaled<ToolUsageRow>,
+}
+
+#[derive(Debug)]
 struct Rows {
     // Oldest first: a write under way, or one that failed and goes again under the same id.
     taken: Vec<Taken>,
+    open: Uuid,
 }
 
 /// Usage taken for one write to PostgreSQL, under the id the write records with it.
@@ -71,8 +96,13 @@ pub struct Taken {
     pub id: Uuid,
     pub rows: Vec<UsageRow>,
     pub tools: Vec<ToolUsageRow>,
-    // The spool file it was read from, removed once every write from it is done.
-    from: Option<Arc<PathBuf>>,
+    // The spool file that holds it, removed once every write from it is done.
+    from: Option<Arc<spool::Source>>,
+    // Its rows can't change any more: a write under its id may have reached PostgreSQL, or it
+    // was read from the spool or split from such a write.
+    fixed: bool,
+    // Writes it took in whose journal files may still be on disk.
+    absorbed: Vec<Uuid>,
 }
 
 impl Taken {
@@ -84,6 +114,22 @@ impl Taken {
         self.len() == 0
     }
 
+    fn read(
+        id: Uuid,
+        rows: Vec<UsageRow>,
+        tools: Vec<ToolUsageRow>,
+        from: Arc<spool::Source>,
+    ) -> Taken {
+        Taken {
+            id,
+            rows: merged(rows),
+            tools: merged_tools(tools),
+            from: Some(from),
+            fixed: true,
+            absorbed: Vec::new(),
+        }
+    }
+
     // One write per row, under ids every gateway derives alike from the batch's, so two that split
     // the same spooled batch never both add a row.
     fn pieces(&self) -> Vec<Taken> {
@@ -92,6 +138,8 @@ impl Taken {
             rows,
             tools,
             from: self.from.clone(),
+            fixed: true,
+            absorbed: Vec::new(),
         };
         let models = self.rows.iter().map(|r| (vec![r.clone()], Vec::new()));
         let tools = self.tools.iter().map(|t| (Vec::new(), vec![*t]));
@@ -129,47 +177,200 @@ fn add_keyed(open: &mut Open, key: BatchKey, row: UsageRow) {
     }
 }
 
+fn add_calls(calls: &mut HashMap<ToolKey, (i64, i64)>, key: ToolKey, (n, errors): (i64, i64)) {
+    let counts = calls.entry(key).or_default();
+    counts.0 = counts.0.saturating_add(n);
+    counts.1 = counts.1.saturating_add(errors);
+}
+
+// Rows of one write merged and in the order a write sends them; a write read back from the
+// journal comes out exactly as the gateway that counted it took it, so a split gives the same ids.
+fn merged(rows: impl IntoIterator<Item = UsageRow>) -> Vec<UsageRow> {
+    let mut open = Open::new();
+    for row in rows {
+        add_keyed(&mut open, key_of(&row), row);
+    }
+    let mut rows: Vec<UsageRow> = open.into_values().collect();
+    rows.sort_by(|a, b| unique_key(a).cmp(&unique_key(b)));
+    rows
+}
+
+fn merged_tools(tools: impl IntoIterator<Item = ToolUsageRow>) -> Vec<ToolUsageRow> {
+    let mut calls = HashMap::new();
+    for t in tools {
+        add_calls(
+            &mut calls,
+            (t.day, t.org_id, t.project_id, t.server_id),
+            (t.calls, t.errors),
+        );
+    }
+    tool_rows(calls)
+}
+
+fn tool_rows(calls: HashMap<ToolKey, (i64, i64)>) -> Vec<ToolUsageRow> {
+    let mut rows: Vec<ToolUsageRow> = calls
+        .into_iter()
+        .map(
+            |((day, org_id, project_id, server_id), (calls, errors))| ToolUsageRow {
+                day,
+                org_id,
+                project_id,
+                server_id,
+                calls,
+                errors,
+            },
+        )
+        .collect();
+    rows.sort_by_key(|r| (r.project_id, r.day, r.server_id));
+    rows
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn of_this_thread<T>(shards: &[T; SHARDS]) -> &T {
+    let [first, ..] = shards;
+    shards
+        .get(crate::shard::of_this_thread(SHARDS))
+        .unwrap_or(first)
+}
+
+impl Default for Batch {
+    fn default() -> Batch {
+        Batch::new(None)
+    }
+}
+
 impl Batch {
-    fn shard(&self) -> &Mutex<Open> {
-        let [first, ..] = &self.open;
-        self.open
-            .get(crate::shard::of_this_thread(SHARDS))
-            .unwrap_or(first)
+    /// Counts usage in memory; with a `journal`, every row also goes to the spool within moments,
+    /// for a gateway that starts after this one was killed.
+    pub fn new(journal: Option<spool::Journal>) -> Batch {
+        let open = Uuid::now_v7();
+        Batch {
+            open: std::array::from_fn(|_| {
+                Mutex::new(Shard {
+                    rows: Open::new(),
+                    write: open,
+                    journal: Vec::new(),
+                })
+            }),
+            tools: std::array::from_fn(|_| {
+                Mutex::new(ToolShard {
+                    calls: HashMap::new(),
+                    write: open,
+                    journal: Vec::new(),
+                })
+            }),
+            rows: Mutex::new(Rows {
+                taken: Vec::new(),
+                open,
+            }),
+            writing: tokio::sync::Mutex::new(()),
+            journal: journal.map(Arc::new),
+        }
+    }
+
+    pub fn journal(&self) -> Option<&Arc<spool::Journal>> {
+        self.journal.as_ref()
     }
 
     pub fn add(&self, row: UsageRow) {
         let key = key_of(&row);
-        add_keyed(&mut lock(self.shard()), key, row);
+        let mut shard = lock(of_this_thread(&self.open));
+        if self.journal.is_some() {
+            let write = shard.write;
+            shard.journal.push((write, row.clone()));
+        }
+        add_keyed(&mut shard.rows, key, row);
+        drop(shard);
+        if let Some(journal) = &self.journal {
+            journal.wake();
+        }
     }
 
-    /// Takes the usage counted so far, with `tools`, for a write under a new id; `None` when there
-    /// is none.
-    pub fn take(&self, tools: Vec<ToolUsageRow>) -> Option<Taken> {
+    // Tool calls are counted in memory per day, project and server, so a warm call writes
+    // nothing; the same flush as model usage writes them.
+    pub fn add_tool_call(
+        &self,
+        at: OffsetDateTime,
+        org: Uuid,
+        project: Uuid,
+        server: Uuid,
+        failed: bool,
+    ) {
+        let day = at.to_offset(time::UtcOffset::UTC).date();
+        let errors = i64::from(failed);
+        let mut shard = lock(of_this_thread(&self.tools));
+        add_calls(&mut shard.calls, (day, org, project, server), (1, errors));
+        if self.journal.is_some() {
+            let write = shard.write;
+            shard.journal.push((
+                write,
+                ToolUsageRow {
+                    day,
+                    org_id: org,
+                    project_id: project,
+                    server_id: server,
+                    calls: 1,
+                    errors,
+                },
+            ));
+        }
+        drop(shard);
+        if let Some(journal) = &self.journal {
+            journal.wake();
+        }
+    }
+
+    /// Takes the usage counted so far for a write under the open write's id, and opens the next;
+    /// `None` when there is none.
+    pub fn take(&self) -> Option<Taken> {
         let mut state = lock(&self.rows);
-        let mut merged = Open::new();
+        let next = Uuid::now_v7();
+        let id = std::mem::replace(&mut state.open, next);
+        let mut rows = Vec::new();
         for shard in &self.open {
-            let drained: Vec<(BatchKey, UsageRow)> = lock(shard).drain().collect();
-            for (key, row) in drained {
-                add_keyed(&mut merged, key, row);
+            let mut shard = lock(shard);
+            shard.write = next;
+            rows.extend(shard.rows.drain().map(|(_, row)| row));
+        }
+        let mut calls = HashMap::new();
+        for shard in &self.tools {
+            let mut shard = lock(shard);
+            shard.write = next;
+            for (key, counts) in shard.calls.drain() {
+                add_calls(&mut calls, key, counts);
             }
         }
-        let mut rows: Vec<UsageRow> = merged.into_values().collect();
-        rows.sort_by(|a, b| unique_key(a).cmp(&unique_key(b)));
-        if rows.is_empty() && tools.is_empty() {
+        if rows.is_empty() && calls.is_empty() {
             return None;
         }
         let taken = Taken {
-            id: Uuid::now_v7(),
-            rows,
-            tools,
-            from: None,
+            id,
+            rows: merged(rows),
+            tools: tool_rows(calls),
+            from: self.journal.as_ref().map(|j| j.file_of(id)),
+            fixed: false,
+            absorbed: Vec::new(),
         };
         state.taken.push(taken.clone());
         Some(taken)
+    }
+
+    // What the journal hasn't written yet, under the writes it belongs to.
+    fn journal_lines(&self) -> (Journaled<UsageRow>, Journaled<ToolUsageRow>) {
+        let rows = self
+            .open
+            .iter()
+            .flat_map(|s| std::mem::take(&mut lock(s).journal))
+            .collect();
+        let tools = self
+            .tools
+            .iter()
+            .flat_map(|s| std::mem::take(&mut lock(s).journal))
+            .collect();
+        (rows, tools)
     }
 
     /// The oldest write that is taken and not done.
@@ -183,20 +384,90 @@ impl Batch {
     }
 
     pub fn is_empty(&self) -> bool {
-        lock(&self.rows).taken.is_empty() && self.open.iter().all(|s| lock(s).is_empty())
+        lock(&self.rows).taken.is_empty()
+            && self.open.iter().all(|s| lock(s).rows.is_empty())
+            && self.tools.iter().all(|s| lock(s).calls.is_empty())
+    }
+
+    fn fix(&self, id: Uuid) {
+        if let Some(t) = lock(&self.rows).taken.iter_mut().find(|t| t.id == id) {
+            t.fixed = true;
+        }
+    }
+
+    fn unjournal(&self, id: Uuid) -> Option<Arc<spool::Source>> {
+        lock(&self.rows)
+            .taken
+            .iter_mut()
+            .find(|t| t.id == id)
+            .and_then(|t| t.from.take())
+    }
+
+    // The newest write joins the one before it while no write under that one's id has been sent,
+    // so while PostgreSQL is away two writes wait, not one more per flush: what it would hold
+    // with the newest taken in, or `None` when it can't take it.
+    fn joined(&self) -> Option<(Taken, Taken)> {
+        let state = lock(&self.rows);
+        let [.., into, newest] = state.taken.as_slice() else {
+            return None;
+        };
+        if into.fixed || newest.fixed || into.from.is_some() != newest.from.is_some() {
+            return None;
+        }
+        let mut joined = into.clone();
+        joined.rows = merged(joined.rows.drain(..).chain(newest.rows.iter().cloned()));
+        joined.tools = merged_tools(joined.tools.drain(..).chain(newest.tools.iter().copied()));
+        joined.absorbed.push(newest.id);
+        joined.absorbed.extend(&newest.absorbed);
+        Some((joined, newest.clone()))
+    }
+
+    // Puts what `joined` worked out in place of the two writes, unless either changed meanwhile.
+    fn join(&self, joined: Taken, newest: Uuid) -> bool {
+        let mut state = lock(&self.rows);
+        let [.., into, last] = state.taken.as_mut_slice() else {
+            return false;
+        };
+        if into.id != joined.id || into.fixed || last.id != newest || last.fixed {
+            return false;
+        }
+        *into = joined;
+        state.taken.pop();
+        true
+    }
+
+    fn forget_absorbed(&self, into: Uuid, absorbed: &[Uuid]) {
+        if let Some(t) = lock(&self.rows).taken.iter_mut().find(|t| t.id == into) {
+            t.absorbed.retain(|id| !absorbed.contains(id));
+        }
     }
 
     // Done: PostgreSQL has it, or it can never be written. Gives the spool file to remove once
-    // nothing from it waits any longer.
-    fn done(&self, id: Uuid) -> Option<Arc<PathBuf>> {
+    // nothing from it waits any longer, and the folder of a gateway it was read from once nothing
+    // from that waits either.
+    fn done(&self, id: Uuid) -> Option<(Arc<spool::Source>, Option<Arc<spool::Adopted>>)> {
         let mut state = lock(&self.rows);
         let at = state.taken.iter().position(|t| t.id == id)?;
         let from = state.taken.remove(at).from?;
-        (!state
+        let uses_file = state
             .taken
             .iter()
-            .any(|t| t.from.as_ref().is_some_and(|f| Arc::ptr_eq(f, &from))))
-        .then_some(from)
+            .any(|t| t.from.as_ref().is_some_and(|f| Arc::ptr_eq(f, &from)));
+        if uses_file {
+            return None;
+        }
+        let folder = from
+            .folder()
+            .filter(|folder| {
+                !state.taken.iter().any(|t| {
+                    t.from
+                        .as_ref()
+                        .and_then(|f| f.folder())
+                        .is_some_and(|other| Arc::ptr_eq(other, folder))
+                })
+            })
+            .cloned();
+        Some((from, folder))
     }
 
     fn split(&self, id: Uuid) -> Vec<Taken> {
@@ -260,10 +531,10 @@ impl Batch {
 
     fn each_pending(&self, project: Uuid, l: &limits::Limit, mut each: impl FnMut(&UsageRow)) {
         let state = lock(&self.rows);
-        let open: Vec<std::sync::MutexGuard<'_, Open>> = self.open.iter().map(lock).collect();
+        let open: Vec<std::sync::MutexGuard<'_, Shard>> = self.open.iter().map(lock).collect();
         for r in open
             .iter()
-            .flat_map(|o| o.values())
+            .flat_map(|o| o.rows.values())
             .chain(state.taken.iter().flat_map(|t| &t.rows))
             .filter(|r| match l.subject {
                 Subject::Org(org) => {
@@ -372,66 +643,6 @@ fn never_fits(e: &StoreError) -> bool {
         .is_some_and(|code| code.starts_with("22") || code.starts_with("23"))
 }
 
-// Tool calls are counted in memory per day, project and server, so a warm call writes nothing;
-// the same flush as model usage writes them.
-#[derive(Debug, Default)]
-pub struct ToolBatch([Mutex<HashMap<ToolKey, (i64, i64)>>; SHARDS]);
-
-type ToolKey = (time::Date, Uuid, Uuid, Uuid);
-
-impl ToolBatch {
-    pub fn add(
-        &self,
-        at: time::OffsetDateTime,
-        org: Uuid,
-        project: Uuid,
-        server: Uuid,
-        failed: bool,
-    ) {
-        let day = at.to_offset(time::UtcOffset::UTC).date();
-        let [first, ..] = &self.0;
-        let shard = self
-            .0
-            .get(crate::shard::of_this_thread(SHARDS))
-            .unwrap_or(first);
-        let mut open = lock(shard);
-        let counts = open.entry((day, org, project, server)).or_default();
-        counts.0 += 1;
-        counts.1 += i64::from(failed);
-    }
-
-    fn take(&self) -> Vec<ToolUsageRow> {
-        let mut merged: HashMap<ToolKey, (i64, i64)> = HashMap::new();
-        for shard in &self.0 {
-            let drained: Vec<(ToolKey, (i64, i64))> = lock(shard).drain().collect();
-            for (key, (calls, errors)) in drained {
-                let counts = merged.entry(key).or_default();
-                counts.0 += calls;
-                counts.1 += errors;
-            }
-        }
-        let mut rows: Vec<ToolUsageRow> = merged
-            .into_iter()
-            .map(
-                |((day, org_id, project_id, server_id), (calls, errors))| ToolUsageRow {
-                    day,
-                    org_id,
-                    project_id,
-                    server_id,
-                    calls,
-                    errors,
-                },
-            )
-            .collect();
-        rows.sort_by_key(|r| (r.project_id, r.day, r.server_id));
-        rows
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.iter().all(|s| lock(s).is_empty())
-    }
-}
-
 /// Writes the usage counted so far, after what waits from earlier writes that failed or from the
 /// spool; the number of rows PostgreSQL took.
 pub async fn flush(state: &AppState) -> Result<usize, StoreError> {
@@ -439,25 +650,55 @@ pub async fn flush(state: &AppState) -> Result<usize, StoreError> {
     flush_locked(state).await
 }
 
-// What waits goes first, oldest first and under its own id. New usage is taken only once nothing
-// waits, so while PostgreSQL is down one write's rows wait, not one more per try.
+// The open write closes at every flush, so its journal file stops growing; then what waits goes
+// out oldest first, each under its own id.
 async fn flush_locked(state: &AppState) -> Result<usize, StoreError> {
+    close_open_write(state).await;
     let mut written = 0;
-    let mut took = false;
-    loop {
-        let next = match state.usage.oldest() {
-            Some(waiting) => waiting,
-            None if took => return Ok(written),
-            None => {
-                took = true;
-                match state.usage.take(state.tool_usage.take()) {
-                    Some(taken) => taken,
-                    None => return Ok(written),
-                }
-            }
-        };
+    while let Some(next) = state.usage.oldest() {
         written += write(state, next).await?;
     }
+    Ok(written)
+}
+
+async fn close_open_write(state: &AppState) {
+    let usage = &state.usage;
+    if close(state).await.is_none() {
+        return;
+    }
+    let Some((joined, newest)) = usage.joined() else {
+        return;
+    };
+    // The journal must hold the joined write before memory does; a gateway that read the two
+    // files apart would count the newest twice once the joined write is in PostgreSQL.
+    if let Some(journal) = usage.journal()
+        && joined.from.is_some()
+        && journal.replace(&joined).await.is_err()
+    {
+        return;
+    }
+    if usage.join(joined.clone(), newest.id)
+        && let Some(file) = &newest.from
+        && spool::removed(file.path()).await
+    {
+        usage.forget_absorbed(joined.id, &[newest.id]);
+    }
+}
+
+// Closes the open write: takes what it counted, with its journal lines on disk. No write may
+// reach PostgreSQL before them: a gateway that reads them back after a crash must find the whole
+// write, or a split of it would get other ids. A write the journal couldn't hold whole keeps no
+// file, so no gateway reads a part of it.
+async fn close(state: &AppState) -> Option<Taken> {
+    let usage = &state.usage;
+    let taken = usage.take()?;
+    if let Some(journal) = usage.journal()
+        && !journal.holds(usage, taken.id).await
+        && let Some(file) = usage.unjournal(taken.id)
+    {
+        spool::remove(file.path()).await;
+    }
+    Some(taken)
 }
 
 async fn write(state: &AppState, taken: Taken) -> Result<usize, StoreError> {
@@ -490,6 +731,7 @@ const WRITE_WAIT: Duration = Duration::from_secs(15);
 // A write that may already have been committed, whose answer was lost or which another gateway
 // replayed from the spool, adds nothing the second time.
 async fn write_once(state: &AppState, taken: &Taken) -> Result<usize, StoreError> {
+    state.usage.fix(taken.id);
     let added = tokio::time::timeout(
         WRITE_WAIT,
         store::add_usage_once(
@@ -503,7 +745,7 @@ async fn write_once(state: &AppState, taken: &Taken) -> Result<usize, StoreError
     .await
     .map_err(|_| StoreError::Postgres(sqlx::Error::Io(std::io::ErrorKind::TimedOut.into())))??;
     let n = if added { taken.len() } else { 0 };
-    if taken.from.is_some() {
+    if taken.from.as_ref().is_some_and(|f| f.read_back()) {
         metrics::counter!(crate::metrics::USAGE_ROWS_REPLAYED).increment(n as u64);
     }
     done(state, taken.id).await;
@@ -544,8 +786,11 @@ async fn give_up_if_never_fits(
 }
 
 async fn done(state: &AppState, id: Uuid) {
-    if let Some(file) = state.usage.done(id) {
-        spool::remove(&file).await;
+    if let Some((file, folder)) = state.usage.done(id) {
+        spool::remove(file.path()).await;
+        if let Some(folder) = folder {
+            folder.remove().await;
+        }
     }
 }
 
@@ -562,7 +807,7 @@ const SHUTDOWN_RETRY_MOST: Duration = Duration::from_secs(2);
 
 /// The last flush, once requests have ended: writes what is counted, trying again while
 /// PostgreSQL is unreachable or a write conflicts, for at most `wait`. What is still unwritten
-/// then goes to the spool, for the next gateway that starts.
+/// then stays in the spool, for the next gateway that starts.
 pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
     let deadline = tokio::time::Instant::now() + wait;
     let mut out = AtShutdown::default();
@@ -577,7 +822,10 @@ pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
         match tokio::time::timeout_at(deadline, flush_locked(state)).await {
             Ok(Ok(n)) => {
                 out.written += n;
-                if state.usage.is_empty() && state.tool_usage.is_empty() {
+                if state.usage.is_empty() {
+                    if let Some(journal) = state.usage.journal() {
+                        journal.close(true).await;
+                    }
                     return out;
                 }
             }
@@ -591,36 +839,36 @@ pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
             Err(_) => break,
         }
     }
-    let left: Vec<Taken> = {
-        state.usage.take(state.tool_usage.take());
-        state.usage.waiting()
-    };
-    let rows: usize = left.iter().map(Taken::len).sum();
-    if rows == 0 {
-        return out;
+    // A write may still be under way; what it holds is in the journal under its id already.
+    close(state).await;
+    let (spooled, lost) = state
+        .usage
+        .waiting()
+        .iter()
+        .fold((0, 0), |(spooled, lost), t| match t.from {
+            Some(_) => (spooled + t.len(), lost),
+            None => (spooled, lost + t.len()),
+        });
+    let journal = state.usage.journal();
+    if let Some(journal) = journal {
+        journal.close(false).await;
     }
-    let Some(dir) = state.config.usage.spool() else {
-        metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(rows as u64);
-        tracing::error!(
-            rows,
-            "usage PostgreSQL did not take at shutdown is lost: the spool is off"
+    if spooled > 0 {
+        metrics::counter!(crate::metrics::USAGE_ROWS_SPOOLED).increment(spooled as u64);
+        tracing::warn!(
+            rows = spooled,
+            "usage PostgreSQL did not take at shutdown waits in the spool for the next start"
         );
-        out.lost = rows;
-        return out;
-    };
-    match spool::write(&dir, &left).await {
-        Ok(file) => {
-            metrics::counter!(crate::metrics::USAGE_ROWS_SPOOLED).increment(rows as u64);
-            tracing::warn!(rows, file = %file.display(), "usage PostgreSQL did not take at shutdown waits in the spool for the next start");
-            spool::remove_read(&left).await;
-            out.spooled = rows;
-        }
-        Err(e) => {
-            metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(rows as u64);
-            tracing::error!(error = %e, dir = %dir.display(), rows, "cannot write usage to the spool at shutdown; it is lost");
-            out.lost = rows;
-        }
     }
+    if lost > 0 {
+        metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(lost as u64);
+        tracing::error!(
+            rows = lost,
+            "usage PostgreSQL did not take at shutdown is lost: the spool is off or can't be written"
+        );
+    }
+    out.spooled = spooled;
+    out.lost = lost;
     out
 }
 
@@ -1322,6 +1570,7 @@ async fn key_owner(
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
 
     use super::*;
 
@@ -1510,7 +1759,7 @@ mod tests {
                 .tokens
         };
         batch.add(row(1, 1, "a"));
-        let first = batch.take(Vec::new()).unwrap();
+        let first = batch.take().unwrap();
         assert_eq!(pending(), 2, "taken for a write that has not finished");
         batch.add(row(1, 1, "a"));
         assert_eq!(pending(), 4);
@@ -1520,7 +1769,7 @@ mod tests {
             "a failed write waits under its own id"
         );
         assert_eq!(pending(), 4, "a failed write is counted once");
-        let second = batch.take(Vec::new()).unwrap();
+        let second = batch.take().unwrap();
         assert_ne!(second.id, first.id);
         assert_eq!(second.rows.len(), 1);
         assert_eq!(pending(), 4);
@@ -1529,7 +1778,52 @@ mod tests {
         batch.done(second.id);
         assert_eq!(pending(), 0);
         assert!(batch.is_empty());
-        assert!(batch.take(Vec::new()).is_none(), "nothing to write");
+        assert!(batch.take().is_none(), "nothing to write");
+    }
+
+    #[test]
+    fn while_writes_fail_new_usage_joins_the_write_no_try_has_reached() {
+        let batch = Batch::default();
+        let project = Uuid::from_u128(1);
+        let pending = || {
+            batch
+                .pending(project, &every_request(project), Since::Ever)
+                .tokens
+        };
+        batch.add(row(1, 1, "a"));
+        let tried = batch.take().unwrap();
+        batch.fix(tried.id);
+        batch.add(row(1, 1, "a"));
+        let waiting = batch.take().unwrap();
+        assert!(batch.joined().is_none(), "nothing newer to take in");
+        batch.add(row(1, 1, "a"));
+        batch.add(row(1, 2, "b"));
+        let newest = batch.take().unwrap();
+        assert_eq!(pending(), 8);
+        let (joined, taken_in) = batch.joined().unwrap();
+        assert_eq!((joined.id, taken_in.id), (waiting.id, newest.id));
+        assert_eq!(joined.absorbed, [newest.id]);
+        assert!(batch.join(joined.clone(), newest.id));
+        assert_eq!(pending(), 8, "counted once, before and after");
+        let now_waiting = batch.waiting();
+        assert_eq!(
+            now_waiting.iter().map(|t| t.id).collect::<Vec<_>>(),
+            [tried.id, waiting.id]
+        );
+        let rows: Vec<(u8, String, i64)> = now_waiting[1]
+            .rows
+            .iter()
+            .map(|r| (r.day.day(), r.model_id.clone(), r.requests))
+            .collect();
+        assert_eq!(rows, [(1, "a".into(), 2), (2, "b".into(), 1)]);
+        assert!(!batch.join(joined, newest.id), "joined once");
+        batch.fix(waiting.id);
+        batch.add(row(1, 1, "a"));
+        batch.take().unwrap();
+        assert!(
+            batch.joined().is_none(),
+            "a try may have reached PostgreSQL"
+        );
     }
 
     #[test]
@@ -1545,10 +1839,13 @@ mod tests {
             calls: 2,
             errors: 0,
         };
-        let taken = batch.take(vec![tool]).unwrap();
+        let at = time::macros::datetime!(2026-10-01 12:00 UTC);
+        batch.add_tool_call(at, tool.org_id, tool.project_id, tool.server_id, false);
+        batch.add_tool_call(at, tool.org_id, tool.project_id, tool.server_id, false);
+        let taken = batch.take().unwrap();
         let later = {
             batch.add(row(2, 1, "a"));
-            batch.take(Vec::new()).unwrap()
+            batch.take().unwrap()
         };
         let pieces = batch.split(taken.id);
         assert_eq!(pieces, taken.pieces(), "derived from the batch's id alone");
@@ -1566,16 +1863,18 @@ mod tests {
     #[test]
     fn a_spool_file_is_removed_only_once_every_write_from_it_is_done() {
         let batch = Batch::default();
-        let file = Arc::new(PathBuf::from("/spool/usage-1.jsonl"));
-        let spooled = |model: &str| Taken {
-            id: Uuid::now_v7(),
-            rows: vec![row(1, 1, model)],
-            tools: Vec::new(),
-            from: Some(file.clone()),
+        let file = spool::Source::stopped(PathBuf::from("/spool/usage-1.jsonl"));
+        let spooled = |model: &str| {
+            Taken::read(
+                Uuid::now_v7(),
+                vec![row(1, 1, model)],
+                Vec::new(),
+                file.clone(),
+            )
         };
         let (a, b) = (spooled("a"), spooled("b"));
         batch.add(row(1, 1, "c"));
-        let counted = batch.take(Vec::new()).unwrap();
+        let counted = batch.take().unwrap();
         batch.restore(vec![a.clone(), b.clone()]);
         batch.restore(vec![a.clone()]);
         assert_eq!(
@@ -1584,7 +1883,9 @@ mod tests {
             "read once, before what was counted since"
         );
         assert!(batch.done(a.id).is_none());
-        assert_eq!(batch.done(b.id), Some(file));
+        let (removed, folder) = batch.done(b.id).unwrap();
+        assert!(Arc::ptr_eq(&removed, &file));
+        assert!(folder.is_none(), "an earlier version's file has no folder");
         assert!(batch.done(counted.id).is_none());
     }
 
@@ -1601,7 +1902,7 @@ mod tests {
             batch.add(row(p, d, m));
         }
         let taken: Vec<(u128, u8, String, i64)> = batch
-            .take(Vec::new())
+            .take()
             .unwrap()
             .rows
             .into_iter()
@@ -1642,7 +1943,7 @@ mod tests {
             (1600, Decimal::ZERO, 800)
         );
         let taken: Vec<(u128, String, i64)> = batch
-            .take(Vec::new())
+            .take()
             .unwrap()
             .rows
             .into_iter()
@@ -1660,7 +1961,7 @@ mod tests {
 
     #[test]
     fn tool_calls_on_many_threads_are_counted_once_each() {
-        let batch = std::sync::Arc::new(ToolBatch::default());
+        let batch = std::sync::Arc::new(Batch::default());
         let at = time::macros::datetime!(2026-10-16 12:00 UTC);
         let (org, project, server) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let threads: Vec<_> = (0..8)
@@ -1668,7 +1969,7 @@ mod tests {
                 let batch = batch.clone();
                 std::thread::spawn(move || {
                     for i in 0..50 {
-                        batch.add(at, org, project, server, (t + i) % 5 == 0);
+                        batch.add_tool_call(at, org, project, server, (t + i) % 5 == 0);
                     }
                 })
             })
@@ -1676,11 +1977,10 @@ mod tests {
         for t in threads {
             t.join().unwrap();
         }
-        let rows = batch.take();
+        let rows = batch.take().unwrap().tools;
         assert_eq!(rows.len(), 1);
         assert_eq!((rows[0].calls, rows[0].errors), (400, 80));
-        assert!(batch.is_empty());
-        assert!(batch.take().is_empty());
+        assert!(batch.take().is_none());
     }
 
     #[test]
@@ -1693,7 +1993,7 @@ mod tests {
             ..row(1, 1, "a")
         });
         let taken: Vec<(String, i64)> = batch
-            .take(Vec::new())
+            .take()
             .unwrap()
             .rows
             .into_iter()

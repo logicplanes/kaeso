@@ -146,7 +146,7 @@ The chart sets `KAESO_UPDATES_INSTALLED_WITH` to `helm`, so the console's **Upda
 
 ## Usage spool
 
-A stopping gateway writes usage PostgreSQL can't take to its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
+Each gateway journals the usage it hasn't written to PostgreSQL yet in its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`, so a gateway container the kernel stops for running out of memory loses at most its last 50 milliseconds of usage. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
 
 ```yaml title="values.yaml"
 gateway:

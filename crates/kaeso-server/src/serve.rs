@@ -131,6 +131,7 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         state.clock.now(),
     )
     .await?;
+    crate::services::usage::spool::spawn_journal(&state);
     crate::services::kpmr::init(&state).await?;
     crate::services::exchange_rates::load(&state).await?;
     Ok(state)

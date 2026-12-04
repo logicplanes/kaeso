@@ -30,6 +30,7 @@ pub const CLICKHOUSE_WRITE_FAILURES: &str = "kaeso_clickhouse_write_failures_tot
 pub const USAGE_ROWS_DROPPED: &str = "kaeso_usage_rows_dropped_total";
 pub const USAGE_ROWS_SPOOLED: &str = "kaeso_usage_rows_spooled_total";
 pub const USAGE_ROWS_REPLAYED: &str = "kaeso_usage_rows_replayed_total";
+pub const USAGE_JOURNAL_FAILURES: &str = "kaeso_usage_journal_failures_total";
 pub const MEDIA_JOBS_GIVEN_UP: &str = "kaeso_media_jobs_given_up_total";
 pub const VALKEY_FAILURES: &str = "kaeso_valkey_failures_total";
 pub const FAIL_OPEN: &str = "kaeso_limits_fail_open_total";
@@ -147,11 +148,15 @@ pub fn describe() {
     );
     describe_counter!(
         USAGE_ROWS_SPOOLED,
-        "Usage rows PostgreSQL could not take while the gateway stopped, written to the spool for the next start."
+        "Usage rows PostgreSQL could not take while the gateway stopped, left in the spool for the next start."
     );
     describe_counter!(
         USAGE_ROWS_REPLAYED,
         "Usage rows from the spool that this gateway added to PostgreSQL."
+    );
+    describe_counter!(
+        USAGE_JOURNAL_FAILURES,
+        "Writes of the usage journal to the spool that failed; usage counted meanwhile would be lost if the gateway were killed."
     );
     describe_counter!(
         MEDIA_JOBS_GIVEN_UP,

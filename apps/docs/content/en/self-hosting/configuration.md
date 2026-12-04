@@ -360,9 +360,9 @@ Cached replies live in Valkey until their project's time runs out. The packaged 
 
 | Variable<br>TOML key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | text | `/var/lib/kaeso/spool` | Folder where usage PostgreSQL couldn't take while the gateway stopped waits for the next start: an absolute path, or `off`. |
+| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | text | `/var/lib/kaeso/spool` | Folder where the gateway journals the usage it hasn't written to PostgreSQL yet, for the next gateway that starts after it stopped or was killed: an absolute path, or `off`. |
 
-The gateway writes the usage it counted to PostgreSQL every 10 seconds, and every second once it is stopping. At the end of a stop it keeps trying for up to 10 seconds, beside the last request log write. Usage PostgreSQL still hasn't taken then, because it is unreachable or a write conflicts, goes to a file in this folder. The next gateway that starts with the folder writes it in the background and removes the file. PostgreSQL keeps the id of every usage write for 30 days, so usage that two gateways write, or that a gateway wrote just before it stopped, counts once.
+The gateway writes the usage it counted to PostgreSQL every 10 seconds, and every second once it is stopping. Until then, every request's usage also goes to a journal in this folder within 50 milliseconds, synced to disk, in a folder of the gateway's own that it holds locked while it runs. At the end of a stop it keeps trying PostgreSQL for up to 10 seconds, beside the last request log write. Usage PostgreSQL still hasn't taken then, because it is unreachable or a write conflicts, stays in the journal. A gateway that is killed, by `SIGKILL` or for running out of memory, leaves its journal too and loses at most the usage of its last 50 milliseconds. The next gateway that starts with the folder writes what gateways that are gone left there, in the background, and removes their journals; the journal of a gateway that still runs stays its own. PostgreSQL keeps the id of every usage write for 30 days, so usage that two gateways write, or that a gateway wrote just before it stopped, counts once. While PostgreSQL is unreachable, the usage counted meanwhile waits as one write, so the journal grows with the number of projects, keys and models in use, not with the number of requests.
 
 | Template | Spool |
 | --- | --- |
@@ -370,7 +370,7 @@ The gateway writes the usage it counted to PostgreSQL every 10 seconds, and ever
 | [Kubernetes](platforms/kubernetes.md#usage-spool) | A folder of the pod's own, unless `gateway.usageSpool.existingClaim` names a claim |
 | AWS, Google Cloud, Fly.io, Render, Railway, DigitalOcean | `off`: no disk there outlives the instance. Attach a volume and point the folder at it to turn it on |
 
-With the spool off, or a folder the gateway can't write, usage PostgreSQL hasn't taken after those 10 seconds is lost. The gateway logs how many rows and counts them in `kaeso_usage_rows_dropped_total`, and one that can't write the folder says so in its log at every start ([metrics](monitoring.md#metrics)). Spool files hold usage counts with project, key and member ids, never request content.
+With the spool off, or a folder the gateway can't write, usage PostgreSQL hasn't taken at the end of a stop is lost, and a gateway that is killed loses the usage of up to its last 10 seconds. The gateway logs how many rows and counts them in `kaeso_usage_rows_dropped_total`, and one that can't write the folder says so in its log at every start ([metrics](monitoring.md#metrics)). Spool files hold usage counts with project, key and member ids, never request content.
 
 ### Traces
 

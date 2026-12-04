@@ -639,7 +639,7 @@ fn pending_usage_saturates_instead_of_overflowing() {
     };
     let pending = batch.pending(project, &every, kaeso_core::limits::Since::Ever);
     assert_eq!((pending.tokens, pending.succeeded), (i64::MAX, 2));
-    let rows = batch.take(Vec::new()).unwrap().rows;
+    let rows = batch.take().unwrap().rows;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows.first().unwrap().input_tokens, i64::MAX);
 }
@@ -758,11 +758,22 @@ impl SpoolDir {
         self.0.to_str().unwrap()
     }
 
+    // The usage files in the spool and the journal folders in it.
     fn files(&self) -> Vec<std::path::PathBuf> {
-        let Ok(entries) = std::fs::read_dir(&self.0) else {
-            return Vec::new();
-        };
-        let mut files: Vec<_> = entries.map(|e| e.unwrap().path()).collect();
+        let mut files = Vec::new();
+        let mut dirs = vec![self.0.clone()];
+        while let Some(dir) = dirs.pop() {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                continue;
+            };
+            for path in entries.map(|e| e.unwrap().path()) {
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "jsonl") {
+                    files.push(path);
+                }
+            }
+        }
         files.sort();
         files
     }
@@ -846,6 +857,7 @@ async fn usage_postgres_refuses_at_shutdown_waits_in_the_spool_and_the_next_star
     assert!(next.state.usage.is_empty());
 
     // A gateway stopped after its replay committed and before it removed the file.
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, &spooled).unwrap();
     let after_a_crash = env
         .app
@@ -904,7 +916,7 @@ async fn a_replay_racing_the_old_gateways_write_under_way_counts_its_usage_once(
     assert_eq!(
         (stopped.written, stopped.spooled),
         (0, 1),
-        "the write under way goes to the spool under its id"
+        "the write under way stays in the spool under its id"
     );
 
     let next = env.app.second_instance_with(&env.services, &spooling).await;

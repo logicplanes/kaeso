@@ -7,6 +7,7 @@ mod jobs;
 mod limits;
 mod postgres;
 mod streams;
+mod usage;
 mod valkey;
 
 use std::future::Future;
