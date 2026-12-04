@@ -60,7 +60,7 @@ console.log(tools.map((tool) => tool.name));
 
 A request without a working sign-in gets 401 with `WWW-Authenticate: Bearer resource_metadata="…"`. The metadata at `/.well-known/oauth-protected-resource/mcp/<project id>` names Kaeso as the authorization server and the scope `tools`. Clients identify themselves with a client ID metadata document or register themselves. Their tokens work only at the portal they were issued for, and **Disconnect** under **Tools** ends them at once.
 
-Either way, a call runs as a person or a service account: the key's owner, or the person who allowed the client. They need `tools.use` in the project, and their tool access decides which tools they see ([tools](../console/tools.md#choose-who-may-call-which-tool)).
+Either way, a call runs as a person or a service account: the key's owner, or the person who allowed the client. They need `tools.use` in the project, and their tool access decides which tools they see ([tools](../console/tools.md#choose-who-may-call-which-tool)). Both work only from inside the organization's and the project's [allowed networks](../console/api-keys.md#allowed-networks), and a key also from inside its own; from elsewhere the portal answers 403 `permission_denied` with the caller's address.
 
 ## Versions and methods
 

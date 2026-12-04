@@ -294,7 +294,16 @@ async fn within_grant(
     let org = ctx.org()?;
     let granted = match project {
         Some(p) => {
-            match agent_scope(state, agent, org.id(), Some(ProjectId::from_uuid(p)), true).await {
+            match agent_scope(
+                state,
+                agent,
+                ctx.ip,
+                org.id(),
+                Some(ProjectId::from_uuid(p)),
+                true,
+            )
+            .await
+            {
                 Ok((_, scope)) => scope.map(|s| s.rights),
                 Err(ApiError::NotFound(_)) => None,
                 Err(e) => return Err(e),

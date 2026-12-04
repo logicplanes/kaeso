@@ -69,7 +69,7 @@ Its old name, `kaeso`, still runs the same command, at least through the 0.8 rel
 ## Upgrading to 0.7.5
 
 > [!IMPORTANT]
-> **Before you upgrade**, check three things: a gateway you run without Kaeso's Compose package or Helm chart needs a folder for its usage spool, a reverse proxy of your own must pass WebSocket upgrades and stream `/platform/`, and budgets on an instance outside UTC move to its time zone.
+> **Before you upgrade**, check four things: a gateway you run without Kaeso's Compose package or Helm chart needs a folder for its usage spool, a reverse proxy of your own must pass WebSocket upgrades and stream `/platform/`, budgets on an instance outside UTC move to its time zone, and allowed networks now hold agents and MCP portal sign-ins too.
 
 What changes for the install:
 
@@ -94,6 +94,7 @@ What changes for apps:
 - **Token counts** for a model whose provider can't count get Kaeso's estimate, marked `kaeso-adapted: count_estimated`, instead of a 400.
 - **Alias names.** Creating or renaming an alias whose name differs from another alias only in case, `_` or `-` is refused. Existing pairs keep working by their exact names, and the console marks them **Name clash** ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
 - **Console-only routes.** Project routes meant for console sessions, such as the Playground's, refuse project keys with platform access, org platform keys and agents with 403 `permission_denied`.
+- **Allowed networks hold agents and portal sign-ins.** In an organization or project with [allowed networks](../console/api-keys.md#allowed-networks), agents connected to Kaeso's MCP server and clients signed in to an MCP portal work only from inside those networks, as API keys do. A client that reaches Kaeso from its maker's servers, such as Claude on the web, stops working there unless the lists hold those servers' addresses; console sessions aren't affected.
 - **MCP tool names.** Kaeso's MCP server names a tool after its route without the ids the path repeats, so `get_orgs_org_projects_project_logs` is now `get_project_logs`, and no name is longer than 48 characters, which Gemini CLI no longer shortens. A call by the old name still works, but client settings that allow tools by name, such as Claude Code's `permissions.allow`, need the new names ([tools](../api/mcp.md#tools)).
 - **MCP toolsets.** An agent connected to Kaeso's MCP server starts with the core tools: organizations and projects, usage, the request log, and a project's models, aliases and keys. Clients that send every listed tool with each model call, such as Codex and Gemini CLI, then send about a tenth of what they did. The agent reaches every other tool with `search_tools`, `describe_tools` and `call_tool`, and adds toolsets to its list with `enable_toolsets`. To list every tool as before, add `?toolsets=all` to the server's address ([toolsets](../api/mcp.md#toolsets)).
 

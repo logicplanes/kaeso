@@ -90,6 +90,7 @@ async fn own(state: &AppState, ctx: &Ctx, id: &str, using: Use) -> ApiResult<key
         let (_, project) = agent_scope(
             state,
             agent,
+            ctx.ip,
             OrgId::from_uuid(row.org_id),
             Some(ProjectId::from_uuid(row.project_id)),
             true,

@@ -66,6 +66,46 @@ pub fn not_allowed_from(address: Option<IpAddr>) -> String {
     }
 }
 
+pub const AGENT_NOT_ALLOWED_FROM_UNKNOWN: &str =
+    "This agent is not allowed from an address Kaeso cannot read.";
+
+pub fn agent_not_allowed_from(address: Option<IpAddr>) -> String {
+    match address {
+        Some(ip) => format!("This agent is not allowed from `{ip}` here; ask an admin to add it."),
+        None => AGENT_NOT_ALLOWED_FROM_UNKNOWN.to_owned(),
+    }
+}
+
+pub const SIGN_IN_NOT_ALLOWED_FROM_UNKNOWN: &str =
+    "This sign-in is not allowed from an address Kaeso cannot read.";
+
+pub fn sign_in_not_allowed_from(address: Option<IpAddr>) -> String {
+    match address {
+        Some(ip) => format!("This sign-in is not allowed from `{ip}`; ask an admin to add it."),
+        None => SIGN_IN_NOT_ALLOWED_FROM_UNKNOWN.to_owned(),
+    }
+}
+
+// Agents and MCP portal sign-ins carry bearer tokens that work from wherever their client runs,
+// as an API key does, so they meet the organization's and project's lists; console sessions don't,
+// so a list never locks out the people who can change it.
+pub fn person_token_excluded_by(
+    address: Option<IpAddr>,
+    org: &[IpNet],
+    project: &[IpNet],
+) -> Option<AllowlistLevel> {
+    let level = excluded_by(
+        address,
+        [
+            (AllowlistLevel::Org, org),
+            (AllowlistLevel::Project, project),
+            (AllowlistLevel::Key, &[]),
+        ],
+    )?;
+    metrics::counter!(crate::metrics::IP_ALLOWLIST_REFUSALS, "list" => level.as_str()).increment(1);
+    Some(level)
+}
+
 // The first list that leaves the address out names the refusal: organization, project, key.
 pub fn excluded_by(
     address: Option<IpAddr>,

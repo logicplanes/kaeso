@@ -366,6 +366,8 @@ Zwei Richtlinien begrenzen jeden Agenten, und kein Agent kann sie ändern:
 
 Eine engere Richtlinie gilt für jeden Agenten ab seiner nächsten Anfrage. Sind Agenten für die Installation abgeschaltet, erhält jeder Agent 403. Sind sie für eine Organisation abgeschaltet, erhalten Agenten dort 403 und arbeiten anderswo weiter.
 
+Die [erlaubten Netzwerke](../console/api-keys.md#erlaubte-netzwerke) einer Organisation und eines Projekts gelten auch für Agenten: In einer Organisation oder einem Projekt mit Liste kommt der Aufruf eines Agenten nur von einer Adresse innerhalb der Liste durch und erhält sonst 403 `permission_denied`, der die Adresse nennt. Die anderen Organisationen des Agenten sind davon nicht betroffen.
+
 ## Aktivität und Audit
 
 Kaeso bewahrt jeden Tool-Aufruf eines Agenten 90 Tage auf: das Tool, sein Ziel, das Ergebnis, die Zeit und die IP-Adresse. Sie lesen ihn auf der Seite des Agenten unter **Konto** › **Agenten** ([Agenten verwalten](../console/account.md#agenten-verwalten)).

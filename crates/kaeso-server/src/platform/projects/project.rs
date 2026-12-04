@@ -353,6 +353,7 @@ pub async fn allowed_networks(
     })
     .await?;
     crate::services::keys::forget_project(&state, after.id).await;
+    crate::portal::auth::forget_in(&state, after.org_id, Some(after.id)).await;
     Ok(Json(ProjectView::from_row(&after)))
 }
 
