@@ -1890,7 +1890,9 @@ mod tests {
             "read once, before what was counted since"
         );
         assert!(batch.done(a.id).is_none());
-        assert_eq!(batch.done(b.id), Some((file, None)));
+        let (removed, folder) = batch.done(b.id).unwrap();
+        assert!(Arc::ptr_eq(&removed, &file));
+        assert!(folder.is_none(), "an earlier version's file has no folder");
         assert!(batch.done(counted.id).is_none());
     }
 
