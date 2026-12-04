@@ -202,10 +202,10 @@ pub fn all() -> Vec<Job> {
                     let videos = crate::model_api::videos::look_after(&s).await;
                     let images = crate::model_api::generations::look_after(&s).await;
                     let ((videos, running_videos), (images, running_images)) = (videos?, images?);
-                    let (billed, running) = (videos + images, running_videos + running_images);
+                    let (ended, running) = (videos + images, running_videos + running_images);
                     Ok(Ran::of(
-                        format!("{billed} billed, {running} running"),
-                        billed + running > 0,
+                        format!("{ended} ended, {running} running"),
+                        ended + running > 0,
                     ))
                 })
             },

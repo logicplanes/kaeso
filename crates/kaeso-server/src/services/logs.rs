@@ -828,6 +828,7 @@ pub const ENDPOINTS: &[&str] = &[
     "embeddings",
     "flows/image",
     "flows/image/completed",
+    "flows/image/expired",
     "images/edits",
     "images/generations",
     "images/variations",
@@ -855,6 +856,7 @@ pub const ENDPOINTS: &[&str] = &[
     "text-to-speech/stream-input",
     "videos",
     "videos/completed",
+    "videos/expired",
     "videos/remix",
     "voice-changer",
 ];
@@ -866,6 +868,7 @@ pub fn endpoint(o: &Outcome) -> &'static str {
         return match call {
             crate::model_api::hooks::GenerationCall::Create => "flows/image",
             crate::model_api::hooks::GenerationCall::Completed => "flows/image/completed",
+            crate::model_api::hooks::GenerationCall::Expired(_) => "flows/image/expired",
         };
     }
     if let Some(call) = o.video {
@@ -873,6 +876,7 @@ pub fn endpoint(o: &Outcome) -> &'static str {
             crate::model_api::hooks::VideoCall::Create => "videos",
             crate::model_api::hooks::VideoCall::Remix => "videos/remix",
             crate::model_api::hooks::VideoCall::Completed => "videos/completed",
+            crate::model_api::hooks::VideoCall::Expired(_) => "videos/expired",
         };
     }
     if let Some(socket) = o.realtime {
@@ -943,7 +947,9 @@ pub fn endpoint(o: &Outcome) -> &'static str {
 /// `reported`) when the units are the provider's or counted from the request.
 pub fn cost_basis(o: &Outcome) -> &'static str {
     use crate::services::usage;
-    if !usage::served(o)
+    if usage::ended_unasked(o) {
+        ""
+    } else if !usage::served(o)
         || o.response_cache == Some(crate::services::response_cache::Verdict::Hit)
         || usage::billed_when_done(o)
     {

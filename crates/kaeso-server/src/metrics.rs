@@ -155,7 +155,7 @@ pub fn describe() {
     );
     describe_counter!(
         MEDIA_JOBS_GIVEN_UP,
-        "Started videos and image generations given up unbilled a day after they started, by kind."
+        "Videos and image generations Kaeso ended as failed without a bill, by kind: a day after they started, or once their provider no longer knew them."
     );
     describe_counter!(VALKEY_FAILURES, "Valkey failures by operation.");
     describe_counter!(
