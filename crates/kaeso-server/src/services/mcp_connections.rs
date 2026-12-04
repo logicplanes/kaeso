@@ -633,9 +633,7 @@ async fn may_finish(
     org: Uuid,
     shared: bool,
 ) -> Result<bool, StoreError> {
-    let mut conn = state.pg.acquire().await?;
-    let found = members::access_context(&mut conn, org, Some(session.user_id), None).await?;
-    drop(conn);
+    let found = members::access_context(&state.pg, org, Some(session.user_id), None).await?;
     let Some((org, grant)) = found.and_then(|f| Some((f.org, f.org_grant?))) else {
         return Ok(false);
     };

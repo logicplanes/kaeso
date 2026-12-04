@@ -110,9 +110,8 @@ async fn own(state: &AppState, ctx: &Ctx, id: &str, using: Use) -> ApiResult<key
         }
         return Ok(row);
     }
-    let mut conn = state.pg.acquire().await?;
     let found =
-        members::access_context(&mut conn, row.org_id, Some(me.uuid()), Some(row.project_id))
+        members::access_context(&state.pg, row.org_id, Some(me.uuid()), Some(row.project_id))
             .await?;
     if let Some(f) = &found {
         if f.org.state == "scheduled_for_deletion" {

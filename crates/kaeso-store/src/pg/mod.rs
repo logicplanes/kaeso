@@ -1,8 +1,6 @@
 use std::time::Duration;
 
-use secrecy::{ExposeSecret, SecretString};
 use sqlx::migrate::{MigrateError, Migrator};
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::StoreError;
@@ -34,6 +32,7 @@ pub mod model_lifecycle;
 pub mod notifications;
 pub mod oidc;
 pub mod orgs;
+pub(crate) mod pool;
 pub mod portal_grants;
 pub mod projects;
 pub mod prompts;
@@ -59,6 +58,8 @@ pub mod users;
 pub mod videos;
 pub mod webhooks;
 
+pub use pool::{PING_WAIT, Reads, connect, reading, reads};
+
 pub static MIGRATOR: Migrator = sqlx::migrate!("migrations/postgres");
 
 pub mod locks {
@@ -72,18 +73,6 @@ pub mod locks {
 pub type Tx<'a> = Transaction<'a, Postgres>;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-
-pub fn connect(url: &SecretString, pool_size: u32) -> Result<PgPool, StoreError> {
-    let options: PgConnectOptions = url.expose_secret().parse().map_err(|_| {
-        StoreError::Config("KAESO_POSTGRES_URL is not a valid PostgreSQL URL".into())
-    })?;
-    let options = options.application_name("kaeso");
-    Ok(PgPoolOptions::new()
-        .max_connections(pool_size)
-        .acquire_timeout(Duration::from_secs(5))
-        .idle_timeout(Duration::from_secs(300))
-        .connect_lazy_with(options))
-}
 
 pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
     MIGRATOR.run(pool).await.map_err(|e| match e {

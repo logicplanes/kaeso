@@ -53,32 +53,42 @@ async fn requests_answer_while_postgres_stops_answering_and_their_usage_lands_on
 }
 
 // A failover behind one address: the old server vanished without closing its connections, and
-// new connections reach the new one.
+// new connections reach the new one. Every pooled connection is such a dead end, and none may
+// cost a request more than one bounded check.
 #[tokio::test]
-async fn a_postgres_failover_that_leaves_connections_hanging_is_over_within_a_minute() {
+async fn a_postgres_failover_that_leaves_connections_hanging_costs_no_console_request() {
     let stores = Stores::start().await;
     let env = env_through(&stores, &[]).await;
     assert_eq!(ask(&env, "Before").await, StatusCode::OK);
-    assert_eq!(projects(&env).await, StatusCode::OK);
+    let warm = tokio::join!(
+        projects(&env),
+        projects(&env),
+        projects(&env),
+        projects(&env)
+    );
+    assert_eq!(
+        warm,
+        (
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::OK
+        )
+    );
     settle_app(&env.app).await;
     stores.postgres.freeze_open_connections();
-    let first = within(
-        Duration::from_secs(30),
-        "a console read after the failover",
-        projects(&env),
-    )
-    .await;
-    assert!(
-        first == StatusCode::OK || first == StatusCode::SERVICE_UNAVAILABLE,
-        "{first}"
-    );
-    let started = std::time::Instant::now();
-    let mut refused = 0;
-    while projects(&env).await != StatusCode::OK {
-        refused += 1;
+    for read in 1..=4 {
+        let started = std::time::Instant::now();
+        let status = within(
+            Duration::from_secs(30),
+            "a console read after the failover",
+            projects(&env),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "read {read}");
         assert!(
-            started.elapsed() < Duration::from_secs(60),
-            "the console still can't read after {refused} tries in {:?}",
+            started.elapsed() < kaeso_store::pg::PING_WAIT + Duration::from_secs(2),
+            "read {read} took {:?}",
             started.elapsed()
         );
     }
@@ -92,6 +102,45 @@ async fn a_postgres_failover_that_leaves_connections_hanging_is_over_within_a_mi
     .await
     .unwrap();
     assert_eq!(usage_requests(&env).await, 2);
+}
+
+// Broken connections make the pool open new ones, which prepare their statements afresh, so the
+// proxy sees the statement's text.
+#[tokio::test]
+async fn a_console_read_whose_postgres_connection_breaks_is_read_again_on_another() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    assert_eq!(projects(&env).await, StatusCode::OK);
+    stores.postgres.break_open_connections();
+    stores.postgres.lose_answers_to(
+        "FROM org_memberships m LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 AND m.user_id = $2",
+        1,
+    );
+    assert_eq!(projects(&env).await, StatusCode::OK);
+    assert_eq!(stores.postgres.lost_answers(), 1);
+}
+
+// The server may have carried out a write whose answer was lost, so it is never sent twice: a
+// second try would lose its answer too.
+#[tokio::test]
+async fn a_console_write_whose_postgres_connection_breaks_is_not_sent_again() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    assert_eq!(projects(&env).await, StatusCode::OK);
+    stores.postgres.break_open_connections();
+    stores
+        .postgres
+        .lose_answers_to("INSERT INTO projects (id, org_id, name)", 2);
+    let created = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects", env.owner.org_id),
+            serde_json::json!({ "name": "Lost answer" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(stores.postgres.lost_answers(), 1);
 }
 
 #[tokio::test]

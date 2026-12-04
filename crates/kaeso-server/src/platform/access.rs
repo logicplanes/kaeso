@@ -794,8 +794,7 @@ async fn key_scope(
             "organization"
         }));
     }
-    let mut conn = state.pg.acquire().await?;
-    let found = members::access_context(&mut conn, org.uuid(), None, project.map(|p| p.uuid()))
+    let found = members::access_context(&state.pg, org.uuid(), None, project.map(|p| p.uuid()))
         .await?
         .ok_or_else(|| ApiError::not_found("organization"))?;
     let project_scope = match (found.project, project) {
@@ -833,9 +832,8 @@ pub(crate) async fn agent_scope(
         .grant
         .org(org.uuid())
         .ok_or_else(|| ApiError::not_found("organization"))?;
-    let mut conn = state.pg.acquire().await?;
     let found = members::access_context(
-        &mut conn,
+        &state.pg,
         org.uuid(),
         Some(agent.user_id()),
         project.map(|p| p.uuid()),
@@ -848,11 +846,10 @@ pub(crate) async fn agent_scope(
         .map(super::grants::org_from_store)
         .transpose()?
         .ok_or_else(|| ApiError::not_found("organization"))?;
-    let policy = kaeso_store::pg::agents::org_policy(&mut *conn, org.uuid())
+    let policy = kaeso_store::pg::agents::org_policy(&state.pg, org.uuid())
         .await?
         .map(|p| OrgPolicy::from_store(&p))
         .ok_or_else(|| ApiError::not_found("organization"))?;
-    drop(conn);
     if !policy.allowed {
         return Err(ApiError::PermissionDenied(ORG_REFUSES_AGENTS.into()));
     }
@@ -1020,9 +1017,8 @@ async fn org_scope(
     let Caller::Session(session) = &ctx.caller else {
         return Err(ApiError::Authentication("Sign in first.".into()));
     };
-    let mut conn = state.pg.acquire().await?;
     let found = members::access_context(
-        &mut conn,
+        &state.pg,
         org.uuid(),
         Some(session.user_id),
         project.map(|p| p.uuid()),

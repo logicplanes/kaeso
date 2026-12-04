@@ -111,7 +111,7 @@ pub async fn authenticate(
         .caches
         .sessions
         .get_or_refresh(&key, move || async move {
-            sessions::get_by_hash(&pg, &hash).await
+            sessions::get_by_hash(kaeso_store::pg::reads(&pg), &hash).await
         })
         .await?
     else {

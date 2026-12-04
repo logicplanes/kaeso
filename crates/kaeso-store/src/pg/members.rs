@@ -460,7 +460,21 @@ pub struct AccessContext {
     pub project_grant: Option<Grant>,
 }
 
+// Every request in an organization reads this first, so it goes again on another connection when
+// a failover broke the first.
 pub async fn access_context(
+    pool: &sqlx::PgPool,
+    org_id: Uuid,
+    user_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<Option<AccessContext>, StoreError> {
+    super::reading(pool, async |db| {
+        access_context_on(db, org_id, user_id, project_id).await
+    })
+    .await
+}
+
+async fn access_context_on(
     db: &mut sqlx::PgConnection,
     org_id: Uuid,
     user_id: Option<Uuid>,
