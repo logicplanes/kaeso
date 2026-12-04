@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import httpx2
 import pytest
-from mcp import Client
+from mcp import Client, types
 from mcp.client.streamable_http import streamable_http_client
 
 from conftest import Install
@@ -184,3 +184,47 @@ def test_an_agent_starts_with_the_core_tools_and_turns_on_a_toolset(install: Ins
     assert "get_project_logs_running" in enabled.structured_content["added"]
     assert "get_project_logs_running" in after
     assert heard, "the client heard that the list changed"
+
+
+@pytest.mark.parametrize("answer", ["accept", "decline"])
+def test_a_destructive_tool_runs_only_once_the_user_allows_it(install: Install, answer: str) -> None:
+    token = agent_token(install, ("project.view", "keys.all.view", "keys.all.manage"))
+    key = install.post(f"{install.base}/keys", {"name": f"to disable ({answer})"})["id"]
+    asked: list[str] = []
+
+    async def elicit(context, params) -> types.ElicitResult:
+        asked.append(params.message)
+        return types.ElicitResult(action=answer)
+
+    async def session():
+        http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"})
+        async with Client(streamable_http_client(f"{install.url}/mcp", http_client=http), mode="auto", elicitation_callback=elicit) as c:
+            assert c.protocol_version == "2026-07-28"
+            read = await c.call_tool(
+                "call_tool",
+                {"name": "get_project_key", "arguments": {"org": install.org, "project": install.project, "key": key, "agent_model": "claude"}},
+            )
+            listed = await c.list_tools()
+            keys = await c.call_tool("get_project_keys", {"org": install.org, "project": install.project, "agent_model": "claude"})
+            done = await c.call_tool(
+                "call_tool",
+                {"name": "post_project_key_disable", "arguments": {"org": install.org, "project": install.project, "key": key, "agent_model": "claude"}},
+            )
+            return read, listed, keys, done, c.server_info
+
+    read, listed, keys, done, server = asyncio.run(session())
+    assert server.name == "kaeso"
+    assert read.is_error is False
+    assert read.structured_content["state"] == "active"
+    schema = next(t for t in listed.tools if t.name == "get_project_keys").output_schema
+    assert schema["type"] == "object", "the SDK checked the result against it"
+    assert keys.is_error is False
+    assert len(asked) == 1 and asked[0].startswith("Usage view asks to call post_project_key_disable on "), asked
+    state = install.http.get(f"{install.base}/keys/{key}").json()["state"]
+    if answer == "accept":
+        assert done.is_error is False
+        assert state == "disabled"
+    else:
+        assert done.is_error is True
+        assert "didn't allow" in done.content[0].text
+        assert state == "active"

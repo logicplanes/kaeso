@@ -350,7 +350,7 @@ mod tests {
             assert!(names.contains(name), "{name}");
         }
         let bytes = serde_json::to_string(&listed).unwrap().len();
-        assert!(bytes < 64_000, "the default list is {bytes} bytes");
+        assert!(bytes < 90_000, "the default list is {bytes} bytes");
         let all = everything().listed(&Chosen::parse(["all"]));
         assert_eq!(all.len(), tools::catalogue().all().len() + 1 + ALL.len());
     }

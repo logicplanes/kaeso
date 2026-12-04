@@ -236,6 +236,7 @@ pub async fn post(
         ip,
         token,
         chosen,
+        elicits: version.is_stateless() && elicits(&params),
     };
     let reply = match method {
         "server/discover" => rpc(id, discover()),
@@ -356,6 +357,7 @@ fn listing(mut out: Value, version: Version) -> Value {
     out
 }
 
+// 2026-07-28 has no `initialize`, so every result says which server answered it.
 fn complete(mut reply: Value, version: Version) -> Value {
     if version.is_stateless()
         && let Some(result) = reply.get_mut("result").and_then(Value::as_object_mut)
@@ -363,8 +365,23 @@ fn complete(mut reply: Value, version: Version) -> Value {
         result
             .entry("resultType")
             .or_insert_with(|| json!("complete"));
+        if let Value::Object(meta) = result.entry("_meta").or_insert_with(|| json!({})) {
+            meta.entry(meta_keys::SERVER_INFO)
+                .or_insert_with(server_info);
+        }
     }
     reply
+}
+
+// A 2026-07-28 request names the client's capabilities in `_meta`; form mode is what an empty
+// `elicitation` object means.
+fn elicits(params: &Map<String, Value>) -> bool {
+    params
+        .get("_meta")
+        .and_then(|m| m.get(meta_keys::CLIENT_CAPABILITIES))
+        .and_then(|c| c.get("elicitation"))
+        .and_then(Value::as_object)
+        .is_some_and(|e| e.is_empty() || e.contains_key("form"))
 }
 
 struct Call<'a> {
@@ -376,6 +393,7 @@ struct Call<'a> {
     ip: Option<IpAddr>,
     token: &'a str,
     chosen: Chosen,
+    elicits: bool,
 }
 
 // What the agent may use, and the toolsets its list shows: core, the URL's and those it turned on.
@@ -525,6 +543,11 @@ async fn call_named(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Va
         "arguments".to_owned(),
         args.get("arguments").cloned().unwrap_or_else(|| json!({})),
     );
+    for retried in ["inputResponses", "requestState"] {
+        if let Some(v) = params.get(retried) {
+            inner.insert(retried.to_owned(), v.clone());
+        }
+    }
     call_tool(c, id, &inner).await
 }
 
@@ -746,6 +769,27 @@ async fn call(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
             );
         }
     };
+    if tool.destructive() && c.elicits {
+        match super::confirm::answer(c.state, c.agent.agent.id, tool, &args, params) {
+            super::confirm::Answer::Allowed => {}
+            super::confirm::Answer::Ask => {
+                return rpc(
+                    id,
+                    super::confirm::ask(c.state, &c.agent.agent, tool, &args),
+                );
+            }
+            super::confirm::Answer::Declined => {
+                return rpc(
+                    id,
+                    text_result(
+                        "The user didn't allow this call, so nothing changed; ask them before you try again.".to_owned(),
+                        None,
+                        true,
+                    ),
+                );
+            }
+        }
+    }
     let (status, body) = dispatch(c, tool.method.clone(), request).await;
     let parsed: Option<Value> = serde_json::from_slice(&body).ok();
     let result_kind = result_kind(status, parsed.as_ref());
@@ -765,7 +809,13 @@ async fn call(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
             None => String::from_utf8_lossy(&body).into_owned(),
         };
         let whole = text.len() <= MAX_RESULT_BYTES;
-        return rpc(id, text_result(cut(text), parsed.filter(|_| whole), false));
+        // A tool with an output schema must send `structuredContent` with a result; one too big
+        // to send whole goes as an error, which needs none, with the part that fits.
+        let too_big = !whole && tool.output_schema.is_some();
+        return rpc(
+            id,
+            text_result(cut(text), parsed.filter(|_| whole), too_big),
+        );
     }
     rpc(id, failure(c, &args, &result_kind, parsed))
 }
