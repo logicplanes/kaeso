@@ -257,6 +257,7 @@ The mock provider (`crates/kaeso-testkit/src/mock_provider.rs`) chooses its repl
 | `[mock:flaky=NAME N FIXTURE]` in the prompt | Fails the first N requests that carry it with that error fixture, or `drop` for a broken connection, and answers the ones after |
 | `[mock:key-fail=PART FIXTURE]` in the prompt | Fails the requests whose provider key contains PART, so one key of a pool fails while another answers |
 | `[mock:batch-running]`, `[mock:batch-fail]` in a batch's file | Keeps the batch running, or answers that line with a 400 |
+| `[mock:job=running]`, `[mock:job=unanswered]` in an xAI video's or an ElevenLabs image generation's prompt | The job answers as running whenever it is asked about, or every question about it gets a 503 |
 | A model id starting with `unserved-` | The format's model not found |
 | `[mock:gate=NAME]` in the provider key | Holds `GET /v1/models` and `GET /v1/models/{id}` |
 | `[mock:models=absent]` in the provider key | Answers both models endpoints with a bare 404 |
