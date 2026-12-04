@@ -105,26 +105,6 @@ impl Health {
     }
 }
 
-// Runs `read`, which must only read, on a connection of `pool`, and once more on another when the
-// first try lost its connection.
-pub async fn reading<T>(
-    pool: &PgPool,
-    read: impl AsyncFn(&mut PgConnection) -> Result<T, StoreError>,
-) -> Result<T, StoreError> {
-    let first = {
-        let mut conn = pool.acquire().await?;
-        read(&mut *conn).await
-    };
-    match first {
-        Err(e) if e.lost_connection() => {
-            tracing::warn!(error = %e, "a read lost its PostgreSQL connection; reading again on another");
-            let mut conn = pool.acquire().await?;
-            read(&mut *conn).await
-        }
-        done => done,
-    }
-}
-
 // The connection broke, or the server ended it (class 08, admin or crash shutdown), so the
 // statement may or may not have run.
 pub(crate) fn lost_connection(e: &sqlx::Error) -> bool {
