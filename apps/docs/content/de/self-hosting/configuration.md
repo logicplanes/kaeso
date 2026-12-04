@@ -117,6 +117,8 @@ Ohne diese Einstellung sendet Kaeso keine CORS-Header. Die [Modell-API](../api/m
 | `KAESO_VALKEY_KEY_PREFIX`<br>`valkey.key_prefix` | Text | `kaeso:` | Präfix aller Valkey-Schlüssel und -Kanäle, um eine Valkey-Instanz zwischen Installationen zu teilen, die einander vertrauen. |
 | `KAESO_VALKEY_CA`<br>`valkey.ca` | Text | nicht gesetzt | PEM der Stelle, die das Zertifikat des Valkey-Servers signiert hat, für eine `rediss://`-URL mit privater Stelle, wie sie eine verwaltete Datenbank oft hat. |
 
+Das Gateway prüft eine PostgreSQL-Verbindung aus dem Pool vor jeder Nutzung, höchstens 2 Sekunden lang. Eine, die nicht antwortet, wie nach einem Failover, der die Verbindungen des alten Servers hängen ließ, schließt es zusammen mit jeder Verbindung, die vor ihr geöffnet wurde, und die Anfrage bekommt eine neue Verbindung: Sie wartet diese 2 Sekunden einmal, statt zu scheitern. Verbindungen werden nach 30 Minuten ersetzt, sodass ein Gateway die neue Adresse eines Servers erreicht, und nach 5 Minuten ohne Nutzung. Bricht die Verbindung ab, während eine Anfrage liest, wer angemeldet ist oder was er in einer Organisation darf, liest das Gateway noch einmal auf einer anderen Verbindung; einen Schreibvorgang sendet es nie zweimal, da PostgreSQL ihn ausgeführt haben kann, bevor die Antwort verloren ging.
+
 ### Hauptschlüssel
 
 | Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
