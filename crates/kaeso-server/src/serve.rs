@@ -98,7 +98,10 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         .clickhouse
         .url
         .as_ref()
-        .map(|url| ClickHouse::new(url, &config.clickhouse.database))
+        .map(|url| {
+            ClickHouse::new(url, &config.clickhouse.database)
+                .map(|ch| ch.with_read_wait(config.clickhouse.read_timeout))
+        })
         .transpose()?;
     let valkey = Valkey::new(
         &config.valkey.url,

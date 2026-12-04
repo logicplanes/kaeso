@@ -100,6 +100,7 @@ const ROWS: &[Row] = &[
     s("postgres.pool_size", "KAESO_POSTGRES_POOL_SIZE", Integer, Some("20"), false, "Size of each gateway instance's PostgreSQL connection pool; background jobs open up to 11 connections of their own outside it while they run, and each release check an instance admin starts one more."),
     s("clickhouse.url", "KAESO_CLICKHOUSE_URL", Text, None, true, "ClickHouse HTTP URL, with user and password, e.g. `http://kaeso:secret@clickhouse:8123`. Unset or empty turns request logs off."),
     s("clickhouse.database", "KAESO_CLICKHOUSE_DATABASE", Text, Some("kaeso"), false, "ClickHouse database for request logs; created when missing."),
+    s("clickhouse.read_timeout", "KAESO_CLICKHOUSE_READ_TIMEOUT", Text, Some("120s"), false, "How long a read of the request logs or their analytics waits for ClickHouse before it fails, so a ClickHouse that stops answering never holds a request for good; 1s to 1h."),
     s("valkey.url", "KAESO_VALKEY_URL", Text, None, true, "Valkey (or Redis) URL, e.g. `redis://valkey:6379`. Required."),
     s("valkey.key_prefix", "KAESO_VALKEY_KEY_PREFIX", Text, Some("kaeso:"), false, "Prefix of every Valkey key and channel, for sharing one Valkey between installs that trust each other."),
     s("valkey.ca", "KAESO_VALKEY_CA", Text, None, false, "PEM of the authority that signed the Valkey server's certificate, for a `rediss://` URL whose authority is private, as a managed database's often is."),

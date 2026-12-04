@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::ClickHouse;
+use super::{Bounded, ClickHouse};
 use crate::StoreError;
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -39,15 +39,18 @@ pub struct FeedbackRow {
 // Apps send scores one at a time: without `async_insert` every score would be a part of its
 // own, and ClickHouse refuses inserts once a partition holds too many parts.
 pub async fn write(ch: &ClickHouse, row: &FeedbackRow) -> Result<(), StoreError> {
-    let mut insert = ch
-        .client()
-        .insert::<FeedbackRow>("request_feedback")
-        .await?
-        .with_setting("async_insert", "1")
-        .with_setting("wait_for_async_insert", "1");
-    insert.write(row).await?;
-    insert.end().await?;
-    Ok(())
+    async {
+        let mut insert = ch
+            .client()
+            .insert::<FeedbackRow>("request_feedback")
+            .await?
+            .with_setting("async_insert", "1")
+            .with_setting("wait_for_async_insert", "1");
+        insert.write(row).await?;
+        insert.end().await
+    }
+    .bounded(ch)
+    .await
 }
 
 /// The scores of the given requests, by request and then by name; deleted ones are left out.
@@ -71,6 +74,7 @@ pub async fn of_requests(
         .bind(project)
         .bind(requests)
         .fetch_all::<FeedbackRow>()
+        .bounded(ch)
         .await?)
 }
 
@@ -93,5 +97,6 @@ pub async fn get(
         .bind(request)
         .bind(name)
         .fetch_optional::<FeedbackRow>()
+        .bounded(ch)
         .await?)
 }

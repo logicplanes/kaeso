@@ -3,8 +3,8 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::ClickHouse;
 use super::logs::TIMED;
+use super::{Bounded, ClickHouse};
 use crate::StoreError;
 
 /// What one version of a prompt served on one day, UTC.
@@ -62,6 +62,7 @@ pub async fn usage(
         .bind(millis(from))
         .bind(millis(to))
         .fetch_all::<VersionDay>()
+        .bounded(ch)
         .await?)
 }
 
@@ -98,6 +99,7 @@ pub async fn scores(
         .bind(millis(from))
         .bind(millis(to))
         .fetch_all::<VersionScore>()
+        .bounded(ch)
         .await?)
 }
 

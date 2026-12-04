@@ -21,6 +21,7 @@ pool_size = 20
 
 [clickhouse]
 database = "kaeso"
+read_timeout = "120s"
 
 [valkey]
 key_prefix = "kaeso:"
