@@ -515,6 +515,14 @@ pub struct AgentActivityView {
     pub ip: Option<String>,
 }
 
+// Activity keeps the name a tool had when it was called, so a name from an earlier release finds
+// its route too.
+fn reaches(tool: &str, route: &str) -> bool {
+    crate::mcp::tools::catalogue()
+        .get(tool)
+        .is_some_and(|t| t.path.starts_with(route))
+}
+
 #[utoipa::path(
     get,
     path = "/me/agents/{agent}/activity",
@@ -542,7 +550,7 @@ pub async fn activity(
         let mut checked = std::collections::BTreeSet::new();
         for r in &rows {
             if r.org_id.is_none()
-                && r.tool.contains("_me_keys_")
+                && reaches(&r.tool, "/me/keys/")
                 && let Some(key_id) = r
                     .target
                     .as_deref()
@@ -564,9 +572,9 @@ pub async fn activity(
         |r| {
             let open = if let Some(o) = r.org_id {
                 sh.open.iter().any(|h| h.id == o)
-            } else if r.tool.contains("_instance_") {
+            } else if reaches(&r.tool, "/instance/") {
                 can_admin
-            } else if r.tool.contains("_me_keys_") && !sh.closed.is_empty() {
+            } else if reaches(&r.tool, "/me/keys/") && !sh.closed.is_empty() {
                 r.target
                     .as_deref()
                     .and_then(|t| t.parse::<kaeso_core::id::ApiKeyId>().ok())

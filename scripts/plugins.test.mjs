@@ -163,13 +163,27 @@ test("the Grok Build plugin asks for the instance's address and reaches its MCP 
   }
 });
 
-// The MCP server names each tool after its Platform API operation id in snake case and offers only operations an agent
-// may call, plus show_usage_stats, which draws its own view.
+// The MCP server names each tool after its method and route, as `route_name` in crates/kaeso-server/src/mcp/tools.rs
+// does, and offers only operations an agent may call, plus show_usage_stats, which draws its own view.
 test("every tool the skills name is one the MCP server offers", () => {
-  const snake = (id) => id.replace(/[A-Z]/g, (c, i) => (i ? "_" : "") + c.toLowerCase());
+  const singular = (w) => (w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.endsWith("ases") ? w.slice(0, -2) : w.endsWith("ss") ? w : w.replace(/s$/, ""));
+  const routeName = (method, path) => {
+    const segments = path.replace("/platform/v1", "").split("/").filter(Boolean);
+    const words = [];
+    for (let i = 0; i < segments.length; i += 1) {
+      const next = segments[i + 1];
+      if (!segments[i].startsWith("{") && next?.startsWith("{")) {
+        const one = singular(segments[i]);
+        words.push(one, ...(one === segments[i] ? [next.slice(1, -1)] : []));
+        i += 1;
+      } else words.push(segments[i].replace(/[{}]/g, ""));
+    }
+    if (words[0] === "org" && words[1] === "project") words.shift();
+    return [method, ...words].join("_").replaceAll("-", "_");
+  };
   const offered = new Set(["show_usage_stats"]);
-  for (const item of Object.values(json("openapi.json").paths))
-    for (const op of Object.values(item)) if (op?.operationId && op.security?.some((req) => "agent" in req)) offered.add(snake(op.operationId));
+  for (const [path, item] of Object.entries(json("openapi.json").paths))
+    for (const [method, op] of Object.entries(item)) if (op?.operationId && op.security?.some((req) => "agent" in req)) offered.add(routeName(method, path));
   for (const name of readdirSync(join(root, CLAUDE, "skills"))) {
     const named = [...skill(`${CLAUDE}/skills/${name}/SKILL.md`).body.matchAll(/`((?:get|post|put|patch|delete|show)_[a-z_]+)`/g)].map((m) => m[1]);
     assert.ok(named.length >= 20, `${name} names ${named.length} tools`);

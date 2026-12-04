@@ -337,9 +337,9 @@ describe("the agents tab", () => {
     );
     await renderApp(`/settings/account/agents/${AGENT}`);
     const title = async (tool: string) => (await screen.findByText(tool)).parentElement;
-    expect(await title("get_project_usage")).toHaveTextContent(/^get_orgs_org_projects_project_usageNorthwind › Checkout$/);
-    expect(await title("get_org_usage")).toHaveTextContent(/^get_orgs_org_usageNorthwind$/);
-    expect(await title("delete_org_credential")).toHaveTextContent(/^delete_orgs_org_credentials_credentialorg_gone › prj_gone$/);
+    expect(await title("get_project_usage")).toHaveTextContent(/^get_project_usageNorthwind › Checkout$/);
+    expect(await title("get_org_usage")).toHaveTextContent(/^get_org_usageNorthwind$/);
+    expect(await title("delete_org_credential")).toHaveTextContent(/^delete_org_credentialorg_gone › prj_gone$/);
     expect(await title("get_me")).toHaveTextContent(/^get_me$/);
   });
 

@@ -56,7 +56,12 @@ const SUBSCHEMA: &[&str] = &[
     "contentSchema",
 ];
 const SUBSCHEMA_LISTS: &[&str] = &["allOf", "anyOf", "oneOf", "prefixItems"];
-const SUBSCHEMA_MAPS: &[&str] = &["properties", "patternProperties", "dependentSchemas", "$defs"];
+const SUBSCHEMA_MAPS: &[&str] = &[
+    "properties",
+    "patternProperties",
+    "dependentSchemas",
+    "$defs",
+];
 // Keywords that only describe a value; a schema with nothing else accepts any value.
 const ANNOTATIONS: &[&str] = &[
     "description",

@@ -471,10 +471,7 @@ mod tests {
             .iter()
             .map(|d| json!(d.as_str()))
             .collect();
-        for name in [
-            "get_project_logs",
-            "get_project_logs_export",
-        ] {
+        for name in ["get_project_logs", "get_project_logs_export"] {
             let schema = &tool(name).input_schema;
             for field in ["ingress_dialect", "egress_dialect"] {
                 assert_eq!(
@@ -689,10 +686,7 @@ mod tests {
             assert!(t.title.len() <= 100, "{}: {}", t.name, t.title);
             assert!(!t.title.ends_with('.'), "{}: {}", t.name, t.title);
         }
-        assert_eq!(
-            tool("delete_org").title,
-            "Schedules the org for deletion"
-        );
+        assert_eq!(tool("delete_org").title, "Schedules the org for deletion");
     }
 
     #[test]
@@ -727,7 +721,11 @@ mod tests {
                 "/orgs/{org}/projects/{project}/aliases/trace",
                 "post_project_aliases_trace",
             ),
-            (Method::GET, "/orgs/{org}/audit-log/{event}", "get_org_audit_log_event"),
+            (
+                Method::GET,
+                "/orgs/{org}/audit-log/{event}",
+                "get_org_audit_log_event",
+            ),
             (
                 Method::PUT,
                 "/orgs/{org}/security/require-2fa",
@@ -786,7 +784,10 @@ mod tests {
         let item = &tool("post_project_dataset_items").input_schema;
         let create = &item["$defs"]["DatasetItemCreate"]["properties"];
         assert_eq!(create["input"]["additionalProperties"], true);
-        assert_eq!(create["expected"]["anyOf"].as_array().map(Vec::len), Some(6));
+        assert_eq!(
+            create["expected"]["anyOf"].as_array().map(Vec::len),
+            Some(6)
+        );
         assert_eq!(
             create["variables"]["anyOf"][1],
             json!({ "type": "null" }),

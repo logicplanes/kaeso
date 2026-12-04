@@ -319,10 +319,7 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
     assert_eq!(note.status, StatusCode::ACCEPTED);
 
     let names = tool_names(&app, &a.access).await;
-    assert!(
-        names.contains(&"get_org_usage".to_owned()),
-        "{names:?}"
-    );
+    assert!(names.contains(&"get_org_usage".to_owned()), "{names:?}");
     assert!(
         names.contains(&"get_project_models".to_owned()),
         "{names:?}"
@@ -340,13 +337,7 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         "never a tool"
     );
 
-    let org = tool(
-        &app,
-        &a.access,
-        "get_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let org = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(org["isError"], false, "{org:?}");
     assert_eq!(org["structuredContent"]["name"], "Acme");
     assert!(
@@ -354,8 +345,17 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         "{:?}",
         names.iter().max_by_key(|n| n.len())
     );
-    assert!(!names.contains(&"get_orgs_org".to_owned()), "old names aren't listed");
-    let by_old_name = tool(&app, &a.access, "get_orgs_org", json!({ "org": owner.org_id })).await;
+    assert!(
+        !names.contains(&"get_orgs_org".to_owned()),
+        "old names aren't listed"
+    );
+    let by_old_name = tool(
+        &app,
+        &a.access,
+        "get_orgs_org",
+        json!({ "org": owner.org_id }),
+    )
+    .await;
     assert_eq!(by_old_name["structuredContent"]["name"], "Acme");
 
     let refused = tool(
@@ -392,7 +392,10 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
     let calls = activity.body["data"].as_array().unwrap();
     assert_eq!(calls.len(), 3);
     assert_eq!(calls[0]["tool"], "post_org_projects");
-    assert_eq!(calls[1]["tool"], "get_org", "an old name is recorded as the tool it reaches");
+    assert_eq!(
+        calls[1]["tool"], "get_org",
+        "an old name is recorded as the tool it reaches"
+    );
     assert_eq!(calls[0]["result"], "insufficient_rights");
     assert_eq!(calls[0]["status"], 403);
     assert_eq!(calls[0]["org_id"], owner.org_id);
@@ -719,13 +722,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     )
     .await
     .expect_status(StatusCode::OK);
-    let closed = tool(
-        &app,
-        &a.access,
-        "get_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let closed = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(closed["isError"], true);
     assert!(
         closed["content"][0]["text"]
@@ -1075,13 +1072,7 @@ async fn the_agents_tab_lists_renames_regrants_and_revokes() {
     )
     .await
     .expect_status(StatusCode::NO_CONTENT);
-    let closed = tool(
-        &app,
-        &a.access,
-        "get_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let closed = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(closed["isError"], true);
     assert_eq!(closed["structuredContent"]["error"]["type"], "not_found");
 
@@ -2432,13 +2423,7 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
     .await;
     let names = tool_names(&app, &reader.access).await;
     assert!(!names.contains(&"get_project_logs_running".to_owned()));
-    let refused = tool(
-        &app,
-        &reader.access,
-        "get_project_prompts",
-        at.clone(),
-    )
-    .await;
+    let refused = tool(&app, &reader.access, "get_project_prompts", at.clone()).await;
     assert_eq!(refused["isError"], true);
     assert_eq!(
         refused["structuredContent"]["error"]["right"], "prompts.view",
@@ -2478,13 +2463,7 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
         "{running:?}"
     );
     let started = std::time::Instant::now();
-    let now = tool(
-        &app,
-        &a.access,
-        "get_project_logs_running",
-        at.clone(),
-    )
-    .await;
+    let now = tool(&app, &a.access, "get_project_logs_running", at.clone()).await;
     assert!(
         started.elapsed() < std::time::Duration::from_secs(5),
         "the stream lasts two minutes; the tool answers with its first event"
@@ -2506,24 +2485,12 @@ async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client
         "name": "long-one",
         "version": { "messages": [{ "role": "system", "content": long }] },
     });
-    let created = tool(
-        &app,
-        &a.access,
-        "post_project_prompts",
-        create,
-    )
-    .await;
+    let created = tool(&app, &a.access, "post_project_prompts", create).await;
     assert_eq!(created["isError"], false, "{created:?}");
     let mut read = at.clone();
     read["prompt"] = json!("long-one");
     read["version"] = json!("latest");
-    let version = tool(
-        &app,
-        &a.access,
-        "get_project_prompt_version",
-        read,
-    )
-    .await;
+    let version = tool(&app, &a.access, "get_project_prompt_version", read).await;
     assert_eq!(version["isError"], false);
     let text = version["content"][0]["text"].as_str().unwrap();
     assert!(text.len() < 48_200, "{}", text.len());
