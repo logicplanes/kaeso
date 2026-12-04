@@ -141,7 +141,27 @@ async fn env_with(
     extra: Option<&[(&str, &str)]>,
     google_token_at_mock: bool,
 ) -> Env {
-    let s = TestServices::start().await;
+    env_on(
+        TestServices::start().await,
+        capture,
+        limits,
+        sink,
+        extra,
+        google_token_at_mock,
+    )
+    .await
+}
+
+// An environment on services the caller started, so it can put its own wiring, such as fault
+// proxies in front of the databases, into `extra`.
+pub async fn env_on(
+    s: TestServices,
+    capture: Option<Arc<Capture>>,
+    limits: Option<Arc<dyn Limits>>,
+    sink: Option<Arc<dyn Sink>>,
+    extra: Option<&[(&str, &str)]>,
+    google_token_at_mock: bool,
+) -> Env {
     let mock = MockProvider::start().await;
     let accounts =
         google_token_at_mock.then(|| kaeso_server::services::provider_accounts::Endpoints {
