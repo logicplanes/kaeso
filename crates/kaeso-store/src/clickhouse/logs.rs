@@ -118,6 +118,58 @@ pub struct ContentRow {
     pub prompt_variables: String,
 }
 
+/// A table the request log writes, each row known by its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    Logs,
+    Contents,
+    Calls,
+    CallContents,
+}
+
+#[derive(Row, Deserialize)]
+struct WrittenId {
+    #[serde(with = "clickhouse::serde::uuid")]
+    id: Uuid,
+}
+
+/// Which of `ids`, of rows that started at `since` or later, `table` already holds: a write
+/// whose answer was lost may have been written all the same.
+pub async fn already_written(
+    ch: &ClickHouse,
+    table: Written,
+    ids: &[Uuid],
+    since: OffsetDateTime,
+) -> Result<std::collections::HashSet<Uuid>, StoreError> {
+    if ids.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let sql = match table {
+        Written::Logs => {
+            "SELECT DISTINCT request_id AS id FROM request_log WHERE started_at >= fromUnixTimestamp64Milli(?) AND request_id IN ?"
+        }
+        Written::Contents => {
+            "SELECT DISTINCT request_id AS id FROM request_content WHERE started_at >= fromUnixTimestamp64Milli(?) AND request_id IN ?"
+        }
+        Written::Calls => {
+            "SELECT DISTINCT id FROM tool_calls WHERE started_at >= fromUnixTimestamp64Milli(?) AND id IN ?"
+        }
+        Written::CallContents => {
+            "SELECT DISTINCT id FROM tool_call_content WHERE started_at >= fromUnixTimestamp64Milli(?) AND id IN ?"
+        }
+    };
+    Ok(ch
+        .client()
+        .query(sql)
+        .bind(i64::try_from(since.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
+        .bind(ids)
+        .fetch_all::<WrittenId>()
+        .await?
+        .into_iter()
+        .map(|r| r.id)
+        .collect())
+}
+
 pub async fn insert_logs<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a LogRow>,
