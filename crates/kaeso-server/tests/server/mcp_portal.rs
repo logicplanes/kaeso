@@ -1013,3 +1013,248 @@ async fn a_servers_mcp_apps_views_reach_the_client_under_the_portals_names() {
     let resources = send(&p, Some(MODERN), rpc(8, "resources/list", json!({}))).await;
     assert_eq!(resources.body["result"]["resources"], json!([]));
 }
+
+async fn add_prompt(p: &Portal, name: &str, version: Value, label: bool) {
+    let at = format!("/orgs/{}/projects/{}/prompts", p.owner.org_id, p.project);
+    let created = p
+        .app
+        .post(
+            &at,
+            json!({ "name": name, "description": "Answers a customer", "version": version }),
+            Some(&p.owner.cookie),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+    if label {
+        p.app
+            .call(
+                Method::PUT,
+                &format!("{at}/{name}/labels/production"),
+                Some(json!({ "version": 1 })),
+                Some(&p.owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::OK);
+    }
+}
+
+#[tokio::test]
+async fn the_portal_offers_the_projects_prompts_to_callers_who_may_read_them() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let p = portal(&s, &mock, &[]).await;
+    let reply = json!({
+        "messages": [
+            { "role": "system", "content": "You answer for {{company}} in a {{tone}} tone." },
+            { "role": "user", "content": "Customer: {{question}}" },
+            { "role": "assistant", "content": "Understood." },
+        ],
+        "variables": [{ "name": "tone", "default": "friendly" }],
+    });
+    add_prompt(&p, "support-reply", reply, true).await;
+    let plain = json!({ "messages": [{ "role": "user", "content": "Hi" }] });
+    add_prompt(&p, "draft", plain.clone(), false).await;
+    add_prompt(&p, "old", plain, true).await;
+    let prompts = format!("/orgs/{}/projects/{}/prompts", p.owner.org_id, p.project);
+    p.app
+        .call(
+            Method::DELETE,
+            &format!("{prompts}/old"),
+            None,
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+
+    let listed = json!([{
+        "name": "support-reply",
+        "description": "Answers a customer",
+        "arguments": [
+            { "name": "company", "required": true },
+            { "name": "tone", "description": "Default: friendly", "required": false },
+            { "name": "question", "required": true },
+        ],
+    }]);
+    let ask = json!({ "name": "support-reply", "arguments": { "company": "Acme", "question": "Where is my parcel?" } });
+    for version in [MODERN, "2025-11-25"] {
+        let init = send(&p, None, rpc(1, "initialize", json!({ "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "claude-code", "version": "2" } }))).await;
+        assert_eq!(
+            init.body["result"]["capabilities"]["prompts"],
+            json!({ "listChanged": false })
+        );
+        let list = send(&p, Some(version), rpc(2, "prompts/list", json!({}))).await;
+        assert_eq!(
+            list.body["result"]["prompts"], listed,
+            "only prompts with a production version: {version}"
+        );
+        let got = send(&p, Some(version), rpc(3, "prompts/get", ask.clone())).await;
+        assert_eq!(
+            got.body["result"]["messages"],
+            json!([
+                { "role": "user", "content": { "type": "text", "text": "You answer for Acme in a friendly tone." } },
+                { "role": "user", "content": { "type": "text", "text": "Customer: Where is my parcel?" } },
+                { "role": "assistant", "content": { "type": "text", "text": "Understood." } },
+            ]),
+            "{version}: {:?}",
+            got.body
+        );
+        if version == MODERN {
+            assert_eq!(list.body["result"]["ttlMs"], 300_000);
+            assert_eq!(list.body["result"]["cacheScope"], "private");
+            assert_eq!(got.body["result"]["resultType"], "complete");
+        }
+    }
+
+    for (params, says) in [
+        (
+            json!({ "name": "support-reply", "arguments": { "question": "?" } }),
+            "needs the argument `company`",
+        ),
+        (
+            json!({ "name": "support-reply", "arguments": { "company": "A", "question": "?", "size": "XL" } }),
+            "has no argument `size`",
+        ),
+        (
+            json!({ "name": "support-reply", "arguments": { "company": 3 } }),
+            "`company` needs a string value",
+        ),
+        (
+            json!({ "name": "draft" }),
+            "No prompt of this project's portal is named `draft`",
+        ),
+        (json!({ "name": "old" }), "is named `old`"),
+        (json!({ "name": "nope" }), "is named `nope`"),
+    ] {
+        let refused = send(&p, Some(MODERN), rpc(4, "prompts/get", params.clone())).await;
+        assert_eq!(refused.body["error"]["code"], -32602, "{params}");
+        let message = refused.body["error"]["message"].as_str().unwrap();
+        assert!(message.contains(says), "{params}: {message}");
+    }
+
+    p.app
+        .post(
+            &format!("{prompts}/support-reply/versions"),
+            json!({ "messages": [{ "role": "user", "content": "Ask {{company}} about {{question}}." }] }),
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    p.app
+        .call(
+            Method::PUT,
+            &format!("{prompts}/support-reply/labels/production"),
+            Some(json!({ "version": 2 })),
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let moved = send(&p, Some(MODERN), rpc(5, "prompts/get", ask.clone())).await;
+    assert_eq!(
+        moved.body["result"]["messages"][0]["content"]["text"],
+        "Ask Acme about Where is my parcel?.",
+        "moving the label changes what the next client gets"
+    );
+
+    // The key comes after the portal answered others, and still reaches the tools at once.
+    let base = format!("/orgs/{}/projects/{}", p.owner.org_id, p.project);
+    let account = p
+        .app
+        .post(
+            &format!("{base}/service-accounts"),
+            json!({ "name": "no-prompts", "role": "developer", "rights_removed": ["prompts.view", "prompts.manage"] }),
+            Some(&p.owner.cookie),
+        )
+        .await;
+    assert_eq!(account.status, StatusCode::CREATED, "{:?}", account.body);
+    let key = p
+        .app
+        .post(
+            &format!(
+                "{base}/service-accounts/{}/keys",
+                account.body["id"].as_str().unwrap()
+            ),
+            json!({ "name": "no-prompts", "tools": true }),
+            Some(&p.owner.cookie),
+        )
+        .await;
+    assert_eq!(key.status, StatusCode::CREATED, "{:?}", key.body);
+    let other = key.body["secret"].as_str().unwrap();
+    let tools = p
+        .app
+        .raw(request(
+            &p,
+            Some(other),
+            Some(MODERN),
+            &rpc(6, "tools/list", json!({})),
+        ))
+        .await;
+    assert_eq!(names(&tools), ["x__create_post", "x__search_posts"]);
+    let none = p
+        .app
+        .raw(request(
+            &p,
+            Some(other),
+            Some(MODERN),
+            &rpc(7, "prompts/list", json!({})),
+        ))
+        .await;
+    assert_eq!(none.body["result"]["prompts"], json!([]));
+    let hidden = p
+        .app
+        .raw(request(
+            &p,
+            Some(other),
+            Some(MODERN),
+            &rpc(8, "prompts/get", ask),
+        ))
+        .await;
+    assert_eq!(hidden.body["error"]["code"], -32602);
+    assert_eq!(
+        hidden.body["error"]["message"],
+        "No prompt of this project's portal is named `support-reply`; list the prompts again.",
+        "a caller without prompts.view learns nothing of the project's prompts"
+    );
+}
+
+#[tokio::test]
+async fn a_person_connected_to_the_portal_gets_the_prompts_their_rights_show() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let p = portal(&s, &mock, &[]).await;
+    add_prompt(
+        &p,
+        "greeting",
+        json!({ "messages": [{ "role": "user", "content": "Say hello." }] }),
+        true,
+    )
+    .await;
+    let client = common::clients::portal(&p.app, &p.owner.cookie, &p.project).await;
+    let list = p
+        .app
+        .raw(request(
+            &p,
+            Some(client.access_token()),
+            Some("2025-11-25"),
+            &rpc(1, "prompts/list", json!({})),
+        ))
+        .await;
+    assert_eq!(
+        list.body["result"]["prompts"],
+        json!([{ "name": "greeting", "description": "Answers a customer", "arguments": [] }]),
+        "{:?}",
+        list.body
+    );
+    let got = p
+        .app
+        .raw(request(
+            &p,
+            Some(client.access_token()),
+            Some("2025-11-25"),
+            &rpc(2, "prompts/get", json!({ "name": "greeting" })),
+        ))
+        .await;
+    assert_eq!(
+        got.body["result"]["messages"],
+        json!([{ "role": "user", "content": { "type": "text", "text": "Say hello." } }])
+    );
+}

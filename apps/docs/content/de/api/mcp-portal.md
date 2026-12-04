@@ -1,6 +1,6 @@
 ---
 title: MCP-Portal-API
-description: Rufen Sie die Tools eines Projekts über MCP auf, und schlagen Sie Anmeldung, Versionen und Fehler des Portals nach.
+description: Nutzen Sie Tools und Prompts eines Projekts über MCP, und schlagen Sie Anmeldung, Versionen und Fehler des Portals nach.
 order: 11
 ---
 
@@ -64,7 +64,7 @@ In beiden Fällen läuft ein Aufruf als Person oder Dienstkonto: als Inhaber des
 
 ## Versionen und Methoden
 
-Das Portal spricht MCP über Streamable HTTP in den Versionen `2025-03-26`, `2025-06-18`, `2025-11-25` und `2026-07-28`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call` und `resources/read` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein, wie beim [MCP-Server](mcp.md#protokoll). `server/discover` listet die Versionen, die das Portal spricht. Ältere Versionen beginnen mit `initialize`, und eine Anfrage ohne den Header gilt als `2025-03-26`.
+Das Portal spricht MCP über Streamable HTTP in den Versionen `2025-03-26`, `2025-06-18`, `2025-11-25` und `2026-07-28`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call`, `resources/read` und `prompts/get` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein, wie beim [MCP-Server](mcp.md#protokoll). `server/discover` listet die Versionen, die das Portal spricht. Ältere Versionen beginnen mit `initialize`, und eine Anfrage ohne den Header gilt als `2025-03-26`.
 
 | Methode | Was sie tut |
 | --- | --- |
@@ -74,6 +74,7 @@ Das Portal spricht MCP über Streamable HTTP in den Versionen `2025-03-26`, `202
 | `tools/call` | Ruft ein Tool mit seinen `arguments` auf. Eine gestreamte Antwort des Servers wird als Ereignisse weitergereicht |
 | `resources/list`, `resources/read` | Die [Ansichten von MCP Apps](#ansichten-von-mcp-apps) der Tools, die Sie aufrufen dürfen, und das HTML einer Ansicht |
 | `resources/templates/list` | Immer leer |
+| `prompts/list`, `prompts/get` | Die [Prompts](#prompts) des Projekts und einer davon, mit seinen Argumenten ausgefüllt |
 
 Benachrichtigungen bekommen 202 ohne Inhalt. Andere Methoden bekommen `-32601`, in Version `2026-07-28` mit HTTP 404. Ein Header, der fehlt oder nicht zur Anfrage passt, bekommt HTTP 400 mit `-32020`, und eine Version, die das Portal nicht spricht, `-32022`.
 
@@ -86,6 +87,15 @@ Ein Server, der mit [MCP Apps](https://modelcontextprotocol.io/extensions/apps/o
 - Eine Ansicht ruft die Tools ihres Servers mit den Namen des Servers auf. Hat nur ein Server mit Ansichten ein Tool dieses Namens, nimmt das Portal den Namen als dieses Tool, und der Aufruf durchläuft dieselben Prüfungen, Limits und Protokolle wie jeder andere.
 
 Das HTML einer Ansicht kommt bei jedem Lesen vom Server, und die Prüfung eines geänderten Tools umfasst seine Definition, nicht seine Ansicht.
+
+## Prompts
+
+Das Portal bietet die eigenen [Prompts](../console/prompts.md) des Projekts als MCP-Prompts an, die Clients wie Claude Code als Befehle anbieten. Es listet einen Prompt, der nicht archiviert ist und ein Label `production` hat, für Aufrufer mit `prompts.view` im Projekt. Für alle anderen ist die Liste leer und jeder Name unbekannt.
+
+- **Argumente.** Jede Variable der Version mit `production` ist ein Argument. Eines ohne Standardwert ist Pflicht; die Beschreibung der anderen nennt ihren Standardwert.
+- **Nachrichten.** `prompts/get` füllt die Argumente so aus, wie es `kaeso-prompt-variables` in einer Anfrage täte, und antwortet mit den Nachrichten der Version. MCP-Prompts enthalten nur Nachrichten von Nutzer und Assistent, daher kommen Systemnachrichten als Nachrichten des Nutzers, an ihrer Stelle.
+- **Versionen.** Wenn Sie `production` verschieben, ändert sich, was das nächste `prompts/get` bekommt. Modell und Einstellungen der Version bleiben außen vor: Der Client sendet die Nachrichten an sein eigenes Modell.
+- **Fehler.** Ein unbekannter Name, ein fehlendes oder unbekanntes Argument oder ein Wert, der kein String ist, bekommt `-32602` mit dem, was zu ändern ist.
 
 ## Fehler
 

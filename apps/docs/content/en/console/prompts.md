@@ -35,6 +35,10 @@ A prompt holds up to 1,000 versions and 20 labels, and a project up to 500 promp
 
 The request log names the prompt and version of each request it filled in, and its **Prompt** and **Prompt version** filters find them ([request logs](request-logs.md)).
 
+## Use prompts in MCP clients
+
+Clients connected to the project's MCP portal, such as Claude Code, get each prompt with a `production` label as an MCP prompt: a command that fills in the version's messages, with its variables as arguments. Only people and keys that may view prompts see them ([MCP portal API](../api/mcp-portal.md#prompts)).
+
 ## Archive a prompt
 
 **Archive prompt** stops it for good: requests that name it are refused, and its name is free for a new prompt. Its versions and their usage stay readable under **Archived**. The audit log records every change to prompts, versions and labels.

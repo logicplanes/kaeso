@@ -1,6 +1,6 @@
 ---
 title: MCP portal API
-description: Call a project's tools over MCP, and look up the portal's sign-in, versions and errors.
+description: Call a project's tools and use its prompts over MCP, and look up the portal's sign-in, versions and errors.
 order: 11
 ---
 
@@ -64,7 +64,7 @@ Either way, a call runs as a person or a service account: the key's owner, or th
 
 ## Versions and methods
 
-The portal speaks MCP over Streamable HTTP in the versions `2025-03-26`, `2025-06-18`, `2025-11-25` and `2026-07-28`. Version `2026-07-28` is stateless: send `MCP-Protocol-Version`, `Mcp-Method` and, for `tools/call` and `resources/read`, `Mcp-Name` on every request, and put the version in `_meta`, as on the [MCP server](mcp.md#protocol). `server/discover` lists the versions the portal speaks. Older versions start with `initialize`, and a request without the header is read as `2025-03-26`.
+The portal speaks MCP over Streamable HTTP in the versions `2025-03-26`, `2025-06-18`, `2025-11-25` and `2026-07-28`. Version `2026-07-28` is stateless: send `MCP-Protocol-Version`, `Mcp-Method` and, for `tools/call`, `resources/read` and `prompts/get`, `Mcp-Name` on every request, and put the version in `_meta`, as on the [MCP server](mcp.md#protocol). `server/discover` lists the versions the portal speaks. Older versions start with `initialize`, and a request without the header is read as `2025-03-26`.
 
 | Method | What it does |
 | --- | --- |
@@ -74,6 +74,7 @@ The portal speaks MCP over Streamable HTTP in the versions `2025-03-26`, `2025-0
 | `tools/call` | Calls one tool with its `arguments`. A server's streamed answer passes through as events |
 | `resources/list`, `resources/read` | The [MCP Apps views](#mcp-apps-views) of the tools you may call, and one view's HTML |
 | `resources/templates/list` | Always empty |
+| `prompts/list`, `prompts/get` | The project's [prompts](#prompts), and one filled in with its arguments |
 
 Notifications get 202 and no body. Other methods get `-32601`, with HTTP 404 in version `2026-07-28`. A header that is missing or doesn't match the request gets HTTP 400 with `-32020`, and a version the portal doesn't speak `-32022`.
 
@@ -86,6 +87,15 @@ A server built with [MCP Apps](https://modelcontextprotocol.io/extensions/apps/o
 - A view calls its server's tools by the server's own names. When only one server with views has a tool of that name, the portal takes the name as that tool, and the call goes through the same checks, limits and logs as any other.
 
 A view's HTML comes from the server each time a client reads it, and the review of a changed tool covers its definition, not its view.
+
+## Prompts
+
+The portal offers the project's own [prompts](../console/prompts.md) as MCP prompts, which clients such as Claude Code offer as commands. It lists a prompt that isn't archived and has a `production` label, to a caller with `prompts.view` in the project. For anyone else the list is empty and every name unknown.
+
+- **Arguments.** Each variable of the `production` version is an argument. One without a default is required; the description of another names its default.
+- **Messages.** `prompts/get` fills in the arguments as a request's `kaeso-prompt-variables` would, and answers with the version's messages. MCP prompts hold only user and assistant messages, so system messages come as user messages, in their place.
+- **Versions.** Moving `production` changes what the next `prompts/get` gets. The version's model and settings stay out: the client sends the messages to its own model.
+- **Errors.** An unknown name, a missing or unknown argument, or a value that isn't a string gets `-32602` with what to change.
 
 ## Errors
 

@@ -304,6 +304,11 @@ async fn create_key(
     if !key_limits.is_empty() {
         crate::services::limits::forget(state, project.project.id).await;
     }
+    // A portal snapshot loaded before this key gives it no tool; dropping it lets the key call
+    // the project's tools at once instead of up to 30 seconds later.
+    if row.tools {
+        crate::portal::snapshot::forget(state, project.project.id).await;
+    }
     Ok((
         StatusCode::CREATED,
         Json(CreatedKey {

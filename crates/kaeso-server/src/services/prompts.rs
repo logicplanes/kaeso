@@ -110,6 +110,55 @@ async fn template(
     Ok(found.map(|t| (*t).clone()))
 }
 
+fn production_of(labels: &[(String, i32)]) -> Option<i32> {
+    labels
+        .iter()
+        .find(|(label, _)| label == core::PRODUCTION)
+        .map(|(_, version)| *version)
+}
+
+/// The prompts that aren't archived and have a `production` version, the one a request that
+/// names no version gets, with that version's template.
+pub async fn in_production(
+    state: &AppState,
+    project: Uuid,
+) -> Result<Vec<(store::Prompt, Template)>, StoreError> {
+    let prompts = store::list(&state.pg, project, false, None, core::PROMPTS_MAX).await?;
+    let mut out = Vec::new();
+    for p in prompts {
+        let labels: Vec<(String, i32)> = serde_json::from_value::<Vec<Labelled>>(p.labels.clone())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|l| (l.label, l.version))
+            .collect();
+        let Some(version) = production_of(&labels) else {
+            continue;
+        };
+        if let Some(t) = template(state, p.id, version).await? {
+            out.push((p, t));
+        }
+    }
+    Ok(out)
+}
+
+/// One prompt's `production` version by the prompt's name.
+pub async fn production(
+    state: &AppState,
+    project: Uuid,
+    name: &str,
+) -> Result<Option<Template>, StoreError> {
+    if !core::valid_name(name) {
+        return Ok(None);
+    }
+    let Some(head) = head(state, project, name).await? else {
+        return Ok(None);
+    };
+    match production_of(&head.labels) {
+        Some(version) => template(state, head.id, version).await,
+        None => Ok(None),
+    }
+}
+
 pub fn stored_template(v: &store::Version) -> Template {
     Template {
         messages: serde_json::from_value(v.messages.clone()).unwrap_or_default(),

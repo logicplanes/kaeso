@@ -27,6 +27,8 @@ pub struct Caller {
     pub user: Option<Uuid>,
     pub service_account: Option<Uuid>,
     pub client: Option<String>,
+    /// May read the project's prompts (`prompts.view`), which the portal offers as MCP prompts.
+    pub prompts: bool,
 }
 
 // What a portal access token stands for, kept by the token's hash so a warm call reads no row;
@@ -43,6 +45,9 @@ pub struct TokenAuth {
     pub expires_at: Option<OffsetDateTime>,
     pub active: bool,
     pub standing: Standing,
+    // Tokens cached by a gateway of an earlier release read as false until they are read again.
+    #[serde(default)]
+    pub prompts: bool,
 }
 
 /// Whether a grant's person may call the project's tools now, decided as for their sessions:
@@ -106,23 +111,24 @@ pub async fn forget_grant(state: &AppState, grant: Uuid) {
     }
 }
 
+// Whether the person may call tools now, and whether they may read the project's prompts.
 async fn standing(
     state: &AppState,
     a: &portal_grants::PortalAuth,
-) -> Result<Standing, kaeso_store::StoreError> {
+) -> Result<(Standing, bool), kaeso_store::StoreError> {
     use crate::platform::access::{Area, PolicyGap, policy_gap};
     let mut conn = state.pg.acquire().await?;
     let Some(found) =
         members::access_context(&mut conn, a.org_id, Some(a.user_id), Some(a.project_id)).await?
     else {
-        return Ok(Standing::NoRight);
+        return Ok((Standing::NoRight, false));
     };
     drop(conn);
     let Some(project) = &found.project else {
-        return Ok(Standing::NoRight);
+        return Ok((Standing::NoRight, false));
     };
     if project.archived_at.is_some() || found.org.state != "active" {
-        return Ok(Standing::Closed);
+        return Ok((Standing::Closed, false));
     }
     let org_grant = found
         .org_grant
@@ -132,11 +138,9 @@ async fn standing(
         .project_grant
         .as_ref()
         .and_then(|g| crate::platform::grants::project_from_store(g).ok());
-    if org_grant.is_none()
-        || !effective_project_rights(org_grant.as_ref(), project_grant.as_ref())
-            .contains(ProjectRight::ToolsUse)
-    {
-        return Ok(Standing::NoRight);
+    let rights = effective_project_rights(org_grant.as_ref(), project_grant.as_ref());
+    if org_grant.is_none() || !rights.contains(ProjectRight::ToolsUse) {
+        return Ok((Standing::NoRight, false));
     }
     let sign_in = SessionRow {
         id: a.grant_id,
@@ -154,12 +158,13 @@ async fn standing(
     let manager = crate::services::managed::of_user(&state.pg, a.user_id)
         .await?
         .map(|m| m.org_id);
-    Ok(match policy_gap(&sign_in, manager, area) {
+    let standing = match policy_gap(&sign_in, manager, area) {
         None => Standing::Allowed,
         Some(PolicyGap::NeedsSso) => Standing::NeedsSso,
         Some(PolicyGap::NeedsOtherSignIn) => Standing::NeedsOtherSignIn,
         Some(PolicyGap::Needs2fa) => Standing::Needs2fa,
-    })
+    };
+    Ok((standing, rights.contains(ProjectRight::PromptsView)))
 }
 
 async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Caller, Response> {
@@ -172,7 +177,7 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
             let Some(a) = portal_grants::authenticate(&st.pg, &hash, st.clock.now()).await? else {
                 return Ok(None);
             };
-            let standing = standing(&st, &a).await?;
+            let (standing, prompts) = standing(&st, &a).await?;
             Ok::<_, kaeso_store::StoreError>(Some(TokenAuth {
                 grant: a.grant_id,
                 user: a.user_id,
@@ -183,6 +188,7 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
                 expires_at: a.token_expires_at,
                 active: a.user_state == "active",
                 standing,
+                prompts,
             }))
         })
         .await;
@@ -227,6 +233,7 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
         user: Some(a.user),
         service_account: None,
         client: Some(a.client.clone()),
+        prompts: a.prompts,
     })
 }
 
@@ -352,7 +359,8 @@ pub async fn authenticate(
             "This API key has no tool access; create a key with tool access for the portal.",
         ));
     }
-    if !keys::project_rights(&key).contains(ProjectRight::ToolsUse) {
+    let rights = keys::project_rights(&key);
+    if !rights.contains(ProjectRight::ToolsUse) {
         return Err(refused(
             StatusCode::FORBIDDEN,
             "permission_denied",
@@ -367,5 +375,6 @@ pub async fn authenticate(
         user: key.user_id,
         service_account: key.service_account_id,
         client: None,
+        prompts: rights.contains(ProjectRight::PromptsView),
     })
 }
