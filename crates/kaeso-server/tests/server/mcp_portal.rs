@@ -21,6 +21,14 @@ use tower::ServiceExt;
 
 const LOOPBACK: (&str, &str) = ("KAESO_MCP_SERVERS_ALLOWED_NETWORKS", "127.0.0.0/8");
 const MODERN: &str = "2026-07-28";
+static UPSTREAM_PROMPT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+    json!({
+        "name": "x__draft_post",
+        "title": "Draft a post",
+        "description": "Drafts a post about a topic.",
+        "arguments": [{ "name": "topic", "description": "What the post is about.", "required": true }],
+    })
+});
 
 struct Portal {
     app: App,
@@ -936,8 +944,11 @@ async fn a_servers_mcp_apps_views_reach_the_client_under_the_portals_names() {
         let resources = send(&p, version, rpc(3, "resources/list", json!({}))).await;
         assert_eq!(
             resources.body["result"]["resources"],
-            json!([{ "uri": view, "name": "x/x/me", "mimeType": "text/html;profile=mcp-app" }]),
-            "{version:?}"
+            json!([
+                { "uri": view, "name": "x/x/me", "mimeType": "text/html;profile=mcp-app" },
+                { "uri": "file://x//notes/today.md", "name": "today.md", "mimeType": "text/markdown" },
+            ]),
+            "the view once, then the server's own resources: {version:?}"
         );
         let read = send(
             &p,
@@ -1011,7 +1022,11 @@ async fn a_servers_mcp_apps_views_reach_the_client_under_the_portals_names() {
         "a view of a tool the caller may not use is unknown"
     );
     let resources = send(&p, Some(MODERN), rpc(8, "resources/list", json!({}))).await;
-    assert_eq!(resources.body["result"]["resources"], json!([]));
+    assert_eq!(
+        resources.body["result"]["resources"],
+        json!([{ "uri": "file://x//notes/today.md", "name": "today.md", "mimeType": "text/markdown" }]),
+        "the server's own resources, never a view the caller's tools don't name"
+    );
 }
 
 async fn add_prompt(p: &Portal, name: &str, version: Value, label: bool) {
@@ -1074,7 +1089,7 @@ async fn the_portal_offers_the_projects_prompts_to_callers_who_may_read_them() {
             { "name": "tone", "description": "Default: friendly", "required": false },
             { "name": "question", "required": true },
         ],
-    }]);
+    }, UPSTREAM_PROMPT.clone()]);
     let ask = json!({ "name": "support-reply", "arguments": { "company": "Acme", "question": "Where is my parcel?" } });
     for version in [MODERN, "2025-11-25"] {
         let init = send(&p, None, rpc(1, "initialize", json!({ "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "claude-code", "version": "2" } }))).await;
@@ -1198,7 +1213,11 @@ async fn the_portal_offers_the_projects_prompts_to_callers_who_may_read_them() {
             &rpc(7, "prompts/list", json!({})),
         ))
         .await;
-    assert_eq!(none.body["result"]["prompts"], json!([]));
+    assert_eq!(
+        none.body["result"]["prompts"],
+        json!([UPSTREAM_PROMPT.clone()]),
+        "the server's prompts, not the project's"
+    );
     let hidden = p
         .app
         .raw(request(
@@ -1240,7 +1259,7 @@ async fn a_person_connected_to_the_portal_gets_the_prompts_their_rights_show() {
         .await;
     assert_eq!(
         list.body["result"]["prompts"],
-        json!([{ "name": "greeting", "description": "Answers a customer", "arguments": [] }]),
+        json!([{ "name": "greeting", "description": "Answers a customer", "arguments": [] }, UPSTREAM_PROMPT.clone()]),
         "{:?}",
         list.body
     );
@@ -1257,4 +1276,135 @@ async fn a_person_connected_to_the_portal_gets_the_prompts_their_rights_show() {
         got.body["result"]["messages"],
         json!([{ "role": "user", "content": { "type": "text", "text": "Say hello." } }])
     );
+}
+
+#[tokio::test]
+async fn the_portal_passes_on_its_servers_prompts_and_resources_to_callers_of_their_tools() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let p = portal(&s, &mock, &[]).await;
+    for version in [Some(MODERN), Some("2025-11-25"), None] {
+        let prompts = send(&p, version, rpc(1, "prompts/list", json!({}))).await;
+        assert_eq!(
+            prompts.body["result"]["prompts"],
+            json!([UPSTREAM_PROMPT.clone()]),
+            "{version:?}: {:?}",
+            prompts.body
+        );
+        let got = send(
+            &p,
+            version,
+            rpc(
+                2,
+                "prompts/get",
+                json!({ "name": "x__draft_post", "arguments": { "topic": "rust" } }),
+            ),
+        )
+        .await;
+        assert_eq!(
+            got.body["result"]["messages"],
+            json!([{ "role": "user", "content": { "type": "text", "text": "Write a post about rust." } }]),
+            "{version:?}: {:?}",
+            got.body
+        );
+        let missing = send(
+            &p,
+            version,
+            rpc(3, "prompts/get", json!({ "name": "x__draft_post" })),
+        )
+        .await;
+        assert_eq!(
+            missing.body["error"]["code"], -32602,
+            "the server's own refusal: {:?}",
+            missing.body
+        );
+        assert_eq!(missing.body["error"]["message"], "draft_post needs `topic`");
+        let templates = send(&p, version, rpc(4, "resources/templates/list", json!({}))).await;
+        assert_eq!(
+            templates.body["result"]["resourceTemplates"],
+            json!([{ "uriTemplate": "notes://x/topics/{topic}", "name": "topic", "mimeType": "text/markdown" }]),
+            "{version:?}"
+        );
+        for (uri, text) in [
+            ("file://x//notes/today.md", "Posted twice today."),
+            ("notes://x/topics/rust", "Notes on rust."),
+        ] {
+            let read = send(&p, version, rpc(5, "resources/read", json!({ "uri": uri }))).await;
+            let item = &read.body["result"]["contents"][0];
+            assert_eq!(item["uri"], uri, "{version:?}: {:?}", read.body);
+            assert_eq!(item["text"], text);
+            if version == Some(MODERN) {
+                assert_eq!(read.body["result"]["resultType"], "complete");
+            }
+        }
+        let unknown = send(
+            &p,
+            version,
+            rpc(
+                6,
+                "resources/read",
+                json!({ "uri": "file://y//notes/today.md" }),
+            ),
+        )
+        .await;
+        assert!(
+            unknown.body["error"]["code"].is_i64(),
+            "another handle is unknown: {:?}",
+            unknown.body
+        );
+    }
+    let read: Vec<String> = mock
+        .seen()
+        .into_iter()
+        .filter(|s| s.method == "resources/read")
+        .filter_map(|s| s.body["params"]["uri"].as_str().map(str::to_owned))
+        .collect();
+    assert!(
+        read.contains(&"file:///notes/today.md".to_owned()),
+        "{read:?}"
+    );
+    assert!(read.contains(&"notes://topics/rust".to_owned()), "{read:?}");
+
+    let at_project = format!("/orgs/{}/projects/{}", p.owner.org_id, p.project);
+    let off = p
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{at_project}/tools"),
+            Some(json!({ "tools": [
+                { "id": tool_id(&p, "create_post"), "enabled": false },
+                { "id": tool_id(&p, "search_posts"), "enabled": false },
+            ] })),
+            Some(&p.owner.cookie),
+        )
+        .await;
+    assert_eq!(off.status, StatusCode::OK, "{:?}", off.body);
+    let prompts = send(&p, Some(MODERN), rpc(7, "prompts/list", json!({}))).await;
+    assert_eq!(
+        prompts.body["result"]["prompts"],
+        json!([]),
+        "with none of a server's tools on, its prompts are hidden too"
+    );
+    let hidden = send(
+        &p,
+        Some(MODERN),
+        rpc(
+            8,
+            "resources/read",
+            json!({ "uri": "file://x//notes/today.md" }),
+        ),
+    )
+    .await;
+    assert_eq!(hidden.body["error"]["code"], -32602);
+    let not_got = send(
+        &p,
+        Some(MODERN),
+        rpc(
+            9,
+            "prompts/get",
+            json!({ "name": "x__draft_post", "arguments": { "topic": "rust" } }),
+        ),
+    )
+    .await;
+    assert_eq!(not_got.body["error"]["code"], -32602);
 }

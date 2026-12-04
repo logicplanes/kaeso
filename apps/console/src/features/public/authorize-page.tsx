@@ -159,7 +159,7 @@ function PortalConsent({ token, account, request, portal }: { token: string; acc
   return (
     <PublicPage
       title={t("public.connectPortalTitle", "Connect {client} to {project}", { client: request.client, project: portal.project_name })}
-      description={t("public.connectPortalLead", "It calls this project's tools and reads its prompts as you, with your access to them.")}
+      description={t("public.connectPortalLead", "It calls this project's tools and reads its prompts and resources as you, with your access to them.")}
       footer={
         <Text variant="small" tone="tertiary">
           {t("public.agentSignedInAs", "Signed in as {account} · returns to {host}", { account, host: request.redirect_host })}
