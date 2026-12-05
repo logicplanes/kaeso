@@ -58,6 +58,7 @@ import { MediaList } from "./kept-media";
 import { microseconds, seconds, startedLabel } from "./timing";
 import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
+import { usePhone } from "~/shell/use-phone";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { FeedbackSection } from "./feedback";
@@ -152,7 +153,7 @@ export function LogInspector({
         title={
           head ? (
             <span className="flex min-w-0 items-center gap-8">
-              {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
+              {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} className="shrink-0" />}
               <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
             </span>
           ) : (
@@ -173,14 +174,7 @@ export function LogInspector({
                   onClick={() => setCopying(true)}
                 />
               )}
-              {playground &&
-                (e ? (
-                  <OpenInPlayground org={org} project={project} e={e} />
-                ) : (
-                  <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
-                    {t("logs.inspector.openInPlayground", "Open in Playground")}
-                  </Button>
-                ))}
+              {playground && (e ? <OpenInPlayground org={org} project={project} e={e} /> : <PlaygroundButton disabled />)}
             </span>
           ) : undefined
         }
@@ -199,6 +193,19 @@ export function LogInspector({
   );
 }
 
+// A phone's header has no room for the label beside the model's name, so the button keeps its icon and says its name in the tooltip.
+function PlaygroundButton(props: { onClick?: () => void; disabled?: boolean; disabledReason?: string }) {
+  const phone = usePhone();
+  const label = t("logs.inspector.openInPlayground", "Open in Playground");
+  return phone ? (
+    <Button size="sm" variant="ghost" icon={icons.playground} aria-label={label} {...props} />
+  ) : (
+    <Button size="sm" variant="ghost" leadingIcon={icons.playground} {...props}>
+      {label}
+    </Button>
+  );
+}
+
 // Tries the logged request again in the Playground: its model, system prompt and settings in the
 // address, its last user message in the composer's draft, never in the address.
 // A request that can't be tried again keeps the button, disabled with the reason, so the header doesn't change when it loads.
@@ -208,19 +215,14 @@ function OpenInPlayground({ org, project, e }: { org: string; project: string; e
   const start = useMemo(() => playgroundStart(e), [e]);
   if (!start)
     return (
-      <Button
-        size="sm"
-        variant="ghost"
-        leadingIcon={icons.playground}
+      <PlaygroundButton
         disabled
         disabledReason={
           e.content?.request === undefined || e.content?.request === null
             ? t("logs.inspector.playgroundNotLogged", "This request's content wasn't logged")
             : t("logs.inspector.playgroundUnsupported", "The Playground can't open this kind of request")
         }
-      >
-        {t("logs.inspector.openInPlayground", "Open in Playground")}
-      </Button>
+      />
     );
   const open = () => {
     if (start.prompt) writeDraft(project, start.prompt);
@@ -230,14 +232,7 @@ function OpenInPlayground({ org, project, e }: { org: string; project: string; e
   const draft = readDraft(project);
   return (
     <>
-      <Button
-        size="sm"
-        variant="ghost"
-        leadingIcon={icons.playground}
-        onClick={() => (start.prompt && draft.trim() && draft !== start.prompt ? setReplacing(true) : open())}
-      >
-        {t("logs.inspector.openInPlayground", "Open in Playground")}
-      </Button>
+      <PlaygroundButton onClick={() => (start.prompt && draft.trim() && draft !== start.prompt ? setReplacing(true) : open())} />
       <AlertDialog
         open={replacing}
         onOpenChange={setReplacing}
