@@ -2,15 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { shiftDay } from "~/format/period";
 import { dayStart } from "~/format/zone";
 import { api, data } from "../client";
-import type {
-  ClientApp,
-  LogEntryView,
-  LogView,
-  LoggedEndpoint,
-  RequestFormat,
-  ToolCallEntryView,
-  ToolCallView,
-} from "../generated/types";
+import type { ClientApp, LogEntryView, LogView, LoggedEndpoint, RequestFormat, ToolCallEntryView, ToolCallView } from "../generated/types";
 import { nextPageParam, refetchOnFocusWhileOnePage, type Page } from "../paging";
 
 export type LogRange = "1h" | "24h" | "7d" | "30d";

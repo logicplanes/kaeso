@@ -406,34 +406,34 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                                       ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
                                       : id === "client_request_class"
                                         ? requestClassChoices(filters.client_request_class)
-                                : id === "guardrail_action"
-                                  ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                                  : id === "endpoint"
-                                    ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                                    : id === "min_cost"
-                                      ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                                      : id === "failed"
-                                        ? [
-                                            { value: "true", label: outcomeLabel(true) },
-                                            { value: "false", label: outcomeLabel(false) },
-                                          ]
-                                        : id === "response_cache"
-                                          ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                          : id === "min_duration_ms"
-                                            ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                            : id === "stream"
-                                              ? [
-                                                  { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                                  { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                                ]
-                                              : id === "source_id"
-                                                ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                                : [
-                                                    { value: "api", label: "API" },
-                                                    { value: "playground", label: t("logs.source.playground", "Playground") },
-                                                    { value: "eval", label: t("logs.source.eval", "Eval") },
-                                                    { value: "observed", label: t("logs.source.observed", "Observed") },
-                                                  ];
+                                        : id === "guardrail_action"
+                                          ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                          : id === "endpoint"
+                                            ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                            : id === "min_cost"
+                                              ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                              : id === "failed"
+                                                ? [
+                                                    { value: "true", label: outcomeLabel(true) },
+                                                    { value: "false", label: outcomeLabel(false) },
+                                                  ]
+                                                : id === "response_cache"
+                                                  ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                                  : id === "min_duration_ms"
+                                                    ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                                    : id === "stream"
+                                                      ? [
+                                                          { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                          { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                        ]
+                                                      : id === "source_id"
+                                                        ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                        : [
+                                                            { value: "api", label: "API" },
+                                                            { value: "playground", label: t("logs.source.playground", "Playground") },
+                                                            { value: "eval", label: t("logs.source.eval", "Eval") },
+                                                            { value: "observed", label: t("logs.source.observed", "Observed") },
+                                                          ];
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);

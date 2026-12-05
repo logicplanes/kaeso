@@ -67,9 +67,7 @@ export function sessionPromptChoices(rows: readonly LogView[], session: string |
 }
 
 export function sessionAgentChoices(rows: readonly LogView[], session: string | undefined, current: string | undefined): FilterChipChoice[] {
-  const agents = new Map(
-    rows.flatMap(({ client_session: c }) => (c && c.id === session && c.agent_id ? [[c.agent_id, c.agent_type] as const] : [])),
-  );
+  const agents = new Map(rows.flatMap(({ client_session: c }) => (c && c.id === session && c.agent_id ? [[c.agent_id, c.agent_type] as const] : [])));
   const choices = [...agents].map(([id, type]) => ({ value: id, label: agentLabel(id, type) }));
   return current && !agents.has(current) ? [...choices, { value: current, label: shortId(current) }] : choices;
 }
@@ -110,17 +108,7 @@ function cost(g: ClientGroupView): string {
  * One session of a client app such as Claude Code: what it took in all, and its requests by user prompt or by agent, each a
  * click away from its requests.
  */
-export function SessionSummary({
-  org,
-  project,
-  filters,
-  onPick,
-}: {
-  org: string;
-  project: string;
-  filters: LogFilters;
-  onPick: (pick: SessionPick) => void;
-}) {
+export function SessionSummary({ org, project, filters, onPick }: { org: string; project: string; filters: LogFilters; onPick: (pick: SessionPick) => void }) {
   const { client_prompt: _prompt, client_agent: _agent, client_request_class: _class, ...whole } = filters;
   const session = useQuery(logSessionsQuery(org, project, whole, "session"));
   const [by, setBy] = useState<By>("prompt");
