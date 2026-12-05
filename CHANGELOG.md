@@ -4,6 +4,41 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-05
+
+Kaeso 0.7.7 groups Claude Code requests by session, user prompt and agent in the request log, the Platform API and the console. It fixes a case where writes could still fail after a PostgreSQL failover, and the gateway does about 5% less work per model request. Dependency updates fix a timing leak in the RSA library that single sign-on uses to check ID tokens and a low-severity issue in the lint tools, which never ships.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.6...v0.7.7](https://github.com/logicplanes/kaeso/compare/v0.7.6...v0.7.7)
+
+### Added
+
+- The request log groups Claude Code's requests by session, user prompt and agent, with their tokens and cost. Kaeso keeps the session, prompt, agent, parent agent, agent type and request kind named by the `x-claude-code-*` request headers in six new request log columns (ClickHouse migration 0028). A value outside its length or character limits is dropped and the request still goes through; without a valid session id, nothing is kept. The log, its export and the running requests take `client_session`, `client_prompt`, `client_agent` and `client_request_class` filters, the new `GET …/logs/sessions` endpoint sums requests per session, and the console and the MCP server gain matching views and a `get_project_logs_sessions` tool. ([#1762](https://github.com/logicplanes/kaeso/pull/1762))
+
+#### Documentation
+
+- The repository gains a workflow that scans each pull request's change with the Claude Security plugin and posts one comment review. It is skipped until a maintainer sets the repository variable `CLAUDE_SECURITY` to `on`, and a scan needs the secret `ANTHROPIC_API_KEY`. Drafts, Dependabot's pull requests and pull requests from forks pass without a scan. This concerns the repository's checks only. ([#1616](https://github.com/logicplanes/kaeso/pull/1616))
+
+### Changed
+
+#### Gateway
+
+- The gateway does about 5% less work per model request, because pricing a request no longer copies the model's whole price list. Prices and costs don't change. ([#1764](https://github.com/logicplanes/kaeso/pull/1764))
+
+### Fixed
+
+- After a PostgreSQL failover, the next writes land even when the first write timed out on new connections to the standby. A server found read-only is now recorded as a refused statement is, so pooled connections opened before it are checked at their next use, and only those that reach a read-only server are closed. ([#1765](https://github.com/logicplanes/kaeso/pull/1765))
+
+#### Console
+
+- The request inspector's header fits a phone: the status code stays on one line, and below the phone breakpoint Open in Playground shows only its icon. Its name stays the button's accessible name and tooltip, and desktop and tablet keep the label. ([#1763](https://github.com/logicplanes/kaeso/pull/1763))
+
+### Security
+
+- Single sign-on checks ID tokens with openidconnect 4.1 on rsa 0.10, which fixes the timing leak about private-key operations in rsa before 0.10.0 (RUSTSEC-2023-0071, medium). openidconnect is taken from a fork commit pinned in the workspace until a release includes the change, and the exceptions for this advisory and two others leave `deny.toml` and `osv-scanner.toml`. ([#1761](https://github.com/logicplanes/kaeso/pull/1761))
+- The lint tools use minimatch 11.0.10, which fixes a low-severity issue where an options object with a `__proto__` key poisons the shared matcher cache in 11.0.6 through 11.0.9. minimatch 11 comes in only through ESLint and typescript-eslint, so it runs in lint and never ships. ([#1760](https://github.com/logicplanes/kaeso/pull/1760))
+
 ## [0.7.6] - 2026-12-05
 
 Kaeso 0.7.6 fixes the gateway count in the anonymous usage report after a restart, and makes Kilo Code, OpenCode and Claude Code work better with models in other formats. The docs gain integration guides, guides for moving from LiteLLM or Helicone, and a reorganised set of entry pages. The docs build moves to a DOMPurify release that fixes a high-severity bypass. Nothing in this release requires changes when you upgrade.
@@ -2071,7 +2106,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.7...HEAD
+[0.7.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.7
 [0.7.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.6
 [0.7.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5
 [0.7.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.4
