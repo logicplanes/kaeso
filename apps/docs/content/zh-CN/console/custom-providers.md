@@ -1,7 +1,7 @@
 ---
 title: 自定义服务商
 description: 将您自己的服务器，例如自托管的 vLLM 或内部代理，添加为组织的服务商。
-order: 4
+order: 15
 ---
 
 自定义服务商是组织自行添加的服务器，例如自托管的 vLLM、Ollama、LM Studio、TGI 或 SGLang，或者内部代理。Kaeso 以它已支持翻译的某种 API 格式调用该服务器。应用调用其模型的方式与调用任何[支持的服务商](../concepts/supported-providers.md)相同，可使用任意格式，并遵循相同的规则。

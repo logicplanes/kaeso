@@ -1,7 +1,7 @@
 ---
 title: Webhooks
 description: Send the organization's notices, signed, to on-call tools, chat and scripts.
-order: 9
+order: 12
 ---
 
 A webhook sends the organization's operational notices, such as a budget alert or a refused provider key, to an address of yours as they happen. On-call tools can open an incident from it, a chat channel can show it, and a script can act on it. Webhooks get their notices whatever anyone chose for their emails, and also on an install that sends no email.

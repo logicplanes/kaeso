@@ -1,11 +1,11 @@
 ---
-title: Introduction
-description: Kaeso is an open-source AI gateway you run on your own servers.
+title: What is Kaeso
+description: Kaeso is an open-source AI gateway you run on your own servers, between your apps and every model provider.
 ---
 
-Kaeso is a gateway you run between your apps and model providers such as OpenAI, Anthropic and Groq. Your apps keep the official SDKs they already use and change two settings: the base URL and the key. Kaeso checks every request against your keys, models and limits, calls the provider with your provider key, and logs what each request cost.
+Kaeso is a gateway between your apps and model providers such as OpenAI, Anthropic and Groq. You run it on your own server. Your apps and coding tools keep the SDKs they already use and change two settings: the base URL and the key.
 
-Here is an app that uses the OpenAI SDK to call Claude through Kaeso:
+Here an app calls Claude through Kaeso, with the OpenAI SDK:
 
 ```bash tab="curl"
 curl https://kaeso.example.com/v1/responses \
@@ -47,19 +47,23 @@ console.log(response.output_text);
 
 This documentation describes Kaeso {{version}}.
 
-## What Kaeso gives you
+## Choose your path
 
-- **One API for every provider.** Kaeso serves OpenAI Chat Completions, Responses and Embeddings, Anthropic Messages, the Gemini API and the ElevenLabs API, and Cohere's format for [reranking](api/rerank.md) and three formats for [decisions](api/decisions.md). Each chat format can call every chat model in your catalogue, whichever [provider](concepts/providers.md) serves it, so an OpenAI SDK can talk to Claude.
-- **Media.** Images, video, speech, transcription, sound effects and music through OpenAI's [Images](api/images.md), [Audio](api/audio.md) and [Videos](api/videos.md) APIs and the [ElevenLabs API](api/elevenlabs.md), on every provider that offers them.
-- **Provider keys that stay with you.** Apps get Kaeso API keys (`sk-kso-…`) that you can limit, expire and disable. Your provider keys are encrypted under a master key that only your install holds.
-- **Organizations and projects.** Members, roles, rights and service accounts, and a model catalogue in each project, with prices and capabilities from [KPMR](kpmr/index.md).
-- **Aliases and routes.** An alias names the models behind it, with fallbacks, conditions and weighted splits ([alias routes](concepts/alias-routes.md)).
-- **Limits and budgets.** Request and token rates, and token, spend and request budgets by the hour, day, week, month or a rolling window, for the organization, a project, a member or a single key ([limits and budgets](console/limits-and-budgets.md)).
-- **Guardrails.** Built-in rules and services of your own check every request that carries text before a model gets it, and replies before apps do ([guardrails](console/guardrails.md)).
-- **Request logs.** The status, tokens, cost and timing of every request, the requests running now, the feedback scores apps and people give, and the content where you choose to keep it ([request logs](console/request-logs.md)).
-- **Prompts, datasets and evals.** Versioned prompts that requests fill in by name, datasets of test requests, and evals that score models and prompt versions on them ([prompts](console/prompts.md), [evals](console/evals.md)).
-- **An MCP portal.** Each project offers the tools of your MCP servers to claude.ai, ChatGPT, Grok Build (formerly Cursor) and any MCP client, behind one sign-in ([MCP portal](concepts/mcp-portal.md)).
-- **A console.** A web interface for all of it, with a [playground](console/playground.md) that compares up to four models side by side, in English, German and Simplified Chinese.
+- [Quick start](get-started/quick-start.md): Install Kaeso on a server and send your first request through it.
+- [Coding tools](get-started/coding-tools.md): Point Claude Code, Codex, Grok Build (formerly Cursor) or OpenCode at Kaeso.
+- [Calling models](get-started/calling-models.md): Call any model from your code with the OpenAI, Anthropic or Google Gen AI SDK.
+- [Operations](self-hosting/index.md): Run Kaeso in production, with sign-in, backups, upgrades and monitoring.
+
+## What Kaeso does for you
+
+- **One API for every provider.** Any chat model answers the OpenAI, Anthropic and Gemini formats, so an OpenAI SDK can call Claude ([format translation](concepts/format-translation.md)).
+- **Your provider keys stay on your server.** Apps get Kaeso keys (`sk-kso-…`) that you can limit, expire and turn off ([API keys](console/api-keys.md)).
+- **Spending under control.** Rates and budgets for an organization, a project, a member or a single key ([limits and budgets](console/limits-and-budgets.md)).
+- **Every request on record.** Status, tokens, cost and timing of each request, and its content where you keep it ([request logs](console/request-logs.md)).
+- **Names that outlive models.** An alias such as `fast` points at the models behind it, with fallbacks and splits ([alias routes](concepts/alias-routes.md)).
+- **Safety checks.** Guardrails check requests before a model gets them, and replies before your apps do ([guardrails](console/guardrails.md)).
+
+Kaeso also serves images, video, speech and transcription, keeps versioned prompts and evals, and offers your MCP servers' tools to AI clients. The sidebar lists every guide.
 
 ## How the parts fit
 
@@ -82,24 +86,19 @@ flowchart TD
   gateway -- your provider keys --> providers
 ```
 
-| Part | What it is |
-| --- | --- |
-| Gateway | The server your apps call. It serves the model API under `/v1`, `/v1beta` and `/v2` and the Platform API under `/platform/v1`. It keeps its data and usage in PostgreSQL, request logs in ClickHouse, which an install can turn off, and counters in Valkey. |
-| Console | The web interface, served on the gateway's domain. It uses only the Platform API, so a script can do anything the console does. |
-| KPP | The Kaeso Provider Protocol: one canonical format for model requests, with a codec that translates each API format to and from it. |
+- **The gateway** is the server your apps call. It serves the model API under `/v1`, `/v1beta` and `/v2`, and the Platform API under `/platform/v1`.
+- **The console** is the web interface, on the same domain. It uses only the Platform API, so a script can do anything the console does.
+- **The databases** stay on your install: PostgreSQL holds Kaeso's data and usage, ClickHouse the request logs, and Valkey the counters.
 
-[Request flow](concepts/request-flow.md) follows a request through the gateway. [Format translation](concepts/format-translation.md) explains what KPP carries between formats and what it refuses.
-
-Kaeso is MIT licensed. The gateway, KPP, the console, the UI library and this documentation live in one repository: [logicplanes/kaeso](https://github.com/logicplanes/kaeso).
+[Request flow](concepts/request-flow.md) follows one request through the gateway. Kaeso is MIT licensed, and all of it lives in one repository: [logicplanes/kaeso](https://github.com/logicplanes/kaeso).
 
 ## Next steps
 
-- [Quick start](get-started/quick-start.md): Install Kaeso on a server and send your first request.
-- [Calling models](get-started/calling-models.md): Call models from your code with the OpenAI, Anthropic and Google Gen AI SDKs.
-- [Coding tools](get-started/coding-tools.md): Point Claude Code or Codex at your install.
+- [Get started](get-started/index.md): Install Kaeso, or connect to one your team runs.
+- [Guides](console/index.md): Connect providers, add models, hand out keys and set limits.
+- [Connecting sources](sources/index.md): Log the requests that coding tools send to providers without Kaeso.
 - [Concepts](concepts/index.md): Learn how Kaeso handles providers, requests, formats and rights.
-- [Using the console](console/index.md): Find your way around the console.
-- [API](api/index.md): Look up the model API and the Platform API.
-- [Self-hosting](self-hosting/index.md): Plan, run and upgrade an install.
-- [KPMR](kpmr/index.md): See where model data comes from, how an install keeps it current, and how to use the registry yourself.
+- [API](api/index.md): Look up the model API, the Platform API and the MCP server.
+- [Operations](self-hosting/index.md): Plan, configure, upgrade, back up and monitor an install.
+- [KPMR](kpmr/index.md): See where model prices, limits and capabilities come from.
 - [Development](development/index.md): Build, test and change Kaeso itself.

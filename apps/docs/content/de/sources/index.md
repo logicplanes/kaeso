@@ -1,7 +1,7 @@
 ---
 title: Quellen verbinden
 description: Fügen Sie einem Projekt eine Quelle hinzu, verbinden Sie ihren Client und verfolgen Sie die gemeldeten Anfragen und Tool-Aufrufe.
-order: 4
+order: 3
 ---
 
 Eine Quelle lässt einen Client, der seine Anbieter direkt aufruft, etwa Claude Code, Codex oder einen LiteLLM-Proxy, diese Anfragen an ein Projekt melden. Sie erscheinen dann in den Anfrageprotokollen, der Nutzung, den Kosten und den Limits des Projekts, markiert als beobachtet ([Quellen](../concepts/sources.md) erklärt, wie Kaeso sie zählt). Für **Quellen** brauchen Sie `sources.view`, zum Hinzufügen und Ändern von Quellen `sources.manage`.

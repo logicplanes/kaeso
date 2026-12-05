@@ -1,12 +1,14 @@
 ---
-title: Using the console
-description: Run your organizations, projects, keys and models from the console, the web interface of your install.
-order: 3
+title: Guides
+description: Connect providers, add models, hand out keys, set limits and follow every request, mostly from the console.
+order: 2
 ---
 
-The console runs at your install's domain, such as `https://kaeso.example.com`. Sign in with your email address; [sign-in and single sign-on](../self-hosting/sign-in.md) explains what the sign-in page offers.
+Each guide covers one job, from connecting a provider to reading a request's log. Most of them happen in the console, the web interface at your install's domain, such as `https://kaeso.example.com`. Sign in with your email address; [sign-in and single sign-on](../self-hosting/sign-in.md) explains what the sign-in page offers.
 
-## Find your way around
+The guides follow the order a new team needs them: providers, models and keys first, then limits and logs, then the tools for quality and teams.
+
+## Find your way around the console
 
 The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**; in a project it switches project and leads back to the organization. **Search** under it opens the command palette. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings. The menu at its foot opens your **Account** and, for instance admins, **Instance**. What the sidebar lists depends on your [rights](members-and-roles.md).
 
@@ -24,23 +26,23 @@ The page ends with links to the website, the documentation, the changelog and th
 
 ## Next steps
 
-- [Organizations and projects](organizations-and-projects.md): Create organizations and projects, connect single sign-on, and manage their settings.
-- [Members and roles](members-and-roles.md): Invite people, give them roles and rights, and create service accounts.
 - [Provider keys](provider-keys.md): Connect your keys for model providers, and choose which projects use each one.
-- [Custom providers](custom-providers.md): Add a server of your own, such as a self-hosted vLLM or an internal proxy, as a provider.
-- [Organization MCP servers](mcp-servers.md): Add the organization's MCP servers, sign in to them and review the tools they change.
-- [Guardrails](guardrails.md): Have services of your own check requests before a model gets them, and the replies before apps do.
 - [Models and aliases](models-and-aliases.md): Choose the models a project may call, and give them names of your own.
+- [API keys](api-keys.md): Create keys for apps and scripts, limit them, and turn them off.
+- [Limits and budgets](limits-and-budgets.md): Cap the requests, tokens and spending of a project, a member or a key.
+- [Request logs](request-logs.md): Find any request, export logs, and choose what is kept.
+- [Playground](playground.md): Compare up to four models side by side.
+- [Guardrails](guardrails.md): Have services of your own check requests before a model gets them, and the replies before apps do.
 - [Prompts](prompts.md): Keep a project's prompts in versions and label the one apps get.
 - [Datasets](datasets.md): Collect test requests with what a good reply holds, by hand, from a file or from the request log.
 - [Evals](evals.md): Send a dataset to models and prompt versions and compare how their replies score.
-- [API keys](api-keys.md): Create keys for apps and scripts, limit them, and turn them off.
-- [Tools](tools.md): Choose the MCP tools a project's portal offers, decide who may call them, and connect clients.
-- [Limits and budgets](limits-and-budgets.md): Cap the requests, tokens and spending of a project, a member or a key.
-- [Request logs](request-logs.md): Find any request, export logs, and choose what is kept.
 - [Response cache](response-cache.md): Answer repeated identical requests from a stored reply.
 - [Webhooks](webhooks.md): Send the organization's notices, signed, to on-call tools, chat and scripts.
+- [Tools](tools.md): Choose the MCP tools a project's portal offers, decide who may call them, and connect clients.
+- [Organization MCP servers](mcp-servers.md): Add the organization's MCP servers, sign in to them and review the tools they change.
+- [Custom providers](custom-providers.md): Add a server of your own, such as a self-hosted vLLM or an internal proxy, as a provider.
+- [Organizations and projects](organizations-and-projects.md): Create organizations and projects, connect single sign-on, and manage their settings.
+- [Members and roles](members-and-roles.md): Invite people, give them roles and rights, and create service accounts.
 - [Share usage](share-usage.md): Share read-only links to usage, member stats and budgets with people without an account.
-- [Playground](playground.md): Compare up to four models side by side.
 - [Account and language](account.md): Secure your account, and choose your theme and language.
 - [Instance administration](instance-administration.md): Manage the users, organizations, settings and updates of the install.

@@ -1,12 +1,14 @@
 ---
-title: Die Konsole verwenden
-description: Verwalten Sie Organisationen, Projekte, Schlüssel und Modelle in der Konsole, der Weboberfläche Ihrer Installation.
-order: 3
+title: Anleitungen
+description: Verbinden Sie Anbieter, fügen Sie Modelle hinzu, vergeben Sie Schlüssel, setzen Sie Limits und verfolgen Sie Anfragen in der Konsole.
+order: 2
 ---
 
-Die Konsole läuft unter der Domain Ihrer Installation, etwa `https://kaeso.example.com`. Melden Sie sich mit Ihrer E-Mail-Adresse an; was die Anmeldeseite anbietet, erklärt [Anmeldung und Single Sign-on](../self-hosting/sign-in.md).
+Jede Anleitung behandelt eine Aufgabe, vom Verbinden eines Anbieters bis zum Protokoll einer Anfrage. Die meisten erledigen Sie in der Konsole, der Weboberfläche unter der Domain Ihrer Installation, etwa `https://kaeso.example.com`. Melden Sie sich mit Ihrer E-Mail-Adresse an; [Anmeldung und Single Sign-on](../self-hosting/sign-in.md) erklärt, was die Anmeldeseite anbietet.
 
-## Zurechtfinden
+Die Anleitungen folgen der Reihenfolge, in der ein neues Team sie braucht: zuerst Anbieter, Modelle und Schlüssel, dann Limits und Protokolle, dann die Werkzeuge für Qualität und Teams.
+
+## In der Konsole zurechtfinden
 
 Die Seitenleiste zeigt die Seiten der Organisation, oder die eines Projekts, wenn Sie darin arbeiten. Das Menü oben wechselt die Organisation und öffnet die **Organisationseinstellungen**; in einem Projekt wechselt es das Projekt und führt zurück zur Organisation. **Suchen** darunter öffnet die Befehlspalette. Die Seiten eines Projekts stehen in drei Gruppen: zuerst die für die tägliche Arbeit, dann **Gateway** für das, was das Projekt bereitstellt, und **Verwaltung** für seine Mitglieder, das Audit-Log und die Einstellungen. Das Menü an ihrem Fuß öffnet Ihr **Konto** und, für Instanz-Admins, die **Instanz**. Was die Seitenleiste zeigt, hängt von Ihren [Rechten](members-and-roles.md) ab.
 
@@ -24,23 +26,23 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 
 ## Nächste Schritte
 
-- [Organisationen und Projekte](organizations-and-projects.md): Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
-- [Mitglieder und Rollen](members-and-roles.md): Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten.
 - [Anbieter-Schlüssel](provider-keys.md): Verbinden Sie Ihre Schlüssel für Modellanbieter und wählen Sie, welche Projekte welchen nutzen.
-- [Eigene Anbieter](custom-providers.md): Fügen Sie einen eigenen Server, etwa ein selbst betriebenes vLLM oder einen internen Proxy, als Anbieter hinzu.
-- [MCP-Server der Organisation](mcp-servers.md): Fügen Sie die MCP-Server der Organisation hinzu, melden Sie sich an und prüfen Sie die Tools, die sie ändern.
-- [Guardrails](guardrails.md): Lassen Sie eigene Dienste Anfragen prüfen, bevor ein Modell sie erhält, und Antworten, bevor Apps sie erhalten.
 - [Modelle und Aliasse](models-and-aliases.md): Wählen Sie die Modelle, die ein Projekt aufrufen darf, und geben Sie ihnen eigene Namen.
+- [API-Schlüssel](api-keys.md): Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie sie und schalten Sie sie ab.
+- [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.
+- [Anfrageprotokolle](request-logs.md): Finden Sie jede Anfrage, exportieren Sie Protokolle und wählen Sie, was bleibt.
+- [Playground](playground.md): Vergleichen Sie bis zu vier Modelle nebeneinander.
+- [Guardrails](guardrails.md): Lassen Sie eigene Dienste Anfragen prüfen, bevor ein Modell sie erhält, und Antworten, bevor Apps sie erhalten.
 - [Prompts](prompts.md): Bewahren Sie die Prompts eines Projekts in Versionen auf und labeln Sie die, die Apps erhalten.
 - [Datensätze](datasets.md): Sammeln Sie Testanfragen mit dem, was eine gute Antwort enthält, von Hand, aus einer Datei oder aus dem Anfrageprotokoll.
 - [Evals](evals.md): Senden Sie einen Datensatz an Modelle und Prompt-Versionen und vergleichen Sie die Bewertungen ihrer Antworten.
-- [API-Schlüssel](api-keys.md): Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie sie und schalten Sie sie ab.
-- [Tools](tools.md): Wählen Sie die MCP-Tools, die das Portal eines Projekts anbietet, wer sie aufruft, und verbinden Sie Clients.
-- [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.
-- [Anfrageprotokolle](request-logs.md): Finden Sie jede Anfrage, exportieren Sie Protokolle und wählen Sie, was bleibt.
 - [Antwort-Cache](response-cache.md): Beantworten Sie wiederholte, gleiche Anfragen aus einer gespeicherten Antwort.
 - [Webhooks](webhooks.md): Senden Sie die Benachrichtigungen der Organisation signiert an Bereitschaftstools, Chat und Skripte.
+- [Tools](tools.md): Wählen Sie die MCP-Tools, die das Portal eines Projekts anbietet, wer sie aufruft, und verbinden Sie Clients.
+- [MCP-Server der Organisation](mcp-servers.md): Fügen Sie die MCP-Server der Organisation hinzu, melden Sie sich an und prüfen Sie die Tools, die sie ändern.
+- [Eigene Anbieter](custom-providers.md): Fügen Sie einen eigenen Server, etwa ein selbst betriebenes vLLM oder einen internen Proxy, als Anbieter hinzu.
+- [Organisationen und Projekte](organizations-and-projects.md): Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
+- [Mitglieder und Rollen](members-and-roles.md): Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten.
 - [Nutzung teilen](share-usage.md): Teilen Sie schreibgeschützte Links zu Nutzung, Mitgliedsstatistiken und Budgets mit Personen ohne Konto.
-- [Playground](playground.md): Vergleichen Sie bis zu vier Modelle nebeneinander.
 - [Konto und Sprache](account.md): Schützen Sie Ihr Konto und wählen Sie Design und Sprache.
 - [Instanzverwaltung](instance-administration.md): Verwalten Sie Benutzer, Organisationen, Einstellungen und Updates der Installation.

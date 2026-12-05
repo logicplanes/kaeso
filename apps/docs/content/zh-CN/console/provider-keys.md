@@ -1,7 +1,7 @@
 ---
 title: 服务商密钥
 description: 连接组织的模型服务商密钥，并选择各项目使用哪个密钥。
-order: 3
+order: 1
 ---
 
 服务商密钥是组织用于 [Kaeso 所调用的模型服务商](../concepts/supported-providers.md)的密钥。Kaeso 使用实例的主密钥加密存储它们，添加后不再显示。应用永远看不到这些密钥，而是使用 [API 密钥](api-keys.md)调用 Kaeso。

@@ -1,7 +1,7 @@
 ---
 title: Tools
 description: Wählen Sie die MCP-Tools, die das Portal eines Projekts anbietet, wer sie aufruft, und verbinden Sie Clients.
-order: 6
+order: 13
 ---
 
 **Tools** in einem Projekt legt fest, welche MCP-Server und Tools sein Portal anbietet, und verbindet Clients wie claude.ai damit. Sie brauchen `tools.view`, um die Seite zu sehen, `tools.manage`, um sie zu ändern, und `tools.use`, um Tools aufzurufen ([MCP-Portal](../concepts/mcp-portal.md) erklärt die Teile).

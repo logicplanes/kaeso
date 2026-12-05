@@ -1,7 +1,7 @@
 ---
 title: Organizations and projects
 description: Create organizations and projects, connect single sign-on, and manage their settings.
-order: 1
+order: 16
 ---
 
 An organization holds members, provider keys and projects. A project holds a model catalogue, API keys, service accounts, limits and request logs. People join an organization with an organization role, and each of its projects with a project role.
