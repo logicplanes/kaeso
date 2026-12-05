@@ -16,10 +16,9 @@ use openidconnect::core::{
     CoreRsaPrivateSigningKey,
 };
 use openidconnect::{
-    Audience, EmptyAdditionalClaims, EndUserEmail, IssuerUrl, JsonWebKeyId, Nonce,
-    PrivateSigningKey, StandardClaims, SubjectIdentifier,
+    Audience, EmptyAdditionalClaims, EndUserEmail, IssuerUrl, Nonce, PrivateSigningKey,
+    StandardClaims, SubjectIdentifier,
 };
-use rsa::pkcs1::EncodeRsaPrivateKey;
 use sha2::{Digest, Sha256};
 
 use crate::mock_provider::{Received, kpp_fixtures};
@@ -145,13 +144,7 @@ impl MockOAuth {
     pub async fn start_on(addr: &str) -> MockOAuth {
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
         let addr: SocketAddr = listener.local_addr().expect("addr");
-        let mut rng = rsa::rand_core::OsRng;
-        let private = rsa::RsaPrivateKey::new(&mut rng, 2048).expect("RSA key");
-        let pem = private
-            .to_pkcs1_pem(rsa::pkcs8::LineEnding::LF)
-            .expect("PEM");
-        let key = CoreRsaPrivateSigningKey::from_pem(&pem, Some(JsonWebKeyId::new("mock".into())))
-            .expect("signing key");
+        let key = crate::oidc::rsa_signing_key("mock");
         let inner = Arc::new(Inner {
             issuer: format!("http://{addr}"),
             key,

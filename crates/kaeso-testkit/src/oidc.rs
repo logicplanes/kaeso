@@ -19,7 +19,6 @@ use openidconnect::{
     LocalizedClaim, Nonce, PrivateSigningKey, ResponseTypes, StandardClaims, SubjectIdentifier,
     TokenUrl,
 };
-use rsa::pkcs1::EncodeRsaPrivateKey;
 use serde::{Deserialize, Serialize};
 
 /// Claims an identity provider adds on request, such as `groups` or `roles`.
@@ -173,13 +172,7 @@ impl MockIdp {
     pub async fn start_on(addr: &str, client_id: &str, client_secret: &str) -> MockIdp {
         let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
         let addr: SocketAddr = listener.local_addr().expect("addr");
-        let mut rng = rsa::rand_core::OsRng;
-        let private = rsa::RsaPrivateKey::new(&mut rng, 2048).expect("RSA key");
-        let pem = private
-            .to_pkcs1_pem(rsa::pkcs8::LineEnding::LF)
-            .expect("PEM");
-        let key = CoreRsaPrivateSigningKey::from_pem(&pem, Some(JsonWebKeyId::new("test".into())))
-            .expect("signing key");
+        let key = rsa_signing_key("test");
         let inner = Arc::new(Inner {
             issuer: format!("http://{addr}"),
             client_id: client_id.to_owned(),
@@ -546,4 +539,22 @@ async fn member_of(
         ));
     }
     (StatusCode::OK, Json(body))
+}
+
+/// A new 2048-bit RSA key for a mock identity provider to sign ID tokens with. aws-lc-rs makes it,
+/// in milliseconds, and rsa turns its PKCS #8 encoding into the PKCS #1 that openidconnect reads.
+pub(crate) fn rsa_signing_key(kid: &str) -> CoreRsaPrivateSigningKey {
+    use aws_lc_rs::encoding::AsDer;
+    use rsa::pkcs1::EncodeRsaPrivateKey;
+    use rsa::pkcs8::DecodePrivateKey;
+
+    let pair =
+        aws_lc_rs::rsa::KeyPair::generate(aws_lc_rs::rsa::KeySize::Rsa2048).expect("RSA key");
+    let pkcs8 = pair.as_der().expect("PKCS #8");
+    let pem = rsa::PrivateKey::from_pkcs8_der(pkcs8.as_ref())
+        .expect("PKCS #8 key")
+        .to_pkcs1_pem(rsa::pkcs8::LineEnding::LF)
+        .expect("PEM");
+    CoreRsaPrivateSigningKey::from_pem(&pem, Some(JsonWebKeyId::new(kid.to_owned())))
+        .expect("signing key")
 }
