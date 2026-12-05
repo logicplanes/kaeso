@@ -33,8 +33,9 @@ import {
 import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { LogEntryView } from "~/api/generated/types";
+import type { LogClientSessionView, LogEntryView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
+import type { SearchPatch } from "~/search";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { useProviders } from "~/kaeso/providers";
@@ -58,9 +59,11 @@ import { MediaList } from "./kept-media";
 import { microseconds, seconds, startedLabel } from "./timing";
 import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
+import { usePhone } from "~/shell/use-phone";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { FeedbackSection } from "./feedback";
+import { agentLabel, requestClassLabel } from "./client-sessions";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -103,9 +106,23 @@ function ConversationPending({ messages }: { messages: number }) {
 }
 
 /** One filter of the request log, set from a value the inspector shows. */
-export type InspectorFilter = Pick<
-  LogFilters,
-  "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id" | "prompt" | "prompt_version"
+export type InspectorFilter = SearchPatch<
+  Pick<
+    LogFilters,
+    | "status"
+    | "model"
+    | "provider"
+    | "alias"
+    | "key"
+    | "member"
+    | "tag"
+    | "source_id"
+    | "prompt"
+    | "prompt_version"
+    | "client_session"
+    | "client_prompt"
+    | "client_agent"
+  >
 >;
 
 export function LogInspector({
@@ -152,7 +169,7 @@ export function LogInspector({
         title={
           head ? (
             <span className="flex min-w-0 items-center gap-8">
-              {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
+              {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} className="shrink-0" />}
               <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
             </span>
           ) : (
@@ -173,14 +190,7 @@ export function LogInspector({
                   onClick={() => setCopying(true)}
                 />
               )}
-              {playground &&
-                (e ? (
-                  <OpenInPlayground org={org} project={project} e={e} />
-                ) : (
-                  <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
-                    {t("logs.inspector.openInPlayground", "Open in Playground")}
-                  </Button>
-                ))}
+              {playground && (e ? <OpenInPlayground org={org} project={project} e={e} /> : <PlaygroundButton disabled />)}
             </span>
           ) : undefined
         }
@@ -199,6 +209,19 @@ export function LogInspector({
   );
 }
 
+// A phone's header has no room for the label beside the model's name, so the button keeps its icon and says its name in the tooltip.
+function PlaygroundButton(props: { onClick?: () => void; disabled?: boolean; disabledReason?: string }) {
+  const phone = usePhone();
+  const label = t("logs.inspector.openInPlayground", "Open in Playground");
+  return phone ? (
+    <Button size="sm" variant="ghost" icon={icons.playground} aria-label={label} {...props} />
+  ) : (
+    <Button size="sm" variant="ghost" leadingIcon={icons.playground} {...props}>
+      {label}
+    </Button>
+  );
+}
+
 // Tries the logged request again in the Playground: its model, system prompt and settings in the
 // address, its last user message in the composer's draft, never in the address.
 // A request that can't be tried again keeps the button, disabled with the reason, so the header doesn't change when it loads.
@@ -208,19 +231,14 @@ function OpenInPlayground({ org, project, e }: { org: string; project: string; e
   const start = useMemo(() => playgroundStart(e), [e]);
   if (!start)
     return (
-      <Button
-        size="sm"
-        variant="ghost"
-        leadingIcon={icons.playground}
+      <PlaygroundButton
         disabled
         disabledReason={
           e.content?.request === undefined || e.content?.request === null
             ? t("logs.inspector.playgroundNotLogged", "This request's content wasn't logged")
             : t("logs.inspector.playgroundUnsupported", "The Playground can't open this kind of request")
         }
-      >
-        {t("logs.inspector.openInPlayground", "Open in Playground")}
-      </Button>
+      />
     );
   const open = () => {
     if (start.prompt) writeDraft(project, start.prompt);
@@ -230,14 +248,7 @@ function OpenInPlayground({ org, project, e }: { org: string; project: string; e
   const draft = readDraft(project);
   return (
     <>
-      <Button
-        size="sm"
-        variant="ghost"
-        leadingIcon={icons.playground}
-        onClick={() => (start.prompt && draft.trim() && draft !== start.prompt ? setReplacing(true) : open())}
-      >
-        {t("logs.inspector.openInPlayground", "Open in Playground")}
-      </Button>
+      <PlaygroundButton onClick={() => (start.prompt && draft.trim() && draft !== start.prompt ? setReplacing(true) : open())} />
       <AlertDialog
         open={replacing}
         onOpenChange={setReplacing}
@@ -367,6 +378,75 @@ function Named({ name, id }: { name: string; id: string }) {
         {id}
       </Text>
     </span>
+  );
+}
+
+// The session, prompt and agent of the client app that sent the request, each a filter away from the requests it shares them with.
+function ClientSessionSection({ session: c, onFilter }: { session: LogClientSessionView; onFilter: (filter: InspectorFilter) => void }) {
+  const only = (filter: InspectorFilter) => () => onFilter({ client_prompt: undefined, client_agent: undefined, ...filter });
+  return (
+    <Section title={t("logs.inspector.session", "Session")} spacing="none">
+      <KeyValue
+        layout="stacked"
+        className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2"
+        items={[
+          {
+            label: t("logs.filter.session", "Session"),
+            value: (
+              <Filtered label={t("logs.inspector.onlySession", "Show only this session's requests")} onFilter={only({ client_session: c.id })}>
+                <Long mono>{c.id}</Long>
+              </Filtered>
+            ),
+            copy: c.id,
+          },
+          ...(c.request_class ? [{ label: t("logs.filter.requestKind", "Request kind"), value: requestClassLabel(c.request_class) }] : []),
+          ...(c.prompt_id
+            ? [
+                {
+                  label: t("logs.filter.userPrompt", "User prompt"),
+                  value: (
+                    <Filtered
+                      label={t("logs.inspector.onlyUserPrompt", "Show only the requests of this user prompt")}
+                      onFilter={only({ client_session: c.id, client_prompt: c.prompt_id })}
+                    >
+                      <Long mono>{c.prompt_id}</Long>
+                    </Filtered>
+                  ),
+                  copy: c.prompt_id,
+                },
+              ]
+            : []),
+          {
+            label: t("logs.filter.agent", "Agent"),
+            value: c.agent_id ? (
+              <Filtered
+                label={t("logs.inspector.onlyAgent", "Show only this agent's requests")}
+                onFilter={only({ client_session: c.id, client_agent: c.agent_id })}
+              >
+                <Named name={c.agent_type ?? c.agent_id} id={c.agent_id} />
+              </Filtered>
+            ) : (
+              agentLabel(null, null)
+            ),
+          },
+          ...(c.parent_agent_id
+            ? [
+                {
+                  label: t("logs.inspector.startedBy", "Started by"),
+                  value: (
+                    <Filtered
+                      label={t("logs.inspector.onlyParentAgent", "Show only the requests of the agent that started it")}
+                      onFilter={only({ client_session: c.id, client_agent: c.parent_agent_id })}
+                    >
+                      <Long mono>{c.parent_agent_id}</Long>
+                    </Filtered>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+    </Section>
   );
 }
 
@@ -807,6 +887,7 @@ function Overview({
           ]}
         />
       </Section>
+      {e.client_session && <ClientSessionSection session={e.client_session} onFilter={onFilter} />}
       <FeedbackSection org={org} project={project} e={e} keyName={keyName} />
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">

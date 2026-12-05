@@ -30,12 +30,24 @@ Die Protokolle zu lesen erfordert das Recht **Anfrageprotokolle ansehen**.
 
 Mit **Live** erscheint eine Anfrage in dem Moment, in dem sie eintrifft, solange sie noch läuft. Ihre Zeile zeigt **Läuft**, wo ihr Status stehen wird, dazu, wie lange sie bisher läuft und was sie gerade tut: **Startet**, **Wartet auf den Anbieter**, **Streamt**, **Denkt nach**, **Schreibt einen Tool-Aufruf**, **Neuer Versuch** oder **Weicht aus**. Ein Stream zählt seine Ausgabe-Tokens, während sie eintreffen, mit den Tokens pro Sekunde; die Eingabe ist Kaesos Schätzung dessen, was es gesendet hat. Wenn die Anfrage endet, zeigt ihre Zeile Status und Dauer und füllt sich dann an derselben Stelle mit ihrem Protokolleintrag.
 
-- Es gelten die Filter, auf die eine Anfrage schon vor ihrem Ende passt, etwa Schlüssel, Mitglied, Modell, Anbieter, Endpunkt und Tag. Filter darauf, wie eine Anfrage endete, etwa Status, Kosten oder Dauer, zeigen keine laufenden Anfragen.
+- Es gelten die Filter, auf die eine Anfrage schon vor ihrem Ende passt, etwa Schlüssel, Mitglied, Modell, Anbieter, Endpunkt, Tag und Sitzung. Filter darauf, wie eine Anfrage endete, etwa Status, Kosten oder Dauer, zeigen keine laufenden Anfragen.
 - Wenn Sie eine laufende Anfrage wählen, öffnet sie sich mit Zeit, Ausgabe und Versuchen bis jetzt; der Rest erscheint, wenn sie endet.
 - Die Seite zeigt die 100 neuesten laufenden Anfragen, auch die auf den anderen Gateways einer Installation, die mehrere betreibt. Sie hört auf zu beobachten, solange ihr Tab im Hintergrund liegt.
 - Ein Screenreader hört höchstens alle zehn Sekunden, wie viele Anfragen laufen.
 
 Die Seite liest sie aus `logs/running`, einem Stream von Server-Sent Events ohne Inhalte ([Platform API](../api/platform-api.md#routen)).
+
+## Einer Sitzung folgen
+
+Ein Coding-Tool wie Claude Code sendet in einer Sitzung Dutzende Anfragen: Züge der Hauptunterhaltung, Züge von Subagents, Komprimierungen und Titel. Kaeso speichert die Sitzung, den Nutzer-Prompt und den Agenten, die jede Anfrage nennt, damit das Protokoll sie zusammen zeigt.
+
+- Claude Code nennt seine Sitzung und seine Subagents in den Headern `x-claude-code-session-id` und `x-claude-code-agent-id` jeder Anfrage. Ist `CLAUDE_CODE_GATEWAY_HINT_HEADERS` auf `1` gesetzt, nennt es auch den Nutzer-Prompt und die Art jeder Anfrage ([Claude Code einrichten](../get-started/coding-tools.md#claude-code-einrichten)).
+- [Quellen](../sources/index.md) melden die Sitzungen von Claude Code, Codex, Gemini CLI und Grok Build und die Nutzer-Prompts aller außer Codex.
+- **Sitzung** behält die Anfragen einer Sitzung. Der Filter bietet die Sitzungen der angezeigten Anfragen an, und der Abschnitt **Sitzung** einer Anfrage setzt ihn ebenfalls. Ist eine Sitzung gewählt, grenzen **Nutzer-Prompt** und **Agent** sie weiter ein. **Anfrageart** behält die Hauptunterhaltung, Züge von Subagents, Workflows, Komprimierungen oder Nebenanfragen wie Titel.
+- Ist eine Sitzung gewählt, zeigt eine Zusammenfassung über der Liste ihre Anfragen, Token und Kosten im Zeitraum. **Nach Prompt** listet ihre Nutzer-Prompts der Reihe nach, **Nach Agent** ihren Hauptagenten und jeden Subagent, jeweils mit Anfragen, Token und Kosten. Ein Klick auf einen Eintrag listet seine Anfragen; ein zweiter Klick listet wieder die ganze Sitzung.
+- Kaeso speichert die IDs so, wie der Client sie gesendet hat. Einen Wert über 128 Zeichen oder mit anderem als druckbarem ASCII lässt es weg, und die Anfrage geht trotzdem durch.
+
+Die Seite liest sie aus `logs/sessions`, das die Filter des Anfrageprotokolls annimmt. `group_by=client_session` in der Nutzungszeitleiste teilt die Ausgaben eines Projekts nach Sitzung auf ([Platform API](../api/platform-api.md#routen)). Der CSV-Export hat die Spalten `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` und `client_request_class`.
 
 ## Tool-Aufruf finden
 

@@ -907,6 +907,28 @@ describe("LogInspector", () => {
     expect(await screen.findByRole("textbox", { name: "Prompt" })).toHaveValue("Where is order 7?");
   });
 
+  it("on a phone, keeps Open in Playground as an icon with its name, so the model's name has room", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    try {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/playground/models", page([playgroundModel()]));
+      logsData({ rows: [logRow()], entries: [logEntry({ content: logContent(chatRequest, kppReply) })] });
+      const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+      const open = await within(await sheet()).findByRole("button", { name: "Open in Playground" });
+      expect(open).not.toHaveTextContent("Open in Playground");
+      await user.click(open);
+      await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/playground`));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("asks before replacing an unsent Playground prompt, and keeps it on Cancel", async () => {
     signedIn();
     projectData();

@@ -19,21 +19,22 @@ export const BUDGETS = [
   // their icons (65 B, 72 B) and the Evals route (91 B). 0.05 kB are the names of three chunks the feedback dialog
   // shares with pages (the Collapsible, React Query's mutations, browser names), which the entry's preload lists carry.
   // 0.15 kB are Vite 8.4's preload helper, which loads a failed CSS file again when its import is retried
-  // (vitejs/vite#23710), and React Query 5.108.4's fixes for select and placeholder results.
+  // (vitejs/vite#23710), and React Query 5.108.4's fixes for select and placeholder results. 0.04 kB are the request
+  // log's client session filters, which its address takes, and the gateway's messages about them.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 219.41,
+    ceiling: 219.45,
     languages: { de: 276.7, "zh-CN": 276.2 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
   // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
   // Evals route (92 B), and 0.04 kB the names of the chunks the feedback dialog shares with pages. 0.15 kB are Vite 8.4's
-  // preload helper and React Query 5.108.4, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.41, languages: { de: 278.7, "zh-CN": 277.7 } },
+  // preload helper and React Query 5.108.4, and 0.04 kB the request log's client session filters, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.45, languages: { de: 278.7, "zh-CN": 277.7 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

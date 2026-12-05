@@ -1,4 +1,4 @@
-import type { ErrorGroupView, LogEntryView, LogView, PlaygroundModel, RunningEvent, RunningView } from "~/api/generated/types";
+import type { ClientGroupView, ErrorGroupView, LogEntryView, LogView, PlaygroundModel, RunningEvent, RunningView } from "~/api/generated/types";
 import { USER } from "../fixtures";
 import { apiError, on, page } from "../network";
 
@@ -89,14 +89,55 @@ export function eventStream(body: string, headers: Record<string, string> = {}):
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream", ...headers } });
 }
 
-export function logsData({ rows = [], entries = [], errors = [] }: { rows?: LogView[]; entries?: LogEntryView[]; errors?: ErrorGroupView[] } = {}): void {
+export function logsData({
+  rows = [],
+  entries = [],
+  errors = [],
+  sessions = {},
+}: {
+  rows?: LogView[];
+  entries?: LogEntryView[];
+  errors?: ErrorGroupView[];
+  /** The answer of `logs/sessions` by its `by`. */
+  sessions?: Partial<Record<"session" | "prompt" | "agent", ClientGroupView[]>>;
+} = {}): void {
   on("GET", "orgs/:org/projects/:project/logs", listPage(rows));
   on("GET", "orgs/:org/projects/:project/logs/:log", ({ params }: { params: Record<string, string> }) => {
     const entry = entries.find((e) => e.id === params.log);
     return entry ?? apiError(404, "not_found", "No such request.");
   });
-  // Registered last, so it answers before `logs/:log`.
+  // Registered last, so they answer before `logs/:log`.
   on("GET", "orgs/:org/projects/:project/logs/errors", page(errors));
+  on("GET", "orgs/:org/projects/:project/logs/sessions", ({ query }: { query: URLSearchParams }) =>
+    page(sessions[(query.get("by") ?? "session") as "session" | "prompt" | "agent"] ?? []),
+  );
+}
+
+export const SESSION = "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1";
+
+export function clientGroup(overrides: Partial<ClientGroupView> = {}): ClientGroupView {
+  return {
+    id: SESSION,
+    session_id: SESSION,
+    requests: 12,
+    failed: 0,
+    input_tokens: 1200,
+    output_tokens: 3400,
+    cache_read_tokens: 250_000,
+    cache_write_tokens: 18_000,
+    reasoning_tokens: 0,
+    cost: "1.284",
+    cost_unknown: 0,
+    converted_cost: "1.284",
+    currency: "USD",
+    first_at: "2026-10-15T11:20:00Z",
+    last_at: "2026-10-15T11:58:30Z",
+    agent_type: null,
+    parent_agent_id: null,
+    request_classes: ["auxiliary", "main", "subagent"],
+    models: ["claude-opus-4-1"],
+    ...overrides,
+  };
 }
 
 export function errorGroup(overrides: Partial<ErrorGroupView> = {}): ErrorGroupView {

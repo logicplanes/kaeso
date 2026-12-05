@@ -33,7 +33,8 @@ Richten Sie Claude Code in `~/.claude/settings.json` auf Ihre Installation aus:
     "ANTHROPIC_AUTH_TOKEN": "sk-kso-…",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5"
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5",
+    "CLAUDE_CODE_GATEWAY_HINT_HEADERS": "1"
   }
 }
 ```
@@ -41,6 +42,7 @@ Richten Sie Claude Code in `~/.claude/settings.json` auf Ihre Installation aus:
 - `ANTHROPIC_AUTH_TOKEN` sendet den Schlüssel als Bearer-Token, das Kaeso annimmt. Claude Code überspringt dann seine eigene Anmeldung.
 - Die drei Modellvariablen legen fest, was die Auswahl `opus`, `sonnet` und `haiku` aufruft. Claude Code nutzt das Haiku-Modell auch für Hintergrundaufgaben, daher müssen alle drei im Katalog des Projekts stehen.
 - Eine Modellvariable kann auch einen Alias des Projekts oder ein OpenAI-Modell nennen. Kaeso übersetzt die Anfragen.
+- `CLAUDE_CODE_GATEWAY_HINT_HEADERS` sendet zusätzlich den Nutzer-Prompt und die Art jeder Anfrage, damit das Anfrageprotokoll eine Sitzung nach Prompt aufteilen kann ([einer Sitzung folgen](../console/request-logs.md#einer-sitzung-folgen)). Claude Code ab 2.1.283 sendet beides.
 
 > [!WARNING]
 > Legen Sie den Schlüssel in Ihren Benutzereinstellungen oder Ihrem Shell-Profil ab. Die Einstellungsdatei eines Projekts wird committet, und jeder, der das Repository lesen kann, könnte den Schlüssel nutzen.

@@ -54,6 +54,14 @@ export interface LogFilters {
   prompt?: string;
   /** With `prompt`, one version of it. */
   prompt_version?: number;
+  /** A session of a client app such as Claude Code. */
+  client_session?: string;
+  /** A user prompt of a client session. */
+  client_prompt?: string;
+  /** An agent of a client session. */
+  client_agent?: string;
+  /** What a request is to its client, such as `main` or `compaction`. */
+  client_request_class?: string;
 }
 
 /** Every endpoint the request log names, as the gateway's `endpoint` filter takes them. */
@@ -137,8 +145,28 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     ...(f.min_score !== undefined ? { min_score: f.min_score } : {}),
     ...(f.max_score !== undefined ? { max_score: f.max_score } : {}),
     ...(f.prompt ? { prompt: f.prompt, ...(f.prompt_version ? { prompt_version: f.prompt_version } : {}) } : {}),
+    ...(f.client_session ? { client_session: f.client_session } : {}),
+    ...(f.client_prompt ? { client_prompt: f.client_prompt } : {}),
+    ...(f.client_agent ? { client_agent: f.client_agent } : {}),
+    ...(f.client_request_class ? { client_request_class: f.client_request_class } : {}),
   };
 }
+
+export type SessionsBy = "session" | "prompt" | "agent";
+export type SessionsSort = "recent" | "started" | "cost";
+
+/** The client sessions among the requests the filters keep, or one session's prompts or agents. */
+export const logSessionsQuery = (org: string, project: string, filters: LogFilters, by: SessionsBy, sort: SessionsSort = "recent") =>
+  queryOptions({
+    queryKey: ["orgs", org, "projects", project, "logs", "sessions", by, sort, filters],
+    queryFn: async ({ signal }) =>
+      data(
+        await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs/sessions", {
+          params: { path: { org, project }, query: { ...logsParams(filters), by, sort } },
+          signal,
+        }),
+      ).data,
+  });
 
 /** The period's most common failures among the requests the filters keep. */
 export const logErrorsQuery = (org: string, project: string, filters: LogFilters) =>

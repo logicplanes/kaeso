@@ -96,6 +96,19 @@ pub struct LogRow {
     /// The eval run the request was part of; the nil id for every other request.
     #[serde(with = "clickhouse::serde::uuid")]
     pub eval_run_id: Uuid,
+    /// The session of the client app, such as Claude Code, that sent the request; empty when it
+    /// named none.
+    pub client_session_id: String,
+    /// The user prompt of that session the request serves; empty when it named none.
+    pub client_prompt_id: String,
+    /// The client's agent that sent the request; empty for its main agent.
+    pub client_agent_id: String,
+    /// The agent that started that agent; empty unless it is nested.
+    pub client_parent_agent_id: String,
+    /// What kind of agent sent it, such as `Explore`; empty when the client named none.
+    pub client_agent_type: String,
+    /// What the request is to the client, such as `main`, `subagent` or `compaction`.
+    pub client_request_class: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -249,6 +262,14 @@ pub struct Filter {
     pub prompt_version: Option<u32>,
     /// Only requests of this eval run.
     pub eval_run_id: Option<Uuid>,
+    /// Only requests of this client session.
+    pub client_session: Option<String>,
+    /// Only requests that serve this prompt of a client session.
+    pub client_prompt: Option<String>,
+    /// Only requests this agent of a client session sent.
+    pub client_agent: Option<String>,
+    /// Only requests of this kind, such as `compaction`.
+    pub client_request_class: Option<String>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -506,6 +527,17 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
         sql.push_str(" AND eval_run_id = ?");
         binds.push(Bind::Uuid(r));
     }
+    for (column, value) in [
+        ("client_session_id", &f.client_session),
+        ("client_prompt_id", &f.client_prompt),
+        ("client_agent_id", &f.client_agent),
+        ("client_request_class", &f.client_request_class),
+    ] {
+        if let Some(v) = value {
+            sql.push_str(&format!(" AND {column} = ?"));
+            binds.push(Bind::Str(v.clone()));
+        }
+    }
     if let Some(score) = &f.score {
         sql.push_str(
             " AND request_id IN (SELECT request_id FROM request_feedback FINAL \
@@ -598,6 +630,118 @@ pub async fn common_errors(
         q = b.bind(q);
     }
     q.fetch_all::<ErrorGroup>().bounded(ch).await
+}
+
+/// What [`client_groups`] groups a client's requests by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClientGroupBy {
+    Session,
+    /// The requests a session sent for no prompt, such as session titles, form one group.
+    Prompt,
+    /// The requests of a session's main agent form one group.
+    Agent,
+}
+
+/// The order of the groups of [`client_groups`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClientGroupOrder {
+    /// Latest request first.
+    Recent,
+    /// Earliest first request first.
+    Started,
+    /// Most expensive first.
+    Cost,
+}
+
+/// The requests of one session, prompt or agent of a client app.
+#[derive(Clone, Debug, PartialEq, Row, Deserialize)]
+pub struct ClientGroup {
+    /// The id the group shares; empty for a session's requests without a prompt, or for its main
+    /// agent's.
+    pub key: String,
+    /// The session the group belongs to: prompts and agents are grouped within their session,
+    /// since a teammate agent's id, built from its name, can come back in another one.
+    pub session_id: String,
+    pub requests: u64,
+    pub failed: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub reasoning_tokens: u64,
+    pub cost: i128,
+    /// How many of its requests have a cost Kaeso doesn't know, so `cost` leaves them out.
+    pub cost_unknown: u64,
+    #[serde(with = "clickhouse::serde::time::datetime64::millis")]
+    pub first_at: OffsetDateTime,
+    #[serde(with = "clickhouse::serde::time::datetime64::millis")]
+    pub last_at: OffsetDateTime,
+    /// The agent's type, such as `Explore`; empty for other groups and agents without one.
+    pub agent_type: String,
+    /// The agent that started the agent; empty for other groups and agents not nested.
+    pub parent_agent_id: String,
+    /// The kinds of request in the group, such as `main` and `compaction`, in alphabetical order.
+    pub request_classes: Vec<String>,
+    /// Up to five models that answered, in alphabetical order.
+    pub models: Vec<String>,
+}
+
+/// The requests the filter keeps that a client app put into sessions, grouped by session,
+/// prompt or agent.
+pub async fn client_groups(
+    ch: &ClickHouse,
+    org: Uuid,
+    project: Uuid,
+    f: &Filter,
+    by: ClientGroupBy,
+    order: ClientGroupOrder,
+    limit: u32,
+) -> Result<Vec<ClientGroup>, StoreError> {
+    // The grouping column and the order come from the enums, never from input; values are bound.
+    let key = match by {
+        ClientGroupBy::Session => "client_session_id",
+        ClientGroupBy::Prompt => "client_prompt_id",
+        ClientGroupBy::Agent => "client_agent_id",
+    };
+    let agent = by == ClientGroupBy::Agent;
+    let (agent_type, parent) = if agent {
+        (
+            "anyIf(client_agent_type, client_agent_type != '')",
+            "any(client_parent_agent_id)",
+        )
+    } else {
+        ("''", "''")
+    };
+    let mut sql = format!(
+        "SELECT {key} AS key, client_session_id AS session_id, \
+         countIf({STARTED}) AS requests, countIf(status >= 400 AND {STARTED}) AS failed, \
+         sum(input_tokens) AS input_tokens, sum(output_tokens) AS output_tokens, \
+         sum(cache_read_tokens) AS cache_read_tokens, sum(cache_write_tokens) AS cache_write_tokens, \
+         sum(reasoning_tokens) AS reasoning_tokens, sum(cost) AS cost, \
+         countIf(NOT cost_known) AS cost_unknown, min(started_at) AS first_at, \
+         max(started_at) AS last_at, {agent_type} AS agent_type, {parent} AS parent_agent_id, \
+         arraySort(groupUniqArrayIf(client_request_class, client_request_class != '')) AS request_classes, \
+         arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models \
+         FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''"
+    );
+    let mut binds: Vec<Bind> = vec![Bind::Uuid(org), Bind::Uuid(project)];
+    filter_sql(f, org, project, &mut sql, &mut binds);
+    // The filter reads columns, such as `cost`, that the outer query's sums are named after.
+    sql.push(')');
+    let order = match order {
+        ClientGroupOrder::Recent => "last_at DESC, key",
+        ClientGroupOrder::Started => "first_at, key",
+        ClientGroupOrder::Cost => "cost DESC, last_at DESC, key",
+    };
+    sql.push_str(&format!(
+        " GROUP BY session_id, key ORDER BY {order}, session_id LIMIT ?"
+    ));
+    binds.push(Bind::I64(i64::from(limit)));
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    q.fetch_all::<ClientGroup>().bounded(ch).await
 }
 
 pub async fn get(
@@ -894,6 +1038,8 @@ pub enum TimelineGroup {
     ResponseCache,
     /// The source that reported observed requests, the nil id for the gateway's own.
     Source,
+    /// The client app's session, such as Claude Code's; empty for requests without one.
+    ClientSession,
 }
 
 impl TimelineGroup {
@@ -915,6 +1061,7 @@ impl TimelineGroup {
             TimelineGroup::Status => "toString(status)",
             TimelineGroup::ResponseCache => "response_cache",
             TimelineGroup::Source => "toString(source_id)",
+            TimelineGroup::ClientSession => "client_session_id",
         }
     }
 }
