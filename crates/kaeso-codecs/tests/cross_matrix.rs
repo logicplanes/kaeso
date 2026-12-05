@@ -776,30 +776,48 @@ fn claude_code_requests_route_to_openai() {
 }
 
 #[test]
-fn claude_code_pre_release_fields_name_the_client_setting() {
-    for (name, feature, says) in [
+fn claude_code_pre_release_fields_name_the_client_setting_and_the_beta_value() {
+    for (name, feature, beta) in [
         (
             "context-management-clear-tool-uses",
             "context_management",
-            "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1",
+            "context-management-2025-06-27",
         ),
         (
             "task-budget",
             "output_config.task_budget",
-            "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1",
+            "task-budgets-2026-03-13",
         ),
     ] {
-        let req = anthropic_fixture(name);
+        let mut req = anthropic_fixture(name);
         for target in [DialectId::OpenAiChat, DialectId::OpenAiResponses] {
             let e = dispatch::check(target, &req, &EgressCtx::new(&req)).unwrap_err();
             assert_eq!(e.unsupported_feature(), Some(feature), "{name} -> {target}");
             assert!(
-                e.message.contains(says),
+                e.message
+                    .contains("CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` to stop sending it."),
+                "{name} -> {target}: {}",
+                e.message
+            );
+            assert!(
+                e.message
+                    .ends_with(&format!(" capability_rejected: beta_header:{beta}")),
                 "{name} -> {target}: {}",
                 e.message
             );
         }
         dispatch::check(DialectId::AnthropicMessages, &req, &EgressCtx::new(&req)).unwrap();
+
+        let Request::Generate(r) = &mut req else {
+            panic!()
+        };
+        r.extras.fields.shift_remove("header:anthropic-beta");
+        let e = dispatch::check(DialectId::OpenAiChat, &req, &EgressCtx::new(&req)).unwrap_err();
+        assert!(
+            !e.message.contains("capability_rejected"),
+            "{name}: no beta value, no token: {}",
+            e.message
+        );
     }
 }
 

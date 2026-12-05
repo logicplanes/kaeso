@@ -558,7 +558,7 @@ expression: outcomes
     "path": "/v1/responses"
   },
   "context-management-clear-tool-uses": {
-    "message": "`context_management` comes from an Anthropic Messages request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format. From Claude Code, set `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` to stop sending it.",
+    "message": "`context_management` comes from an Anthropic Messages request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format. From Claude Code, set `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` to stop sending it. capability_rejected: beta_header:context-management-2025-06-27",
     "param": null,
     "unsupported": "context_management"
   },
@@ -1991,7 +1991,7 @@ expression: outcomes
     "path": "/v1/responses"
   },
   "task-budget": {
-    "message": "`output_config.task_budget` comes from an Anthropic Messages request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format. From Claude Code, set `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` to stop sending it.",
+    "message": "`output_config.task_budget` comes from an Anthropic Messages request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format. From Claude Code, set `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` to stop sending it. capability_rejected: beta_header:task-budgets-2026-03-13",
     "param": null,
     "unsupported": "output_config.task_budget"
   },

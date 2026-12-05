@@ -47,7 +47,7 @@ Point Claude Code at your install in `~/.claude/settings.json`:
 
 What to know with other models behind Claude Code:
 
-- **Pre-release fields.** With an OpenAI model, Claude Code may send pre-release Anthropic fields that Kaeso can't translate, and Kaeso answers with an error that names them. Add `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` to `env` to leave them out.
+- **Pre-release fields.** With an OpenAI model, Claude Code may send pre-release Anthropic fields that Kaeso can't translate, and Kaeso answers with an error that names them. For context editing and task budgets the error also names the beta value, and Claude Code sends the request again without it. For the other fields, add `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` to `env` to leave them out.
 - **Web search.** Claude Code's `WebSearch` uses the web search of GPT and Grok models. Models served through Chat Completions, such as Mistral, have no web search, so they answer without searching.
 - **Cost.** Claude Code prices tokens with its own table of Claude prices, so its `/cost` and `total_cost_usd` are wrong for other models. Where request logs are on, they show the cost Kaeso works out from the model's prices ([request logs](../console/request-logs.md)).
 

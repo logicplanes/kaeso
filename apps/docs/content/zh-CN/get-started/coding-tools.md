@@ -47,7 +47,7 @@ order: 2
 
 Claude Code 背后是其他模型时，需要注意：
 
-- **预发布字段。** 背后是 OpenAI 模型时，Claude Code 可能会发送 Kaeso 无法转换的 Anthropic 预发布字段，Kaeso 会返回一个指出这些字段的错误。在 `env` 中加入 `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` 即可不发送它们。
+- **预发布字段。** 背后是 OpenAI 模型时，Claude Code 可能会发送 Kaeso 无法转换的 Anthropic 预发布字段，Kaeso 会返回一个指出这些字段的错误。对于上下文编辑和任务预算，错误还会写出对应的 beta 值，Claude Code 随后会不带它重新发送请求。对于其他字段，在 `env` 中加入 `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` 即可不发送它们。
 - **网页搜索。** Claude Code 的 `WebSearch` 会使用 GPT 和 Grok 模型自带的网页搜索。通过 Chat Completions 提供的模型（例如 Mistral）没有网页搜索，因此它们会在不搜索的情况下回答。
 - **费用。** Claude Code 用它自己的 Claude 价格表计算 token 费用，因此对其他模型而言，它的 `/cost` 和 `total_cost_usd` 并不准确。开启请求日志时，日志会显示 Kaeso 根据模型价格算出的费用（[请求日志](../console/request-logs.md)）。
 
