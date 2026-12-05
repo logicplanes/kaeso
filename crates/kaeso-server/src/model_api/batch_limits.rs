@@ -292,8 +292,7 @@ pub(super) fn evaluate(
         (explicit_out, false)
     };
     let usage = Usage::new(input, output);
-    let mut priced = prices.clone();
-    priced.price_tiers = None;
+    let mut priced = cost::token_prices(&prices);
     priced.output_price = [prices.output_price, prices.reasoning_price]
         .into_iter()
         .flatten()
