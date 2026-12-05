@@ -69,8 +69,8 @@ rand = "0.10"
 zeroize = { version = "1.9", features = ["derive"] }
 secrecy = { version = "0.10", features = ["serde"] }
 totp-rs = { version = "6", default-features = false, features = ["std", "otpauth"] }
-openidconnect = { version = "4", default-features = false, features = ["timing-resistant-secret-traits"] }
-rsa = { version = "0.9", features = ["pem"] }
+openidconnect = { version = "4.1", default-features = false, features = ["timing-resistant-secret-traits"] }
+rsa = "0.10"
 x509-cert = { version = "0.3", default-features = false, features = ["std", "hazmat"] }
 xml-sec = { version = "0.7", default-features = false, features = ["std", "xmldsig", "c14n", "rustcrypto", "xml-backend-roxmltree"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "getrandom", "std"] }
@@ -135,6 +135,12 @@ print_stderr = "deny"
 large_enum_variant = "allow"
 result_large_err = "allow"
 
+# openidconnect 4.1.0 checks RSA signatures with rsa 0.9, which the Marvin attack (RUSTSEC-2023-0071)
+# affects and which gets no fix. This is 4.1.0 with ramosbugs/openidconnect-rs#259, which moves it to
+# rsa 0.10, the fixed release. Return to crates.io once a release includes it.
+[patch.crates-io]
+openidconnect = { git = "https://github.com/logicplanes/openidconnect-rs", rev = "5dab0423f096891f745bfcf1175b4a6a14f1c8a4" }
+
 [profile.dist]
 inherits = "release"
 lto = "thin"
@@ -151,11 +157,12 @@ opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 
-# The test identity providers make a 2048-bit RSA key each; unoptimized, that takes seconds.
+# The test identity providers sign every ID token with a 2048-bit RSA key, and rsa does that
+# arithmetic in crypto-bigint, which is slow unoptimized.
 [profile.dev.package.rsa]
 opt-level = 3
 
-[profile.dev.package.num-bigint-dig]
+[profile.dev.package.crypto-bigint]
 opt-level = 3
 
 # Every gateway test opens several PostgreSQL connections, each with a SCRAM handshake of 4096
