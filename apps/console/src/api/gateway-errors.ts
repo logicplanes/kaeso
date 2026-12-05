@@ -496,7 +496,6 @@ const messages = (): Rule[] => [
   rule("errors.logClientRequestClass", () =>
     t("errors.logClientRequestClass", "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`."),
   ),
-  rule("errors.limitOneToFiveHundred", () => t("errors.limitOneToFiveHundred", "`limit` must be 1 to 500.")),
   rule("errors.sessionsByValues", () => t("errors.sessionsByValues", "Use `session`, `prompt` or `agent`.")),
   rule("errors.sessionsSortValues", () => t("errors.sessionsSortValues", "Use `recent`, `started` or `cost`.")),
   rule("errors.timelineGroupValues", () => t("errors.timelineGroupValues", "Group by `project` or a field of the request log, such as `model` or `status`.")),
