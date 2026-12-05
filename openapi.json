@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.7.6"
+    "version": "0.7.7"
   },
   "paths": {
     "/platform/v1/auth/demo": {
@@ -38490,7 +38490,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version this gateway runs.",
-            "example": "0.7.6"
+            "example": "0.7.7"
           }
         },
         "additionalProperties": false
@@ -39529,7 +39529,7 @@
           "version": {
             "type": "string",
             "description": "`details.version` of a feedback: the Kaeso version this gateway runs.",
-            "example": "0.7.6"
+            "example": "0.7.7"
           }
         }
       },
@@ -61031,7 +61031,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.7.6"
+            "example": "0.7.7"
           }
         }
       },
@@ -62492,7 +62492,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.6"
+            "example": "0.7.7"
           },
           "github_stars": {
             "type": [
@@ -62655,7 +62655,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version the gateway runs.",
-            "example": "0.7.6"
+            "example": "0.7.7"
           }
         },
         "additionalProperties": false
@@ -63423,7 +63423,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.6"
+            "example": "0.7.7"
           },
           "releases": {
             "type": "array",
