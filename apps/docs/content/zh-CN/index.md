@@ -96,6 +96,7 @@ flowchart TD
 
 - [入门](get-started/index.md)：安装 Kaeso，或连接到团队已在运行的 Kaeso。
 - [指南](console/index.md)：连接服务商、添加模型、分发密钥并设置限额。
+- [集成](integrations/index.md)：把聊天应用、智能体框架和评估工具连接到您的实例。
 - [连接来源](sources/index.md)：记录编程工具绕过 Kaeso 直接发给服务商的请求。
 - [概念](concepts/index.md)：了解 Kaeso 如何处理服务商、请求、格式和权限。
 - [API](api/index.md)：查阅模型 API、Platform API 和 MCP 服务器。

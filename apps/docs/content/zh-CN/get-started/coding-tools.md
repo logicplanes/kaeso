@@ -263,7 +263,7 @@ qwen --auth-type openai -m claude-sonnet-5-5
 
 ### Kilo Code
 
-在 `~/.config/kilo/kilo.json` 中添加一个服务商，使用 `npm: "@ai-sdk/openai-compatible"` 和 `options.baseURL: "https://kaeso.example.com/v1"`，或使用相同基础 URL 的 `@ai-sdk/anthropic`（[Kilo Code](https://kilo.ai/docs)）。
+在 `~/.config/kilo/kilo.json` 中添加一个服务商，使用 `npm: "@ai-sdk/openai-compatible"` 和 `options.baseURL: "https://kaeso.example.com/v1"`，或使用相同基础 URL 的 `@ai-sdk/anthropic`（[Kilo Code](https://kilo.ai/docs)）。填入基础 URL 和密钥后，它的 **Custom provider** 对话框会列出项目中的模型。
 
 ### Open WebUI
 

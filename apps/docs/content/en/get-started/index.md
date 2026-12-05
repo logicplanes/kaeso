@@ -24,8 +24,14 @@ Put the key in your shell, then follow [coding tools](coding-tools.md) or [calli
 export KAESO_API_KEY=sk-kso-…
 ```
 
+## Move from another gateway
+
+Apps that call LiteLLM or Helicone today switch with a new base URL and key. The guides map each setting and header to its counterpart in Kaeso.
+
 ## Next steps
 
 - [Quick start](quick-start.md): Install Kaeso, connect a provider and send your first request from code or your coding tool.
 - [Coding tools](coding-tools.md): Point Claude Code, Codex, Grok Build (formerly Cursor), OpenCode and other tools at Kaeso.
 - [Calling models](calling-models.md): Call any model in your project with the OpenAI, Anthropic or Google Gen AI SDK, or with curl.
+- [Move from LiteLLM](from-litellm.md): Map a LiteLLM proxy's models, keys, budgets and routing to Kaeso.
+- [Move from Helicone](from-helicone.md): Switch apps from Helicone's gateway and find each header's counterpart.
