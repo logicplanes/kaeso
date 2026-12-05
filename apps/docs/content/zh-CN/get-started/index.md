@@ -24,8 +24,14 @@ Kaeso 运行在服务器上，应用和编程工具使用 Kaeso API 密钥调用
 export KAESO_API_KEY=sk-kso-…
 ```
 
+## 从其他网关迁移
+
+目前调用 LiteLLM 或 Helicone 的应用，换上新的基础 URL 和密钥即可迁移。迁移指南列出每项设置和每个请求头在 Kaeso 中的对应项。
+
 ## 下一步
 
 - [快速开始](quick-start.md)：安装 Kaeso，连接服务商，并从代码或编程工具发送第一个请求。
 - [编程工具](coding-tools.md)：让 Claude Code、Codex、Grok Build（原 Cursor）、OpenCode 等工具使用 Kaeso。
 - [调用模型](calling-models.md)：用 OpenAI、Anthropic 或 Google Gen AI 的 SDK 或 curl 调用项目中的任意模型。
+- [从 LiteLLM 迁移](from-litellm.md)：把 LiteLLM 代理的模型、密钥、预算和路由对应到 Kaeso。
+- [从 Helicone 迁移](from-helicone.md)：把应用从 Helicone 的网关迁移过来，并找到每个请求头的对应项。

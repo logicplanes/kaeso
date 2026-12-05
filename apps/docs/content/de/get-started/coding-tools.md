@@ -263,7 +263,7 @@ Um eine Sitzung mit einem anderen Modell fortzusetzen, übergeben Sie `--provide
 
 ### Kilo Code
 
-Fügen Sie in `~/.config/kilo/kilo.json` einen Anbieter mit `npm: "@ai-sdk/openai-compatible"` und `options.baseURL: "https://kaeso.example.com/v1"` hinzu, oder `@ai-sdk/anthropic` mit derselben Basis-URL ([Kilo Code](https://kilo.ai/docs)).
+Fügen Sie in `~/.config/kilo/kilo.json` einen Anbieter mit `npm: "@ai-sdk/openai-compatible"` und `options.baseURL: "https://kaeso.example.com/v1"` hinzu, oder `@ai-sdk/anthropic` mit derselben Basis-URL ([Kilo Code](https://kilo.ai/docs)). Sein Dialog **Custom provider** listet die Modelle Ihres Projekts, sobald Sie Basis-URL und Schlüssel eingeben.
 
 ### Open WebUI
 

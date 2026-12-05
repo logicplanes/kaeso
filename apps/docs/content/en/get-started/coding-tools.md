@@ -263,7 +263,7 @@ To resume a session with another model, pass `--provider` and `--model` to `goos
 
 ### Kilo Code
 
-Add a provider in `~/.config/kilo/kilo.json` with `npm: "@ai-sdk/openai-compatible"` and `options.baseURL: "https://kaeso.example.com/v1"`, or `@ai-sdk/anthropic` with the same base URL ([Kilo Code](https://kilo.ai/docs)).
+Add a provider in `~/.config/kilo/kilo.json` with `npm: "@ai-sdk/openai-compatible"` and `options.baseURL: "https://kaeso.example.com/v1"`, or `@ai-sdk/anthropic` with the same base URL ([Kilo Code](https://kilo.ai/docs)). Its **Custom provider** dialog lists your project's models once you enter the base URL and key.
 
 ### Open WebUI
 
