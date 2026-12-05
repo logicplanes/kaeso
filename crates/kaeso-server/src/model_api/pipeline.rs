@@ -32,6 +32,7 @@ use url::Url;
 use uuid::Uuid;
 
 use super::auth;
+use super::client_session::ClientSession;
 use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
 };
@@ -466,6 +467,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         sources_noted: false,
         prompt: None,
         eval_run_id: None,
+        client_session: None,
     }
 }
 
@@ -1377,6 +1379,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     };
     rec.outcome().caller = Some(caller.clone());
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
+    rec.outcome().client_session = ClientSession::from_headers(&headers).map(Box::new);
     rec.start_live();
     let at = |stage: Stage| move |e: KppError| Failure::new(e, stage.clone());
 

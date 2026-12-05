@@ -180,6 +180,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "eval_runs",
         sql: include_str!("../../migrations/clickhouse/0027_eval_runs.sql"),
     },
+    // The session, prompt and agent a client such as Claude Code says a request belongs to;
+    // empty for other requests and those logged before.
+    Migration {
+        version: 28,
+        name: "client_sessions",
+        sql: include_str!("../../migrations/clickhouse/0028_client_sessions.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing
@@ -372,7 +379,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 49);
+        assert_eq!(all.len(), 56);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

@@ -1295,6 +1295,12 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             .as_ref()
             .map_or(0, |p| u32::try_from(p.version).unwrap_or(0)),
         eval_run_id: o.eval_run_id.unwrap_or(Uuid::nil()),
+        client_session_id: client(o, |c| Some(&c.session)),
+        client_prompt_id: client(o, |c| c.prompt.as_ref()),
+        client_agent_id: client(o, |c| c.agent.as_ref()),
+        client_parent_agent_id: client(o, |c| c.parent_agent.as_ref()),
+        client_agent_type: client(o, |c| c.agent_type.as_ref()),
+        client_request_class: client(o, |c| c.request_class.as_ref()),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1498,6 +1504,17 @@ async fn split_history(
     (split.skeleton, split.placeholders, rows)
 }
 
+fn client(
+    o: &Outcome,
+    field: impl Fn(&crate::model_api::client_session::ClientSession) -> Option<&String>,
+) -> String {
+    o.client_session
+        .as_deref()
+        .and_then(field)
+        .cloned()
+        .unwrap_or_default()
+}
+
 fn held<T>() -> u64 {
     std::mem::size_of::<T>() as u64
 }
@@ -1516,6 +1533,10 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.guardrails,
         &log.fallbacks,
         &log.route_choices,
+        &log.client_session_id,
+        &log.client_prompt_id,
+        &log.client_agent_id,
+        &log.client_parent_agent_id,
     ]
     .iter()
     .map(|s| s.len() as u64)

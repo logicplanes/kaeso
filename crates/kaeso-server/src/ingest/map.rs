@@ -14,6 +14,7 @@ use time::OffsetDateTime;
 
 use super::content::{self, Exchange};
 use super::otlp::{Attrs, Group, LogRecord, Span, Value};
+use crate::model_api::client_session::ClientSession;
 use crate::services::observed::{
     Batch, Carried, ObservedRequest, ObservedToolCall, Refusal, UNNAMED_PROVIDER, Want, Wanted,
 };
@@ -254,6 +255,9 @@ fn claude_code(groups: &[Group<LogRecord>], batch: &mut Batch) {
                         prompt,
                         reply: request_id.and_then(|id| content.replies.remove(id)),
                         wants,
+                        client_session: a
+                            .str("session.id")
+                            .and_then(|s| ClientSession::new(s, prompt_id, None, None, None, None)),
                         ..ObservedRequest::default()
                     });
                 }
@@ -463,6 +467,14 @@ fn codex(groups: &[Group<LogRecord>], batch: &mut Batch) {
                             status: status.filter(|s| *s >= 400).unwrap_or(502),
                             error_message: error.or(Some("The request failed.".into())),
                             client: Some(client("codex_cli_rs", version)),
+                            client_session: ClientSession::new(
+                                &conversation,
+                                None,
+                                None,
+                                None,
+                                None,
+                                None,
+                            ),
                             email: a.str("user.email").map(str::to_owned),
                             dialect: Some(DialectId::OpenAiResponses),
                             ..ObservedRequest::default()
@@ -510,6 +522,14 @@ fn codex(groups: &[Group<LogRecord>], batch: &mut Batch) {
                             .or(Some("The response failed.".into())),
                         stream: true,
                         client: Some(client("codex_cli_rs", version)),
+                        client_session: ClientSession::new(
+                            &conversation,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                        ),
                         email: a.str("user.email").map(str::to_owned),
                         dialect: Some(DialectId::OpenAiResponses),
                         prompt,
@@ -564,6 +584,14 @@ fn codex(groups: &[Group<LogRecord>], batch: &mut Batch) {
                         tokens,
                         stream: true,
                         client: Some(client("codex_cli_rs", version)),
+                        client_session: ClientSession::new(
+                            &conversation,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                        ),
                         email: a.str("user.email").map(str::to_owned),
                         dialect: Some(DialectId::OpenAiResponses),
                         prompt,
@@ -789,6 +817,9 @@ fn gemini_cli(groups: &[Group<LogRecord>], batch: &mut Batch) {
                         messages,
                         reply_parts,
                         wants,
+                        client_session: a.str("session.id").and_then(|s| {
+                            ClientSession::new(s, Some(prompt_id), None, None, None, None)
+                        }),
                         ..ObservedRequest::default()
                     });
                 }
@@ -944,6 +975,9 @@ fn grok(groups: &[Group<LogRecord>], batch: &mut Batch) {
                         dialect: Some(DialectId::OpenAiChat),
                         prompt,
                         wants,
+                        client_session: a.str("session.id").and_then(|s| {
+                            ClientSession::new(s, Some(prompt_id), None, None, None, None)
+                        }),
                         ..ObservedRequest::default()
                     });
                 }

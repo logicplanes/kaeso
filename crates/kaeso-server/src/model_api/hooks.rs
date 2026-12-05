@@ -311,6 +311,8 @@ pub struct Outcome {
     pub prompt: Option<crate::services::prompts::Applied>,
     /// The eval run the request is part of.
     pub eval_run_id: Option<Uuid>,
+    /// The session of the client app that sent the request, such as Claude Code's.
+    pub client_session: Option<Box<super::client_session::ClientSession>>,
 }
 
 /// The socket a realtime session ran on.

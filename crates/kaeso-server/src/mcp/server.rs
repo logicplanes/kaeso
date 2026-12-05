@@ -49,12 +49,13 @@ const INSTRUCTIONS: &str = "Kaeso is a self-hosted AI gateway. These tools read 
     fails with `insufficient_rights` names a link where the user can grant the right; ask them to \
     open it. Your list starts with the core tools: organizations and projects, usage, the request \
     log and the requests running now (`get_project_logs_running`), and a project's models, aliases \
-    and keys. Every other tool is in a toolset: `logs` (errors, exports, tool calls, feedback), \
-    `models`, `aliases`, `keys`, `limits`, `guardrails`, `caching`, `prompts`, `evals` (and \
-    datasets), `mcp`, `members`, `providers`, `settings` and `instance`. Before you decide Kaeso has \
-    no tool for something, look with `search_tools`; read a tool's arguments with `describe_tools` \
-    and call it with `call_tool`, or add its toolset to your list with `enable_toolsets`. When the \
-    user asks for a statistic to look at, such as this week's spend, call `show_usage_stats`: \
+    and keys. Every other tool is in a toolset: `logs` (errors, client sessions, exports, tool \
+    calls, feedback), `models`, `aliases`, `keys`, `limits`, `guardrails`, `caching`, `prompts`, \
+    `evals` (and datasets), `mcp`, `members`, `providers`, `settings` and `instance`. Before you \
+    decide Kaeso has no tool for something, look with `search_tools`; read a tool's arguments \
+    with `describe_tools` and call it with `call_tool`, or add its toolset to your list with \
+    `enable_toolsets`. When the user asks for a statistic to look at, such as this week's \
+    spend, call `show_usage_stats`: \
     clients that support MCP Apps show it as an interactive view. To analyse usage, go from wide \
     to narrow: `get_org_usage_span` gives the days with usage; `get_org_usage` sums them by day, \
     week or month, or by model, provider, key, \

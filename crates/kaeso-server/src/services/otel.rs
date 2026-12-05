@@ -1302,6 +1302,7 @@ mod tests {
             sources_noted: false,
             prompt: None,
             eval_run_id: None,
+            client_session: None,
         };
         let trace = request_trace(&outcome, [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();

@@ -17277,6 +17277,44 @@
             "schema": {
               "$ref": "#/components/schemas/EvalRunId"
             }
+          },
+          {
+            "name": "client_session",
+            "in": "query",
+            "description": "Only the requests of this session of a client app, such as the\n`x-claude-code-session-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          {
+            "name": "client_prompt",
+            "in": "query",
+            "description": "Only the requests that serve this user prompt of a client session, such as\nthe `x-claude-code-prompt-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_agent",
+            "in": "query",
+            "description": "Only the requests this agent of a client session sent, such as the\n`x-claude-code-agent-id` Claude Code sends for a subagent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_request_class",
+            "in": "query",
+            "description": "Only requests of this kind, as the client app names it: Claude Code sends\n`main`, `subagent`, `workflow`, `compaction` or `auxiliary`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "compaction"
           }
         ],
         "requestBody": {
@@ -21195,6 +21233,44 @@
             "schema": {
               "$ref": "#/components/schemas/EvalRunId"
             }
+          },
+          {
+            "name": "client_session",
+            "in": "query",
+            "description": "Only the requests of this session of a client app, such as the\n`x-claude-code-session-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          {
+            "name": "client_prompt",
+            "in": "query",
+            "description": "Only the requests that serve this user prompt of a client session, such as\nthe `x-claude-code-prompt-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_agent",
+            "in": "query",
+            "description": "Only the requests this agent of a client session sent, such as the\n`x-claude-code-agent-id` Claude Code sends for a subagent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_request_class",
+            "in": "query",
+            "description": "Only requests of this kind, as the client app names it: Claude Code sends\n`main`, `subagent`, `workflow`, `compaction` or `auxiliary`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "compaction"
           }
         ],
         "responses": {
@@ -21579,6 +21655,44 @@
             "schema": {
               "$ref": "#/components/schemas/EvalRunId"
             }
+          },
+          {
+            "name": "client_session",
+            "in": "query",
+            "description": "Only the requests of this session of a client app, such as the\n`x-claude-code-session-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          {
+            "name": "client_prompt",
+            "in": "query",
+            "description": "Only the requests that serve this user prompt of a client session, such as\nthe `x-claude-code-prompt-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_agent",
+            "in": "query",
+            "description": "Only the requests this agent of a client session sent, such as the\n`x-claude-code-agent-id` Claude Code sends for a subagent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_request_class",
+            "in": "query",
+            "description": "Only requests of this kind, as the client app names it: Claude Code sends\n`main`, `subagent`, `workflow`, `compaction` or `auxiliary`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "compaction"
           }
         ],
         "responses": {
@@ -21970,6 +22084,44 @@
             "schema": {
               "$ref": "#/components/schemas/EvalRunId"
             }
+          },
+          {
+            "name": "client_session",
+            "in": "query",
+            "description": "Only the requests of this session of a client app, such as the\n`x-claude-code-session-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          {
+            "name": "client_prompt",
+            "in": "query",
+            "description": "Only the requests that serve this user prompt of a client session, such as\nthe `x-claude-code-prompt-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_agent",
+            "in": "query",
+            "description": "Only the requests this agent of a client session sent, such as the\n`x-claude-code-agent-id` Claude Code sends for a subagent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_request_class",
+            "in": "query",
+            "description": "Only requests of this kind, as the client app names it: Claude Code sends\n`main`, `subagent`, `workflow`, `compaction` or `auxiliary`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "compaction"
           }
         ],
         "responses": {
@@ -22340,6 +22492,44 @@
             "schema": {
               "$ref": "#/components/schemas/EvalRunId"
             }
+          },
+          {
+            "name": "client_session",
+            "in": "query",
+            "description": "Only the requests of this session of a client app, such as the\n`x-claude-code-session-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          {
+            "name": "client_prompt",
+            "in": "query",
+            "description": "Only the requests that serve this user prompt of a client session, such as\nthe `x-claude-code-prompt-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_agent",
+            "in": "query",
+            "description": "Only the requests this agent of a client session sent, such as the\n`x-claude-code-agent-id` Claude Code sends for a subagent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_request_class",
+            "in": "query",
+            "description": "Only requests of this kind, as the client app names it: Claude Code sends\n`main`, `subagent`, `workflow`, `compaction` or `auxiliary`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "compaction"
           }
         ],
         "responses": {
@@ -22384,6 +22574,449 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.metadata.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/logs/sessions": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "The sessions of client apps such as Claude Code, or one session by prompt or agent.",
+        "description": "The requests the filters keep that a client app tied to a session, with\ntheir tokens and cost: one entry per session, or with `by=prompt` or `by=agent` per user\nprompt or agent within its session. Claude Code names its session and agents in the\n`x-claude-code-*` headers of every request, and its prompts and request kinds with\n`CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; sources report the sessions and prompts of\nClaude Code, Codex, Gemini CLI and Grok Build. To split one session, pass its id as\n`client_session`; to list its requests, pass the same filters to the request log. The\nfilters are the request log's.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectLogsSessions",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "`session` (one entry per session), `prompt` (one per user prompt, and one for\neach session's requests of no prompt) or `agent` (one per agent, and one for each\nsession's main agent); `session` when left out. With `client_session`, `prompt` and\n`agent` split one session.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "prompt"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "`recent` (the latest request first), `started` (the earliest first request\nfirst, as they happened) or `cost` (the most expensive first); `recent` when left out.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "started"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many entries to return, from 1 to 500; 100 when left out.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "From (inclusive), RFC 3339.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "To (exclusive), RFC 3339.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Only this key's requests, or `source:<id>` for a source's, as usage grouped by `key` names them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "Only this user's requests.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          },
+          {
+            "name": "service_account",
+            "in": "query",
+            "description": "Only this service account's requests.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ServiceAccountId"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only this provider model id, such as `gpt-5`, without its provider\n(filter that with `provider`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only this provider.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderId"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only this HTTP status.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "failed",
+            "in": "query",
+            "description": "Only failed (`true`) or successful (`false`) requests.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "error_kind",
+            "in": "query",
+            "description": "Only this error kind, e.g. `rate_limited`, `stream_interrupted` or\n`client_disconnected`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "description": "Only streamed (`true`) or complete (`false`) requests.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "description": "Only requests this source reported.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceId"
+            }
+          },
+          {
+            "name": "ingress_dialect",
+            "in": "query",
+            "description": "Only requests the app sent in this format.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestFormat"
+            }
+          },
+          {
+            "name": "egress_dialect",
+            "in": "query",
+            "description": "Only requests Kaeso sent to the provider in this format.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestFormat"
+            }
+          },
+          {
+            "name": "response_cache",
+            "in": "query",
+            "description": "Only requests the response cache answered (`hit`), sent on (`miss`)\nor passed by (`bypass`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResponseCacheResult"
+            }
+          },
+          {
+            "name": "min_duration_ms",
+            "in": "query",
+            "description": "Only requests that took at least this many milliseconds in total\n(`duration_ms`), such as the `duration_p95_ms` of a timeline bucket.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "alias",
+            "in": "query",
+            "description": "Only requests to this alias, by its exact name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fell_back",
+            "in": "query",
+            "description": "Only requests where an alias route fell back to a later step (`true`), or\nwhere none did (`false`). A step that only tried its model again doesn't count.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "endpoint",
+            "in": "query",
+            "description": "Only requests to this endpoint, as the log names it.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LoggedEndpoint"
+            }
+          },
+          {
+            "name": "min_cost",
+            "in": "query",
+            "description": "Only requests that cost at least this much in the organization's\n`currency`, as a decimal string such as `0.5`; turned into USD at the\nlatest ECB rate.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requested_model",
+            "in": "query",
+            "description": "Only requests that named this model or alias, exactly as the app sent it,\n`provider/model` included. Unlike `alias`, it also finds requests whose name\ndidn't resolve, such as an alias that was deleted.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only requests the app tagged with this tag in the `kaeso-tags` header.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error_message",
+            "in": "query",
+            "description": "Only requests whose error message contains this text, in any case: 1 to\n200 characters, such as `quota`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "description": "Only requests from this client app, as Kaeso names it from the user agent.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ClientApp"
+            }
+          },
+          {
+            "name": "guardrail_action",
+            "in": "query",
+            "description": "Only requests a guardrail allowed, blocked or rewrote.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/GuardrailAction"
+            }
+          },
+          {
+            "name": "feedback",
+            "in": "query",
+            "description": "Only requests with a feedback score of this name; with `min_score` or\n`max_score`, only when that score lies in the range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "helpful"
+          },
+          {
+            "name": "min_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at least this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "max_score",
+            "in": "query",
+            "description": "Only requests with a feedback score of at most this value, from 0 to 1.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "description": "Only requests filled in from this prompt of the library, by its id or by the\nname it had when the request was made.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "support-reply"
+          },
+          {
+            "name": "prompt_version",
+            "in": "query",
+            "description": "With `prompt`, only requests filled in from this version of it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "eval",
+            "in": "query",
+            "description": "Only the requests of this eval run, its judge's included.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EvalRunId"
+            }
+          },
+          {
+            "name": "client_session",
+            "in": "query",
+            "description": "Only the requests of this session of a client app, such as the\n`x-claude-code-session-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          {
+            "name": "client_prompt",
+            "in": "query",
+            "description": "Only the requests that serve this user prompt of a client session, such as\nthe `x-claude-code-prompt-id` Claude Code sends.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_agent",
+            "in": "query",
+            "description": "Only the requests this agent of a client session sent, such as the\n`x-claude-code-agent-id` Claude Code sends for a subagent.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_request_class",
+            "in": "query",
+            "description": "Only requests of this kind, as the client app names it: Claude Code sends\n`main`, `subagent`, `workflow`, `compaction` or `auxiliary`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "compaction"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_ClientGroupView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -30612,7 +31245,7 @@
           {
             "name": "group_by",
             "in": "query",
-            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), or for orgs `project`;\ndefault one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
+            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -33374,7 +34007,7 @@
           {
             "name": "group_by",
             "in": "query",
-            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), or for orgs `project`;\ndefault one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
+            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -35888,6 +36521,144 @@
         "examples": [
           "codex"
         ]
+      },
+      "ClientGroupView": {
+        "type": "object",
+        "description": "The requests of one session, user prompt or agent of a client app.",
+        "required": [
+          "session_id",
+          "requests",
+          "failed",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "reasoning_tokens",
+          "cost",
+          "cost_unknown",
+          "currency",
+          "first_at",
+          "last_at",
+          "request_classes",
+          "models"
+        ],
+        "properties": {
+          "agent_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With `by=agent`, the agent's type, such as `Explore`; `null` otherwise, for the\nmain agent, and when the client named none.",
+            "example": "Explore"
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cache reads.",
+            "minimum": 0
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cache writes.",
+            "minimum": 0
+          },
+          "converted_cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`cost` in `currency`, at the ECB rate of the day of its latest request; the same\nas `cost` in USD.",
+            "example": "1.19"
+          },
+          "cost": {
+            "type": "string",
+            "description": "Cost in USD at the prices of request time.",
+            "example": "1.284"
+          },
+          "cost_unknown": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of its requests have a cost Kaeso doesn't know, which `cost` leaves out.",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "description": "The organization's currency, which `converted_cost` is in.",
+            "example": "EUR"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of those, the ones answered with a status of 400 or above.",
+            "minimum": 0
+          },
+          "first_at": {
+            "type": "string",
+            "description": "When its first request started."
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The session's, prompt's or agent's id; `null` for the requests a session tied\nto no prompt, such as its title, or for those of its main agent."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Uncached input tokens.",
+            "minimum": 0
+          },
+          "last_at": {
+            "type": "string",
+            "description": "When its latest request started."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to five of the models that answered, in alphabetical order."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output tokens (reasoning included).",
+            "minimum": 0
+          },
+          "parent_agent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With `by=agent`, the agent that started this one; `null` otherwise and unless it\nis nested."
+          },
+          "reasoning_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Reasoning tokens.",
+            "minimum": 0
+          },
+          "request_classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds of request it holds, as the client named them, such as `main` and\n`compaction`, in alphabetical order."
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Model requests, refusals included.",
+            "minimum": 0
+          },
+          "session_id": {
+            "type": "string",
+            "description": "The session the entry belongs to.",
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          }
+        }
       },
       "ConfirmRequest": {
         "type": "object",
@@ -43154,6 +43925,169 @@
           }
         }
       },
+      "List_ClientGroupView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "The requests of one session, user prompt or agent of a client app.",
+              "required": [
+                "session_id",
+                "requests",
+                "failed",
+                "input_tokens",
+                "output_tokens",
+                "cache_read_tokens",
+                "cache_write_tokens",
+                "reasoning_tokens",
+                "cost",
+                "cost_unknown",
+                "currency",
+                "first_at",
+                "last_at",
+                "request_classes",
+                "models"
+              ],
+              "properties": {
+                "agent_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "With `by=agent`, the agent's type, such as `Explore`; `null` otherwise, for the\nmain agent, and when the client named none.",
+                  "example": "Explore"
+                },
+                "cache_read_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Cache reads.",
+                  "minimum": 0
+                },
+                "cache_write_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Cache writes.",
+                  "minimum": 0
+                },
+                "converted_cost": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "`cost` in `currency`, at the ECB rate of the day of its latest request; the same\nas `cost` in USD.",
+                  "example": "1.19"
+                },
+                "cost": {
+                  "type": "string",
+                  "description": "Cost in USD at the prices of request time.",
+                  "example": "1.284"
+                },
+                "cost_unknown": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "How many of its requests have a cost Kaeso doesn't know, which `cost` leaves out.",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "The organization's currency, which `converted_cost` is in.",
+                  "example": "EUR"
+                },
+                "failed": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Of those, the ones answered with a status of 400 or above.",
+                  "minimum": 0
+                },
+                "first_at": {
+                  "type": "string",
+                  "description": "When its first request started."
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The session's, prompt's or agent's id; `null` for the requests a session tied\nto no prompt, such as its title, or for those of its main agent."
+                },
+                "input_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Uncached input tokens.",
+                  "minimum": 0
+                },
+                "last_at": {
+                  "type": "string",
+                  "description": "When its latest request started."
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Up to five of the models that answered, in alphabetical order."
+                },
+                "output_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Output tokens (reasoning included).",
+                  "minimum": 0
+                },
+                "parent_agent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "With `by=agent`, the agent that started this one; `null` otherwise and unless it\nis nested."
+                },
+                "reasoning_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Reasoning tokens.",
+                  "minimum": 0
+                },
+                "request_classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The kinds of request it holds, as the client named them, such as `main` and\n`compaction`, in alphabetical order."
+                },
+                "requests": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Model requests, refusals included.",
+                  "minimum": 0
+                },
+                "session_id": {
+                  "type": "string",
+                  "description": "The session the entry belongs to.",
+                  "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
       "List_CredentialView": {
         "type": "object",
         "description": "A page of results.",
@@ -45179,6 +46113,17 @@
                 "client_ip": {
                   "type": "string",
                   "description": "Client address."
+                },
+                "client_session": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/LogClientSessionView",
+                      "description": "The session, prompt and agent of the client app that sent the request, from\nheaders such as Claude Code's `x-claude-code-session-id`, or as a source reported\nthem; `null` when it named no session."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "client_version": {
                   "type": [
@@ -48902,6 +49847,57 @@
           }
         }
       },
+      "LogClientSessionView": {
+        "type": "object",
+        "description": "The session, prompt and agent of the client app, such as Claude Code, that sent a request.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent that sent the request; `null` for the session's main agent."
+          },
+          "agent_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What kind of agent sent it, such as `Explore`, `Plan` or `general-purpose`;\n`null` for the main agent, and for a subagent's compactions and side requests.",
+            "example": "Explore"
+          },
+          "id": {
+            "type": "string",
+            "description": "The session's id, such as Claude Code's `x-claude-code-session-id`.",
+            "example": "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1"
+          },
+          "parent_agent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent that started that agent; `null` unless it is nested."
+          },
+          "prompt_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The user prompt the request serves, subagent turns included; `null` for a\nrequest the client tied to no prompt, such as a session title. Claude Code sends\nit only with `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`."
+          },
+          "request_class": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the request is to the client: Claude Code sends `main`, `subagent`,\n`workflow`, `compaction` or `auxiliary`, only with\n`CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; `null` when it sent none.",
+            "example": "main"
+          }
+        }
+      },
       "LogEntryView": {
         "allOf": [
           {
@@ -49096,6 +50092,17 @@
           "client_ip": {
             "type": "string",
             "description": "Client address."
+          },
+          "client_session": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LogClientSessionView",
+                "description": "The session, prompt and agent of the client app that sent the request, from\nheaders such as Claude Code's `x-claude-code-session-id`, or as a source reported\nthem; `null` when it named no session."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "client_version": {
             "type": [

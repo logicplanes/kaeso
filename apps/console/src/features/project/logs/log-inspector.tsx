@@ -33,8 +33,9 @@ import {
 import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { LogEntryView } from "~/api/generated/types";
+import type { LogClientSessionView, LogEntryView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
+import type { SearchPatch } from "~/search";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { useProviders } from "~/kaeso/providers";
@@ -62,6 +63,7 @@ import { usePhone } from "~/shell/use-phone";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { FeedbackSection } from "./feedback";
+import { agentLabel, requestClassLabel } from "./client-sessions";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -104,9 +106,23 @@ function ConversationPending({ messages }: { messages: number }) {
 }
 
 /** One filter of the request log, set from a value the inspector shows. */
-export type InspectorFilter = Pick<
-  LogFilters,
-  "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id" | "prompt" | "prompt_version"
+export type InspectorFilter = SearchPatch<
+  Pick<
+    LogFilters,
+    | "status"
+    | "model"
+    | "provider"
+    | "alias"
+    | "key"
+    | "member"
+    | "tag"
+    | "source_id"
+    | "prompt"
+    | "prompt_version"
+    | "client_session"
+    | "client_prompt"
+    | "client_agent"
+  >
 >;
 
 export function LogInspector({
@@ -362,6 +378,75 @@ function Named({ name, id }: { name: string; id: string }) {
         {id}
       </Text>
     </span>
+  );
+}
+
+// The session, prompt and agent of the client app that sent the request, each a filter away from the requests it shares them with.
+function ClientSessionSection({ session: c, onFilter }: { session: LogClientSessionView; onFilter: (filter: InspectorFilter) => void }) {
+  const only = (filter: InspectorFilter) => () => onFilter({ client_prompt: undefined, client_agent: undefined, ...filter });
+  return (
+    <Section title={t("logs.inspector.session", "Session")} spacing="none">
+      <KeyValue
+        layout="stacked"
+        className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2"
+        items={[
+          {
+            label: t("logs.filter.session", "Session"),
+            value: (
+              <Filtered label={t("logs.inspector.onlySession", "Show only this session's requests")} onFilter={only({ client_session: c.id })}>
+                <Long mono>{c.id}</Long>
+              </Filtered>
+            ),
+            copy: c.id,
+          },
+          ...(c.request_class ? [{ label: t("logs.filter.requestKind", "Request kind"), value: requestClassLabel(c.request_class) }] : []),
+          ...(c.prompt_id
+            ? [
+                {
+                  label: t("logs.filter.userPrompt", "User prompt"),
+                  value: (
+                    <Filtered
+                      label={t("logs.inspector.onlyUserPrompt", "Show only the requests of this user prompt")}
+                      onFilter={only({ client_session: c.id, client_prompt: c.prompt_id })}
+                    >
+                      <Long mono>{c.prompt_id}</Long>
+                    </Filtered>
+                  ),
+                  copy: c.prompt_id,
+                },
+              ]
+            : []),
+          {
+            label: t("logs.filter.agent", "Agent"),
+            value: c.agent_id ? (
+              <Filtered
+                label={t("logs.inspector.onlyAgent", "Show only this agent's requests")}
+                onFilter={only({ client_session: c.id, client_agent: c.agent_id })}
+              >
+                <Named name={c.agent_type ?? c.agent_id} id={c.agent_id} />
+              </Filtered>
+            ) : (
+              agentLabel(null, null)
+            ),
+          },
+          ...(c.parent_agent_id
+            ? [
+                {
+                  label: t("logs.inspector.startedBy", "Started by"),
+                  value: (
+                    <Filtered
+                      label={t("logs.inspector.onlyParentAgent", "Show only the requests of the agent that started it")}
+                      onFilter={only({ client_session: c.id, client_agent: c.parent_agent_id })}
+                    >
+                      <Long mono>{c.parent_agent_id}</Long>
+                    </Filtered>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+    </Section>
   );
 }
 
@@ -802,6 +887,7 @@ function Overview({
           ]}
         />
       </Section>
+      {e.client_session && <ClientSessionSection session={e.client_session} onFilter={onFilter} />}
       <FeedbackSection org={org} project={project} e={e} keyName={keyName} />
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
