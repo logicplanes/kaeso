@@ -20,6 +20,7 @@ import { isApiError } from "~/api/errors";
 import { ENDPOINTS, logErrorsQuery, logsInfiniteQuery, type LogFilters } from "~/api/queries/logs";
 import type { CatalogueModelView, ErrorGroupView, LogView } from "~/api/generated/types";
 import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
+import { SessionSummary, requestClassChoices, sessionAgentChoices, sessionChoices, sessionPromptChoices } from "./client-sessions";
 import { CLIENT_IDS, clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
@@ -105,6 +106,10 @@ type FilterId =
   | "error_message"
   | "client"
   | "guardrail_action"
+  | "client_session"
+  | "client_prompt"
+  | "client_agent"
+  | "client_request_class"
   | FlagFilterId;
 type ChoiceFilterId = Exclude<FilterId, FlagFilterId>;
 const isChoice = (id: string): id is ChoiceFilterId => id !== "fell_back";
@@ -127,6 +132,10 @@ const FILTER_IDS: FilterId[] = [
   "source",
   "source_id",
   "client",
+  "client_session",
+  "client_prompt",
+  "client_agent",
+  "client_request_class",
   "response_cache",
   "min_duration_ms",
   "min_cost",
@@ -173,6 +182,10 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   stream: (v) => ({ stream: v === undefined ? undefined : v === "true" }),
   source: (v) => ({ source: v as LogFilters["source"] }),
   source_id: (source_id) => ({ source_id }),
+  client_session: (client_session) => ({ client_session, client_prompt: undefined, client_agent: undefined }),
+  client_prompt: (client_prompt) => ({ client_prompt }),
+  client_agent: (client_agent) => ({ client_agent }),
+  client_request_class: (client_request_class) => ({ client_request_class }),
 };
 const filterLabel = (id: FilterId): string =>
   ({
@@ -204,6 +217,10 @@ const filterLabel = (id: FilterId): string =>
     fell_back: t("logs.filter.fellBack", "Fell back"),
     endpoint: t("logs.filter.endpoint", "Endpoint"),
     min_cost: t("logs.filter.minCost", "Cost at least"),
+    client_session: t("logs.filter.session", "Session"),
+    client_prompt: t("logs.filter.userPrompt", "User prompt"),
+    client_agent: t("logs.filter.agent", "Agent"),
+    client_request_class: t("logs.filter.requestKind", "Request kind"),
   })[id];
 
 // The names an app may send: each alias, and each model's id with and without its provider. A
@@ -381,6 +398,14 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                               ? messageChoices(commonErrors.data ?? [], filters.error_message)
                               : id === "client"
                                 ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
+                                : id === "client_session"
+                                  ? sessionChoices(logged, filters.client_session)
+                                  : id === "client_prompt"
+                                    ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
+                                    : id === "client_agent"
+                                      ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
+                                      : id === "client_request_class"
+                                        ? requestClassChoices(filters.client_request_class)
                                 : id === "guardrail_action"
                                   ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
                                   : id === "endpoint"
@@ -425,8 +450,12 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             ? sources.name(value)
             : (choice(id).find((c) => c.value === value)?.label ?? value);
   // Reported by offers the project's sources, so it shows where there are some, or one is chosen.
+  // A session's prompts and agents are offered once a session is chosen, as a prompt's versions are once a prompt is.
   const filterIds = FILTER_IDS.filter(
-    (id) => (id !== "source_id" || sources.sources.length > 0 || filters.source_id) && (id !== "prompt_version" || filters.prompt),
+    (id) =>
+      (id !== "source_id" || sources.sources.length > 0 || filters.source_id) &&
+      (id !== "prompt_version" || filters.prompt) &&
+      ((id !== "client_prompt" && id !== "client_agent") || filters.client_session || filters[id]),
   );
   const filterDefs: FilterDef[] = filterIds.map((id) =>
     !isChoice(id)
@@ -456,7 +485,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     id === "tag" ||
                     id === "feedback" ||
                     id === "prompt" ||
-                    id === "source_id",
+                    id === "source_id" ||
+                    id === "client_session",
                   ...(id === "error_message"
                     ? {
                         operator: t("logs.filter.contains", "contains"),
@@ -571,17 +601,24 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         keyName={keyName}
         setSearch={setSearch}
         above={
-          filters.failed === true && (
-            <div className="mx-16 my-12">
-              <CommonErrors
-                org={org}
-                project={project}
-                filters={filters}
-                providerName={catalog.name}
-                onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
-              />
-            </div>
-          )
+          <>
+            {filters.client_session && (
+              <div className="mx-16 my-12">
+                <SessionSummary org={org} project={project} filters={filters} onPick={(pick) => setSearch({ ...pick, log: undefined })} />
+              </div>
+            )}
+            {filters.failed === true && (
+              <div className="mx-16 my-12">
+                <CommonErrors
+                  org={org}
+                  project={project}
+                  filters={filters}
+                  providerName={catalog.name}
+                  onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
+                />
+              </div>
+            )}
+          </>
         }
         table={{
           density,

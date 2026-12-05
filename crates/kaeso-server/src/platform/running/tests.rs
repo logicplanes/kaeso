@@ -26,6 +26,7 @@ fn snap(n: i64) -> Snap {
         alias: Some("fast".into()),
         stream: true,
         tags: vec!["eval-42".into()],
+        client_session: None,
         first_output_ms: None,
         input_tokens: Some(1200),
         output_tokens: 0,
@@ -370,6 +371,48 @@ fn the_request_logs_other_filters_apply_as_they_do_there() {
         &starting
     ));
     assert_eq!(view(&starting).principal_kind, "service_account");
+}
+
+#[test]
+fn a_client_sessions_filters_keep_only_its_running_requests() {
+    let mut s = snap(10);
+    s.client_session = Some(crate::model_api::client_session::ClientSession {
+        session: "session-1".into(),
+        prompt: Some("prompt-1".into()),
+        agent: Some("agent-1".into()),
+        parent_agent: None,
+        agent_type: Some("Explore".into()),
+        request_class: Some("subagent".into()),
+    });
+    let keeps = Filter {
+        client_session: Some("session-1".into()),
+        client_prompt: Some("prompt-1".into()),
+        client_agent: Some("agent-1".into()),
+        client_request_class: Some("subagent".into()),
+        ..Filter::default()
+    };
+    assert!(matches(&keeps, &s));
+    for drops in [
+        Filter {
+            client_session: Some("session-2".into()),
+            ..Filter::default()
+        },
+        Filter {
+            client_prompt: Some("prompt-2".into()),
+            ..Filter::default()
+        },
+        Filter {
+            client_agent: Some("agent-2".into()),
+            ..Filter::default()
+        },
+        Filter {
+            client_request_class: Some("main".into()),
+            ..Filter::default()
+        },
+    ] {
+        assert!(!matches(&drops, &s), "{drops:?}");
+    }
+    assert!(!matches(&keeps, &snap(10)), "a request without a session");
 }
 
 #[test]

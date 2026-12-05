@@ -16,7 +16,7 @@ pub const TOOLSETS: &[Toolset] = &[
     },
     Toolset {
         name: "logs",
-        summary: "The request log in depth: errors, exports, tool calls, feedback, log settings and deletions",
+        summary: "The request log in depth: errors, client sessions, exports, tool calls, feedback, log settings and deletions",
     },
     Toolset {
         name: "models",
@@ -293,6 +293,7 @@ mod tests {
             ("get_project_logs", "core"),
             ("get_project_logs_running", "core"),
             ("get_project_logs_errors", "logs"),
+            ("get_project_logs_sessions", "logs"),
             ("get_org_logs_settings", "logs"),
             ("get_org_limits_models", "models"),
             ("patch_org_limit", "limits"),

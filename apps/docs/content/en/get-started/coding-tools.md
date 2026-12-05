@@ -33,7 +33,8 @@ Point Claude Code at your install in `~/.claude/settings.json`:
     "ANTHROPIC_AUTH_TOKEN": "sk-kso-…",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5"
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5",
+    "CLAUDE_CODE_GATEWAY_HINT_HEADERS": "1"
   }
 }
 ```
@@ -41,6 +42,7 @@ Point Claude Code at your install in `~/.claude/settings.json`:
 - `ANTHROPIC_AUTH_TOKEN` sends the key as a bearer token, which Kaeso accepts. Claude Code then skips its own sign-in.
 - The three model variables choose what the `opus`, `sonnet` and `haiku` choices call. Claude Code also uses the Haiku model for background tasks, so all three must be in the project's catalogue.
 - A model variable can also name an alias of the project or an OpenAI model. Kaeso translates the requests.
+- `CLAUDE_CODE_GATEWAY_HINT_HEADERS` also sends each request's user prompt and kind, so the request log can split a session by prompt ([follow a session](../console/request-logs.md#follow-a-session)). Claude Code 2.1.283 and later send both.
 
 > [!WARNING]
 > Keep the key in your user settings or your shell profile. A project's settings file gets committed, and everyone who can read the repository could use the key.

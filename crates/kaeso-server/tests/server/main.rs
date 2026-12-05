@@ -13,6 +13,7 @@ mod batches;
 mod best_routes;
 mod caches;
 mod catalogue;
+mod client_sessions;
 mod common;
 mod compression;
 mod concurrent_changes;

@@ -492,6 +492,13 @@ const messages = (): Rule[] => [
   rule("errors.logErrorMessage", () => t("errors.logErrorMessage", "`error_message` must be 1 to 200 characters.")),
   rule("errors.limitOneToFifty", () => t("errors.limitOneToFifty", "`limit` must be 1 to 50.")),
   rule("errors.logTag", () => t("errors.logTag", "`tag` must be 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`.")),
+  rule("errors.logClientId", (v) => t("errors.logClientId", "`{field}` must be 1 to 128 printable ASCII characters.", v)),
+  rule("errors.logClientRequestClass", () =>
+    t("errors.logClientRequestClass", "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`."),
+  ),
+  rule("errors.limitOneToFiveHundred", () => t("errors.limitOneToFiveHundred", "`limit` must be 1 to 500.")),
+  rule("errors.sessionsByValues", () => t("errors.sessionsByValues", "Use `session`, `prompt` or `agent`.")),
+  rule("errors.sessionsSortValues", () => t("errors.sessionsSortValues", "Use `recent`, `started` or `cost`.")),
   rule("errors.timelineGroupValues", () => t("errors.timelineGroupValues", "Group by `project` or a field of the request log, such as `model` or `status`.")),
   rule("errors.timelineGroupValuesProject", () =>
     t("errors.timelineGroupValuesProject", "Group by a field of the request log, such as `model`, `status` or `response_cache`."),

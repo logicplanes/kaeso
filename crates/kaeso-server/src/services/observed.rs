@@ -21,6 +21,7 @@ use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::model_api::client_session::ClientSession;
 use crate::model_api::hooks::{Caller, Source as Origin};
 use crate::state::AppState;
 
@@ -154,6 +155,8 @@ pub struct ObservedRequest {
     /// The client names a provider Kaeso can't tell, such as a local model server, so neither
     /// the kind's usual provider nor a seller of the model is assumed.
     pub unguessed: bool,
+    /// The client's session and prompt the request belongs to, when the record names them.
+    pub client_session: Option<ClientSession>,
 }
 
 /// What a record can leave to a later batch of its source: clients export in batches, so a
@@ -1366,6 +1369,7 @@ async fn record_request(
     o.ttfb = r.ttfb;
     o.user_agent = r.client.clone();
     o.tags = r.tags.clone();
+    o.client_session = r.client_session.clone().map(Box::new);
     o.upstream_request_id = r.provider_request_id.as_deref().map(|id| cut(id, MAX_NAME));
     let kept = source
         .content

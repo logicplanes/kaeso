@@ -10,6 +10,7 @@ use tokio_util::sync::CancellationToken;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::model_api::client_session::ClientSession;
 use crate::model_api::hooks::{Outcome, Source};
 
 pub mod publish;
@@ -81,6 +82,7 @@ struct Facts {
     alias: Option<String>,
     stream: bool,
     tags: Vec<String>,
+    client_session: Option<Box<ClientSession>>,
 }
 
 impl Facts {
@@ -98,6 +100,7 @@ impl Facts {
             alias: o.alias.clone(),
             stream: o.stream,
             tags: o.tags.clone(),
+            client_session: o.client_session.clone(),
         }
     }
 }
@@ -169,6 +172,7 @@ impl Entry {
             alias: facts.alias,
             stream: facts.stream,
             tags: facts.tags,
+            client_session: facts.client_session.map(|c| *c),
             first_output_ms: known(self.first_output_ms.load(Ordering::Relaxed)),
             input_tokens: known(self.input_tokens.load(Ordering::Relaxed)),
             output_tokens: self.output_tokens.load(Ordering::Relaxed),
@@ -204,6 +208,9 @@ pub struct Snap {
     pub alias: Option<String>,
     pub stream: bool,
     pub tags: Vec<String>,
+    /// Left out by gateways of versions before it, which other replicas may still run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_session: Option<ClientSession>,
     pub first_output_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: u64,

@@ -39,9 +39,10 @@ For anything else, go from wide to narrow. Each tool has a `get_project_…` twi
 
 Days and buckets are UTC. Costs are USD strings; `null` means you lack the right to see costs, not that nothing was spent. `converted_cost` is the same amount in the organization's `currency`, the one the console shows the user, so quote that. The timeline reaches back only as far as the organization keeps logs; use usage for older periods.
 
-## Requests running now and feedback
+## Running requests, sessions and feedback
 
 - `get_project_logs_running` answers at once with the requests running now: their model, phase, time so far and tokens. Call it again to see what changed; finished requests are in `get_project_logs`.
+- `get_project_logs_sessions` sums the requests a client app such as Claude Code tied to a session: one entry per session, or, with `client_session` and `by=prompt` or `by=agent`, one per user prompt or agent of that session, with tokens and cost. The log's `client_session`, `client_prompt` and `client_agent` filters list those requests.
 - Apps and members score requests: a number from 0 to 1, or `true` or `false`, under a name such as `helpful`. `get_project_log_feedback` reads a request's scores, and `post_project_log_feedback` sets one, replacing the score of that name. The log's `feedback`, `min_score` and `max_score` filters find scored requests.
 
 ## Prompts, datasets and evals

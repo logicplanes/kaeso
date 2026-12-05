@@ -18,6 +18,7 @@ use uuid::Uuid;
 use super::access::Ctx;
 use super::error::{ApiError, ApiResult};
 use super::logs::LogFilter;
+use crate::model_api::client_session::ClientSession;
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
 use crate::services::running::{Phase, Snap, Watcher, publish};
@@ -224,8 +225,22 @@ pub(crate) fn matches(f: &Filter, s: &Snap) -> bool {
         && f.endpoint.as_ref().is_none_or(|e| *e == s.endpoint)
         && f.tag.as_ref().is_none_or(|t| s.tags.contains(t))
         && f.client.as_ref().is_none_or(|c| *c == s.client)
+        && client_session_matches(f, s.client_session.as_ref())
         // Requests a source reported are logged after they ran; the gateway's own have no source.
         && f.source_id.is_none_or(|id| id.is_nil())
+}
+
+fn client_session_matches(f: &Filter, c: Option<&ClientSession>) -> bool {
+    let named = |want: &Option<String>, have: Option<&String>| {
+        want.as_ref().is_none_or(|w| have == Some(w))
+    };
+    named(&f.client_session, c.map(|c| &c.session))
+        && named(&f.client_prompt, c.and_then(|c| c.prompt.as_ref()))
+        && named(&f.client_agent, c.and_then(|c| c.agent.as_ref()))
+        && named(
+            &f.client_request_class,
+            c.and_then(|c| c.request_class.as_ref()),
+        )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

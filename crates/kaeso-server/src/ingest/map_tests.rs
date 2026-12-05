@@ -52,6 +52,12 @@ fn claude_codes_api_requests_become_requests_with_its_own_token_counts() {
     assert_eq!(r.client.as_deref(), Some("claude-cli/2.1.322"));
     assert_eq!(r.email.as_deref(), Some("ada@example.com"));
     assert_eq!(r.prompt, None, "a redacted prompt is no prompt");
+    let session = r.client_session.as_ref().unwrap();
+    assert_eq!(session.session, "00000000-0000-4000-8000-000000000003");
+    assert_eq!(
+        session.prompt.as_deref(),
+        Some("c0f14404-0d62-47cb-9da0-658ab44b068f")
+    );
     assert!(
         b.tool_calls.is_empty(),
         "Read is a built-in tool, not an MCP one"
@@ -120,6 +126,13 @@ fn codex_counts_a_request_once_its_usage_arrives_with_the_cache_taken_out() {
     assert!(r.wants.iter().any(|w| w.what == Wanted::Provider));
     assert_eq!((r.tokens.input, r.tokens.output), (37, 11));
     assert_eq!(r.client.as_deref(), Some("codex_cli_rs/0.171.0"));
+    assert!(
+        r.client_session
+            .as_ref()
+            .is_some_and(|c| !c.session.is_empty() && c.prompt.is_none()),
+        "the conversation is the session: {:?}",
+        r.client_session
+    );
     assert_eq!(
         r.ttfb,
         Some(Duration::from_millis(34)),
@@ -772,6 +785,14 @@ fn grok_builds_requests_count_their_cache_price_and_turn() {
     );
     assert_eq!(b.requests[2].status, 429);
     assert_ne!(b.requests[0].external_id, b.requests[1].external_id);
+    let session = |i: usize| {
+        b.requests[i]
+            .client_session
+            .as_ref()
+            .map(|c| (c.session.as_str(), c.prompt.as_deref()))
+    };
+    assert_eq!(session(0), Some(("s1", Some("p1"))));
+    assert_eq!(session(2), None, "the error names no session");
     assert_eq!(b.tool_calls.len(), 2, "only MCP tools: {b:#?}");
     assert_eq!(
         (

@@ -33,7 +33,8 @@ order: 2
     "ANTHROPIC_AUTH_TOKEN": "sk-kso-…",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5"
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5",
+    "CLAUDE_CODE_GATEWAY_HINT_HEADERS": "1"
   }
 }
 ```
@@ -41,6 +42,7 @@ order: 2
 - `ANTHROPIC_AUTH_TOKEN` 以 Bearer 令牌发送密钥，Kaeso 接受这种方式。Claude Code 随后会跳过自己的登录。
 - 三个模型变量决定 `opus`、`sonnet` 和 `haiku` 选项调用哪个模型。Claude Code 还会用 Haiku 模型执行后台任务，因此这三个模型都必须在项目目录中。
 - 模型变量也可以填写项目的别名或 OpenAI 模型，Kaeso 会转换请求。
+- `CLAUDE_CODE_GATEWAY_HINT_HEADERS` 还会发送每个请求的用户提示词和类型，让请求日志能按提示词拆分会话（见[跟踪会话](../console/request-logs.md#跟踪会话)）。Claude Code 2.1.283 及更高版本会同时发送这两项。
 
 > [!WARNING]
 > 请把密钥放在用户设置或 shell 配置文件中。项目的设置文件会被提交，能读取该仓库的任何人都可能使用这个密钥。

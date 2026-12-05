@@ -30,12 +30,24 @@ Reading the logs needs the right **View request logs**.
 
 With **Live** on, a request appears the moment it arrives, while it still runs. Its row says **Running** where its status will be, with the time it has run so far, and what it does now: **Starting**, **Waiting for the provider**, **Streaming**, **Thinking**, **Writing a tool call**, **Trying again** or **Falling back**. A stream counts its output tokens as they arrive, with the tokens a second; the input is Kaeso's estimate of what it sent. When the request ends, its row shows its status and duration, then fills in with its log entry in the same place.
 
-- The filters that a request matches before it ends apply, such as key, member, model, provider, endpoint and tag. Filters on how a request ended, such as status, cost or duration, show no running requests.
+- The filters that a request matches before it ends apply, such as key, member, model, provider, endpoint, tag and session. Filters on how a request ended, such as status, cost or duration, show no running requests.
 - Choosing a running request opens it with the time, output and tries so far; the rest appears when it ends.
 - The page shows the 100 newest running requests, also those on the other gateways of an install that runs several. It stops watching while its tab is in the background.
 - A screen reader hears how many requests are running, at most every ten seconds.
 
 The page reads them from `logs/running`, a stream of server-sent events with no content ([Platform API](../api/platform-api.md#routes)).
+
+## Follow a session
+
+A coding tool such as Claude Code sends dozens of requests in one session: main turns, subagent turns, compactions and titles. Kaeso keeps the session, user prompt and agent each request names, so the log shows them together.
+
+- Claude Code names its session and subagents in the `x-claude-code-session-id` and `x-claude-code-agent-id` headers of every request. With `CLAUDE_CODE_GATEWAY_HINT_HEADERS` set to `1`, it also names the user prompt and the kind of each request ([set up Claude Code](../get-started/coding-tools.md#set-up-claude-code)).
+- [Sources](../sources/index.md) report the sessions of Claude Code, Codex, Gemini CLI and Grok Build, and the user prompts of all but Codex.
+- **Session** keeps one session's requests. It offers the sessions of the requests shown, and a request's **Session** section sets it too. With a session chosen, **User prompt** and **Agent** narrow it further. **Request kind** keeps the main conversation, subagent turns, workflows, compactions or side requests such as titles.
+- With a session chosen, a summary above the list shows its requests, tokens and cost in the time range. **By prompt** lists its user prompts in order, and **By agent** its main agent and each subagent, each with its requests, tokens and cost. Choosing one lists its requests; choosing it again lists the whole session.
+- Kaeso keeps the ids as the client sent them. It leaves out a value over 128 characters or with other than printable ASCII, and the request still goes through.
+
+The page reads them from `logs/sessions`, which takes the request log's filters. The usage timeline's `group_by=client_session` splits a project's spend by session ([Platform API](../api/platform-api.md#routes)). The CSV export has the columns `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` and `client_request_class`.
 
 ## Find a tool call
 

@@ -258,7 +258,7 @@ Clients senden die Beschreibung jedes gelisteten Tools mit jedem Modellaufruf, d
 | Toolset | Tools für |
 | --- | --- |
 | `core` | Organisationen und Projekte, Nutzung, das Anfrageprotokoll und die laufenden Anfragen sowie die Modelle, Aliase und Schlüssel eines Projekts; immer gelistet |
-| `logs` | Das Anfrageprotokoll im Detail: Fehler, Exporte, Tool-Aufrufe, Feedback, Protokolleinstellungen und Löschungen |
+| `logs` | Das Anfrageprotokoll im Detail: Fehler, Client-Sitzungen, Exporte, Tool-Aufrufe, Feedback, Protokolleinstellungen und Löschungen |
 | `models` | Die Modelle und Modelllinien eines Projekts, der Modellkatalog, Abkündigungen und Lebenszyklus |
 | `aliases` | Alias-Routen: anlegen, ändern, löschen und nachverfolgen |
 | `keys` | API-Schlüssel, Dienstkonten, Quellen, Schlüsselrichtlinien und Plattform-Schlüssel |

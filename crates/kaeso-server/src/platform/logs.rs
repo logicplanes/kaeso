@@ -29,6 +29,7 @@ use super::error::{ApiError, ApiResult};
 use super::json::Body as JsonBody;
 use super::keys::creator_of;
 use super::pagination::{List, PageParams};
+use crate::model_api::client_session;
 use crate::platform::audit::Action;
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
@@ -724,6 +725,20 @@ pub struct LogFilter {
     pub prompt_version: Option<u32>,
     #[doc = "Only the requests of this eval run, its judge's included."]
     pub eval: Option<EvalRunId>,
+    #[doc = "Only the requests of this session of a client app, such as the\n\
+        `x-claude-code-session-id` Claude Code sends."]
+    #[param(example = "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1")]
+    pub client_session: Option<String>,
+    #[doc = "Only the requests that serve this user prompt of a client session, such as\n\
+        the `x-claude-code-prompt-id` Claude Code sends."]
+    pub client_prompt: Option<String>,
+    #[doc = "Only the requests this agent of a client session sent, such as the\n\
+        `x-claude-code-agent-id` Claude Code sends for a subagent."]
+    pub client_agent: Option<String>,
+    #[doc = "Only requests of this kind, as the client app names it: Claude Code sends\n\
+        `main`, `subagent`, `workflow`, `compaction` or `auxiliary`."]
+    #[param(example = "compaction")]
+    pub client_request_class: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -893,6 +908,14 @@ impl LogFilter {
             prompt_name: self.prompt.clone().filter(|_| self.prompt_id().is_none()),
             prompt_version: self.prompt_version()?,
             eval_run_id: self.eval.map(|e| e.uuid()),
+            client_session: client_id_filter("client_session", self.client_session.as_deref())?,
+            client_prompt: client_id_filter("client_prompt", self.client_prompt.as_deref())?,
+            client_agent: client_id_filter("client_agent", self.client_agent.as_deref())?,
+            client_request_class: self
+                .client_request_class
+                .as_deref()
+                .map(class_filter)
+                .transpose()?,
         })
     }
 
@@ -944,6 +967,28 @@ impl LogFilter {
             min: self.min_score,
             max: self.max_score,
         }))
+    }
+}
+
+fn client_id_filter(field: &str, id: Option<&str>) -> ApiResult<Option<String>> {
+    match id {
+        None => Ok(None),
+        Some(id) if client_session::valid_id(id) => Ok(Some(id.to_owned())),
+        Some(_) => Err(ApiError::invalid(
+            field,
+            format!("`{field}` must be 1 to 128 printable ASCII characters."),
+        )),
+    }
+}
+
+fn class_filter(c: &str) -> ApiResult<String> {
+    if client_session::valid_class(c) {
+        Ok(c.to_owned())
+    } else {
+        Err(ApiError::invalid(
+            "client_request_class",
+            "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`.",
+        ))
     }
 }
 
@@ -1059,6 +1104,33 @@ pub struct LogPromptView {
     pub version: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(
+    description = "The session, prompt and agent of the client app, such as Claude Code, that sent a request."
+)]
+pub struct LogClientSessionView {
+    #[doc = "The session's id, such as Claude Code's `x-claude-code-session-id`."]
+    #[schema(example = "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1")]
+    pub id: String,
+    #[doc = "The user prompt the request serves, subagent turns included; `null` for a\n\
+        request the client tied to no prompt, such as a session title. Claude Code sends\n\
+        it only with `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`."]
+    pub prompt_id: Option<String>,
+    #[doc = "The agent that sent the request; `null` for the session's main agent."]
+    pub agent_id: Option<String>,
+    #[doc = "The agent that started that agent; `null` unless it is nested."]
+    pub parent_agent_id: Option<String>,
+    #[doc = "What kind of agent sent it, such as `Explore`, `Plan` or `general-purpose`;\n\
+        `null` for the main agent, and for a subagent's compactions and side requests."]
+    #[schema(example = "Explore")]
+    pub agent_type: Option<String>,
+    #[doc = "What the request is to the client: Claude Code sends `main`, `subagent`,\n\
+        `workflow`, `compaction` or `auxiliary`, only with\n\
+        `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; `null` when it sent none."]
+    #[schema(example = "main")]
+    pub request_class: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "A request log entry.")]
 pub struct LogView {
@@ -1121,6 +1193,10 @@ pub struct LogView {
     pub prompt: Option<LogPromptView>,
     #[doc = "The eval run the request was part of; `null` for every other request."]
     pub eval_run_id: Option<EvalRunId>,
+    #[doc = "The session, prompt and agent of the client app that sent the request, from\n\
+        headers such as Claude Code's `x-claude-code-session-id`, or as a source reported\n\
+        them; `null` when it named no session."]
+    pub client_session: Option<LogClientSessionView>,
     #[doc = "Streamed."]
     pub stream: bool,
     #[doc = "The request's status: the HTTP status sent to the app; for a stream\n\
@@ -1586,6 +1662,14 @@ fn view(r: &LogRow) -> LogView {
             version: r.prompt_version,
         }),
         eval_run_id: (!r.eval_run_id.is_nil()).then(|| EvalRunId::from_uuid(r.eval_run_id)),
+        client_session: none(&r.client_session_id).map(|id| LogClientSessionView {
+            id,
+            prompt_id: none(&r.client_prompt_id),
+            agent_id: none(&r.client_agent_id),
+            parent_agent_id: none(&r.client_parent_agent_id),
+            agent_type: none(&r.client_agent_type),
+            request_class: none(&r.client_request_class),
+        }),
         media: (!r.media_unit.is_empty()).then(|| MediaView {
             unit: r.media_unit.clone(),
             input: r.media_input,
@@ -1796,6 +1880,175 @@ pub async fn errors(
     )))
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct SessionsParams {
+    #[doc = "`session` (one entry per session), `prompt` (one per user prompt, and one for\n\
+        each session's requests of no prompt) or `agent` (one per agent, and one for each\n\
+        session's main agent); `session` when left out. With `client_session`, `prompt` and\n\
+        `agent` split one session."]
+    #[param(example = "prompt")]
+    pub by: Option<String>,
+    #[doc = "`recent` (the latest request first), `started` (the earliest first request\n\
+        first, as they happened) or `cost` (the most expensive first); `recent` when left out."]
+    #[param(example = "started")]
+    pub sort: Option<String>,
+    #[doc = "How many entries to return, from 1 to 500; 100 when left out."]
+    #[param(minimum = 1, maximum = 500)]
+    pub limit: Option<u32>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "The requests of one session, user prompt or agent of a client app.")]
+pub struct ClientGroupView {
+    #[doc = "The session's, prompt's or agent's id; `null` for the requests a session tied\n\
+        to no prompt, such as its title, or for those of its main agent."]
+    pub id: Option<String>,
+    #[doc = "The session the entry belongs to."]
+    #[schema(example = "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1")]
+    pub session_id: String,
+    #[doc = "Model requests, refusals included."]
+    pub requests: u64,
+    #[doc = "Of those, the ones answered with a status of 400 or above."]
+    pub failed: u64,
+    #[doc = "Uncached input tokens."]
+    pub input_tokens: u64,
+    #[doc = "Output tokens (reasoning included)."]
+    pub output_tokens: u64,
+    #[doc = "Cache reads."]
+    pub cache_read_tokens: u64,
+    #[doc = "Cache writes."]
+    pub cache_write_tokens: u64,
+    #[doc = "Reasoning tokens."]
+    pub reasoning_tokens: u64,
+    #[doc = "Cost in USD at the prices of request time."]
+    #[schema(value_type = String, example = "1.284")]
+    pub cost: String,
+    #[doc = "How many of its requests have a cost Kaeso doesn't know, which `cost` leaves out."]
+    pub cost_unknown: u64,
+    #[doc = "`cost` in `currency`, at the ECB rate of the day of its latest request; the same\n\
+        as `cost` in USD."]
+    #[schema(example = "1.19")]
+    pub converted_cost: Option<String>,
+    #[doc = "The organization's currency, which `converted_cost` is in."]
+    #[schema(example = "EUR")]
+    pub currency: String,
+    #[doc = "When its first request started."]
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String)]
+    pub first_at: OffsetDateTime,
+    #[doc = "When its latest request started."]
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String)]
+    pub last_at: OffsetDateTime,
+    #[doc = "With `by=agent`, the agent's type, such as `Explore`; `null` otherwise, for the\n\
+        main agent, and when the client named none."]
+    #[schema(example = "Explore")]
+    pub agent_type: Option<String>,
+    #[doc = "With `by=agent`, the agent that started this one; `null` otherwise and unless it\n\
+        is nested."]
+    pub parent_agent_id: Option<String>,
+    #[doc = "The kinds of request it holds, as the client named them, such as `main` and\n\
+        `compaction`, in alphabetical order."]
+    pub request_classes: Vec<String>,
+    #[doc = "Up to five of the models that answered, in alphabetical order."]
+    pub models: Vec<String>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/orgs/{org}/projects/{project}/logs/sessions",
+    summary = "The sessions of client apps such as Claude Code, or one session by prompt or agent.",
+    description = "The requests the filters keep that a client app tied to a session, with\n\
+    their tokens and cost: one entry per session, or with `by=prompt` or `by=agent` per user\n\
+    prompt or agent within its session. Claude Code names its session and agents in the\n\
+    `x-claude-code-*` headers of every request, and its prompts and request kinds with\n\
+    `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; sources report the sessions and prompts of\n\
+    Claude Code, Codex, Gemini CLI and Grok Build. To split one session, pass its id as\n\
+    `client_session`; to list its requests, pass the same filters to the request log. The\n\
+    filters are the request log's.",
+    tag = "logs",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), SessionsParams, LogFilter),
+    responses((status = 200, body = List<ClientGroupView>))
+)]
+pub async fn sessions(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_p): Path<(String, String)>,
+    Query(params): Query<SessionsParams>,
+    Query(f): Query<LogFilter>,
+) -> ApiResult<Json<List<ClientGroupView>>> {
+    let limit = params.limit.unwrap_or(100);
+    if !(1..=500).contains(&limit) {
+        return Err(ApiError::invalid("limit", "`limit` must be 1 to 500."));
+    }
+    let by = match params.by.as_deref() {
+        None | Some("session") => ch::ClientGroupBy::Session,
+        Some("prompt") => ch::ClientGroupBy::Prompt,
+        Some("agent") => ch::ClientGroupBy::Agent,
+        Some(_) => {
+            return Err(ApiError::invalid(
+                "by",
+                "Use `session`, `prompt` or `agent`.",
+            ));
+        }
+    };
+    let order = match params.sort.as_deref() {
+        None | Some("recent") => ch::ClientGroupOrder::Recent,
+        Some("started") => ch::ClientGroupOrder::Started,
+        Some("cost") => ch::ClientGroupOrder::Cost,
+        Some(_) => {
+            return Err(ApiError::invalid(
+                "sort",
+                "Use `recent`, `started` or `cost`.",
+            ));
+        }
+    };
+    let p = &ctx.project()?.project;
+    let money = Money::of(&state, &ctx.org()?.org.currency);
+    let groups = ch::client_groups(
+        log_store(&state)?,
+        p.org_id,
+        p.id,
+        &f.filter(&money)?,
+        by,
+        order,
+        limit,
+    )
+    .await
+    .map_err(unavailable)?;
+    let none = |s: String| (!s.is_empty()).then_some(s);
+    Ok(Json(List::complete(
+        groups
+            .into_iter()
+            .map(|g| {
+                let cost = cost_from_raw(g.cost);
+                ClientGroupView {
+                    id: none(g.key),
+                    session_id: g.session_id,
+                    requests: g.requests,
+                    failed: g.failed,
+                    input_tokens: g.input_tokens,
+                    output_tokens: g.output_tokens,
+                    cache_read_tokens: g.cache_read_tokens,
+                    cache_write_tokens: g.cache_write_tokens,
+                    reasoning_tokens: g.reasoning_tokens,
+                    cost: cost.to_string(),
+                    cost_unknown: g.cost_unknown,
+                    converted_cost: money.text_on(cost, g.last_at.date()),
+                    currency: money.code.clone(),
+                    first_at: g.first_at,
+                    last_at: g.last_at,
+                    agent_type: none(g.agent_type),
+                    parent_agent_id: none(g.parent_agent_id),
+                    request_classes: g.request_classes,
+                    models: g.models,
+                }
+            })
+            .collect(),
+    )))
+}
+
 #[utoipa::path(
     get,
     path = "/orgs/{org}/projects/{project}/logs/{log}",
@@ -1849,7 +2102,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -2001,6 +2254,20 @@ fn csv_line(v: &LogView, money: &Money) -> String {
         number(v.prompt.as_ref().map(|p| u64::from(p.version))),
         Text(v.eval_run_id.map(|e| e.to_string()).unwrap_or_default()),
     ])
+    .chain({
+        let c = v.client_session.as_ref();
+        let text = |f: fn(&LogClientSessionView) -> Option<&String>| {
+            Text(c.and_then(f).cloned().unwrap_or_default())
+        };
+        [
+            text(|c| Some(&c.id)),
+            text(|c| c.prompt_id.as_ref()),
+            text(|c| c.agent_id.as_ref()),
+            text(|c| c.parent_agent_id.as_ref()),
+            text(|c| c.agent_type.as_ref()),
+            text(|c| c.request_class.as_ref()),
+        ]
+    })
     .collect::<Vec<_>>();
     let mut line = cells
         .iter()

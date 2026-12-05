@@ -2,6 +2,7 @@ pub(crate) mod accounts;
 pub mod auth;
 mod batch_limits;
 pub(crate) mod batches;
+pub mod client_session;
 mod elevenlabs;
 pub mod errors;
 mod feedback;
