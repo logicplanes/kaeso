@@ -84,7 +84,7 @@ Kaeso prüft jedes zutreffende Limit in einem Schritt: die Raten und Budgets des
 | --- | --- |
 | Über einer Rate | 429 mit `Retry-After` |
 | Über einem harten Budget | 429. Die Meldung sagt, wann das Budget zurückgesetzt wird |
-| Unter einem Ausgabenbudget, mit einer Funktion, die es nicht bepreisen kann | 403, mit dem Namen der Funktion ([Funktionen, die ein Ausgabenbudget nicht bepreisen kann](../console/limits-and-budgets.md#funktionen-die-ein-ausgabenbudget-nicht-bepreisen-kann)) |
+| Unter einem Ausgabenbudget, mit einer Funktion, die es nicht bepreisen kann | 403, mit dem Namen der Funktion ([Funktionen, die ein Ausgabenbudget nicht bepreisen kann](limits.md#funktionen-die-ein-ausgabenbudget-nicht-bepreisen-kann)) |
 | Über einem weichen Budget | Die Anfrage geht durch. Weiche Budgets warnen nur |
 | Valkey nicht erreichbar | 503 mit `Retry-After: 5` (529 im Anthropic-Format) für eine Anfrage unter einem harten Budget, protokolliert als `overloaded`. Jede andere Anfrage geht ungeprüft durch |
 | Die Limits des Projekts lassen sich nicht laden | 503 für jede Anfrage, weil Kaeso nicht erkennen kann, welche Limits gelten |
