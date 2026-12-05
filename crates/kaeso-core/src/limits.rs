@@ -914,11 +914,12 @@ impl WorstCase {
         provider: &crate::providers::ProviderRef,
         run: crate::cost::ProviderRun,
     ) -> WorstCase {
-        let mut prices = prices.clone();
+        let mut prices = std::borrow::Cow::Borrowed(prices);
         if run.long_context {
-            prices.context_limit = prices
+            let window = prices
                 .context_limit
                 .map(|c| c.max(crate::cost::LONG_CONTEXT_TOKENS));
+            prices.to_mut().context_limit = window;
         }
         let worst = WorstCase::continuing(request, body_bytes, earlier, &prices, provider);
         if run.searches == 0 && !run.long_context {
@@ -1005,7 +1006,7 @@ impl WorstCase {
             _ => return WorstCase::FREE,
         };
         let usage = kaeso_kpp::Usage::new(input, output.unwrap_or(0));
-        let mut priced = prices.clone();
+        let mut priced = crate::cost::token_prices(prices);
         // The model may spend all of its output on reasoning.
         priced.output_price = [prices.output_price, prices.reasoning_price]
             .into_iter()
@@ -1169,7 +1170,7 @@ impl WorstCase {
         };
         let mut priced = Fields {
             unit_prices: dearest,
-            ..prices.clone()
+            ..prices.clone().into_owned()
         };
         priced.input_price = input_price;
         let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use kaeso_kpp::{RequestKind, Usage};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -24,6 +26,25 @@ const ONE_HOUR_WRITE_FACTOR: Decimal = Decimal::from_parts(2, 0, 0, false, 0);
 // OpenAI bills a cache write kept for 12 hours at 2.5 times the input price:
 // https://developers.openai.com/api/docs/guides/prompt-caching
 const TWELVE_HOUR_WRITE_FACTOR: Decimal = Decimal::from_parts(25, 0, 0, false, 1);
+
+// Only the prices `cost` reads, so a copy to change allocates nothing. Tiers stay behind too:
+// pass prices `prices_for_prompt` already chose for the prompt.
+pub fn token_prices(prices: &Fields) -> Fields {
+    Fields {
+        input_price: prices.input_price,
+        output_price: prices.output_price,
+        cache_read_price: prices.cache_read_price,
+        cache_write_price: prices.cache_write_price,
+        cache_write_1h_price: prices.cache_write_1h_price,
+        input_image_price: prices.input_image_price,
+        output_image_price: prices.output_image_price,
+        cache_read_image_price: prices.cache_read_image_price,
+        input_audio_price: prices.input_audio_price,
+        output_audio_price: prices.output_audio_price,
+        reasoning_price: prices.reasoning_price,
+        ..Fields::default()
+    }
+}
 
 pub fn one_hour_cache_write_price(prices: &Fields) -> Option<Decimal> {
     prices.cache_write_1h_price.or_else(|| {
@@ -101,7 +122,9 @@ pub fn at_share(prices: &Fields, percent: u8) -> Fields {
     out
 }
 
-pub fn prices_for_prompt(prices: &Fields, prompt_tokens: u64) -> Fields {
+// Every request is priced several times over, so a model without a tier for its prompt keeps
+// its own prices instead of a copy of everything it lists.
+pub fn prices_for_prompt(prices: &Fields, prompt_tokens: u64) -> Cow<'_, Fields> {
     let tier = prices
         .price_tiers
         .iter()
@@ -109,9 +132,9 @@ pub fn prices_for_prompt(prices: &Fields, prompt_tokens: u64) -> Fields {
         .filter(|t| prompt_tokens > t.context_above)
         .max_by_key(|t| t.context_above);
     let Some(tier) = tier else {
-        return prices.clone();
+        return Cow::Borrowed(prices);
     };
-    Fields {
+    Cow::Owned(Fields {
         input_price: tier.input_price.or(prices.input_price),
         output_price: tier.output_price.or(prices.output_price),
         cache_read_price: tier.cache_read_price.or(prices.cache_read_price),
@@ -123,7 +146,7 @@ pub fn prices_for_prompt(prices: &Fields, prompt_tokens: u64) -> Fields {
         }),
         price_tiers: None,
         ..prices.clone()
-    }
+    })
 }
 
 pub fn unpriced_model(
@@ -1366,8 +1389,12 @@ mod tests {
         let prices = tiered();
         let at = prices_for_prompt(&prices, 272_000);
         assert_eq!(
-            at, prices,
+            *at, prices,
             "a prompt of exactly 272,000 tokens is not above it"
+        );
+        assert!(
+            matches!(at, Cow::Borrowed(_)),
+            "a prompt below every tier keeps the model's own prices, not a copy"
         );
         let below = prices_for_prompt(&prices, 1_000);
         assert_eq!(
@@ -1416,7 +1443,10 @@ mod tests {
             price_tiers: None,
             ..prices.clone()
         };
-        assert_eq!(prices_for_prompt(&untiered, 10_000_000), untiered);
+        assert!(matches!(
+            prices_for_prompt(&untiered, 10_000_000),
+            Cow::Borrowed(p) if *p == untiered
+        ));
     }
 
     #[test]
@@ -1480,6 +1510,43 @@ mod tests {
             usd,
             ..UnitPrice::default()
         }
+    }
+
+    #[test]
+    fn token_prices_price_every_count_as_the_whole_price_list_does() {
+        let full = Fields {
+            input_price: Some(dec!(3)),
+            output_price: Some(dec!(15)),
+            cache_read_price: Some(dec!(0.3)),
+            cache_write_price: Some(dec!(3.75)),
+            cache_write_1h_price: Some(dec!(6)),
+            input_image_price: Some(dec!(4)),
+            output_image_price: Some(dec!(30)),
+            cache_read_image_price: Some(dec!(0.4)),
+            input_audio_price: Some(dec!(10)),
+            output_audio_price: Some(dec!(20)),
+            reasoning_price: Some(dec!(18)),
+            unit_prices: Some(vec![unit("image", "output", dec!(0.04))]),
+            context_limit: Some(200_000),
+            ..Fields::default()
+        };
+        let mut usage = Usage::new(3_000_000, 2_000_000);
+        usage.cache_read_tokens = 1_000_000;
+        usage.cache_write_tokens = 3_000_000;
+        let mut writes = kaeso_kpp::CacheWriteBreakdown::new(1_000_000, 1_000_000);
+        writes.ephemeral_12h = 1_000_000;
+        usage.cache_write_breakdown = Some(writes);
+        usage.input_image_tokens = Some(500_000);
+        usage.input_audio_tokens = Some(250_000);
+        usage.output_image_tokens = Some(500_000);
+        usage.output_audio_tokens = Some(250_000);
+        usage.reasoning_tokens = Some(500_000);
+        usage.cache_read_image_tokens = Some(200_000);
+
+        let tokens = token_prices(&full);
+        assert!(tokens.unit_prices.is_none() && tokens.context_limit.is_none());
+        assert!(cost(&usage, &full) > Decimal::ZERO);
+        assert_eq!(cost(&usage, &tokens), cost(&usage, &full));
     }
 
     #[test]
