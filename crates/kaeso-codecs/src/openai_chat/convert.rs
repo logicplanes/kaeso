@@ -725,6 +725,9 @@ pub(crate) fn decode_tool_call(
         .or(generated_id)
         .unwrap_or_default();
     let mut block = ToolCallBlock::new(id, name_back(&function.name), arguments);
+    if !from_provider {
+        block.cache = extra.get("cache_control").and_then(cache_control_hint);
+    }
     block.extras = extras_of(origin, extra, verbatim);
     add_nested(&mut block.extras, "function", fn_extra, fn_verbatim);
     if let Some(literal) = literal {
