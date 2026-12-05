@@ -4,6 +4,46 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-05
+
+Kaeso 0.7.6 fixes the gateway count in the anonymous usage report after a restart, and makes Kilo Code, OpenCode and Claude Code work better with models in other formats. The docs gain integration guides, guides for moving from LiteLLM or Helicone, and a reorganised set of entry pages. The docs build moves to a DOMPurify release that fixes a high-severity bypass. Nothing in this release requires changes when you upgrade.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.5...v0.7.6](https://github.com/logicplanes/kaeso/compare/v0.7.5...v0.7.6)
+
+### Added
+
+#### Documentation
+
+- A new Integrations section has guides for OpenClaw, LibreChat, Pydantic AI, Mastra and Promptfoo. Two further guides cover moving from LiteLLM or Helicone, with tables that map their settings and headers to Kaeso's. The Get started index and the front page link the new pages. ([#1759](https://github.com/logicplanes/kaeso/pull/1759))
+
+### Changed
+
+- The reason given for an advisory ignore in `deny.toml` and `osv-scanner.toml` now says crypto-bigint 0.7, so the repository's version check no longer reads it as a Kaeso version. This concerns the repository's checks only; no ignore changed. ([#1746](https://github.com/logicplanes/kaeso/pull/1746))
+- The UI library's `ThemeProvider` leaves the page root alone on mount when its `data-theme` is already the one it would set, which removes a redundant restyle of the whole page on each load. Transitions are still held when the theme really changes: a switch in the theme menu, a system change, or a mount where the page's theme differs from the stored one. ([#1749](https://github.com/logicplanes/kaeso/pull/1749))
+
+#### Documentation
+
+- The performance page shows the newest benchmark run, with Kaeso 0.7.0 to 0.7.5 each run as its own gateway next to LiteLLM Rust, LiteLLM Python, Bifrost and Portkey. It reports 4% fewer requests a second for 0.7.5 than 0.7.4 on that machine (7% with request logs) and says what is known about the cause. ([#1750](https://github.com/logicplanes/kaeso/pull/1750))
+- The documentation writing guide says what every page does, limits tables to short facts, and adds parameter entries for settings, request fields, commands and errors that each need a description. It also sets the tool tabs for coding-tool setups. ([#1752](https://github.com/logicplanes/kaeso/pull/1752))
+- Docs tables whose rows carry prose are drawn as entries, a name with its facts and description, instead of squeezed columns. A `####` heading that is one code span starts a parameter entry drawn the same way, and the site frame is about 2 kB gzipped smaller per language. ([#1753](https://github.com/logicplanes/kaeso/pull/1753))
+- The docs open with a path for every reader, and the quick start ends with a step that connects a coding tool. The installer's details move to a new section on the installation page, the coding tools page gets a short section per tool, and the sidebar groups follow the reader's path; no page address changes. ([#1754](https://github.com/logicplanes/kaeso/pull/1754))
+- The core guides open with what you achieve. The deep reference on what a running request holds against a budget moves to a new page, How limits work, and the provider keys guide groups providers by what a key needs. ([#1755](https://github.com/logicplanes/kaeso/pull/1755))
+
+### Fixed
+
+- A usage report sent soon after a restart counts only the gateways that run, not the one the restart replaced. A gateway now sends the report only after running for 15 minutes, counts only from its own start, and removes its row from `gateway_replicas` when it shuts down. Before, turning the report on and restarting could report `"replicas": "2-3"` for a single gateway. A gateway that crashes while others keep running still counts for up to 15 minutes in their reports. ([#1748](https://github.com/logicplanes/kaeso/pull/1748))
+
+#### KPP
+
+- Kilo Code and OpenCode now work with Claude models through the OpenAI-compatible provider. The `cache_control` they put on a message, a replayed tool call or a `tool` message becomes a cache breakpoint instead of being refused with `Unsupported`. It may be dropped for other formats when it parses as a hint (`type: ephemeral`, optional `ttl` of `5m` or `1h`), any other value is still refused, and Chat providers get every key as written. ([#1756](https://github.com/logicplanes/kaeso/pull/1756))
+- Claude Code recovers by itself when a model in another format can't take context editing or a task budget. When the request's `anthropic-beta` header carries the field's beta value, Kaeso's refusal ends with `capability_rejected: beta_header:<value>`, and Claude Code retries without it. Without the header the message is unchanged, and the existing hint about disabling Claude Code's experimental betas stays for clients that don't read the token. ([#1758](https://github.com/logicplanes/kaeso/pull/1758))
+
+### Security
+
+- The docs build uses DOMPurify 3.5.1, which fixes a high-severity `SAFE_FOR_TEMPLATES` bypass in versions before 3.5.0. DOMPurify comes in only through `mermaid`, which the docs build runs in its own scripts to draw diagrams, so it never ships in a page. ([#1745](https://github.com/logicplanes/kaeso/pull/1745))
+
 ## [0.7.5] - 2026-12-04
 
 Kaeso 0.7.5 adds a prompt library, datasets and evals, organization-level limits and budgets, SAML 2.0 sign-in, and support for OpenAI's Realtime API and Anthropic's Message Batches API. Guardrails now check every request that carries text, every TLS connection prefers hybrid post-quantum key exchange, and MCP agents start with a lean tool list. Many fixes make coding tools such as Codex, Gemini CLI and the Grok Build TUI work with more models, and several fixes address failures of ClickHouse and PostgreSQL. Two changes need a look before upgrading: apps that pass `lucide` icons to the UI library's `Icon`, and installs with allowed networks, which now also hold agents and MCP portal sign-ins.
@@ -2031,7 +2071,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.6
 [0.7.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5
 [0.7.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.4
 [0.7.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.3
