@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { AppFrame, Link, Separator, TableOfContents, Text } from "@logicplanes/kaeso-ui";
 import { useText } from "~/i18n/text";
-import type { PageMeta } from "~/markdown/ast";
+import type { PageLink, PageMeta } from "~/markdown/ast";
 import { Markdown } from "~/markdown/render";
 import { LegalLinks } from "~/shell/legal-links";
 import { usePageTitle } from "~/shell/title";
 import type { LoadedPage } from "./load";
 
-export function DocPage({ meta, content, editBase }: LoadedPage) {
+export function DocPage({ meta, content, editBase, prev, next }: LoadedPage) {
   usePageTitle(meta.title);
   useEffect(() => {
     const id = decodeURIComponent(location.hash.slice(1));
@@ -28,7 +28,7 @@ export function DocPage({ meta, content, editBase }: LoadedPage) {
           </header>
           <Separator className="mt-32" />
           {content.blocks.length > 0 && <Markdown blocks={content.blocks} className="mt-32" />}
-          <PageFooter meta={meta} editBase={editBase} />
+          <PageFooter meta={meta} editBase={editBase} prev={prev} next={next} />
         </article>
         <div className="hidden w-200 shrink-0 xl:block">{content.toc.length > 1 && <TableOfContents items={content.toc} className="sticky top-64" />}</div>
       </div>
@@ -36,17 +36,17 @@ export function DocPage({ meta, content, editBase }: LoadedPage) {
   );
 }
 
-function PageFooter({ meta, editBase }: { meta: PageMeta; editBase: string }) {
+function PageFooter({ meta, editBase, prev, next }: { meta: PageMeta; editBase: string; prev?: PageLink | undefined; next?: PageLink | undefined }) {
   const t = useText();
   return (
     <footer className="mt-80 flex flex-col gap-40">
-      {(meta.prev || meta.next) && (
+      {(prev || next) && (
         <nav aria-label={t("page.steps")} className="grid grid-cols-2 gap-12">
           <div className="flex min-w-0">
-            {meta.prev && <Step to={meta.prev} label={t("page.previous")} name={t("page.previousStep").replace("{title}", meta.prev.title)} />}
+            {prev && <Step to={prev} label={t("page.previous")} name={t("page.previousStep").replace("{title}", prev.title)} />}
           </div>
           <div className="flex min-w-0 justify-end">
-            {meta.next && <Step to={meta.next} label={t("page.next")} name={t("page.nextStep").replace("{title}", meta.next.title)} end />}
+            {next && <Step to={next} label={t("page.next")} name={t("page.nextStep").replace("{title}", next.title)} end />}
           </div>
         </nav>
       )}
@@ -63,7 +63,7 @@ function PageFooter({ meta, editBase }: { meta: PageMeta; editBase: string }) {
   );
 }
 
-function Step({ to, label, name, end = false }: { to: { path: string; title: string }; label: string; name: string; end?: boolean }) {
+function Step({ to, label, name, end = false }: { to: PageLink; label: string; name: string; end?: boolean }) {
   return (
     <Link href={to.path} variant="card" aria-label={name} className={`w-full min-w-0 ${end ? "items-end text-right" : "items-start"}`}>
       <Text variant="small" tone="tertiary">

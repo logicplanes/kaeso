@@ -218,19 +218,14 @@ export function buildSite(contentDir: string, repoRoot: string, options: SiteOpt
 
   const order = nav.flatMap((g) => g.items.map((i) => i.path));
   const ordered = order.flatMap((path) => byPath.get(path) ?? []);
-  const metas: PageMeta[] = ordered.map((page, i) => {
-    const prev = ordered[i - 1];
-    const next = ordered[i + 1];
-    return {
-      path: page.path,
-      title: page.meta.title,
-      description: page.meta.description,
-      label: page.label,
-      file: page.rel,
-      ...(prev ? { prev: { path: prev.path, title: prev.meta.title } } : {}),
-      ...(next ? { next: { path: next.path, title: next.meta.title } } : {}),
-    };
-  });
+  // In reading order: the site's pages record keeps it, and a page's previous and next follow from it.
+  const metas: PageMeta[] = ordered.map((page) => ({
+    path: page.path,
+    title: page.meta.title,
+    description: page.meta.description,
+    label: page.label,
+    file: page.rel,
+  }));
 
   const search: SearchEntry[] = ordered.map((page) => {
     const section = sectionOf.get(page.path);

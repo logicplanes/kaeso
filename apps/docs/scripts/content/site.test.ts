@@ -64,10 +64,10 @@ describe("buildSite", () => {
         ],
       },
     ]);
-    const keys = site.metas.find((m) => m.path === "/guides/keys");
-    expect(keys).toMatchObject({ file: "content/guides/keys.md", prev: { path: "/guides", title: "Guides" }, next: { path: "/guides/provider-keys" } });
-    expect(site.metas[0]?.prev).toBeUndefined();
-    expect(site.metas.at(-1)?.next).toBeUndefined();
+    const keys = site.metas.findIndex((m) => m.path === "/guides/keys");
+    expect(site.metas[keys]).toMatchObject({ file: "content/guides/keys.md" });
+    expect(site.metas[keys - 1]?.path).toBe("/guides");
+    expect(site.metas[keys + 1]?.path).toBe("/guides/provider-keys");
     expect(site.search.find((s) => s.path === "/reference/models")?.section).toBe("Reference");
   });
 
