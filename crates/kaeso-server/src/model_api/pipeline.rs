@@ -2511,11 +2511,12 @@ async fn attempt(
         upstream_request_id: None,
         lifecycle: lifecycle_headers(state, entry),
     };
+    // `fail(stage)` is made for every step that may fail; only a failure takes a copy of `served`.
     let fail = |stage: Stage| {
-        let served = served.clone();
+        let served = &served;
         move |err: KppError| Failure {
             err,
-            served,
+            served: served.clone(),
             stage,
             provider_said: None,
             dropped: false,
@@ -3008,10 +3009,10 @@ async fn attempt(
         ..served.clone()
     };
     let fail = |stage: Stage| {
-        let served = served.clone();
+        let served = &served;
         move |err: KppError| Failure {
             err,
-            served,
+            served: served.clone(),
             stage,
             provider_said: None,
             dropped: false,
@@ -3266,10 +3267,10 @@ async fn attempt(
         ..served.clone()
     };
     let fail = |stage: Stage| {
-        let served = served.clone();
+        let served = &served;
         move |err: KppError| Failure {
             err,
-            served,
+            served: served.clone(),
             stage,
             provider_said: None,
             dropped: false,
