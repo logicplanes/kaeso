@@ -27,7 +27,7 @@ flowchart TD
 | `frontmatter.ts` | The four frontmatter fields, with a message for each mistake |
 | `slug.ts` | GitHub's heading anchors and the addresses made from file names |
 | `compile.ts` | One page: marked's lexer with raw HTML off, then the page format of `src/markdown/ast.ts`, with links checked, code groups made from consecutive fences with a `tab`, link cards made from lists of page links, and search words collected |
-| `site.ts` | One language: addresses, the sidebar, previous and next, relative links resolved as GitHub resolves them, images and their sizes |
+| `site.ts` | One language: addresses, the sidebar, the pages in reading order, relative links resolved as GitHub resolves them, images and their sizes |
 | `docs.ts` | Every language, and the check that they hold the same pages in the same order |
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | The diagrams: their Mermaid configuration from Kaeso's tokens, their drawing in headless Chromium, and `pnpm --filter kaeso-docs diagrams` |
 | `plugin.ts` | The Vite plugin: virtual modules, reloads in development, an HTML file per page and language, the `404.html` files and the sitemap |
@@ -53,9 +53,18 @@ A `mermaid` block becomes two static SVG files at build time, so no Mermaid code
 
 The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diagram's source, the Mermaid version and the configuration. A build without Chromium only reads them. The page shows both with `ThemeImage`, and the one for the current theme is displayed.
 
+## Tables and entries
+
+`src/markdown/render.tsx` decides how a table reads, so authors write plain Markdown tables:
+
+- A table of three or more columns whose rows carry prose becomes a list of entries at every width. Prose means a column after the first that averages over about 40 characters, or has a cell over 90; a Chinese character counts as two.
+- In an entry, the first cell is the name, in mono when it holds only code. Mostly short columns stand beside it as facts, and the rest is its description below.
+- Other tables of three or more columns stay tables from 640 pixels wide and become the same entries on phones.
+- A `####` heading that is one code span starts a parameter entry, drawn the same way. A paragraph right after it that holds ` · ` is its meta line, and the entry runs to the next heading.
+
 ## Loading
 
-`src/router.tsx` has one route tree per language. Its layout loads the language's site module, which holds the sidebar and every page's title and description, so the sidebar paints with the frame and never shifts. Every address loads its page's own chunk.
+`src/router.tsx` has one route tree per language. Its layout loads the language's site module, which holds the sidebar and every page's title and description, so the sidebar paints with the frame and never shifts. The module lists the pages in reading order, so a page's previous and next are its neighbours there. Every address loads its page's own chunk.
 
 - Hovering or focusing a link loads the page's chunk (`defaultPreload: "intent"`), so pages open at once.
 - The search and its index load a moment after the first paint. What someone types before it has loaded becomes its query.
