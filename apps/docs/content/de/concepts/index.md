@@ -1,7 +1,7 @@
 ---
 title: Konzepte
 description: Die Begriffe dieser Seiten kennenlernen und erfahren, wie Kaeso mit Anfragen, Formaten und Rechten umgeht.
-order: 2
+order: 4
 ---
 
 Diese Seiten erklären, wie Kaeso arbeitet, damit Sie wissen, was Sie erwartet, bevor Sie sich darauf verlassen. Jede Seite dieser Dokumentation verwendet die Begriffe unten im selben Sinn.

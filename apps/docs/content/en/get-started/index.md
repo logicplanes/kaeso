@@ -1,13 +1,31 @@
 ---
 title: Get started
-description: Install Kaeso, send your first request, and connect your apps and coding tools.
+description: Install Kaeso and send your first request, or connect to a Kaeso your team already runs.
 order: 1
 ---
 
-These pages take you from an empty server to apps and coding tools that call models through Kaeso. Start with the quick start, then connect what you build.
+Kaeso runs on a server, and apps and coding tools call it with a Kaeso API key. Where you start depends on whether you run Kaeso yourself.
+
+## Run Kaeso yourself
+
+Follow the [quick start](quick-start.md). It installs Kaeso on a server with one command, connects your first provider and ends with a request that Kaeso answers. To try Kaeso first, you can install it on your own computer instead.
+
+## Use a Kaeso your team runs
+
+You need three things, from the person who runs it or from your project's **API keys** page, if your role lets you open it:
+
+- The address of the install, such as `https://kaeso.example.com`.
+- An API key for your project, `sk-kso-…`.
+- The name of a model in that project, such as `claude-haiku-4-5`.
+
+Put the key in your shell, then follow [coding tools](coding-tools.md) or [calling models](calling-models.md):
+
+```bash
+export KAESO_API_KEY=sk-kso-…
+```
 
 ## Next steps
 
-- [Quick start](quick-start.md): Install Kaeso with Docker Compose, connect a provider and send your first request.
-- [Calling models](calling-models.md): Call models from your app with the OpenAI, Anthropic and Google Gen AI SDKs, or with curl.
-- [Coding tools](coding-tools.md): Point Claude Code, Codex and other coding tools at your install.
+- [Quick start](quick-start.md): Install Kaeso, connect a provider and send your first request from code or your coding tool.
+- [Coding tools](coding-tools.md): Point Claude Code, Codex, Grok Build (formerly Cursor), OpenCode and other tools at Kaeso.
+- [Calling models](calling-models.md): Call any model in your project with the OpenAI, Anthropic or Google Gen AI SDK, or with curl.

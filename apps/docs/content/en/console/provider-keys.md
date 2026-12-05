@@ -1,7 +1,7 @@
 ---
 title: Provider keys
 description: Connect your organization's keys for model providers, and choose which projects use each one.
-order: 3
+order: 1
 ---
 
 Provider keys are your organization's keys for the [model providers Kaeso calls](../concepts/supported-providers.md). Kaeso stores them encrypted under the install's master key and never shows them again. Apps never see them: they call Kaeso with [API keys](api-keys.md) instead.

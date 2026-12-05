@@ -6,9 +6,44 @@ order: 3
 
 Der [Schnellstart](../get-started/quick-start.md) installiert das neueste Release mit einem Befehl auf einem Server. Diese Seite zeigt jeden Schritt dieses Befehls, was Sie anders machen können, und die Befehle, die Sie auf einer Installation ausführen.
 
+## Das Installationsskript
+
+Der Schnellstart führt das Installationsskript mit Ihrer Domain aus:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain kaeso.example.com
+```
+
+Es geht diese Schritte durch und hält mit einem Hinweis an, was zu beheben ist, wenn einer fehlschlägt:
+
+1. Es startet Docker Desktop, OrbStack oder Colima, wenn eines davon gestoppt ist. Unter Linux bietet es an, Docker Engine zu installieren, wenn es fehlt.
+2. Es prüft, ob Ihre Domain einen DNS-Eintrag hat.
+3. Es legt einen Ordner `kaeso` an, den nur Sie lesen können, und lädt die `compose.yaml` des neuesten Releases hinein.
+4. Es schreibt `.env` mit Ihrer Domain und zufälligen Passwörtern und erzeugt den Hauptschlüssel.
+5. Es startet alle Dienste und prüft dann, ob Caddy das Zertifikat der Domain erhalten hat. Wenn nicht, erklärt es die Antwort der Zertifizierungsstelle.
+6. Es gibt den Einrichtungslink aus und öffnet ihn im Browser, wenn Sie es auf Ihrem eigenen Rechner ausführen.
+
+Diese Optionen ändern, was es tut:
+
+| Option | Wirkung |
+| --- | --- |
+| `--domain <domain>` | Die Domain, unter der Kaeso antwortet; standardmäßig `localhost`. Ein Port wie `:80` liefert reines HTTP hinter [einem anderen Proxy](domains-and-tls.md) |
+| `--public-url <url>` | Die Adresse, die Menschen öffnen, wenn sie nicht `https://` und die Domain ist |
+| `--dir <folder>` | Der Ordner für die Installation statt `./kaeso` |
+| `--version <version>` | Ein anderes Release als das neueste stabile ([ein bestimmtes Release](#ein-bestimmtes-release-installieren)) |
+| `--install-docker` | Installiert Docker Engine unter Linux ohne Rückfrage |
+| `--no-open` | Öffnet den Einrichtungslink nicht im Browser |
+| `--no-setup-link` | Lässt den Einrichtungslink aus der Ausgabe weg, für Logs, die sie aufbewahren |
+| `--no-updater` | Lässt den [Updater](upgrades.md#der-updater) aus, sodass Kaeso nur von Hand aktualisiert wird |
+| `--update` | Aktualisiert eine bestehende Installation ([Upgrades](upgrades.md)) |
+
+Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen und den Hauptschlüssel und lässt das Gateway die Einstellungen prüfen, bevor es Kaeso startet. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
+
+Das Skript schaltet den Updater ein, sodass **Auf … aktualisieren** unter **Instanz** › **Updates** neue Releases installiert. Bis Sie [Ihren SMTP-Server eintragen](email.md), schreibt das Gateway seine E-Mails nur in sein Log, Anmeldelinks und Einladungen kommen also nicht an.
+
 ## Von Hand installieren
 
-Das [Installationsskript](../get-started/quick-start.md#kaeso-installieren) erledigt diese Schritte für Sie. Gehen Sie sie selbst durch, um Ordner, Passwörter und E-Mail-Einstellungen unterwegs zu wählen.
+Das [Installationsskript](#das-installationsskript) erledigt diese Schritte für Sie. Gehen Sie sie selbst durch, um Ordner, Passwörter und E-Mail-Einstellungen unterwegs zu wählen.
 
 ### Die Compose-Datei herunterladen
 

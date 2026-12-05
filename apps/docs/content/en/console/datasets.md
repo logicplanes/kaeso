@@ -1,7 +1,7 @@
 ---
 title: Datasets
 description: Collect test requests with what a good reply holds, by hand, from a JSON Lines file or from the request log.
-order: 6
+order: 9
 ---
 
 The **Datasets** tab of a project's **Evals** page keeps sets of test requests. Each item is a request and, optionally, what a good reply holds, so an eval can run the same requests against models and prompt versions and score their replies.

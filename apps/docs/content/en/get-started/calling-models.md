@@ -1,7 +1,7 @@
 ---
 title: Calling models
 description: Call any model in your project with the OpenAI, Anthropic or Google Gen AI SDK, or with curl.
-order: 2
+order: 3
 ---
 
 Point the official OpenAI or Anthropic SDK, or Google's Gen AI SDK, at your install and give it a Kaeso API key. Any SDK can call any chat model in your project, whichever [provider](../concepts/providers.md) serves it, so the OpenAI SDK can call Claude.

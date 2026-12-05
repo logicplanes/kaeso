@@ -1,7 +1,7 @@
 ---
 title: 调用模型
 description: 使用 OpenAI、Anthropic 或 Google Gen AI SDK，或者用 curl，调用项目中的任意模型。
-order: 2
+order: 3
 ---
 
 把官方 OpenAI 或 Anthropic SDK，或者 Google 的 Gen AI SDK，指向您的实例，并提供一个 Kaeso API 密钥。任何 SDK 都能调用项目中的任意聊天模型，无论由哪个[服务商](../concepts/providers.md)提供，因此 OpenAI SDK 也能调用 Claude。

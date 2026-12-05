@@ -1,7 +1,7 @@
 ---
 title: Evals
 description: Senden Sie einen Datensatz an Modelle und Prompt-Versionen und vergleichen Sie die Antworten, bevor Sie ändern, was Apps erhalten.
-order: 7
+order: 10
 ---
 
 Ein Eval sendet jeden Eintrag eines [Datensatzes](datasets.md) an jeden Kandidaten, ein Modell mit optional einer [Prompt](prompts.md)-Version, und bewertet die Antworten. Seine Ergebnisse zeigen je Kandidat, wie viele Antworten jeden Bewerter bestanden haben, die mittlere Bewertung, die Kosten und die Dauer, und je Eintrag die Antworten aller Kandidaten nebeneinander.

@@ -1,7 +1,7 @@
 ---
 title: Concepts
 description: Learn the terms these pages use, and how Kaeso handles requests, formats and rights.
-order: 2
+order: 4
 ---
 
 These pages explain how Kaeso works, so you know what to expect before you rely on it. Every page of this documentation uses the terms below in the same sense.
