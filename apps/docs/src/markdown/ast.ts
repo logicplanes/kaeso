@@ -61,8 +61,11 @@ export interface PageMeta {
   description: string;
   label: string;
   file: string;
-  prev?: { path: string; title: string };
-  next?: { path: string; title: string };
+}
+
+export interface PageLink {
+  path: string;
+  title: string;
 }
 
 export interface NavItem {

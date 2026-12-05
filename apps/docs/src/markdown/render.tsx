@@ -1,27 +1,13 @@
 import { Fragment, useId, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import {
-  Banner,
-  Checkbox,
-  Code,
-  CodeBlock,
-  Figure,
-  KeyValue,
-  Link,
-  ScrollArea,
-  Separator,
-  Table,
-  Text,
-  ThemeImage,
-  VisuallyHidden,
-} from "@logicplanes/kaeso-ui";
+import { Banner, Checkbox, Code, CodeBlock, Figure, Link, ScrollArea, Separator, Table, Text, ThemeImage, VisuallyHidden } from "@logicplanes/kaeso-ui";
 import type { Locale } from "~/i18n/locales";
 import { useSiteLocale, useText, type Translate } from "~/i18n/text";
 import type { MessageKey } from "~/i18n/messages";
 import type { Block, CalloutKind, CodeTab, Inline, LinkCard, ListItem } from "./ast";
 import { chooseCodeTab, useCodeTab } from "./code-tab";
 
-type Size = "body-lg" | "body";
+type Size = "body-lg" | "body" | "small";
 interface Ctx {
   size: Size;
   tone: "default" | "secondary";
@@ -221,40 +207,165 @@ function Diagram({ b, ctx }: { b: Extract<Block, { t: "diagram" }>; ctx: Ctx }) 
 }
 
 const STACK_COLUMNS = 3;
-const BESIDE_LABEL = 48;
+const PROSE_AVERAGE = 40;
+const PROSE_CELL = 90;
+const META_CELL = 24;
 const MOSTLY_SHORT = 0.75;
+const BESIDE_LABEL = 48;
 
-function StackedTable({ b, label, ctx }: { b: Extract<Block, { t: "table" }>; label: string; ctx: Ctx }) {
-  const fits = (c: Inline[]) => width(plainText(c)) <= BESIDE_LABEL;
-  const beside = Array.from({ length: b.head.length }, (_, j) => {
-    // A long label takes the label column's whole width, and the values beside it get too little room.
-    if (width(plainText(b.head[j] ?? [])) > LONG_HEADER) return false;
-    const cells = b.rows.map((row) => row[j] ?? []).filter((c) => c.length > 0);
-    return cells.filter(fits).length >= cells.length * MOSTLY_SHORT;
+const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+
+// A table of three or more columns whose rows carry prose squeezes that prose into a narrow column, so each row
+// becomes an entry at every width: the first cell names it, short columns are its facts, the rest its description.
+export function tableAsEntries(b: Extract<Block, { t: "table" }>): boolean {
+  if (b.head.length < STACK_COLUMNS) return false;
+  return b.head.some((_, j) => {
+    if (j === 0) return false;
+    const widths = b.rows.map((row) => width(plainText(row[j] ?? [])));
+    return average(widths) > PROSE_AVERAGE || Math.max(0, ...widths) > PROSE_CELL;
   });
-  const pairs = (row: Inline[][], side: boolean) =>
-    row.flatMap((c, j) =>
-      j > 0 && c.length > 0 && (beside[j] === true && fits(c)) === side ? [{ label: inline(b.head[j] ?? [], ctx), value: inline(c, ctx), wrap: true }] : [],
-    );
+}
+
+const onlyCode = (xs: Inline[]): string | null => (xs.length === 1 && xs[0]?.t === "code" ? xs[0].v : null);
+const JOINER = /^[\s,、，/]*$/u;
+// Names alone: code spans, line breaks and the commas between them.
+const namesOnly = (xs: Inline[]) => xs.some((x) => x.t === "code") && xs.every((x) => x.t === "code" || x.t === "br" || (x.t === "text" && JOINER.test(x.v)));
+
+// The name an entry leads with: names alone in mono, like parameters, anything else as semibold text.
+function EntryName({ c, ctx, as = "div", id }: { c: Inline[]; ctx: Ctx; as?: "div" | "h4"; id?: string }) {
+  const mono = namesOnly(c);
+  const name = mono
+    ? c.map((x, i) => <Fragment key={i}>{x.t === "code" ? codeText(x.v) : x.t === "br" ? <br /> : x.t === "text" ? x.v : null}</Fragment>)
+    : inline(c, { ...ctx, size: "body" });
   return (
-    <ul aria-label={label} className="flex flex-col gap-12 sm:hidden">
-      {b.rows.map((row, r) => {
-        const side = pairs(row, true);
-        const below = pairs(row, false);
-        return (
-          <li key={r} className="flex flex-col gap-12">
-            {r > 0 && <Separator />}
-            <div className="flex flex-col gap-4">
-              <Text as="div" variant="body" weight="medium" className="wrap-break-word">
-                {inline(row[0] ?? [], ctx)}
-              </Text>
-              {side.length > 0 && <KeyValue items={side} />}
-              {below.length > 0 && <KeyValue layout="stacked" items={below} />}
+    <Text as={as} id={id} variant="body" weight="semibold" mono={mono} className="scroll-mt-24 wrap-break-word">
+      {id && !hasLink(c) ? (
+        <Link href={`#${id}`} variant="heading">
+          {name}
+        </Link>
+      ) : (
+        name
+      )}
+    </Text>
+  );
+}
+
+function RowEntries({ b, label, ctx, className }: { b: Extract<Block, { t: "table" }>; label: string; ctx: Ctx; className?: string }) {
+  // A column of mostly short values is a fact beside the name; its rare long value wraps there too.
+  const meta = b.head.map((h, j) => {
+    if (j === 0 || width(plainText(h)) > LONG_HEADER) return false;
+    const cells = b.rows.map((row) => row[j] ?? []).filter((c) => c.length > 0);
+    return cells.filter((c) => width(plainText(c)) <= META_CELL).length >= cells.length * MOSTLY_SHORT;
+  });
+  const described = b.head.flatMap((_, j) => (j > 0 && !meta[j] ? [j] : []));
+  // A column of short phrases reads on one line after its header; longer prose goes under it.
+  const beside = b.head.map((_, j) => {
+    const cells = b.rows.map((row) => row[j] ?? []).filter((c) => c.length > 0);
+    return cells.filter((c) => width(plainText(c)) <= BESIDE_LABEL).length >= cells.length * MOSTLY_SHORT;
+  });
+  // One prose column, the last, is the description itself; its header would only repeat what the reader sees.
+  const lone = described.length === 1 && described[0] === b.head.length - 1 && average(b.rows.map((row) => width(plainText(row.at(-1) ?? [])))) > PROSE_AVERAGE;
+  const small: Ctx = { ...ctx, size: "small" };
+  return (
+    <ul aria-label={label} className={`flex flex-col gap-20${className ? ` ${className}` : ""}`}>
+      {b.rows.map((row, r) => (
+        <li key={r} className="flex flex-col gap-20">
+          <Separator />
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-wrap items-baseline gap-x-16 gap-y-4">
+              <EntryName c={row[0] ?? []} ctx={ctx} />
+              {b.head.map((h, j) =>
+                meta[j] && (row[j]?.length ?? 0) > 0 ? (
+                  <Text key={j} as="span" variant="small" tone="secondary" className="wrap-break-word">
+                    {inline(h, small)}{" "}
+                    <Text as="span" variant="small" tone="default">
+                      {inline(row[j] ?? [], small)}
+                    </Text>
+                  </Text>
+                ) : null,
+              )}
             </div>
-          </li>
-        );
-      })}
+            {described.map((j) =>
+              (row[j]?.length ?? 0) === 0 ? null : lone ? (
+                <Text key={j} as="div" variant={ctx.size} tone={ctx.tone} className="text-pretty wrap-break-word">
+                  {inline(row[j] ?? [], ctx)}
+                </Text>
+              ) : (
+                <div key={j} className={beside[j] ? "flex flex-wrap items-baseline gap-x-8" : "flex flex-col gap-2"}>
+                  <Text as="div" variant="small" tone="secondary" className="wrap-break-word">
+                    {inline(b.head[j] ?? [], small)}
+                  </Text>
+                  <Text as="div" variant={ctx.size} tone={ctx.tone} className="min-w-0 text-pretty wrap-break-word">
+                    {inline(row[j] ?? [], ctx)}
+                  </Text>
+                </div>
+              ),
+            )}
+          </div>
+        </li>
+      ))}
     </ul>
+  );
+}
+
+// A parameter entry, as a reference page writes it: a `####` heading that is one code span, then a meta line
+// with ` · ` between its facts, then a description up to the next heading.
+interface Entry {
+  heading: Extract<Block, { t: "heading" }>;
+  meta?: Inline[];
+  body: Block[];
+}
+
+type Part = { t: "block"; b: Block; i: number } | { t: "entries"; items: Entry[]; i: number };
+
+const isEntryHeading = (b: Block | undefined): b is Extract<Block, { t: "heading" }> => b?.t === "heading" && b.level === 4 && onlyCode(b.c) !== null;
+const isMetaLine = (b: Block | undefined): b is Extract<Block, { t: "paragraph" }> =>
+  b?.t === "paragraph" && b.c.some((x) => x.t === "text" && x.v.includes(" · "));
+
+export function parts(bs: Block[]): Part[] {
+  const out: Part[] = [];
+  for (let i = 0; i < bs.length;) {
+    const b = bs[i];
+    if (!b) break;
+    if (!isEntryHeading(b)) {
+      out.push({ t: "block", b, i });
+      i++;
+      continue;
+    }
+    const entry: Entry = { heading: b, body: [] };
+    let j = i + 1;
+    if (isMetaLine(bs[j])) entry.meta = (bs[j] as Extract<Block, { t: "paragraph" }>).c;
+    if (entry.meta) j++;
+    while (j < bs.length && bs[j]?.t !== "heading") entry.body.push(bs[j++] as Block);
+    const last = out.at(-1);
+    if (last?.t === "entries") last.items.push(entry);
+    else out.push({ t: "entries", items: [entry], i });
+    i = j;
+  }
+  return out;
+}
+
+function Entries({ items, ctx }: { items: Entry[]; ctx: Ctx }) {
+  const body: Ctx = { ...ctx, size: "body" };
+  return (
+    <div className="flex flex-col gap-20">
+      {items.map((e) => (
+        <div key={e.heading.id} className="flex flex-col gap-20">
+          <Separator />
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-wrap items-baseline gap-x-16 gap-y-4">
+              <EntryName as="h4" id={e.heading.id} c={e.heading.c} ctx={ctx} />
+              {e.meta && (
+                <Text as="p" variant="small" tone="secondary" className="text-pretty wrap-break-word">
+                  {inline(e.meta, { ...ctx, size: "small" })}
+                </Text>
+              )}
+            </div>
+            {e.body.length > 0 && <div className="flex min-w-0 flex-col gap-12">{blocks(e.body, body)}</div>}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -345,10 +456,12 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
     }
     case "table": {
       const cell: Ctx = { ...ctx, size: "body", tone: "default", cell: true };
-      const short = shortColumns(b.rows, b.head.length);
       const columns = b.head.map(plainText).join(LIST_SEPARATOR[ctx.locale]);
-      const stacked = b.head.length >= STACK_COLUMNS;
       const label = ctx.tableLabel ?? ctx.t("page.table").replace("{columns}", columns);
+      const entryCtx: Ctx = { ...ctx, size: "body", tone: "default" };
+      if (tableAsEntries(b)) return <RowEntries key={i} b={b} label={label} ctx={entryCtx} />;
+      const short = shortColumns(b.rows, b.head.length);
+      const stacked = b.head.length >= STACK_COLUMNS;
       return (
         <Fragment key={i}>
           <ScrollArea orientation="horizontal" aria-label={label} {...(stacked ? { className: "max-sm:hidden" } : {})}>
@@ -379,7 +492,7 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
               </Table.Body>
             </Table>
           </ScrollArea>
-          {stacked && <StackedTable b={b} label={label} ctx={cell} />}
+          {stacked && <RowEntries b={b} label={label} ctx={entryCtx} className="sm:hidden" />}
         </Fragment>
       );
     }
@@ -432,9 +545,11 @@ export function Markdown({ blocks: bs, className, lang }: { blocks: Block[]; cla
   const labels = tableLabels(bs, t, locale);
   return (
     <div lang={lang} className={`flex min-w-0 flex-col gap-16${className ? ` ${className}` : ""}`}>
-      {bs.map((b, i) => {
-        const tableLabel = labels.get(i);
-        return block(b, i, { size: "body-lg", tone: "default", t, locale, ...(tableLabel ? { tableLabel } : {}) });
+      {parts(bs).map((part) => {
+        const ctx: Ctx = { size: "body-lg", tone: "default", t, locale };
+        if (part.t === "entries") return <Entries key={part.i} items={part.items} ctx={ctx} />;
+        const tableLabel = labels.get(part.i);
+        return block(part.b, part.i, tableLabel ? { ...ctx, tableLabel } : ctx);
       })}
     </div>
   );

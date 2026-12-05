@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Block, Inline } from "./ast";
 import { TextProvider } from "~/i18n/text";
-import { Markdown, diagramMinWidth } from "./render";
+import { Markdown, diagramMinWidth, tableAsEntries } from "./render";
 import { CODE_TAB_STORAGE_KEY, forgetCodeTab } from "./code-tab";
 
 const draw = (blocks: Block[]) => render(<Markdown blocks={blocks} />).container;
@@ -202,7 +202,7 @@ describe("Markdown", () => {
   });
 
   it("draws a table as a named region with its headers and cells, and lets only long identifiers break at their underscores", () => {
-    const summary = "Start the gateway, the console and the databases with Docker Compose, then send the first request";
+    const summary = "Start every service with Compose";
     draw([
       {
         t: "table",
@@ -217,7 +217,7 @@ describe("Markdown", () => {
           [
             [{ t: "link", kind: "page", href: "/get-started/coding-tools", c: [{ t: "text", v: "Coding tools" }] }],
             [{ t: "code", v: "KAESO_METRICS_LISTEN" }],
-            [{ t: "link", kind: "external", href: "https://kaeso.app/", c: [{ t: "text", v: "Point Claude Code, Codex and other tools at the install" }] }],
+            [{ t: "link", kind: "external", href: "https://kaeso.app/", c: [{ t: "text", v: "Point tools at the install" }] }],
           ],
         ],
       },
@@ -226,7 +226,7 @@ describe("Markdown", () => {
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Page", "Setting", "What to do"]);
     expect(table.getByRole("link", { name: "Quick start" })).toHaveAttribute("href", "/get-started/quick-start");
     expect(table.getByRole("cell", { name: summary })).toBeInTheDocument();
-    expect(table.getByRole("link", { name: /Point Claude Code/ })).toHaveAttribute("href", "https://kaeso.app/");
+    expect(table.getByRole("link", { name: /Point tools/ })).toHaveAttribute("href", "https://kaeso.app/");
     expect(table.getByText("metrics_listen").querySelector("wbr")).toBeNull();
     const long = table.getByText((_, el) => el?.tagName === "CODE" && el.textContent === "KAESO_METRICS_LISTEN");
     expect(long.querySelectorAll("wbr")).toHaveLength(2);
@@ -235,8 +235,7 @@ describe("Markdown", () => {
     expect(table.getByText("metrics_listen")).toHaveClass("inline", "whitespace-nowrap");
   });
 
-  it("draws a table of three or more columns again for phones, each row its first cell over labelled values, a mostly short column's values beside their label", () => {
-    const summary = "Start the gateway, the console and the databases with Docker Compose, then send the first request";
+  it("draws a short table of three or more columns again as entries for phones, its first cell naming each, a mostly short column's values beside their header", () => {
     const text = (v: string): Inline[] => [{ t: "text", v }];
     draw([
       {
@@ -244,10 +243,9 @@ describe("Markdown", () => {
         align: ["start", "start", "start"],
         head: [text("Page"), text("Setting"), text("What to do")],
         rows: [
-          [text("Quick start"), [{ t: "code", v: "metrics_listen" }], text(summary)],
-          [text("Coding tools"), [], text(summary)],
-          [text("Upgrades"), text("listen"), text(summary)],
-          [text("Backups"), text(summary), text(summary)],
+          [text("Quick start"), [{ t: "code", v: "metrics_listen" }], text("Start every service")],
+          [text("Coding tools"), [], text("Point tools at it")],
+          [text("Upgrades"), text("listen"), text("Pull the new images")],
           [text("Email"), text("smtp_host"), text("Run the script")],
         ],
       },
@@ -262,45 +260,92 @@ describe("Markdown", () => {
     expect(list).toHaveClass("sm:hidden");
     expect(screen.getByRole("region", { name: "Table: Page, Setting, What to do" }).closest(".max-sm\\:hidden")).not.toBeNull();
     const rows = within(list).getAllByRole("listitem");
-    const pairs = (row: HTMLElement | undefined, which: string) => [...(row?.querySelectorAll(which) ?? [])].map((el) => el.textContent);
-    const lists = (row: HTMLElement | undefined) =>
-      [...(row?.querySelectorAll("dl") ?? [])].map((dl) => (dl.classList.contains("flex-col") ? "below" : "beside"));
-    expect(rows[0]).toHaveTextContent(/^Quick start/);
-    expect(pairs(rows[0], "dt, dd")).toEqual(["Setting", "metrics_listen", "What to do", summary]);
-    expect(lists(rows[0])).toEqual(["beside", "below"]);
-    expect(pairs(rows[1], "dt")).toEqual(["What to do"]);
-    expect(lists(rows[1])).toEqual(["below"]);
-    expect(pairs(rows[3], "dt")).toEqual(["Setting", "What to do"]);
-    expect(lists(rows[3])).toEqual(["below"]);
-    expect(pairs(rows[4], "dt")).toEqual(["Setting", "What to do"]);
-    expect(lists(rows[4])).toEqual(["beside", "below"]);
+    expect(rows[0]).toHaveTextContent(/^Quick startSetting metrics_listenWhat to do Start every service$/);
+    expect(rows[1]).toHaveTextContent(/^Coding toolsWhat to do Point tools at it$/);
     expect(screen.queryByRole("list", { name: "Table: Level, Requests" })).toBeNull();
   });
 
-  it("puts a column's values below their label on phones when the label is long, so short values beside it keep room", () => {
+  it("draws a table whose rows carry prose as entries at every width: the name, its short facts beside it, then its description", () => {
+    const text = (v: string): Inline[] => [{ t: "text", v }];
+    const code = (v: string): Inline[] => [{ t: "code", v }];
+    const sets = "The address of the model API, the Platform API and the health checks, which every load balancer probes.";
+    const note = "Change it only when another service already listens on that port.";
+    draw([
+      {
+        t: "table",
+        align: ["start", "start", "start"],
+        head: [text("Setting"), text("Required"), text("Sets")],
+        rows: [
+          [code("KAESO_LISTEN"), text("no"), text(sets)],
+          [code("KAESO_DOMAIN"), text("yes"), text("The install's domain.")],
+          [[...code("KAESO_SMTP_HOST"), { t: "br" }, ...code("smtp.host")], text("with email"), []],
+        ],
+      },
+      {
+        t: "table",
+        align: ["start", "start", "start", "start"],
+        head: [text("Field"), text("KPP"), text("Default"), text("Notes")],
+        rows: [[code("max_tokens"), code("sampling.max_output_tokens"), text("none"), text(note)]],
+      },
+    ]);
+    expect(screen.queryByRole("region", { name: "Table: Setting, Required, Sets" })).toBeNull();
+    const rows = within(screen.getByRole("list", { name: "Table: Setting, Required, Sets" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent(`KAESO_LISTENRequired no${sets}`);
+    const name = within(rows[0] as HTMLElement).getByText("KAESO_LISTEN", { selector: ".mono, .mono *" });
+    expect(name.closest(".mono")).toHaveClass("font-semibold");
+    expect(rows[2]).toHaveTextContent(/^KAESO_SMTP_HOSTsmtp\.hostRequired with email$/);
+    expect(rows[2]?.querySelector("br")?.closest(".mono")).toHaveClass("font-semibold");
+    expect(rows[2]?.querySelector("code")).toBeNull();
+    const field = within(screen.getByRole("list", { name: "Table: Field, KPP, Default, Notes" })).getByRole("listitem");
+    expect(field).toHaveTextContent(`max_tokensDefault noneKPPsampling.max_output_tokensNotes${note}`);
+  });
+
+  it("draws parameter entries: a fourth-level heading of one code span, its meta line and its description, up to the next heading", () => {
+    const text = (v: string): Inline => ({ t: "text", v });
+    const code = (v: string): Inline => ({ t: "code", v });
+    const c = draw([
+      { t: "heading", level: 3, id: "listening", c: [text("Listening")] },
+      { t: "heading", level: 4, id: "kaeso_listen", c: [code("KAESO_LISTEN")] },
+      { t: "paragraph", c: [code("listen"), text(" · text · default "), code("0.0.0.0:8080")] },
+      { t: "paragraph", c: [text("The address of the model API.")] },
+      { t: "code", lang: "bash", code: "KAESO_LISTEN=0.0.0.0:9000" },
+      { t: "heading", level: 4, id: "kaeso_metrics_listen", c: [code("KAESO_METRICS_LISTEN")] },
+      { t: "paragraph", c: [text("The address of the metrics.")] },
+      { t: "heading", level: 4, id: "a-plain-heading", c: [text("A plain heading")] },
+      { t: "paragraph", c: [text("After the entries.")] },
+    ]);
+    const listen = c.querySelector("h4#kaeso_listen") as HTMLElement;
+    expect(listen).toHaveTextContent(/^KAESO_LISTEN#$/);
+    expect(listen).toHaveClass("mono", "font-semibold");
+    expect(within(listen).getByRole("link")).toHaveAttribute("href", "#kaeso_listen");
+    const entry = listen.parentElement?.parentElement as HTMLElement;
+    expect(entry).toHaveTextContent(/^KAESO_LISTEN#listen · text · default 0\.0\.0\.0:8080The address of the model API\.KAESO_LISTEN=0\.0\.0\.0:9000/);
+    expect(within(entry).getByText(/· text · default/)).toHaveClass("text-small", "text-fg-secondary");
+    const metrics = c.querySelector("h4#kaeso_metrics_listen") as HTMLElement;
+    expect(metrics.parentElement?.parentElement).toHaveTextContent(/^KAESO_METRICS_LISTEN#The address of the metrics\.$/);
+    expect(metrics.parentElement?.parentElement?.parentElement?.parentElement).toBe(entry.parentElement?.parentElement);
+    const plain = screen.getByRole("heading", { level: 4, name: "A plain heading" });
+    expect(plain).not.toHaveClass("mono");
+    expect(plain.nextElementSibling).toHaveTextContent("After the entries.");
+  });
+
+  it("keeps a column with a long header out of the facts beside an entry's name", () => {
     const text = (v: string): Inline[] => [{ t: "text", v }];
     const code = (v: string): Inline[] => [{ t: "code", v }];
     draw([
       {
         t: "table",
         align: ["start", "start", "start"],
-        head: [text("Signal"), code("ErrorKind"), text("Encoded for KPP errors from elsewhere")],
+        head: [text("Signal"), text("Encoded for KPP errors from elsewhere"), text("Notes")],
         rows: [
-          [text("403"), code("PermissionDenied"), text("403 request_forbidden")],
-          [text("404"), code("NotFound"), text("404 not found")],
+          [text("403"), code("PermissionDenied"), text("The key may not call this model, or the project has no access to the provider it needs.")],
+          [text("404"), code("NotFound"), text("No model by that name.")],
         ],
       },
     ]);
-    const rows = within(screen.getByRole("list", { name: "Table: Signal, ErrorKind, Encoded for KPP errors from elsewhere" })).getAllByRole("listitem");
-    const lists = (row: HTMLElement | undefined) =>
-      [...(row?.querySelectorAll("dl") ?? [])].map((dl) => [
-        dl.classList.contains("flex-col") ? "below" : "beside",
-        ...[...dl.querySelectorAll("dt")].map((dt) => dt.textContent),
-      ]);
-    expect(lists(rows[0])).toEqual([
-      ["beside", "ErrorKind"],
-      ["below", "Encoded for KPP errors from elsewhere"],
-    ]);
+    const rows = within(screen.getByRole("list", { name: "Table: Signal, Encoded for KPP errors from elsewhere, Notes" })).getAllByRole("listitem");
+    expect(rows[1]).toHaveTextContent(/^404Encoded for KPP errors from elsewhereNotFoundNotesNo model by that name\.$/);
   });
 
   it("lets long code in a table break after its separators and brackets, a Chinese list break after each comma, and a wide table's text columns narrow further", () => {
@@ -315,9 +360,9 @@ describe("Markdown", () => {
           [
             [code("GET orgs/{org}/projects/{project}")],
             [code("roles.manage")],
-            [code("tools[].name"), text("、"), code(".description"), text("、"), code(".strict")],
+            [code("name"), text("、"), code(".desc"), text("、"), code(".strict")],
             [code("Kaeso <kaeso@localhost>")],
-            [text("Answers with the rights a project role holds, one row for each right in the catalogue")],
+            [text("One row for each right in it")],
           ],
         ],
       },
@@ -338,7 +383,7 @@ describe("Markdown", () => {
   it("breaks a long type name between its words, and narrows a table's gutters at five columns and its text columns from four", () => {
     const code = (v: string): Inline => ({ t: "code", v });
     const text = (v: string): Inline => ({ t: "text", v });
-    const note = text("Dropped for other dialects when it only holds edits that every target can apply");
+    const note = text("Dropped for other dialects");
     const table = (columns: number): Block => ({
       t: "table",
       align: Array.from({ length: columns }, () => "start" as const),
@@ -577,5 +622,30 @@ describe("Link cards", () => {
     expect(screen.getByRole("link", { name: "API keys" })).toHaveAttribute("href", "/console/api-keys#create-a-key");
     expect(c.querySelectorAll("a a")).toHaveLength(0);
     expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+});
+
+describe("which tables are drawn as entries", () => {
+  const text = (v: string): Inline[] => [{ t: "text", v }];
+  const table = (rows: string[][]): Extract<Block, { t: "table" }> => ({
+    t: "table",
+    align: (rows[0] ?? []).map(() => "start" as const),
+    head: (rows[0] ?? []).map((_, j) => text(`Column ${j + 1}`)),
+    rows: rows.map((row) => row.map(text)),
+  });
+  const prose = "A sentence that runs well past the width a narrow column gives it, and then a little further.";
+
+  it("never a table of two columns, which leaves its prose room", () => {
+    expect(tableAsEntries(table([["Name", prose]]))).toBe(false);
+  });
+
+  it("a table of three or more columns once one after the first carries prose", () => {
+    expect(tableAsEntries(table([["Name", "yes", prose]]))).toBe(true);
+    expect(tableAsEntries(table([[prose, "yes", "no"]]))).toBe(false);
+    expect(tableAsEntries(table([["Name", "yes", "A few words"]]))).toBe(false);
+  });
+
+  it("measures Chinese characters at twice a Latin letter's width", () => {
+    expect(tableAsEntries(table([["名称", "是", "网关在每个请求上检查这个密钥的模型、速率和预算，然后才转发"]]))).toBe(true);
   });
 });

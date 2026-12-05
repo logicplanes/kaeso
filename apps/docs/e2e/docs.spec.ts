@@ -108,6 +108,25 @@ test("a link to a heading opens there on first load too", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2, name: "Checklist" })).toBeInViewport();
 });
 
+for (const [path, meta] of [
+  ["/reference/models", "models.refresh · duration · default 1h"],
+  ["/de/reference/models", "models.refresh · Dauer · Standard 1h"],
+  ["/zh-CN/reference/models", "models.refresh · 时长 · 默认 1h"],
+] as const) {
+  test(`a reference page's parameter entries show each name in mono, its facts and its description, and link to themselves at ${path}`, async ({ page }) => {
+    await page.goto(`${path}#kaeso_model_refresh`);
+    const name = page.getByRole("heading", { level: 4, name: "KAESO_MODEL_REFRESH" });
+    await expect(name).toBeInViewport();
+    expect(await name.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Geist Mono/);
+    await expect(name.getByRole("link")).toHaveAttribute("href", "#kaeso_model_refresh");
+    const facts = page.getByText(meta, { exact: true });
+    await expect(facts).toBeVisible();
+    const [top, below] = await Promise.all([name.boundingBox(), facts.boundingBox()]);
+    expect(below && top && below.y >= top.y - 4).toBe(true);
+    await expect(page.getByRole("navigation", { name: /On this page|Auf dieser Seite|本页内容/ }).getByRole("link", { name: "KAESO_MODEL_REFRESH" })).toHaveCount(0);
+  });
+}
+
 test("the sidebar's changelog leads to kaeso.app in the page's language", async ({ page }) => {
   for (const [path, name, href] of [
     ["/", "Changelog", "https://kaeso.app/changelog"],
@@ -352,7 +371,7 @@ test.describe("on a phone", () => {
     });
   }
 
-  test("a table of three or more columns shows each row with its labels, and the page never scrolls sideways", async ({ page }) => {
+  test("a table of three or more columns shows each row as an entry with its labels, and the page never scrolls sideways", async ({ page }) => {
     await page.goto("/guides/keys-and-limits");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     const name = "Table: Level, Requests per minute, Tokens per day, Spend per month, Applies to";
@@ -360,17 +379,9 @@ test.describe("on a phone", () => {
     const rows = page.getByRole("list", { name }).getByRole("listitem");
     await expect(rows).toHaveCount(3);
     await expect(rows.first()).toContainText("Project");
-    const pairs = rows.first().locator("dt, dd");
-    await expect(pairs).toHaveText([
-      "Requests per minute",
-      "1,200",
-      "Tokens per day",
-      "40,000,000",
-      "Spend per month",
-      "$2,500.00",
-      "Applies to",
-      "Every member and key of the project",
-    ]);
+    await expect(rows.first()).toHaveText(
+      "ProjectRequests per minute 1,200Tokens per day 40,000,000Spend per month $2,500.00Applies toEvery member and key of the project",
+    );
     for (const row of await rows.all()) expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   });
 

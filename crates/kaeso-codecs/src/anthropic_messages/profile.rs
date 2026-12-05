@@ -276,6 +276,9 @@ pub(crate) fn apply(d: &mut Draft<'_>, profile: &MessagesProfile) -> Result<(), 
                 if let Some(hint) = cross::claude_code_hint(D, "request", other) {
                     err.message = format!("{} {hint}", err.message);
                 }
+                if let Some(token) = cross::rejected_beta(D, "request", other, &r.extras) {
+                    err.message = format!("{} {token}", err.message);
+                }
                 return Err(err);
             }
             _ => {}

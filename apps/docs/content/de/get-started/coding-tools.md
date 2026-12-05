@@ -47,7 +47,7 @@ Richten Sie Claude Code in `~/.claude/settings.json` auf Ihre Installation aus:
 
 Was Sie mit anderen Modellen hinter Claude Code wissen sollten:
 
-- **Vorabversions-Felder.** Mit einem OpenAI-Modell sendet Claude Code mitunter Vorabversions-Felder von Anthropic, die Kaeso nicht übersetzen kann, und Kaeso antwortet mit einem Fehler, der sie nennt. Fügen Sie `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` zu `env` hinzu, um sie wegzulassen.
+- **Vorabversions-Felder.** Mit einem OpenAI-Modell sendet Claude Code mitunter Vorabversions-Felder von Anthropic, die Kaeso nicht übersetzen kann, und Kaeso antwortet mit einem Fehler, der sie nennt. Bei Kontextbearbeitung und Aufgabenbudgets nennt der Fehler auch den Beta-Wert, und Claude Code sendet die Anfrage ohne ihn erneut. Für die anderen Felder fügen Sie `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` zu `env` hinzu, um sie wegzulassen.
 - **Websuche.** `WebSearch` in Claude Code nutzt die Websuche von GPT- und Grok-Modellen. Modelle, die über Chat Completions bereitgestellt werden, etwa Mistral, haben keine Websuche und antworten daher, ohne zu suchen.
 - **Kosten.** Claude Code berechnet Token mit seiner eigenen Tabelle von Claude-Preisen, daher sind `/cost` und `total_cost_usd` für andere Modelle falsch. Wo Anfrageprotokolle aktiv sind, zeigen sie die Kosten, die Kaeso aus den Preisen des Modells ermittelt ([Anfrageprotokolle](../console/request-logs.md)).
 
