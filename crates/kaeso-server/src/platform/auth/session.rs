@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, SessionId, UserId};
+use kaeso_core::rights::OrgHolding;
 use kaeso_store::pg::{members, sessions as store, totp, users};
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -14,6 +15,7 @@ use crate::platform::audit::Action;
 use crate::platform::cookies;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{RoleRef, org_from_store};
+use crate::platform::orgs::platform_keys;
 use crate::platform::params::Path;
 use crate::platform::views::{ManagedBy, SessionView, UserView};
 use crate::state::AppState;
@@ -48,6 +50,13 @@ pub struct Membership {
         the org is scheduled for deletion. Their rights in one project:\n\
         `orgs/{org}/projects/{project}/my-rights`."]
     pub project_rights: Vec<&'static str>,
+    #[doc = "Whether the user holds what creating, rotating and setting the allowed\n\
+        networks of the org's platform keys need beyond those endpoints' own\n\
+        rights: a platform key acts with the Admin role's rights, so every org\n\
+        and every-project right of the built-in Admin role, whatever role grants\n\
+        them. Only from a console session; `false` while the org is scheduled\n\
+        for deletion."]
+    pub can_mint_platform_keys: bool,
     #[doc = "Whether this session may use the org: `ok`, `needs_2fa` (set up TOTP\n\
         and sign in with it), `needs_sso` (the org manages the account and\n\
         requires SSO; sign in through its identity provider) or\n\
@@ -105,6 +114,15 @@ pub struct WhoAmI {
     pub demo: bool,
     #[doc = "The operator's legal pages, which the console links (`legal.*`)."]
     pub legal: super::methods::LegalLinksView,
+    #[doc = "Whether the console asks this instance admin about the anonymous\n\
+        usage report: the configuration leaves it to instance admins and none\n\
+        answered for the report's current schema (`instance/usage-report`).\n\
+        Always `false` for everyone else."]
+    pub usage_report_notice: bool,
+    #[doc = "Whether the console's account menu offers Send feedback (`me/feedback`):\n\
+        on unless the install, its instance admins, the usage report or update\n\
+        checks turn it off."]
+    pub feedback: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -156,7 +174,10 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
             };
             let mut rights = grant.effective().names();
             let mut project_rights = grant.every_project().names();
-            if m.org_state == "scheduled_for_deletion" {
+            let scheduled = m.org_state == "scheduled_for_deletion";
+            let can_mint_platform_keys =
+                !scheduled && platform_keys::mints_with(&OrgHolding::of(&grant)).is_ok();
+            if scheduled {
                 rights.retain(|r| {
                     r.contains(".view") || r.ends_with(".export") || *r == "org.delete"
                 });
@@ -173,12 +194,20 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
                 preset: grant.preset_role().map(|p| p.as_str().to_owned()),
                 rights,
                 project_rights,
+                can_mint_platform_keys,
                 access,
             })
         })
         .collect::<ApiResult<Vec<_>>>()?;
     let instance = kaeso_store::pg::instance::get(&state.pg).await?;
     let admin_sso = kaeso_store::pg::instance::admin_sso_org(&state.pg).await?;
+    let can_administer_instance = session.is_instance_admin
+        && policy_gap(session, managed, Area::Instance { admin_sso }).is_none();
+    let usage_report_notice = can_administer_instance
+        && crate::services::usage_report::notice(
+            &state.config,
+            &kaeso_store::pg::usage_report::get(&state.pg).await?,
+        );
     Ok(Json(WhoAmI {
         org_deletion: OrgDeletionPolicy {
             allowed: instance.org_deletion,
@@ -199,8 +228,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         can_create_orgs: policy_gap(session, managed, Area::Account).is_none()
             && crate::services::accounts::policy(&instance)
                 .may_create_orgs(session.is_instance_admin, user.email.as_deref()),
-        can_administer_instance: session.is_instance_admin
-            && policy_gap(session, managed, Area::Instance { admin_sso }).is_none(),
+        can_administer_instance,
         managed_by: manager.map(|m| ManagedBy::new(m.org_id, m.org_name)),
         locale: crate::platform::me::profile::UserLocale::from_stored(
             users::get_locale(&state.pg, user.id).await?.as_deref(),
@@ -209,6 +237,8 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         request_logs: state.request_logs(),
         demo: state.config.auth.demo_user().is_some(),
         legal: super::methods::LegalLinksView::of(&state),
+        usage_report_notice,
+        feedback: crate::services::kaeso_feedback::offered(&state).await?,
     }))
 }
 

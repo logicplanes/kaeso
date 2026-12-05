@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Button, CellInset, Dashboard, DashboardCell, Legend, MetricTabs, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
-import { formatLocale } from "@logicplanes/kaeso-ui/format";
+import { formatLocale, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
 import { change, METRICS, metricTotal, type MetricId } from "./metrics";
@@ -55,18 +56,24 @@ function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
     >
       <CellInset grow>
         {/* The note keeps two lines' room on narrow screens, where it wraps to show the peak's day, and one beside the
-            legend from 1024px, loading or not. The legend's words are known before the numbers, so it stands meanwhile. */}
+            legend from 1024px, loading or not, and with nothing to say. The legend's words are known before the numbers,
+            so it stands meanwhile; without a line to explain (nothing to compare, or an empty prior period) its line stays
+            empty, so the chart sits at the same height for every period and answer. */}
         <div className="flex flex-col items-start gap-y-6 lg:flex-row lg:items-center lg:justify-between lg:gap-x-24">
           <Text variant="small" tone="tertiary" lines={2} className="max-w-full">
-            {note ?? (!context && o.pointsLoading && <Skeleton shape="word" className="w-240" />)}
+            {note ?? (!context && o.pointsLoading ? <Skeleton shape="word" className="w-240" /> : "\u00a0")}
           </Text>
-          {!context && (o.prevRows || (o.compare && o.loading)) && (
+          {!context && (o.prevRows || (o.compare && o.loading)) ? (
             <Legend
               items={[
                 { id: "now", label: t("kaeso.overview.thisPeriod", "This period"), color: m.color },
                 { id: "before", label: o.compareLabel, color: PREVIOUS, dashed: true },
               ]}
             />
+          ) : (
+            <Text variant="small" aria-hidden>
+              {"\u00a0"}
+            </Text>
           )}
         </div>
         <div id="overview-chart" className="mt-16">
@@ -95,7 +102,11 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
       title={title}
       actions={
         <Button size="sm" variant="ghost" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
-          {r.count > TOP ? t("kaeso.overview.showAllCount", "Show all {count}", { count: r.count }) : t("kaeso.overview.showAll", "Show all")}
+          {/* The count is what the view lists, every row of the period, not only those the metric ranks. It sits in a slot
+              two figures wide, loading or not, so the button keeps its width when the rows arrive. */}
+          {tRich("kaeso.overview.showAllCount", "Show all {count}", {
+            count: <span className="inline-flex min-w-18 justify-end">{r.loading ? <Skeleton shape="word" className="w-16" /> : formatNumber(r.listed)}</span>,
+          })}
         </Button>
       }
     >

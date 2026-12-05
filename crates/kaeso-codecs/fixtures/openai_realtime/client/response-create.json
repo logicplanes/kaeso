@@ -1,0 +1,14 @@
+{
+  "type": "response.create",
+  "event_id": "event_client_004",
+  "response": {
+    "instructions": "Answer in one short sentence.",
+    "output_modalities": [
+      "audio"
+    ],
+    "max_output_tokens": 1024,
+    "metadata": {
+      "topic": "greeting"
+    }
+  }
+}

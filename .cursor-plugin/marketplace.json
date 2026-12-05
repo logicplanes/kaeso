@@ -4,13 +4,13 @@
     "name": "Logicplanes"
   },
   "metadata": {
-    "description": "The Kaeso plugin for Cursor."
+    "description": "The Kaeso plugin for Grok Build (formerly Cursor)."
   },
   "plugins": [
     {
       "name": "kaeso",
       "source": "plugins/kaeso-cursor",
-      "description": "Manage your self-hosted Kaeso AI gateway from your agent: organizations, projects, keys, models, limits, usage and logs, with only the rights you grant."
+      "description": "Manage your self-hosted Kaeso AI gateway from your agent: organizations, projects, keys, models, limits, usage, logs, prompts and evals, with only the rights you grant."
     }
   ]
 }

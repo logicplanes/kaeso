@@ -29,6 +29,18 @@ HTTPS requests can fail for a minute while Caddy gets the certificate. Run `dock
 
 Caddy keeps its certificates in the `caddy_data` volume. With `KAESO_DOMAIN=localhost`, it signs one with its own local authority instead ([trying it on your computer](installation.md#trying-it-on-your-computer)).
 
+## Key exchange
+
+Caddy offers the hybrid post-quantum key exchange `X25519MLKEM768` first, which joins ML-KEM-768 to X25519, and then `x25519`, `secp256r1` and `secp384r1`. Browsers and SDKs that have ML-KEM use it, so a recording of their traffic can't be decrypted later with a quantum computer; every other client still connects. The gateway does the same for every connection it opens, to providers, KPMR, the update check, webhooks, MCP servers, identity providers and its databases.
+
+Check what an address settles on with the same TLS settings the gateway uses:
+
+```bash
+docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+```
+
+It prints the TLS version, the key exchange, whether it is post-quantum and the key of the certificate. Without addresses, it checks every address the settings name: KPMR, the release feed, ClickHouse, Valkey, the trace collector, mail with implicit TLS and every provider's base URL. `--ca` adds a PEM file of authorities to trust, and `--require-post-quantum` makes it exit with 1 unless every address settled on a post-quantum key exchange. [`kaeso_tls_key_exchanges_total`](monitoring.md#metrics) counts the key exchanges of the connections the gateway opens. [Post-quantum cryptography](post-quantum.md) explains what this protects, what depends on others and how to check it.
+
 ## Use your own reverse proxy
 
 To run Kaeso behind a proxy or load balancer you already have, turn off Caddy and publish the gateway and the console on the loopback address:
@@ -58,10 +70,10 @@ Agents sign in through `/oauth/` and `/.well-known/oauth-` and then call `/mcp` 
 
 Set up the proxy for Kaeso:
 
-- Turn off response buffering for `/v1/` and `/v1beta/`, so streamed replies reach apps as they arrive.
-- Pass WebSocket upgrades on `/v1/`, so ElevenLabs apps can open [realtime sessions](../api/elevenlabs.md#realtime-sessions).
+- Turn off response buffering for every path you send to the gateway, so streamed replies reach apps as they arrive, and the Playground's replies and the request log's [running requests](../console/request-logs.md#watch-running-requests) reach the console live.
+- Pass WebSocket upgrades on `/v1/`, so apps can open realtime sessions with [ElevenLabs](../api/elevenlabs.md#realtime-sessions) and [OpenAI](../api/model-api.md#realtime-sessions).
 - Let request bodies through up to the gateway's largest [body limit](configuration.md#request-and-response-bodies), 64 MiB by default, such as with nginx's `client_max_body_size`. The gateway answers a larger body with 413 in the app's format. It reads every body to its end before it answers, up to 1 GiB, also one it refuses unread, so a proxy that streams it, such as Traefik, passes the 413 or the refusal on.
-- Pass `X-Forwarded-For`, and set `KAESO_TRUSTED_PROXIES` in `.env` to your proxy's exact address. The gateway believes the header only from there. By default, the Compose package trusts loopback and the `edge` network, `EDGE_SUBNET`. A proxy on the server that calls the ports above reaches the gateway from the first address of `EDGE_SUBNET`, `172.30.83.1` by default. Behind an untrusted proxy, logs and [API key throttling](configuration.md#api-key-throttling) see every client as the proxy.
+- Pass `X-Forwarded-For`, and set `KAESO_TRUSTED_PROXIES` in `.env` to your proxy's exact address. The gateway believes the header only from there. By default, the Compose package trusts loopback and the `edge` network, `EDGE_SUBNET`. A proxy on the server that calls the ports above reaches the gateway from the first address of `EDGE_SUBNET`, `172.30.83.1` by default. Behind an untrusted proxy, logs and [API key throttling](configuration.md#api-key-throttling) see every client as the proxy, and [allowed networks](../console/api-keys.md#allowed-networks) check the proxy's address instead of the caller's.
 - If people reach Kaeso at another address than `https://` and `KAESO_DOMAIN`, set `KAESO_PUBLIC_URL` in `.env` to that address.
 - Never route the metrics port, 9100.
 

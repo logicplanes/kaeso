@@ -1,7 +1,7 @@
 ---
 title: Organizations and projects
 description: Create organizations and projects, connect single sign-on, and manage their settings.
-order: 1
+order: 16
 ---
 
 An organization holds members, provider keys and projects. A project holds a model catalogue, API keys, service accounts, limits and request logs. People join an organization with an organization role, and each of its projects with a project role.
@@ -14,7 +14,7 @@ The same menu lists your organizations and switches between them. Opening Kaeso,
 
 ## Read usage
 
-The organization's **Overview** is its home. It leads with the release Kaeso runs, then shows requests, tokens, cache hits and failed requests over the last 7, 14 or 30 days, and with the right to see costs the month's spend split by project. Below are the projects with their requests today, the members, provider keys, MCP servers, recent changes and the newest models in the catalogue. Each total opens **Analytics** at that metric.
+The organization's **Overview** is its home. It leads with the release Kaeso runs (a pre-release as one slim row), then shows requests, tokens, cache hits and failed requests over the last 7, 14 or 30 days, and with the right to see costs the month's spend split by project. A project has one colour in its tile, the sidebar and every chart; a project with a picture takes the colour nearest to it. Below are the projects with their requests over the last 14 days, the members, provider keys, MCP servers, recent changes and the newest models in the catalogue. Each total opens **Analytics** at that metric.
 
 **Analytics** shows requests, tokens, cost, errors and tool calls for a period you choose, from today to all time, and compares each total with the period before it, except for today, which isn't over yet, and all time. The totals lead, and the one you choose is charted against the period before, drawn as a dashed line: by the hour for a day or two when request logs are on, by UTC day up to a quarter, by week up to two years and by month beyond. Under the chart are the five projects and models with the most of that total, each with its share and its change. **Reliability** shows the failed requests, their kinds and the slowest hours. **Cost and efficiency**, named **Efficiency** without the right to see costs, shows the cache hit and the tokens a request uses, and with that right the month's forecast and the cost by project. The kinds of failure and the slowest hours come from the request logs, for periods of up to 62 days. A day, week or month that is still running is drawn dashed or lighter, and its tooltip says "so far". **Projects**, **Models** and **Members** break the period down one row each, with its share, what grew and what shrank, its error rate, tokens, cache hits and cost. **Breakdown** groups the period by project, model or member, or **By key that paid**: the provider key each request was last sent with, and **No provider** for requests sent to none. Seeing usage needs the right **View org usage**, and seeing cost **View org costs**. **Share** makes a read-only link to the page for people without an account ([share usage](share-usage.md)). Cost is in the organization's currency, at each day's ECB rate ([currencies](../concepts/currencies.md)).
 
@@ -48,7 +48,7 @@ A picture is a PNG, JPEG or WebP image, and the console crops it to a square.
 
 ## Single sign-on
 
-Single sign-on lets members sign in through your OpenID Connect identity provider. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect an identity provider** and answer five steps:
+Single sign-on lets members sign in through your identity provider, over OpenID Connect or SAML 2.0. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect an identity provider** and answer five steps. The first step chooses the protocol; this list follows OpenID Connect, and [SAML single sign-on](../self-hosting/sign-in-saml.md) has SAML's steps:
 
 1. **Where is your identity provider?** The step shows the **Redirect URL** to register in the app as its sign-in callback. Enter the app's issuer URL, such as `https://login.example.com`.
 2. **Which app signs people in?** Enter its client id and client secret.
@@ -56,7 +56,7 @@ Single sign-on lets members sign in through your OpenID Connect identity provide
 4. **Can people join without an invitation?** Choose **Invite only**, or the role that people new to Kaeso join with. That role can't be Owner.
 5. **How does the sign-in page offer it?** Enter the **Name on the button**, such as `Acme ID` for "Continue with Acme ID". Left empty, the button says "Continue with SSO". With **Start without a click**, the sign-in page goes on to your provider without showing its button. It does so when someone enters an address at your verified domains and the provider is their only way in. **Require verified addresses** refuses tokens that don't mark the address as verified; turn it off only for a provider that never sends `email_verified`.
 
-Once you connect, the page shows the **Redirect URL**: register it at your provider as the sign-in callback. To send members to single sign-on from your intranet or a bookmark, link to your install's sign-in page, such as `https://kaeso.example.com/sign-in`. It asks for their address first ([the sign-in page](../self-hosting/sign-in.md#the-sign-in-page)).
+Once you connect, the page shows the **Redirect URL**: register it at your provider as the sign-in callback. Over SAML it shows the **ACS URL** and the **Entity id** instead, with the provider's signing certificates. To send members to single sign-on from your intranet or a bookmark, link to your install's sign-in page, such as `https://kaeso.example.com/sign-in`. It asks for their address first ([the sign-in page](../self-hosting/sign-in.md#the-sign-in-page)).
 
 ### Verify your email domains
 
@@ -66,7 +66,7 @@ Single sign-on signs in and admits only addresses at verified domains, so no org
 _kaeso-verify.acme.example  TXT  "kaeso-verify=Qm9ZtX3c8L1aV7pK2rN5wE0yH4uJ6sD9fG1bC3xT8eA"
 ```
 
-DNS changes can take a while to show; choose **Verify** again later. Public mail domains, such as `gmail.com`, can't be added, and neither can a domain another organization verified. For a domain that public DNS doesn't answer for, an operator verifies it on the server with `kaeso sso verify-domain acme.example`.
+DNS changes can take a while to show; choose **Verify** again later. Public mail domains, such as `gmail.com`, can't be added, and neither can a domain another organization verified. For a domain that public DNS doesn't answer for, an operator verifies it on the server with `kaeso-gateway sso verify-domain acme.example`.
 
 **Edit single sign-on** changes the connection. An empty client secret keeps the stored one while the issuer and client id stay the same. A new issuer or client id ends the sessions the previous provider signed in, and the agents and portal clients approved in them. **Disconnect** removes it and ends the sessions it signed in, with their agents and portal clients, and members sign in with a password or a sign-in link again.
 
@@ -173,6 +173,7 @@ A project's **Settings** page holds these settings:
 | Response cache | Whether repeated identical requests get a stored reply, and for how long ([response cache](response-cache.md#turn-the-cache-on)) |
 | Guardrails | The organization's guardrails this project's requests pass, in order ([guardrails](guardrails.md#choose-the-projects)) |
 | Allow responses stored at the provider | Whether Responses apps may let the provider keep their responses and continue them ([stored responses](#stored-responses)). It can't be on while the organization doesn't allow it |
+| Cost in replies | Whether a reply's usage object says what the request cost ([cost in replies](../api/model-api.md#cost-in-replies)). On by default; off for apps that refuse members their provider's API doesn't define |
 | Model retirement | Whether aliases move to a retired model's replacement on its shutdown day, and whether requests to it get the replacement ([model lifecycle](../concepts/model-lifecycle.md)) |
 | Archive project | Archives the project with its keys and service accounts, for good. Its keys stop working at once |
 

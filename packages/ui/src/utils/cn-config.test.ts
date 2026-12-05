@@ -65,7 +65,7 @@ const fullConfig = (): Config<string, string> =>
       theme: {
         color: colors,
         text: Object.keys(type),
-        spacing: lengths.map(String),
+        spacing: [...lengths.map(String), "gutter"],
         radius: Object.keys(radius),
         shadow: Object.keys(shadow),
         "font-weight": ["regular", "medium", "semibold"],
@@ -85,7 +85,7 @@ const fullConfig = (): Config<string, string> =>
         focus: ["focus-ring", "focus-ring-inset"],
         motion: ["popup-motion", "dialog-motion", "sheet-motion", "backdrop-motion", "indicator-motion"],
         "min-w": [{ "min-w": ["anchor"] }],
-        "max-w": [{ "max-w": ["menu"] }],
+        "max-w": [{ "max-w": ["menu", "summary"] }],
         w: [{ w: ["anchor"] }],
       },
     },

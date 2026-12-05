@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { microseconds, seconds, startedLabel } from "./timing";
 
 describe("seconds", () => {
@@ -34,7 +34,7 @@ describe("startedLabel", () => {
     expect(startedLabel(new Date(2026, 9, 13, 19, 49, 25).toISOString(), now)).toBe("Started 13 Oct");
   });
   it("writes the day the German way in German", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(startedLabel(new Date(2026, 9, 13, 19, 49, 25).toISOString(), now)).toBe("Beginn 13. Okt.");
   });
 });

@@ -398,7 +398,7 @@ fn a_foreign_request_encodes_from_typed_fields() {
             "thinking": {"type": "adaptive"},
             "tool_choice": {"type": "tool", "name": name, "disable_parallel_tool_use": true},
             "tools": [{"name": name, "description": "Weather", "input_schema": {"type": "object", "properties": {}},
-                "cache_control": {"type": "ephemeral"}}],
+                "cache_control": {"type": "ephemeral"}, "eager_input_streaming": true}],
         })
     );
 }

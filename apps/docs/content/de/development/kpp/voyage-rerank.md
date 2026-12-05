@@ -57,7 +57,7 @@ Voyage AI antwortet mit `{"detail": "<Text>"}` ohne Code. Der Status gibt die Ar
 
 ## Modelle
 
-Voyage AI bietet keine Modellliste: `GET /v1/models` und `GET /v1/models/{model}` antworten mit 404 (aufgezeichnet am 14.11.2026), daher nennt **Verfügbarkeit prüfen** seine Modelle unklar. Der Codec liest und schreibt Listen im Format von OpenAI ([Modelle](openai-chat.md#modelle)).
+Voyage AI bietet keine Modellliste: `GET /v1/models` und `GET /v1/models/{model}` antworten mit 404 (aufgezeichnet am 14.11.2026), daher nennt **Verfügbarkeit prüfen** seine Modelle unklar. Der Codec liest und schreibt Listen im Format von OpenAI ([Modelle](openai-models.md)).
 
 ## Anbieter mit diesem Format
 

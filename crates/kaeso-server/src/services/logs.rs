@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -20,6 +20,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::model_api::hooks::{Outcome, Sink};
+use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
 use crate::services::log_parts;
 use crate::state::AppState;
@@ -37,6 +38,8 @@ struct Entry {
     call: Option<Box<ToolCallRow>>,
     call_content: Option<Box<ToolCallContentRow>>,
     size: u64,
+    // A write took it before and failed or ran out of time, after ClickHouse may have stored it.
+    retried: bool,
 }
 
 impl Entry {
@@ -62,6 +65,15 @@ pub struct Buffer {
     dropped: AtomicU64,
     failing: std::sync::atomic::AtomicBool,
     wake: Notify,
+    // Held by the background writer from taking a batch until the batch is written or queued
+    // again: once the queues are empty, the last flush at shutdown waits here for that write.
+    writing: tokio::sync::Mutex<()>,
+    // The rows taken by writes still under way.
+    in_write: AtomicUsize,
+    // The log entries of writes under way, by sequence number, until their insert returns or
+    // they are queued again. Taking a batch, queuing it again and looking an entry up all hold
+    // this lock, so a lookup sees each entry queued, here, or (once released) in ClickHouse.
+    being_written: Mutex<HashMap<u64, Scored>>,
 }
 
 impl std::fmt::Debug for Buffer {
@@ -148,8 +160,9 @@ impl Buffer {
     }
 
     // Each shard's queue is swapped out under its lock, and the oldest rows across them are merged
-    // with no lock held: a request that finishes meanwhile never waits for the merge.
+    // with no queue locked: a request that finishes meanwhile never waits for the merge.
     fn take(&self, max: usize) -> Vec<Entry> {
+        let mut being_written = self.lock_being_written();
         let mut queues: Vec<VecDeque<Entry>> = self
             .shards
             .iter()
@@ -171,6 +184,15 @@ impl Buffer {
             rest.append(&mut q);
             *q = rest;
         }
+        being_written.extend(
+            batch
+                .iter()
+                .filter_map(|e| e.log.as_deref().map(|l| (e.seq, Scored::from(l)))),
+        );
+        drop(being_written);
+        // The rows count as being written before they stop counting as queued, so `held` never
+        // misses them in between.
+        self.in_write.fetch_add(batch.len(), Ordering::SeqCst);
         for e in &batch {
             self.uncounted(e);
         }
@@ -178,18 +200,55 @@ impl Buffer {
         batch
     }
 
+    // Each row goes back to its place in sequence order, whichever of two failed writes returns
+    // first: trimming drops the oldest by the front of each queue.
     fn put_back(&self, batch: Vec<Entry>, cap: u64) {
+        let mut being_written = self.lock_being_written();
         let mut shards = self.lock_all();
-        for e in batch.into_iter().rev() {
+        for e in batch {
+            if e.log.is_some() {
+                being_written.remove(&e.seq);
+            }
             self.counted(&e);
             let shard = usize::try_from(e.seq % SHARDS as u64).unwrap_or(0);
             if let Some(q) = shards.get_mut(shard) {
-                q.push_front(e);
+                let at = q.partition_point(|held| held.seq < e.seq);
+                q.insert(at, e);
             }
         }
         self.trim(&mut shards, cap);
         drop(shards);
+        drop(being_written);
         self.gauges(self.len());
+    }
+
+    fn lock_being_written(&self) -> MutexGuard<'_, HashMap<u64, Scored>> {
+        self.being_written
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn release(&self, seqs: &[u64]) {
+        let mut being_written = self.lock_being_written();
+        for seq in seqs {
+            being_written.remove(seq);
+        }
+    }
+
+    /// A request whose log entry is still waiting to be written, or is being written.
+    pub fn waiting(&self, org: Uuid, project: Uuid, request: Uuid) -> Option<Scored> {
+        let is = |s: &Scored| s.request_id == request && s.org_id == org && s.project_id == project;
+        let being_written = self.lock_being_written();
+        self.shards
+            .iter()
+            .find_map(|q| {
+                q.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .iter()
+                    .filter_map(|e| e.log.as_deref().map(Scored::from))
+                    .find(is)
+            })
+            .or_else(|| being_written.values().copied().find(is))
     }
 
     pub fn len(&self) -> usize {
@@ -198,6 +257,11 @@ impl Buffer {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The rows not known to be written yet: those waiting and those of writes under way.
+    pub fn held(&self) -> usize {
+        self.len() + self.in_write.load(Ordering::SeqCst)
     }
 
     /// Whether the last write to ClickHouse failed; readiness reports the logs degraded then.
@@ -249,7 +313,182 @@ where
     }
 }
 
+async fn within_set<F>(
+    deadline: Option<tokio::time::Instant>,
+    read: F,
+) -> Option<Result<HashSet<Uuid>, StoreError>>
+where
+    F: Future<Output = Result<HashSet<Uuid>, StoreError>>,
+{
+    match deadline {
+        Some(d) => tokio::time::timeout_at(d, read).await.ok(),
+        None => Some(read.await),
+    }
+}
+
+// The rows of `stage` that an earlier write of the batch stored although it failed, as when
+// ClickHouse wrote them and the connection broke before its answer: they are not written twice.
+// Parts merge with their duplicates, so they are never asked about.
+async fn already_written(
+    clickhouse: &kaeso_store::clickhouse::ClickHouse,
+    stage: Stage,
+    batch: &[Entry],
+) -> Result<HashSet<Uuid>, StoreError> {
+    let tried = batch.iter().filter(|e| e.retried);
+    let (table, rows): (ch::Written, Vec<(Uuid, OffsetDateTime)>) = match stage {
+        Stage::Logs => (
+            ch::Written::Logs,
+            tried
+                .filter_map(|e| e.log.as_deref().map(|r| (r.request_id, r.started_at)))
+                .collect(),
+        ),
+        Stage::Contents => (
+            ch::Written::Contents,
+            tried
+                .filter_map(|e| e.content.as_deref().map(|r| (r.request_id, r.started_at)))
+                .collect(),
+        ),
+        Stage::Calls => (
+            ch::Written::Calls,
+            tried
+                .filter_map(|e| e.call.as_deref().map(|r| (r.id, r.started_at)))
+                .collect(),
+        ),
+        Stage::CallContents => (
+            ch::Written::CallContents,
+            tried
+                .filter_map(|e| e.call_content.as_deref().map(|r| (r.id, r.started_at)))
+                .collect(),
+        ),
+        Stage::Parts => return Ok(HashSet::new()),
+    };
+    let Some(since) = rows.iter().map(|(_, at)| *at).min() else {
+        return Ok(HashSet::new());
+    };
+    let ids: Vec<Uuid> = rows.into_iter().map(|(id, _)| id).collect();
+    ch::already_written(clickhouse, table, &ids, since).await
+}
+
+const DELETIONS_READ_WAIT: Duration = Duration::from_secs(5);
+
+// A deletion asked for while rows waited here covers them too: it ran on what ClickHouse held
+// then, so a row written after it would bring a deleted request back. Rows are written when the
+// deletions can't be read, as they were before.
+async fn without_deleted(state: &AppState, batch: Vec<Entry>) -> Vec<Entry> {
+    let Some(oldest) = batch.iter().filter_map(place_of).map(|(_, _, at)| at).min() else {
+        return batch;
+    };
+    let deletions = match tokio::time::timeout(
+        DELETIONS_READ_WAIT,
+        log_jobs::deletions_since(&state.pg, oldest),
+    )
+    .await
+    {
+        Ok(Ok(d)) => d,
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, "cannot read log deletions before a write; writing the rows");
+            return batch;
+        }
+        Err(_) => {
+            tracing::warn!("log deletions did not load in time before a write; writing the rows");
+            return batch;
+        }
+    };
+    if deletions.is_empty() {
+        return batch;
+    }
+    batch
+        .into_iter()
+        .filter(|e| {
+            !place_of(e).is_some_and(|(org, project, at)| {
+                deletions.iter().any(|d| d.covers(org, project, at))
+            })
+        })
+        .collect()
+}
+
+fn place_of(e: &Entry) -> Option<(Uuid, Uuid, OffsetDateTime)> {
+    e.log
+        .as_deref()
+        .map(|r| (r.org_id, r.project_id, r.started_at))
+        .or_else(|| {
+            e.call
+                .as_deref()
+                .map(|r| (r.org_id, r.project_id, r.started_at))
+        })
+        .or_else(|| {
+            e.content
+                .as_deref()
+                .map(|r| (r.org_id, r.project_id, r.started_at))
+        })
+        .or_else(|| {
+            e.call_content
+                .as_deref()
+                .map(|r| (r.org_id, r.project_id, r.started_at))
+        })
+}
+
 async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
+    let writing = match deadline {
+        Some(d) => tokio::time::timeout_at(d, state.logs.writing.lock())
+            .await
+            .ok(),
+        None => Some(state.logs.writing.lock().await),
+    };
+    let Some(_writing) = writing else {
+        return Flushed::OutOfTime;
+    };
+    write(state, deadline).await
+}
+
+// The rows of a write count as held until it ends, and its log entries stay readable until they
+// are written or queued again, however it ends.
+struct InWrite<'a> {
+    buffer: &'a Buffer,
+    rows: usize,
+    logs: Vec<u64>,
+}
+
+impl<'a> InWrite<'a> {
+    fn of(buffer: &'a Buffer, batch: &[Entry]) -> Self {
+        let logs = batch
+            .iter()
+            .filter(|e| e.log.is_some())
+            .map(|e| e.seq)
+            .collect();
+        InWrite {
+            buffer,
+            rows: batch.len(),
+            logs,
+        }
+    }
+
+    fn logs_written(&mut self) {
+        self.buffer.release(&std::mem::take(&mut self.logs));
+    }
+
+    // Queuing the rows again lets go of their log entries in the same step; once they are queued,
+    // another write may take them, so this one must not let go of them a second time.
+    fn put_back(mut self, mut entries: Vec<Entry>, cap: u64) {
+        self.logs.clear();
+        for e in &mut entries {
+            e.retried = true;
+        }
+        self.buffer.put_back(entries, cap);
+    }
+}
+
+impl Drop for InWrite<'_> {
+    fn drop(&mut self) {
+        self.buffer.in_write.fetch_sub(self.rows, Ordering::SeqCst);
+        if !self.logs.is_empty() {
+            self.buffer.release(&self.logs);
+        }
+    }
+}
+
+// Takes a batch and writes it.
+async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flushed {
     let Some(clickhouse) = state.clickhouse.as_ref() else {
         return Flushed::Wrote(0);
     };
@@ -258,9 +497,10 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
         return Flushed::Wrote(0);
     }
     let taken = batch.len();
+    let mut in_write = InWrite::of(&state.logs, &batch);
     // One table at a time, each row dropped from the batch once written: a later table that
     // fails puts back only what it still holds, so nothing is written twice.
-    let mut batch = batch;
+    let mut batch = without_deleted(state, batch).await;
     // Parts before the bodies that name them, so a body is never read without its parts.
     for stage in [
         Stage::Logs,
@@ -270,14 +510,33 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
         Stage::CallContents,
     ] {
         let mut written_parts = Vec::new();
+        let stored = match within_set(deadline, already_written(clickhouse, stage, &batch)).await {
+            Some(Ok(stored)) => stored,
+            Some(Err(e)) => {
+                state.logs.wrote(false);
+                return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
+            }
+            None => {
+                in_write.put_back(batch, state.config.logs.buffer_size.0);
+                return Flushed::OutOfTime;
+            }
+        };
+        let fresh = |id: &Uuid| !stored.contains(id);
         let written = match stage {
             Stage::Logs => {
-                let rows: Vec<&LogRow> = batch.iter().filter_map(|e| e.log.as_deref()).collect();
+                let rows: Vec<&LogRow> = batch
+                    .iter()
+                    .filter_map(|e| e.log.as_deref())
+                    .filter(|r| fresh(&r.request_id))
+                    .collect();
                 within(deadline, ch::insert_logs(clickhouse, rows)).await
             }
             Stage::Calls => {
-                let rows: Vec<&ToolCallRow> =
-                    batch.iter().filter_map(|e| e.call.as_deref()).collect();
+                let rows: Vec<&ToolCallRow> = batch
+                    .iter()
+                    .filter_map(|e| e.call.as_deref())
+                    .filter(|r| fresh(&r.id))
+                    .collect();
                 within(deadline, tool_calls::insert_calls(clickhouse, rows)).await
             }
             Stage::Parts => {
@@ -285,14 +544,18 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
                 within(deadline, ch_parts::insert(clickhouse, &written_parts)).await
             }
             Stage::Contents => {
-                let rows: Vec<&ContentRow> =
-                    batch.iter().filter_map(|e| e.content.as_deref()).collect();
+                let rows: Vec<&ContentRow> = batch
+                    .iter()
+                    .filter_map(|e| e.content.as_deref())
+                    .filter(|r| fresh(&r.request_id))
+                    .collect();
                 within(deadline, ch::insert_contents(clickhouse, rows)).await
             }
             Stage::CallContents => {
                 let rows: Vec<&ToolCallContentRow> = batch
                     .iter()
                     .filter_map(|e| e.call_content.as_deref())
+                    .filter(|r| fresh(&r.id))
                     .collect();
                 within(deadline, tool_calls::insert_contents(clickhouse, rows)).await
             }
@@ -310,12 +573,15 @@ async fn flush_by(state: &AppState, deadline: Option<tokio::time::Instant>) -> F
                 ) {
                     clickhouse.client().clear_cached_metadata().await;
                 }
-                return Flushed::Failed(keep_unwritten(state, batch, e));
+                return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
             }
             None => {
-                put_back(state, batch);
+                in_write.put_back(batch, state.config.logs.buffer_size.0);
                 return Flushed::OutOfTime;
             }
+        }
+        if matches!(stage, Stage::Logs) {
+            in_write.logs_written();
         }
         for p in written_parts {
             state
@@ -382,23 +648,35 @@ fn merged_parts(batch: &[Entry]) -> Vec<PartRow> {
     rows
 }
 
-fn put_back(state: &AppState, entries: Vec<Entry>) {
-    state
-        .logs
-        .put_back(entries, state.config.logs.buffer_size.0);
-}
-
-fn keep_unwritten(state: &AppState, entries: Vec<Entry>, error: StoreError) -> StoreError {
+fn keep_unwritten(
+    state: &AppState,
+    in_write: InWrite<'_>,
+    entries: Vec<Entry>,
+    error: StoreError,
+) -> StoreError {
     metrics::counter!(crate::metrics::CLICKHOUSE_WRITE_FAILURES).increment(1);
-    put_back(state, entries);
+    in_write.put_back(entries, state.config.logs.buffer_size.0);
     error
 }
 
 pub async fn flush_all(state: &AppState, timeout: Duration) -> usize {
     let deadline = tokio::time::Instant::now() + timeout;
     let mut written = 0;
-    while !state.logs.is_empty() && tokio::time::Instant::now() < deadline {
-        match flush_by(state, Some(deadline)).await {
+    while tokio::time::Instant::now() < deadline {
+        if state.logs.is_empty() {
+            // The background writer may still be writing rows it took from the queues: they are
+            // written or queued again once it lets go, and only then are empty queues all done.
+            let Ok(_writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await
+            else {
+                break;
+            };
+            if state.logs.is_empty() {
+                break;
+            }
+            continue;
+        }
+        // What is queued goes right away, beside a write of the writer's that may be stuck.
+        match write(state, Some(deadline)).await {
             Flushed::Wrote(n) => written += n,
             Flushed::Failed(e) => {
                 tracing::warn!(error = %e, rows = state.logs.len(), "cannot write request logs at shutdown; retrying");
@@ -550,6 +828,7 @@ pub const ENDPOINTS: &[&str] = &[
     "embeddings",
     "flows/image",
     "flows/image/completed",
+    "flows/image/expired",
     "images/edits",
     "images/generations",
     "images/variations",
@@ -561,6 +840,7 @@ pub const ENDPOINTS: &[&str] = &[
     "models:generateContent",
     "models:streamGenerateContent",
     "music",
+    "realtime",
     "rerank",
     "responses",
     "responses/input_tokens",
@@ -576,6 +856,7 @@ pub const ENDPOINTS: &[&str] = &[
     "text-to-speech/stream-input",
     "videos",
     "videos/completed",
+    "videos/expired",
     "videos/remix",
     "voice-changer",
 ];
@@ -587,6 +868,7 @@ pub fn endpoint(o: &Outcome) -> &'static str {
         return match call {
             crate::model_api::hooks::GenerationCall::Create => "flows/image",
             crate::model_api::hooks::GenerationCall::Completed => "flows/image/completed",
+            crate::model_api::hooks::GenerationCall::Expired(_) => "flows/image/expired",
         };
     }
     if let Some(call) = o.video {
@@ -594,16 +876,21 @@ pub fn endpoint(o: &Outcome) -> &'static str {
             crate::model_api::hooks::VideoCall::Create => "videos",
             crate::model_api::hooks::VideoCall::Remix => "videos/remix",
             crate::model_api::hooks::VideoCall::Completed => "videos/completed",
+            crate::model_api::hooks::VideoCall::Expired(_) => "videos/expired",
         };
     }
-    if let Some(api) = o.realtime {
+    if let Some(socket) = o.realtime {
+        use crate::model_api::hooks::Realtime;
         use kaeso_codecs::elevenlabs::realtime::RealtimeApi as Api;
-        return match api {
-            Api::TextToSpeechContexts => "text-to-speech/multi-stream-input",
-            Api::TextToDialogue => "text-to-dialogue/stream-input",
-            Api::TextToDialogueContexts => "text-to-dialogue/multi-stream-input",
-            Api::SpeechToText => "speech-to-text/realtime",
-            _ => "text-to-speech/stream-input",
+        return match socket {
+            Realtime::OpenAi => "realtime",
+            Realtime::ElevenLabs(Api::TextToSpeechContexts) => "text-to-speech/multi-stream-input",
+            Realtime::ElevenLabs(Api::TextToDialogue) => "text-to-dialogue/stream-input",
+            Realtime::ElevenLabs(Api::TextToDialogueContexts) => {
+                "text-to-dialogue/multi-stream-input"
+            }
+            Realtime::ElevenLabs(Api::SpeechToText) => "speech-to-text/realtime",
+            Realtime::ElevenLabs(_) => "text-to-speech/stream-input",
         };
     }
     if let Some(operation) = o.elevenlabs {
@@ -660,7 +947,9 @@ pub fn endpoint(o: &Outcome) -> &'static str {
 /// `reported`) when the units are the provider's or counted from the request.
 pub fn cost_basis(o: &Outcome) -> &'static str {
     use crate::services::usage;
-    if !usage::served(o)
+    if usage::ended_unasked(o) {
+        ""
+    } else if !usage::served(o)
         || o.response_cache == Some(crate::services::response_cache::Verdict::Hit)
         || usage::billed_when_done(o)
     {
@@ -681,12 +970,19 @@ pub fn cost_basis(o: &Outcome) -> &'static str {
 }
 
 fn media_detail(m: &kaeso_core::cost::MediaUnits) -> String {
-    [&m.size, &m.quality, &m.resolution, &m.format]
-        .into_iter()
-        .flatten()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(" ")
+    [
+        &m.size,
+        &m.quality,
+        &m.resolution,
+        &m.mode,
+        &m.style,
+        &m.format,
+    ]
+    .into_iter()
+    .flatten()
+    .map(String::as_str)
+    .collect::<Vec<_>>()
+    .join(" ")
 }
 
 fn logged_cost(cost: Decimal, request_id: RequestId) -> i128 {
@@ -983,6 +1279,22 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         cost_basis: cost_basis(o).to_owned(),
         source_id: o.source_id.unwrap_or_default(),
         reasoning_effort: o.reasoning_effort.clone().unwrap_or_default(),
+        route_choices: if o.chose.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&o.chose).unwrap_or_default()
+        },
+        prompt_id: o.prompt.as_ref().map_or(Uuid::nil(), |p| p.prompt_id),
+        prompt_name: o
+            .prompt
+            .as_ref()
+            .map(|p| p.name.clone())
+            .unwrap_or_default(),
+        prompt_version: o
+            .prompt
+            .as_ref()
+            .map_or(0, |p| u32::try_from(p.version).unwrap_or(0)),
+        eval_run_id: o.eval_run_id.unwrap_or(Uuid::nil()),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1001,6 +1313,11 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             reply,
             expires_at: content_expires,
             request_parts: placeholders,
+            prompt_variables: o
+                .prompt
+                .as_ref()
+                .and_then(|p| p.variables.clone())
+                .unwrap_or_default(),
         };
         (Some(row), parts)
     } else {
@@ -1008,7 +1325,9 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
     };
     let size = held::<Entry>()
         + held::<LogRow>()
-        + content.as_ref().map_or(0, |_| held::<ContentRow>())
+        + content.as_ref().map_or(0, |c| {
+            held::<ContentRow>() + c.prompt_variables.len() as u64
+        })
         + parts.len() as u64 * held::<PartRow>()
         + logical
         + text_bytes(&log);
@@ -1022,6 +1341,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             call: None,
             call_content: None,
             size,
+            retried: false,
         },
         cfg.buffer_size.0,
         cfg.flush_rows as usize,
@@ -1090,6 +1410,7 @@ pub async fn record_tool_call(
             call: Some(Box::new(row)),
             call_content: call_content.map(Box::new),
             size,
+            retried: false,
         },
         limits.buffer_size.0,
         limits.flush_rows as usize,
@@ -1193,6 +1514,8 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.egress_dialect,
         &log.provider,
         &log.guardrails,
+        &log.fallbacks,
+        &log.route_choices,
     ]
     .iter()
     .map(|s| s.len() as u64)
@@ -1289,6 +1612,44 @@ pub async fn run_jobs(state: &AppState) -> Result<crate::jobs::Ran, StoreError> 
 mod tests {
     use super::*;
 
+    fn entry(size: u64) -> Entry {
+        Entry {
+            seq: 0,
+            log: None,
+            content: None,
+            parts: Vec::new(),
+            call: None,
+            call_content: None,
+            size,
+            retried: false,
+        }
+    }
+
+    #[test]
+    fn rows_of_two_failed_writes_go_back_in_order_and_the_oldest_are_dropped_first() {
+        let buffer = Buffer::default();
+        let cap = 3000;
+        // The writer's batch: one large row and fifteen small ones after it.
+        buffer.push(entry(2000), cap, usize::MAX);
+        for _ in 0..15 {
+            buffer.push(entry(10), cap, usize::MAX);
+        }
+        let older = buffer.take(100);
+        // The last flush's batch, beside it: one large row, newer than all of those.
+        buffer.push(entry(2000), cap, usize::MAX);
+        let newer = buffer.take(100);
+        // Both writes fail, the older batch back first; together they are over the cap.
+        buffer.put_back(older, cap);
+        buffer.put_back(newer, cap);
+        assert_eq!(buffer.dropped(), 1);
+        let kept: Vec<u64> = buffer.take(100).iter().map(|e| e.seq).collect();
+        assert_eq!(
+            kept,
+            (1..=16).collect::<Vec<u64>>(),
+            "only the oldest row was dropped"
+        );
+    }
+
     #[test]
     fn the_endpoint_filter_lists_every_endpoint_the_log_names() {
         // Every string `endpoint` returns, read from its source, is one the filter accepts.
@@ -1312,6 +1673,7 @@ mod tests {
             call: None,
             call_content: None,
             size,
+            retried: false,
         }
     }
 

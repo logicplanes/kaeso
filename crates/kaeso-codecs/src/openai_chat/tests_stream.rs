@@ -1640,17 +1640,28 @@ fn cloudflare_counts_add_up_wherever_its_stream_is_cut() {
         let failed = events.iter().any(|e| matches!(e, StreamEvent::Error(_)));
         // Chunk 7 finishes: a stream cut after it ends without `[DONE]`, still complete.
         assert_eq!(failed, cut < 6, "{cut}: {events:?}");
-        let reported = events.iter().rev().find_map(|e| match e {
-            StreamEvent::ResponseDelta(d) => d.usage.as_ref(),
-            _ => None,
-        });
-        match reported {
-            Some(u) => assert_eq!(
-                (u.total_input_tokens(), u.output_tokens),
-                (prompt, completion),
-                "{cut}"
-            ),
-            None => assert!(failed, "{cut}: a finished stream reports its usage"),
+        let reported = events
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                StreamEvent::ResponseDelta(d) => d.usage.as_ref(),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{cut}: every stream reports its usage so far: {events:?}"));
+        assert_eq!(
+            (reported.total_input_tokens(), reported.output_tokens),
+            (prompt, completion),
+            "{cut}"
+        );
+        if failed {
+            assert!(
+                matches!(
+                    &events[events.len() - 2..],
+                    [StreamEvent::ResponseDelta(d), StreamEvent::Error(_)]
+                        if d.stop.is_none() && d.usage.is_some()
+                ),
+                "{cut}: the count so far comes right before the error: {events:?}"
+            );
         }
 
         let out = encode(&events, true);
@@ -1694,6 +1705,57 @@ fn cloudflare_counts_add_up_wherever_its_stream_is_cut() {
     );
     let hidden = String::from_utf8(encode(&events, false)).unwrap();
     assert!(!hidden.contains("usage"), "{hidden}");
+}
+
+// However a reply breaks before its finish, the decoder reports the provider's newest running
+// count: the connection breaks (`flush`), the provider sends an error, or `[DONE]` comes early.
+#[test]
+fn a_stream_that_breaks_reports_the_count_so_far() {
+    use crate::test_support::{CLOUDFLARE_SO_FAR, cloudflare_egress, cloudflare_frames};
+    let frames = cloudflare_frames();
+    let counted = |events: &[StreamEvent]| match events {
+        [.., StreamEvent::ResponseDelta(d)]
+        | [.., StreamEvent::ResponseDelta(d), StreamEvent::Error(_)]
+            if d.stop.is_none() =>
+        {
+            d.usage
+                .as_ref()
+                .map(|u| (u.total_input_tokens(), u.output_tokens))
+        }
+        _ => None,
+    };
+    let error = "data: {\"error\":{\"message\":\"overloaded\",\"type\":\"server_error\"}}\n\n";
+    for (cut, &so_far) in CLOUDFLARE_SO_FAR.iter().enumerate().take(6) {
+        let sent = frames[..=cut].concat();
+        let mut decoder = OpenAiChat::stream_decoder(&cloudflare_egress());
+        let mut events = decoder.feed(sent.as_bytes());
+        let flushed = decoder.flush();
+        assert!(
+            !flushed.iter().any(|e| matches!(e, StreamEvent::Error(_))),
+            "{cut}: {flushed:?}"
+        );
+        events.extend(flushed);
+        assert_eq!(counted(&events), Some(so_far), "{cut}: broken: {events:?}");
+        assert!(decoder.flush().is_empty() && decoder.finish().is_empty());
+
+        for end in [error, "data: [DONE]\n\n"] {
+            let events = decode_with(&cloudflare_egress(), format!("{sent}{end}").as_bytes());
+            assert!(matches!(events.last(), Some(StreamEvent::Error(_))));
+            assert_eq!(counted(&events), Some(so_far), "{cut}: {end}{events:?}");
+        }
+    }
+
+    let plain = "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\
+        \"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n";
+    let mut decoder = OpenAiChat::stream_decoder(&ectx());
+    let mut events = decoder.feed(plain.as_bytes());
+    events.extend(decoder.flush());
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, StreamEvent::ResponseDelta(_))),
+        "a stream without running usage reports none: {events:?}"
+    );
 }
 
 #[test]

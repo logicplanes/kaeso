@@ -14,8 +14,8 @@ import { disabledUntil } from "~/shell/disabled-until";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 
-const SETUP_COMMAND = "kaeso setup-link";
-const SIGN_IN_LINK_COMMAND = "kaeso user sign-in-link";
+const SETUP_COMMAND = "kaeso-gateway setup-link";
+const SIGN_IN_LINK_COMMAND = "kaeso-gateway user sign-in-link";
 
 export function SetupPage() {
   usePageTitle(t("public.setUpKaeso", "Set up Kaeso"));

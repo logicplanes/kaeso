@@ -37,12 +37,17 @@ const MAX_LIST: usize = 4 << 20;
 const MAX_PAGES: usize = 10;
 const MAX_NOTES: usize = 64 << 10;
 const STARS: &str = "kaeso-stars";
+/// What the gateway calls itself to Kaeso's own services: the release check, the usage report and
+/// feedback (update.kaeso.app), and the model data (KPMR).
+// No version: those services answer every version alike, and which version an install runs is
+// only ours to know through the usage report its operator agreed to, which carries it in its body.
+pub const USER_AGENT: &str = "kaeso-gateway";
 
 static HTTP: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .connect_timeout(Duration::from_secs(10))
-        .user_agent(concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")))
+        .user_agent(USER_AGENT)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let downgrade = attempt.url().scheme() != "https"
                 && attempt.previous().iter().any(|u| u.scheme() == "https");
@@ -56,6 +61,11 @@ static HTTP: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
         .inspect_err(|e| tracing::error!(error = %e, "cannot build the release client"))
         .ok()
 });
+
+// Shared with the usage report, so it goes over the release check's connection.
+pub(crate) fn client() -> Option<&'static reqwest::Client> {
+    HTTP.as_ref()
+}
 
 #[derive(Debug, Default)]
 pub struct GitHubStars(Mutex<Option<u64>>);
@@ -637,10 +647,13 @@ async fn check_locked(state: &AppState, trigger: Trigger) -> Result<Checked, Sto
     let incomplete = previous
         .iter()
         .any(|k| k.version > current && k.manifest.is_none());
+    // A list another version read may lack what this one keeps, such as artwork in a style that
+    // version didn't know, and an unchanged list would never bring it back.
+    let read_here = settings.etag_version.as_deref() == Some(current.to_string().as_str());
     let etag = settings
         .etag
         .as_deref()
-        .filter(|_| !previous.is_empty() && !incomplete);
+        .filter(|_| !previous.is_empty() && !incomplete && read_here);
     let fetched = fetch_list(state, etag).await;
     let now = state.clock.now();
     match fetched {
@@ -666,7 +679,8 @@ async fn check_locked(state: &AppState, trigger: Trigger) -> Result<Checked, Sto
             let downloads = downloads_of(&state.config.updates.releases_url);
             let rows = rows_of(releases, &previous, &downloads).await;
             let mut tx = state.pg.begin().await?;
-            updates::replace_releases(&mut tx, &rows, etag.as_deref()).await?;
+            updates::replace_releases(&mut tx, &rows, etag.as_deref(), &current.to_string())
+                .await?;
             updates::record_check(
                 &mut *tx,
                 now,
@@ -1179,6 +1193,7 @@ mod tests {
             channel: "stable".into(),
             mode: "manual".into(),
             etag: None,
+            etag_version: None,
             last_checked_at: Some(at),
             last_success_at: None,
             last_error: None,

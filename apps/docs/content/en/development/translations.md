@@ -42,6 +42,17 @@ These are never translated:
 - Units the library formats
 - The names of people and organizations
 
+## Renamed products
+
+When a product Kaeso works with takes a new name, every word people read uses the new one. The old name stays beside it at the first mention on a page and in titles and descriptions, so people who search for it still find the page. Identifiers the product itself still uses keep the old word, and so do Kaeso's stored values, API fields and file names. Released changelog entries and articles stay as they were written.
+
+| Old name | Name now | First mention in English, German and Chinese | Kept as they are |
+| --- | --- | --- | --- |
+| Cursor | Grok Build | Grok Build (formerly Cursor), Grok Build (früher Cursor), Grok Build（原 Cursor） | `cursor://anysphere.cursor-deeplink/…` links, `.cursor/mcp.json`, `.cursor-plugin/`, `plugins/kaeso-cursor`, the client mark `cursor` |
+| Cursor CLI, Grok CLI | Grok Build TUI | the Grok Build TUI, Grok Build's terminal app | the `grok` command, the source kind `grok` |
+
+`scripts/product-names.test.mjs` fails on a sentence that names an old product without its new name; each rename adds a row to its `RENAMED` list.
+
 ## Glossary
 
 | English | German | Simplified Chinese |
@@ -138,7 +149,7 @@ These are never translated:
 
 - A person chooses under **Account** › **Appearance** › **Language**: Automatic, English, Deutsch or 简体中文. The choice is stored on their account (`PATCH me` with `locale`, read from `auth/session`), so it follows them to every browser.
 - **Automatic**, the default, takes the first of the browser's languages the console has (`navigator.languages`; `de-AT` is German, any Chinese is Simplified Chinese), falls back to English, and follows the browser when its language changes.
-- The browser keeps a copy of the choice (`kaeso:locale`), so the first paint, sign-in included, is already in that language. English loads nothing more; German and Chinese load their catalogs, the console's and the library's, one chunk each, before the first paint.
+- The browser keeps a copy of the choice (`kaeso:locale`), so the first paint, sign-in included, is already in that language. English loads nothing more. German and Chinese load the console's first texts and the library's catalog before the first paint, and each page's own texts with the page ([catalogs by route](#catalogs-by-route)).
 - When the session reports a choice made in another browser, `src/i18n/sync.tsx` switches to it. Switching draws the console again in the new language; the page, its data and its place stay.
 
 ### Writing text
@@ -171,6 +182,16 @@ tRich("signIn.newHere", "New here? {link}", {
 The gateway's error messages, the names, descriptions and categories in the rights catalogue, and the built-in roles' names and descriptions arrive in English. The API client (`src/api/`) translates the ones it knows as answers arrive, with the keys `errors.*` and `rights.*`. It translates rights and roles by their id, and messages by their English and their values. Anything it doesn't know is shown as the gateway wrote it.
 
 Switching languages loads the data again. `crates/kaeso-server/tests/server/error_copy.rs` fails when the gateway writes a message without a rule in `src/api/gateway-errors.ts`, so a new message comes with its German and Chinese in the same pull request.
+
+### Catalogs by route
+
+The catalog files are split by area, but a language loads its texts in pieces that the build cuts by route (`scripts/catalogs.mjs`), so a person loads only what the pages they open can show:
+
+- **First**, before the first paint: every text that the entry, the root and signed-in frames, `src/shell` and the shared words (`src/i18n/common.ts`) reach through their imports. The gateway's error messages are among them, since any page can show one.
+- **With each route**: every text its route file reaches through its imports, including dialogs and sheets it loads later, less the first texts. Routes with the same texts share one piece.
+- A route waits for its texts before its `beforeLoad` (`src/i18n/translated.ts`), so neither the page nor its pending and error views draw in English first. The first route of a change of page starts the texts of every route it reaches, beside their code and data, and pointing at a link fetches them with the rest.
+
+There is nothing to declare: a text loads with every route whose code uses it. `pnpm build` reports the first paint of each budgeted route in German and Chinese too ([bundles](architecture/console.md#bundles)).
 
 ## The UI library
 

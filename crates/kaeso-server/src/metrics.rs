@@ -28,11 +28,15 @@ pub const OTEL_SPANS: &str = "kaeso_otel_spans_total";
 pub const WEBHOOK_DELIVERIES: &str = "kaeso_webhook_deliveries_total";
 pub const CLICKHOUSE_WRITE_FAILURES: &str = "kaeso_clickhouse_write_failures_total";
 pub const USAGE_ROWS_DROPPED: &str = "kaeso_usage_rows_dropped_total";
+pub const USAGE_ROWS_SPOOLED: &str = "kaeso_usage_rows_spooled_total";
+pub const USAGE_ROWS_REPLAYED: &str = "kaeso_usage_rows_replayed_total";
+pub const USAGE_JOURNAL_FAILURES: &str = "kaeso_usage_journal_failures_total";
 pub const MEDIA_JOBS_GIVEN_UP: &str = "kaeso_media_jobs_given_up_total";
 pub const VALKEY_FAILURES: &str = "kaeso_valkey_failures_total";
 pub const FAIL_OPEN: &str = "kaeso_limits_fail_open_total";
 pub const JOB_RUNS: &str = "kaeso_job_runs_total";
 pub const AUTH_FAILURES: &str = "kaeso_auth_failures_total";
+pub const IP_ALLOWLIST_REFUSALS: &str = "kaeso_ip_allowlist_refusals_total";
 pub const KEY_FAILURE_BLOCKS: &str = "kaeso_key_failure_blocks_total";
 pub const EMAILS: &str = "kaeso_emails_total";
 pub const BUILD_INFO: &str = "kaeso_build_info";
@@ -83,6 +87,10 @@ pub fn describe() {
         "Requests refused by a limit, by kind and level."
     );
     describe_counter!(UPSTREAM_ERRORS, "Provider errors by kind.");
+    describe_counter!(
+        kaeso_crypto::tls::KEY_EXCHANGES,
+        "TLS handshakes Kaeso opened, by the key exchange group they settled on and whether it is post-quantum."
+    );
     describe_counter!(
         ALIAS_FALLBACKS,
         "Alias route steps that failed and fell back to the next, by provider and reason."
@@ -136,11 +144,23 @@ pub fn describe() {
     );
     describe_counter!(
         USAGE_ROWS_DROPPED,
-        "Usage rows PostgreSQL refused for good, which are dropped."
+        "Usage rows PostgreSQL refused for good, or that could not be written at shutdown and had no spool to go to, which are dropped."
+    );
+    describe_counter!(
+        USAGE_ROWS_SPOOLED,
+        "Usage rows PostgreSQL could not take while the gateway stopped, left in the spool for the next start."
+    );
+    describe_counter!(
+        USAGE_ROWS_REPLAYED,
+        "Usage rows from the spool that this gateway added to PostgreSQL."
+    );
+    describe_counter!(
+        USAGE_JOURNAL_FAILURES,
+        "Writes of the usage journal to the spool that failed; usage counted meanwhile would be lost if the gateway were killed."
     );
     describe_counter!(
         MEDIA_JOBS_GIVEN_UP,
-        "Started videos and image generations given up unbilled a day after they started, by kind."
+        "Videos and image generations Kaeso ended as failed without a bill, by kind: a day after they started, or once their provider no longer knew them."
     );
     describe_counter!(VALKEY_FAILURES, "Valkey failures by operation.");
     describe_counter!(
@@ -149,6 +169,10 @@ pub fn describe() {
     );
     describe_counter!(JOB_RUNS, "Background job runs by job and outcome.");
     describe_counter!(AUTH_FAILURES, "Sign-in failures by method and reason.");
+    describe_counter!(
+        IP_ALLOWLIST_REFUSALS,
+        "Requests refused because the caller's address is outside an allowlist, by list."
+    );
     describe_counter!(
         KEY_FAILURE_BLOCKS,
         "Client addresses blocked from API key lookups after too many failed ones, once per instance and block."

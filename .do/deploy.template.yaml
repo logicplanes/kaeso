@@ -14,7 +14,7 @@ spec:
         registry_type: GHCR
         registry: logicplanes
         repository: kaeso-gateway
-        tag: 0.7.5-rc.8
+        tag: 0.7.6
       http_port: 8080
       instance_size_slug: apps-s-1vcpu-2gb
       instance_count: 1
@@ -56,13 +56,16 @@ spec:
           value: 127.0.0.1:9100
         - key: KAESO_LOG_FORMAT
           value: json
+        # A component's file system goes with each deploy, so usage has no spool to wait in.
+        - key: KAESO_USAGE_SPOOL_DIR
+          value: "off"
 
     - name: kaeso-console
       image:
         registry_type: GHCR
         registry: logicplanes
         repository: kaeso-console
-        tag: 0.7.5-rc.8
+        tag: 0.7.6
       http_port: 3000
       instance_size_slug: apps-s-1vcpu-0.5gb
       instance_count: 1
@@ -75,7 +78,7 @@ spec:
         registry_type: DOCKER_HUB
         registry: valkey
         repository: valkey
-        tag: 9.2.0-alpine
+        tag: 9.2.1-alpine
       # Half the instance's memory, and never evict, so a full Valkey refuses writes instead of dropping limit counters.
       run_command: valkey-server --maxmemory 256mb --maxmemory-policy noeviction
       instance_size_slug: apps-s-1vcpu-0.5gb

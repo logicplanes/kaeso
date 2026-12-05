@@ -18,6 +18,7 @@ export const ALLOWED = [
   { path: "scripts/changelog.test.mjs", why: "the versions of changelog fixtures" },
   { path: "scripts/version.test.mjs", why: "the versions of fixtures" },
   { path: "scripts/release-notes.test.mjs", why: "the versions of changelog fixtures" },
+  { path: "crates/kaeso-mail/tests/fixtures/release-notes.md", why: "a release's own notes, as its email reads them" },
   { path: ".github/workflows/release.yml", why: "example versions in the run form and its errors" },
   { path: "apps/docs/content/*/development/releasing.md", why: "example versions and tags" },
   { path: "apps/docs/scripts/*.test.ts", why: "the versions of fixture packages" },
@@ -29,6 +30,7 @@ export const ALLOWED = [
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.1.0", why: "the migrations of the first release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.6.0", why: "the release the upgrade notes compare with" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.0", why: "the upgrade notes of that release" },
+  { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.5", why: "the upgrade notes of that release" },
   {
     path: "apps/docs/content/*/self-hosting/performance.md",
     version: "0.7.0",
@@ -45,10 +47,21 @@ export const ALLOWED = [
     version: "0.7.3",
     why: "a release the run of every 0.7 version measured, and an earlier run the page links to",
   },
-  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.4", why: "the release the gateway comparison measured" },
+  {
+    path: "apps/docs/content/*/self-hosting/performance.md",
+    version: "0.7.4",
+    why: "a release the run of every 0.7 version measured, and an earlier run the page links to",
+  },
+  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.5", why: "the release the gateway comparison measured" },
   { path: "apps/docs/content/*/development/architecture/updates.md", version: "0.1.0", why: "the signed release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/verify.rs", version: "0.1.0", why: "the signed images of the first release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/fixtures/*", version: "0.1.0", why: "the attestations and image indexes of the first release" },
+  { path: "crates/kaeso-crypto/src/proof.rs", version: "0.7.5", why: "the feedback body of the proof-of-work vector the release server shares" },
+  {
+    path: "crates/kaeso-server/src/services/kaeso_feedback/tests.rs",
+    version: "0.7.5",
+    why: "the feedback body of the signature vectors the release server shares",
+  },
   {
     path: "crates/kaeso-codecs/fixtures/openai_responses/providers/xai/README.md",
     version: "0.4.2",
@@ -328,7 +341,7 @@ const commands = {
     // Straight into the file: the document is larger than the 1 MiB execFileSync buffers.
     const openapi = openSync(join(root, "openapi.json"), "w");
     try {
-      run("cargo", ["run", "-q", "-p", "kaeso", "--", "openapi"], { stdio: ["ignore", openapi, "inherit"] });
+      run("cargo", ["run", "-q", "-p", "kaeso-gateway", "--", "openapi"], { stdio: ["ignore", openapi, "inherit"] });
     } finally {
       closeSync(openapi);
     }

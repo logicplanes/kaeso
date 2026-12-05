@@ -1,0 +1,31 @@
+{
+  "type": "session.update",
+  "event_id": "event_client_001",
+  "session": {
+    "type": "realtime",
+    "model": "gpt-realtime-2.1",
+    "instructions": "You are a concise assistant.",
+    "output_modalities": [
+      "audio"
+    ],
+    "audio": {
+      "input": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "transcription": {
+          "model": "gpt-4o-mini-transcribe"
+        },
+        "turn_detection": null
+      },
+      "output": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "voice": "marin"
+      }
+    }
+  }
+}

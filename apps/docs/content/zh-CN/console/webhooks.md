@@ -1,7 +1,7 @@
 ---
 title: Webhook
 description: 把组织的通知签名后发送到值班工具、聊天和脚本。
-order: 9
+order: 12
 ---
 
 Webhook 会在组织的运营通知（例如预算提醒或被拒绝的服务商密钥）发生时，把它们发送到您指定的地址。值班工具可以据此创建事件，聊天频道可以显示它，脚本可以据此执行操作。无论各人如何设置自己的邮件，Webhook 都会收到通知；在不发送邮件的实例上也是如此。
@@ -82,7 +82,7 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 | `project.content_logging_changed` | `on`、`by`（更改者） |
 | `mcp_server.signed_out` | `server_id`、`server`（服务器名称） |
 | `mcp_server.tool_held` | `server_id`、`server`、`tool`：已变更并等待批准的工具 |
-| `organization.security_changed` | `change`（`sign_in_rules`、`single_sign_on`、`agent_policy`、`key_policy`、`platform_key_created` 或 `platform_key_rotated`）、`platform_key`（后两种情况下的密钥名称）、`by` |
+| `organization.security_changed` | `change`（`sign_in_rules`、`single_sign_on`、`agent_policy`、`key_policy`、`allowed_networks`、`shared_link_created`、`platform_key_created` 或 `platform_key_rotated`）、`platform_key`（后两种情况下的密钥名称）、`by` |
 | `share.created` | `title`（链接的标题）、`audience`（`anyone` 或 `members`）、`by`（[分享用量](share-usage.md)） |
 | `organization.member_joined` | `person`、`sso`（是否通过单点登录加入） |
 | `organization.member_left` | `person`、`removed_by`（本人离开时为 `null`） |

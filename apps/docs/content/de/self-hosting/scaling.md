@@ -13,10 +13,20 @@ Jedes Gateway einer Installation liest dasselbe PostgreSQL, Valkey und ClickHous
 | Geteilt über | Was |
 | --- | --- |
 | PostgreSQL | Benutzer, Sitzungen, Organisationen, Projekte, Schlüssel, Kataloge, Limits, Nutzung und Audit-Logs; eine Sitzung, die sich an einem Gateway angemeldet hat, gilt an jedem anderen |
-| Valkey | Raten-, Token- und Budgetzähler, ein Limit gilt also über alle Gateways hinweg; der [Antwort-Cache](../console/response-cache.md); Reasoning-Kontinuität; die geteilten Caches für Schlüssel, Kataloge und Einstellungen, deren Invalidierungen jedes Gateway innerhalb einer Sekunde erhält; welche Schritte von [Alias-Routen](../concepts/alias-routes.md#übersprungene-schritte) gerade scheiterten, sodass der gescheiterte Aufruf eines Gateways den anderen erspart bleibt |
+| Valkey | Raten-, Token- und Budgetzähler, ein Limit gilt also über alle Gateways hinweg; der [Antwort-Cache](../console/response-cache.md); Reasoning-Kontinuität; die geteilten Caches für Schlüssel, Kataloge und Einstellungen, deren Invalidierungen jedes Gateway innerhalb einer Sekunde erhält; welche Schritte von [Alias-Routen](../concepts/alias-routes.md#übersprungene-schritte) gerade scheiterten, sodass der gescheiterte Aufruf eines Gateways den anderen erspart bleibt; die Messwerte, nach denen [Bestes-Schritte](../concepts/alias-routes.md#bestes) vergleichen |
 | PostgreSQL-Sperren | Hintergrundjobs: KPMR-Sync, Update-Prüfungen, Benachrichtigungen und Aufräumarbeiten laufen auf jeweils einem Gateway, nie einmal je Gateway |
+| PostgreSQL-Leases | Aufrufe von [Evals](../console/evals.md): Das Gateway, das einen sendet, hält ihn für eine Minute und verlängert das, solange der Aufruf läuft; läuft die Lease ab, weil dieses Gateway anhielt, sendet ein anderes den Aufruf |
 
-Jedes Gateway behält nur für sich, was zu seinem Prozess gehört: die Anfrageprotokoll-Zeilen, die es jede Sekunde schreibt, und die Nutzung, die es alle 10 Sekunden festhält, sein Speicherbudget für das Übersetzen von Streams und seine Metriken. Fragen Sie `/metrics` jedes Gateways ab; die Zähler addieren sich ([Zustand und Metriken](monitoring.md#metriken)).
+Jedes Gateway behält nur für sich, was zu seinem Prozess gehört: die Anfrageprotokoll-Zeilen, die es jede Sekunde schreibt, die Nutzung, die es alle 10 Sekunden festhält, die Messungen für Bestes-Schritte, die es zweimal pro Sekunde schreibt, sein Speicherbudget für das Übersetzen von Streams und seine Metriken. Jedes protokolliert die Nutzung, die es noch nicht geschrieben hat, in einem eigenen Ordner im [Nutzungs-Spool](configuration.md#nutzungs-spool), den die Gateways des Compose-Pakets teilen; ein startendes Gateway schreibt, was gestoppte oder abgebrochene dort hinterlassen haben. Es zählt auch die Anfragen, die es gerade an jedes Modell sendet, nach denen `least_busy`-Bestes-Schritte vergleichen. Fragen Sie `/metrics` jedes Gateways ab; die Zähler addieren sich ([Zustand und Metriken](monitoring.md#metriken)).
+
+> [!IMPORTANT]
+> Halten Sie die Uhren der Gateways synchron, etwa mit NTP, auf deutlich unter eine Minute. Ein Gateway liest die Eval-Leases eines anderen nach seiner eigenen Uhr; geht seine Uhr eine Minute vor, sendet es Aufrufe, die ein anderes Gateway noch sendet.
+
+## Bei einem PostgreSQL-Failover
+
+Richten Sie `KAESO_POSTGRES_URL` auf eine Adresse, die dem Primary folgt, etwa den Writer-Endpunkt einer verwalteten Datenbank oder einen Namen, den Ihr Failover-Werkzeug umzieht. Jedes Gateway findet den neuen Primary dann selbst: Es ersetzt Verbindungen zu einem Server, der nicht mehr antwortet oder keine Schreibvorgänge annimmt. Anfragen, die PostgreSQL brauchen, bekommen eine 503, bis die Adresse den neuen Primary erreicht.
+
+Setzen Sie außerdem `KAESO_POSTGRES_TCP_KEEPALIVE=10s` und `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`. Ohne sie wartet eine Anweisung, die lief, als der Host des alten Primary verschwand, dauerhaft; mit ihnen scheitert sie nach 30 Sekunden. Sie kosten jede Anweisung etwas Zeit und sind deshalb standardmäßig aus ([Datenbanken](configuration.md#datenbanken)).
 
 ## Im Compose-Paket
 
@@ -27,7 +37,7 @@ echo GATEWAY_REPLICAS=2 >> .env
 docker compose up -d --wait
 ```
 
-Compose startet `gateway-1`, `gateway-2` und so weiter, jedes mit eigenen Speicher- und Prozessgrenzen ([Container-Grenzen](configuration.md#container-grenzen)). Caddy löst `gateway` jede Sekunde über Dockers DNS auf, sendet jede Anfrage an das Gateway mit den wenigsten offenen Verbindungen und lässt eines, das scheitert, 5 Sekunden lang aus. `docker compose exec gateway` erreicht das erste, was für `kaeso setup-link` und die anderen Befehle genügt.
+Compose startet `gateway-1`, `gateway-2` und so weiter, jedes mit eigenen Speicher- und Prozessgrenzen ([Container-Grenzen](configuration.md#container-grenzen)). Caddy löst `gateway` jede Sekunde über Dockers DNS auf, sendet jede Anfrage an das Gateway mit den wenigsten offenen Verbindungen und lässt eines, das scheitert, 5 Sekunden lang aus. `docker compose exec gateway` erreicht das erste, was für `kaeso-gateway setup-link` und die anderen Befehle genügt.
 
 Der Updater behandelt jedes Replikat: Er stoppt alle, startet dann die neuen nacheinander und wartet, bis jedes gesund ist, damit kein altes Gateway gegen eine Datenbank läuft, die das neue gerade migriert ([der Updater](upgrades.md#der-updater)).
 

@@ -1,6 +1,6 @@
 use kaeso_kpp::{
-    Block, CountTokensResponse, Extras, KppError, Origin, RawUsage, Reply, Response, StopReason,
-    Usage,
+    Block, CountTokensResponse, Extras, KppError, OpaqueKind, Origin, RawUsage, Reply, Response,
+    StopReason, Usage,
 };
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -17,6 +17,7 @@ use super::parts::{
 use super::request::echo_body;
 use super::wire;
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
+use crate::cost::{Pricer, SNAKE};
 use crate::cross::{ReplyPolicy, reasoning_reply_policy};
 use crate::inline_media::Media;
 use crate::web_search;
@@ -116,6 +117,20 @@ pub(super) fn usage_node(u: &Usage) -> Node {
     node
 }
 
+pub(super) fn priced_usage_node(u: &Usage, pricer: Option<&Pricer>, last: bool) -> Node {
+    let mut node = usage_node(u);
+    if let Some(pricer) = pricer {
+        for name in SNAKE.names() {
+            node.remove(name);
+        }
+        let cost = if last { pricer.price(u) } else { None };
+        for (name, value) in cost.iter().flat_map(|c| SNAKE.fields(c)) {
+            node.insert(name, Node::Val(value));
+        }
+    }
+    node
+}
+
 pub(crate) fn stop_for(status: Option<&str>, reason: Option<&str>, has_calls: bool) -> StopReason {
     match (status, reason) {
         (Some("incomplete"), Some("max_output_tokens")) => StopReason::MaxTokens,
@@ -132,7 +147,7 @@ pub(super) fn status_for(stop: &StopReason) -> (&'static str, Node) {
     let incomplete = |r: &str| ("incomplete", Node::obj().with("reason", Node::str(r)));
     match stop {
         StopReason::MaxTokens => incomplete("max_output_tokens"),
-        StopReason::ContentFilter => incomplete("content_filter"),
+        StopReason::ContentFilter | StopReason::Refusal => incomplete("content_filter"),
         _ => ("completed", Node::null()),
     }
 }
@@ -384,7 +399,7 @@ pub(super) fn decode_object(raw: &RawValue, origin: &Origin) -> Result<Response,
             None,
         )
     } else {
-        canonical(&resp, None, &Namespaces::default(), false)
+        canonical(&resp, None, &Namespaces::default(), false, None)
     };
     Overrides::diff_entries(&canon, raw, fields, &["output"]).record(&mut resp.extras, "");
     Ok(resp)
@@ -536,7 +551,12 @@ pub(super) fn output_items(
         i += 1;
         match block {
             Block::ToolCall(c) => {
-                let id = generated_id("fc", &resp.id, index32);
+                let prefix = if namespaces.is_freeform(&c.name) {
+                    "ctc"
+                } else {
+                    "fc"
+                };
+                let id = generated_id(prefix, &resp.id, index32);
                 let mut node = namespaces.call_item(
                     &c.id,
                     &c.name,
@@ -553,6 +573,17 @@ pub(super) fn output_items(
                     ReplyPolicy::Keep => {
                         let mut node = reasoning_node(r, &target, Some(&id));
                         apply(&r.extras, DIALECT, "", &[], &mut node);
+                        items.push(node);
+                    }
+                    ReplyPolicy::Seal => {
+                        let mut node = reasoning_node(r, &target, Some(&id));
+                        apply(&r.extras, DIALECT, "", &[], &mut node);
+                        if r.opaque_of(OpaqueKind::OpenAiEncryptedReasoning).is_some() {
+                            node.insert(
+                                "encrypted_content",
+                                Node::str(crate::continuity::wrap_reasoning(r)),
+                            );
+                        }
                         items.push(node);
                     }
                     ReplyPolicy::Carry => items.push(reasoning_item(
@@ -592,6 +623,7 @@ fn canonical(
     echo: Option<(&[(String, Node)], u64)>,
     namespaces: &Namespaces,
     exclude_reasoning: bool,
+    pricer: Option<&Pricer>,
 ) -> Node {
     let (status, incomplete) = status_for(&resp.stop);
     response_object(
@@ -600,7 +632,7 @@ fn canonical(
         status,
         incomplete,
         Node::Arr(output_items(resp, namespaces, exclude_reasoning)),
-        usage_node(&resp.usage),
+        priced_usage_node(&resp.usage, pricer, true),
         echo,
     )
 }
@@ -618,6 +650,7 @@ pub(super) fn encode(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError
                 echo.as_deref().map(|e| (e, created)),
                 &namespaces,
                 exclude_reasoning,
+                ctx.pricer.as_ref(),
             );
             apply(&resp.extras, DIALECT, "", &[], &mut node);
             to_body(&node)

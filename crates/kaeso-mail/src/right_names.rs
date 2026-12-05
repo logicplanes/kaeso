@@ -77,6 +77,26 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
     ),
     ("costs.view", "View costs", "Kosten ansehen", "查看费用"),
     (
+        "datasets.logs.add",
+        "Add logged requests to datasets",
+        "Protokollierte Anfragen zu Datensätzen hinzufügen",
+        "将记录的请求添加到数据集",
+    ),
+    (
+        "datasets.manage",
+        "Manage datasets",
+        "Datensätze verwalten",
+        "管理数据集",
+    ),
+    (
+        "datasets.view",
+        "View datasets",
+        "Datensätze ansehen",
+        "查看数据集",
+    ),
+    ("evals.run", "Run evals", "Evals ausführen", "运行评估"),
+    ("evals.view", "View evals", "Evals ansehen", "查看评估"),
+    (
         "guardrails.manage",
         "Manage guardrails",
         "Guardrails verwalten",
@@ -208,6 +228,12 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "Export logs",
         "Protokolle exportieren",
         "导出日志",
+    ),
+    (
+        "logs.feedback.manage",
+        "Score requests",
+        "Anfragen bewerten",
+        "为请求评分",
     ),
     (
         "logs.metadata.view",
@@ -403,6 +429,18 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "查看所有项目",
     ),
     (
+        "prompts.manage",
+        "Manage prompts",
+        "Prompts verwalten",
+        "管理提示词",
+    ),
+    (
+        "prompts.view",
+        "View prompts",
+        "Prompts ansehen",
+        "查看提示词",
+    ),
+    (
         "provider_credentials.create",
         "Add provider keys",
         "Anbieter-Schlüssel hinzufügen",
@@ -449,6 +487,18 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "Require two-factor",
         "Zwei-Faktor verlangen",
         "要求双重验证",
+    ),
+    (
+        "security.allowed_networks.manage",
+        "Set allowed networks",
+        "Erlaubte Netzwerke festlegen",
+        "设置允许的网络",
+    ),
+    (
+        "security.allowed_networks.project.manage",
+        "Set allowed networks",
+        "Erlaubte Netzwerke festlegen",
+        "设置允许的网络",
     ),
     (
         "security.key_policy.manage",

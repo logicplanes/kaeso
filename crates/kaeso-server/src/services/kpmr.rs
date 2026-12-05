@@ -445,8 +445,7 @@ pub async fn sync(state: &AppState) -> Result<Synced, SyncError> {
 }
 
 pub fn trusted_keys(state: &AppState) -> Vec<TrustedKey> {
-    TrustedKey::built_in()
-        .inspect_err(|e| tracing::error!(error = %e, "the built-in KPMR key does not parse"))
+    kpmr::built_in_keys()
         .into_iter()
         .chain(state.config.kpmr.public_keys.iter().cloned())
         .collect()
@@ -538,7 +537,7 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
         .timeout(Duration::from_secs(60))
         .connect_timeout(Duration::from_secs(10))
         .redirect(redirects)
-        .user_agent(concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")))
+        .user_agent(crate::services::updates::USER_AGENT)
         .build()
         .map_err(|e| e.to_string())?;
     let mut request = client
@@ -576,7 +575,10 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
             .map(str::to_owned)
     };
     let etag = header(reqwest::header::ETAG.as_str());
-    let signature = header(kpmr::SIGNATURE_HEADER);
+    let signature = kpmr::signature_line(
+        header(kpmr::SIGNATURE_HEADER).as_deref(),
+        header(kpmr::SIGNATURES_HEADER).as_deref(),
+    );
     let mut bytes = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
         if bytes.len() + chunk.len() > MAX_DOCUMENT {
@@ -703,12 +705,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_fetch_asks_for_format_1_sends_the_etag_and_follows_only_the_redirects_it_allows() {
+    async fn the_fetch_names_no_version_asks_for_format_1_and_follows_only_allowed_redirects() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let catalogue = |headers: HeaderMap| async move {
             if headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()) != Some(kpmr::MEDIA_TYPE) {
                 return StatusCode::NOT_ACCEPTABLE.into_response();
+            }
+            if headers
+                .get(header::USER_AGENT)
+                .and_then(|v| v.to_str().ok())
+                != Some("kaeso-gateway")
+            {
+                return StatusCode::BAD_REQUEST.into_response();
             }
             if headers
                 .get(header::IF_NONE_MATCH)

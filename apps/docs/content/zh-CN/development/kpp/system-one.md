@@ -129,7 +129,7 @@ Perplexity 计算评分题置信度时，以到最可能级别的距离为基准
 
 ## 模型
 
-TypeSafe 的 `GET /v1/models` 返回 `{"models": [{name, description, release_date}]}`，没有任何请求头能区分 TypeSafe 的 SDK 和 OpenAI 的 SDK。本编解码器读写 OpenAI 的模型列表，如 OpenAI Chat Completions 页面的[模型](openai-chat.md#模型)一节所述。从服务商读取时，它也能读取 TypeSafe 自己的模型列表：每个 `name` 是一个模型 ID，`description` 和 `release_date` 保留在 extras 中。TypeSafe 没有 `GET /v1/models/{model}`。
+TypeSafe 的 `GET /v1/models` 返回 `{"models": [{name, description, release_date}]}`，没有任何请求头能区分 TypeSafe 的 SDK 和 OpenAI 的 SDK。本编解码器读写 OpenAI 的模型列表，如 [OpenAI 模型列表](openai-models.md)所述。从服务商读取时，它也能读取 TypeSafe 自己的模型列表：每个 `name` 是一个模型 ID，`description` 和 `release_date` 保留在 extras 中。TypeSafe 没有 `GET /v1/models/{model}`。
 
 ## 使用此格式的服务商
 
@@ -161,10 +161,10 @@ TypeSafe 的 `GET /v1/models` 返回 `{"models": [{name, description, release_da
 
 `SystemOneProfile::CLOUDFLARE_WORKERS_AI`，用于 Cloudflare 的 Clef 模型。来源（阅读于 2026-11-13）：[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)、[Clef-flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/) 和 [Clef-omni](https://developers.cloudflare.com/workers-ai/models/clef-omni/) 的模型页面及其 `schema-input.json` 和 `schema-output.json`，Workers AI 的[错误](https://developers.cloudflare.com/workers-ai/platform/errors/)，以及 AI Gateway 的 [REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/#call-a-workers-ai-model)：它保留路径中带模型的 Workers AI 路径，并经由 `cf-aig-gateway-id` 指定的网关转发。
 
-- **路径。**在密钥的 `/v1` 根旁边的 `/run/@cf/cloudflare/{model}`：`POST /client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/clef`。请求体以短名称指定模型：`clef`、`clef-flash` 或 `clef-omni`；其他名称返回 422。
-- **限制。**1 到 64 个带指令的问题，键由字母、数字、`_`、`.` 和 `-` 组成，最多 100 个字符，2 到 255 个选项，2 到 10 个等级；不支持 box 问题。Cloudflare 会拒绝它未记录的字段，因此应用自己的字段在发送前即为 `Unsupported`。
-- **图片。**顶层的 `images` 列表，由 PNG、JPEG 或 WebP 的 data URL 组成，最多 4 张，每张最大 4 MiB 和 1600 万像素，合计 8 MiB。Clef-omni 还接受 `audio` 和 `videos`，KPP 中没有它们的位置。
-- **回复。**答案是 Cloudflare 封装中的 `result`：`{"result", "success", "errors", "messages"}`。是非答案没有 `confidence`。错误以 `success: false` 的封装返回，例如令牌被拒时为 401、代码 10000，请求违反某条 schema 规则时为 422、代码 3030 并指明该规则，账户没有所指网关时为 400、代码 2001。
+- **路径。** 在密钥的 `/v1` 根旁边的 `/run/@cf/cloudflare/{model}`：`POST /client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/clef`。请求体以短名称指定模型：`clef`、`clef-flash` 或 `clef-omni`；其他名称返回 422。
+- **限制。** 1 到 64 个带指令的问题，键由字母、数字、`_`、`.` 和 `-` 组成，最多 100 个字符，2 到 255 个选项，2 到 10 个等级；不支持 box 问题。Cloudflare 会拒绝它未记录的字段，因此应用自己的字段在发送前即为 `Unsupported`。
+- **图片。** 顶层的 `images` 列表，由 PNG、JPEG 或 WebP 的 data URL 组成，最多 4 张，每张最大 4 MiB 和 1600 万像素，合计 8 MiB。Clef-omni 还接受 `audio` 和 `videos`，KPP 中没有它们的位置。
+- **回复。** 答案是 Cloudflare 封装中的 `result`：`{"result", "success", "errors", "messages"}`。是非答案没有 `confidence`。错误以 `success: false` 的封装返回，例如令牌被拒时为 401、代码 10000，请求违反某条 schema 规则时为 422、代码 3030 并指明该规则，账户没有所指网关时为 400、代码 2001。
 
 2026-11-13 的实时检查：文档中的请求在三个模型上都返回 200，带或不带 `cf-aig-gateway-id` 均如此；上述限制以 `providers/cloudflare-ai-gateway/errors/` 中录制的拒绝返回；一个 10,350 Token 的状态被完整读取。因此，正如模型页面所说，状态只会截断到适合模型的上下文，而不是在约 2,000 Token 处截断。
 

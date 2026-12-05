@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, NumberInput, SettingsGroup, SettingsRow, Section, Status, Switch } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
+import { awaitingFirst } from "~/api/first-answer";
+import { agentCatalogueQuery, instanceAgentPolicyQuery } from "~/api/queries/agents";
 import { instanceSettingsQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
@@ -19,6 +21,10 @@ import { t } from "~/i18n";
 
 export function InstanceGeneralPage() {
   const settings = useQuery(instanceSettingsQuery);
+  // The agents section draws only with its policy (and a row with the catalogue), so drawn without them everything under it
+  // dropped when they came. The page waits for their first answers; they load beside the settings.
+  const agentPolicy = useQuery(instanceAgentPolicyQuery);
+  const agentCatalogue = useQuery(agentCatalogueQuery);
   const s = settings.data;
   return (
     <InstancePage
@@ -27,7 +33,7 @@ export function InstanceGeneralPage() {
     >
       {settings.isError ? (
         <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
-      ) : !s ? (
+      ) : !s || awaitingFirst(agentPolicy) || awaitingFirst(agentCatalogue) ? (
         <SettingsLoading rows={4} />
       ) : (
         <>

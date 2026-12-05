@@ -58,6 +58,7 @@ async fn connect(app: &App, org: &str, idp: &MockIdp) {
         &mut conn,
         &kaeso_store::pg::oidc::Connection {
             org_id: org.uuid(),
+            protocol: kaeso_store::pg::oidc::OIDC.to_owned(),
             issuer: idp.issuer().to_owned(),
             client_id: "kaeso".into(),
             secret_ciphertext: sealed.ciphertext,
@@ -109,7 +110,7 @@ async fn setup_links_and_sign_in_secrets_never_reach_the_log() {
     let pending = logs.text();
     assert!(
         pending.contains(
-            "Kaeso is not set up yet; run `kaeso setup-link` where the gateway runs to print the one-time setup link."
+            "Kaeso is not set up yet; run `kaeso-gateway setup-link` where the gateway runs to print the one-time setup link."
         ),
         "{pending}"
     );

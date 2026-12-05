@@ -7,7 +7,7 @@ order: 8
 在这里查阅 Voyage AI 重排序格式的任意字段：它在 KPP 中的位置，以及映射的来源。修改编解码器读写该字段的方式之前，先查看这里。
 
 - **编解码器：**`kaeso_codecs::voyage_rerank::VoyageRerank`（`crates/kaeso-codecs/src/voyage_rerank/`）
-- **端点：**作为 Voyage AI 的格式时为 `https://ai.mongodb.com` 或 Voyage AI 其他主机上的 `POST /v1/rerank`（[支持的服务商](../../concepts/supported-providers.md)）。应用以 [Cohere 的格式](cohere-rerank.md)进行重排序；没有面向应用的端点接受此格式。
+- **端点：** 作为 Voyage AI 的格式时为 `https://ai.mongodb.com` 或 Voyage AI 其他主机上的 `POST /v1/rerank`（[支持的服务商](../../concepts/supported-providers.md)）。应用以 [Cohere 的格式](cohere-rerank.md)进行重排序；没有面向应用的端点接受此格式。
 - **Fixture：**`crates/kaeso-codecs/fixtures/voyage_rerank/`，包括实际发送的请求、根据 schema 构建的回复，以及在没有有效密钥时实际返回的错误
 
 **来源。** MongoDB 关于 Atlas Embedding and Reranking API 的 [OpenAPI 文档](https://www.mongodb.com/docs/api/doc/atlas-embedding-and-reranking-api.json)（版本 1.1，`rerankDocuments`）、Voyage AI 的[错误码](https://docs.voyageai.com/docs/error-codes)和 MongoDB 的[计费页面](https://www.mongodb.com/docs/voyageai/management/billing/)，查阅于 2026-11-14。
@@ -57,7 +57,7 @@ Voyage AI 以 `{"detail": "<文本>"}` 回复，不带错误码。状态码决�
 
 ## 模型
 
-Voyage AI 不提供模型列表：`GET /v1/models` 和 `GET /v1/models/{model}` 返回 404（2026-11-14 录制），因此**检查可用性**会将它的模型判为无法确定。编解码器以 OpenAI 的格式读写模型列表（[模型](openai-chat.md#模型)）。
+Voyage AI 不提供模型列表：`GET /v1/models` 和 `GET /v1/models/{model}` 返回 404（2026-11-14 录制），因此**检查可用性**会将它的模型判为无法确定。编解码器以 OpenAI 的格式读写模型列表（[模型](openai-models.md)）。
 
 ## 使用此格式的服务商
 

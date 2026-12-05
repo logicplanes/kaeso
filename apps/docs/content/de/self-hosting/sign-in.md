@@ -5,7 +5,7 @@ description: Legen Sie Anmeldemethoden fest, betreiben Sie Kaeso ohne Passwörte
 order: 7
 ---
 
-Personen melden sich an der Konsole mit einem Passwort an, mit einem Anmeldelink per E-Mail oder über den Identitätsanbieter ihrer Organisation per OpenID Connect. Zwei [Einstellungen zur Anmeldung](configuration.md#anmeldung) schalten Passwörter und Anmeldelinks für die ganze Installation ein oder aus. Single Sign-on richtet jede Organisation selbst ein, nicht die Installation: Der Admin jeder Organisation kann ihren Identitätsanbieter auf der Seite **Sicherheit** der Organisation verbinden ([Organisationen und Projekte](../console/organizations-and-projects.md)).
+Personen melden sich an der Konsole mit einem Passwort an, mit einem Anmeldelink per E-Mail oder über den Identitätsanbieter ihrer Organisation per OpenID Connect oder SAML 2.0 ([SAML-Single-Sign-on](sign-in-saml.md)). Zwei [Einstellungen zur Anmeldung](configuration.md#anmeldung) schalten Passwörter und Anmeldelinks für die ganze Installation ein oder aus. Single Sign-on richtet jede Organisation selbst ein, nicht die Installation: Der Admin jeder Organisation kann ihren Identitätsanbieter auf der Seite **Sicherheit** der Organisation verbinden ([Organisationen und Projekte](../console/organizations-and-projects.md)).
 
 ## Die Anmeldeseite
 
@@ -21,7 +21,7 @@ Nach der Anmeldung kehren Personen zu der Konsolenseite zurück, die sie zuerst 
 
 ## Kürzliche Anmeldungen
 
-Verlangt eine Aktion eine kürzliche Anmeldung, bittet die Konsole den Anbieter, die Person erneut anzumelden (`prompt=login`, `max_age=0`), wie OpenID Connect es vorsieht. Nur eine Antwort, nach der sich die Person während der Bestätigung angemeldet hat, zählt; eine Bestätigung bedeutet also immer eine frische Anmeldung.
+Verlangt eine Aktion eine kürzliche Anmeldung, bittet die Konsole den Anbieter, die Person erneut anzumelden (`prompt=login`, `max_age=0`), wie OpenID Connect es vorsieht. Per SAML sendet sie `ForceAuthn` ([kürzliche Anmeldungen per SAML](sign-in-saml.md#kürzliche-anmeldungen)). Nur eine Antwort, nach der sich die Person während der Bestätigung angemeldet hat, zählt; eine Bestätigung bedeutet also immer eine frische Anmeldung.
 
 Ein Anbieter kann eine Person auch ohne Nachfrage mit einer eigenen, älteren Sitzung anmelden. Eine Sitzung aus Single Sign-on zählt deshalb ab dem `auth_time` des Anbieters, nicht ab der Rückkehr zu Kaeso. Sie gilt nur als kürzliche Anmeldung, solange dieser Zeitpunkt höchstens 15 Minuten zurückliegt.
 
@@ -34,9 +34,9 @@ Kaeso lehnt eine Bestätigung ohne frische Anmeldung mit `cannot_confirm` ab und
 ## Wer sich über Single Sign-on anmeldet
 
 - Nur Adressen unter den bestätigten E-Mail-Domains der Verbindung ([E-Mail-Domains bestätigen](../console/organizations-and-projects.md#e-mail-domains-bestätigen)). Jede Domain bestätigt auf einer Installation eine Organisation.
-- Nur Adressen, die der Anbieter mit `email_verified` als bestätigt kennzeichnet. Für einen Anbieter, der den Claim nie sendet, kann eine Verbindung **Bestätigte Adressen verlangen** abschalten; eine als unbestätigt gekennzeichnete Adresse bleibt abgewiesen.
+- Per OpenID Connect nur Adressen, die der Anbieter mit `email_verified` als bestätigt kennzeichnet. Für einen Anbieter, der den Claim nie sendet, kann eine Verbindung **Bestätigte Adressen verlangen** abschalten; eine als unbestätigt gekennzeichnete Adresse bleibt abgewiesen.
 - Wer neu bei Kaeso ist, tritt der Organisation mit einer Einladung an seine Adresse bei oder mit der Rolle, die die Verbindung Personen ohne Einladung gibt. Ohne beides erhält er keinen Zugang. Kaeso legt das Konto auch an, wo die [Einstellung zur Kontoerstellung](../console/instance-administration.md#installationseinstellungen-ändern) keine Registrierungen erlaubt, denn der Anbieter der Organisation bürgt für die Person.
-- Kaeso verknüpft jedes Konto mit seiner Identität beim Anbieter, dem Aussteller und dem Subjekt des Anbieters. Spätere Anmeldungen folgen dieser Verknüpfung, nicht der E-Mail-Adresse.
+- Kaeso verknüpft jedes Konto mit seiner Identität beim Anbieter: dem Aussteller und dem Subjekt, oder per SAML der Entitäts-ID und der Name-ID. Spätere Anmeldungen folgen dieser Verknüpfung, nicht der E-Mail-Adresse.
 - Ein bestehendes Konto meldet sich über Single Sign-on nur dort an, wo es Mitglied ist, und erst, wenn seine Inhaberin oder sein Inhaber es verknüpft. Dazu meldet sich die Person auf anderem Weg an und verknüpft es unter **Konto** › **Sicherheit** ([Single Sign-on verknüpfen](../console/account.md#single-sign-on-verknüpfen)). Um eine Einladung anzunehmen, meldet sich das Konto zuerst auf anderem Weg an.
 - Eine Adresse unter einer anderen Domain, etwa der eines öffentlichen Mail-Anbieters, kann sich nicht über den Anbieter der Organisation anmelden, auch nicht mit Einladung.
 
@@ -86,7 +86,7 @@ Die Wahl verlangt die kürzliche Anmeldung eines Instanz-Admins mit Passwort ode
 Kann sich kein Instanz-Admin so anmelden, wählt ein Operator die Organisation stattdessen auf dem Server über ihre ID. Es gelten dieselben Regeln und derselbe Audit-Eintrag, und `none` wählt keine:
 
 ```bash
-docker compose exec gateway kaeso instance admin-sso org_…
+docker compose exec gateway kaeso-gateway instance admin-sso org_…
 ```
 
 ## Ohne Passwörter und Anmeldelinks betreiben
@@ -115,16 +115,16 @@ Eine Anmeldung über Single Sign-on verwaltet die Instanz erst, wenn ein Instanz
 
 ## Wieder hineinkommen
 
-Wenn kein Weg hinein funktioniert, geben Sie auf dem Server einen einmaligen Anmeldelink für ein bestehendes Konto aus. Das hilft, wenn der Identitätsanbieter ausgefallen oder falsch eingerichtet ist oder die Einrichtungssitzung endete, bevor Single Sign-on funktionierte. Um die Adresse eines Instanz-Admins zu finden, listen Sie die Instanz-Admins zuerst auf; `kaeso user list` ohne `--instance-admins` listet jedes Konto, und `--search` grenzt nach Adresse oder Name ein. Jede Zeile nennt Adresse, Name, Zustand, ob das Konto Instanz-Admin ist und Zwei-Faktor-Authentifizierung nutzt, und wann es erstellt wurde:
+Wenn kein Weg hinein funktioniert, geben Sie auf dem Server einen einmaligen Anmeldelink für ein bestehendes Konto aus. Das hilft, wenn der Identitätsanbieter ausgefallen oder falsch eingerichtet ist oder die Einrichtungssitzung endete, bevor Single Sign-on funktionierte. Um die Adresse eines Instanz-Admins zu finden, listen Sie die Instanz-Admins zuerst auf; `kaeso-gateway user list` ohne `--instance-admins` listet jedes Konto, und `--search` grenzt nach Adresse oder Name ein. Jede Zeile nennt Adresse, Name, Zustand, ob das Konto Instanz-Admin ist und Zwei-Faktor-Authentifizierung nutzt, und wann es erstellt wurde:
 
 ```bash
-docker compose exec gateway kaeso user list --instance-admins
-docker compose exec gateway kaeso user sign-in-link owner@example.com
+docker compose exec gateway kaeso-gateway user list --instance-admins
+docker compose exec gateway kaeso-gateway user sign-in-link owner@example.com
 ```
 
 Der Link funktioniert einmal, innerhalb von 15 Minuten, auch wenn Anmeldelinks per E-Mail abgeschaltet sind; Passwörter müssen Sie also nie wieder einschalten. Wer den Link hat, kann sich als diese Person anmelden. Kaeso gibt ihn nur in Ihrem Terminal aus und protokolliert oder sendet ihn nie. Das Audit-Log hält ihn als `user.sign_in_link` fest.
 
-Ein deaktiviertes Konto erhält erst einen Link, wenn Sie es wieder aktivieren. Bei eingeschalteter Zwei-Faktor-Authentifizierung fragt auch der Link nach einem Code. Hat die Person ihren Authenticator verloren, entfernen Sie ihn zuerst mit `kaeso user reset-2fa`.
+Ein deaktiviertes Konto erhält erst einen Link, wenn Sie es wieder aktivieren. Bei eingeschalteter Zwei-Faktor-Authentifizierung fragt auch der Link nach einem Code. Hat die Person ihren Authenticator verloren, entfernen Sie ihn zuerst mit `kaeso-gateway user reset-2fa`.
 
 Der Link meldet ein verwaltetes Konto auch an, während seine Organisation Single Sign-on verlangt. Diese Sitzung öffnet das Konto der Person, ihre anderen Organisationen und, bei einem Instanz-Admin, die Verwaltung der Instanz; die Organisation, die Single Sign-on verlangt, bleibt für sie gesperrt.
 

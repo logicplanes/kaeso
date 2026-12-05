@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { BarChart, Button, CellInset, Dashboard, DashboardCell, RankList, Readout, ShareBar, Text, UsageBreakdown, type RankItem } from "@logicplanes/kaeso-ui";
+import { useProjectColors } from "~/kaeso/project-picture";
 import { formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketLabel, spansYears } from "~/format/buckets";
@@ -51,7 +52,7 @@ function FailedCell({ o, className }: { o: Overview; className: string }) {
               error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
               onRetry={() => void o.daily.refetch()}
               empty={!o.daily.isPending && o.now.errors === 0}
-              emptyText={t("project.overview.noErrors", "No failed requests.")}
+              emptyText={t("project.overview.noErrors", "No failed requests")}
             />
           </div>
         </div>
@@ -86,7 +87,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
         error={failures.isError}
         onRetry={failures.refetch}
         rows={ROWS}
-        empty={t("project.overview.noErrors", "No failed requests.")}
+        empty={t("project.overview.noErrors", "No failed requests")}
         {...(logs
           ? { onOpen: (kind: string) => void navigate({ href: `${logs}?failed=true${kind ? `&error=${encodeURIComponent(kind)}` : ""}&${logsRange(o)}` }) }
           : {})}
@@ -109,7 +110,7 @@ function FailedByCell({ o }: { o: Overview }) {
         error={r.failed}
         onRetry={r.retry}
         rows={ROWS}
-        empty={t("project.overview.noErrors", "No failed requests.")}
+        empty={t("project.overview.noErrors", "No failed requests")}
         {...(open ? { onOpen: open } : {})}
       />
     </DashboardCell>
@@ -276,39 +277,51 @@ function ForecastCell({ o }: { o: Overview }) {
   );
 }
 
+// The parts a cost split names, before the rest is Other.
+const SPLIT = 4;
+
 function CostSplitCell({ o }: { o: Overview }) {
+  const colors = useProjectColors(o.org);
   const q = o.project ? o.grouped.model : o.grouped.project;
   const priced = [...(q?.data ?? [])].filter((r) => Number(r.converted_cost ?? 0) > 0).sort((a, b) => Number(b.converted_cost) - Number(a.converted_cost));
-  const top = priced.slice(0, 4).map((r) => ({
+  const top = priced.slice(0, SPLIT).map((r) => ({
     id: r.key,
     label: o.project ? o.modelName(r.key, r.name) : (o.projectOf(r.key)?.name ?? r.key),
     value: Number(r.converted_cost),
+    ...(o.project ? {} : { color: colors.get(r.key) }),
   }));
-  const rest = priced.slice(4).reduce((a, r) => a + Number(r.converted_cost), 0);
+  const rest = priced.slice(SPLIT).reduce((a, r) => a + Number(r.converted_cost), 0);
   const slices = rest > 0 ? [...top, { id: "other", label: t("kaeso.overview.other", "Other"), value: rest, color: "var(--k-fill-3)" }] : top;
   const title = o.project ? t("kaeso.overview.costByModel", "Cost by model") : t("kaeso.overview.costByProject", "Cost by project");
   return (
     <DashboardCell className="lg:col-span-1" title={title}>
       <CellInset>
         <div className="mt-8 flex flex-col gap-12">
-          {slices.length > 0 ? (
-            <ShareBar aria-label={title} slices={slices} formatValue={(v) => o.money.period(v.toFixed(6))} />
-          ) : (
-            !q?.isPending && (
-              <Text variant="small" tone="tertiary">
-                {t("kaeso.overview.noCost", "No cost in this period")}
-              </Text>
-            )
-          )}
-          {o.now.unpriced > 0 && (
-            <Text as="p" variant="caption" tone="tertiary">
-              {t(
-                "kaeso.analytics.costShareUnpriced",
-                "{count, plural, one {# request without a price isn't included.} other {# requests without a price aren't included.}}",
-                { count: o.now.unpriced },
+          {/* The split keeps the room of its bar and of its most entries, loading, loaded or with no cost to split, and the
+              note's line stays, empty when every request has a price: the cells under it don't move when the answer lands. */}
+          <div className="relative">
+            <div aria-hidden className="invisible">
+              <ShareBar aria-label={title} slices={[]} loading entries={SPLIT + 1} />
+            </div>
+            <div className="absolute inset-0">
+              {slices.length > 0 || q?.isPending ? (
+                <ShareBar aria-label={title} slices={slices} loading={!!q?.isPending} entries={SPLIT + 1} formatValue={(v) => o.money.period(v.toFixed(6))} />
+              ) : (
+                <Text variant="small" tone="tertiary">
+                  {t("kaeso.overview.noCost", "No cost in this period")}
+                </Text>
               )}
-            </Text>
-          )}
+            </div>
+          </div>
+          <Text as="p" variant="caption" tone="tertiary" {...(o.now.unpriced > 0 ? {} : { "aria-hidden": true })}>
+            {o.now.unpriced > 0
+              ? t(
+                  "kaeso.analytics.costShareUnpriced",
+                  "{count, plural, one {# request without a price isn't included.} other {# requests without a price aren't included.}}",
+                  { count: o.now.unpriced },
+                )
+              : "\u00a0"}
+          </Text>
         </div>
       </CellInset>
     </DashboardCell>

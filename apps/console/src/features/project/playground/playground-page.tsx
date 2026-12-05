@@ -448,7 +448,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                 })}
               </CompareGrid>
             </div>
-            <div className="mx-24 mt-4 mb-24 flex shrink-0 justify-center">
+            <div className="mx-gutter mt-4 mb-24 flex shrink-0 justify-center">
               <div className="flex w-full max-w-800 min-w-0 flex-col gap-12">
                 <Composer
                   ref={composer}
@@ -461,7 +461,8 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                   disabled={catalogue.isPending || chosen.length === 0}
                   placeholder={placeholder}
                   attachments={waiting}
-                  onAttach={rules.types.length ? (picked) => void attach(picked) : undefined}
+                  // Shown while the catalogue loads (the composer is disabled then), so Parameters beside it doesn't move when it arrives.
+                  onAttach={catalogue.isPending || rules.types.length ? (picked) => void attach(picked) : undefined}
                   onRemoveAttachment={(id) => setFiles((now) => now.filter((f) => f.id !== id))}
                   accept={acceptOf(rules)}
                   attachLabel={attachLabel}

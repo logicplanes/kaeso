@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.7.5-rc.8"
+version = "0.7.6"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -13,8 +13,8 @@ homepage = "https://kaeso.app"
 publish = false
 
 [workspace.dependencies]
-kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.7.5-rc.8" }
-kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.7.5-rc.8" }
+kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.7.6" }
+kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.7.6" }
 kaeso-core = { path = "crates/kaeso-core" }
 kaeso-crypto = { path = "crates/kaeso-crypto" }
 kaeso-mail = { path = "crates/kaeso-mail" }
@@ -37,12 +37,13 @@ hickory-resolver = { version = "0.26", default-features = false, features = ["to
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "http2", "charset"] }
 futures = "0.3"
 tokio-util = { version = "0.7", features = ["io", "rt"] }
+socket2 = { version = "0.6", features = ["all"] }
 mimalloc = { version = "0.1.52", default-features = false, features = ["no_thp"] }
 bytes = "1.12"
 flate2 = "1.1.10"
 ruzstd = "0.9.1"
 
-sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls", "uuid", "time", "rust_decimal", "json", "migrate", "macros", "ipnet"] }
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-aws-lc-rs", "uuid", "time", "rust_decimal", "json", "migrate", "macros", "ipnet"] }
 clickhouse = { version = "0.15", default-features = false, features = ["uuid", "time", "lz4", "rustls-tls"] }
 redis = { version = "1.7", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "connection-manager", "script", "aio"] }
 
@@ -70,11 +71,14 @@ secrecy = { version = "0.10", features = ["serde"] }
 totp-rs = { version = "6", default-features = false, features = ["std", "otpauth"] }
 openidconnect = { version = "4", default-features = false, features = ["timing-resistant-secret-traits"] }
 rsa = { version = "0.9", features = ["pem"] }
+x509-cert = { version = "0.3", default-features = false, features = ["std", "hazmat"] }
+xml-sec = { version = "0.7", default-features = false, features = ["std", "xmldsig", "c14n", "rustcrypto", "xml-backend-roxmltree"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "getrandom", "std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 maud = "0.27"
 resvg = { version = "0.50", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 lettre = { version = "0.11.24", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "hostname", "rustls-platform-verifier", "aws-lc-rs"] }
 
 uuid = { version = "1.28", features = ["v7", "serde", "fast-rng"] }
@@ -96,7 +100,7 @@ jiff = { version = "1.0", default-features = false, features = ["std", "tzdb-bun
 sigstore = { version = "0.15", default-features = false, features = ["verify", "rustls-tls"] }
 rustls-pki-types = "1.15"
 rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 rustls-platform-verifier = "0.7"
@@ -108,6 +112,8 @@ thiserror = "2"
 anyhow = "1"
 
 regex = { version = "1.12", default-features = false, features = ["std", "unicode-perl"] }
+# Without its default features it never fetches a schema's references from the network.
+jsonschema = { version = "0.64.1", default-features = false }
 insta = { version = "1.49", features = ["json"] }
 proptest = "1.12"
 peak_alloc = "0.3"

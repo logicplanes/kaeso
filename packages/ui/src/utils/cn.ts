@@ -22,7 +22,8 @@ export function kaesoMergeConfig() {
     isNumber,
   } = validators;
   const arbitrary = [isArbitraryVariable, isArbitraryValue];
-  const spacing = [...arbitrary, isNumber];
+  // `gutter` is the page gutter (px-gutter, mx-gutter, left-gutter in kaeso.css), 16px on a phone and 24px wider.
+  const spacing = [...arbitrary, isNumber, "gutter"];
   const inset = [isFraction, "full", "auto", ...spacing];
   const margin = ["auto", ...spacing];
   const sizing = [isFraction, "auto", "full", "dvw", "dvh", "lvw", "lvh", "svw", "svh", "min", "max", "fit", ...spacing];
@@ -131,7 +132,7 @@ export function kaesoMergeConfig() {
       size: [{ size: sizing }],
       w: [{ w: ["screen", "anchor", ...sizing] }],
       "min-w": [{ "min-w": ["screen", "none", "anchor", ...sizing] }],
-      "max-w": [{ "max-w": ["screen", "none", "prose", "menu", ...sizing] }],
+      "max-w": [{ "max-w": ["screen", "none", "prose", "summary", "menu", ...sizing] }],
       h: [{ h: ["screen", "lh", ...sizing] }],
       "min-h": [{ "min-h": ["screen", "lh", "none", ...sizing] }],
       "max-h": [{ "max-h": ["screen", "lh", "none", ...sizing] }],

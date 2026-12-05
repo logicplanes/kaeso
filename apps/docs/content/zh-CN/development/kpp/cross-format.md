@@ -83,13 +83,14 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `header:anthropic-version` | request，来自 `anthropic_messages` | Anthropic 线路格式的 API 版本控制，在其他地方没有意义。等于固定版本的值根本不会被保存（[Anthropic 版本](anthropic-messages.md#anthropic-版本)）。 | Anthropic SDK |
 | `header:openai-beta` | request，来自 `openai_chat`、`openai_responses`、`openai_embeddings`、`openai_decisions` | 同 `anthropic-beta`。 | Codex 发送 `OpenAI-Beta: responses=experimental` |
 | `cache_control` | request，来自 `anthropic_messages` | 顶层的自动提示缓存。缓存提示属于提示字段（[缓存提示](#缓存提示)）。 | `anthropic_messages/requests/system-string-multi-turn.json`、`explicit-nulls.json` |
-| `eager_input_streaming` | tool，来自 `anthropic_messages` | 只决定 Claude 是否在写出工具参数的同时流式发送它们（细粒度工具流式传输）；参数本身相同，其他格式照常流式传输。 | Claude Code 会在会话期间连接上的 MCP 服务器的工具上发送它；`anthropic_messages/requests/claude-code-inline-tools.json` |
+| `eager_input_streaming` | tool，来自 `anthropic_messages` | 只决定 Claude 是否在写出工具参数的同时流式发送它们（细粒度工具流式传输）；参数本身相同，其他格式照常流式传输。来自其他格式的流式请求，Kaeso 会自行在其工具上设置它（[Messages 服务商](anthropic-messages-providers.md)）。 | Claude Code 会在会话期间连接上的 MCP 服务器的工具上发送它；`anthropic_messages/requests/claude-code-inline-tools.json` |
 | `display`（`thinking.display`） | reasoning，来自 `anthropic_messages` | 只控制是否返回思考文本（`summarized` 或 `omitted`）。发往 OpenAI Responses 时改为 `reasoning.summary: "auto"`，除非其值为 `omitted`（[可读推理与摘要](reasoning.md#可读推理与摘要)）。 | `anthropic_messages/requests/thinking-display-omitted.json`、`thinking-adaptive-effort.json` |
 | `image_url.detail` | image，来自 `openai_chat` | 图像分辨率提示（`low`、`high`、`auto`）：它改变的是图像的 Token 成本，而不是提问内容。它以 `detail` 到达 OpenAI Responses；没有该字段的目标会自行选择分辨率。 | `openai_chat/requests/image-base64-detail.json` |
+| `image_url.dimensions` | image，来自 `openai_chat` | Grok Build（原 Cursor）在这里记录附加图片的尺寸，例如 `{"width": 0, "height": 0}`。模型看到的是图片本身。 | `openai_chat/requests/grok-build-image-attachment.json` |
 | `file.filename` | document，来自 `openai_chat` | OpenAI 要求随内联 `file_data` 一起提供的文件名。属于元数据，不是指令。 | `openai_chat/requests/file-pdf-data.json` |
 | `prompt_cache_key` | request，来自 `openai_chat` | 把请求路由到某个提示缓存。会传给同样按它路由的 OpenAI Responses，发往其他目标时丢弃（[缓存提示](#缓存提示)）。 | `openai_chat/requests/all-params-sdk.json` |
 | `prompt_cache_key` | request，来自 `openai_responses` | 把请求路由到某个提示缓存。会传给 Chat Completions，发往其他目标时丢弃（[缓存提示](#缓存提示)）。配置带有 `without_cache_key()` 的 Chat Completions 服务商（例如 Groq）不会收到它，并在 `kaeso-left-out` 中注明（[服务商配置](openai-chat-providers.md#服务商配置)）。 | `openai_responses/requests/sampling-and-ids.json` |
-| `model_id` | 仅助手消息，来自 `openai_chat` | 写出某条重放的助手消息的模型，由 Grok CLI 记在它自己的历史里。属于模型从不读取的簿记信息；记录下来的请求正文会保留它。它是 `cross::CHAT_ASSISTANT_BOOKKEEPING` 中唯一的键，Chat 提供商只有在 `with_message_bookkeeping()` 下才会收到（[Chat 提供商](openai-chat-providers.md)）；出现在其他消息上时，发往其他格式的请求会被拒绝；Chat 提供商按原样收到它。 | Grok CLI 在每条重放的助手消息上都会发送；`openai_chat/requests/grok-cli-model-id.json` |
+| `model_id` | 仅助手消息，来自 `openai_chat` | 写出某条重放的助手消息的模型，由 Grok Build TUI（原 Grok CLI）记在它自己的历史里。属于模型从不读取的簿记信息；记录下来的请求正文会保留它。它是 `cross::CHAT_ASSISTANT_BOOKKEEPING` 中唯一的键，Chat 提供商只有在 `with_message_bookkeeping()` 下才会收到（[Chat 提供商](openai-chat-providers.md)）；出现在其他消息上时，发往其他格式的请求会被拒绝；Chat 提供商按原样收到它。 | Grok Build TUI 在每条重放的助手消息上都会发送；`openai_chat/requests/grok-cli-model-id.json` |
 | `client_metadata` | request，来自 `openai_responses` | 请求元数据：轮次和线程 ID、W3C 追踪上下文以及 `x-codex-turn-metadata`。它从不到达模型，记录下来的请求正文会保留它。 | Codex 每一轮都会发送；`openai_responses/requests/codex-namespace-tools.json` |
 | `detail`（位于 `input_image` 上；Responses 把 `auto` 作为形式标记） | image，来自 `openai_responses`、`openai_decisions` | 图像分辨率提示，同 Chat 的 `image_url.detail`，并以该字段到达 Chat Completions；`original` 除外，Chat 不接受它。`input_file.detail`（PDF 渲染）**不**在允许列表中。 | `openai_responses/requests/image-base64-file-id.json` |
 | `response`、`responseJsonSchema` | tool，来自 `gemini` | 描述应用的函数的返回值，由应用读取，而不是模型；模型调用函数时不需要它们。会被省略，并按应用的写法在 `kaeso-left-out` 中注明，例如 google-genai 的 `tools[0].functionDeclarations[0].response_json_schema`。 | google-genai 为它自动调用的每个 Python 函数都附上 `response_json_schema`（`gemini/requests/sdk-automatic-function-calling.json`），用 `from_callable_with_api_option` 构建的函数则附上 `response`（`gemini/requests/sdk-function-response-schema.json`） |
@@ -107,6 +108,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `text.verbosity` | request，来自 `openai_responses` | `low` 或 `high`（`medium` 是形式标记）。这是输出长度提示（[字段类别](index.md#字段类别)）：配置接受 `verbosity` 的 Chat Completions 目标会在该字段收到它（[服务商配置](openai-chat-providers.md#服务商配置)）；Anthropic 和其他 Chat Completions 目标没有对应字段，因此会省略它，并在 `kaeso-left-out` 中注明。 | Codex 对 GPT 模型发送 `low`，线程切换模型时仍保留它；`openai_responses/requests/multi-turn-roles.json` |
 | `output_config` | message（`role: "system"`），来自 `anthropic_messages` | `{}`，或只有与请求的 `output_config.effort` 相同的 `effort`。重复请求的推理强度不会改变任何内容。 | Claude Code 2.1.296 会在对话中间的系统消息里重复请求的推理强度；同一个 fixture |
 | `prompt_cache_retention`、`prompt_cache_options` | request，来自 `openai_chat` 和 `openai_responses` | 仅限发往 Anthropic，用于设置缓存保留多久（[缓存提示](#缓存提示)）；其他所有目标仍会拒绝它们。 | `openai_chat/requests/prompt-cache-breakpoint.json`、`openai_responses/requests/item-reference-breakpoint.json` |
+| `providerOptions` | image，来自 `openai_chat` | 仅限 `{"cursor": …}`：Grok Build 在这里为自己的后端记录附加图片的媒体类型，data URL 中也带有该类型。其他任何选项仍为 `Unsupported`。 | `openai_chat/requests/grok-build-image-attachment.json` |
 
 ## 工具命名空间
 
@@ -119,6 +121,18 @@ OpenAI Responses 的 `namespace` 工具把多个函数工具归在一个名称�
 - **拒绝。** 含有 `type`、`name`、`description` 和 `tools` 以外键的命名空间、其中不是函数的工具、这类工具上只有 Responses 认识的字段（例如 `defer_loading`），以及已被其他工具占用的展开名称。
 
 `ResponsesProfile::tool_namespaces` 表示 Responses 目标是否接受命名空间；只有 `ResponsesProfile::OPENAI` 接受。`EgressCtx::with_tool_namespaces` 可为单个请求覆盖该设置。
+
+## 自由格式工具
+
+OpenAI Responses 的 `custom` 工具接受自由文本而不是 JSON 参数，可带一个 `format`：Lark 或正则表达式的 `grammar`，或 `text`。当 Codex 的模型目录写明 `apply_patch_tool_type: "freeform"` 时，Codex 就这样发送它的 `apply_patch` 工具。OpenAI 原样收到这些工具。其他所有目标改为收到一个函数工具：Anthropic、Chat Completions、Gemini、Amazon Bedrock，以及 SpaceX 等 Responses 服务商（SpaceX 对 `custom` 返回 422）。
+
+- **工具。** 函数保留工具的名称，只接受一个字符串参数 `input`。它的描述先是工具自己的描述，然后是一句要求把全部文本放进 `input` 的话，最后是语法，让模型仍然知道格式。服务商不会强制执行该语法。
+- **选择。** `tool_choice: {type: "custom", name}` 强制使用同名的函数。
+- **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用，发给 Responses 服务商时为 `function_call` 项（参见 [Codex 工具历史](#codex-工具历史)）。
+- **回复。** Responses 回复或流会把对这种函数的调用变回 `custom_tool_call` 项，带有 `input` 文本和以 `ctc_` 开头的 `id`。调用完整后，流一次性发送整个输入：一个 `response.custom_tool_call_input.delta`，然后是 `.done`。参数中没有唯一一个字符串 `input` 时，按原样作为输入。
+- **拒绝。** 除 `type`、`name`、`description` 和 `format` 之外还有其他键（例如 `defer_loading`）的 `custom` 工具，以及除 `type` 和 `name` 之外还有其他键的 `custom` `tool_choice`。
+
+每个工具都以其路径（例如 `tools[1]`）记在回复的 `kaeso-adapted` 标头中。`ResponsesProfile::custom_tools` 表示 Responses 目标是否接受自由格式工具；只有 `ResponsesProfile::OPENAI` 接受。项和事件的结构遵循 OpenAI SDK 中的 `ResponseCustomToolCall` 和 `ResponseCustomToolCallInputDeltaEvent`。Fixture：`openai_responses/requests/codex-freeform-apply-patch.json`。
 
 ## 联合类型的工具 schema
 
@@ -200,7 +214,7 @@ Responses 模型的搜索会像 Claude 的搜索一样到达 Anthropic 应用。
 
 ## Codex 工具历史
 
-在 GPT 模型上开始的 Codex 线程包含只有 OpenAI Responses 才有的项。线程在 Anthropic 或 Chat Completions 上继续时，这些项变为普通的工具调用和结果，因此模型保留历史：
+在 GPT 模型上开始或调用过自由格式工具的 Codex 线程包含只有 OpenAI Responses 才有的项。线程在其他格式上继续时，这些项变为普通的工具调用和结果，因此模型保留历史；其他 Responses 服务商也会这样收到其中一部分，见表格下方：
 
 | Responses 项 | KPP |
 | --- | --- |
@@ -209,7 +223,9 @@ Responses 模型的搜索会像 Claude 的搜索一样到达 Anthropic 应用。
 | `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数 |
 | `local_shell_call_output` | 对应其 `id` 所指调用的 `Block::ToolResult`；Codex 改为发送 `function_call_output` |
 
-OpenAI 原样收到这些项，SpaceX 原样收到其中的 `custom_tool_call` 和 `custom_tool_call_output`：SpaceX 能根据这样的历史作答（`openai_responses/providers/xai/responses/recorded-codex-gpt-history.json`）。SpaceX 接受的是 `shell_call` 项，因此 `local_shell_call` 和 `local_shell_call_output` 按上文作为工具调用和结果发给它。发给 SpaceX 时会省略 GPT 的推理项，因为 SpaceX 无法解密 OpenAI 的 `encrypted_content`，会拒绝该请求（参见 [SpaceX](openai-responses-providers.md#spacex)）。不符合上述形状的项仍是未知块，并像未知块一样被拒绝。
+转换后的调用并入相邻的助手轮次，转换后的结果并入相邻的用户轮次，与 `function_call` 和 `function_call_output` 项相同。并行调用仍是一个轮次，其结果紧随其后，这是 Chat Completions 的要求。
+
+OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商（如 SpaceX）在原位置收到 `function_call` 和 `function_call_output` 项，代替 `custom_tool_call` 和 `custom_tool_call_output`，调用由自由格式工具变成的函数工具；这些项的 `id` 和 `status` 描述的是自定义项，因此省略。SpaceX 以 422 拒绝没有 `id` 的 `custom_tool_call`，而 Kaeso 从不发送自己的 `ctc_kaeso_…` ID（`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`）。SpaceX 接受的是 `shell_call` 项，因此 `local_shell_call` 和 `local_shell_call_output` 按上文作为工具调用和结果发给它。发给 SpaceX 时会省略 GPT 的推理项，因为 SpaceX 无法解密 OpenAI 的 `encrypted_content`，会拒绝该请求（参见 [SpaceX](openai-responses-providers.md#spacex)）。不符合上述形状的项仍是未知块，并像未知块一样被拒绝。
 
 ## Codex 智能体消息
 
@@ -233,9 +249,29 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 - **对话中的其他值（发往 Anthropic 时）。** `tool_use.input` 必须是对象，只要历史中有一个不是，Anthropic 就会拒绝整个请求。因此，来自其他格式、参数为其他值的调用会变为对象：不是 JSON 的文本（例如被输出上限截断的参数）变为 `{"input": "<该文本>"}`，与[自由格式工具的输入](#codex-工具历史)相同；数组、数字或布尔值变为 `{"input": <该值>}`；`null` 变为 `{}`。模型能看到它写下的内容以及随后的工具结果。每个这样的调用都会在 `kaeso-adapted` 中以 `tool call` 加其 ID 注明，例如 `tool call call_abc`。Chat Completions 和 Responses 的提供商按原样收到参数。Anthropic 应用自己的 `tool_use` 若 `input` 不是对象，仍为 `Unsupported`。
 - **回复。** 发给 Anthropic 应用的回复中，若工具调用的参数不是对象，会被拒绝，因为应用会用模型从未写过的参数运行工具（[Anthropic 回复](anthropic-messages.md#回复)）。
 
+## 空内容
+
+一条消息可以什么都不说：内容为 `null` 或 `""`、一个空文本部分，或来自 Chat Completions 的 `content: []`。OpenAI 的 schema 要求至少一个部分（`minItems: 1`），OpenAI 也拒绝 `[]`。Grok Build（原 Cursor）仍会把只有工具调用的轮次以 `content: []` 发回。
+
+- **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。Chat 提供商改为收到 `null` 或 `""`，因为 OpenAI 拒绝 `[]`。配置文件带有 `with_empty_content_arrays()` 的提供商收到原样的 `[]`。
+- **什么都没有的消息。** 没有内容、工具调用、旧版 `function_call`、拒绝、音频或回传推理的助手消息会像 `null` 一样被拒绝（"Message N has no content."）。
+- **空文本。** Anthropic、Bedrock 和 Gemini 在它们拒绝空文本的位置不会收到空文本，也不会收到因此变空的消息（[Anthropic](anthropic-messages.md#来自其他方言的请求)、[Bedrock](bedrock-converse.md#请求)、[Gemini](gemini.md#来自其他方言的请求)）。
+
 ## 用量
 
 `Usage::input_tokens` 不含缓存读取和缓存写入，它们是单独的字段。这与 KPMR 目录中的价格一致，因此费用就是每项计数乘以其价格之和。服务商的原始用量对象总会保留。
+
+## 用量中的费用
+
+`kaeso_codecs::Cost` 表示网关收取的费用：以十进制字符串表示的美元金额（`Amount`）、是否有一部分没有价格（`partial`），以及以另一种货币表示的同一金额（`LocalCost`）。它不属于 KPP 的 `Usage`，因为没有任何服务商的回复会给出它：解码器从不填写它，OpenRouter 等服务商写入的 `cost` 保留在 `usage.raw` 中。
+
+编码器从 `EncodeCtx::pricer` 取得费用，它是一个 `Pricer`，编码器用回复结束时的用量调用它。有 pricer 时，每个编码器都会从每个用量对象中移除服务商写入的费用成员，并只把 pricer 给出的费用写入最后一个：回复的用量，或流结束时的用量。它转发的同方言服务商流也是如此。运行中的用量，例如 Chat Completions 在 `finish_reason` 之前的用量或 Gemini 较早数据块上的用量，不含费用。没有 pricer 时，用量按原样写出。金额最多有 15 位有效数字时才作为 JSON 数字写出，双精度浮点数能精确表示这样的数字；位数更多的金额不写出。
+
+| 线上格式 | KPP |
+|---|---|
+| `cost` | `Cost::usd`，为 JSON 数字，遵循 OpenRouter 的[用量统计](https://openrouter.ai/docs/cookbook/administration/usage-accounting) |
+| `cost_partial`（Gemini：`costPartial`） | `Cost::partial`；仅在为 `true` 时写出 |
+| `cost_currency`、`cost_in_currency`（Gemini：`costCurrency`、`costInCurrency`） | `Cost::local`；仅在设置时写出 |
 
 ## 系统消息
 
@@ -305,9 +341,9 @@ OpenAI Chat 编码器还会在响应一开始就发送它的角色 chunk，而�
 
   这三个断点都放在块上，而不是使用顶层自动缓存，因此只认识块级断点（即 Claude Code 发送的形式）的 Anthropic 兼容服务商也能接受。
 - **Amazon Bedrock Converse** 只缓存到 `cachePoint` 块为止。每个提示都会变成其所在块或工具之后的一个 `cachePoint`，并带上其有效期；没有提示的请求不会得到 `cachePoint`。
-- **应用自己的提示优先。**带有缓存提示的请求只保留这些提示。Anthropic 最多接受 4 个断点，应用发送更多时会省略最早的那些。OpenAI 的 `prompt_cache_options` 设为 `mode: explicit` 且没有断点时不缓存任何内容，与 OpenAI 上的行为一致。Token 计数不会得到断点。
-- **有效期。**Anthropic 会把缓存保留 5 分钟或 1 小时。当应用要求 OpenAI 保留超过 5 分钟时（`prompt_cache_retention: "24h"`，或 `30m` 这样的 `prompt_cache_options.ttl`），发往 Anthropic 的每个断点都会请求 `1h`。
-- **每一轮都重复上一轮。**对话的第 *n+1* 轮编码后的工具、系统提示词、思考设置和消息与第 *n* 轮相同，后面再接新的消息；只有对话断点会移动，而 Anthropic 不把断点计入前缀，因此每一轮都能读取上一轮写入的缓存（`crates/kaeso-codecs/tests/prompt_cache.rs`）。
+- **应用自己的提示优先。** 带有缓存提示的请求只保留这些提示。Anthropic 最多接受 4 个断点，应用发送更多时会省略最早的那些。OpenAI 的 `prompt_cache_options` 设为 `mode: explicit` 且没有断点时不缓存任何内容，与 OpenAI 上的行为一致。Token 计数不会得到断点。
+- **有效期。** Anthropic 会把缓存保留 5 分钟或 1 小时。当应用要求 OpenAI 保留超过 5 分钟时（`prompt_cache_retention: "24h"`，或 `30m` 这样的 `prompt_cache_options.ttl`），发往 Anthropic 的每个断点都会请求 `1h`。
+- **每一轮都重复上一轮。** 对话的第 *n+1* 轮编码后的工具、系统提示词、思考设置和消息与第 *n* 轮相同，后面再接新的消息；只有对话断点会移动，而 Anthropic 不把断点计入前缀，因此每一轮都能读取上一轮写入的缓存（`crates/kaeso-codecs/tests/prompt_cache.rs`）。
 
 ## 工具错误
 

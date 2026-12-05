@@ -6,7 +6,10 @@ import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_FILTER_ROW_VARIANTS = {
   size: {
-    md: { classes: "px-24 py-8", description: "Under a page header on an edge-to-edge page: 24px sides, 48px tall on one line like a toolbar" },
+    md: {
+      classes: "px-gutter py-8",
+      description: "Under a page header on an edge-to-edge page: the gutter at its sides, 48px tall on one line like a toolbar",
+    },
     inset: {
       classes: "pt-16 pb-16",
       description: "In a settings column: 24px under the header (with the column's 8px), 16px above the list or table (chosen automatically)",

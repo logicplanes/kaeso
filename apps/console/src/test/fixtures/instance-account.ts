@@ -1,4 +1,6 @@
 import type {
+  FeedbackInfo,
+  InstanceFeedbackView,
   InstanceOrgUsage,
   InstanceOrgView,
   InstanceUserView,
@@ -11,6 +13,7 @@ import type {
   SystemView,
   UpdateJobView,
   UpdatesView,
+  UsageReportView,
 } from "~/api/generated/types";
 import { NOW, ORG, PROJECT, USER } from "../fixtures";
 
@@ -95,6 +98,7 @@ export function instanceUser(overrides: Partial<InstanceUserView> = {}): Instanc
 
 export function instanceOrg(overrides: Partial<InstanceOrgView> = {}): InstanceOrgView {
   return {
+    allowed_networks: [],
     id: ORG,
     name: "Northwind Labs",
     state: "active",
@@ -155,6 +159,7 @@ export function sessionItem(overrides: Partial<SessionListItem> = {}): SessionLi
 
 export function key(overrides: Partial<KeyView> = {}): KeyView {
   return {
+    allowed_networks: [],
     id: "key_support",
     name: "support-bot",
     access: "inference",
@@ -232,6 +237,57 @@ export function updateJob(overrides: Partial<UpdateJobView> = {}): UpdateJobView
     automatic: false,
     started_at: NOW,
     finished_at: null,
+    ...overrides,
+  };
+}
+
+export function usageReport(overrides: Partial<UsageReportView> = {}): UsageReportView {
+  return {
+    sending: true,
+    enabled: true,
+    config: null,
+    stopped_by: null,
+    destination: "https://update.kaeso.app/v1/reports",
+    next: {
+      schema: 2,
+      version: "40.4.2",
+      channel: "stable",
+      deploy: "compose",
+      arch: "x86_64",
+      replicas: "1",
+      requests: "1000-9999",
+    },
+    next_at: "2026-10-16T12:20:00Z",
+    last_sent_at: null,
+    last: null,
+    last_error: null,
+    notice: false,
+    ...overrides,
+  };
+}
+
+export function feedbackInfo(overrides: Partial<FeedbackInfo> = {}): FeedbackInfo {
+  return {
+    state: "ready",
+    stopped_by: null,
+    destination: "update.kaeso.app",
+    retry_at: null,
+    version: "40.4.2",
+    deploy: "compose",
+    reply_to: "ada@example.com",
+    max_message: 2000,
+    ...overrides,
+  };
+}
+
+export function instanceFeedback(overrides: Partial<InstanceFeedbackView> = {}): InstanceFeedbackView {
+  return {
+    enabled: true,
+    offered: true,
+    stopped_by: null,
+    destination: "update.kaeso.app",
+    key: { fingerprint: "b600306cfa76723f", registered_at: "2026-10-15T09:00:00Z" },
+    last_sent_at: "2026-10-15T09:00:01Z",
     ...overrides,
   };
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
-import { apply, load, type Locale } from "~/i18n";
+import { type Locale } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import englishErrors from "~/i18n/locales/en/errors.json";
 import { agentRightIds } from "./vocabulary-agents";
 
@@ -12,7 +13,7 @@ const { pattern, rules } = await import("./gateway-errors");
 const { knownRights, rightEnglish } = await import("./vocabulary");
 
 const speak = async (l: Locale) => {
-  apply(await load(l));
+  await applyLanguage(l);
   setFormatLocale(l);
 };
 afterEach(() => speak("en"));
@@ -39,7 +40,7 @@ describe("the gateway's messages", () => {
   it("are shown in German with the values the gateway wrote", async () => {
     await speak("de");
     expect((await errorFromResponse(failure("Too many failed sign-ins; try again in 15 minutes or use a sign-in link.", 429))).message).toBe(
-      "Zu viele fehlgeschlagene Anmeldungen; in 15 Min. erneut versuchen oder einen Anmeldelink nutzen.",
+      "Zu viele fehlgeschlagene Anmeldungen; in 15 Min. erneut versuchen oder einen Anmeldelink nutzen.",
     );
     expect((await errorFromResponse(failure("No such project, or you cannot see it.", 404))).message).toBe("Projekt nicht gefunden oder nicht sichtbar.");
     expect((await errorFromResponse(failure("Several providers serve `gpt-5` here; name it as `provider/gpt-5`."))).message).toBe(
@@ -52,8 +53,8 @@ describe("the gateway's messages", () => {
     expect(await wait("1 minute")).toBe("Too many attempts from your address; try again in 1 minute.");
     expect(await wait("3 seconds")).toBe("Too many attempts from your address; try again in 3 seconds.");
     await speak("de");
-    expect(await wait("3 seconds")).toBe("Zu viele Versuche von Ihrer Adresse; in 3 Sek. erneut versuchen.");
-    expect(await wait("2 hours")).toBe("Zu viele Versuche von Ihrer Adresse; in 2 Std. erneut versuchen.");
+    expect(await wait("3 seconds")).toBe("Zu viele Versuche von Ihrer Adresse; in 3 Sek. erneut versuchen.");
+    expect(await wait("2 hours")).toBe("Zu viele Versuche von Ihrer Adresse; in 2 Std. erneut versuchen.");
     await speak("zh-CN");
     expect(await wait("1 minute")).toBe("来自您地址的尝试次数过多，请 1 分钟后重试。");
     expect(await wait("soon")).toBe("Too many attempts from your address; try again in soon.");
@@ -241,7 +242,7 @@ describe("the gateway's words in its answers", () => {
       expect(name, id).toBeTruthy();
       expect(description, id).toBeTruthy();
     }
-    expect(knownRights()).toHaveLength(81);
+    expect(knownRights()).toHaveLength(91);
     for (const id of agentRightIds()) expect(rightEnglish(id)[0], id).toBeTruthy();
     expect(agentRightIds()).toHaveLength(16);
   });

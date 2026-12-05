@@ -248,8 +248,7 @@ pub(crate) async fn seen_by(
     if !active {
         return Ok(None);
     }
-    let mut conn = state.pg.acquire().await?;
-    let Some(found) = members::access_context(&mut conn, org, Some(user), project).await? else {
+    let Some(found) = members::access_context(&state.pg, org, Some(user), project).await? else {
         return Ok(None);
     };
     let Some(grant) = found.org_grant.as_ref().map(org_from_store).transpose()? else {
@@ -295,7 +294,16 @@ async fn within_grant(
     let org = ctx.org()?;
     let granted = match project {
         Some(p) => {
-            match agent_scope(state, agent, org.id(), Some(ProjectId::from_uuid(p)), true).await {
+            match agent_scope(
+                state,
+                agent,
+                ctx.ip,
+                org.id(),
+                Some(ProjectId::from_uuid(p)),
+                true,
+            )
+            .await
+            {
                 Ok((_, scope)) => scope.map(|s| s.rights),
                 Err(ApiError::NotFound(_)) => None,
                 Err(e) => return Err(e),
@@ -499,7 +507,7 @@ pub async fn create(
         ));
     }
     if link.kind == "member" && member != Some(maker) && project.is_none() {
-        let known = members::access_context(&mut *state.pg.acquire().await?, org, member, None)
+        let known = members::access_context(&state.pg, org, member, None)
             .await?
             .and_then(|f| f.org_grant)
             .is_some();

@@ -8,7 +8,7 @@ export {
   nextReleaseArt,
   randomReleaseArt,
   releaseArtFor,
-  releaseArtScheme,
+  releaseArtHue,
   releaseArtGlowName,
   releaseArtGlowText,
   releaseArtSvg,

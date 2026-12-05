@@ -7,10 +7,10 @@ order: 8
 在这里查阅视频任务如何到达 Z.ai：哪个字段放在哪里、如何查询任务，以及每项映射的来源。
 
 - **编解码器：**`kaeso_codecs::zai_videos::ZaiVideos`（`crates/kaeso-codecs/src/zai_videos/`）
-- **路径：**从 Z.ai 主机的根路径开始，带 `Authorization: Bearer`：`POST /api/paas/v4/videos/generations` 和 `GET /api/paas/v4/async-result/{id}`
+- **路径：** 从 Z.ai 主机的根路径开始，带 `Authorization: Bearer`：`POST /api/paas/v4/videos/generations` 和 `GET /api/paas/v4/async-result/{id}`
 - **Fixture：**`crates/kaeso-codecs/fixtures/zai_videos/`，依据 Z.ai 的 OpenAPI 文档构建，没有录制的
 
-**来源。**Z.ai 的[生成视频](https://docs.z.ai/api-reference/video/generate-video)和[获取结果](https://docs.z.ai/api-reference/video/get-video-status)，2026-11-09 查阅。
+**来源。** Z.ai 的[生成视频](https://docs.z.ai/api-reference/video/generate-video)和[获取结果](https://docs.z.ai/api-reference/video/get-video-status)，2026-11-09 查阅。
 
 ## 请求
 

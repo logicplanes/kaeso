@@ -9,15 +9,17 @@ use axum::http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, ProjectId};
 use kaeso_mcp::headers as mcp_headers;
-use kaeso_mcp::{Kind, Message, RpcError, Version, apps, meta};
+use kaeso_mcp::{Kind, Message, RpcError, Version, apps, meta as meta_keys};
 use kaeso_store::pg::agents;
 use serde_json::{Map, Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
 
+use super::meta;
 use super::oauth;
 use super::stats;
 use super::tools::{self, Tool};
+use super::toolsets::Chosen;
 use crate::auth::agents::{AgentCaller, Refusal};
 use crate::auth::keys::{LookupError, bearer};
 use crate::http::client_ip;
@@ -27,20 +29,39 @@ use crate::state::AppState;
 // How long a 2026-07-28 client may keep a list before asking again; the tools an agent may use
 // change only when its user approves a right, and a refused call names the link for that.
 const LIST_TTL_MS: u64 = 300_000;
-const MAX_RESULT_BYTES: usize = 200 * 1024;
+// Claude Code moves a tool result over 50,000 characters into a file instead of the conversation
+// (https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings), and other clients put all
+// of it into the model's context.
+const MAX_RESULT_BYTES: usize = 48_000;
+// The running requests send their first event within a tick of 250 ms; a stream that stays quiet
+// this long is answered as unavailable instead of holding the call open.
+const FIRST_EVENT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+const MAX_EVENT_BYTES: usize = 4 << 20;
+// A `subscriptions/listen` stream ends after this long, with a result that tells the client it
+// ended on purpose, so idle streams don't pile up; a comment every so often keeps proxies from
+// closing it as idle first.
+const LISTEN_LASTS: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+const LISTEN_KEEPALIVE: std::time::Duration = std::time::Duration::from_secs(25);
 const INSTRUCTIONS: &str = "Kaeso is a self-hosted AI gateway. These tools read and change it \
-    for the user who connected you, with the rights they gave you; tools/list shows only what you \
-    can use now. Ids look like `org_…` and `proj_…`; list organizations with `get_me_memberships` \
-    first. Every tool takes `agent_model`, the model family you are, or `unknown`. A call that fails \
-    with `insufficient_rights` names a link where the user can grant the right; ask them to open \
-    it. When the user asks for a statistic to look at, such as this week's spend, call \
-    `show_usage_stats`: clients that support MCP Apps show it as an interactive view. To analyse \
-    usage, go from wide to narrow: `get_orgs_org_usage_span` gives the days with \
-    usage; `get_orgs_org_usage` sums them by day, week or month, or by model, provider, key, \
+    for the user who connected you, with the rights they gave you; you see only tools you can use \
+    now. Ids look like `org_…` and `proj_…`; list organizations with `get_me_memberships` \
+    first. Every Kaeso tool takes `agent_model`, the model family you are, or `unknown`. A call that \
+    fails with `insufficient_rights` names a link where the user can grant the right; ask them to \
+    open it. Your list starts with the core tools: organizations and projects, usage, the request \
+    log and the requests running now (`get_project_logs_running`), and a project's models, aliases \
+    and keys. Every other tool is in a toolset: `logs` (errors, exports, tool calls, feedback), \
+    `models`, `aliases`, `keys`, `limits`, `guardrails`, `caching`, `prompts`, `evals` (and \
+    datasets), `mcp`, `members`, `providers`, `settings` and `instance`. Before you decide Kaeso has \
+    no tool for something, look with `search_tools`; read a tool's arguments with `describe_tools` \
+    and call it with `call_tool`, or add its toolset to your list with `enable_toolsets`. When the \
+    user asks for a statistic to look at, such as this week's spend, call `show_usage_stats`: \
+    clients that support MCP Apps show it as an interactive view. To analyse usage, go from wide \
+    to narrow: `get_org_usage_span` gives the days with usage; `get_org_usage` sums them by day, \
+    week or month, or by model, provider, key, \
     member, route or project, and its filters take any `key` a grouping returns, so they combine; \
-    `get_orgs_org_usage_timeline` reads the request log by minute or hour with the same filters, \
-    a `group_by` and latency percentiles; `get_orgs_org_projects_project_logs` lists the single \
-    requests behind a spike. The `get_orgs_org_projects_project_usage…` tools do the same for one \
+    `get_org_usage_timeline` reads the request log by minute or hour with the same filters, \
+    a `group_by` and latency percentiles; `get_project_logs` lists the single \
+    requests behind a spike. The `get_project_usage…` tools do the same for one \
     project. Costs are USD strings, `null` without the right to see costs.";
 
 #[derive(Clone)]
@@ -129,6 +150,7 @@ pub async fn post(
 ) -> Response {
     let peer = req.extensions().get::<ConnectInfo<SocketAddr>>().copied();
     let (parts, body) = req.into_parts();
+    let chosen = Chosen::from_query(parts.uri.query());
     let headers = parts.headers;
     let limit = state.config.body_limits.platform_api.as_usize();
     let Ok(body) = axum::body::to_bytes(body, limit).await else {
@@ -214,16 +236,29 @@ pub async fn post(
         peer: peer.map(|c| c.0),
         ip,
         token,
+        chosen,
+        elicits: version.is_stateless() && elicits(&params),
     };
     let reply = match method {
         "server/discover" => rpc(id, discover()),
         "initialize" => initialize(id, &params),
         "ping" => rpc(id, json!({})),
         "tools/list" => list(&ctx, id, version).await,
-        "tools/call" if params.get("name").and_then(Value::as_str) == Some(stats::TOOL) => {
-            show_stats(&ctx, id, &params).await
+        "tools/call" => match params.get("name").and_then(Value::as_str) {
+            Some(meta::ENABLE) => {
+                let (reply, changed) = enable(&ctx, id, &params).await;
+                if changed && !version.is_stateless() && accepts_stream(&headers) {
+                    return events(vec![list_changed(None), complete(reply, version)]);
+                }
+                reply
+            }
+            Some(name @ (meta::SEARCH | meta::DESCRIBE)) => browse(&ctx, id, name, &params).await,
+            Some(meta::CALL) => call_named(&ctx, id, &params).await,
+            _ => call_tool(&ctx, id, &params).await,
+        },
+        "subscriptions/listen" if version.is_stateless() => {
+            return listen(&state, agent.agent.id, id, &params);
         }
-        "tools/call" => call(&ctx, id, &params).await,
         "resources/list" => rpc(
             id,
             listing(json!({ "resources": [stats::resource()] }), version),
@@ -263,7 +298,7 @@ fn failed(status: StatusCode, id: Option<&serde_json::value::RawValue>, e: &RpcE
 
 fn capabilities() -> Value {
     json!({
-        "tools": { "listChanged": false },
+        "tools": { "listChanged": true },
         "resources": { "listChanged": false },
         "extensions": { apps::EXTENSION: {} },
     })
@@ -271,7 +306,7 @@ fn capabilities() -> Value {
 
 // 2026-07-28 moved "resource not found" from a code of its own to invalid params
 // (https://modelcontextprotocol.io/specification/2026-07-28/changelog).
-fn resource_not_found(version: Version) -> i64 {
+pub(crate) fn resource_not_found(version: Version) -> i64 {
     if version.is_stateless() {
         kaeso_mcp::code::INVALID_PARAMS
     } else {
@@ -296,7 +331,7 @@ fn discover() -> Value {
         "instructions": INSTRUCTIONS,
         "ttlMs": LIST_TTL_MS,
         "cacheScope": "private",
-        "_meta": { meta::SERVER_INFO: server_info() },
+        "_meta": { meta_keys::SERVER_INFO: server_info() },
     })
 }
 
@@ -323,6 +358,7 @@ fn listing(mut out: Value, version: Version) -> Value {
     out
 }
 
+// 2026-07-28 has no `initialize`, so every result says which server answered it.
 fn complete(mut reply: Value, version: Version) -> Value {
     if version.is_stateless()
         && let Some(result) = reply.get_mut("result").and_then(Value::as_object_mut)
@@ -330,8 +366,23 @@ fn complete(mut reply: Value, version: Version) -> Value {
         result
             .entry("resultType")
             .or_insert_with(|| json!("complete"));
+        if let Value::Object(meta) = result.entry("_meta").or_insert_with(|| json!({})) {
+            meta.entry(meta_keys::SERVER_INFO)
+                .or_insert_with(server_info);
+        }
     }
     reply
+}
+
+// A 2026-07-28 request names the client's capabilities in `_meta`; form mode is what an empty
+// `elicitation` object means.
+fn elicits(params: &Map<String, Value>) -> bool {
+    params
+        .get("_meta")
+        .and_then(|m| m.get(meta_keys::CLIENT_CAPABILITIES))
+        .and_then(|c| c.get("elicitation"))
+        .and_then(Value::as_object)
+        .is_some_and(|e| e.is_empty() || e.contains_key("form"))
 }
 
 struct Call<'a> {
@@ -342,30 +393,319 @@ struct Call<'a> {
     peer: Option<SocketAddr>,
     ip: Option<IpAddr>,
     token: &'a str,
+    chosen: Chosen,
+    elicits: bool,
+}
+
+// What the agent may use, and the toolsets its list shows: core, the URL's and those it turned on.
+async fn view(c: &Call<'_>, id: &Value) -> Result<(meta::Catalogue<'static>, Chosen), Value> {
+    let usable = usable(c.state, c.agent).await.map_err(|e| {
+        tracing::error!(error = %e, "an agent's tools could not be listed");
+        rpc_error(
+            id,
+            -32603,
+            "Kaeso couldn't list the tools; try again shortly.",
+        )
+    })?;
+    let mut chosen = c.chosen.clone();
+    match agents::toolsets(&c.state.pg, c.agent.agent.id).await {
+        Ok(on) => chosen.add(&Chosen::parse(on.iter().map(String::as_str))),
+        Err(e) => tracing::warn!(error = %e, "an agent's toolsets could not be read"),
+    }
+    Ok((meta::Catalogue::usable_by(&usable), chosen))
 }
 
 async fn list(c: &Call<'_>, id: &Value, version: Version) -> Value {
-    let usable = match usable(c.state, c.agent).await {
-        Ok(u) => u,
+    match view(c, id).await {
+        Ok((catalogue, chosen)) => rpc(
+            id,
+            listing(json!({ "tools": catalogue.listed(&chosen) }), version),
+        ),
+        Err(e) => e,
+    }
+}
+
+async fn browse(c: &Call<'_>, id: &Value, name: &str, params: &Map<String, Value>) -> Value {
+    let (catalogue, chosen) = match view(c, id).await {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    let args = arguments(params);
+    let found = if name == meta::SEARCH {
+        Ok(catalogue.search(&chosen, &args))
+    } else {
+        catalogue.describe(&args)
+    };
+    match found {
+        Ok(v) => rpc(
+            id,
+            text_result(
+                serde_json::to_string(&v).unwrap_or_default(),
+                Some(v),
+                false,
+            ),
+        ),
+        Err(e) => rpc(
+            id,
+            text_result(format!("Invalid arguments: {e}."), None, true),
+        ),
+    }
+}
+
+async fn enable(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> (Value, bool) {
+    let args = arguments(params);
+    let asked = match meta::requested_toolsets(&args) {
+        Ok(a) => a,
         Err(e) => {
-            tracing::error!(error = %e, "an agent's tools could not be listed");
-            return rpc_error(
-                id,
-                -32603,
-                "Kaeso couldn't list the tools; try again shortly.",
+            return (
+                rpc(
+                    id,
+                    text_result(format!("Invalid arguments: {e}."), None, true),
+                ),
+                false,
             );
         }
     };
-    let mut tools: Vec<Value> = tools::catalogue()
-        .all()
+    let (catalogue, before) = match view(c, id).await {
+        Ok(v) => v,
+        Err(e) => return (e, false),
+    };
+    let names: Vec<String> = asked.iter().map(|s| (*s).to_owned()).collect();
+    let stored =
+        agents::enable_toolsets(&c.state.pg, c.agent.agent.id, &names, c.state.clock.now()).await;
+    let on = match stored {
+        Ok(on) => on,
+        Err(e) => {
+            tracing::error!(error = %e, "an agent's toolsets could not be stored");
+            return (
+                rpc_error(
+                    id,
+                    -32603,
+                    "Kaeso couldn't turn the toolsets on; try again shortly.",
+                ),
+                false,
+            );
+        }
+    };
+    let mut after = before.clone();
+    after.add(&Chosen::parse(asked.iter().copied()));
+    let added: Vec<&str> = catalogue
+        .tools
         .iter()
-        .filter(|t| usable.contains(t.right))
-        .map(Tool::listing)
+        .filter(|t| after.lists(&t.name) && !before.lists(&t.name))
+        .map(|t| t.name.as_str())
         .collect();
-    if stats::usable(&usable) {
-        tools.push(stats::listing());
+    let changed = !added.is_empty();
+    if changed {
+        c.state
+            .caches
+            .agent_tools_changed(&c.state.valkey, c.agent.agent.id)
+            .await;
     }
-    rpc(id, listing(json!({ "tools": tools }), version))
+    record(
+        c,
+        meta::ENABLE,
+        Some(names.join(",")),
+        &args,
+        StatusCode::OK,
+        "ok",
+    )
+    .await;
+    let text = if changed {
+        format!(
+            "Listed now: {}. If your tool list doesn't show them yet, call them with `call_tool`.",
+            added.join(", ")
+        )
+    } else {
+        "These toolsets' tools you may use are listed already.".to_owned()
+    };
+    let structured = json!({ "toolsets": on, "added": added });
+    (rpc(id, text_result(text, Some(structured), false)), changed)
+}
+
+// `call_tool` reaches every tool by name, so a client that never lists again still calls what
+// `enable_toolsets` or `search_tools` found, and the other meta tools too; not itself.
+async fn call_named(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
+    let args = arguments(params);
+    let name = args.get("name").and_then(Value::as_str).unwrap_or_default();
+    if name.is_empty() || name == meta::CALL {
+        return rpc(
+            id,
+            text_result(
+                "Invalid arguments: `name` is the Kaeso tool to call, such as one `search_tools` found.".to_owned(),
+                None,
+                true,
+            ),
+        );
+    }
+    let mut inner = Map::new();
+    inner.insert("name".to_owned(), json!(name));
+    inner.insert(
+        "arguments".to_owned(),
+        args.get("arguments").cloned().unwrap_or_else(|| json!({})),
+    );
+    for retried in ["inputResponses", "requestState"] {
+        if let Some(v) = params.get(retried) {
+            inner.insert(retried.to_owned(), v.clone());
+        }
+    }
+    call_tool(c, id, &inner).await
+}
+
+async fn call_tool(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
+    match params.get("name").and_then(Value::as_str) {
+        Some(stats::TOOL) => show_stats(c, id, params).await,
+        Some(name @ (meta::SEARCH | meta::DESCRIBE)) => browse(c, id, name, params).await,
+        Some(meta::ENABLE) => enable(c, id, params).await.0,
+        _ => call(c, id, params).await,
+    }
+}
+
+fn accepts_stream(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::ACCEPT)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .any(|v| v.contains("text/event-stream"))
+}
+
+fn list_changed(subscription: Option<&Value>) -> Value {
+    let mut params = json!({});
+    if let Some(s) = subscription {
+        params = json!({ "_meta": { meta_keys::SUBSCRIPTION_ID: s } });
+    }
+    json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed", "params": params })
+}
+
+fn event(message: &Value) -> Bytes {
+    Bytes::from(format!("data: {message}\n\n"))
+}
+
+fn stream_response(body: Body) -> Response {
+    let mut r = (StatusCode::OK, body).into_response();
+    let h = r.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/event-stream"),
+    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert("x-accel-buffering", HeaderValue::from_static("no"));
+    r
+}
+
+// Streamable HTTP lets a server answer a POST with an event stream that carries notifications
+// before the response; a client that asked for the stream hears the list changed at once.
+fn events(messages: Vec<Value>) -> Response {
+    let body: Vec<u8> = messages.iter().flat_map(|m| event(m).to_vec()).collect();
+    stream_response(Body::from(body))
+}
+
+enum Listening {
+    Ack,
+    Wait,
+    End,
+    Done,
+}
+
+struct Listener {
+    step: Listening,
+    id: Value,
+    agent: Uuid,
+    wants: bool,
+    changes: tokio::sync::broadcast::Receiver<Uuid>,
+    keepalive: tokio::time::Interval,
+    ends: tokio::time::Instant,
+    closing: tokio_util::sync::CancellationToken,
+}
+
+impl Listener {
+    async fn next(&mut self) -> Option<Bytes> {
+        use tokio::sync::broadcast::error::RecvError;
+        loop {
+            match self.step {
+                Listening::Ack => {
+                    self.step = if self.wants {
+                        Listening::Wait
+                    } else {
+                        Listening::End
+                    };
+                    let notifications = if self.wants {
+                        json!({ "toolsListChanged": true })
+                    } else {
+                        json!({})
+                    };
+                    return Some(event(&json!({
+                        "jsonrpc": "2.0",
+                        "method": "notifications/subscriptions/acknowledged",
+                        "params": {
+                            "_meta": { meta_keys::SUBSCRIPTION_ID: self.id },
+                            "notifications": notifications,
+                        },
+                    })));
+                }
+                Listening::Wait => {
+                    tokio::select! {
+                        () = self.closing.cancelled() => self.step = Listening::End,
+                        () = tokio::time::sleep_until(self.ends) => self.step = Listening::End,
+                        _ = self.keepalive.tick() => {
+                            return Some(Bytes::from_static(b": keepalive\n\n"));
+                        }
+                        got = self.changes.recv() => match got {
+                            Ok(agent) if agent != self.agent => {}
+                            Ok(_) | Err(RecvError::Lagged(_)) => {
+                                return Some(event(&list_changed(Some(&self.id))));
+                            }
+                            Err(RecvError::Closed) => self.step = Listening::End,
+                        },
+                    }
+                }
+                Listening::End => {
+                    self.step = Listening::Done;
+                    return Some(event(&json!({
+                        "jsonrpc": "2.0",
+                        "id": self.id,
+                        "result": {
+                            "resultType": "complete",
+                            "_meta": {
+                                meta_keys::SUBSCRIPTION_ID: self.id,
+                                meta_keys::SERVER_INFO: server_info(),
+                            },
+                        },
+                    })));
+                }
+                Listening::Done => return None,
+            }
+        }
+    }
+}
+
+// 2026-07-28 replaced the GET stream with `subscriptions/listen`: a POST whose answer is a stream
+// of the change notifications the client asked for. Kaeso sends `toolsListChanged` when the
+// agent turns on a toolset, on any gateway.
+fn listen(state: &AppState, agent: Uuid, id: &Value, params: &Map<String, Value>) -> Response {
+    let wants = params
+        .get("notifications")
+        .and_then(|n| n.get("toolsListChanged"))
+        .and_then(Value::as_bool)
+        == Some(true);
+    let mut keepalive = tokio::time::interval(LISTEN_KEEPALIVE);
+    keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    keepalive.reset();
+    let listener = Listener {
+        step: Listening::Ack,
+        id: id.clone(),
+        agent,
+        wants,
+        changes: state.caches.agent_tools.subscribe(),
+        keepalive,
+        ends: tokio::time::Instant::now() + LISTEN_LASTS,
+        closing: state.running.closing(),
+    };
+    let stream = futures::stream::unfold(listener, |mut l| async move {
+        let bytes = l.next().await?;
+        Some((Ok::<Bytes, std::convert::Infallible>(bytes), l))
+    });
+    stream_response(Body::from_stream(stream))
 }
 
 fn text_result(text: String, structured: Option<Value>, is_error: bool) -> Value {
@@ -430,6 +770,27 @@ async fn call(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
             );
         }
     };
+    if tool.destructive() && c.elicits {
+        match super::confirm::answer(c.state, c.agent.agent.id, tool, &args, params) {
+            super::confirm::Answer::Allowed => {}
+            super::confirm::Answer::Ask => {
+                return rpc(
+                    id,
+                    super::confirm::ask(c.state, &c.agent.agent, tool, &args),
+                );
+            }
+            super::confirm::Answer::Declined => {
+                return rpc(
+                    id,
+                    text_result(
+                        "The user didn't allow this call, so nothing changed; ask them before you try again.".to_owned(),
+                        None,
+                        true,
+                    ),
+                );
+            }
+        }
+    }
     let (status, body) = dispatch(c, tool.method.clone(), request).await;
     let parsed: Option<Value> = serde_json::from_slice(&body).ok();
     let result_kind = result_kind(status, parsed.as_ref());
@@ -444,26 +805,35 @@ async fn call(c: &Call<'_>, id: &Value, params: &Map<String, Value>) -> Value {
     .await;
     if status.is_success() {
         let text = match &parsed {
-            Some(v) => serde_json::to_string_pretty(v).unwrap_or_default(),
+            Some(v) => serde_json::to_string(v).unwrap_or_default(),
             None if body.is_empty() => "Done.".to_owned(),
             None => String::from_utf8_lossy(&body).into_owned(),
         };
-        let text = if text.len() > MAX_RESULT_BYTES {
-            let cut: String = text.chars().take(MAX_RESULT_BYTES).collect();
-            format!("{cut}\n… (cut; ask for a smaller page with `limit`)")
-        } else {
-            text
-        };
+        let whole = text.len() <= MAX_RESULT_BYTES;
+        // A tool with an output schema must send `structuredContent` with a result; one too big
+        // to send whole goes as an error, which needs none, with the part that fits.
+        let too_big = !whole && tool.output_schema.is_some();
         return rpc(
             id,
-            text_result(
-                text,
-                parsed.filter(|v| v.to_string().len() <= MAX_RESULT_BYTES),
-                false,
-            ),
+            text_result(cut(text), parsed.filter(|_| whole), too_big),
         );
     }
     rpc(id, failure(c, &args, &result_kind, parsed))
+}
+
+fn cut(mut text: String) -> String {
+    if text.len() <= MAX_RESULT_BYTES {
+        return text;
+    }
+    let mut end = MAX_RESULT_BYTES;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+    text.push_str(&format!(
+        "\n… (cut at {MAX_RESULT_BYTES} bytes; ask for a smaller page with `limit`, or narrow the filters)"
+    ));
+    text
 }
 
 enum Refused {
@@ -792,6 +1162,22 @@ async fn dispatch(c: &Call<'_>, method: Method, call: tools::Call) -> (StatusCod
     match c.platform.0.clone().oneshot(req).await {
         Ok(res) => {
             let status = res.status();
+            let stream = res
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .is_some_and(|v| v.as_bytes().starts_with(b"text/event-stream"));
+            if stream && status.is_success() {
+                return match first_event(res.into_body()).await {
+                    Some(data) => (status, data),
+                    None => (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Bytes::from(
+                            json!({ "error": { "type": "unavailable", "message": "Kaeso sent nothing in time; call the tool again." } })
+                                .to_string(),
+                        ),
+                    ),
+                };
+            }
             let bytes = axum::body::to_bytes(res.into_body(), 32 << 20)
                 .await
                 .unwrap_or_default();
@@ -799,6 +1185,43 @@ async fn dispatch(c: &Call<'_>, method: Method, call: tools::Call) -> (StatusCod
         }
         Err(never) => match never {},
     }
+}
+
+// An event stream, such as the requests running now, lasts minutes; a tool answers with the
+// data of its first event and drops the stream, which ends it.
+async fn first_event(body: Body) -> Option<Bytes> {
+    use futures::StreamExt;
+    let mut chunks = body.into_data_stream();
+    let read = async {
+        let mut seen: Vec<u8> = Vec::new();
+        while let Some(Ok(chunk)) = chunks.next().await {
+            seen.extend_from_slice(&chunk);
+            while let Some(end) = seen.windows(2).position(|w| w == b"\n\n") {
+                let block: Vec<u8> = seen.drain(..end + 2).collect();
+                if let Some(data) = event_data(&block) {
+                    return Some(data);
+                }
+            }
+            if seen.len() > MAX_EVENT_BYTES {
+                return None;
+            }
+        }
+        None
+    };
+    tokio::time::timeout(FIRST_EVENT_WAIT, read)
+        .await
+        .ok()
+        .flatten()
+}
+
+// A block without `data:` lines, such as the `retry:` a stream opens with, is no event.
+fn event_data(block: &[u8]) -> Option<Bytes> {
+    let data: Vec<&[u8]> = block
+        .split(|b| *b == b'\n')
+        .filter_map(|line| line.strip_prefix(b"data:"))
+        .map(|d| d.strip_prefix(b" ").unwrap_or(d))
+        .collect();
+    (!data.is_empty()).then(|| Bytes::from(data.join(&b'\n')))
 }
 
 async fn record(
@@ -840,6 +1263,33 @@ async fn record(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_stream_answers_with_its_first_event_that_has_data() {
+        let stream = futures::stream::iter([
+            Ok::<_, std::convert::Infallible>(Bytes::from_static(b"retry: 1000\n\nevent: snap")),
+            Ok(Bytes::from_static(
+                b"shot\ndata: {\"total\":0,\ndata: \"running\":[]}\n\nevent: update\ndata: {}\n\n",
+            )),
+        ]);
+        assert_eq!(
+            first_event(Body::from_stream(stream)).await.as_deref(),
+            Some(&b"{\"total\":0,\n\"running\":[]}"[..])
+        );
+        let quiet = futures::stream::iter([Ok::<_, std::convert::Infallible>(Bytes::from_static(
+            b": keepalive\n\nretry: 1000\n\n",
+        ))]);
+        assert_eq!(first_event(Body::from_stream(quiet)).await, None);
+    }
+
+    #[test]
+    fn a_cut_result_ends_on_a_whole_character_and_says_what_to_do() {
+        let long = cut("ü".repeat(MAX_RESULT_BYTES));
+        let (kept, note) = long.split_once('\n').unwrap();
+        assert!(kept.len() <= MAX_RESULT_BYTES && kept.len() >= MAX_RESULT_BYTES - 1);
+        assert!(note.contains("`limit`"), "{note}");
+        assert_eq!(cut("short".to_owned()), "short");
+    }
 
     #[test]
     fn the_instructions_name_only_tools_that_exist() {

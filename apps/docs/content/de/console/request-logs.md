@@ -1,10 +1,10 @@
 ---
 title: Anfrageprotokolle
 description: Finden Sie jede Anfrage eines Projekts, sehen Sie Gesendetes und Erhaltenes, exportieren Sie Protokolle und wählen Sie, was bleibt.
-order: 8
+order: 5
 ---
 
-Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, Token, Kosten, Zeiten, den Schlüssel und wer sie gesendet hat. Mit eingeschalteter Inhaltsprotokollierung speichert es auch, was die App gesendet und zurückbekommen hat. Eine Anfrage erscheint wenige Sekunden nach ihrem Ende.
+Finden Sie jede Anfrage, die ein Projekt bedient hat, sehen Sie, was sie gekostet hat und warum sie fehlgeschlagen ist, und exportieren oder löschen Sie Protokolle. Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, Token, Kosten, Zeiten, den Schlüssel und wer sie gesendet hat. Mit eingeschalteter Inhaltsprotokollierung speichert es auch, was die App gesendet und zurückbekommen hat, und eine Anfrage erscheint wenige Sekunden nach ihrem Ende.
 
 > [!NOTE]
 > Eine Installation kann mit ausgeschalteten Anfrageprotokollen laufen ([festlegen, wie Anfrageprotokolle gespeichert werden](../self-hosting/installation.md#festlegen-wie-anfrageprotokolle-gespeichert-werden)). Ihre Projekte haben dann keine Seite **Anfrageprotokolle**, und **Protokollierung** sagt, dass die Protokolle aus sind. Nutzung und Kosten werden gleich gezählt.
@@ -13,10 +13,11 @@ Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, To
 
 Öffnen Sie die Seite **Anfrageprotokolle** eines Projekts. Sie listet Anfragen, die neuesten zuerst, aus der letzten Stunde, den letzten 24 Stunden, 7 Tagen oder 30 Tagen oder einem selbst gewählten Zeitraum.
 
-- **Filter hinzufügen** grenzt die Liste nach Schlüssel, Mitglied, Modell, dem Modell- oder Aliasnamen, den die App sendete (auch einem, den es nicht mehr gibt), Anbieter, Alias, App- und Anbieterformat, Endpunkt, Status, Ergebnis (**Fehlgeschlagen** oder **Erfolgreich**), Fehlerart, Streaming, Quelle (die API, der Playground oder **Beobachtet**, die Anfragen, die [Quellen](../sources/index.md) gemeldet haben), **Gemeldet von** (eine Quelle), der Antwort des [Antwort-Caches](response-cache.md), einer Dauer ab **Langsamer als** und Kosten ab einem Betrag ein. **Zurückgefallen** behält die Anfragen, deren Alias-Route auf einen späteren Schritt zurückfiel. Eine Stunde unter **Langsamste Stunden** in der Übersicht öffnet die Anfragen dieses Tages, die mindestens so langsam waren wie das 95. Perzentil der Stunde. **Tag** behält die Anfragen, die eine App mit `kaeso-tags` markiert hat ([Model API](../api/model-api.md)), und bietet die Tags der angezeigten Anfragen an; ein Tag im Abschnitt **Gesendet von** einer Anfrage setzt ihn ebenfalls. **Fehlermeldung** behält die Anfragen, deren Fehlermeldung den eingegebenen Text enthält, gleich in welcher Schreibweise. **Client** behält die Anfragen einer Client-App, benannt nach dem Anfang des User-Agents, etwa Codex oder das OpenAI Python SDK; der Abschnitt **Gesendet von** einer Anfrage nennt ihren Client und seine Version. **Guardrail** behält die Anfragen, die eine [Guardrail](guardrails.md) durchließ, blockierte oder umschrieb; der Inspektor nennt das Urteil jeder Guardrail unter **Guardrails** und bei eingebauten Regeln, wie viele Werte jede Art fand. Eingebaute Regeln mit **Im Anfrageprotokoll maskieren** halten die gefundenen Werte aus der gespeicherten Anfrage und Antwort heraus ([eingebaute Regeln](guardrails.md#eingebaute-regeln)).
+- **Filter hinzufügen** grenzt die Liste nach Schlüssel, Mitglied, Modell, dem Modell- oder Aliasnamen, den die App sendete (auch einem, den es nicht mehr gibt), Anbieter, Alias, App- und Anbieterformat, Endpunkt, Status, Ergebnis (**Fehlgeschlagen** oder **Erfolgreich**), Fehlerart, Streaming, Quelle (die API, der Playground, die Aufrufe eines [Evals](evals.md) als **Eval** oder **Beobachtet**, die Anfragen, die [Quellen](../sources/index.md) gemeldet haben), **Gemeldet von** (eine Quelle), der Antwort des [Antwort-Caches](response-cache.md), einer Dauer ab **Langsamer als** und Kosten ab einem Betrag ein. **Zurückgefallen** behält die Anfragen, deren Alias-Route auf einen späteren Schritt zurückfiel. Eine Stunde unter **Langsamste Stunden** in der Übersicht öffnet die Anfragen dieses Tages, die mindestens so langsam waren wie das 95. Perzentil der Stunde. **Tag** behält die Anfragen, die eine App mit `kaeso-tags` markiert hat ([Model API](../api/model-api.md)), und bietet die Tags der angezeigten Anfragen an; ein Tag im Abschnitt **Gesendet von** einer Anfrage setzt ihn ebenfalls. **Fehlermeldung** behält die Anfragen, deren Fehlermeldung den eingegebenen Text enthält, gleich in welcher Schreibweise. **Client** behält die Anfragen einer Client-App, benannt nach dem Anfang des User-Agents, etwa Codex oder das OpenAI Python SDK; der Abschnitt **Gesendet von** einer Anfrage nennt ihren Client und seine Version. **Guardrail** behält die Anfragen, die eine [Guardrail](guardrails.md) durchließ, blockierte oder umschrieb; der Inspektor nennt das Urteil jeder Guardrail unter **Guardrails** und bei eingebauten Regeln, wie viele Werte jede Art fand. Eingebaute Regeln mit **Im Anfrageprotokoll maskieren** halten die gefundenen Werte aus der gespeicherten Anfrage und Antwort heraus ([eingebaute Regeln](guardrails.md#eingebaute-regeln)). **Prompt** behält die Anfragen, die aus einem der [Prompts](prompts.md) des Projekts gefüllt wurden, und **Prompt-Version** die einer seiner Versionen; der Abschnitt **Route** einer Anfrage nennt Prompt und Version und öffnet sie.
+- Passt nichts, sagt die leere Liste das, und **Filter zurücksetzen** entfernt alle Filter auf einmal; der Zeitraum bleibt.
 - **Format der App** und **Format des Anbieters** grenzen sie auf eine Route ein, etwa OpenAI Responses zu Anthropic Messages. Caching, Overhead und Fehler unterscheiden sich oft zwischen Routen.
-- **Live** fügt neue Anfragen hinzu, sobald sie eintreffen. Wenn Sie nach unten gescrollt haben, nennt ein Button die Zahl der neuen.
-- Die Anzeigeoptionen wählen die Spalten und die Dichte. Neben den anfangs gezeigten bieten sie die Anfrage-ID, den User-Agent, die Client-IP, den Alias, die Formate (das der App, und das des Anbieters nach einem Pfeil, wenn Kaeso übersetzt hat), die Antwort des Antwort-Caches, die Zahl der Ausweichschritte und die Anfrage-ID des Anbieters. Die Konsole merkt sich die Auswahl.
+- **Live** fügt neue Anfragen hinzu, sobald sie eintreffen, und zeigt die, die noch laufen ([laufende Anfragen beobachten](#laufende-anfragen-beobachten)). Wenn Sie nach unten gescrollt haben, nennt ein Button die Zahl der neuen.
+- Die Anzeigeoptionen wählen die Spalten und die Dichte. Neben den anfangs gezeigten bieten sie die Anfrage-ID, den User-Agent, die Client-IP, den Alias, die Formate (das der App, und das des Anbieters nach einem Pfeil, wenn Kaeso übersetzt hat), die Antwort des Antwort-Caches, die Zahl der Ausweichschritte, die Anfrage-ID des Anbieters und die [Feedback-Bewertungen](#eine-anfrage-bewerten). Die Konsole merkt sich die Auswahl.
 - **Anfrage per ID öffnen** findet die Anfrage, deren Header `kaeso-request-id` Ihre App erhalten hat.
 
 Eine Anfrage, die eine Quelle gemeldet hat, etwa eine, die Claude Code direkt an Anthropic gesendet hat, trägt die Markierung **Beobachtet** und nennt ihre Quelle, wo sonst ein Schlüssel stünde. Ihre Details sagen, dass Kaeso sie protokolliert und gezählt hat, sie aber nicht routen, begrenzen oder stoppen konnte ([Quellen](../concepts/sources.md)). Ihre Dauer zeigt einen Strich, wenn ihre Quelle keine Zeiten sendet.
@@ -24,6 +25,17 @@ Eine Anfrage, die eine Quelle gemeldet hat, etwa eine, die Claude Code direkt an
 Ist das Ergebnis auf **Fehlgeschlagen** gesetzt, zeigt **Häufigste Fehler** über der Liste die zehn häufigsten Fehler des Zeitraums: Anfragen mit derselben Fehlerart, demselben Status, Anbieter und derselben Meldung ohne ihre Zahlen und IDs, jeweils mit der Zahl der so fehlgeschlagenen Anfragen und der neuesten Meldung. Die Wahl eines Eintrags setzt diese Filter, die Meldung bis zu ihrer ersten Zahl oder ID.
 
 Die Protokolle zu lesen erfordert das Recht **Anfrageprotokolle ansehen**.
+
+## Laufende Anfragen beobachten
+
+Mit **Live** erscheint eine Anfrage in dem Moment, in dem sie eintrifft, solange sie noch läuft. Ihre Zeile zeigt **Läuft**, wo ihr Status stehen wird, dazu, wie lange sie bisher läuft und was sie gerade tut: **Startet**, **Wartet auf den Anbieter**, **Streamt**, **Denkt nach**, **Schreibt einen Tool-Aufruf**, **Neuer Versuch** oder **Weicht aus**. Ein Stream zählt seine Ausgabe-Tokens, während sie eintreffen, mit den Tokens pro Sekunde; die Eingabe ist Kaesos Schätzung dessen, was es gesendet hat. Wenn die Anfrage endet, zeigt ihre Zeile Status und Dauer und füllt sich dann an derselben Stelle mit ihrem Protokolleintrag.
+
+- Es gelten die Filter, auf die eine Anfrage schon vor ihrem Ende passt, etwa Schlüssel, Mitglied, Modell, Anbieter, Endpunkt und Tag. Filter darauf, wie eine Anfrage endete, etwa Status, Kosten oder Dauer, zeigen keine laufenden Anfragen.
+- Wenn Sie eine laufende Anfrage wählen, öffnet sie sich mit Zeit, Ausgabe und Versuchen bis jetzt; der Rest erscheint, wenn sie endet.
+- Die Seite zeigt die 100 neuesten laufenden Anfragen, auch die auf den anderen Gateways einer Installation, die mehrere betreibt. Sie hört auf zu beobachten, solange ihr Tab im Hintergrund liegt.
+- Ein Screenreader hört höchstens alle zehn Sekunden, wie viele Anfragen laufen.
+
+Die Seite liest sie aus `logs/running`, einem Stream von Server-Sent Events ohne Inhalte ([Platform API](../api/platform-api.md#routen)).
 
 ## Tool-Aufruf finden
 
@@ -49,6 +61,8 @@ Die Zeiten trennen die Arbeit von Kaeso von der der App und des Anbieters. **Upl
 Eine fehlgeschlagene Anfrage zeigt ihre Fehlerart, etwa **Ratenlimit erreicht**, **Kontext zu lang**, **Zeitüberschreitung**, **Client getrennt** oder **Client liest nicht mehr**. Hat der Anbieter eine Meldung gesendet, zeigt sie auch diese. Ein abgebrochener Stream wird als Fehler protokolliert, mit dem Stand, den er erreicht hat.
 
 Eine Medienanfrage zeigt, was sie gesendet und erzeugt hat, etwa die Bilder, die gesprochenen Zeichen oder die Länge des Audios oder Videos ([Medien in Anfragen und Antworten](#medien-in-anfragen-und-antworten)). Hat das Modell keinen Preis für das, was eine Anfrage erzeugt hat, etwa ein Videomodell ohne Preis pro Clip, zeigen ihre Kosten **Unbekannt**, nicht 0 $; die Spalte `cost_known` des Exports sagt dasselbe. Ein Modell, dessen Preise auf 0 stehen, etwa ein kostenloses Modell, kostet bekannte 0 $. Rechnet ein Anbieter Audio nach seiner Länge ab, meldet aber keine, liest Kaeso die Länge aus dem Header der Datei; die Kosten sagen das dann, und `cost_basis` im Export ist `measured` ([Audio](../api/audio.md#kosten-und-logs)). Eine Anfrage, die Kaeso vor dem Senden abgelehnt hat oder die ihr Anbieter abgelehnt hat oder an der er gescheitert ist, kostet 0 $ und zählt nicht zur Nutzung; ihr Log zeigt trotzdem, was sie angefragt hat. Eine App, die die Verbindung trennt, zahlt für das, was ihr Anbieter schon erhalten hat, und eine Echtzeitsitzung für das, was sie bis zu ihrem Ende gesprochen oder gehört hat. `cost_basis` im Export sagt, worauf die Kosten beruhen: `none`, wenn nichts abgerechnet wurde (eine abgelehnte oder gescheiterte Anfrage, ein Treffer im Antwort-Cache oder der Start eines Jobs, der bei seinem Ende abgerechnet wird), `measured`, `estimated`, wenn Kaeso die Tokens geschätzt hat, etwa nachdem die App gegangen war, oder `reported`, die Nutzung des Anbieters selbst. Der Inspektor zeigt für `none` **Nicht abgerechnet**. Einträge, die protokolliert wurden, bevor Kaeso `none` und `estimated` schrieb, sagen `reported`.
+
+Die **Kosten** des Eintrags sind auch, was die Antwort der App mitgeteilt hat: `cost` in ihrer letzten Nutzung und, wenn sie nicht gestreamt wurde, der Header `kaeso-cost` ([Kosten in Antworten](../api/model-api.md#kosten-in-antworten)). Kosten, denen ein Teil ohne Preis fehlt, sind dort mit `cost_partial` markiert.
 
 Eine Anfrage an einen Alias zeigt den **Alias**. Ist seine Route ausgewichen, listet **Zuerst versucht** die Schritte, die vor dem antwortenden Modell scheiterten, jeden mit Status und Dauer, und die, die übersprungen wurden, weil sie gerade gescheitert waren ([Alias-Routen](../concepts/alias-routes.md)). Der CSV-Export enthält sie als `alias` und `fallbacks`. Eine Bildanfrage zeigt **Bilder**: wie viele die App gesendet und der Anbieter erzeugt hat, mit Größe und Qualität; der CSV-Export hat sie als `media_unit`, `media_input`, `media_output` und `media_detail`. Eine Sprachanfrage zeigt **Sprache**, die zu sprechenden Zeichen, und eine Transkription **Audio**, die Länge des transkribierten Audios, jeweils mit ihrem Format; `media_unit` im CSV ist `character` oder `millisecond`. Ein Video wird zweimal geloggt: sein Start als `videos` oder `videos/remix` und sein Ende als `videos/completed`, das die Kosten sowie die Tags, den Client, den Alias und die Modelllinie der startenden Anfrage trägt, sodass Filter danach es finden. Beide zeigen **Video**, die Clips und ihre Länge, mit der Auflösung; `media_unit` im CSV ist `video`, und `media_output` hält die erzeugten Millisekunden. Eine Bildgenerierung von ElevenLabs wird ebenso zweimal geloggt: ihr Start als `flows/image` und ihr Ende als `flows/image/completed`, das die Kosten trägt. Ein Versuch, der kurz fehlschlug und wiederholt wurde, sagt **erneut versucht**, auch bei einer Anfrage, die ein Modell nennt.
 
@@ -80,6 +94,21 @@ Die **Nutzung** einer Anfrage listet außerdem **Aus dem Cache** und, für das F
 
 In einem Projekt mit eingeschaltetem [Antwort-Cache](response-cache.md) nennt die **Nutzung** außerdem, was der **Antwort-Cache** getan hat: die Anfrage beantwortet, sie an den Anbieter gesendet oder sie übergangen. Der CSV-Export enthält das als `response_cache`.
 
+## Eine Anfrage bewerten
+
+Die **Übersicht** einer Anfrage listet unter **Feedback** ihre Feedback-Bewertungen auf. Jede zeigt ihren Namen und Wert, ihren Kommentar und wer sie wann gesetzt hat: den Schlüssel, mit dem eine App sie gesendet hat, oder ein Mitglied oder Dienstkonto. Eine Bewertung `true` oder `false` steht als **Ja** oder **Nein** da. Apps senden Bewertungen mit [`POST /v1/feedback`](../api/model-api.md#feedback-bewertungen). Kommentare erscheinen nur mit dem Recht **Prompts und Ausgaben ansehen**.
+
+1. Öffnen Sie die Anfrage und wählen Sie **Anfrage bewerten**.
+2. Behalten Sie den Namen `score` oder geben Sie einen anderen ein.
+3. Wählen Sie **Ja**, **Nein** oder **Zahl**, und geben Sie für eine Zahl einen Wert von 0 bis 1 ein. **Ja** zählt als 1 und **Nein** als 0.
+4. Fügen Sie bei Bedarf einen Kommentar hinzu, und wählen Sie **Bewertung speichern**.
+
+Eine Bewertung mit einem Namen, den die Anfrage schon hat, ersetzt diese Bewertung, und die Schaltfläche neben einer Bewertung entfernt sie. Beides erfordert das Recht **Anfragen bewerten**, und das Audit-Protokoll hält beides fest.
+
+Die Anzeigeoptionen fügen eine Spalte **Feedback** hinzu, die die Bewertungen jeder Anfrage auflistet. Der Filter **Feedback** behält die Anfragen mit einer Bewertung dieses Namens. **Bewertung mindestens** und **Bewertung höchstens** behalten die Anfragen mit einer Bewertung in diesem Bereich; ist **Feedback** gesetzt, zählt nur die Bewertung dieses Namens. Auch Exporte enthalten die Bewertungen: in CSV eine Spalte `feedback` mit Paaren `name=score` wie `accuracy=0.8, helpful=1`, in JSON Lines eine Liste `feedback`.
+
+Bewertungen werden mit ihrer Anfrage gelöscht, durch die [Aufbewahrung](#aufbewahrung) und beim [Löschen von Protokollen](#protokolle-löschen).
+
 ## Protokolle exportieren
 
 **Exportieren** lädt die Anfragen herunter, die zu den aktuellen Filtern passen:
@@ -91,6 +120,8 @@ In einem Projekt mit eingeschaltetem [Antwort-Cache](response-cache.md) nennt di
 | JSON Lines mit Inhalt | Metadaten und die gespeicherten Anfragen und Antworten |
 
 Exportieren erfordert das Recht **Protokolle exportieren**, mit Inhalt zusätzlich **Prompts und Ausgaben ansehen**.
+
+**Zu Datensatz hinzufügen** kopiert die Anfragen, die zu den Filtern passen, höchstens die neuesten 1.000, in einen [Datensatz](datasets.md) für Evals; dieselbe Schaltfläche im Inspektor einer Anfrage kopiert diese Anfrage. Dafür ist das Recht **Protokollierte Anfragen zu Datensätzen hinzufügen** nötig.
 
 Unter **Tools** lädt **Exportieren** die Tool-Aufrufe herunter, die zu den Filtern dort passen, in denselben drei Formaten; mit Inhalt trägt jeder Aufruf seine gespeicherten Argumente und sein Ergebnis. Die Datei heißt `kaeso-tool-calls-…`.
 

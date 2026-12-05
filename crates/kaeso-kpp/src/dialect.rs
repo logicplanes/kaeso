@@ -216,6 +216,11 @@ pub struct Origin {
     pub dialect: DialectId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// The family of the model that wrote the data, such as `claude-opus` or `deepseek-flash`,
+    /// as the model catalogue names it. It decides who can verify the model's signed reasoning:
+    /// any platform that serves Claude reads a Claude model's thinking signatures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
 }
 
 impl Origin {
@@ -223,12 +228,19 @@ impl Origin {
         Origin {
             dialect,
             provider: None,
+            family: None,
         }
     }
 
     #[must_use]
     pub fn with_provider(mut self, provider: impl Into<String>) -> Self {
         self.provider = Some(provider.into());
+        self
+    }
+
+    #[must_use]
+    pub fn with_family(mut self, family: impl Into<String>) -> Self {
+        self.family = Some(family.into());
         self
     }
 
@@ -272,5 +284,20 @@ mod tests {
             serde_json::to_string(&o).unwrap(),
             r#"{"dialect":"openai_chat","provider":"openai"}"#
         );
+    }
+
+    #[test]
+    fn origin_names_the_model_family_only_when_known() {
+        let o = Origin::new(DialectId::AnthropicMessages)
+            .with_provider("deepseek")
+            .with_family("deepseek-flash");
+        let json = serde_json::to_string(&o).unwrap();
+        assert_eq!(
+            json,
+            r#"{"dialect":"anthropic_messages","provider":"deepseek","family":"deepseek-flash"}"#
+        );
+        assert_eq!(serde_json::from_str::<Origin>(&json).unwrap(), o);
+        let old: Origin = serde_json::from_str(r#"{"dialect":"anthropic_messages"}"#).unwrap();
+        assert_eq!(old.family, None);
     }
 }

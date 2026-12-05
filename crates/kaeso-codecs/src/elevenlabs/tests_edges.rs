@@ -353,6 +353,7 @@ fn every_error_kind_round_trips_through_elevenlabs_shape() {
         ErrorKind::NotFound,
         ErrorKind::RateLimited,
         ErrorKind::Overloaded,
+        ErrorKind::ContentFiltered,
         ErrorKind::ProviderError,
     ] {
         let err = KppError::new(kind.clone(), "No.")

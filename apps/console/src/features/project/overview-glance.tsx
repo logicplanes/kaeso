@@ -4,7 +4,7 @@ import { Avatar, Button, CellInset, Dashboard, DashboardCell, ModelLabel, RankLi
 import { formatDuration, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
-import { limitsQuery } from "~/api/queries/limits";
+import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { newestLogsQuery } from "~/api/queries/logs";
 import { projectMembersQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
@@ -70,9 +70,11 @@ function ModelsCell({ org, project }: { org: string; project: string }) {
         </Button>
       }
     >
+      {/* Ranked by the period's requests, the rows wait for those too: drawn with the catalogue alone they came in its
+          order and slid into place when the usage landed. */}
       <RankList
         aria-label={t("common.models", "Models")}
-        loading={models.isPending}
+        loading={models.isPending || usage.isPending}
         error={models.isError}
         onRetry={models.refetch}
         items={sorted.slice(0, 5).map((m) => ({
@@ -178,7 +180,8 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
   const base = projectPath(org, project);
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
   if (!rights.has("limits.view")) return null;
-  const list = limits.data ?? [];
+  const above = rights.has("costs.view") ? monthSpendBudget(limits.data) : undefined;
+  const list = (limits.data ?? []).filter((l) => l !== above);
   return (
     <DashboardCell
       className={className}
@@ -195,7 +198,9 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
             <LoadFailed size="sm" query={limits} title={t("project.overview.limitsFailed", "The limits couldn't load")} />
           ) : !limits.isPending && list.length === 0 ? (
             <Text variant="small" tone="secondary">
-              {t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
+              {above
+                ? t("project.overview.noOtherLimits", "No other project limits. Keys and members can still have their own.")
+                : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
             </Text>
           ) : (
             list.map((l) => <Limit key={l.id} limit={l} />)

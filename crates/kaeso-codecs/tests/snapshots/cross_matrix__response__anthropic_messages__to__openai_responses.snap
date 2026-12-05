@@ -2827,11 +2827,13 @@ expression: outcomes
   },
   "recorded-refusal": {
     "background": false,
-    "completed_at": 1760000000,
+    "completed_at": null,
     "created_at": 1760000000,
     "error": null,
     "id": "msg_011Cfvjem5NtYWMkuSfBEZXU",
-    "incomplete_details": null,
+    "incomplete_details": {
+      "reason": "content_filter"
+    },
     "instructions": null,
     "max_output_tokens": null,
     "max_tool_calls": null,
@@ -2848,7 +2850,7 @@ expression: outcomes
     },
     "safety_identifier": null,
     "service_tier": "default",
-    "status": "completed",
+    "status": "incomplete",
     "store": false,
     "temperature": 1.0,
     "text": {
@@ -4282,11 +4284,13 @@ expression: outcomes
   },
   "refusal": {
     "background": false,
-    "completed_at": 1760000000,
+    "completed_at": null,
     "created_at": 1760000000,
     "error": null,
     "id": "msg_01yXeiEz9uQcJSQC8zxB9kMH",
-    "incomplete_details": null,
+    "incomplete_details": {
+      "reason": "content_filter"
+    },
     "instructions": null,
     "max_output_tokens": null,
     "max_tool_calls": null,
@@ -4303,7 +4307,7 @@ expression: outcomes
     },
     "safety_identifier": null,
     "service_tier": "default",
-    "status": "completed",
+    "status": "incomplete",
     "store": false,
     "temperature": 1.0,
     "text": {
@@ -5581,6 +5585,71 @@ expression: outcomes
         "reasoning_tokens": 0
       },
       "total_tokens": 27
+    },
+    "user": null
+  },
+  "usage-cost": {
+    "background": false,
+    "completed_at": 1760000000,
+    "created_at": 1760000000,
+    "error": null,
+    "id": "msg_01YPYNJ43PX3m1nxqjPEjfaw",
+    "incomplete_details": null,
+    "instructions": null,
+    "max_output_tokens": null,
+    "max_tool_calls": null,
+    "metadata": {},
+    "model": "claude-opus-5-5",
+    "object": "response",
+    "output": [
+      {
+        "content": [
+          {
+            "annotations": [],
+            "logprobs": [],
+            "text": "Hello! It's nice to meet you. How can I help you today?",
+            "type": "output_text"
+          }
+        ],
+        "id": "msg_kaeso_msg01YPYNJ43PX3m1nxqjPEjfaw_0",
+        "role": "assistant",
+        "status": "completed",
+        "type": "message"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "reasoning": {
+      "effort": null,
+      "summary": null
+    },
+    "safety_identifier": null,
+    "service_tier": "default",
+    "status": "completed",
+    "store": false,
+    "temperature": 1.0,
+    "text": {
+      "format": {
+        "type": "text"
+      }
+    },
+    "tool_choice": "auto",
+    "tools": [],
+    "top_logprobs": 0,
+    "top_p": 1.0,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 10,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "output_tokens": 18,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 28
     },
     "user": null
   },

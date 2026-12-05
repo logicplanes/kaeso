@@ -25,7 +25,7 @@ impl Paths {
 }
 
 pub(crate) fn trusted_keys(extra: Option<&str>) -> Result<Vec<TrustedKey>, Error> {
-    let mut keys = vec![TrustedKey::built_in().map_err(|e| Error::Invalid(e.to_string()))?];
+    let mut keys = kpmr::built_in_keys();
     for entry in extra
         .unwrap_or("")
         .split(',')
@@ -57,11 +57,11 @@ pub(crate) async fn refresh(
         .send()
         .await?
         .error_for_status()?;
-    let signature = resp
-        .headers()
-        .get(kpmr::SIGNATURE_HEADER)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
+    let header = |name: &str| resp.headers().get(name).and_then(|v| v.to_str().ok());
+    let signature = kpmr::signature_line(
+        header(kpmr::SIGNATURE_HEADER),
+        header(kpmr::SIGNATURES_HEADER),
+    );
     let body = resp.bytes().await?;
     kpmr::verify(&body, signature.as_deref(), keys)
         .map_err(|e| Error::Invalid(format!("refusing the catalogue: {e}")))?;

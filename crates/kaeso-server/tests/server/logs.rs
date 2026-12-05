@@ -1293,6 +1293,11 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             credential_id: Uuid::nil(),
             source_id: Uuid::nil(),
             reasoning_effort: String::new(),
+            route_choices: String::new(),
+            prompt_id: Uuid::nil(),
+            prompt_name: String::new(),
+            prompt_version: 0,
+            eval_run_id: Uuid::nil(),
         },
         ContentRow {
             request_id: id,
@@ -1303,6 +1308,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             reply: "{}".into(),
             expires_at: at + time::Duration::days(30),
             request_parts: 0,
+            prompt_variables: String::new(),
         },
     )
 }
@@ -1392,14 +1398,14 @@ async fn exports_stream_large_ranges_in_both_formats() {
     assert!(text.starts_with("id,started_at,"));
     assert!(
         text.lines().next().unwrap().ends_with(
-            ",source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort"
+            ",source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run"
         ),
         "{text}"
     );
     assert_eq!(text.lines().count(), 2501);
     assert!(
         text.lines().skip(1).all(|l| l.ends_with(
-            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\""
+            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\",\"\",\"\",,\"\""
         )),
         "the overhead, the breakpoints, the upload and the response cache are exported, and a stream's processing time is empty for other requests"
     );
@@ -1856,7 +1862,7 @@ async fn no_query_reaches_another_orgs_logs() {
 async fn requests_never_wait_for_clickhouse_and_drops_are_counted() {
     let env = env(&[
         ("KAESO_CLICKHOUSE_URL", "http://127.0.0.1:1"),
-        ("KAESO_LOGS_BUFFER_SIZE", "2KiB"),
+        ("KAESO_LOGS_BUFFER_SIZE", "3KiB"),
     ])
     .await;
     for _ in 0..10 {
@@ -2108,6 +2114,281 @@ async fn a_clickhouse_that_stops_answering_does_not_hold_the_log_writer() {
         env.app.state.logs.len(),
         rows,
         "the rows wait for the next write"
+    );
+    held.abort();
+}
+
+#[tokio::test]
+async fn the_last_flush_at_shutdown_waits_for_the_write_under_way() {
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", silent.local_addr().unwrap());
+    let held = tokio::spawn(async move {
+        let mut open = Vec::new();
+        while let Ok((socket, _)) = silent.accept().await {
+            open.push(socket);
+        }
+    });
+    let env = env(&[("KAESO_CLICKHOUSE_URL", &url)]).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Hello")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let state = &env.app.state;
+    state.in_flight.settled().await;
+    let rows = state.logs.len();
+    assert!(rows > 0);
+    // The background writer takes the rows and writes them to a ClickHouse that answers too late.
+    let writer = {
+        let state = state.clone();
+        tokio::spawn(async move {
+            kaeso_server::services::logs::flush_within(&state, Duration::from_millis(1500)).await
+        })
+    };
+    common::eventually("the writer took the rows", || async {
+        state.logs.is_empty()
+    })
+    .await;
+    assert_eq!(state.logs.held(), rows, "rows being written are still held");
+    let started = std::time::Instant::now();
+    kaeso_server::services::logs::flush_all(state, Duration::from_millis(2500)).await;
+    let waited = started.elapsed();
+    assert!(
+        waited >= Duration::from_secs(1),
+        "the last flush waited for the writer: {waited:?}"
+    );
+    assert_eq!(
+        state.logs.len(),
+        rows,
+        "what the writer could not write is back in the buffer, not lost"
+    );
+    assert_eq!(writer.await.unwrap().unwrap(), 0);
+    held.abort();
+}
+
+// Passes everything through to ClickHouse but the first insert into the request log, which it
+// holds without an answer.
+pub(crate) async fn hold_the_first_log_insert(listener: tokio::net::TcpListener, upstream: String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let held = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, held) = (upstream.clone(), held.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (mut from_client, mut to_client) = client.into_split();
+            let (mut from_server, mut to_server) = server.into_split();
+            let back =
+                tokio::spawn(
+                    async move { tokio::io::copy(&mut from_server, &mut to_client).await },
+                );
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                let n = match from_client.read(&mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let chunk = buf.get(..n).unwrap_or_default();
+                let has = |m: &[u8]| chunk.windows(m.len()).any(|w| w == m);
+                if has(b"INSERT")
+                    && has(b"%60request_log%60")
+                    && !held.swap(true, std::sync::atomic::Ordering::SeqCst)
+                {
+                    std::future::pending::<()>().await;
+                }
+                if to_server.write_all(chunk).await.is_err() {
+                    break;
+                }
+            }
+            back.abort();
+        });
+    }
+}
+
+// Passes everything through to ClickHouse, but breaks the connection of the first insert into the
+// request log when its answer comes: ClickHouse stored the rows, and the gateway never hears so.
+async fn lose_the_answer_to_the_first_log_insert(
+    listener: tokio::net::TcpListener,
+    upstream: String,
+) {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let lost = Arc::new(AtomicBool::new(false));
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, lost) = (upstream.clone(), lost.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (mut from_client, mut to_client) = client.into_split();
+            let (mut from_server, mut to_server) = server.into_split();
+            let losing = Arc::new(AtomicBool::new(false));
+            let back = {
+                let losing = losing.clone();
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 64 * 1024];
+                    loop {
+                        let n = match from_server.read(&mut buf).await {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => n,
+                        };
+                        if losing.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        let chunk = buf.get(..n).unwrap_or_default();
+                        if to_client.write_all(chunk).await.is_err() {
+                            break;
+                        }
+                    }
+                })
+            };
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                let n = match from_client.read(&mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let chunk = buf.get(..n).unwrap_or_default();
+                let has = |m: &[u8]| chunk.windows(m.len()).any(|w| w == m);
+                if has(b"INSERT") && has(b"%60request_log%60") && !lost.swap(true, Ordering::SeqCst)
+                {
+                    losing.store(true, Ordering::SeqCst);
+                }
+                if to_server.write_all(chunk).await.is_err() {
+                    break;
+                }
+            }
+            back.abort();
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_write_clickhouse_stored_but_never_answered_is_not_logged_twice() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let losing = tokio::spawn(lose_the_answer_to_the_first_log_insert(proxy, upstream));
+    let env = env(&[("KAESO_CLICKHOUSE_URL", url.as_str())]).await;
+    let state = &env.app.state;
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&state.pg)
+        .await
+        .unwrap();
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Hello")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    state.in_flight.settled().await;
+    assert!(
+        kaeso_server::services::logs::flush_once(state)
+            .await
+            .is_err(),
+        "the write's answer was lost"
+    );
+    assert_eq!(state.logs.len(), 1, "the row waits to be written again");
+    flush(&env).await;
+    let logged = logs(&env, "").await;
+    assert_eq!(
+        logged["data"].as_array().unwrap().len(),
+        1,
+        "the request is logged once: {logged}"
+    );
+    let counted = env
+        .services
+        .clickhouse
+        .client()
+        .query("SELECT count() FROM request_log")
+        .fetch_one::<u64>()
+        .await
+        .unwrap();
+    assert_eq!(counted, 1, "the timeline and error counts read one row");
+    losing.abort();
+}
+
+#[tokio::test]
+async fn a_stuck_write_does_not_keep_the_last_flush_from_writing_what_is_queued() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let held = tokio::spawn(hold_the_first_log_insert(proxy, upstream));
+    let env = env(&[("KAESO_CLICKHOUSE_URL", url.as_str())]).await;
+    let state = &env.app.state;
+    let ch = state.clickhouse.as_ref().unwrap();
+    ch.migrate(&state.pg).await.unwrap();
+    let ask = |text: &'static str| {
+        call(
+            &env,
+            "/v1/messages",
+            Some(&env.key),
+            true,
+            Some(messages("claude-haiku-4-5", text)),
+        )
+    };
+    assert_eq!(ask("first").await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    let first = state.logs.len();
+    assert!(first > 0);
+    // The background writer's insert of the first request hangs.
+    let writer = {
+        let state = state.clone();
+        tokio::spawn(async move {
+            kaeso_server::services::logs::flush_within(&state, Duration::from_millis(2500)).await
+        })
+    };
+    common::eventually("the writer took the first request's rows", || async {
+        state.logs.is_empty()
+    })
+    .await;
+    assert_eq!(ask("second").await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    let second = state.logs.len();
+    assert!(second > 0);
+    let started = std::time::Instant::now();
+    kaeso_server::services::logs::flush_all(state, Duration::from_millis(1500)).await;
+    let waited = started.elapsed();
+    assert_eq!(state.logs.len(), 0, "what was queued was written");
+    assert_eq!(
+        state.logs.held(),
+        first,
+        "the stuck write's rows are still held"
+    );
+    assert!(
+        waited >= Duration::from_secs(1),
+        "the last flush waited for the stuck write: {waited:?}"
+    );
+    let logged = logs(&env, "").await;
+    let rows = logged["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{logged}");
+    assert_eq!(writer.await.unwrap().unwrap(), 0);
+    assert_eq!(
+        state.logs.len(),
+        first,
+        "the stuck write's rows are queued again"
     );
     held.abort();
 }
@@ -3094,7 +3375,7 @@ async fn kaeso_tags_label_a_request_in_the_log_its_filter_and_its_export() {
         text.lines()
             .nth(1)
             .unwrap()
-            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\""),
+            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\",\"\",\"\",,\"\""),
         "{text}"
     );
 }
@@ -3433,5 +3714,150 @@ async fn the_log_and_its_export_say_what_each_cost_rests_on() {
         exported,
         ["estimated", "measured", "none", "reported"],
         "{csv}"
+    );
+}
+
+// Passes everything through to ClickHouse until `silent` turns true; from then on it holds every
+// byte and every close in both directions, as a ClickHouse that stopped answering without closing
+// anything (a hung process, a network that drops packets).
+async fn clickhouse_that_stops_answering(
+    listener: tokio::net::TcpListener,
+    upstream: String,
+    silent: tokio::sync::watch::Receiver<bool>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    async fn relay(
+        mut from: tokio::net::tcp::OwnedReadHalf,
+        mut to: tokio::net::tcp::OwnedWriteHalf,
+        silent: tokio::sync::watch::Receiver<bool>,
+    ) {
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let read = from.read(&mut buf).await;
+            if *silent.borrow() {
+                std::future::pending::<()>().await;
+            }
+            let n = match read {
+                Ok(0) | Err(_) => return,
+                Ok(n) => n,
+            };
+            if to
+                .write_all(buf.get(..n).unwrap_or_default())
+                .await
+                .is_err()
+            {
+                return;
+            }
+        }
+    }
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, silent) = (upstream.clone(), silent.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (from_client, to_client) = client.into_split();
+            let (from_server, to_server) = server.into_split();
+            tokio::select! {
+                () = relay(from_client, to_server, silent.clone()) => {}
+                () = relay(from_server, to_client, silent) => {}
+            }
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_log_read_fails_within_the_read_timeout_when_clickhouse_stops_answering() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let (silence, silent) = tokio::sync::watch::channel(false);
+    let serving = tokio::spawn(clickhouse_that_stops_answering(proxy, upstream, silent));
+    let env = env(&[
+        ("KAESO_CLICKHOUSE_URL", url.as_str()),
+        ("KAESO_CLICKHOUSE_READ_TIMEOUT", "2s"),
+    ])
+    .await;
+    let state = &env.app.state;
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&state.pg)
+        .await
+        .unwrap();
+    let path = format!("{}/logs", base(&env));
+    let r = env.app.get(&path, &env.owner.cookie).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    silence.send_replace(true);
+    let started = std::time::Instant::now();
+    let r = tokio::time::timeout(
+        Duration::from_secs(30),
+        env.app.get(&path, &env.owner.cookie),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("the read still waits after {:?}", started.elapsed()));
+    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "Request logs are unavailable right now; try again shortly."
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
+    serving.abort();
+}
+
+// A request's row waits in the gateway's memory until the next write, about a second, and for as
+// long as ClickHouse is away; a deletion asked for meanwhile runs on what ClickHouse holds.
+#[tokio::test]
+async fn a_request_deleted_while_its_row_waits_to_be_written_stays_deleted() {
+    let env = env(&[]).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Something private")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    env.app.state.in_flight.settled().await;
+    assert_eq!(env.app.state.logs.len(), 1, "the row waits to be written");
+    let now = env.app.state.clock.now();
+    let rfc = |t: OffsetDateTime| {
+        t.format(&time::format_description::well_known::Rfc3339)
+            .unwrap()
+    };
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/logs/deletions", env.owner.org_id),
+            json!({ "from": rfc(now - time::Duration::hours(1)), "to": rfc(now + time::Duration::seconds(1)) }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::ACCEPTED, "{:?}", r.body);
+    let deletions = format!("/orgs/{}/logs/deletions", env.owner.org_id);
+    common::eventually("the deletion ran", || async {
+        kaeso_server::services::logs::run_jobs(&env.app.state)
+            .await
+            .unwrap();
+        env.app.get(&deletions, &env.owner.cookie).await.body["data"][0]["state"] == "done"
+    })
+    .await;
+    flush(&env).await;
+    let logged = logs(&env, "").await;
+    assert_eq!(
+        logged["data"].as_array().unwrap().len(),
+        0,
+        "the deleted request stays deleted: {logged}"
     );
 }

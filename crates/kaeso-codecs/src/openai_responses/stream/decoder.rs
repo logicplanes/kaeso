@@ -92,7 +92,7 @@ impl Decoder {
             parser: SseParser::new(),
             origin: ctx.origin(DIALECT),
             ctx: ctx.clone(),
-            engine: Engine::new(Vec::new(), 0, Namespaces::default()),
+            engine: Engine::new(Vec::new(), 0, Namespaces::default()).without_sealing(),
             pending: Vec::new(),
             held: None,
             next_block: 0,

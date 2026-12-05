@@ -1,10 +1,22 @@
 ---
 title: Coding-Tools
-description: Claude Code, Codex, Gemini CLI und andere Coding-Tools auf Ihre Installation ausrichten.
-order: 3
+description: Richten Sie Claude Code, Codex, Grok Build (früher Cursor), OpenCode, Gemini CLI und andere Coding-Tools auf Ihre Installation aus.
+order: 2
 ---
 
-Coding-Tools rufen dieselben APIs auf wie jede App, daher brauchen sie nur eine Basis-URL und einen API-Schlüssel. Ihre Anfragen erscheinen dann in den Anfrageprotokollen und zählen gegen die Limits und Budgets des Schlüssels.
+Richten Sie Ihr Coding-Tool mit zwei Einstellungen auf Kaeso aus: der Basis-URL und einem Kaeso-API-Schlüssel. Seine Anfragen erscheinen dann in den Anfrageprotokollen und zählen gegen die Limits und Budgets des Schlüssels.
+
+Jedes Tool spricht ein API-Format, und Kaeso übersetzt es für das Modell, das Sie wählen:
+
+| Tool | Spricht | Basis-URL |
+| --- | --- | --- |
+| [Claude Code](#claude-code-einrichten) | Anthropic Messages | `https://kaeso.example.com` |
+| [Codex](#codex-einrichten) | OpenAI Responses | `https://kaeso.example.com/v1` |
+| [Desktop-App von Grok Build](#grok-build-desktop-app-einrichten) | Chat Completions | `https://kaeso.example.com/v1` |
+| [Grok Build TUI](#grok-build-tui-einrichten) | Messages, Responses oder Chat Completions | `https://kaeso.example.com/v1` |
+| [OpenCode](#opencode-einrichten) | Chat Completions | `https://kaeso.example.com/v1` |
+| [Gemini CLI](#gemini-cli-einrichten) | Gemini API | `https://kaeso.example.com` |
+| [Qwen Code](#qwen-code-einrichten) | Chat Completions | `https://kaeso.example.com/v1` |
 
 ## Einen Schlüssel pro Tool erstellen
 
@@ -12,7 +24,7 @@ Geben Sie jeder Person und jedem Tool einen eigenen [API-Schlüssel](../console/
 
 ## Claude Code einrichten
 
-Claude Code spricht Anthropic Messages. Richten Sie es in `~/.claude/settings.json` auf Ihre Installation aus:
+Richten Sie Claude Code in `~/.claude/settings.json` auf Ihre Installation aus:
 
 ```json
 {
@@ -30,18 +42,18 @@ Claude Code spricht Anthropic Messages. Richten Sie es in `~/.claude/settings.js
 - Die drei Modellvariablen legen fest, was die Auswahl `opus`, `sonnet` und `haiku` aufruft. Claude Code nutzt das Haiku-Modell auch für Hintergrundaufgaben, daher müssen alle drei im Katalog des Projekts stehen.
 - Eine Modellvariable kann auch einen Alias des Projekts oder ein OpenAI-Modell nennen. Kaeso übersetzt die Anfragen.
 
-Mit einem OpenAI-Modell dahinter sendet Claude Code mitunter Vorabversions-Felder von Anthropic, die Kaeso nicht übersetzen kann. Kaeso antwortet dann mit einem Fehler, der sie nennt. Fügen Sie `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` zu `env` hinzu, um sie wegzulassen.
-
-`WebSearch` in Claude Code nutzt die Websuche von GPT- und Grok-Modellen. Modelle, die über Chat Completions bereitgestellt werden, etwa Mistral, haben keine Websuche und beantworten `WebSearch` daher ohne zu suchen.
-
-Claude Code berechnet Token mit seiner eigenen Tabelle von Claude-Preisen, daher sind `/cost` und `total_cost_usd` für andere Modelle falsch. Wo Anfrageprotokolle aktiv sind, zeigen sie die Kosten, die Kaeso aus den Preisen des Modells ermittelt ([Anfrageprotokolle](../console/request-logs.md)).
-
 > [!WARNING]
 > Legen Sie den Schlüssel in Ihren Benutzereinstellungen oder Ihrem Shell-Profil ab. Die Einstellungsdatei eines Projekts wird committet, und jeder, der das Repository lesen kann, könnte den Schlüssel nutzen.
 
+Was Sie mit anderen Modellen hinter Claude Code wissen sollten:
+
+- **Vorabversions-Felder.** Mit einem OpenAI-Modell sendet Claude Code mitunter Vorabversions-Felder von Anthropic, die Kaeso nicht übersetzen kann, und Kaeso antwortet mit einem Fehler, der sie nennt. Bei Kontextbearbeitung und Aufgabenbudgets nennt der Fehler auch den Beta-Wert, und Claude Code sendet die Anfrage ohne ihn erneut. Für die anderen Felder fügen Sie `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"` zu `env` hinzu, um sie wegzulassen.
+- **Websuche.** `WebSearch` in Claude Code nutzt die Websuche von GPT- und Grok-Modellen. Modelle, die über Chat Completions bereitgestellt werden, etwa Mistral, haben keine Websuche und antworten daher, ohne zu suchen.
+- **Kosten.** Claude Code berechnet Token mit seiner eigenen Tabelle von Claude-Preisen, daher sind `/cost` und `total_cost_usd` für andere Modelle falsch. Wo Anfrageprotokolle aktiv sind, zeigen sie die Kosten, die Kaeso aus den Preisen des Modells ermittelt ([Anfrageprotokolle](../console/request-logs.md)).
+
 ## Codex einrichten
 
-Codex spricht OpenAI Responses. Tragen Sie Kaeso in `~/.codex/config.toml` als Modellanbieter ein:
+Tragen Sie Kaeso in `~/.codex/config.toml` als Modellanbieter ein:
 
 ```toml
 model = "gpt-5-mini"
@@ -61,12 +73,124 @@ export KAESO_API_KEY=sk-kso-…
 codex
 ```
 
-Codex sendet bei jedem Zug Teile, die nur OpenAI kennt. Kaeso übersetzt sie für andere Modelle: Es macht aus den Tool-Gruppen und MCP-Tools von Codex einfache Tools und aus seiner Websuche die eigene Websuche des Modells. Ein Thread kann das Modell wechseln: Der Verlauf der Tools eines GPT-Modells bleibt erhalten.
-
-Modelle ohne Websuche, etwa Mistral, bekommen die Anfrage ohne sie. Claude und Grok suchen nur live, während der Standard von Codex, `web_search = "cached"`, OpenAIs Cache von Seiten verlangt. Mit diesem Standard bekommen auch sie keine Websuche. Setzen Sie `web_search = "live"`, damit sie suchen können.
+Codex sendet bei jedem Zug Teile, die nur OpenAI kennt. Kaeso übersetzt sie für andere Modelle: Es macht aus den Tool-Gruppen und MCP-Tools von Codex einfache Tools und aus seiner Websuche die eigene Websuche des Modells. Ein Thread kann das Modell wechseln, und der Verlauf der Tools eines GPT-Modells bleibt erhalten.
 
 > [!NOTE]
 > Kaeso speichert keine Antworten zwischen Zügen. Eine Anfrage, die den Anbieter bittet, eine Antwort zu speichern oder fortzusetzen (`store: true`, `previous_response_id`), lehnt Kaeso mit einem Fehler ab, der das sagt, außer das Projekt erlaubt [beim Anbieter gespeicherte Antworten](../console/organizations-and-projects.md#gespeicherte-antworten).
+
+### Anderen Modellen das Bearbeitungstool geben
+
+Codex kennt nur seinen eigenen Katalog von OpenAI-Modellen. Für jedes andere Modell warnt es, dass die Metadaten des Modells fehlen, und lässt `apply_patch` weg, sein Tool zum Bearbeiten. Das Modell bearbeitet Dateien dann über Shell-Befehle.
+
+Damit das Modell `apply_patch` bekommt, beschreiben Sie es in einer eigenen Katalogdatei und nennen die Datei in `~/.codex/config.toml` ([Konfigurationsreferenz von Codex](https://learn.chatgpt.com/docs/config-file/config-reference)):
+
+```toml
+model_catalog_json = "/home/you/.codex/kaeso-models.json"
+```
+
+Die Datei ersetzt den Katalog von Codex. Führen Sie darum jedes Modell auf, das Sie nutzen, jedes in dieser Form:
+
+```json
+{
+  "models": [
+    {
+      "slug": "claude-sonnet-5-5",
+      "display_name": "claude-sonnet-5-5",
+      "description": "Claude Sonnet 5.5 through Kaeso",
+      "default_reasoning_level": "medium",
+      "supported_reasoning_levels": [
+        { "effort": "low", "description": "low" },
+        { "effort": "medium", "description": "medium" },
+        { "effort": "high", "description": "high" }
+      ],
+      "shell_type": "shell_command",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 0,
+      "base_instructions": "",
+      "supports_reasoning_summaries": true,
+      "default_reasoning_summary": "auto",
+      "support_verbosity": false,
+      "apply_patch_tool_type": "freeform",
+      "truncation_policy": { "mode": "bytes", "limit": 10000 },
+      "context_window": 200000,
+      "max_context_window": 200000,
+      "effective_context_window_percent": 95,
+      "supports_parallel_tool_calls": true,
+      "experimental_supported_tools": [],
+      "input_modalities": ["text", "image"]
+    }
+  ]
+}
+```
+
+Codex sendet `apply_patch` dann als Freiform-Tool. Kaeso gibt es dem Modell als Funktions-Tool und reicht die Aufrufe des Modells als Freiform-Aufrufe an Codex zurück ([Freiform-Tools](../development/kpp/cross-format.md#freiform-tools)).
+
+### Websuche in Codex
+
+Modelle ohne Websuche, etwa Mistral, bekommen die Anfrage ohne sie. Claude und Grok suchen nur live, während der Standard von Codex, `web_search = "cached"`, OpenAIs Cache von Seiten verlangt. Mit diesem Standard bekommen auch sie keine Websuche. Setzen Sie `web_search = "live"`, damit sie suchen können.
+
+## Grok Build Desktop-App einrichten
+
+Die Desktop-App von Grok Build (früher Cursor) ruft Kaeso als OpenAI-Endpunkt auf, in den Tarifen von Grok Build, die eigene API-Schlüssel annehmen ([Bring your own API key](https://grok.com/help/models-and-usage/api-keys)). Grok Build sendet jede Anfrage von seinen eigenen Servern, daher muss Ihre Installation unter der Adresse, die Sie eintragen, aus dem Internet erreichbar sein.
+
+1. Öffnen Sie **Grok Build Settings** › **Models**. Das Agents Window hat eigene Einstellungen: Öffnen Sie sie mit dem Zahnrad unten links, dann **Models** › **API Keys**.
+2. Tragen Sie einen Kaeso-API-Schlüssel als OpenAI-API-Schlüssel ein und `https://kaeso.example.com/v1` unter **Override OpenAI Base URL**.
+3. Wählen Sie unter **Add or search model** den Eintrag **Add Custom Model**, und fügen Sie jedes Modell einzeln mit seinem Namen in Ihrem Projekt hinzu.
+
+Grok Build sendet jede Anfrage als Chat Completions, und Kaeso übersetzt sie für den Anbieter des Modells.
+
+Die Namen von Claude- und Gemini-Modellen, etwa `claude-opus-5-5`, sendet Grok Build an seine eigenen Schlüssel für Anthropic und Google statt an Ihre Basis-URL. Geben Sie einem solchen Modell einen [Alias](../console/models-and-aliases.md#alias-erstellen), etwa `opus-5.5`, und fügen Sie den Alias hinzu. Sendet Grok Build den Alias als Anzeigenamen, `Opus 5.5`, findet Kaeso ihn auch so ([Namen, wie Apps sie zeigen](../console/models-and-aliases.md#namen-wie-apps-sie-zeigen)).
+
+## Grok Build TUI einrichten
+
+Die Grok Build TUI (`grok`) spricht Anthropic Messages, OpenAI Responses und Chat Completions, eines je Anbieter ([Einstellungen von Grok Build](https://docs.grok.com/build/settings)). Tragen Sie Kaeso in `~/.grok/config.toml` als Anbieter ein, und ein Modell für jedes Modell Ihres Projekts, das Sie nutzen möchten:
+
+```toml
+[model_providers.kaeso]
+base_url = "https://kaeso.example.com/v1"
+api_backend = "messages"
+env_key = "KAESO_API_KEY"
+
+[model.claude-sonnet]
+model = "claude-sonnet-5-5"
+model_provider = "kaeso"
+
+[models]
+default = "claude-sonnet"
+session_summary = "claude-sonnet"
+```
+
+- **Eine Basis-URL für jedes Format.** Kaeso übersetzt zwischen ihnen, also funktioniert `messages` für jedes Modell. Tragen Sie einen zweiten Anbieter mit `responses` für GPT- und Grok-Modelle ein, wenn Sie deren eigenes Format möchten.
+- **Sitzungstitel.** Setzen Sie auch `session_summary`. Sonst schreibt die TUI Sitzungstitel mit ihrem eigenen Grok-Modell, das Ihr Projekt womöglich nicht hat.
+- **Reasoning-Aufwand.** Damit die TUI einen sendet, etwa mit `--reasoning-effort`, geben Sie dem Modell seine Stufen mit `reasoning_efforts = ["low", "medium", "high"]`. Ohne sie sendet die TUI keinen.
+
+## OpenCode einrichten
+
+[OpenCode](https://opencode.ai/docs/providers/) nimmt Kaeso als Anbieter. Führen Sie Chat-Modelle mit einem leeren Eintrag auf. Entscheidungsmodelle ruft OpenCode im System-One-Format auf, das Kaeso unter `/v1/systemone` bedient, daher kennzeichnen Sie jedes [Entscheidungsmodell](../api/decisions.md) mit `type: "decision"`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "kaeso": {
+      "name": "Kaeso",
+      "env": ["KAESO_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "https://kaeso.example.com/v1" },
+      "models": {
+        "claude-sonnet-5-5": {},
+        "jev-latest": {
+          "type": "decision",
+          "compatibility": { "mediaInput": "assets" },
+        },
+      },
+    },
+  },
+}
+```
+
+Der Schlüssel des Modells ist sein Name in Ihrem Kaeso-Projekt. Mit `mediaInput: "assets"` sendet OpenCode Bilder als System-One-Assets, die Form, die Kaeso liest; Kaeso legt sie dorthin, wo der Anbieter des Modells sie erwartet.
 
 ## Gemini CLI einrichten
 
@@ -96,33 +220,6 @@ export OPENAI_API_KEY=sk-kso-…
 qwen --auth-type openai -m claude-sonnet-5-5
 ```
 
-## OpenCode einrichten
-
-[OpenCode](https://opencode.ai/docs/providers/) nimmt Kaeso als Anbieter. Führen Sie Chat-Modelle mit einem leeren Eintrag auf. Entscheidungsmodelle ruft OpenCode im System-One-Format auf, das Kaeso unter `/v1/systemone` bedient, daher kennzeichnen Sie jedes [Entscheidungsmodell](../api/decisions.md) mit `type: "decision"`:
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "providers": {
-    "kaeso": {
-      "name": "Kaeso",
-      "env": ["KAESO_API_KEY"],
-      "package": "@opencode/ai/providers/openai-compatible",
-      "settings": { "baseURL": "https://kaeso.example.com/v1" },
-      "models": {
-        "claude-sonnet-5-5": {},
-        "jev-latest": {
-          "type": "decision",
-          "compatibility": { "mediaInput": "assets" },
-        },
-      },
-    },
-  },
-}
-```
-
-Der Schlüssel des Modells ist sein Name in Ihrem Kaeso-Projekt. Mit `mediaInput: "assets"` sendet OpenCode Bilder als System-One-Assets, die Form, die Kaeso liest; Kaeso legt sie dorthin, wo der Anbieter des Modells sie erwartet.
-
 ## Andere Tools einrichten
 
 Jedes Tool, in dem Sie eine Basis-URL für OpenAI oder Anthropic setzen können, funktioniert genauso:
@@ -132,15 +229,47 @@ Jedes Tool, in dem Sie eine Basis-URL für OpenAI oder Anthropic setzen können,
 | OpenAI Chat Completions oder Responses | `https://kaeso.example.com/v1` | API-Schlüssel oder Bearer-Token |
 | Anthropic Messages | `https://kaeso.example.com` | API-Schlüssel (`x-api-key`) oder Bearer-Token |
 
-Manche Tools brauchen mehr als die Basis-URL:
+Manche Tools brauchen mehr als die Basis-URL.
 
-| Tool | Was Sie setzen |
-| --- | --- |
-| [Crush](https://github.com/charmbracelet/crush#custom-providers) | Einen Anbieter mit `type: "openai-compat"` und `base_url: "https://kaeso.example.com/v1"` oder mit `type: "anthropic"` und `https://kaeso.example.com`. Geben Sie jedem Modell ein `context_window` und ein `default_max_tokens`. |
-| [Goose](https://goose-docs.ai/docs/getting-started/providers/) | `OPENAI_HOST=https://kaeso.example.com` ohne `/v1`: Goose hängt `v1/chat/completions` selbst an. Für Anthropic Messages stattdessen `ANTHROPIC_HOST`. |
-| [Aider](https://aider.chat/docs/llms/openai-compat.html) | `--model openai/<model>` mit `OPENAI_API_BASE=https://kaeso.example.com/v1` oder `--model anthropic/<model>` mit `ANTHROPIC_API_BASE=https://kaeso.example.com`. Fügen Sie `--no-show-model-warnings` für Modelle hinzu, die Aider nicht kennt. Seine Token-Zahlen sind eigene Schätzungen. |
-| [Continue](https://docs.continue.dev/customize/model-providers/top-level/openai) | Ein Modell mit `provider: openai` und `apiBase: https://kaeso.example.com/v1` oder mit `provider: anthropic` und `apiBase: https://kaeso.example.com/v1/`. |
-| [Open WebUI](https://docs.openwebui.com/reference/env-configuration) | `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` und `OPENAI_API_KEY`. Für seine Dokumentsuche über Kaeso `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` (es übernimmt nicht die der Chat-Verbindung), `RAG_OPENAI_API_KEY` und ein Embedding-Modell des Projekts in `RAG_EMBEDDING_MODEL`. |
+### Aider
+
+Starten Sie [Aider](https://aider.chat/docs/llms/openai-compat.html) mit `--model openai/<model>` und `OPENAI_API_BASE=https://kaeso.example.com/v1` oder mit `--model anthropic/<model>` und `ANTHROPIC_API_BASE=https://kaeso.example.com`. Fügen Sie `--no-show-model-warnings` für Modelle hinzu, die Aider nicht kennt; seine Token-Zahlen sind eigene Schätzungen.
+
+Bevor Sie einen Chat auf ein Claude-Modell umstellen, führen Sie `/clear` aus. Aider sendet das lesbare Reasoning von Modellen wie DeepSeek als Text zurück, und Claude kann so ein Gespräch ablehnen.
+
+### Cline
+
+Führen Sie `cline auth` aus, wählen Sie **Bring your own provider** und dann **OpenAI Compatible**, und geben Sie `https://kaeso.example.com/v1` als Basis-URL, den API-Schlüssel und das Modell ein ([Cline CLI](https://docs.cline.bot/cline-cli/overview)). Cline nimmt eine Basis-URL nur für seinen OpenAI-kompatiblen Anbieter an, also laufen auch Claude-Modelle über Chat Completions.
+
+In einem Skript macht `cline auth -p openai -k <key> -b https://kaeso.example.com/v1 -m <model>` dasselbe. Andere Benutzer des Rechners können den Schlüssel in der Prozessliste lesen, solange es läuft.
+
+### Continue
+
+Fügen Sie ein Modell mit `provider: openai` und `apiBase: https://kaeso.example.com/v1` hinzu oder mit `provider: anthropic` und `apiBase: https://kaeso.example.com/v1/` ([Anbieter in Continue](https://docs.continue.dev/customize/model-providers/top-level/openai)).
+
+### Crush
+
+Fügen Sie einen Anbieter mit `type: "openai-compat"` und `base_url: "https://kaeso.example.com/v1"` hinzu oder mit `type: "anthropic"` und `https://kaeso.example.com` ([eigene Anbieter in Crush](https://github.com/charmbracelet/crush#custom-providers)). Geben Sie jedem Modell ein `context_window` und ein `default_max_tokens`.
+
+### GitHub Copilot CLI
+
+Setzen Sie `COPILOT_PROVIDER_BASE_URL=https://kaeso.example.com/v1`, `COPILOT_PROVIDER_API_KEY` und `COPILOT_MODEL` ([Modelle in der Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-llm-models)). Für Anthropic Messages kommt `COPILOT_PROVIDER_TYPE=anthropic` mit `https://kaeso.example.com` dazu, für OpenAI Responses `COPILOT_PROVIDER_WIRE_API=responses`. `COPILOT_OFFLINE=true` überspringt die Anmeldung bei GitHub.
+
+### Goose
+
+Setzen Sie `OPENAI_HOST=https://kaeso.example.com` ohne `/v1`: [Goose](https://goose-docs.ai/docs/getting-started/providers/) hängt `v1/chat/completions` selbst an. Für Anthropic Messages setzen Sie stattdessen `ANTHROPIC_HOST`.
+
+Um eine Sitzung mit einem anderen Modell fortzusetzen, übergeben Sie `--provider` und `--model` an `goose run --resume`. Sonst behält die Sitzung ihr Modell.
+
+### Kilo Code
+
+Fügen Sie in `~/.config/kilo/kilo.json` einen Anbieter mit `npm: "@ai-sdk/openai-compatible"` und `options.baseURL: "https://kaeso.example.com/v1"` hinzu, oder `@ai-sdk/anthropic` mit derselben Basis-URL ([Kilo Code](https://kilo.ai/docs)). Sein Dialog **Custom provider** listet die Modelle Ihres Projekts, sobald Sie Basis-URL und Schlüssel eingeben.
+
+### Open WebUI
+
+Setzen Sie `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` und `OPENAI_API_KEY` ([Einstellungen von Open WebUI](https://docs.openwebui.com/reference/env-configuration)).
+
+Für seine Dokumentsuche über Kaeso setzen Sie außerdem `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` und `RAG_OPENAI_API_KEY`; die Werte der Chat-Verbindung übernimmt es nicht. Nennen Sie ein Embedding-Modell des Projekts in `RAG_EMBEDDING_MODEL`.
 
 ## Nächste Schritte
 

@@ -13,7 +13,7 @@ pub async fn announce(state: &AppState) {
         Ok(true) => {}
         Ok(false) if state.config.setup.email().is_some() => email_link(state).await,
         Ok(false) => tracing::info!(
-            "Kaeso is not set up yet; run `kaeso setup-link` where the gateway runs to print the one-time setup link."
+            "Kaeso is not set up yet; run `kaeso-gateway setup-link` where the gateway runs to print the one-time setup link."
         ),
         Err(e) => tracing::error!(error = %e, "cannot tell whether Kaeso is set up"),
     }
@@ -39,7 +39,7 @@ async fn email_link(state: &AppState) {
             "Kaeso is not set up yet; the one-time setup link was emailed to the address in setup.email"
         ),
         Err(e) => {
-            tracing::error!(error = %e, to, "cannot email the setup link; run `kaeso setup-link` where the gateway runs instead")
+            tracing::error!(error = %e, to, "cannot email the setup link; run `kaeso-gateway setup-link` where the gateway runs instead")
         }
     }
 }
@@ -50,7 +50,7 @@ enum Earlier {
     Keep,
 }
 
-/// A new setup link, as `kaeso setup-link` prints it: every earlier link stops working.
+/// A new setup link, as `kaeso-gateway setup-link` prints it: every earlier link stops working.
 pub async fn issue_link(state: &AppState) -> Result<Option<String>, StoreError> {
     issue(state, Earlier::Retire).await
 }

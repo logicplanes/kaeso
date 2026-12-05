@@ -17,6 +17,19 @@ describe("creating an account", () => {
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/sign-in");
   });
 
+  it("never draws the form on an install by invitation, however late its answer arrives", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", "auth/methods", () => late);
+    const drawn = renderApp("/sign-up");
+    await waitFor(() => expect(requests("GET", "auth/methods")).toHaveLength(1));
+    expect(screen.queryByRole("textbox", { name: "Email" })).not.toBeInTheDocument();
+    answer(methods({ sign_up: false }));
+    await drawn;
+    expect(await screen.findByText("Accounts here are by invitation")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Email" })).not.toBeInTheDocument();
+  });
+
   it("emails a link to finish the account", async () => {
     on("GET", "auth/methods", methods({ sign_up: true }));
     on("POST", "auth/signup", emailSent("We sent a link to grace@example.com to finish your account."));

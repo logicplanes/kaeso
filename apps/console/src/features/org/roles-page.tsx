@@ -65,7 +65,7 @@ export function RolesPanel({
               items={rows(rolesOfScope(roles, "project"))}
               wrapSubtitle
               onOpen={(item) => open(item.id)}
-              empty={<Empty size="compact" title={t("org.roles.noProjectRoles", "No project roles")} />}
+              empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
             />
           </Section>
         </div>

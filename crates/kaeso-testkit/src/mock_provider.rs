@@ -58,6 +58,8 @@ struct Shared {
     flaky: Mutex<HashMap<String, usize>>,
     // The lines of the last batch input file uploaded to `/v1/files`.
     batch_lines: Mutex<Vec<String>>,
+    // The Message Batches created, the first as `msgbatch_mock1`.
+    message_batches: Mutex<Vec<MockMessageBatch>>,
 }
 
 impl Shared {
@@ -164,6 +166,10 @@ pub(crate) struct Ctx {
 }
 
 impl Ctx {
+    pub(crate) fn fixtures(&self) -> &Path {
+        &self.fixtures
+    }
+
     pub(crate) fn record(&self, r: Received) {
         let mut list = self
             .shared
@@ -217,6 +223,10 @@ impl MockProvider {
             .route(
                 "/v1/speech-to-text/realtime",
                 axum::routing::get(crate::mock_realtime::socket),
+            )
+            .route(
+                "/v1/realtime",
+                axum::routing::get(crate::mock_realtime::openai_socket),
             )
             .fallback(handle)
             // Anthropic takes request bodies up to 32 MB, more than axum's default.
@@ -345,6 +355,82 @@ fn key_failure_for<'a>(body: &'a str, headers: &HeaderMap) -> Option<&'a str> {
             let (part, fixture) = rest.get(..rest.find(']')?)?.split_once(' ')?;
             keys.iter().any(|k| k.contains(part)).then_some(fixture)
         })
+}
+
+// `[mock:signatures]` makes Anthropic's own path refuse a request with a `thinking` block whose
+// `signature` the mock's Claude didn't write, as Claude does: one of the Anthropic replies and
+// streams it answers with.
+fn claude_signed(body: &[u8], fixtures: &Path) -> bool {
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return true;
+    };
+    let written = claude_signatures(fixtures);
+    v["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .filter(|b| b["type"] == "thinking")
+        .all(|b| b["signature"].as_str().is_some_and(|s| written.contains(s)))
+}
+
+// `[mock:bound-tools=a,b]` makes Anthropic's own path check signed `thinking` against the tools
+// Claude wrote it under, as preserved thinking's prefix check does: a request whose `tools` names
+// differ is refused unless it asks, with the beta header, for such blocks to be dropped.
+fn bound_elsewhere(body: &[u8], text: &str, headers: &HeaderMap) -> bool {
+    let Some(bound) = marker(text, "bound-tools") else {
+        return false;
+    };
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return false;
+    };
+    let signed = v["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .any(|b| b["type"] == "thinking" && b["signature"].as_str().is_some_and(|s| !s.is_empty()));
+    let tools: Vec<&str> = v["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    let drops = v["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
+        && headers
+            .get_all("anthropic-beta")
+            .iter()
+            .filter_map(|h| h.to_str().ok())
+            .flat_map(|h| h.split(','))
+            .any(|b| b.trim() == "thinking-binding-controls-2026-08-01");
+    signed && tools != bound.split(',').collect::<Vec<_>>() && !drops
+}
+
+fn claude_signatures(fixtures: &Path) -> std::collections::HashSet<String> {
+    let mut written = std::collections::HashSet::new();
+    for folder in ["responses", "streams"] {
+        let Ok(files) = std::fs::read_dir(fixtures.join("anthropic_messages").join(folder)) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let Ok(text) = std::fs::read_to_string(file.path()) else {
+                continue;
+            };
+            for (at, key) in text.match_indices("\"signature\"") {
+                let rest = text.get(at + key.len()..).unwrap_or_default();
+                let value = rest.trim_start().trim_start_matches(':').trim_start();
+                if let Some(value) = value.strip_prefix('"')
+                    && let Some(end) = value.find('"')
+                    && end > 0
+                {
+                    written.insert(value.get(..end).unwrap_or_default().to_owned());
+                }
+            }
+        }
+    }
+    written
 }
 
 fn failure_for<'a>(body: &'a str, model: &str) -> Option<(&'a str, Option<Duration>)> {
@@ -514,6 +600,9 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     if batch_upload || path.starts_with("/v1/files/file-mock") || path.starts_with("/v1/batches") {
         return batch_api(&ctx, &method, &path, &headers, &body);
     }
+    if path.starts_with(MESSAGE_BATCHES) {
+        return message_batch_api(&ctx, &method, &path, &body);
+    }
     if method == Method::POST
         && let Some(stream) = converse_call(&path)
     {
@@ -552,6 +641,7 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
             Some(CloudflarePath::Api(rest)) => rest,
             _ => path,
         };
+    let anthropics_own = path.starts_with("/v1/messages");
     // Amazon Bedrock's runtime host serves Anthropic Messages at `/anthropic/v1/messages`, as
     // DeepSeek, Moonshot, DeepInfra and Qianfan do; QwenCloud at `/apps/anthropic/v1/messages`.
     let path = match path
@@ -703,6 +793,13 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     }
     if let Some(name) = marker(&text, "error") {
         return error_response(&dir, name);
+    }
+    if anthropics_own && text.contains("[mock:signatures]") && !claude_signed(&body, &ctx.fixtures)
+    {
+        return error_response(&dir, "invalid-request-thinking-signature");
+    }
+    if anthropics_own && bound_elsewhere(&body, &text, &headers) {
+        return error_response(&dir, "invalid-request-thinking-bound-tools");
     }
     if method == Method::POST
         && let Some(resp) = dashscope(&ctx.fixtures, &path, &text, &headers)
@@ -1620,6 +1717,189 @@ fn batch_api(ctx: &Ctx, method: &Method, path: &str, headers: &HeaderMap, body: 
             )
         }
         _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+const MESSAGE_BATCHES: &str = "/v1/messages/batches";
+
+#[derive(Debug, Default)]
+struct MockMessageBatch {
+    // The `custom_id` and `params` of each request.
+    requests: Vec<(String, String)>,
+    canceled: bool,
+    deleted: bool,
+}
+
+impl MockMessageBatch {
+    fn running(&self) -> bool {
+        !self.canceled
+            && self
+                .requests
+                .iter()
+                .any(|(_, p)| p.contains("[mock:batch-running]"))
+    }
+
+    fn outcome(&self, params: &str) -> &'static str {
+        if params.contains("[mock:batch-fail]") {
+            "errored"
+        } else if params.contains("[mock:batch-expired]") {
+            "expired"
+        } else if self.canceled {
+            "canceled"
+        } else {
+            "succeeded"
+        }
+    }
+
+    fn view(&self, id: &str, status: &str) -> serde_json::Value {
+        let ended = status == "ended";
+        let mut counts = serde_json::json!({
+            "processing": if ended { 0 } else { self.requests.len() },
+            "succeeded": 0, "errored": 0, "canceled": 0, "expired": 0
+        });
+        if ended {
+            for (_, params) in &self.requests {
+                let outcome = self.outcome(params);
+                counts[outcome] = (counts[outcome].as_u64().unwrap_or(0) + 1).into();
+            }
+        }
+        serde_json::json!({
+            "id": id, "type": "message_batch", "processing_status": status,
+            "request_counts": counts,
+            "created_at": "2026-11-16T10:00:00Z", "expires_at": "2026-11-17T10:00:00Z",
+            "ended_at": ended.then_some("2026-11-16T10:01:00Z"),
+            "archived_at": null,
+            "cancel_initiated_at": self.canceled.then_some("2026-11-16T10:00:30Z"),
+            "results_url": ended.then(|| format!("https://api.anthropic.com{MESSAGE_BATCHES}/{id}/results"))
+        })
+    }
+}
+
+fn anthropic_error(status: StatusCode, ty: &str, message: &str) -> Response {
+    json_answer(
+        status,
+        &serde_json::json!({ "type": "error", "error": { "type": ty, "message": message } }),
+    )
+}
+
+/// Anthropic's Message Batches API, one batch per create, named `msgbatch_mock1` on. A batch is
+/// `in_progress` when created and `ended` when asked about, unless a request holds
+/// `[mock:batch-running]`; canceling answers `canceling`, and the batch has ended when next asked
+/// about. Its results answer each request with the dialect's default reply, `errored` for
+/// `[mock:batch-fail]`, `expired` for `[mock:batch-expired]` and `canceled` once canceled. Only an
+/// ended batch can be deleted.
+fn message_batch_api(ctx: &Ctx, method: &Method, path: &str, body: &[u8]) -> Response {
+    let mut batches = ctx
+        .shared
+        .message_batches
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if *method == Method::POST && path == MESSAGE_BATCHES {
+        let asked: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+        batches.push(MockMessageBatch {
+            requests: asked["requests"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|r| {
+                    (
+                        r["custom_id"].as_str().unwrap_or_default().to_owned(),
+                        r["params"].to_string(),
+                    )
+                })
+                .collect(),
+            ..MockMessageBatch::default()
+        });
+        let id = format!("msgbatch_mock{}", batches.len());
+        return json_answer(
+            StatusCode::OK,
+            &batches
+                .last()
+                .map(|b| b.view(&id, "in_progress"))
+                .unwrap_or_default(),
+        );
+    }
+    let rest = path
+        .strip_prefix(MESSAGE_BATCHES)
+        .and_then(|r| r.strip_prefix("/msgbatch_mock"))
+        .unwrap_or_default();
+    let (n, tail) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let id = format!("msgbatch_mock{n}");
+    let Some(batch) = n
+        .parse::<usize>()
+        .ok()
+        .and_then(|n| batches.get_mut(n.wrapping_sub(1)))
+        .filter(|b| !b.deleted)
+    else {
+        return anthropic_error(StatusCode::NOT_FOUND, "not_found_error", "Not found");
+    };
+    match (method.as_str(), tail) {
+        ("GET", "") => {
+            let status = if batch.running() {
+                "in_progress"
+            } else {
+                "ended"
+            };
+            json_answer(StatusCode::OK, &batch.view(&id, status))
+        }
+        ("POST", "/cancel") => {
+            batch.canceled = true;
+            json_answer(StatusCode::OK, &batch.view(&id, "canceling"))
+        }
+        ("DELETE", "") if batch.running() => anthropic_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_request_error",
+            "Batch is still in progress.",
+        ),
+        ("DELETE", "") => {
+            batch.deleted = true;
+            json_answer(
+                StatusCode::OK,
+                &serde_json::json!({ "id": id, "type": "message_batch_deleted" }),
+            )
+        }
+        ("GET", "/results") if !batch.running() => {
+            let reply: serde_json::Value = std::fs::read(
+                ctx.fixtures
+                    .join("anthropic_messages/responses/text-simple.json"),
+            )
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+            let mut out = String::new();
+            for (custom_id, params) in &batch.requests {
+                let result = match batch.outcome(params) {
+                    "errored" => serde_json::json!({ "type": "errored", "error": {
+                        "type": "error",
+                        "error": { "type": "invalid_request_error", "message": "bad request" },
+                        "request_id": null
+                    } }),
+                    "succeeded" => {
+                        let mut message = reply.clone();
+                        message["model"] = serde_json::from_str::<serde_json::Value>(params)
+                            .unwrap_or_default()["model"]
+                            .clone();
+                        serde_json::json!({ "type": "succeeded", "message": message })
+                    }
+                    other => serde_json::json!({ "type": other }),
+                };
+                out.push_str(
+                    &serde_json::json!({ "custom_id": custom_id, "result": result }).to_string(),
+                );
+                out.push('\n');
+            }
+            Response::builder()
+                .status(StatusCode::OK)
+                .header("content-type", "application/binary")
+                .body(Body::from(out))
+                .unwrap_or_default()
+        }
+        ("GET", "/results") => anthropic_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_request_error",
+            "Batch is still in progress.",
+        ),
+        _ => anthropic_error(StatusCode::NOT_FOUND, "not_found_error", "Not found"),
     }
 }
 

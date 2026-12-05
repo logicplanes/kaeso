@@ -80,6 +80,8 @@ test("a pull request that changes only CI, tests, tooling or contributor guides 
   assert.deepEqual(labelsFor(["apps/console/src/keys.test.tsx", "apps/console/e2e/keys.spec.ts"]), ["area: console", "internal"]);
   assert.deepEqual(labelsFor(["crates/kaeso-codecs/tests/round_trip.rs", "fuzz/fuzz_targets/decode.rs"]), ["area: kpp", "internal"]);
   assert.deepEqual(labelsFor(["e2e/requirements.txt", "deploy/compose.dev.yaml"]), ["internal"]);
+  assert.deepEqual(labelsFor(["SECURITY_MODEL.md", ".oss-scanner/threat_model.md"]), ["internal"]);
+  assert.deepEqual(labelsFor(["SECURITY.md"]), []);
 });
 
 test("a pull request that changes what people use is not internal, even with tests beside it", () => {

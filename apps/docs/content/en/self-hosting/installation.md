@@ -6,9 +6,44 @@ order: 3
 
 The [quick start](../get-started/quick-start.md) installs the newest release on a server with one command. This page shows each step that command takes, what you might do differently, and the commands you run on an install.
 
+## The installer
+
+The quick start runs the installer with your domain:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain kaeso.example.com
+```
+
+It takes these steps, and stops with what to fix when one fails:
+
+1. It starts Docker Desktop, OrbStack or Colima when one of them is stopped. On Linux, it offers to install Docker Engine when it's missing.
+2. It checks that your domain has a DNS record.
+3. It creates a folder `kaeso` that only you can read and downloads the newest release's `compose.yaml` into it.
+4. It writes `.env` with your domain and random passwords, and creates the master key.
+5. It starts every service, then checks that Caddy got the domain's certificate. If Caddy didn't, it explains the certificate authority's answer.
+6. It prints the setup link, and opens it in your browser when you run it on your own computer.
+
+These options change what it does:
+
+| Option | Does |
+| --- | --- |
+| `--domain <domain>` | The domain Kaeso answers on; `localhost` by default. A port such as `:80` serves plain HTTP behind [another proxy](domains-and-tls.md) |
+| `--public-url <url>` | The address people open, when it isn't `https://` and the domain |
+| `--dir <folder>` | The folder to install into, instead of `./kaeso` |
+| `--version <version>` | A release other than the newest stable one ([a particular release](#install-a-particular-release)) |
+| `--install-docker` | Installs Docker Engine on Linux without asking |
+| `--no-open` | Doesn't open the setup link in a browser |
+| `--no-setup-link` | Leaves the setup link out of the output, for logs that keep it |
+| `--no-updater` | Leaves the [updater](upgrades.md#the-updater) off, so Kaeso updates only by hand |
+| `--update` | Updates an existing install ([upgrades](upgrades.md)) |
+
+Run the installer again in the install's folder to start Kaeso again. It keeps the settings and the master key, and has the gateway check the settings before it starts Kaeso. A machine runs one Kaeso, so the installer refuses a second install in another folder.
+
+The installer turns on the updater, so **Update to …** under **Instance** › **Updates** installs new releases. Until you [add your SMTP server](email.md), the gateway only writes its emails to its log, so sign-in links and invitations aren't delivered.
+
 ## Install by hand
 
-The [installer](../get-started/quick-start.md#install-kaeso) takes these steps for you. Take them yourself to choose the folder, the passwords and the email settings as you go.
+The [installer](#the-installer) takes these steps for you. Take them yourself to choose the folder, the passwords and the email settings as you go.
 
 ### Download the Compose file
 
@@ -54,11 +89,12 @@ echo KAESO_MAIL_TRANSPORT=log >> .env
 
 ### Create the master key
 
-The master key encrypts the provider keys that Kaeso stores. Generate one into `master-keys`, which Compose hands to the gateway as a Docker secret:
+The master key encrypts the provider keys that Kaeso stores. Generate one into `master-keys`, which Compose hands to the gateway as a Docker secret. `--log-driver none` keeps the key out of Docker's container logs, and `umask 077` creates the file readable only by you:
 
 ```bash
-docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} \
-  master-key generate > master-keys
+(umask 077 && docker run --rm --log-driver none \
+  ghcr.io/logicplanes/kaeso-gateway:{{version}} \
+  master-key generate > master-keys)
 sudo chown 65532:65532 master-keys && sudo chmod 0400 master-keys
 ```
 
@@ -189,24 +225,28 @@ Then turn off the bundled ClickHouse with the same `compose.override.yaml` and c
 The gateway image is also Kaeso's command line. Run a command in the running gateway container, where it uses the gateway's settings:
 
 ```bash
-docker compose exec gateway kaeso user reset-2fa owner@example.com
+docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
+
+The command's old name, `kaeso`, still works for now ([the gateway's command](upgrades.md#the-gateways-command-is-kaeso-gateway)).
+
+`setup-link`, `user sign-in-link` and `master-key generate` print secrets. Run them with `docker compose exec`, whose output Docker doesn't log, or in a one-off container with `docker run --rm --log-driver none`.
 
 | Command | Does |
 | --- | --- |
-| `kaeso setup-link` | Prints the setup link while the install has no users. The link works once, for 24 hours, and a new one retires the older ones |
-| `kaeso user list` | Lists the accounts with their address, name, state, whether they are instance admins and use two-factor authentication, and when they were created. `--instance-admins` lists only instance admins, `--search <text>` only accounts whose address or name contains the text |
-| `kaeso user sign-in-link <email>` | Prints a one-time sign-in link for an active user, valid for 15 minutes ([get back in](sign-in.md#get-back-in)) |
-| `kaeso user reset-2fa <email>` | Removes a user's two-factor authentication and recovery codes, ends their sessions and emails them. The instance audit log records it |
-| `kaeso sso verify-domain <domain>` | Marks an SSO email domain verified without its TXT record, for a domain that public DNS doesn't answer for. `--org <org>` names the organization when several list the domain. The organization's audit log records it |
-| `kaeso instance admin-sso <org\|none>` | Chooses the organization whose single sign-on may administer the instance, by an id such as `org_…`, or `none` for none, when no instance admin can change it in the console ([instance admins](sign-in.md#instance-admins)). The organization needs an SSO connection. The instance audit log records it |
-| `kaeso master-key generate` | Prints a new master key as `id:base64` |
-| `kaeso master-key rewrap` | Re-encrypts stored secrets with the first master key and reports which key ids are still in use ([rotate the master key](backups.md#rotate-the-master-key)) |
-| `kaeso config check` | Checks the settings and the master keys without a database, prints the error the gateway would stop with and exits with 1, or names the `KAESO_` variables that name no setting ([troubleshooting](troubleshooting.md#the-gateway-keeps-restarting)) |
-| `kaeso mail test <email>` | Sends a test email with the gateway's mail settings and prints what the SMTP server answered ([send a test email](email.md#send-a-test-email)) |
-| `kaeso kpmr sync` | Fetches the model data from KPMR now, as the scheduled sync does, and every gateway takes it. Needs `kpmr.sync` on ([KPMR](../kpmr/sync.md#sync-now)) |
-| `kaeso migrate` | Runs the PostgreSQL migrations, and the ClickHouse ones while request logs are on, then exits |
-| `kaeso serve` | Runs the gateway. It is the image's default command |
+| `kaeso-gateway setup-link` | Prints the setup link while the install has no users. The link works once, for 24 hours, and a new one retires the older ones |
+| `kaeso-gateway user list` | Lists the accounts with their address, name, state, whether they are instance admins and use two-factor authentication, and when they were created. `--instance-admins` lists only instance admins, `--search <text>` only accounts whose address or name contains the text |
+| `kaeso-gateway user sign-in-link <email>` | Prints a one-time sign-in link for an active user, valid for 15 minutes ([get back in](sign-in.md#get-back-in)) |
+| `kaeso-gateway user reset-2fa <email>` | Removes a user's two-factor authentication and recovery codes, ends their sessions and emails them. The instance audit log records it |
+| `kaeso-gateway sso verify-domain <domain>` | Marks an SSO email domain verified without its TXT record, for a domain that public DNS doesn't answer for. `--org <org>` names the organization when several list the domain. The organization's audit log records it |
+| `kaeso-gateway instance admin-sso <org\|none>` | Chooses the organization whose single sign-on may administer the instance, by an id such as `org_…`, or `none` for none, when no instance admin can change it in the console ([instance admins](sign-in.md#instance-admins)). The organization needs an SSO connection. The instance audit log records it |
+| `kaeso-gateway master-key generate` | Prints a new master key as `id:base64` |
+| `kaeso-gateway master-key rewrap` | Re-encrypts stored secrets with the first master key and reports which key ids are still in use ([rotate the master key](backups.md#rotate-the-master-key)) |
+| `kaeso-gateway config check` | Checks the settings and the master keys without a database, prints the error the gateway would stop with and exits with 1, or names the `KAESO_` variables that name no setting ([troubleshooting](troubleshooting.md#the-gateway-keeps-restarting)) |
+| `kaeso-gateway mail test <email>` | Sends a test email with the gateway's mail settings and prints what the SMTP server answered ([send a test email](email.md#send-a-test-email)) |
+| `kaeso-gateway kpmr sync` | Fetches the model data from KPMR now, as the scheduled sync does, and every gateway takes it. Needs `kpmr.sync` on ([KPMR](../kpmr/sync.md#sync-now)) |
+| `kaeso-gateway migrate` | Runs the PostgreSQL migrations, and the ClickHouse ones while request logs are on, then exits |
+| `kaeso-gateway serve` | Runs the gateway. It is the image's default command |
 
 ## Remove Kaeso
 

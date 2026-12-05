@@ -93,7 +93,7 @@ The audio itself, with its `content-type`; `audio/mpeg` when it has none. `dg-ch
 | 503 | `Overloaded` |
 | 504 | `Timeout` |
 
-The message is `err_msg`, or `message` and `details`, or a plain-text body as it is. Deepgram's own errors pass back to a Deepgram-format app as they came.
+The message is `err_msg`, or `message` and `details`, or a plain-text body as it is. Deepgram's own errors pass back to a Deepgram-format app as they came. Kaeso writes its own errors as `err_code` and `err_msg` with the status the table names; a request it refuses for its content, such as one a guardrail blocks, is 400 `Bad Request`.
 
 ## Fixtures
 

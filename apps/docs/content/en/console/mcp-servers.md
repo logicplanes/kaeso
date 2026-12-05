@@ -1,7 +1,7 @@
 ---
 title: Organization MCP servers
 description: Add the organization's MCP servers, sign in to them and review the tools they change.
-order: 4
+order: 14
 ---
 
 **MCP servers** lists the servers your organization's projects can take tools from. Each row shows the server's address, its handle, how Kaeso is connected, its tools and the projects that use it. You need `mcp_servers.view` to see the page and `mcp_servers.manage` to change it ([MCP portal](../concepts/mcp-portal.md) explains the parts).

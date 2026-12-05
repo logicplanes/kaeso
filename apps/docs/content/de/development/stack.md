@@ -36,12 +36,12 @@ Der Entwicklungsserver der Konsole leitet `/platform`, `/v1`, `/mcp`, `/oauth`, 
 | `mail` | Mailpit, das jede E-Mail des Gateways abfängt | `http://127.0.0.1:58025`, SMTP auf `127.0.0.1:51025` |
 | `provider` | Ein Mock der APIs von OpenAI, Anthropic, xAI und Together AI, sodass Sie keinen Anbieter-Schlüssel brauchen | Nur im Stack |
 | `mcp` | Ein Mock-MCP-Server mit Tools wie bei X: `http://mcp:8080/mcp` spricht jede Version, `/modern/mcp` nur `2026-07-28` und `/legacy/mcp` nur die Versionen mit `initialize` | Nur im Stack |
-| `idp` | Ein Mock-Identitätsanbieter (OpenID Connect) für Single Sign-on | `http://idp.localhost:18091` |
+| `idp` | Ein Mock-Identitätsanbieter für Single Sign-on, per OpenID Connect und SAML (Metadaten unter `/saml/metadata`) | `http://idp.localhost:18091` |
 | `releases` | Mock-Releases von Kaeso und ein Mock-Updater für **Instanz** › **Updates** | `http://127.0.0.1:18092` |
 | `accounts` | Ein Mock der ChatGPT-Anmeldung unter `auth.openai.com` sowie der Grok-Anmeldung und der xAI-API unter `auth.x.ai` und `api.x.ai` im Stack, mit einem Testzertifikat, dem das Gateway vertraut | `http://127.0.0.1:18093` |
 | `master-key` | Schreibt den Hauptschlüssel des Gateways in ein Volume, bevor das Gateway startet | |
 
-`pnpm stack:up` gibt den Einrichtungslink aus, solange die Installation keine Benutzer hat. Es liest den Link aus `kaeso setup-link` im Container des Gateways.
+`pnpm stack:up` gibt den Einrichtungslink aus, solange die Installation keine Benutzer hat. Es liest den Link aus `kaeso-gateway setup-link` im Container des Gateways.
 
 ## Nur die Datenbanken starten
 
@@ -126,15 +126,15 @@ Starten Sie das Gateway mit Cargo, wenn Sie es in Sekunden neu starten, einen De
    export KAESO_PROVIDERS_ANTHROPIC_BASE_URL=http://127.0.0.1:18090
    export KAESO_PUBLIC_URL=http://localhost:3000
    export KAESO_LISTEN=127.0.0.1:8080
-   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso -- master-key generate)"
+   export KAESO_MASTER_KEYS="$(cargo run -q -p kaeso-gateway -- master-key generate)"
    export KAESO_MAIL_TRANSPORT=log
    ```
 
 3. Geben Sie den Einrichtungslink aus und starten Sie das Gateway:
 
    ```bash
-   cargo run -q -p kaeso -- setup-link
-   cargo run -p kaeso -- serve
+   cargo run -q -p kaeso-gateway -- setup-link
+   cargo run -p kaeso-gateway -- serve
    ```
 
 4. Starten Sie in einem dritten Terminal die Konsole für dieses Gateway und öffnen Sie dann den Einrichtungslink:

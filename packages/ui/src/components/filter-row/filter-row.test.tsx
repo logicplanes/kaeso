@@ -51,14 +51,14 @@ describe("FilterRow", () => {
   });
   it("takes the settings rhythm in a padded column", () => {
     const { rerender } = render(<Row />);
-    expect(screen.getByTestId("row")).toHaveClass("px-24");
+    expect(screen.getByTestId("row")).toHaveClass("px-gutter");
     rerender(
       <InsetContent>
         <Row />
       </InsetContent>,
     );
     expect(screen.getByTestId("row")).toHaveClass("pt-16", "pb-16");
-    expect(screen.getByTestId("row")).not.toHaveClass("px-24");
+    expect(screen.getByTestId("row")).not.toHaveClass("px-gutter");
   });
   it("has no toolbar without filters", () => {
     render(<FilterRow tabs={<span>Tabs</span>} />);

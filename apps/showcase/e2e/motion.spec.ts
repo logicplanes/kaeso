@@ -59,3 +59,22 @@ test("a toast waits while the tab is hidden and leaves once it has been back for
   await page.clock.runFor(2500);
   await expect(shown).toHaveCount(0);
 });
+
+test("a fresh table row fades a fill under its cells by its opacity, which the compositor runs, and never animates its own colour", async ({ page }) => {
+  await open(page, "/components/data-table/states");
+  const row = page.locator("[role=row][data-fresh]").first();
+  const animated = await row.evaluate((el) => {
+    el.removeAttribute("data-fresh");
+    void (el as HTMLElement).offsetWidth;
+    el.setAttribute("data-fresh", "");
+    return document
+      .getAnimations()
+      .map((a) => a.effect as KeyframeEffect)
+      .filter((e) => e.target === el)
+      .map((e) => ({
+        on: e.pseudoElement ?? "row",
+        what: [...new Set(e.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p))))],
+      }));
+  });
+  expect(animated).toEqual([{ on: "::before", what: ["opacity"] }]);
+});

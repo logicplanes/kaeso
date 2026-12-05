@@ -91,6 +91,7 @@ Beide Crates sind auf crates.io veröffentlicht. Ihr Bibliothekscode darf nur vo
 | `minimax_speech` | Text to Speech von MiniMax (`/v1/t2a_v2`) ([MiniMax Speech](minimax-speech.md)) |
 | `elevenlabs` | Die Endpunkte von ElevenLabs zum Erzeugen, Transkribieren, für Videos und zum Auflisten ([ElevenLabs](elevenlabs.md)) |
 | `openai_videos` | Die Videos API von OpenAI (`/v1/videos`) und die Form von Together AI ([OpenAI Videos](openai-videos.md)) |
+| `openai_realtime` | Die Ereignisse der Realtime-API von OpenAI über WebSocket, gelesen, aber nicht übersetzt ([OpenAI Realtime](openai-realtime.md)) |
 | `xai_videos` | Die Video-API von SpaceX ([SpaceX Videos](xai-videos.md)) |
 | `minimax_videos` | Die Video-APIs Hailuo und H3 von MiniMax ([MiniMax Videos](minimax-videos.md)) |
 | `zai_videos` | Die CogVideoX-API von Z.ai ([Z.ai Videos](zai-videos.md)) |
@@ -295,7 +296,9 @@ Verändert ein Pull Request die Ausgabe über Dialekte hinweg, prüfen Sie den S
 - [Entscheidungen über Formate hinweg](decisions-across-formats.md): Schlagen Sie nach, wie Entscheidungsanfragen und Antworten zwischen den Entscheidungsformaten wechseln.
 - [Gehostete Websuche über Formate hinweg](hosted-web-search.md): Schlagen Sie nach, wie gehostete Websuche-Tools zwischen OpenAI, SpaceX und Anthropic wechseln.
 - [Anthropic Messages](anthropic-messages.md): Finden Sie, wohin jedes Feld des Formats Anthropic Messages in KPP gehört.
+- [Anthropic Message Batches](anthropic-message-batches.md): Finden Sie, wohin jedes Feld von Anthropics Message-Batches-API gehört.
 - [Messages-Anbieter](anthropic-messages-providers.md): Sehen Sie, wie sich der Messages-Codec an jeden Anbieter anpasst, der das Format spricht.
+- [Anthropic-Modelllisten](anthropic-models.md): Finden Sie, wohin jedes Feld der Modellliste von Anthropic in KPP gehört.
 - [OpenAI Chat Completions](openai-chat.md): Finden Sie, wohin jedes Feld des Formats Chat Completions in KPP gehört.
 - [Chat-Completions-Anbieter](openai-chat-providers.md): Sehen Sie, wie sich der Codec an jeden Anbieter anpasst, der Chat Completions spricht.
 - [Chat-Completions-Inferenz-Clouds](openai-chat-inference-clouds.md): Sehen Sie, was die Inferenz-Clouds offener Modelle zu Chat Completions ergänzen.
@@ -303,6 +306,7 @@ Verändert ein Pull Request die Ausgabe über Dialekte hinweg, prüfen Sie den S
 - [OpenAI Responses](openai-responses.md): Finden Sie, wohin jedes Feld des Formats Responses in KPP gehört.
 - [Responses-Anbieter](openai-responses-providers.md): Sehen Sie, wie sich der Responses-Codec an jeden Anbieter anpasst, der das Format spricht.
 - [OpenAI Embeddings](openai-embeddings.md): Finden Sie, wohin jedes Feld des Formats Embeddings in KPP gehört.
+- [OpenAI-Modelllisten](openai-models.md): Finden Sie, wohin jedes Feld der Modellliste von OpenAI in KPP gehört, für jeden OpenAI-Codec.
 - [Gemini API](gemini.md): Finden Sie, wohin jedes Feld der Gemini API in KPP gehört, Embeddings eingeschlossen.
 - [Amazon Bedrock Converse](bedrock-converse.md): Sehen Sie, wie Generierungsanfragen auf die Converse-API von Bedrock und ihren binären Stream abgebildet werden.
 - [OpenAI Images](openai-images.md): Finden Sie, wohin jedes Feld der Images API von OpenAI in KPP gehört und wie jeder Anbieter es nimmt.
@@ -312,6 +316,7 @@ Verändert ein Pull Request die Ausgabe über Dialekte hinweg, prüfen Sie den S
 - [OpenAI Transcriptions](openai-transcriptions.md): Finden Sie, wohin jedes Feld der Transkriptions- und Übersetzungs-API von OpenAI in KPP gehört.
 - [ElevenLabs](elevenlabs.md): Sehen Sie, wie die Endpunkte von ElevenLabs für Sprache, Sound, Musik, Transkription und Video auf KPP abgebildet werden.
 - [OpenAI Videos](openai-videos.md): Finden Sie, wohin jedes Feld der Videos API von OpenAI in KPP gehört.
+- [OpenAI Realtime](openai-realtime.md): Sehen Sie, wie Kaeso die Ereignisse der Realtime-API von OpenAI liest.
 - [SpaceX Videos](xai-videos.md): Sehen Sie, wie Videojobs auf die Video-API Grok Imagine von SpaceX abgebildet werden.
 - [MiniMax Videos](minimax-videos.md): Sehen Sie, wie Videojobs auf die Video-APIs Hailuo und H3 von MiniMax abgebildet werden.
 - [Z.ai Videos](zai-videos.md): Sehen Sie, wie Videojobs auf die CogVideoX-API von Z.ai abgebildet werden.

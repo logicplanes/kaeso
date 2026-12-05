@@ -116,7 +116,7 @@ function Palette({
               {item.hint && (
                 <span
                   className={cn(
-                    "max-w-1/2 shrink-0 truncate font-regular dialog-narrow:hidden",
+                    "max-w-1/2 shrink-0 truncate font-regular",
                     ID.test(item.hint) ? "mono text-small" : "text-body",
                     active ? "text-fg-secondary" : "text-fg-tertiary",
                     "forced-colors:text-current",

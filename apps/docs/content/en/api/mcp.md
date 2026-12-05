@@ -14,17 +14,17 @@ Add it to Claude Code with your install's address:
 claude mcp add --transport http kaeso https://kaeso.example.com/mcp
 ```
 
-Then run `/mcp` in Claude Code and choose `kaeso` to sign in. Your browser opens the console, which asks what the agent may do. After **Authorize**, the agent's tools are ready.
+Then run `/mcp` in Claude Code and choose `kaeso` to sign in. Your browser opens the console, which asks what the agent may do. After **Authorize**, the agent's tools are ready. The agent starts with the core tools and finds the rest on its own; see [Toolsets](#toolsets).
 
 ## Clients
 
 Each client below signs in with OAuth on its own. It finds Kaeso's sign-in from the server's first answer, registers itself and opens your browser, so you never copy a key.
 
-**Account** › **Agents** in the console shows your install's MCP address next to the marks of Claude, Cursor and GitHub Copilot. Each opens the steps for that client, with your install's address filled in: **Add to Claude** and the Claude Code command and plugin, **Add to Cursor**, and **Add to VS Code** for GitHub Copilot.
+**Account** › **Agents** in the console shows your install's MCP address next to the marks of Claude, Grok Build (formerly Cursor) and GitHub Copilot. Each opens the steps for that client, with your install's address filled in: **Add to Claude** and the Claude Code command and plugin, **Add to Grok Build**, and **Add to VS Code** for GitHub Copilot.
 
 ### Claude Code
 
-The command above adds the server to the current project. Add `--scope user` to make it available in every project. `/mcp` signs in, and signs in again after you revoke the agent. If `/mcp` doesn't list `kaeso` yet, restart Claude Code.
+The command above adds the server to the current project. Add `--scope user` to make it available in every project. Claude Code loads tools only when its tool search finds them, so every Kaeso tool costs little there: add the server as `https://kaeso.example.com/mcp?toolsets=all` to list them all. `/mcp` signs in, and signs in again after you revoke the agent. If `/mcp` doesn't list `kaeso` yet, restart Claude Code.
 
 The Kaeso plugin adds Kaeso's skill, which teaches the agent how to use the server's tools. The plugin holds no server, so add the server with the command above as well:
 
@@ -63,9 +63,11 @@ Then sign in from a terminal:
 codex mcp login kaeso
 ```
 
-### Cursor
+Codex sends every listed tool with each model call, so keep the default list and add a toolset you use every day to the address, such as `https://kaeso.example.com/mcp?toolsets=prompts` ([toolsets](#toolsets)).
 
-Add the server to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project:
+### Grok Build
+
+Grok Build keeps Cursor's paths: add the server to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project. The Grok Build TUI reads both files too:
 
 ```json
 {
@@ -77,7 +79,7 @@ Add the server to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` fo
 }
 ```
 
-Cursor lists the server in its MCP settings and asks you to sign in there. You can also install **Kaeso** from the Cursor Marketplace, which asks for your install's address as `KAESO_URL`.
+Grok Build lists the server in its MCP settings and asks you to sign in there. You can also install **Kaeso** from the Grok Build Marketplace, which asks for your install's address as `KAESO_URL`.
 
 ### VS Code and GitHub Copilot
 
@@ -110,7 +112,7 @@ Add the server to `~/.gemini/settings.json`:
 }
 ```
 
-Then run `/mcp auth kaeso` in Gemini CLI.
+Then run `/mcp auth kaeso` in Gemini CLI. Like Codex, Gemini CLI sends every listed tool with each model call, so keep the default list ([toolsets](#toolsets)).
 
 ### OpenCode
 
@@ -132,7 +134,7 @@ OpenCode signs in the first time it uses the server. To sign in ahead of that, r
 
 ### Other clients
 
-Any MCP client that speaks Streamable HTTP and OAuth 2.1 with dynamic client registration connects the same way.
+Any MCP client that speaks Streamable HTTP and OAuth 2.1 with dynamic client registration connects the same way. A client that searches its tools before it loads them can take `?toolsets=all`; one that sends every tool with each call does better with the default list ([toolsets](#toolsets)).
 
 ## Sign-in
 
@@ -215,18 +217,22 @@ When a tool needs a right the agent doesn't have, the call fails with `insuffici
 }
 ```
 
-The agent asks you to open the link. The console offers exactly that right, in that organization and project, and the same rules apply as on the consent page. Kaeso doesn't announce the new tools, so the agent lists them again afterwards.
+The agent asks you to open the link. The console offers exactly that right, in that organization and project, and the same rules apply as on the consent page. Once you approve, Kaeso tells clients that listen for `notifications/tools/list_changed` in protocol `2026-07-28`; other clients list the tools again afterwards.
 
 ## Tools
 
-Every Platform API operation an agent can use is a tool, named after its operation id in snake case. `GET /platform/v1/orgs/{org}/usage` is `get_orgs_org_usage`. One more tool, `show_usage_stats`, draws usage as an interactive view; see [Interactive views](#interactive-views).
+Every Platform API operation an agent can use is a tool, named after its method and route. A collection and its id, such as `projects/{project}`, is one word, and the organization is left out before a project: `GET /platform/v1/orgs/{org}/usage` is `get_org_usage`, and `GET /platform/v1/orgs/{org}/projects/{project}/logs/running` is `get_project_logs_running`. No name is longer than 48 characters, so it fits the 64 that models allow after a client's prefix, such as `mcp__kaeso__` in Claude Code and Codex or `mcp_kaeso_` in Gemini CLI. One more tool, `show_usage_stats`, draws usage as an interactive view; see [Interactive views](#interactive-views).
 
-- **Listing.** `tools/list` shows only the tools the agent can use now, in any of its organizations and projects.
+- **Listing.** `tools/list` shows the tools of the agent's [toolsets](#toolsets) that it can use now, in any of its organizations and projects.
+- **Former names.** A tool's former name, its operation id in snake case such as `get_orgs_org_usage`, is deprecated: it still calls the tool until the next minor release, but tool lists show only the new name, and the agent's activity records it.
 - **Arguments.** A tool takes the operation's path parameters, such as `org` and `project`, its query parameters, and `body` for the request body. Path parameters are required, and Kaeso refuses an argument the tool doesn't have.
-- **Results.** A tool answers with the Platform API's JSON as text and as `structuredContent`. An answer over 200 KB is cut; ask for a smaller page with `limit`.
+- **Schemas.** Each schema in a tool's `inputSchema` has one `type`: a field that may be `null` is an `anyOf` of its type and `null`, and a value that may be any JSON lists every type, so clients that map schemas onto a single-type dialect, such as Gemini's function declarations, take every tool as it is.
+- **Results.** A tool answers with the Platform API's JSON as compact text and as `structuredContent`. A tool whose route answers with one JSON object declares its shape as `outputSchema`, which clients check results against and which clients that write code type them with; what the fields mean is in the tool's description, so the schema leaves out descriptions and examples. An answer over 48,000 bytes is cut and comes without `structuredContent`, so it stays in the conversation of clients that move longer results into a file, such as Claude Code; a tool with an `outputSchema` sends it as an error, since its results must carry the whole object. Ask for a smaller page with `limit`.
+- **Running requests.** `get_project_logs_running` answers at once with the requests running now, the first event of its stream, instead of waiting for the stream to end. Call it again to look again.
 - **Model.** Every tool takes `agent_model`, the model family the agent runs on: `claude`, `gpt`, `gemini`, `gemma`, `grok`, `llama`, `mistral`, `deepseek`, `qwen`, `kimi`, `glm`, `minimax`, `command`, `nova`, `phi`, `granite`, `jamba`, `ernie`, `hunyuan`, `doubao`, `yi`, `nemotron`, `olmo`, `sonar`, `reka` or `unknown`. Kaeso stores it with each call and shows the family's name next to the agent; any other value counts as `unknown`. Until its first call, an agent shows as `unknown`.
-- **Hints.** Tools that read are marked `readOnlyHint`, among them `post_orgs_org_projects_project_aliases_trace`, which sends nothing; tools that delete are marked `destructiveHint`.
-- **Instructions.** The server tells the agent to list its organizations with `get_me_memberships` first, to call `show_usage_stats` when you ask for a statistic to look at, and how to analyse usage from wide to narrow: the days with usage (`get_orgs_org_usage_span`), usage by period or by model, provider, key, member, route or project, whose filters take any group's `key` (`get_orgs_org_usage`), requests and latency by minute or hour (`get_orgs_org_usage_timeline`), and the single requests behind a spike (`get_orgs_org_projects_project_logs`). It lists only the organizations and projects the agent can open, and so does a member's rights in `get_orgs_org_members_user_rights`.
+- **Hints.** Tools that read are marked `readOnlyHint`, among them `post_project_aliases_trace`, which sends nothing. Tools that delete, archive, rotate, revoke, disable, deactivate, clear or replace something, reset two-factor authentication, schedule an organization's deletion, delete logs or transfer ownership are marked `destructiveHint`.
+- **Confirmation.** Before a tool marked `destructiveHint` runs, Kaeso asks you through the client, in protocol `2026-07-28` when the client declares `elicitation`: the client shows the agent's name, the tool and the ids it acts on, and the call runs only once you allow it. A declined call changes nothing, and `call_tool` asks the same way. The answer holds only for that call and for 10 minutes. Clients on older protocol versions name their capabilities only in `initialize`, so there `destructiveHint` and the client's own approval prompt stand before such a call.
+- **Instructions.** The server tells the agent to list its organizations with `get_me_memberships` first, to call `show_usage_stats` when you ask for a statistic to look at, and how to analyse usage from wide to narrow: the days with usage (`get_org_usage_span`), usage by period or by model, provider, key, member, route or project, whose filters take any group's `key` (`get_org_usage`), requests and latency by minute or hour (`get_org_usage_timeline`), and the single requests behind a spike (`get_project_logs`). It lists only the organizations and projects the agent can open, and so does a member's rights in `get_org_member_rights`.
 
 These need a console session, so no agent has a tool for them:
 
@@ -238,6 +244,34 @@ These need a console session, so no agent has a tool for them:
 - Creating or rotating platform keys, creating keys with platform access, and the Playground.
 
 An agent can create API keys that call models only in projects where it holds `api.request`.
+
+## Toolsets
+
+Clients send the description of every listed tool with each model call, so an agent's list starts small: with every Kaeso tool listed, one call costs Codex about 200,000 tokens and Gemini CLI about 300,000. The other tools stay one call away.
+
+- **Core.** Every agent lists the core tools: its organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys, together with `show_usage_stats` and the four tools below.
+- **Finding the rest.** `search_tools` finds tools by the words in their names, titles and descriptions among every tool the agent may use, listed or not, and `describe_tools` gives their descriptions and arguments. `call_tool` calls any of them by name, with the same rights and the same result as a direct call. The server's instructions ask the agent to search before it decides Kaeso has no tool for something.
+- **Turning a toolset on.** `enable_toolsets` adds whole toolsets to the agent's list. They stay on for that agent, in every session of its client, until you revoke it. Clients that follow `notifications/tools/list_changed` show the new tools at once: Kaeso sends it on the response to `enable_toolsets` when the client accepts an event stream, and on `subscriptions/listen` in protocol `2026-07-28`. Other clients show them when they list tools again and reach them through `call_tool` until then.
+- **In the address.** Add `?toolsets=` with toolset names, separated by commas, to list them from the start, or `?toolsets=all` for every tool: `https://kaeso.example.com/mcp?toolsets=prompts,evals`. Kaeso leaves out a name it doesn't know.
+- **Calls by name.** A client that calls a tool by name, such as a script with an MCP SDK, reaches every tool the agent may use, listed or not.
+
+| Toolset | Tools for |
+| --- | --- |
+| `core` | Organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys; always listed |
+| `logs` | The request log in depth: errors, exports, tool calls, feedback, log settings and deletions |
+| `models` | A project's models and model lines, the model catalogue, deprecations and lifecycle |
+| `aliases` | Alias routes: creating, changing, deleting and tracing them |
+| `keys` | API keys, service accounts, sources, key policies and platform keys |
+| `limits` | Limits and budgets of organizations and projects |
+| `guardrails` | Guardrails and the projects they check |
+| `caching` | The response cache and stored responses |
+| `prompts` | The prompt library: prompts, versions, labels and usage |
+| `evals` | Datasets and evals |
+| `mcp` | MCP servers, their tools, and a project's MCP portal and tool access |
+| `members` | Members, invites, roles, rights and agents of organizations and projects |
+| `providers` | Provider keys and custom providers |
+| `settings` | Organization, project and account settings: security, webhooks, shared links, audit logs, avatars, archiving |
+| `instance` | The instance, for instance admins: users, organizations, settings, audit log and updates |
 
 ## Interactive views
 
@@ -265,9 +299,9 @@ The tool links its view with `_meta.ui.resourceUri`, and the view is the resourc
 | Topic | Rule |
 | --- | --- |
 | Address | `POST https://kaeso.example.com/mcp` |
-| Transport | Streamable HTTP with one JSON-RPC message per request, answered with JSON. Kaeso opens no event stream: `GET` and `DELETE` get 405 with `Allow: POST` |
-| Protocol versions | `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. Version `2026-07-28` is stateless: send `MCP-Protocol-Version`, `Mcp-Method` and, for `tools/call` and `resources/read`, `Mcp-Name` on every request, and put the version in `_meta`. Older versions start with `initialize`, which gets the client's version when Kaeso speaks it, otherwise `2025-11-25` |
-| Methods | `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list` and `resources/read`. Notifications get 202 |
+| Transport | Streamable HTTP with one JSON-RPC message per request, answered with JSON. `enable_toolsets` answers with an event stream that carries `notifications/tools/list_changed` first, when it changed the list and the client accepts `text/event-stream`. In `2026-07-28`, `subscriptions/listen` answers with a stream of `notifications/tools/list_changed` for the agent, which ends after 30 minutes. `GET` and `DELETE` get 405 with `Allow: POST` |
+| Protocol versions | `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. Version `2026-07-28` is stateless: send `MCP-Protocol-Version`, `Mcp-Method` and, for `tools/call` and `resources/read`, `Mcp-Name` on every request, and put the version in `_meta`. Older versions start with `initialize`, which gets the client's version when Kaeso speaks it, otherwise `2025-11-25`. In `2026-07-28`, every result names the server in `_meta` as `io.modelcontextprotocol/serverInfo` |
+| Methods | `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read` and, in `2026-07-28`, `subscriptions/listen`. Notifications get 202 |
 | Authentication | `Authorization: Bearer kso_at_…` |
 | `Origin` | Optional. When sent, it must be your install's origin or one of `KAESO_CORS_ALLOWED_ORIGINS` |
 | Body | At most `KAESO_BODY_LIMITS_PLATFORM_API`, 1 MiB by default |
@@ -331,6 +365,8 @@ Two policies limit every agent, and no agent can change them:
 | An organization's | Whether members' agents may act in it, and the most they may have there | On, **Full access** | A member with **Change member roles** ([organizations and projects](../console/organizations-and-projects.md#let-members-agents-in)) |
 
 Narrowing a policy applies to every agent at its next request. With agents off for the install, every agent gets 403. With agents off for an organization, agents get 403 there and keep working elsewhere.
+
+An organization's and a project's [allowed networks](../console/api-keys.md#allowed-networks) hold agents too: in an organization or project with a list, an agent's call passes only from an address inside it, and otherwise gets 403 `permission_denied` that names the address. The agent's other organizations aren't affected.
 
 ## Activity and audit
 

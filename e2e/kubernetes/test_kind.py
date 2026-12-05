@@ -151,7 +151,7 @@ def install():
 @pytest.fixture(scope="module")
 def key(install) -> str:
     url = install["url"]
-    printed = kubectl("exec", "deployment/kaeso-gateway", "--", "kaeso", "setup-link").stdout
+    printed = kubectl("exec", "deployment/kaeso-gateway", "--", "kaeso-gateway", "setup-link").stdout
     link = SETUP_LINK.search(printed)
     assert link, printed
     assert link.group(1).startswith(url), "the setup link opens the install's own address"
@@ -185,7 +185,7 @@ def key(install) -> str:
 
 
 def test_the_notes_say_how_to_get_the_setup_link(install):
-    assert "kaeso setup-link" in install["notes"]
+    assert "kaeso-gateway setup-link" in install["notes"]
 
 
 def test_a_fresh_install_serves_a_request_and_records_it(install, key):

@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso -- openapi | diff - openapi.json
+cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 ```
 
 Then run these for the parts you changed:
@@ -84,7 +84,7 @@ node apps/console/scripts/stack.mjs up --e2e
 KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 ```
 
-The specs build on each other, starting with `01-public`, which sets the install up. CI runs them in five parts, and a new spec runs in part 5 unless `PART_1`, `PART_2`, `PART_3` or `PART_4` in `.github/workflows/ci.yml` names it. A test fails on any error the browser reports, including a `console.error`, so specs import `test` and `expect` from `apps/console/e2e/support.ts`.
+The specs build on each other, starting with `01-public`, which sets the install up. CI runs them in five parts, and a new spec runs in part 5 unless `PART_1`, `PART_2`, `PART_3` or `PART_4` in `.github/workflows/ci.yml` names it. The parts should take about equally long. A spec that brings its own data can run in any part, so a long one is split into files and named in shorter parts, as the phone-width and layout-shift checks are by area and width. A test fails on any error the browser reports, including a `console.error`, so specs import `test` and `expect` from `apps/console/e2e/support.ts`.
 
 ### The documentation site
 
@@ -116,7 +116,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | Licenses, advisories, bans and sources of every dependency (`deny.toml`) |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP's stricter policy: no runtime or HTTP crates in the library |
 | `cargo sqlx prepare --workspace --check` | The offline query data in `.sqlx/` matches the queries |
-| `cargo run -q -p kaeso -- openapi \| diff - openapi.json` | `openapi.json` is current |
+| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` is current |
 
 The coverage commands are aliases in `.cargo/config.toml`, which also holds their thresholds and the files they leave out. Tests that need the databases fail, rather than skip, when the databases aren't there.
 
@@ -152,6 +152,29 @@ Some tests compare against reviewed `insta` snapshots. When one changes, review 
 | `crates/kaeso-mail/src/snapshots/` | The text and HTML of every email | |
 
 Three more tests guard text. `crates/kaeso-server/tests/server/error_copy.rs` checks every message the Platform API can send against the [error copy rules](architecture/gateway.md#error-messages). `crates/xtask/tests/docs_paths.rs` checks that every repository path and relative link in the Markdown files at the root and in `crates/`, `deploy/`, `e2e/`, `fuzz/` and `.github/` points at something that exists. `crates/kaeso-core/tests/supported_providers.rs` checks that [supported providers](../concepts/supported-providers.md) lists every provider in `PROVIDERS` with its formats and host, in every language, so adding a provider adds a row there.
+
+### Stability suite
+
+`crates/kaeso-server/tests/server/stability` runs the features that work long, in the background or across gateways under the failures a live install meets:
+
+- providers that hang, trickle, break the connection or refuse in a storm;
+- PostgreSQL, ClickHouse and Valkey that stop answering, refuse, fail over or lose an answer;
+- a gateway that crashes mid-operation, and two gateways that race for the same work.
+
+Each scenario checks the same things: every state ends within a bound, nothing is billed twice or lost, nothing is sent after a cancel, and the Platform API shows what is stored. `cargo test -p kaeso-server --test server stability::` runs it.
+
+| Tool | Does |
+| --- | --- |
+| `kaeso_testkit::faults::FaultProxy` | A TCP proxy in front of any server. It passes, refuses, pauses, delays or trickles bytes, breaks the open connections, freezes them as a failover does while new ones pass, stops taking in what a connection sends after a request as a hung server does, or lets a request through and loses its answer |
+| `Stores` and `env_through` | A fault proxy in front of each store, and a gateway that reaches its stores through them while the test reads them directly |
+| `Isolated` | Another gateway of the same install on a runtime of its own. `crash()` ends it as a killed process ends, so a test checks what the other gateway takes over |
+| The mock provider's markers | A provider that hangs before it answers or mid-stream, trickles, breaks the connection or fails in a storm ([SDK suite](#sdk-suite)) |
+
+A scenario that takes minutes, such as an eval of 10,000 items, is marked `#[ignore = "stability: nightly"]`. Every pull request runs the others with the gateway's tests. The **Stability** workflow runs all of them each night and on every push to `prod`, as this command does:
+
+```bash
+cargo nextest run --profile stability -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'
+```
 
 ## End-to-end tests
 
@@ -227,10 +250,14 @@ The mock provider (`crates/kaeso-testkit/src/mock_provider.rs`) chooses its repl
 | `[mock:delta=C]` with `[mock:gen=N]` in the prompt | Makes each text delta of the made-up reply at least C characters long instead of 16 |
 | `[mock:events=N]` in the prompt | Sends only a stream fixture's first N events and ends the stream there; with `[mock:cut]` the connection breaks after them instead of after half the stream |
 | `[mock:tag=NAME]` in the prompt | Names the stream, so `MockProvider::closed_at(NAME)` returns when it was closed before its end |
+| `[mock:stall]` in the prompt | Never answers a whole reply; a stream stops after its first event and never ends |
+| `[mock:slow=MS]` in the prompt | Waits MS milliseconds before each event of a stream after the first |
+| `[mock:silence=MS]` in the prompt | Waits MS milliseconds after a stream's first event, once |
 | `[mock:fail=MODEL FIXTURE]` in the prompt | Answers the requests for that model with that error fixture; `stall` never answers, and a third part in milliseconds answers that late |
 | `[mock:flaky=NAME N FIXTURE]` in the prompt | Fails the first N requests that carry it with that error fixture, or `drop` for a broken connection, and answers the ones after |
 | `[mock:key-fail=PART FIXTURE]` in the prompt | Fails the requests whose provider key contains PART, so one key of a pool fails while another answers |
 | `[mock:batch-running]`, `[mock:batch-fail]` in a batch's file | Keeps the batch running, or answers that line with a 400 |
+| `[mock:job=running]`, `[mock:job=unanswered]` in an xAI video's or an ElevenLabs image generation's prompt | The job answers as running whenever it is asked about, or every question about it gets a 503 |
 | A model id starting with `unserved-` | The format's model not found |
 | `[mock:gate=NAME]` in the provider key | Holds `GET /v1/models` and `GET /v1/models/{id}` |
 | `[mock:models=absent]` in the provider key | Answers both models endpoints with a bare 404 |
@@ -259,6 +286,8 @@ e2e/.venv/bin/pytest -q e2e/install
 
 This suite builds the gateway, mock provider, console and updater images and runs `deploy/compose.yaml` from a clean state, with the overrides in `e2e/install`. It completes the first-start setup and calls the install with both SDKs. It also checks that PostgreSQL and ClickHouse give the gateway no rights it doesn't need, and that Valkey refuses connections without its password.
 
+It also starts the last release from its published `compose.yaml` and replaces it with this build, once by hand and once through the updater's runner. A third run stops the release for the switch and goes back to it, as the updater does when a switch fails. No service may turn unhealthy, and the session, the key and the request log from before must still work.
+
 The console image also runs Caddy, as in a real install. `KAESO_TEST_GATEWAY_IMAGE`, `KAESO_TEST_MOCK_IMAGE`, `KAESO_TEST_CONSOLE_IMAGE` and `KAESO_TEST_UPDATER_IMAGE` use images that are already built.
 
 ### Kubernetes test
@@ -271,7 +300,7 @@ This suite checks the Helm chart in `deploy/helm/kaeso`. `test_chart.py` renders
 
 ## Fuzzing
 
-`fuzz/` holds one [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) target per KPP decoder, `decode_<dialect>`, one for the SSE parser, `sse`, one for MCP messages, `mcp`, one for the audio length probe, `audio_length`, and one for the image size probe, `image_size`. The decoder targets check that every decoder accepts any bytes without panicking, and that encoding the result into every dialect doesn't panic either. The `sse` target checks that the parser yields the same items however the input is split. The `mcp` target checks that any message Kaeso reads is written back whole, also after its tool is renamed, and that header values decode to what was encoded; its seed corpus is `crates/kaeso-mcp/fixtures`. The `audio_length` target checks that any bytes give a length within a day or none, without reading past its limits. The `image_size` target checks that a size it reads is never zero and is the same when read again. `fuzz/` is a Cargo workspace of its own, so `libfuzzer-sys` never reaches the library crates.
+`fuzz/` holds one [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) target per KPP decoder, `decode_<dialect>`, one for the SSE parser, `sse`, one for MCP messages, `mcp`, one for the audio length probe, `audio_length`, and one for the image size probe, `image_size`. The decoder targets check that every decoder accepts any bytes without panicking, and that encoding the result into every dialect doesn't panic either. The `sse` target checks that the parser yields the same items however the input is split. The `mcp` target checks that any message Kaeso reads is written back whole, also after its tool is renamed, and that header values decode to what was encoded; its seed corpus is `crates/kaeso-mcp/fixtures`. The `audio_length` target checks that any bytes give a length within a day or none, without reading past its limits. The `image_size` target checks that a size it reads is never zero and is the same when read again. The `decode_openai_realtime` target checks that any text is read as a realtime event or refused with an `error` event, and that a `session.update` is written back as it was read. `fuzz/` is a Cargo workspace of its own, so `libfuzzer-sys` never reaches the library crates.
 
 Every change checks that the targets build, and are formatted and linted:
 
@@ -331,9 +360,10 @@ Jobs that need `packages/tokens` and `packages/ui` built restore the build from 
 
 When an end-to-end shard fails, the job **End-to-end console report** or **End-to-end showcase report** merges the shards' results into one HTML report, the artifact `playwright-console` or `playwright-showcase`.
 
-Three workflows run on a schedule:
+Four workflows run on a schedule:
 
 - **Fuzz** runs each night, as described in [fuzzing](#fuzzing).
+- **Stability** runs each night and on every push to `prod`: the whole [stability suite](#stability-suite), the scenarios that take minutes included.
 - **Audits** runs every Monday: `cargo deny check` for the workspace and KPP, and `pnpm audit --audit-level high` for every dependency, development ones included. That way a new advisory shows up even when nothing changes.
 - **Scorecard** runs every Tuesday and after every push to `dev`. The [OpenSSF Scorecard](https://scorecard.dev) checks the repository's security practices, such as pinned actions, token permissions and branch protection. It publishes the score and shows its findings under **Security › Code scanning**.
 

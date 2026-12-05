@@ -1,0 +1,90 @@
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 32000,
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are Kilo, a coding agent. Use the tools to read and change files in the user's workspace.",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\"Read hello.txt and reply with exactly: OK\""
+        },
+        {
+          "type": "text",
+          "text": "\n\n<environment_details>\nMessage time: 2026-12-05T06:11:33Z\nWorking directory: /workspace/example\nWorkspace root folder: /\n</environment_details>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "Reading the file.",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"filePath\":\"/workspace/example/hello.txt\"}"
+          },
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "<path>/workspace/example/hello.txt</path>\n<type>file</type>\n<content>\n1: hello from the example\n\n(End of file - total 1 lines)\n</content>",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read",
+        "description": "Read a file or directory from the local filesystem.",
+        "parameters": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "The absolute path to the file or directory to read"
+            },
+            "offset": {
+              "minimum": 0,
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "description": "The line number to start reading from (1-indexed)"
+            },
+            "limit": {
+              "minimum": 0,
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "description": "The maximum number of lines to read (defaults to 2000)"
+            }
+          },
+          "required": [
+            "filePath"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

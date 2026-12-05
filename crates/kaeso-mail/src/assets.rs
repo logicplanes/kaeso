@@ -1,26 +1,12 @@
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+use std::borrow::Cow;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
     pub cid: &'static str,
     pub width: u32,
     pub height: u32,
-    pub png: &'static [u8],
+    pub jpeg: Cow<'static, [u8]>,
 }
-
-pub const WORDMARK_LIGHT: Image = Image {
-    cid: "wordmark-light@kaeso",
-    width: 64,
-    height: 16,
-    png: include_bytes!("../assets/wordmark-light.png"),
-};
-
-pub const WORDMARK_DARK: Image = Image {
-    cid: "wordmark-dark@kaeso",
-    width: 64,
-    height: 16,
-    png: include_bytes!("../assets/wordmark-dark.png"),
-};
-
-pub const WORDMARKS: [Image; 2] = [WORDMARK_LIGHT, WORDMARK_DARK];
 
 macro_rules! cover {
     ($name:literal) => {
@@ -28,7 +14,7 @@ macro_rules! cover {
             cid: concat!("cover-", $name, "@kaeso"),
             width: 560,
             height: 240,
-            png: include_bytes!(concat!("../assets/cover-", $name, ".png")),
+            jpeg: Cow::Borrowed(include_bytes!(concat!("../assets/cover-", $name, ".jpg"))),
         }
     };
 }
@@ -47,84 +33,125 @@ pub const COVERS: [Image; 5] = [
     COVER_APPS,
 ];
 
+macro_rules! band {
+    ($name:literal) => {
+        Image {
+            cid: concat!("band-", $name, "@kaeso"),
+            width: 560,
+            height: 96,
+            jpeg: Cow::Borrowed(include_bytes!(concat!("../assets/band-", $name, ".jpg"))),
+        }
+    };
+}
+
+pub const BAND_REQUEST: Image = band!("request");
+pub const BAND_SECURITY: Image = band!("security");
+pub const BAND_ORG: Image = band!("org");
+pub const BAND_ALERT: Image = band!("alert");
+pub const BAND_NOTICE: Image = band!("notice");
+
+pub const BANDS: [Image; 5] = [
+    BAND_REQUEST,
+    BAND_SECURITY,
+    BAND_ORG,
+    BAND_ALERT,
+    BAND_NOTICE,
+];
+
 #[cfg(test)]
 mod tests {
 
     use super::*;
 
-    const WORDMARK_SCALE: u32 = 3;
-    const COVER_SCALE: u32 = 2;
+    use crate::glow::{QUALITY, encode};
 
-    fn render(svg: &str, width: u32) -> Vec<u8> {
-        let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).unwrap();
-        let scale = width as f32 / tree.size().width();
-        let size = tree.size().to_int_size().scale_by(scale).unwrap();
-        let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width(), size.height()).unwrap();
-        resvg::render(
-            &tree,
-            resvg::tiny_skia::Transform::from_scale(scale, scale),
-            &mut pixmap.as_mut(),
-        );
-        pixmap.encode_png().unwrap()
+    const SCALE: u32 = 2;
+
+    fn render(svg: &str, width: u32) -> (u32, u32, Vec<u8>) {
+        crate::glow::render(svg, width).unwrap()
+    }
+
+    fn decode(jpeg: &[u8]) -> image::RgbImage {
+        image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+            .unwrap()
+            .to_rgb8()
     }
 
     fn name(image: &Image) -> &'static str {
         image.cid.trim_end_matches("@kaeso")
     }
 
-    fn size(png: &[u8]) -> (u32, u32) {
-        (
-            u32::from_be_bytes(png[16..20].try_into().unwrap()),
-            u32::from_be_bytes(png[20..24].try_into().unwrap()),
-        )
+    fn psnr(a: &[u8], b: &[u8]) -> f64 {
+        let squared: f64 = a
+            .iter()
+            .zip(b)
+            .map(|(x, y)| (f64::from(*x) - f64::from(*y)).powi(2))
+            .sum();
+        let mse = squared / a.len() as f64;
+        10.0 * (255.0 * 255.0 / mse).log10()
     }
 
     #[test]
-    fn the_pngs_are_the_svgs_rendered() {
+    fn the_jpegs_are_the_svgs_rendered() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
-        let wordmarks = WORDMARKS.map(|i| (i, WORDMARK_SCALE));
-        let covers = COVERS.map(|i| (i, COVER_SCALE));
-        for (image, scale) in wordmarks.into_iter().chain(covers) {
+        for image in COVERS.into_iter().chain(BANDS) {
             let name = name(&image);
             let svg = std::fs::read_to_string(format!("{dir}/{name}.svg")).unwrap();
-            let png = render(&svg, image.width * scale);
+            let (width, height, rgb) = render(&svg, image.width * SCALE);
             if std::env::var_os("KAESO_UPDATE_MAIL_ASSETS").is_some() {
-                std::fs::write(format!("{dir}/{name}.png"), &png).unwrap();
+                std::fs::write(
+                    format!("{dir}/{name}.jpg"),
+                    encode(width, height, &rgb, QUALITY).unwrap(),
+                )
+                .unwrap();
                 continue;
             }
+            let committed = decode(&image.jpeg);
+            assert_eq!(committed.dimensions(), (width, height), "{name}");
+            let quality = psnr(committed.as_raw(), &rgb);
             assert!(
-                png == image.png,
-                "assets/{name}.png is not assets/{name}.svg rendered; run the tests with KAESO_UPDATE_MAIL_ASSETS=1"
+                quality > 40.0,
+                "assets/{name}.jpg is not assets/{name}.svg rendered ({quality:.1} dB); run the tests with KAESO_UPDATE_MAIL_ASSETS=1"
             );
         }
     }
 
     #[test]
-    fn wordmarks_are_three_times_their_display_size_and_small() {
-        for image in WORDMARKS {
-            let (w, h) = size(image.png);
-            assert_eq!((w, h), (image.width * 3, image.height * 3), "{}", image.cid);
-            assert!(image.png.len() < 8 * 1024, "{}", image.cid);
-        }
-    }
-
-    #[test]
-    fn covers_are_twice_their_display_size_and_under_60_kib() {
-        for image in COVERS {
-            let (w, h) = size(image.png);
-            assert_eq!((w, h), (image.width * 2, image.height * 2), "{}", image.cid);
+    fn covers_and_bands_are_twice_their_display_size_and_under_40_kib() {
+        for image in COVERS.into_iter().chain(BANDS) {
+            let decoded = decode(&image.jpeg);
+            assert_eq!(
+                decoded.dimensions(),
+                (image.width * SCALE, image.height * SCALE),
+                "{}",
+                image.cid
+            );
             assert!(
-                image.png.len() < 60 * 1024,
+                image.jpeg.len() < 40 * 1024,
                 "{}: {} bytes",
                 image.cid,
-                image.png.len()
+                image.jpeg.len()
             );
+        }
+    }
+
+    #[test]
+    fn every_image_is_a_baseline_jpeg() {
+        for image in COVERS.into_iter().chain(BANDS) {
+            let markers: Vec<u8> = image
+                .jpeg
+                .windows(2)
+                .filter(|w| w[0] == 0xff)
+                .map(|w| w[1])
+                .collect();
+            assert!(markers.contains(&0xc0), "{}: no baseline frame", image.cid);
+            assert!(!markers.contains(&0xc2), "{}: progressive", image.cid);
         }
     }
 
     #[test]
     fn every_image_has_its_own_content_id() {
-        let all: Vec<&str> = WORDMARKS.iter().chain(&COVERS).map(|i| i.cid).collect();
+        let all: Vec<&str> = COVERS.iter().chain(&BANDS).map(|i| i.cid).collect();
         for cid in &all {
             assert_eq!(all.iter().filter(|c| *c == cid).count(), 1, "{cid}");
         }

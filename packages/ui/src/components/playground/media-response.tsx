@@ -116,15 +116,15 @@ export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(functio
   const hasFooter = footer !== undefined && footer !== null;
   const retryLabel = t("responseView.retry", "Retry");
   const saveVideo = status === "done" && kind === "video" && items[0];
+  // While the media comes, its buttons' places are held by blanks of their size, so the footer beside them never moves.
   const tools =
-    status === "done" && (onRetry || saveVideo) ? (
-      <span
-        data-reply-actions=""
-        className={cn(
-          "flex items-center gap-x-4 transition-arrive reduced:transition-none starting:opacity-0",
-          saveVideo && onRetry ? "starting:-ml-72" : "starting:-ml-36",
-        )}
-      >
+    waiting && hasFooter && (onRetry || kind === "video") ? (
+      <span data-reply-actions="" aria-hidden className="flex items-center gap-x-4">
+        {kind === "video" && <span className="size-32" />}
+        {onRetry && <span className="size-32" />}
+      </span>
+    ) : status === "done" && (onRetry || saveVideo) ? (
+      <span data-reply-actions="" className="flex items-center gap-x-4 transition-arrive reduced:transition-none starting:opacity-0">
         {saveVideo && (
           <Button
             size="sm"

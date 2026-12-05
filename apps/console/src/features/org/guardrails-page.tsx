@@ -129,13 +129,12 @@ export function GuardrailsPage({ org }: { org: string }) {
         aria-label={t("org.guardrails.title", "Guardrails")}
         items={items}
         loading={guardrails.isPending}
+        ghost={!guardrails.isError && { meta: 1 }}
         empty={
           guardrails.isError ? (
             <LoadFailed query={guardrails} title={t("org.guardrails.loadFailed", "The guardrails couldn't load")} size="md" />
           ) : (
             <Empty
-              icon={icons.guardrail}
-              size="md"
               title={t("org.guardrails.none", "No guardrails yet")}
               description={t("org.guardrails.noneHint", "Add one, then choose the projects it checks under each project's settings.")}
             />

@@ -369,4 +369,22 @@ describe("Sidebar part refs", () => {
     expect(collapse.current).toBe(screen.getByRole("button", { name: "Collapse sidebar", expanded: true }));
     expect(rail.current).toBe(screen.getByRole("button", { name: "Icons only", pressed: false }));
   });
+
+  it("marks its switcher as one with a chevron and puts search in a full-width row with its shortcut", () => {
+    const onClick = vi.fn();
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Switcher avatar={null} label="Northwind Labs">
+          <Menu.Item>Organization settings</Menu.Item>
+        </Sidebar.Switcher>
+        <Sidebar.Search label="Search" shortcut={["mod", "k"]} onClick={onClick} />
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Northwind Labs" }).querySelector("svg")).toBeInTheDocument();
+    const search = screen.getByRole("button", { name: "Search" });
+    expect(search).toHaveClass("w-full");
+    expect(search).toHaveTextContent(/Search.*K$/);
+    fireEvent.click(search);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
 });

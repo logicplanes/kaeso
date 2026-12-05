@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AUDIT_ACTIONS, auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "./audit";
@@ -47,7 +47,7 @@ describe("rights change summary", () => {
   });
 
   it("is written in German", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(
       rightsChangeSummary({ name: "Lead", rights: ["a"], project_rights: [] }, { name: "Lead", rights: ["b"], project_rights: ["c"] }, (r) => r.toUpperCase()),
     ).toBe("Lead: + B, − A; in jedem Projekt + C");
@@ -74,6 +74,9 @@ describe("audit actions", () => {
     expect(targetKindLabel("custom_provider")).toBe("Custom provider");
     expect(targetKindLabel("shared_link")).toBe("Shared link");
     expect(targetKindLabel("webhook")).toBe("Webhook");
+    expect(targetKindLabel("prompt")).toBe("Prompt");
+    expect(targetKindLabel("dataset")).toBe("Dataset");
+    expect(targetKindLabel("eval")).toBe("Eval");
     expect(targetKindLabel("source")).toBe("Source");
     expect(auditActionOptions().find((o) => o.value === "source.")?.label).toBe("Sources: every action");
     expect(["mcp_server", "tool", "portal_grant", "guardrail"].map(targetKindLabel)).toEqual(["MCP server", "Tool", "Portal client", "Guardrail"]);
@@ -111,10 +114,10 @@ describe("audit actions", () => {
   });
 
   it("are named in German and Chinese", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(auditActionLabel("security.sso_delete")).toBe("Single Sign-on getrennt");
-    expect(auditActionOptions()[0]?.label).toBe("Aliasse: jede Aktion");
-    apply(await load("zh-CN"));
+    expect(auditActionOptions()[0]?.label).toBe("Aliase: jede Aktion");
+    await applyLanguage("zh-CN");
     expect(auditActionLabel("key.archive")).toBe("已归档密钥");
   });
 });
@@ -171,7 +174,7 @@ describe("target kinds", () => {
       "Key",
     ]);
     expect(targetKindLabel("teleport")).toBe("teleport");
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(kinds.map(targetKindLabel)).toEqual([
       "Benutzer",
       "Organisation",

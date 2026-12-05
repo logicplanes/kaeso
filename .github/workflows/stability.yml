@@ -1,0 +1,40 @@
+name: Stability
+
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [prod]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stability-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  stability:
+    name: Stability suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pull the development stack while the toolchain installs
+        run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet > "$RUNNER_TEMP/pull.log" 2>&1 &
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
+        with:
+          tool: cargo-nextest
+      - run: docker compose -f deploy/compose.dev.yaml up -d --wait
+      - name: Every stability scenario, the nightly ones included
+        run: cargo nextest run --profile stability --no-fail-fast -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'

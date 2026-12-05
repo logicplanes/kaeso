@@ -3,10 +3,10 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   ClientButton: {
     description:
-      "An agent client's mark, such as Claude, Cursor, GitHub Copilot or ChatGPT, in a raised circle beside the other header buttons, as a button that opens how to connect it.",
+      "An agent client's mark, such as Claude, Grok Build (formerly Cursor), GitHub Copilot or ChatGPT, in a raised circle beside the other header buttons, as a button that opens how to connect it.",
     props: {
       "aria-label": "The client's name; also the tooltip.",
-      client: "Which client's mark it shows.",
+      client: "Which client's mark it shows; `cursor` is Grok Build, formerly Cursor, which kept Cursor's cube.",
       onClick: "Opens how to connect the client.",
     },
   },

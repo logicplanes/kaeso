@@ -62,7 +62,7 @@ Cohere antwortet mit `{"id", "message"}`. Der Status bestimmt die Art: 400 und 4
 
 ## Modelle
 
-Coheres eigene Modellliste wird nicht bedient: `GET /v1/models` antwortet in der Gestalt von OpenAI ([Modelle](openai-chat.md#modelle)) und listet Rerank-Modelle wie jedes Modell.
+Coheres eigene Modellliste wird nicht bedient: `GET /v1/models` antwortet in der Gestalt von OpenAI ([Modelle](openai-models.md)) und listet Rerank-Modelle wie jedes Modell.
 
 ## Anbieter mit diesem Format
 

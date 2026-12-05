@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { Capability } from "@logicplanes/kaeso-ui";
-import { catalogueQuery } from "~/api/queries/models";
+import { aliasesQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
 import { ModelsPage, type ModelStatus, type ModelsSearch, type ModelsSort } from "~/features/project/models/models-page";
 
 const CAPS = new Set<string>(["tools", "reasoning", "structuredOutput", "vision", "pdf"]);
@@ -21,7 +21,14 @@ const modelsSearch = (s: Record<string, unknown>): ModelsSearch => ({
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/models")({
   validateSearch: modelsSearch,
-  loader: ({ context, params }) => context.queryClient.prefetchQuery(catalogueQuery(params.org, params.project)),
+  // The tabs count the catalogue, the aliases and the retiring models, and the retiring warning sits above the list: all three
+  // are in before the first frame, or the tabs widen and the list slides down when they arrive.
+  loader: ({ context: { queryClient }, params: { org, project } }) =>
+    Promise.all([
+      queryClient.prefetchQuery(catalogueQuery(org, project)),
+      queryClient.prefetchQuery(aliasesQuery(org, project)),
+      queryClient.prefetchQuery(retiringQuery(org, project)),
+    ]),
   component: Models,
 });
 

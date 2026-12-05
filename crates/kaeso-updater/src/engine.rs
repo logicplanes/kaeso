@@ -5,6 +5,7 @@ use kaeso_update::Version;
 use kaeso_update::manifest::{self, Image, Manifest, Service};
 use kaeso_update::policy;
 use kaeso_update::protocol::{self, Job, JobState, Reason, Status, Step};
+use kaeso_update::signature;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
@@ -15,7 +16,7 @@ use crate::compose_cli;
 use crate::docker::{Docker, Listed, PROJECT_LABEL};
 use crate::files::{Applying, MaintenanceFlag, Phase, Saved, StateFile, Switched};
 use crate::runner::{self, Place, Task};
-use crate::source::Source;
+use crate::source::{Source, SourceError};
 use crate::verify::{Subject, Verify, hex};
 
 const ORDER: [Service; 2] = [Service::Console, Service::Gateway];
@@ -41,6 +42,7 @@ pub struct Settings {
     pub docker_wait: Duration,
     pub compose_timeout: Duration,
     pub stop_seconds: u32,
+    pub release_keys: Vec<kaeso_crypto::signature::PublicKey>,
 }
 
 #[derive(Debug)]
@@ -436,6 +438,27 @@ impl Engine {
             .map_err(|e| fail(Reason::Unverified, e))
     }
 
+    // The release's own Ed25519 and ML-DSA-87 signatures, checked besides GitHub's attestation,
+    // whose certificates are classical; required only once this build trusts release keys.
+    async fn signed(&self, version: &Version, manifest: &[u8]) -> Result<(), Failure> {
+        let keys = &self.settings.release_keys;
+        if keys.is_empty() {
+            return Ok(());
+        }
+        let signature = match self
+            .source
+            .asset(version, signature::ASSET, signature::MAX_BYTES)
+            .await
+        {
+            Ok(bytes) => Some(bytes),
+            Err(SourceError::Status(_, 404)) => None,
+            Err(e) => return Err(fail(Reason::ManifestUnavailable, e)),
+        };
+        signature::verify(manifest, signature.as_deref(), keys)
+            .map(|_| ())
+            .map_err(|e| fail(Reason::Unverified, format!("release.json is refused: {e}")))
+    }
+
     async fn release(&self, version: &Version) -> Result<(Vec<u8>, Manifest), Failure> {
         let bytes = self
             .source
@@ -444,6 +467,7 @@ impl Engine {
             .map_err(|e| fail(Reason::ManifestUnavailable, e))?;
         let manifest =
             Manifest::parse(&bytes, version).map_err(|e| fail(Reason::ManifestInvalid, e))?;
+        self.signed(version, &bytes).await?;
         self.verified(manifest::ASSET, &bytes, &manifest.commit)
             .await?;
         Ok((bytes, manifest))

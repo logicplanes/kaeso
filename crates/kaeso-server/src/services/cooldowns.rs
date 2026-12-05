@@ -192,40 +192,58 @@ impl Cooldowns {
     // A held step is skipped only for a later one that is ready, so a route with a single
     // step it can take tries that step whatever is held, and asks Valkey nothing.
     pub async fn lookup(&self, valkey: &Valkey, steps: &[Step<'_>], now: OffsetDateTime) -> Lookup {
-        if steps.len() < 2 {
-            return Lookup::default();
-        }
+        self.lookup_with(valkey, steps, &[], now).await.0
+    }
+
+    // `also` are other keys a route reads before its first step, such as its models'
+    // measurements: they ride on the same MGET, so they cost a request no round trip of
+    // their own. Their values come back in order, or nothing when Valkey gave no answer.
+    pub async fn lookup_with(
+        &self,
+        valkey: &Valkey,
+        steps: &[Step<'_>],
+        also: &[String],
+        now: OffsetDateTime,
+    ) -> (Lookup, Option<Vec<Option<String>>>) {
         let mut keys: Vec<Key> = Vec::with_capacity(steps.len() * 2);
-        for step in steps {
-            for key in step.keys() {
-                if !keys.contains(&key) {
-                    keys.push(key);
+        if steps.len() >= 2 {
+            for step in steps {
+                for key in step.keys() {
+                    if !keys.contains(&key) {
+                        keys.push(key);
+                    }
                 }
             }
         }
-        if keys.is_empty() {
-            return Lookup::default();
+        if keys.is_empty() && also.is_empty() {
+            return (Lookup::default(), Some(Vec::new()));
         }
-        let names: Vec<String> = keys.iter().map(|k| valkey_key(valkey, k)).collect();
+        let mut names: Vec<String> = keys.iter().map(|k| valkey_key(valkey, k)).collect();
+        names.extend(also.iter().cloned());
         let mut conn = valkey.conn();
         let read: Result<Vec<Option<String>>, redis::RedisError> =
             redis::cmd("MGET").arg(&names).query_async(&mut conn).await;
         match read {
-            Ok(values) => Lookup {
-                found: keys
+            Ok(mut values) => {
+                let rest = values.split_off(keys.len().min(values.len()));
+                let found = keys
                     .into_iter()
                     .zip(values)
                     .filter_map(|(key, value)| {
                         let held: Held = serde_json::from_str(&value?).ok()?;
                         (held.until > now).then_some((key, held))
                     })
-                    .collect(),
-            },
+                    .collect();
+                (Lookup { found }, Some(rest))
+            }
             Err(e) => {
                 tracing::warn!(error = %e, "cannot read route cooldowns from Valkey; using this gateway's own");
-                Lookup {
-                    found: self.memory.snapshot(&keys, now),
-                }
+                (
+                    Lookup {
+                        found: self.memory.snapshot(&keys, now),
+                    },
+                    None,
+                )
             }
         }
     }

@@ -104,6 +104,9 @@ jobs:
               - .claude-plugin/**
               - .cursor-plugin/**
               - crates/kaeso-server/assets/mcp-stats.html
+              # scripts/product-names.test.mjs reads every Markdown file and the emails.
+              - '**/*.md'
+              - crates/kaeso-mail/src/templates.rs
               # The UI library's mark tests read the shipped catalogue and the inference servers.
               - crates/kaeso-core/data/kpmr.json
               - crates/kaeso-core/src/servers.rs
@@ -276,7 +279,7 @@ jobs:
             fuzz
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - if: ${{ !cancelled() }}
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: sqlx-cli
       - if: ${{ !cancelled() }}
@@ -310,7 +313,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-llvm-cov
       - run: cargo coverage-kpp
@@ -379,7 +382,7 @@ jobs:
         with:
           key: published-crates
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-semver-checks
       - name: Both crates package and would publish
@@ -444,7 +447,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' && matrix.shard == 1 }}
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
@@ -521,10 +524,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd
+      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda
         with:
           command: check
-      - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd
+      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda
         with:
           manifest-path: crates/kaeso-codecs/Cargo.toml
           command: check
@@ -565,11 +568,11 @@ jobs:
       - uses: ./.github/actions/python
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
       - name: Build the gateway and the test kit once, for every step below
-        run: cargo build -p kaeso -p kaeso-testkit --bins
+        run: cargo build -p kaeso-gateway -p kaeso-testkit --bins
       - name: The OpenAPI document is current
         run: |
           set -o pipefail
-          target/debug/kaeso openapi | diff - openapi.json
+          target/debug/kaeso-gateway openapi | diff - openapi.json
       - if: ${{ !cancelled() }}
         run: pytest -q --durations=15 e2e/sdk
       - if: ${{ !cancelled() }}
@@ -595,7 +598,7 @@ jobs:
         name: Version of the gateway
         run: |
           set -euo pipefail
-          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso") | .version')" >> "$GITHUB_OUTPUT"
+          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-gateway") | .version')" >> "$GITHUB_OUTPUT"
       - name: Gateway image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -674,7 +677,7 @@ jobs:
         name: Version of the gateway
         run: |
           set -euo pipefail
-          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso") | .version')" >> "$GITHUB_OUTPUT"
+          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-gateway") | .version')" >> "$GITHUB_OUTPUT"
       - name: Updater image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -823,6 +826,8 @@ jobs:
       - run: mkdir -p "$TF_PLUGIN_CACHE_DIR" && pytest -q --durations=25 e2e/install
         env:
           TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tofu-plugins
+          # The upgrade test asks GitHub for the last release; without a token the runner's address shares 60 requests an hour.
+          GITHUB_TOKEN: ${{ github.token }}
 
   kubernetes:
     name: Kubernetes test
@@ -1066,10 +1071,10 @@ jobs:
     env:
       KAESO_GATEWAY_IMAGE: kaeso-gateway:ci
       PART: ${{ matrix.part }}
-      PART_1: 02-models 03-keys 04-members 05-limits 06-logs 08-palette 13-keyboard
-      PART_2: 02-models 04-members 10-org 11-instance
-      PART_3: 02-models 04-members 12-lifecycle 19-roles
-      PART_4: 09-account 14-sso 15-project-switch 16-period 17-playground 18-accounts
+      PART_1: 02-models 03-keys 04-members 05-limits 06-logs 08-palette 13-keyboard 30-layout-shift-desktop
+      PART_2: 02-models 04-members 10-org 11-instance 27-phone-width-app
+      PART_3: 02-models 04-members 12-lifecycle 19-roles 30-layout-shift-phone
+      PART_4: 09-account 14-sso 15-project-switch 16-period 17-playground 18-accounts 27-phone-width-settings
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

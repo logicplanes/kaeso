@@ -29,6 +29,18 @@ Caddy 获取证书期间，HTTPS 请求可能会失败一分钟左右。运行 `
 
 Caddy 把证书保存在 `caddy_data` 卷中。设置 `KAESO_DOMAIN=localhost` 时，它改用自己的本地证书颁发机构签发证书（[在自己的电脑上试用](installation.md#在自己的电脑上试用)）。
 
+## 密钥交换
+
+Caddy 首先提供混合后量子密钥交换 `X25519MLKEM768`（把 ML-KEM-768 与 X25519 结合），然后是 `x25519`、`secp256r1` 和 `secp384r1`。支持 ML-KEM 的浏览器和 SDK 会使用它，因此它们的流量即使被录下，日后也无法用量子计算机解密；其他所有客户端仍然可以连接。网关为它建立的每个连接也这样做：连接服务商、KPMR、更新检查、Webhook、MCP 服务器、身份提供方以及它的数据库。
+
+使用与网关相同的 TLS 设置，检查某个地址协商出的结果：
+
+```bash
+docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+```
+
+它会打印 TLS 版本、密钥交换、是否为后量子，以及证书的密钥。不给地址时，它检查设置中出现的每个地址：KPMR、版本源、ClickHouse、Valkey、追踪收集器、使用隐式 TLS 的邮件服务器，以及每个服务商的基础 URL。`--ca` 添加一个包含额外受信任证书颁发机构的 PEM 文件；加上 `--require-post-quantum` 后，只要有一个地址没有协商出后量子密钥交换，它就以 1 退出。[`kaeso_tls_key_exchanges_total`](monitoring.md#指标) 统计网关所建立连接的密钥交换。[后量子密码学](post-quantum.md)说明了这能保护什么、哪些部分取决于他人，以及如何检查。
+
 ## 使用自己的反向代理
 
 要在已有的代理或负载均衡器后面运行 Kaeso，请关闭 Caddy，并在回环地址上发布网关和控制台：
@@ -58,14 +70,14 @@ services:
 
 为 Kaeso 设置代理：
 
-- 关闭 `/v1/` 和 `/v1beta/` 的响应缓冲，让流式回复实时到达应用。
-- 在 `/v1/` 上放行 WebSocket 升级，让 ElevenLabs 应用能打开[实时会话](../api/elevenlabs.md#实时会话)。
+- 关闭您转发给网关的每个路径的响应缓冲，让流式回复实时到达应用，并让 Playground 的回复和请求日志中的[运行中的请求](../console/request-logs.md#查看运行中的请求)实时到达控制台。
+- 在 `/v1/` 上放行 WebSocket 升级，让应用能与 [ElevenLabs](../api/elevenlabs.md#实时会话) 和 [OpenAI](../api/model-api.md#实时会话) 打开实时会话。
 - 放行不超过网关最大[请求体上限](configuration.md#请求体与响应体)的请求体（默认 64 MiB），例如通过 nginx 的 `client_max_body_size`。更大的请求体由网关以应用的格式返回 413。网关在应答前会把每个请求体读完（最多 1 GiB），即使是它不读内容就拒绝的请求也是如此，因此流式转发请求体的代理（例如 Traefik）会把 413 或拒绝原样传回。
-- 传递 `X-Forwarded-For`，并在 `.env` 中把 `KAESO_TRUSTED_PROXIES` 设为代理的确切地址。网关只信任来自该地址的这个请求头。Compose 包默认信任回环地址和 `edge` 网络，即 `EDGE_SUBNET`。服务器上调用上述端口的代理会从 `EDGE_SUBNET` 的第一个地址（默认为 `172.30.83.1`）到达网关。在不受信任的代理后面，日志和 [API 密钥限流](configuration.md#api-密钥限流)会把每个客户端都看作该代理。
+- 传递 `X-Forwarded-For`，并在 `.env` 中把 `KAESO_TRUSTED_PROXIES` 设为代理的确切地址。网关只信任来自该地址的这个请求头。Compose 包默认信任回环地址和 `edge` 网络，即 `EDGE_SUBNET`。服务器上调用上述端口的代理会从 `EDGE_SUBNET` 的第一个地址（默认为 `172.30.83.1`）到达网关。在不受信任的代理后面，日志和 [API 密钥限流](configuration.md#api-密钥限流)会把每个客户端都看作该代理，[允许的网络](../console/api-keys.md#允许的网络)检查的也是代理的地址，而不是调用方的地址。
 - 如果用户通过 `https://` 加 `KAESO_DOMAIN` 以外的地址访问 Kaeso，请在 `.env` 中把 `KAESO_PUBLIC_URL` 设为该地址。
 - 切勿转发指标端口 9100。
 
-如果想保留 Caddy，让它改为向你的代理提供普通 HTTP，请把一个端口作为域名、把代理的地址传给安装程序：`sh -s -- --domain :80 --public-url https://kaeso.example.com`。Caddy 随后在 80 端口上不使用证书地应答，安装程序会把 `KAESO_PUBLIC_URL` 和该地址下的发件人写入 `.env`。不加 `--public-url` 时，地址为 `http://localhost` 加上该端口。
+如果想保留 Caddy，让它改为向您的代理提供普通 HTTP，请把一个端口作为域名、把代理的地址传给安装程序：`sh -s -- --domain :80 --public-url https://kaeso.example.com`。Caddy 随后在 80 端口上不使用证书地应答，安装程序会把 `KAESO_PUBLIC_URL` 和该地址下的发件人写入 `.env`。不加 `--public-url` 时，地址为 `http://localhost` 加上该端口。
 
 ### 连接在 Docker 中运行的代理
 

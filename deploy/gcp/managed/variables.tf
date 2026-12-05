@@ -31,7 +31,7 @@ variable "dns_zone" {
 }
 
 variable "master_keys" {
-  description = "The master keys as id:base64, from kaeso master-key generate; keep a copy in a password manager."
+  description = "The master keys as id:base64, from kaeso-gateway master-key generate; keep a copy in a password manager."
   type        = string
   sensitive   = true
 }

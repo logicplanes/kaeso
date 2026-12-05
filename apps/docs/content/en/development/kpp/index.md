@@ -91,6 +91,7 @@ Both crates are published to crates.io. Their library code may depend only on `s
 | `minimax_speech` | MiniMax text to speech (`/v1/t2a_v2`) ([MiniMax Speech](minimax-speech.md)) |
 | `elevenlabs` | ElevenLabs' generation, transcription, video and listing endpoints ([ElevenLabs](elevenlabs.md)) |
 | `openai_videos` | OpenAI's Videos API (`/v1/videos`) and Together AI's form of it ([OpenAI Videos](openai-videos.md)) |
+| `openai_realtime` | The events of OpenAI's Realtime API over WebSocket, read but not translated ([OpenAI Realtime](openai-realtime.md)) |
 | `xai_videos` | SpaceX's video API ([SpaceX Videos](xai-videos.md)) |
 | `minimax_videos` | MiniMax's Hailuo and H3 video APIs ([MiniMax Videos](minimax-videos.md)) |
 | `zai_videos` | Z.ai's CogVideoX API ([Z.ai Videos](zai-videos.md)) |
@@ -295,7 +296,9 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [Decisions across formats](decisions-across-formats.md): Look up how decision requests and answers move between the decision formats.
 - [Hosted web search across formats](hosted-web-search.md): Look up how hosted web search tools move between OpenAI, SpaceX and Anthropic.
 - [Anthropic Messages](anthropic-messages.md): Find where every field of the Anthropic Messages format goes in KPP.
+- [Anthropic Message Batches](anthropic-message-batches.md): Find where every field of Anthropic's Message Batches API goes.
 - [Messages providers](anthropic-messages-providers.md): See how the Messages codec adapts to each provider that speaks the format.
+- [Anthropic model listings](anthropic-models.md): Find where every field of Anthropic's model listing goes in KPP.
 - [OpenAI Chat Completions](openai-chat.md): Find where every field of the Chat Completions format goes in KPP.
 - [Chat Completions providers](openai-chat-providers.md): See how the codec adapts to each provider that speaks Chat Completions.
 - [Chat Completions inference clouds](openai-chat-inference-clouds.md): See what the inference clouds that host open models add to Chat Completions.
@@ -303,6 +306,7 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [OpenAI Responses](openai-responses.md): Find where every field of the Responses format goes in KPP.
 - [Responses providers](openai-responses-providers.md): See how the Responses codec adapts to each provider that speaks the format.
 - [OpenAI Embeddings](openai-embeddings.md): Find where every field of the Embeddings format goes in KPP.
+- [OpenAI model listings](openai-models.md): Find where every field of OpenAI's model listing goes in KPP, for every OpenAI codec.
 - [Gemini API](gemini.md): Find where every field of the Gemini API goes in KPP, embeddings included.
 - [Amazon Bedrock Converse](bedrock-converse.md): See how generation requests map to Bedrock's Converse API and its binary stream.
 - [OpenAI Images](openai-images.md): Find where every field of OpenAI's Images API goes in KPP, and how each provider takes it.
@@ -312,6 +316,7 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [OpenAI Transcriptions](openai-transcriptions.md): Find where every field of OpenAI's transcription and translation API goes in KPP.
 - [ElevenLabs](elevenlabs.md): See how ElevenLabs' speech, sound, music, transcription and video endpoints map to KPP.
 - [OpenAI Videos](openai-videos.md): Find where every field of OpenAI's Videos API goes in KPP.
+- [OpenAI Realtime](openai-realtime.md): See how Kaeso reads the events of OpenAI's Realtime API.
 - [SpaceX Videos](xai-videos.md): See how video jobs map to SpaceX's Grok Imagine video API.
 - [MiniMax Videos](minimax-videos.md): See how video jobs map to MiniMax's Hailuo and H3 video APIs.
 - [Z.ai Videos](zai-videos.md): See how video jobs map to Z.ai's CogVideoX API.

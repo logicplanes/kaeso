@@ -1,0 +1,18 @@
+{
+  "type": "rate_limits.updated",
+  "event_id": "event_C9G5Vd0pYjHsRm4QxUeNa",
+  "rate_limits": [
+    {
+      "name": "requests",
+      "limit": 1000,
+      "remaining": 999,
+      "reset_seconds": 0.06
+    },
+    {
+      "name": "tokens",
+      "limit": 250000,
+      "remaining": 249412,
+      "reset_seconds": 0.141
+    }
+  ]
+}

@@ -65,7 +65,8 @@ pub struct CatalogueModelView {
     pub overrides: Fields,
     #[doc = "The values in use: override, else KPMR's."]
     pub effective: Fields,
-    #[doc = "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect."]
+    #[doc = "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect, and an\n\
+        image, video, speech or transcription model's the dialect of the provider's API for it."]
     #[schema(example = "anthropic_messages")]
     pub egress_dialect: String,
     #[doc = "Aliases pointing at it."]
@@ -139,6 +140,7 @@ fn named_view(
                 .then(|| eff.provider.decisions(&eff.model_id))
                 .flatten()
                 .map_or(eff.dialect, |d| d.dialect);
+            let dialect = media_dialect(state, &entry, &eff).unwrap_or(dialect);
             (eff.fields, dialect.as_str())
         }
         None if row.custom => (
@@ -172,6 +174,29 @@ fn named_view(
         updated_at: row.updated_at,
         revision: row.revision,
     })
+}
+
+fn media_dialect(
+    state: &AppState,
+    entry: &core::Entry,
+    eff: &core::Effective,
+) -> Option<kaeso_kpp::DialectId> {
+    if eff.fields.egress_dialect.is_some() {
+        return None;
+    }
+    let loaded = state.kpmr.current();
+    let listed = loaded
+        .snapshot
+        .model(&entry.provider, entry.called())
+        .or(entry.last_known.as_ref())?;
+    let (provider, model) = (&eff.provider, eff.model_id.as_str());
+    match listed.kind.as_deref()? {
+        "image" => provider.images(model).map(|e| e.dialect),
+        "video" => provider.videos(model).map(|e| e.dialect),
+        "speech" | "sound_effects" | "music" => provider.speech(model).map(|e| e.dialect),
+        "transcription" => provider.transcriptions(model).map(|e| e.dialect),
+        _ => None,
+    }
 }
 
 pub(super) async fn org_providers(state: &AppState, ctx: &Ctx) -> ApiResult<OrgProviders> {

@@ -321,6 +321,7 @@ describe("List keyboard", () => {
     const fnRef = vi.fn();
     const { rerender } = render(<List ref={ref} aria-label="Keys" items={items} selectable />);
     expect(ref.current).not.toBeNull();
+    await act(() => lazyModulesSettled());
     await userEvent.click(screen.getByRole("checkbox", { name: "Select production" }));
     expect(screen.getByRole("region", { name: "Selection" })).toHaveTextContent("1");
     await userEvent.click(screen.getByText("staging"));

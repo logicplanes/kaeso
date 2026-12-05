@@ -13,6 +13,7 @@ pub const AGENT_MODEL: &str = "agent_model";
 #[derive(Clone, Debug)]
 pub struct Tool {
     pub name: String,
+    pub old_name: String,
     pub title: String,
     pub description: String,
     pub method: Method,
@@ -22,19 +23,43 @@ pub struct Tool {
     pub query_params: Vec<String>,
     pub body: bool,
     pub input_schema: Value,
+    pub output_schema: Option<Value>,
 }
 
 // POST operations that change nothing: an agent may call them as freely as a GET.
-const READS: &[&str] = &["post_orgs_org_projects_project_aliases_trace"];
+const READS: &[&str] = &["post_project_aliases_trace"];
+
+// Actions that end, replace or turn off what exists, beside every DELETE: clients ask before them,
+// and Kaeso asks too where the client can answer it (elicitation).
+const DESTRUCTIVE_ACTIONS: &[&str] = &[
+    "_archive",
+    "_rotate",
+    "_revoke",
+    "_disable",
+    "_deactivate",
+    "_clear",
+    "_schedule_deletion",
+    "_reset_2fa",
+    "_ownership_transfer",
+    "_logs_deletions",
+    "_replace",
+    "_secret",
+];
 
 impl Tool {
     pub fn read_only(&self) -> bool {
         self.method == Method::GET || READS.contains(&self.name.as_str())
     }
 
+    pub fn destructive(&self) -> bool {
+        self.method == Method::DELETE
+            || (self.method == Method::POST
+                && DESTRUCTIVE_ACTIONS.iter().any(|a| self.name.ends_with(a)))
+    }
+
     pub fn listing(&self) -> Value {
         let read_only = self.read_only();
-        json!({
+        let mut out = json!({
             "name": self.name,
             "title": self.title,
             "description": self.description,
@@ -42,11 +67,15 @@ impl Tool {
             "annotations": {
                 "title": self.title,
                 "readOnlyHint": read_only,
-                "destructiveHint": self.method == Method::DELETE,
+                "destructiveHint": self.destructive(),
                 "idempotentHint": read_only || self.method == Method::PUT || self.method == Method::DELETE,
                 "openWorldHint": false,
             },
-        })
+        });
+        if let (Some(o), Some(schema)) = (out.as_object_mut(), &self.output_schema) {
+            o.insert("outputSchema".to_owned(), schema.clone());
+        }
+        out
     }
 }
 
@@ -54,6 +83,7 @@ impl Tool {
 pub struct Tools {
     list: Vec<Tool>,
     by_name: HashMap<String, usize>,
+    by_old_name: HashMap<String, usize>,
 }
 
 impl Tools {
@@ -61,8 +91,15 @@ impl Tools {
         &self.list
     }
 
+    // A name from earlier releases (the operation id in snake case) still calls its tool, so
+    // scripts and client permission lists written for those names keep working; lists show only
+    // the new one. A deliberate exception to rule 9 of AGENTS.md (no aliases for renamed names)
+    // while the names are deprecated; `by_old_name` goes with #1739.
     pub fn get(&self, name: &str) -> Option<&Tool> {
-        self.by_name.get(name).and_then(|i| self.list.get(*i))
+        self.by_name
+            .get(name)
+            .or_else(|| self.by_old_name.get(name))
+            .and_then(|i| self.list.get(*i))
     }
 }
 
@@ -93,10 +130,95 @@ pub fn snake(operation_id: &str) -> String {
 // These check a right an agent can hold, but their handlers then refuse anything but a console
 // session (minting platform keys) or answer with an image, not JSON.
 const NOT_TOOLS: &[&str] = &[
-    "get_me_avatars_hash",
-    "post_orgs_org_platform_keys",
-    "post_orgs_org_platform_keys_key_rotate",
+    "getMeAvatarsHash",
+    "postOrgsOrgPlatformKeys",
+    "postOrgsOrgPlatformKeysKeyRotate",
 ];
+
+// Clients put the server's name before a tool's (`mcp__kaeso__`, Gemini CLI's `mcp_kaeso_`) and
+// models take names of at most 64 characters, which Gemini CLI enforces by shortening longer ones.
+pub const MAX_NAME: usize = 48;
+
+fn singular(word: &str) -> String {
+    if let Some(stem) = word.strip_suffix("ies") {
+        format!("{stem}y")
+    } else if let Some(stem) = word.strip_suffix("ases") {
+        format!("{stem}as")
+    } else if word.ends_with("ss") {
+        word.to_owned()
+    } else {
+        word.strip_suffix('s').unwrap_or(word).to_owned()
+    }
+}
+
+// The method and the route, with a collection and its id (`keys/{key}`) as one word (`key`) and the
+// org left out before a project, which names its org anyway: `get_project_logs_running` for
+// `GET /orgs/{org}/projects/{project}/logs/running`.
+pub fn route_name(method: &Method, path: &str) -> String {
+    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let mut words: Vec<String> = Vec::new();
+    let mut rest = segments.as_slice();
+    while let Some((first, tail)) = rest.split_first() {
+        let param = tail
+            .first()
+            .and_then(|s| s.strip_prefix('{'))
+            .and_then(|s| s.strip_suffix('}'));
+        match (first.strip_prefix('{'), param) {
+            (None, Some(param)) => {
+                let one = singular(first);
+                let plural = one != *first;
+                words.push(one);
+                if !plural {
+                    words.push(param.to_owned());
+                }
+                rest = tail.get(1..).unwrap_or_default();
+            }
+            _ => {
+                words.push(first.trim_matches(['{', '}']).to_owned());
+                rest = tail;
+            }
+        }
+    }
+    if words.first().map(String::as_str) == Some("org")
+        && words.get(1).map(String::as_str) == Some("project")
+    {
+        words.remove(0);
+    }
+    let mut name = method.as_str().to_ascii_lowercase();
+    for w in words {
+        name.push('_');
+        name.push_str(&w.replace('-', "_"));
+    }
+    name
+}
+
+// Clients show a tool's title in their tool lists and approval prompts, so it is the summary's
+// first sentence, cut at its first clause when long; the description keeps the whole summary.
+// A comma cuts only a very long sentence, since shorter ones end in lists such as "by day, week
+// or month".
+fn title(summary: &str) -> String {
+    let mut title = summary.trim().trim_end_matches('.');
+    if let Some(first) = title.find(". ").and_then(|end| title.get(..end)) {
+        title = first;
+    }
+    for (longer_than, separators) in [(60, [": ", "; ", " ("].as_slice()), (90, [", "].as_slice())]
+    {
+        if title.len() > longer_than
+            && let Some(clause) = separators
+                .iter()
+                .filter_map(|sep| title.find(sep))
+                .filter(|at| *at >= 12)
+                .min()
+                .and_then(|end| title.get(..end))
+        {
+            title = clause;
+        }
+    }
+    title.to_owned()
+}
+
+const STREAM_AS_TOOL: &str = "\n\nAs a tool, it answers at once with the data of the stream's \
+    first event and waits for no more; call it again to look again.";
 
 fn agent_usable(op: &Value) -> bool {
     op["security"]
@@ -204,7 +326,73 @@ fn input_schema(doc: &Value, path: &str, op: &Value) -> (Value, Vec<String>, Vec
     if let (Some(obj), false) = (schema.as_object_mut(), defs.is_empty()) {
         obj.insert("$defs".to_owned(), Value::Object(defs));
     }
+    super::schema::portable(&mut schema);
     (schema, path_params, query_params, has_body)
+}
+
+// The JSON the route answers with on success, when that is one object: clients check
+// `structuredContent` against it and code-writing clients type the result with it. Its root is the
+// object itself, as protocol versions before 2026-07-28 require `"type": "object"` there.
+fn output_schema(doc: &Value, op: &Value) -> Option<Value> {
+    let success: Vec<&Value> = op["responses"]
+        .as_object()?
+        .iter()
+        .filter(|(status, _)| status.starts_with('2'))
+        .map(|(_, r)| r)
+        .collect();
+    let [response] = success.as_slice() else {
+        return None;
+    };
+    let schema = response.pointer("/content/application~1json/schema")?;
+    let mut root = match schema
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|r| r.strip_prefix("#/components/schemas/"))
+    {
+        Some(name) => doc.pointer(&format!("/components/schemas/{name}"))?.clone(),
+        None => schema.clone(),
+    };
+    if root.get("type").and_then(Value::as_str) != Some("object") {
+        return None;
+    }
+    let mut refs = BTreeSet::new();
+    rewrite_refs(&mut root, &mut refs);
+    let defs = defs(doc, refs);
+    if let (Some(obj), false) = (root.as_object_mut(), defs.is_empty()) {
+        obj.insert("$defs".to_owned(), Value::Object(defs));
+    }
+    without_annotations(&mut root);
+    super::schema::portable(&mut root);
+    Some(root)
+}
+
+// A result's schema checks and types it; what its fields mean is in the tool's description. Some
+// clients send it to the model with every call (Gemini CLI as `responseJsonSchema`), where the
+// descriptions and examples would more than double it.
+fn without_annotations(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            for annotation in ["description", "examples", "example"] {
+                map.remove(annotation);
+            }
+            for (key, child) in map.iter_mut() {
+                let named = [
+                    "properties",
+                    "patternProperties",
+                    "$defs",
+                    "dependentSchemas",
+                ];
+                match child {
+                    Value::Object(by_name) if named.contains(&key.as_str()) => {
+                        by_name.values_mut().for_each(without_annotations);
+                    }
+                    other => without_annotations(other),
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(without_annotations),
+        _ => {}
+    }
 }
 
 pub fn build(doc: &Value) -> Tools {
@@ -227,7 +415,7 @@ pub fn build(doc: &Value) -> Tools {
             let Some(id) = op["operationId"].as_str() else {
                 continue;
             };
-            if NOT_TOOLS.contains(&snake(id).as_str()) {
+            if NOT_TOOLS.contains(&id) {
                 continue;
             }
             let short = path.trim_start_matches(PREFIX).to_owned();
@@ -237,10 +425,21 @@ pub fn build(doc: &Value) -> Tools {
                 .unwrap_or_default()
                 .replace('\n', " ");
             let details = op["description"].as_str().unwrap_or_default();
+            let as_tool = if op
+                .pointer("/responses/200/content/text~1event-stream")
+                .is_some()
+            {
+                STREAM_AS_TOOL
+            } else {
+                ""
+            };
             let tool = Tool {
-                name: snake(id),
-                title: summary.trim_end_matches('.').to_owned(),
-                description: format!("{summary}\n\n{details}\n\nPlatform API: `{method} {path}`."),
+                name: route_name(&method, &short),
+                old_name: snake(id),
+                title: title(&summary),
+                description: format!(
+                    "{summary}\n\n{details}{as_tool}\n\nPlatform API: `{method} {path}`."
+                ),
                 method,
                 path: short,
                 right,
@@ -248,6 +447,7 @@ pub fn build(doc: &Value) -> Tools {
                 query_params,
                 body,
                 input_schema,
+                output_schema: output_schema(doc, op),
             };
             tools.insert(tool.name.clone(), tool);
         }
@@ -258,7 +458,16 @@ pub fn build(doc: &Value) -> Tools {
         .enumerate()
         .map(|(i, t)| (t.name.clone(), i))
         .collect();
-    Tools { list, by_name }
+    let by_old_name = list
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (t.old_name.clone(), i))
+        .collect();
+    Tools {
+        list,
+        by_name,
+        by_old_name,
+    }
 }
 
 pub(crate) fn encode_segment(v: &str) -> String {
@@ -358,10 +567,7 @@ mod tests {
             .iter()
             .map(|d| json!(d.as_str()))
             .collect();
-        for name in [
-            "get_orgs_org_projects_project_logs",
-            "get_orgs_org_projects_project_logs_export",
-        ] {
+        for name in ["get_project_logs", "get_project_logs_export"] {
             let schema = &tool(name).input_schema;
             for field in ["ingress_dialect", "egress_dialect"] {
                 assert_eq!(
@@ -382,7 +588,7 @@ mod tests {
     fn every_agent_route_is_a_tool_and_session_routes_are_not() {
         let tools = catalogue();
         assert!(tools.all().len() > 100, "{}", tools.all().len());
-        assert!(tools.get("get_orgs_org_usage").is_some());
+        assert!(tools.get("get_org_usage").is_some());
         assert!(tools.get("get_instance_system").is_some());
         assert!(tools.get("get_me").is_some());
         for session_only in [
@@ -390,25 +596,29 @@ mod tests {
             "post_me_password",
             "get_me_sessions",
             "put_instance_settings_admin_sso",
-            "put_orgs_org_security_agents",
-            "get_orgs_org_projects_project_playground_models",
-            "post_orgs_org_projects_project_playground_responses",
-            "post_orgs_org_projects_project_playground_images_generations",
-            "post_orgs_org_projects_project_playground_decisions",
-            "get_orgs_org_projects_project_playground_videos_video_content",
-            "delete_orgs_org_projects_project_playground_videos_video",
+            "put_org_security_agents",
+            "get_project_playground_models",
+            "post_project_playground_responses",
+            "post_project_playground_images_generations",
+            "post_project_playground_decisions",
+            "get_project_playground_video_content",
+            "delete_project_playground_video",
+            "get_me_avatar",
+            "post_org_platform_keys",
+            "post_org_platform_key_rotate",
         ]
         .into_iter()
-        .chain(NOT_TOOLS.iter().copied())
+        .map(str::to_owned)
+        .chain(NOT_TOOLS.iter().map(|id| snake(id)))
         {
-            assert!(tools.get(session_only).is_none(), "{session_only}");
+            assert!(tools.get(&session_only).is_none(), "{session_only}");
         }
         for t in tools.all() {
             assert!(
-                t.name.len() <= 128
+                t.name.len() <= MAX_NAME
                     && t.name
                         .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '_'),
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
                 "{}",
                 t.name
             );
@@ -432,7 +642,7 @@ mod tests {
 
     #[test]
     fn schemas_carry_their_definitions() {
-        let t = tool("patch_orgs_org_projects_project_limits_limit");
+        let t = tool("patch_project_limit");
         let schema = &t.input_schema;
         assert!(schema["properties"]["body"].is_object());
         let text = schema.to_string();
@@ -445,7 +655,7 @@ mod tests {
 
     #[test]
     fn calls_fill_the_path_and_query_and_refuse_strangers() {
-        let t = tool("get_orgs_org_audit_log");
+        let t = tool("get_org_audit_log");
         let args = json!({ "org": "org_1", "action": "project.", "limit": 5 });
         let c = call(t, args.as_object().unwrap()).unwrap();
         assert!(
@@ -474,12 +684,12 @@ mod tests {
 
     #[test]
     fn a_trace_reads_and_carries_the_whole_route_schema() {
-        let trace = tool("post_orgs_org_projects_project_aliases_trace");
+        let trace = tool("post_project_aliases_trace");
         assert!(trace.read_only());
         let listed = trace.listing();
         assert_eq!(listed["annotations"]["readOnlyHint"], true);
         assert_eq!(listed["annotations"]["idempotentHint"], true);
-        let create = tool("post_orgs_org_projects_project_aliases");
+        let create = tool("post_project_aliases");
         assert!(!create.read_only());
         for t in [trace, create] {
             for def in [
@@ -504,10 +714,10 @@ mod tests {
     #[test]
     fn usage_tools_take_every_filter_and_say_what_their_numbers_mean() {
         for (name, org_wide, timeline) in [
-            ("get_orgs_org_usage", true, false),
-            ("get_orgs_org_projects_project_usage", false, false),
-            ("get_orgs_org_usage_timeline", true, true),
-            ("get_orgs_org_projects_project_usage_timeline", false, true),
+            ("get_org_usage", true, false),
+            ("get_project_usage", false, false),
+            ("get_org_usage_timeline", true, true),
+            ("get_project_usage_timeline", false, true),
         ] {
             let t = tool(name);
             for param in [
@@ -535,14 +745,233 @@ mod tests {
                 assert!(t.description.contains("milliseconds"), "{name}");
             }
         }
-        let logs = tool("get_orgs_org_projects_project_logs");
+        let logs = tool("get_project_logs");
         assert!(logs.query_params.iter().any(|p| p == "min_duration_ms"));
         assert!(logs.description.contains("milliseconds"));
     }
 
     #[test]
-    fn names_are_snake_case_operation_ids() {
+    fn titles_are_the_summarys_first_sentence_or_clause() {
+        assert_eq!(
+            title(
+                "Archives a prompt: requests can no longer use it and its name is free again. Its versions stay."
+            ),
+            "Archives a prompt"
+        );
+        assert_eq!(
+            title("Renames an org. Recorded in the org's audit log and the instance's."),
+            "Renames an org"
+        );
+        assert_eq!(
+            title(
+                "The org's usage by day, week, month, model, provider, key, member, route or project."
+            ),
+            "The org's usage by day, week, month, model, provider, key, member, route or project"
+        );
+        assert_eq!(
+            title("Rotates a key: a new key."),
+            "Rotates a key: a new key"
+        );
+        assert_eq!(
+            title(
+                "Renames a provider key, and moves a service account key to another location, a key that calls a region to another region."
+            ),
+            "Renames a provider key"
+        );
+        for t in catalogue().all() {
+            assert!(t.title.len() <= 100, "{}: {}", t.name, t.title);
+            assert!(!t.title.ends_with('.'), "{}: {}", t.name, t.title);
+        }
+        assert_eq!(tool("delete_org").title, "Schedules the org for deletion");
+    }
+
+    #[test]
+    fn only_an_event_stream_says_it_answers_with_its_first_event() {
+        let streams: Vec<&str> = catalogue()
+            .all()
+            .iter()
+            .filter(|t| t.description.contains(STREAM_AS_TOOL))
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(streams, ["get_project_logs_running"]);
+    }
+
+    #[test]
+    fn names_are_the_route_with_each_collection_and_id_as_one_word() {
+        for (method, path, name) in [
+            (Method::GET, "/me/memberships", "get_me_memberships"),
+            (Method::DELETE, "/orgs/{org}", "delete_org"),
+            (Method::GET, "/orgs/{org}/projects", "get_org_projects"),
+            (
+                Method::GET,
+                "/orgs/{org}/projects/{project}/logs/running",
+                "get_project_logs_running",
+            ),
+            (
+                Method::GET,
+                "/orgs/{org}/projects/{project}/prompts/{prompt}/versions/{version}",
+                "get_project_prompt_version",
+            ),
+            (
+                Method::POST,
+                "/orgs/{org}/projects/{project}/aliases/trace",
+                "post_project_aliases_trace",
+            ),
+            (
+                Method::GET,
+                "/orgs/{org}/audit-log/{event}",
+                "get_org_audit_log_event",
+            ),
+            (
+                Method::PUT,
+                "/orgs/{org}/security/require-2fa",
+                "put_org_security_require_2fa",
+            ),
+            (
+                Method::GET,
+                "/orgs/{org}/webhooks/{webhook}/deliveries",
+                "get_org_webhook_deliveries",
+            ),
+        ] {
+            assert_eq!(route_name(&method, path), name, "{method} {path}");
+        }
         assert_eq!(snake("getOrgsOrgProjects"), "get_orgs_org_projects");
         assert_eq!(snake("postMeTotpConfirm"), "post_me_totp_confirm");
+    }
+
+    #[test]
+    fn every_route_has_a_name_of_its_own_and_its_old_name_still_reaches_it() {
+        let doc = serde_json::to_value(crate::platform::openapi()).unwrap();
+        let routes = doc["paths"]
+            .as_object()
+            .unwrap()
+            .values()
+            .flat_map(|item| item.as_object().unwrap().values())
+            .filter(|op| {
+                agent_usable(op)
+                    && op["x-kaeso-access"]
+                        .as_str()
+                        .is_some_and(|a| a.starts_with("right:"))
+                    && !NOT_TOOLS.contains(&op["operationId"].as_str().unwrap_or_default())
+            })
+            .count();
+        let tools = catalogue();
+        assert_eq!(tools.all().len(), routes, "two routes share a name");
+        for t in tools.all() {
+            assert_eq!(tools.get(&t.old_name).map(|o| &o.name), Some(&t.name));
+        }
+        assert_eq!(
+            tools
+                .get("get_orgs_org_projects_project_logs_running")
+                .map(|t| t.name.as_str()),
+            Some("get_project_logs_running")
+        );
+        let longest = tools.all().iter().map(|t| t.name.len()).max().unwrap();
+        assert!(longest <= MAX_NAME, "{longest}");
+    }
+
+    #[test]
+    fn tool_schemas_are_portable() {
+        for t in catalogue().all() {
+            let text = t.input_schema.to_string();
+            assert!(!text.contains("\"type\":["), "{}: {text}", t.name);
+            assert!(!text.contains(":{}"), "{}: {text}", t.name);
+        }
+        let item = &tool("post_project_dataset_items").input_schema;
+        let create = &item["$defs"]["DatasetItemCreate"]["properties"];
+        assert_eq!(create["input"]["additionalProperties"], true);
+        assert_eq!(
+            create["expected"]["anyOf"].as_array().map(Vec::len),
+            Some(6)
+        );
+        assert_eq!(
+            create["variables"]["anyOf"][1],
+            json!({ "type": "null" }),
+            "{create}"
+        );
+    }
+    #[test]
+    fn a_route_that_answers_with_one_object_declares_it_as_the_output_schema() {
+        let schema = tool("get_project_key").output_schema.as_ref().unwrap();
+        assert_eq!(schema["type"], "object");
+        assert!(schema["properties"]["state"].is_object(), "{schema}");
+        let text = schema.to_string();
+        for annotation in ["examples", "example", "description"] {
+            assert!(!text.contains(&format!("\"{annotation}\":")), "{text}");
+        }
+        assert!(!text.contains("\"type\":["), "{text}");
+        for r in text.match_indices("#/$defs/") {
+            let name: String = text[r.0 + 8..].chars().take_while(|c| *c != '"').collect();
+            assert!(schema["$defs"][&name].is_object(), "missing {name}");
+        }
+        let logs = tool("get_project_logs").output_schema.as_ref().unwrap();
+        assert!(logs["properties"]["data"].is_object(), "{logs}");
+        for without in [
+            "get_project_logs_export",
+            "get_project_logs_running",
+            "delete_org_role",
+        ] {
+            assert!(tool(without).output_schema.is_none(), "{without}");
+        }
+        let declared = catalogue()
+            .all()
+            .iter()
+            .filter(|t| t.output_schema.is_some())
+            .count();
+        assert!(declared > 200, "{declared}");
+        for t in catalogue().all() {
+            if let Some(schema) = &t.output_schema {
+                assert_eq!(schema["type"], "object", "{}", t.name);
+                assert_eq!(t.listing()["outputSchema"], *schema, "{}", t.name);
+            }
+        }
+    }
+
+    #[test]
+    fn destructive_tools_delete_or_end_replace_or_turn_off_something() {
+        let actions: Vec<&str> = catalogue()
+            .all()
+            .iter()
+            .filter(|t| t.destructive() && t.method != Method::DELETE)
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                "post_instance_org_schedule_deletion",
+                "post_instance_user_deactivate",
+                "post_instance_user_reset_2fa",
+                "post_instance_user_sessions_revoke",
+                "post_me_key_archive",
+                "post_me_key_disable",
+                "post_org_credential_replace",
+                "post_org_guardrail_secret",
+                "post_org_logs_deletions",
+                "post_org_ownership_transfer",
+                "post_org_platform_key_archive",
+                "post_org_platform_key_disable",
+                "post_org_webhook_secret",
+                "post_project_archive",
+                "post_project_key_archive",
+                "post_project_key_disable",
+                "post_project_key_rotate",
+                "post_project_response_cache_clear",
+                "post_project_service_account_archive",
+                "post_project_service_account_key_rotate",
+                "post_project_source_archive",
+                "post_project_source_rotate",
+            ]
+        );
+        for t in catalogue().all() {
+            assert_eq!(
+                t.listing()["annotations"]["destructiveHint"],
+                t.destructive(),
+                "{}",
+                t.name
+            );
+            assert!(!(t.destructive() && t.read_only()), "{}", t.name);
+        }
+        assert!(tool("delete_org").destructive());
+        assert!(!tool("post_project_key_enable").destructive());
     }
 }

@@ -1,10 +1,10 @@
 ---
 title: Limits und Budgets
 description: Begrenzen Sie Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder eines Schlüssels.
-order: 7
+order: 4
 ---
 
-Limits begrenzen die Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder Dienstkontos oder eines Schlüssels. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers, ihres Projekts und ihrer Organisation.
+Begrenzen Sie, wie viele Anfragen und Token und wie viel Geld die Organisation, ein Projekt, ein Mitglied oder ein einzelner Schlüssel verbrauchen darf. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers, ihres Projekts und ihrer Organisation.
 
 ## Limit hinzufügen
 
@@ -63,6 +63,7 @@ Eine Anfrage zählt, wenn ihr Modell genannt ist oder der Anbieter, der sie bedi
 - **Alias-Routen.** Jeder Schritt zählt gegen die Limits seines eigenen Modells und Anbieters. Lehnt ein Limit für einen Anbieter einen Schritt ab, [weicht](../concepts/alias-routes.md) die Route bei `limited` auf den nächsten Schritt aus. Dieser Schritt zählt gegen die Limits seines eigenen Anbieters.
 - **Jede Art von Anfrage.** Chats, Embeddings, Bilder, Videos, Audio, Batches und Echtzeit-Sitzungen zählen nach dem Modell und Anbieter, die sie bedienen. Die Anfragen einer [Quelle](../sources/index.md) zählen nach dem Anbieter, den sie meldet.
 - **Entfernte Modelle.** Verlässt ein Modell das Projekt, verlässt es jedes Limit, das es nennt. Ein Limit, das nichts anderes nannte, geht mit ihm, ebenso eines, das nur einen gelöschten eigenen Anbieter nannte.
+- **Rollende Updates.** Solange Gateways einer früheren Version noch Anfragen bedienen, prüfen sie ein Limit, das ein Modell oder kein Modell nennt, wie bisher, und lassen ein Limit, das mehrere Modelle oder einen Anbieter nennt, ungeprüft.
 
 Eine Tool-Aufrufrate zählt die Tools des Projekts und nennt daher keine Anbieter oder Modelle.
 
@@ -74,23 +75,11 @@ Um Anfragen woandershin zu schicken, sobald ein Limit aufgebraucht ist, lassen S
 
 Eine Rate lehnt Anfragen darüber immer ab und warnt nie. Ein Budget ist hart, solange **Danach Anfragen ablehnen** eingeschaltet ist, wie bei einem neuen Limit. Ein hartes Budget lehnt Anfragen ab, bis sein Zeitraum neu beginnt. Ein weiches Budget lässt Anfragen durch und warnt nur.
 
+Unter jedem Ausgabenbudget, ob hart oder weich, lehnt Kaeso eine Anfrage mit Status 403 ab, wenn sie eine Funktion nutzt, die es nicht bepreisen kann, etwa ein Code-Tool, das der Anbieter ausführt ([Funktionen, die ein Ausgabenbudget nicht bepreisen kann](../concepts/limits.md#funktionen-die-ein-ausgabenbudget-nicht-bepreisen-kann)).
+
 Anfragen, die [Quellen](../sources/index.md) melden, zählen auf Budgets und Warnungen wie die eigenen des Gateways, und ein Budget zeigt, wie viel seiner Nutzung sie ausmachen. Kaeso kann sie nicht ablehnen, weil sie nie über Kaeso laufen, aber ein hartes Budget, das sie aufbrauchen, lehnt die Anfragen ab, die über Kaeso laufen.
 
 Ein Budget warnt bei bis zu 10 Prozentwerten seines Betrags, standardmäßig bei 50, 80 und 100 Prozent. Bei jedem schickt Kaeso eine E-Mail an die Inhaber und Admins der Organisation und an die Admins des Projekts. Beim Budget eines Schlüssels geht sie auch an dessen Inhaber. Jede E-Mail nennt die Organisation, das Projekt, wofür das Budget gilt, seinen Betrag, was verbraucht wurde und wann es zurückgesetzt wird; ein aufgebrauchtes hartes Budget schickt dieselben Fakten unter **Limit erreicht**. Jede Person kann die Warnungen unter **Budget-Warnungen** in ihrem Konto abschalten.
-
-## Funktionen, die ein Ausgabenbudget nicht bepreisen kann
-
-Kaeso bepreist eine Anfrage nach ihren Tokens. Manche Funktionen rechnen zusätzlich pro Aufruf oder zu einem höheren Satz ab, und das kann Kaeso nicht zählen. Solange ein Ausgabenbudget für eine Anfrage gilt, hart oder weich, lehnt Kaeso sie deshalb mit Status 403 ab, bevor sie den Anbieter erreicht, wenn sie Folgendes verwendet:
-
-- ein Werkzeug, das der Anbieter ausführt, etwa `web_search` oder `code_execution` von Anthropic oder `web_search`, `file_search`, `image_generation`, `code_interpreter` oder `mcp` von OpenAI, auch wenn Kaeso `web_search` von OpenAI an Claude sendet;
-- `mcp_servers`, `web_search_options`, `plugins` von OpenRouter oder `search_parameters` von xAI;
-- einen `service_tier` außer `auto`, `default`, `flex`, `on_demand` oder `standard_only`, etwa `priority`;
-- die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet;
-- ein Modell ohne Eingabe- oder Ausgabepreis oder mit einem Preis von null, außer ein Admin hat diesen Preis am Modell von Hand gesetzt. Embeddings und Entscheidungen brauchen nur einen Eingabepreis, und die Ausgabe einer Entscheidung wird nie berechnet.
-
-Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer` und `memory` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
-
-Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `web_search_20250305`; ask an admin.“
 
 ## Limit ändern
 
@@ -112,19 +101,7 @@ Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App,
 
 Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Ein Limit der Organisation lautet `org`, etwa `"org.spend.month"`. Ein Anfragebudget lautet `requests` mit seinem Zeitraum, etwa `"project.requests.day"`, ein Token-Limit, das nur manche Token zählt, `input_tokens`, `output_tokens` oder `cached_tokens`, und ein rollierendes Fenster nennt seine Länge, etwa `"key.tokens.24h"` oder `"org.spend.7d"`. Ein Limit, das Modelle nennt, trägt `model`, und eines, das Anbieter nennt, `provider`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
 
-Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen des Modells. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Ein Stream hält es, solange er läuft.
-
-Ein Video oder eine Bilderzeugung hält es von ihrem Start, bis sie abgerechnet oder fehlgeschlagen ist, im Budgetzeitraum ihres Starts. Auch ihre Kosten zählen in diesem Zeitraum. Halten noch entstehende Videos, was eine Anfrage braucht, lehnt Kaeso sie mit `Retry-After: 60` ab und sagt das.
-
-Eine Transkription, eine Übersetzung oder ein Voice Changer hält, wie lange das hochgeladene Audio höchstens dauern kann, zum höchsten Preis des Modells pro Sekunde, Minute oder Stunde Audio; ein Modell mit Preisen pro Token hält die Größe des Uploads als Eingabe und das Ausgabelimit des Modells. Eine unkomprimierte WAV-Datei dauert genau so lange wie ihre Samples; jede andere Datei höchstens so lange, wie ihre Header angeben oder ihre Größe bei 4 kbit/s erlaubt, je nachdem, was länger ist, sodass ein großer Upload mehr hält, als sein Header behaupten mag ([Audio](../api/audio.md#kosten-und-logs)).
-
-Die Eingabe zählt zum höchsten der Eingabe- und Cache-Preise des Modells, zu seinen Preisen für lange Prompts, wenn die geschätzte Eingabe die Schwelle einer Stufe überschreitet. Verlangt eine Anfrage Anthropics Ein-Stunden-Cache, gehört dazu der Schreibpreis dieses Caches ([Modelle und Aliasse](models-and-aliases.md#werte-eines-modells-ändern)).
-
-Das Limit von SpaceX lässt das Reasoning aus, daher hält eine Anfrage an ein Reasoning-Modell von SpaceX das Ausgabelimit des Modells. Ein ChatGPT-Konto kann kein Ausgabelimit senden, daher hält auch eine Anfrage darüber das Ausgabelimit des Modells. Unter einem Budget hält eine Anfrage mindestens, was eine durchschnittliche Anfrage im Zeitraum oder in den 30 Tagen davor gekostet hat.
-
-Eine Anfrage, die mehr kosten könnte, als von einem harten Budget oder einer Token-Rate übrig ist, lehnt Kaeso ab, auch wenn nichts anderes läuft. Die Meldung bittet um weniger Ausgabe-Token oder, wenn das Audio die Kosten bestimmt, um kürzeres Audio: bei einer Transkription, einer Übersetzung, einem Voice Changer oder einer nach Länge abgerechneten Chat-Anfrage. Hat eine Token-Rate Platz für die Anfrage, sobald ältere Anfragen aus ihrer Minute fallen, nennt die Meldung stattdessen, wann ein neuer Versuch möglich ist. Um unter einem kleinen Budget mehr Anfragen gleichzeitig auszuführen, senden Sie ein niedrigeres Ausgabelimit.
-
-Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextfenster kann Kaeso nicht begrenzen. Ebenso wenig begrenzt es Audio, das es nie liest: einen Link oder eine Datei-ID an ein Modell, das nach Länge abrechnet, oder einen Teil einer Chat-Anfrage, den es nicht lesen kann. Eine solche Anfrage kommt durch, wenn nichts anderes läuft, und kann ein Limit daher allein überschreiten. Unter einem harten Budget ohne abgeschlossene Anfrage in seinem Zeitraum oder den 30 Tagen davor läuft sie allein; noch entstehende Videos und Bilderzeugungen halten sie aber nicht auf.
+[Wie Limits arbeiten](../concepts/limits.md) erklärt, was eine laufende Anfrage von einem Budget belegt, sodass Sie erkennen, wann Kaeso eine Anfrage schon vor dem Start ablehnt, und welche Funktionen ein Ausgabenbudget ablehnt.
 
 > [!NOTE]
 > Kaeso zählt Limits in Valkey. Solange Valkey nicht erreichbar ist, lassen Raten und weiche Budgets Anfragen durch, und harte Budgets lehnen sie mit Status 503 und `Retry-After: 5` ab, im Anthropic-Format mit 529. Das Anfrageprotokoll zeigt sie als `overloaded`, als Ablehnung von Kaeso selbst, nicht als Fehler des Anbieters.
@@ -134,3 +111,4 @@ Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextf
 - [API-Schlüssel](api-keys.md): Geben Sie jeder App einen eigenen Schlüssel, damit ihre Limits ihre eigenen sind.
 - [Anfrageprotokolle](request-logs.md): Finden Sie die Anfragen, die ein Limit abgelehnt hat.
 - [Fehler](../api/errors.md): Sehen Sie, wie eine abgelehnte Anfrage in jedem API-Format aussieht.
+- [Wie Limits arbeiten](../concepts/limits.md): Sehen Sie, was eine laufende Anfrage belegt und welche Funktionen ein Ausgabenbudget ablehnt.

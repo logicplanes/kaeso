@@ -28,13 +28,13 @@
   "playground.emptyThread": "Send a prompt below to start.",
   "playground.errorWithRequest": "{error} Request {id}",
   "playground.export": "Export",
-  "playground.export.attachments": "Attachments",
+  "playground.export.attachmentsLine": "Attachments: {list}",
   "playground.export.box": "top {top}, bottom {bottom}, left {left}, right {right}",
   "playground.export.failed": "Failed: {reason}",
   "playground.export.firstToken": "first token {time}",
   "playground.export.noAnswer": "no answer",
   "playground.export.noReply": "No reply.",
-  "playground.export.parameters": "Parameters",
+  "playground.export.parametersLine": "Parameters: {list}",
   "playground.export.predicate": "yes, probability {p}",
   "playground.export.prompt": "Prompt",
   "playground.export.refused": "refused",
@@ -84,6 +84,7 @@
   "playground.streamEnded": "The stream ended before the model finished. Try again.",
   "playground.title": "Playground",
   "playground.undoClear": "Undo",
+  "playground.videoExpired": "Kaeso stopped waiting for this video a day after it started. Try again.",
   "playground.videoFailed": "The provider couldn't make the video. Try again.",
   "playground.viewInLog": "View in request log"
 }

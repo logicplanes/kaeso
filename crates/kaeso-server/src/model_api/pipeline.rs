@@ -11,7 +11,7 @@ use kaeso_codecs::continuity::Unresolved;
 use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::catalogue::Entry;
-use kaeso_core::catalogue::resolve::{Access, Alias, ResolveError, Resolved};
+use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
@@ -36,8 +36,8 @@ use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
 };
 use super::hooks::{
-    Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, FellBack, Outcome, Reservation,
-    SHUT_DOWN, Sink, Source,
+    Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
+    Reservation, SHUT_DOWN, Sink, Source,
 };
 use super::input_count::InputCounter;
 use super::listing::project_models;
@@ -48,6 +48,7 @@ use crate::services::continuity;
 use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::log_media::Keep;
+use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::state::AppState;
 
@@ -78,6 +79,8 @@ pub struct Incoming {
     pub elevenlabs: Option<kaeso_codecs::elevenlabs::ElevenLabsCall>,
     pub video: Option<super::videos::VideoIncoming>,
     pub generation: Option<super::hooks::GenerationCall>,
+    /// The eval run the request is part of.
+    pub eval_run: Option<uuid::Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -113,6 +116,17 @@ pub(super) struct Recording {
     step_wait: Option<Duration>,
     // `kaeso-limits` for the attempt that answered, or for the limit that refused it.
     limits: Option<HeaderValue>,
+    // The attempt's request counts as one its model is serving until the request ends.
+    busy: Option<super::in_flight::Busy>,
+    // A route compares the attempt's model by its measurements, so its answer adds to them.
+    measuring: Option<measurements::Measuring>,
+    // When the attempt saw its stream's first output, or had its whole reply.
+    first_output: Option<Instant>,
+    replied: Option<Instant>,
+    // The request as the consoles watching running requests see it, until it ends.
+    pub(super) live: Option<crate::services::running::Live>,
+    // Every try of every step, so a later one knows it retries or falls back.
+    attempts: u8,
 }
 
 impl Recording {
@@ -163,11 +177,29 @@ impl Recording {
     // attempt that failed before sending waited for no provider. Cooldowns only hold a step for
     // later requests and never wait, so no other wait of a step is the provider's.
     fn attempt_failed(&mut self, at: Instant) {
+        self.busy = None;
+        self.measuring = None;
         if let Some(sent) = self.sent_at.take() {
             self.waited = self
                 .waited
                 .saturating_add(at.saturating_duration_since(sent));
         }
+    }
+
+    // What a request a model answered adds to the model's measurements; a request it didn't
+    // answer, or one the app left, adds nothing.
+    fn sample(&self, o: &Outcome) -> Option<measurements::Sample> {
+        if !(200..300).contains(&o.status) || o.cancelled {
+            return None;
+        }
+        let timing = measurements::Timing {
+            sent: self.sent_at?,
+            first_output: self.first_output,
+            replied: self.replied,
+            ended: Instant::now(),
+        };
+        let usage = o.usage.as_ref().filter(|_| !o.usage_estimated);
+        Some(measurements::Sample::of(o.stream, timing, usage))
     }
 
     fn timing(&mut self) -> HeaderValue {
@@ -181,7 +213,25 @@ impl Recording {
         resp.headers_mut().insert(TIMING_HEADER, timing);
     }
 
+    // A request shows among the running ones once its project is known, from its key or session.
+    fn start_live(&mut self) {
+        if self.live.is_none()
+            && let Some(o) = &self.outcome
+        {
+            self.live = self.state.running.start(o, self.started);
+        }
+    }
+
+    fn learn(&self) {
+        if let (Some(live), Some(o)) = (&self.live, &self.outcome) {
+            live.learn(o);
+        }
+    }
+
     pub(super) async fn finish(mut self, status: u16) {
+        if let Some(live) = self.live.take() {
+            live.end(status);
+        }
         let elapsed = self.started.elapsed();
         if let Some(mut o) = self.outcome.take() {
             o.status = status;
@@ -225,6 +275,7 @@ impl Recording {
         tokio::sync::oneshot::Receiver<()>,
     ) {
         let (done, charged) = tokio::sync::oneshot::channel();
+        self.state.recent_input.note(&o, self.state.clock.now());
         let noted = if o.sources_noted {
             None
         } else {
@@ -234,6 +285,10 @@ impl Recording {
         };
         let (sink, state) = (self.sink.clone(), self.state.clone());
         let logging = self.logging.take();
+        let sample = self.measuring.take().and_then(|at| {
+            let sample = self.sample(&o)?;
+            Some((at, sample))
+        });
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await {
@@ -248,6 +303,11 @@ impl Recording {
             }
             crate::services::guardrails::rules::mask_logged(&mut o);
             sink.finish_charged(&state, o, done).await;
+            if let Some((at, sample)) = sample {
+                state
+                    .measurements
+                    .add(at.key(&state.valkey), sample, state.clock.now());
+            }
         });
         (noted, charged)
     }
@@ -255,6 +315,17 @@ impl Recording {
     pub(super) async fn finish_cancelled(mut self) {
         mark_cancelled(self.outcome());
         self.finish(499).await;
+    }
+
+    // An estimated input of a request the app left is priced with the provider's cache in mind.
+    pub(super) fn price_estimate_as_cached(&mut self) {
+        let now = self.state.clock.now();
+        let state = self.state.clone();
+        let o = self.outcome();
+        if let Some(mut usage) = o.usage.take() {
+            state.recent_input.price_as_cached(o, &mut usage, now);
+            o.usage = Some(usage);
+        }
     }
 
     pub(super) async fn finish_stalled(mut self) {
@@ -292,7 +363,11 @@ impl Drop for Recording {
             if let Some(input) = self.sent_input
                 && o.usage.is_none()
             {
-                o.usage = Some(kaeso_kpp::Usage::new(input, 0));
+                let mut usage = kaeso_kpp::Usage::new(input, 0);
+                self.state
+                    .recent_input
+                    .price_as_cached(&o, &mut usage, self.state.clock.now());
+                o.usage = Some(usage);
                 o.usage_estimated = true;
             }
             drop(self.hand_over(o));
@@ -311,8 +386,13 @@ pub(super) fn shutting_down() -> KppError {
 fn mark_cancelled(o: &mut Outcome) {
     o.cancelled = true;
     o.error_kind = Some(CLIENT_DISCONNECTED.to_owned());
-    o.error_message =
-        Some("The app closed the connection before the reply was complete.".to_owned());
+    // An eval's call has no app: only cancelling the eval stops it.
+    let message = if o.source == Source::Eval {
+        "The eval was cancelled before the reply was complete."
+    } else {
+        "The app closed the connection before the reply was complete."
+    };
+    o.error_message = Some(message.to_owned());
 }
 
 pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
@@ -357,6 +437,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         cancelled: false,
         stream_progress: None,
         usage_estimated: false,
+        searches_held: 0,
         content_kept: false,
         media_kept: false,
         media_reply: None,
@@ -366,11 +447,13 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         alias: None,
         line: None,
         fallbacks: Vec::new(),
+        chose: Vec::new(),
         gemini: None,
         image: None,
         transcription: None,
         elevenlabs: None,
         realtime: None,
+        settled: None,
         media: None,
         video: None,
         generation: None,
@@ -381,6 +464,8 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         log_masks: Vec::new(),
         reasoning_effort: None,
         sources_noted: false,
+        prompt: None,
+        eval_run_id: None,
     }
 }
 
@@ -507,6 +592,7 @@ async fn serve_attached(
     outcome.video = inc.video.as_ref().map(|v| v.call);
     outcome.generation = inc.generation;
     outcome.source = inc.source;
+    outcome.eval_run_id = inc.eval_run;
     outcome.caller.clone_from(&inc.caller);
     outcome.started_at = now;
     outcome.client_ip = inc.client_ip;
@@ -516,11 +602,12 @@ async fn serve_attached(
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
     outcome.trace = crate::services::otel::TraceParent::from_headers(&inc.headers);
+    let started = Instant::now();
     let mut rec = Recording {
         state: state.clone(),
         sink: state.sink.clone(),
         outcome: Some(outcome),
-        started: Instant::now(),
+        started,
         sent_at: None,
         waited: Duration::ZERO,
         reservation: Reservation::default(),
@@ -533,6 +620,12 @@ async fn serve_attached(
         serving: Some(crate::metrics::Serving::start()),
         step_wait: None,
         limits: None,
+        busy: None,
+        measuring: None,
+        first_output: None,
+        replied: None,
+        live: None,
+        attempts: 0,
     };
     let cut = state.in_flight.cut();
     let done = tokio::select! {
@@ -553,7 +646,7 @@ async fn serve_attached(
             rec.stamp_limits(&mut resp);
             let outcome = rec.outcome();
             // The start of a video job or an image generation is billed when the job ends.
-            if (outcome.source == super::hooks::Source::Playground || outcome.sees_cost)
+            if (outcome.source.from_console() || outcome.sees_cost)
                 && !crate::services::usage::billed_when_done(outcome)
             {
                 outcome.status = status;
@@ -592,6 +685,39 @@ async fn serve_attached(
 /// response cache hit, or `unknown` where the model has no price for what it made. Playground
 /// replies carry it, and model API replies whose key's owner may see the project's costs.
 pub const COST_HEADER: &str = "kaeso-cost";
+
+// What a reply's usage object says the request cost: the provider's own figure never reaches an
+// app, and Kaeso's goes to whoever may see the project's costs, unless the project turned it off.
+async fn shown_cost(
+    state: &AppState,
+    outcome: &Outcome,
+    cached: bool,
+) -> Option<crate::services::usage::ShownCost> {
+    use crate::services::exchange_rates::Money;
+    let sees = outcome.source.from_console() || outcome.sees_cost;
+    let caller = outcome.caller.as_ref().filter(|_| sees)?;
+    let currency = response_cache::usage_cost_currency(state, caller.project_id).await?;
+    let local = Some(Money::of(state, &currency)).filter(|m| !m.is_usd());
+    crate::services::usage::ShownCost::of(outcome, cached, local)
+}
+
+// A whole reply says what its request log records, so it is priced once the usage is recorded,
+// from the usage the log prices: Kaeso's estimate where the provider left counts out, with the
+// searches it held.
+async fn reply_pricer(state: &AppState, outcome: &Outcome, cached: bool) -> kaeso_codecs::Pricer {
+    let shown = shown_cost(state, outcome, cached).await;
+    let usage = crate::services::usage::costed(outcome).0;
+    kaeso_codecs::Pricer::fixed(shown.and_then(|s| s.cost(&usage)))
+}
+
+// A stream's cost follows the usage it ends with; a stream without one leaves the cost out, as
+// Kaeso estimates its counts only after the app has the end.
+async fn stream_pricer(state: &AppState, outcome: &Outcome) -> kaeso_codecs::Pricer {
+    match shown_cost(state, outcome, false).await {
+        Some(shown) => kaeso_codecs::Pricer::new(move |usage| shown.cost(usage)),
+        None => kaeso_codecs::Pricer::fixed(None),
+    }
+}
 
 fn cost_header(outcome: &Outcome, resp: &mut Response) {
     let value = if crate::services::usage::cost_known(outcome) {
@@ -962,7 +1088,7 @@ fn text_not_kept(id: &str) -> KppError {
 
 // Kaeso keeps no conversations, and a thread at Anthropic under the organization's key could be
 // continued from any of its projects; the SDKs' tool runners go on without one.
-fn no_threads() -> KppError {
+pub(super) fn no_threads() -> KppError {
     KppError::unsupported(
         kaeso_codecs::anthropic_messages::THREAD,
         "Kaeso keeps no message threads; send the whole conversation without `thread`.",
@@ -1022,7 +1148,29 @@ async fn logged_upload<R: Clone + Send + 'static>(
     off_thread(bytes, move || write(&request, keep)).await.ok()
 }
 
-fn unread_encoding(refused: Refused) -> KppError {
+pub(super) fn unread_body(e: &axum::Error, limit: usize) -> KppError {
+    if crate::http::body_timeout::timed_out(e) {
+        error(
+            ErrorKind::InvalidRequest,
+            400,
+            "The request body did not arrive in time; send it again.",
+        )
+    } else if crate::http::body::over_limit(e) {
+        error(
+            ErrorKind::RequestTooLarge,
+            413,
+            format!("The request body is larger than {limit} bytes."),
+        )
+    } else {
+        error(
+            ErrorKind::InvalidRequest,
+            400,
+            "The request body broke off before it was complete; send it again.",
+        )
+    }
+}
+
+pub(super) fn unread_encoding(refused: Refused) -> KppError {
     let message = match refused {
         Refused::Unsupported(coding) => format!(
             "Kaeso reads request bodies sent as `gzip` or `zstd`, not `{}`.",
@@ -1038,7 +1186,7 @@ fn unread_encoding(refused: Refused) -> KppError {
 
 // The hold goes into the blocking decompression and comes back with it, so a request that
 // is dropped meanwhile keeps its memory counted until the decompression ends.
-async fn decompressed(
+pub(super) async fn decompressed(
     encoding: Encoding,
     raw: Bytes,
     cap: usize,
@@ -1055,7 +1203,7 @@ async fn decompressed(
     .await
 }
 
-fn undecodable(failed: Failed, encoding: Encoding, limit: usize) -> KppError {
+pub(super) fn undecodable(failed: Failed, encoding: Encoding, limit: usize) -> KppError {
     match failed {
         Failed::TooLarge => error(
             ErrorKind::RequestTooLarge,
@@ -1091,7 +1239,7 @@ where
     })
 }
 
-fn refused(u: capability::Unsupported) -> KppError {
+pub(super) fn refused(u: capability::Unsupported) -> KppError {
     let mut e = KppError::unsupported(u.capability, u.message).with_status(400);
     if let Some(p) = u.param {
         e = e.with_param(p);
@@ -1106,6 +1254,39 @@ fn no_such_model(model: &str) -> KppError {
         ErrorKind::NotFound,
         404,
         format!("The model `{model}` does not exist or this key may not use it."),
+    )
+    .with_param("model")
+}
+
+pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
+    alias.route.models().iter().any(|m| access.allows(m.uuid()))
+}
+
+// Only aliases with a model the key may use are named, as `/v1/models` lists only those.
+pub(super) fn spelled_like(
+    model: &str,
+    aliases: &[String],
+    catalogue: &Catalogue,
+    access: &Access<'_>,
+) -> KppError {
+    let mut usable: Vec<&str> = aliases
+        .iter()
+        .filter(|name| catalogue.alias(name).is_some_and(|a| usable(a, access)))
+        .map(String::as_str)
+        .collect();
+    usable.sort_unstable();
+    let spans: Vec<String> = usable.iter().map(|a| format!("`{a}`")).collect();
+    let named = match spans.split_last() {
+        None => return no_such_model(model),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+    };
+    error(
+        ErrorKind::NotFound,
+        404,
+        format!(
+            "The model `{model}` does not exist or this key may not use it; it could mean {named}."
+        ),
     )
     .with_param("model")
 }
@@ -1164,9 +1345,23 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let caller = match caller {
         Some(c) => c,
         None => {
-            let key = auth::authenticate(state, &headers, client_ip)
-                .await
-                .map_err(|e| Failure::new(e, Stage::Caller))?;
+            let key = match auth::identify(state, &headers, client_ip).await {
+                Ok(key) => key,
+                Err(refused) => {
+                    if let Some(b) = refused.blocked
+                        && let Some(project_id) = b.project_id
+                    {
+                        rec.outcome().caller = Some(Caller {
+                            org_id: b.org_id,
+                            project_id,
+                            key_id: Some(b.key_id),
+                            user_id: b.user_id,
+                            service_account_id: b.service_account_id,
+                        });
+                    }
+                    return Err(Failure::new(refused.err, Stage::Caller));
+                }
+            };
             let rights = crate::auth::keys::project_rights(&key);
             rec.outcome().sees_cost = rights.contains(kaeso_core::rights::ProjectRight::CostsView);
             rec.outcome().sees_limits =
@@ -1182,12 +1377,13 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     };
     rec.outcome().caller = Some(caller.clone());
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
+    rec.start_live();
     let at = |stage: Stage| move |e: KppError| Failure::new(e, stage.clone());
 
     let encoding = match source {
         Source::Api => decompress::encoding(&headers)
             .map_err(|r| Failure::new(unread_encoding(r), Stage::Request))?,
-        Source::Playground | Source::Observed => Encoding::Identity,
+        Source::Playground | Source::Eval | Source::Observed => Encoding::Identity,
     };
     let decision_upload = kind == RequestKind::Decide
         && headers
@@ -1204,28 +1400,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         preload(state, caller.org_id, caller.project_id),
     );
     rec.outcome().upload = Some(upload);
-    let body = read.map_err(|e| {
-        let refused = if crate::http::body_timeout::timed_out(&e) {
-            error(
-                ErrorKind::InvalidRequest,
-                400,
-                "The request body did not arrive in time; send it again.",
-            )
-        } else if crate::http::body::over_limit(&e) {
-            error(
-                ErrorKind::RequestTooLarge,
-                413,
-                format!("The request body is larger than {limit} bytes."),
-            )
-        } else {
-            error(
-                ErrorKind::InvalidRequest,
-                400,
-                "The request body broke off before it was complete; send it again.",
-            )
-        };
-        Failure::new(refused, Stage::Request)
-    })?;
+    let body = read.map_err(|e| Failure::new(unread_body(&e, limit), Stage::Request))?;
     let holder = caller
         .key_id
         .or(caller.user_id)
@@ -1399,6 +1574,12 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     {
         return Err(at(Stage::Request)(no_threads()));
     }
+    // Filled in before anything reads the request, so the model, guardrails, limits, cache and
+    // cost all see the prompt's text and settings.
+    rec.outcome().prompt =
+        crate::services::prompts::apply(state, caller.project_id, ingress, &headers, &mut req)
+            .await
+            .map_err(at(Stage::Request))?;
     req.validate().map_err(at(Stage::Request))?;
     if let Request::Video(r) = &req {
         super::videos::refuse_sora(r).map_err(at(Stage::Request))?;
@@ -1450,6 +1631,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let stream = !req.stream_mode().is_off();
     rec.outcome().stream = stream;
     rec.outcome().requested_model = Some(req.model().to_owned());
+    rec.learn();
     if stream_only && !stream {
         return Err(Failure::new(
             error(
@@ -1484,6 +1666,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                 ResolveError::Ambiguous { name, .. } => Failure::new(
                     error(ErrorKind::InvalidRequest, 400, e.to_string()).with_param("model"),
                     Stage::AmbiguousModel(name.clone()),
+                ),
+                ResolveError::SpelledLikeSeveral { name, aliases } => Failure::new(
+                    spelled_like(
+                        name,
+                        aliases,
+                        &models.catalogue,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnknownModel(name.clone()),
                 ),
             })?,
     };
@@ -1528,6 +1719,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         &mut req,
     ))
     .await?;
+    // Speech is priced by its characters, which the guardrails may have changed.
+    if let (Some(_), Request::Speech(r)) = (&guards, &req) {
+        rec.outcome().media = Some(super::media::units_of_speech(r));
+    }
     let sh = Shared {
         ingress,
         kind,
@@ -1586,8 +1781,9 @@ async fn preload(state: &AppState, org: Uuid, project: Uuid) {
 }
 
 // The request phase: the project's guardrails see the decoded request once, before the response
-// cache and the first step, so a blocked prompt is never answered and every step of an alias
-// gets the checked request. Only chat requests are checked.
+// cache and the first step, so a blocked prompt is never answered, the cache keys on the checked
+// text and every step of an alias gets the checked request. A request without text for them, a
+// transcription or a voice change, passes unchecked.
 async fn guard_request(
     state: &AppState,
     rec: &mut Recording,
@@ -1595,7 +1791,7 @@ async fn guard_request(
     (source, ingress, request_bytes): (Source, DialectId, usize),
     req: &mut Request,
 ) -> Result<Option<Guards>, Failure> {
-    let Request::Generate(g) = req else {
+    let Some(endpoint) = crate::services::guardrails::endpoints::Endpoint::of(req) else {
         return Ok(None);
     };
     let armed = crate::services::guardrails::of_project(state, caller.project_id)
@@ -1620,15 +1816,16 @@ async fn guard_request(
         service_account: caller
             .service_account_id
             .map(|s| ServiceAccountId::from_uuid(s).to_string()),
-        model: g.model.clone(),
+        model: req.model().to_owned(),
         format: ingress.as_str(),
         source: source.as_str(),
+        endpoint,
         request_bytes,
     };
     let mut runs = Vec::new();
     let mut masks = crate::services::guardrails::Masks::default();
     let checked = Box::pin(crate::services::guardrails::check_request(
-        state, &armed, &ctx, g, &mut runs, &mut masks,
+        state, &armed, &ctx, req, &mut runs, &mut masks,
     ))
     .await;
     rec.outcome().guardrails = runs;
@@ -1729,7 +1926,7 @@ impl Shared<'_> {
 /// `off` keeps a request's content and media out of the request log: `kaeso-log-content`.
 pub const LOG_CONTENT_HEADER: &str = "kaeso-log-content";
 
-fn content_off(headers: &HeaderMap) -> Result<bool, KppError> {
+pub(super) fn content_off(headers: &HeaderMap) -> Result<bool, KppError> {
     match headers.get(LOG_CONTENT_HEADER).map(|v| v.to_str().map(str::trim)) {
         None => Ok(false),
         Some(Ok(v)) if v.eq_ignore_ascii_case("off") => Ok(true),
@@ -1821,8 +2018,13 @@ fn sent_effort(req: &Request) -> Option<String> {
 }
 
 fn begin_attempt(rec: &mut Recording) {
+    rec.attempts = rec.attempts.saturating_add(1);
     rec.sent_input = None;
     rec.sent_at = None;
+    rec.busy = None;
+    rec.measuring = None;
+    rec.first_output = None;
+    rec.replied = None;
     rec.keep_in_cache = None;
     let o = rec.outcome();
     o.egress = None;
@@ -2058,7 +2260,7 @@ fn instead_of_retired<'a>(state: &AppState, sh: &Shared<'a>, entry: &Entry) -> R
     }
 }
 
-fn retired_model(entry: &Entry, lifecycle: &kaeso_core::kpmr::Lifecycle) -> KppError {
+pub(super) fn retired_model(entry: &Entry, lifecycle: &kaeso_core::kpmr::Lifecycle) -> KppError {
     let name = format!("{}/{}", entry.provider, entry.model_id);
     let day = lifecycle.shutdown_on.map(kaeso_core::kpmr::day::format);
     let message = match (day, lifecycle.replacement.as_deref()) {
@@ -2567,7 +2769,11 @@ async fn attempt(
     let restored_tokens =
         kaeso_core::estimate::tokens_of_bytes(u64::try_from(restored_bytes).unwrap_or(u64::MAX));
 
-    let worst = WorstCase::continuing(
+    let provider_run =
+        kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
+    let searches = provider_run.as_ref().map_or(0, |run| run.searches);
+    rec.outcome().searches_held = searches;
+    let worst = WorstCase::running(
         &req,
         request_bytes,
         keeping
@@ -2579,6 +2785,7 @@ async fn attempt(
             .saturating_add(restored_tokens),
         &eff.fields,
         &eff.provider,
+        provider_run.clone().unwrap_or_default(),
     );
     let (worst, spend_bounded) = match &req {
         Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
@@ -2605,13 +2812,14 @@ async fn attempt(
             },
             &eff.model_id,
         )
-        .or_else(|| kaeso_core::cost::unpriced(&req, plan.dialect, eff.provider.responses())),
+        .or(provider_run.err()),
         sends_audio: match &req {
             Request::Transcription(_) => true,
             Request::Speech(s) => s.audio.is_some(),
             Request::Generate(_) => heard,
             _ => false,
         },
+        runs_searches: searches > 0,
     };
     if !rec.admitted {
         rec.reservation = match state.limits.admit(state, &admission).await {
@@ -2635,13 +2843,16 @@ async fn attempt(
         if response_cache::directive(headers).only_if_cached {
             return Err(fail(Stage::NotCached)(not_cached()));
         }
-        let ectx = egress_ctx(
+        let mut ectx = egress_ctx(
             &app_req,
             &eff.provider,
             plan.dialect,
             &eff.model_id,
             ModelFlags::of(&plan),
         );
+        if let Some(family) = &eff.family {
+            ectx = ectx.with_family(family.clone());
+        }
         let mut generate = g.clone();
         // Anthropic's format needs an output limit, and OpenAI Responses refuses one below 16.
         generate.sampling.max_output_tokens.get_or_insert(16);
@@ -2730,6 +2941,9 @@ async fn attempt(
         &eff.model_id,
         ModelFlags::of(&plan),
     );
+    if let Some(family) = &eff.family {
+        ectx = ectx.with_family(family.clone());
+    }
     if let Some(videos) = eff.provider.videos(&eff.model_id) {
         ectx = ectx.with_videos_profile(videos.profile);
     }
@@ -2770,6 +2984,10 @@ async fn attempt(
     }
     ectx.left_out.splice(0..0, plan.left_out.iter().cloned());
     ectx.adapted.splice(0..0, plan.adapted.iter().cloned());
+    for named in [&mut ectx.left_out, &mut ectx.adapted] {
+        let mut seen = std::collections::HashSet::new();
+        named.retain(|field| seen.insert(field.clone()));
+    }
     rec.outcome().cache_breakpoints = ectx.cache_breakpoints;
     rec.outcome().reasoning_effort = sent_effort(&req);
     if !ectx.left_out.is_empty() {
@@ -2849,9 +3067,11 @@ async fn attempt(
             if let Some(g) = sh.guards {
                 g.restore(&mut stored.reply);
             }
-            let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req)).with_created_at(
-                u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
-            );
+            let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
+                .with_created_at(
+                    u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
+                )
+                .with_pricer(reply_pricer(state, rec.outcome(), true).await);
             return replay(state, rec, stored, &encode_ctx, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply));
@@ -2938,6 +3158,24 @@ async fn attempt(
     let sent_at = Instant::now();
     rec.sent_at = Some(sent_at);
     rec.outcome().overhead = Some(rec.own_time(sent_at));
+    if let (Some(live), Some(o)) = (&rec.live, &rec.outcome) {
+        use crate::services::running::Phase;
+        let phase = match (again, rec.attempts) {
+            (Some(_), _) => Phase::Retrying,
+            (None, 0 | 1) => Phase::Waiting,
+            (None, _) => Phase::FallingBack,
+        };
+        live.sending(o, phase, estimate::tokens_of_bytes(sent));
+    }
+    rec.busy = Some(state.in_flight.serve(measurements::busy_key(
+        caller.org_id,
+        &entry.provider,
+        entry.called(),
+    )));
+    rec.measuring = models
+        .catalogue
+        .measured(entry)
+        .then(|| measurements::Measuring::of(caller.org_id, entry));
     let gathers = streams_upstream && !stream && kind == RequestKind::Generate;
     let deadline = tokio::time::Instant::now() + timeouts.request;
     let late = |_: tokio::time::error::Elapsed| {
@@ -3011,6 +3249,9 @@ async fn attempt(
         held.keep(kept);
     }
     rec.outcome().ttfb = Some(sent_at.elapsed());
+    if matches!(resp.body, ResponseBody::Full(_)) {
+        rec.replied = Some(Instant::now());
+    }
     rec.outcome().upstream_request_id = resp
         .headers
         .get("request-id")
@@ -3046,7 +3287,7 @@ async fn attempt(
     {
         media.characters = billed;
     }
-    let encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
+    let mut encode_ctx = EncodeCtx::for_request(Arc::clone(&app_req))
         .with_created_at(u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0));
     let status = resp.status;
     let success = (200..300).contains(&status);
@@ -3079,6 +3320,7 @@ async fn attempt(
         asked: sent_req.map(|req| (app_req, req)),
         platform: platform.clone(),
         flags: ModelFlags::of(&plan),
+        family: eff.family.clone(),
         timeouts,
         sent_bytes,
     };
@@ -3110,6 +3352,7 @@ async fn attempt(
                 }
                 stream::Gathered::Broken(err) => fail(Stage::Reply)(err),
             })?;
+            rec.replied = Some(Instant::now());
             let (mut reply, read) = reply;
             if let Err(e) =
                 Box::pin(guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
@@ -3131,6 +3374,7 @@ async fn attempt(
             {
                 r.usage = usage.clone();
             }
+            encode_ctx.pricer = Some(reply_pricer(state, rec.outcome(), false).await);
             let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
             keep_and_answer(state, rec, reply, out, carry, &served)
                 .await
@@ -3138,6 +3382,7 @@ async fn attempt(
         }
         ResponseBody::Stream(mut chunks) if success => {
             ectx.preserve_wire = ingress == plan.dialect;
+            encode_ctx.pricer = Some(stream_pricer(state, rec.outcome()).await);
             let media_type = dispatch::stream_media_type(ingress, &encode_ctx);
             let is_sse = media_type.starts_with("text/event-stream");
             let checks_replies = kind == RequestKind::Generate
@@ -3208,6 +3453,8 @@ async fn attempt(
                         }
                     }
                 };
+                // Output came, or Kaeso stopped waiting for it at the keepalive interval.
+                rec.first_output = Some(Instant::now());
                 if let Some(mut err) = peek_err {
                     redact_key_fragments(&mut err);
                     count_upstream_error(err.kind.as_str(), provider);
@@ -3292,6 +3539,12 @@ async fn attempt(
                 serving: rec.serving.take(),
                 step_wait: None,
                 limits: None,
+                busy: rec.busy.take(),
+                measuring: rec.measuring.take(),
+                first_output: rec.first_output,
+                replied: None,
+                live: rec.live.take(),
+                attempts: rec.attempts,
             };
             let keepalive = state.config.streams.keepalive_interval;
             let carry = carry.map(|c| continuity::StreamCarry::new(state.clone(), c));
@@ -3553,6 +3806,8 @@ async fn attempt(
             if let Some(g) = sh.guards {
                 g.restore(&mut reply);
             }
+            record_usage(rec, &reply, counter).await;
+            encode_ctx.pricer = Some(reply_pricer(state, rec.outcome(), false).await);
             let (reply, out, media_type) = off_thread(size, move || {
                 let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
                 let media_type = dispatch::response_media_type(ingress, &reply, &encode_ctx);
@@ -3563,30 +3818,50 @@ async fn attempt(
             if matches!(kind, RequestKind::Speech | RequestKind::Transcription) {
                 rec.outcome().content_type = Some(media_type);
             }
-            reply_with(state, rec, reply, out, counter, carry, &served)
+            keep_and_answer(state, rec, reply, out, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply))
         }
     }
 }
 
-fn ready(
+// Whether a request that moves on to `from` reaches a model it can try now. It passes models
+// as the route does: unknown ones and ones the caller may not use are passed, a held one is
+// left by its exit for the reason it is held, and a held one without such an exit would be
+// tried, so the request stops there.
+fn reaches_ready(
+    plan: &[route::Planned<'_>],
+    from: usize,
     sh: &Shared<'_>,
     access: &Access<'_>,
     held: &cooldowns::Lookup,
     project: Uuid,
-    model: CatalogueModelId,
     now: OffsetDateTime,
 ) -> bool {
-    sh.models.catalogue.model(model).is_some_and(|entry| {
-        let provider = entry.provider.to_string();
+    let mut i = from;
+    while let Some(p) = plan.get(i) {
+        let Some(entry) = sh.models.catalogue.model(p.step.model) else {
+            i += 1;
+            continue;
+        };
+        if !access.allows(entry.id) {
+            i += 1;
+            continue;
+        }
         let at = cooldowns::Step {
             project,
-            provider: &provider,
+            provider: &entry.provider,
             model: entry.id,
         };
-        access.allows(entry.id) && held.held(&at, now).is_none()
-    })
+        match held.held(&at, now) {
+            None => return true,
+            Some(h) => match p.next(h.reason) {
+                Some(to) if to > i => i = to,
+                _ => return false,
+            },
+        }
+    }
+    false
 }
 
 async fn hold(
@@ -3729,6 +4004,7 @@ async fn route(
     let caller = sh.caller;
     let listed = header_list(sh.headers);
     let uses = route::features_of(&req);
+    let unmeasured = route::Scores::default();
     let facts = route::Facts {
         alias: alias.id,
         request: rec.outcome().request_id.uuid(),
@@ -3742,20 +4018,61 @@ async fn route(
         input_tokens: estimate::tokens_of_bytes(
             u64::try_from(sh.request_bytes).unwrap_or(u64::MAX),
         ),
+        scores: &unmeasured,
         key: caller.key_id.map(ApiKeyId::from_uuid),
         member: caller.user_id.map(UserId::from_uuid),
         service_account: caller.service_account_id.map(ServiceAccountId::from_uuid),
     };
-    let plan = alias.route.plan(&facts);
+    let catalogue = &sh.models.catalogue;
     let access = sh
         .models
         .access(caller.key_id, caller.user_id, caller.service_account_id);
+    let compared =
+        measurements::Compared::of(&state.valkey, caller.org_id, &alias.route, catalogue);
+    // A route without a `best` step asks about the models this request can reach; one with
+    // such a step reaches them in an order the numbers decide, so it asks about all.
+    let unranked = match &compared {
+        None => Some(alias.route.plan(&facts)),
+        Some(_) => None,
+    };
+    let reached: Vec<CatalogueModelId> = match (&compared, &unranked) {
+        (Some(c), _) => c.models().collect(),
+        (None, Some(plan)) => plan.iter().map(|p| p.step.model).collect(),
+        (None, None) => Vec::new(),
+    };
     let app_req = Arc::new(req);
+    // Counting tokens walks the whole request, megabytes from a coding agent: only a comparison
+    // by cost needs it, and it runs off the runtime as a translation does.
+    let input = match &compared {
+        Some(c) if c.counts_input() => {
+            let counted = app_req.clone();
+            off_thread(sh.request_bytes, move || match counted.as_ref() {
+                Request::Generate(g) => estimate::input_tokens(g),
+                _ => None,
+            })
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(facts.input_tokens)
+        }
+        _ => facts.input_tokens,
+    };
+    let ask = match app_req.as_ref() {
+        Request::Generate(g) => measurements::Ask {
+            input,
+            cap: g.sampling.max_output_tokens.map(u64::from),
+            streamed: uses.contains(&route::Feature::Streaming),
+        },
+        _ => measurements::Ask {
+            input,
+            ..measurements::Ask::default()
+        },
+    };
     let request_id = rec.outcome().request_id.to_string();
-    let providers: Vec<(String, Uuid)> = plan
+    let providers: Vec<(String, Uuid)> = reached
         .iter()
-        .filter_map(|p| sh.models.catalogue.model(p.step.model))
-        .map(|e| (e.provider.to_string(), e.id))
+        .filter_map(|m| catalogue.model(*m))
+        .map(|e| (e.provider.clone(), e.id))
         .collect();
     let steps: Vec<cooldowns::Step<'_>> = providers
         .iter()
@@ -3765,22 +4082,68 @@ async fn route(
             model: *model,
         })
         .collect();
-    let mut held_steps = state
+    let measured = compared
+        .as_ref()
+        .map(measurements::Compared::keys)
+        .unwrap_or_default();
+    let stale = state.measurements.stale(&measured, state.clock.now());
+    let (mut held_steps, read) = state
         .cooldowns
-        .lookup(&state.valkey, &steps, state.clock.now())
+        .lookup_with(&state.valkey, &steps, &stale, state.clock.now())
         .await;
+    let records = state
+        .measurements
+        .records(&measured, &stale, read, state.clock.now());
+    let scores = compared.as_ref().map(|c| {
+        c.scores(
+            state,
+            catalogue,
+            &sh.models.providers,
+            ask,
+            records.as_deref(),
+            state.clock.now(),
+            &|m| access.allows(m.uuid()),
+        )
+    });
+    let plan = match (unranked, &scores) {
+        (Some(plan), _) => plan,
+        (None, Some(scores)) => alias.route.plan(&route::Facts { scores, ..facts }),
+        (None, None) => alias.route.plan(&facts),
+    };
+    let shows_cost = {
+        let o = rec.outcome();
+        o.chose.clear();
+        o.sees_cost || o.source.from_console()
+    };
     let mut failed: Vec<FellBack> = Vec::new();
     let mut walked: Vec<Walked> = Vec::new();
     let mut last: Option<Failure> = None;
     let mut refused = false;
-    for (i, planned) in plan.iter().enumerate() {
+    let mut i = 0;
+    while let Some(planned) = plan.get(i) {
+        for ranked in &planned.passed {
+            let chose = chose(ranked, catalogue);
+            walked.push(Walked {
+                path: chose.path.clone(),
+                model: None,
+                tried: None,
+                best: Some(if shows_cost {
+                    chose.clone()
+                } else {
+                    chose.clone().without_costs()
+                }),
+            });
+            rec.outcome().chose.push(chose);
+        }
         let step = planned.step;
-        let Some(entry) = sh.models.catalogue.model(step.model) else {
+        let Some(entry) = catalogue.model(step.model) else {
             walked.push(Walked {
                 path: planned.path.clone(),
                 model: None,
                 tried: None,
+                best: None,
             });
+            i += 1;
             continue;
         };
         if !access.allows(entry.id) {
@@ -3789,7 +4152,9 @@ async fn route(
                 path: planned.path.clone(),
                 model: None,
                 tried: None,
+                best: None,
             });
+            i += 1;
             continue;
         }
         let model = format!("{}/{}", entry.provider, entry.model_id);
@@ -3801,17 +4166,8 @@ async fn route(
         };
         let now = state.clock.now();
         if let Some(held) = held_steps.held(&at, now)
-            && step.fall_back_on.contains(&held.reason)
-            && plan.get(i + 1..).unwrap_or_default().iter().any(|p| {
-                ready(
-                    sh,
-                    &access,
-                    &held_steps,
-                    caller.project_id,
-                    p.step.model,
-                    now,
-                )
-            })
+            && let Some(to) = planned.next(held.reason)
+            && reaches_ready(&plan, to, sh, &access, &held_steps, caller.project_id, now)
         {
             tracing::debug!(alias = %alias.name, %model, reason = held.reason.as_str(), "an alias step failed moments ago; skipping it");
             metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => provider_id.clone(), "reason" => held.reason.as_str())
@@ -3820,6 +4176,7 @@ async fn route(
                 path: planned.path.clone(),
                 model: Some(model.clone()),
                 tried: None,
+                best: None,
             });
             failed.push(FellBack {
                 catalogue_model_id: entry.id,
@@ -3832,6 +4189,7 @@ async fn route(
                 skipped: true,
                 retried: false,
             });
+            i = to;
             continue;
         }
         let began = Instant::now();
@@ -3856,6 +4214,7 @@ async fn route(
                         duration_ms: None,
                         tries: sent,
                     }),
+                    best: None,
                 });
                 return Ok(done.with_route(&walked));
             }
@@ -3873,6 +4232,7 @@ async fn route(
                 duration_ms: Some(took),
                 tries: sent,
             }),
+            best: None,
         });
         if let Some((reach, held)) = hold(state, &at, &failure, status).await {
             if failure.stage == Stage::PlanLimit && failure.err.retry_after.is_none() {
@@ -3880,15 +4240,13 @@ async fn route(
             }
             held_steps.add(&at, reach, held);
         }
-        let falls = i + 1 < plan.len()
-            && matches!(classify(&failure), Next::Fall(why) if step.fall_back_on.contains(&why));
-        if !falls {
+        let (why, next) = match classify(&failure) {
+            Next::Fall(why) => (why.as_str(), planned.next(why)),
+            Next::Stop => ("stop", None),
+        };
+        let Some(to) = next else {
             failure.served.route = walked;
             return Err(failure);
-        }
-        let why = match classify(&failure) {
-            Next::Fall(why) => why.as_str(),
-            Next::Stop => "stop",
         };
         let said = failure.logged();
         tracing::info!(alias = %alias.name, %model, status, reason = why, error = %said.message, "an alias step failed; falling back");
@@ -3909,6 +4267,7 @@ async fn route(
         rec.admitted = false;
         state.limits.release(state, &held, &request_id).await;
         last = Some(failure);
+        i = to;
     }
     match last {
         Some(mut failure) => {
@@ -3917,11 +4276,15 @@ async fn route(
             failure.served.route = walked;
             Err(failure)
         }
+        // The name the app sent, never the alias's own: a key that may use none of its models
+        // could otherwise learn an alias's name from a display name such as `Opus 5.5`.
         None if refused => {
-            let mut f = Failure::new(
-                no_such_model(&alias.name),
-                Stage::ModelAccess(alias.name.clone()),
-            );
+            let asked = rec
+                .outcome()
+                .requested_model
+                .clone()
+                .unwrap_or_else(|| alias.name.clone());
+            let mut f = Failure::new(no_such_model(&asked), Stage::ModelAccess(asked));
             f.served.route = walked;
             Err(f)
         }
@@ -3933,6 +4296,38 @@ async fn route(
             f.served.route = walked;
             Err(f)
         }
+    }
+}
+
+// What a `best` step chose, naming only the models the caller may use.
+pub(super) fn chose(
+    ranked: &route::Ranked,
+    catalogue: &kaeso_core::catalogue::resolve::Catalogue,
+) -> Chose {
+    Chose {
+        path: ranked.path.clone(),
+        by: ranked.by,
+        branch: ranked
+            .ranking
+            .order
+            .first()
+            .and_then(|b| u32::try_from(*b).ok())
+            .unwrap_or(0),
+        explored: ranked.ranking.explored,
+        branches: ranked
+            .ranking
+            .candidates
+            .iter()
+            .map(|c| ChoseBranch {
+                model: c
+                    .model
+                    .filter(|_| c.usable)
+                    .and_then(|m| catalogue.model(m))
+                    .map(|e| format!("{}/{}", e.provider, e.model_id)),
+                value: c.value,
+                samples: c.samples,
+            })
+            .collect(),
     }
 }
 
@@ -4261,7 +4656,7 @@ pub(super) struct ModelFlags {
 }
 
 impl ModelFlags {
-    fn of(plan: &kaeso_core::catalogue::capability::Plan) -> Self {
+    pub(super) fn of(plan: &kaeso_core::catalogue::capability::Plan) -> Self {
         ModelFlags {
             adaptive_thinking: plan.adaptive_thinking,
             thinking_binding: plan.thinking_binding,

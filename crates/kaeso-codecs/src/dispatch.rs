@@ -356,6 +356,7 @@ pub fn encode_request(
     dispatch!(dialect, encode_request(req, ctx))?
 }
 
+/// Decodes a reply, and puts the model's family ([`EgressCtx::family`]) on the reasoning in it.
 pub fn decode_response(
     dialect: DialectId,
     status: u16,
@@ -363,14 +364,98 @@ pub fn decode_response(
     body: &[u8],
     ctx: &EgressCtx,
 ) -> Result<Reply, KppError> {
-    dispatch!(dialect, decode_response(status, headers, body, ctx))?
+    let mut reply = dispatch!(dialect, decode_response(status, headers, body, ctx))??;
+    if let (Some(family), Reply::Generate(r)) = (&ctx.family, &mut reply) {
+        let origin = ctx.origin(dialect);
+        for b in &mut r.blocks {
+            if let kaeso_kpp::Block::Reasoning(rb) = b {
+                stamp(rb.origin.as_mut(), &mut rb.opaque, &origin, family);
+            }
+        }
+    }
+    Ok(reply)
 }
 
+/// A stream decoder that puts the model's family ([`EgressCtx::family`]) on the reasoning in
+/// its events.
 pub fn stream_decoder(
     dialect: DialectId,
     ctx: &EgressCtx,
 ) -> Result<Box<dyn StreamDecoder>, KppError> {
-    dispatch!(dialect, stream_decoder(ctx))
+    let inner = dispatch!(dialect, stream_decoder(ctx))?;
+    Ok(match &ctx.family {
+        Some(family) => Box::new(Stamped {
+            inner,
+            origin: ctx.origin(dialect),
+            family: family.clone(),
+        }),
+        None => inner,
+    })
+}
+
+// Only reasoning carries the family, so a logged reply grows by it only where it matters; data
+// of another origin, such as a reasoning blob a provider echoed, keeps its own.
+fn stamp(
+    origin: Option<&mut kaeso_kpp::Origin>,
+    opaque: &mut [kaeso_kpp::Opaque],
+    decoded: &kaeso_kpp::Origin,
+    family: &str,
+) {
+    if let Some(o) = origin
+        && *o == *decoded
+    {
+        o.family = Some(family.to_owned());
+    }
+    for o in opaque.iter_mut().filter(|o| o.origin == *decoded) {
+        o.origin.family = Some(family.to_owned());
+    }
+}
+
+struct Stamped {
+    inner: Box<dyn StreamDecoder>,
+    origin: kaeso_kpp::Origin,
+    family: String,
+}
+
+impl Stamped {
+    fn stamped(&self, mut events: Vec<kaeso_kpp::StreamEvent>) -> Vec<kaeso_kpp::StreamEvent> {
+        use kaeso_kpp::{BlockHeader, Delta, StreamEvent};
+        for e in &mut events {
+            match e {
+                StreamEvent::BlockStart(s) => {
+                    if let BlockHeader::Reasoning(h) = &mut s.block {
+                        stamp(h.origin.as_mut(), &mut h.opaque, &self.origin, &self.family);
+                    }
+                }
+                StreamEvent::BlockDelta(d) => {
+                    if let Delta::Opaque(o) = &mut d.delta {
+                        stamp(None, std::slice::from_mut(o), &self.origin, &self.family);
+                    }
+                }
+                _ => {}
+            }
+        }
+        events
+    }
+}
+
+impl crate::codec::sealed::Sealed for Stamped {}
+
+impl StreamDecoder for Stamped {
+    fn feed(&mut self, bytes: &[u8]) -> Vec<kaeso_kpp::StreamEvent> {
+        let events = self.inner.feed(bytes);
+        self.stamped(events)
+    }
+
+    fn finish(&mut self) -> Vec<kaeso_kpp::StreamEvent> {
+        let events = self.inner.finish();
+        self.stamped(events)
+    }
+
+    fn flush(&mut self) -> Vec<kaeso_kpp::StreamEvent> {
+        let events = self.inner.flush();
+        self.stamped(events)
+    }
 }
 
 pub fn decode_error(

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures::future::BoxFuture;
 
@@ -12,16 +13,18 @@ use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitMeasure, LimitPeriod};
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits::{self as store, MediaSums, UsageRow};
 use kaeso_store::pg::notifications;
-use kaeso_store::pg::usage as store_usage;
+use kaeso_store::pg::usage::ToolUsageRow;
 use rust_decimal::Decimal;
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::model_api::hooks::{Caller, Outcome, Sink};
+use crate::model_api::hooks::{Caller, Outcome, Settled, Sink};
 use crate::platform::audit::Action;
 use crate::services::limits::{self as engine, Charge};
 use crate::services::notifications::system;
 use crate::state::AppState;
+
+pub mod spool;
 
 type BatchKey = (
     Date,
@@ -44,24 +47,108 @@ const SHARDS: usize = 16;
 
 type Open = HashMap<BatchKey, UsageRow>;
 
+type ToolKey = (time::Date, Uuid, Uuid, Uuid);
+
+// What a shard hands the journal, under the write it belongs to.
+type Journaled<T> = Vec<(Uuid, T)>;
+
 // Requests add to the shard of their thread, so finishing ones never wait on each other. A
 // flush and `pending` hold `rows` across every shard: a limit never sees a flush half done.
-#[derive(Debug, Default)]
+//
+// What is counted belongs to the open write, whose id is fixed when it opens. Each shard keeps
+// that id beside what it counts and tags what it hands the journal with it, under one lock, so
+// the journal's lines of a write are exactly what its write takes.
+#[derive(Debug)]
 pub struct Batch {
-    open: [Mutex<Open>; SHARDS],
+    open: [Mutex<Shard>; SHARDS],
+    tools: [Mutex<ToolShard>; SHARDS],
     rows: Mutex<Rows>,
-}
-
-#[derive(Debug, Default)]
-struct Rows {
-    flushing: HashMap<u64, Vec<UsageRow>>,
-    next: u64,
+    // Held by a flush from the moment it takes usage until PostgreSQL has it or it waits again,
+    // so the last flush at shutdown knows when no write is under way.
+    writing: tokio::sync::Mutex<()>,
+    journal: Option<Arc<spool::Journal>>,
 }
 
 #[derive(Debug)]
+struct Shard {
+    rows: Open,
+    write: Uuid,
+    journal: Journaled<UsageRow>,
+}
+
+#[derive(Debug)]
+struct ToolShard {
+    calls: HashMap<ToolKey, (i64, i64)>,
+    write: Uuid,
+    journal: Journaled<ToolUsageRow>,
+}
+
+#[derive(Debug)]
+struct Rows {
+    // Oldest first: a write under way, or one that failed and goes again under the same id.
+    taken: Vec<Taken>,
+    open: Uuid,
+}
+
+/// Usage taken for one write to PostgreSQL, under the id the write records with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taken {
-    id: u64,
+    pub id: Uuid,
     pub rows: Vec<UsageRow>,
+    pub tools: Vec<ToolUsageRow>,
+    // The spool file that holds it, removed once every write from it is done.
+    from: Option<Arc<spool::Source>>,
+    // Its rows can't change any more: a write under its id may have reached PostgreSQL, or it
+    // was read from the spool or split from such a write.
+    fixed: bool,
+    // Writes it took in whose journal files may still be on disk.
+    absorbed: Vec<Uuid>,
+}
+
+impl Taken {
+    pub fn len(&self) -> usize {
+        self.rows.len() + self.tools.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn read(
+        id: Uuid,
+        rows: Vec<UsageRow>,
+        tools: Vec<ToolUsageRow>,
+        from: Arc<spool::Source>,
+    ) -> Taken {
+        Taken {
+            id,
+            rows: merged(rows),
+            tools: merged_tools(tools),
+            from: Some(from),
+            fixed: true,
+            absorbed: Vec::new(),
+        }
+    }
+
+    // One write per row, under ids every gateway derives alike from the batch's, so two that split
+    // the same spooled batch never both add a row.
+    fn pieces(&self) -> Vec<Taken> {
+        let piece = |n: usize, rows: Vec<UsageRow>, tools: Vec<ToolUsageRow>| Taken {
+            id: Uuid::from_u128(self.id.as_u128() ^ (n as u128 + 1)),
+            rows,
+            tools,
+            from: self.from.clone(),
+            fixed: true,
+            absorbed: Vec::new(),
+        };
+        let models = self.rows.iter().map(|r| (vec![r.clone()], Vec::new()));
+        let tools = self.tools.iter().map(|t| (Vec::new(), vec![*t]));
+        models
+            .chain(tools)
+            .enumerate()
+            .map(|(n, (rows, tools))| piece(n, rows, tools))
+            .collect()
+    }
 }
 
 fn key_of(row: &UsageRow) -> BatchKey {
@@ -90,52 +177,317 @@ fn add_keyed(open: &mut Open, key: BatchKey, row: UsageRow) {
     }
 }
 
+fn add_calls(calls: &mut HashMap<ToolKey, (i64, i64)>, key: ToolKey, (n, errors): (i64, i64)) {
+    let counts = calls.entry(key).or_default();
+    counts.0 = counts.0.saturating_add(n);
+    counts.1 = counts.1.saturating_add(errors);
+}
+
+// Rows of one write merged and in the order a write sends them; a write read back from the
+// journal comes out exactly as the gateway that counted it took it, so a split gives the same ids.
+fn merged(rows: impl IntoIterator<Item = UsageRow>) -> Vec<UsageRow> {
+    let mut open = Open::new();
+    for row in rows {
+        add_keyed(&mut open, key_of(&row), row);
+    }
+    let mut rows: Vec<UsageRow> = open.into_values().collect();
+    rows.sort_by(|a, b| unique_key(a).cmp(&unique_key(b)));
+    rows
+}
+
+fn merged_tools(tools: impl IntoIterator<Item = ToolUsageRow>) -> Vec<ToolUsageRow> {
+    let mut calls = HashMap::new();
+    for t in tools {
+        add_calls(
+            &mut calls,
+            (t.day, t.org_id, t.project_id, t.server_id),
+            (t.calls, t.errors),
+        );
+    }
+    tool_rows(calls)
+}
+
+fn tool_rows(calls: HashMap<ToolKey, (i64, i64)>) -> Vec<ToolUsageRow> {
+    let mut rows: Vec<ToolUsageRow> = calls
+        .into_iter()
+        .map(
+            |((day, org_id, project_id, server_id), (calls, errors))| ToolUsageRow {
+                day,
+                org_id,
+                project_id,
+                server_id,
+                calls,
+                errors,
+            },
+        )
+        .collect();
+    rows.sort_by_key(|r| (r.project_id, r.day, r.server_id));
+    rows
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn of_this_thread<T>(shards: &[T; SHARDS]) -> &T {
+    let [first, ..] = shards;
+    shards
+        .get(crate::shard::of_this_thread(SHARDS))
+        .unwrap_or(first)
+}
+
+impl Default for Batch {
+    fn default() -> Batch {
+        Batch::new(None)
+    }
+}
+
 impl Batch {
-    fn shard(&self) -> &Mutex<Open> {
-        let [first, ..] = &self.open;
-        self.open
-            .get(crate::shard::of_this_thread(SHARDS))
-            .unwrap_or(first)
+    /// Counts usage in memory; with a `journal`, every row also goes to the spool within moments,
+    /// for a gateway that starts after this one was killed.
+    pub fn new(journal: Option<spool::Journal>) -> Batch {
+        let open = Uuid::now_v7();
+        Batch {
+            open: std::array::from_fn(|_| {
+                Mutex::new(Shard {
+                    rows: Open::new(),
+                    write: open,
+                    journal: Vec::new(),
+                })
+            }),
+            tools: std::array::from_fn(|_| {
+                Mutex::new(ToolShard {
+                    calls: HashMap::new(),
+                    write: open,
+                    journal: Vec::new(),
+                })
+            }),
+            rows: Mutex::new(Rows {
+                taken: Vec::new(),
+                open,
+            }),
+            writing: tokio::sync::Mutex::new(()),
+            journal: journal.map(Arc::new),
+        }
+    }
+
+    pub fn journal(&self) -> Option<&Arc<spool::Journal>> {
+        self.journal.as_ref()
     }
 
     pub fn add(&self, row: UsageRow) {
         let key = key_of(&row);
-        add_keyed(&mut lock(self.shard()), key, row);
+        let mut shard = lock(of_this_thread(&self.open));
+        if self.journal.is_some() {
+            let write = shard.write;
+            shard.journal.push((write, row.clone()));
+        }
+        add_keyed(&mut shard.rows, key, row);
+        drop(shard);
+        if let Some(journal) = &self.journal {
+            journal.wake();
+        }
     }
 
-    pub fn take(&self) -> Taken {
+    // Tool calls are counted in memory per day, project and server, so a warm call writes
+    // nothing; the same flush as model usage writes them.
+    pub fn add_tool_call(
+        &self,
+        at: OffsetDateTime,
+        org: Uuid,
+        project: Uuid,
+        server: Uuid,
+        failed: bool,
+    ) {
+        let day = at.to_offset(time::UtcOffset::UTC).date();
+        let errors = i64::from(failed);
+        let mut shard = lock(of_this_thread(&self.tools));
+        add_calls(&mut shard.calls, (day, org, project, server), (1, errors));
+        if self.journal.is_some() {
+            let write = shard.write;
+            shard.journal.push((
+                write,
+                ToolUsageRow {
+                    day,
+                    org_id: org,
+                    project_id: project,
+                    server_id: server,
+                    calls: 1,
+                    errors,
+                },
+            ));
+        }
+        drop(shard);
+        if let Some(journal) = &self.journal {
+            journal.wake();
+        }
+    }
+
+    /// Takes the usage counted so far for a write under the open write's id, and opens the next;
+    /// `None` when there is none.
+    pub fn take(&self) -> Option<Taken> {
         let mut state = lock(&self.rows);
-        let mut merged = Open::new();
+        let next = Uuid::now_v7();
+        let id = std::mem::replace(&mut state.open, next);
+        let mut rows = Vec::new();
         for shard in &self.open {
-            let drained: Vec<(BatchKey, UsageRow)> = lock(shard).drain().collect();
-            for (key, row) in drained {
-                add_keyed(&mut merged, key, row);
+            let mut shard = lock(shard);
+            shard.write = next;
+            rows.extend(shard.rows.drain().map(|(_, row)| row));
+        }
+        let mut calls = HashMap::new();
+        for shard in &self.tools {
+            let mut shard = lock(shard);
+            shard.write = next;
+            for (key, counts) in shard.calls.drain() {
+                add_calls(&mut calls, key, counts);
             }
         }
-        let mut rows: Vec<UsageRow> = merged.into_values().collect();
-        rows.sort_by(|a, b| unique_key(a).cmp(&unique_key(b)));
-        let id = state.next;
-        state.next = state.next.wrapping_add(1);
-        state.flushing.insert(id, rows.clone());
-        Taken { id, rows }
-    }
-
-    pub fn written(&self, id: u64) {
-        lock(&self.rows).flushing.remove(&id);
-    }
-
-    pub fn restore(&self, id: u64, rows: Vec<UsageRow>) {
-        let mut state = lock(&self.rows);
-        state.flushing.remove(&id);
-        let mut open = lock(self.shard());
-        for r in rows {
-            let key = key_of(&r);
-            add_keyed(&mut open, key, r);
+        if rows.is_empty() && calls.is_empty() {
+            return None;
         }
+        let taken = Taken {
+            id,
+            rows: merged(rows),
+            tools: tool_rows(calls),
+            from: self.journal.as_ref().map(|j| j.file_of(id)),
+            fixed: false,
+            absorbed: Vec::new(),
+        };
+        state.taken.push(taken.clone());
+        Some(taken)
+    }
+
+    // What the journal hasn't written yet, under the writes it belongs to.
+    fn journal_lines(&self) -> (Journaled<UsageRow>, Journaled<ToolUsageRow>) {
+        let rows = self
+            .open
+            .iter()
+            .flat_map(|s| std::mem::take(&mut lock(s).journal))
+            .collect();
+        let tools = self
+            .tools
+            .iter()
+            .flat_map(|s| std::mem::take(&mut lock(s).journal))
+            .collect();
+        (rows, tools)
+    }
+
+    /// The oldest write that is taken and not done.
+    pub fn oldest(&self) -> Option<Taken> {
+        lock(&self.rows).taken.first().cloned()
+    }
+
+    /// Every write taken and not done, oldest first.
+    pub fn waiting(&self) -> Vec<Taken> {
+        lock(&self.rows).taken.clone()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        lock(&self.rows).taken.is_empty()
+            && self.open.iter().all(|s| lock(s).rows.is_empty())
+            && self.tools.iter().all(|s| lock(s).calls.is_empty())
+    }
+
+    fn fix(&self, id: Uuid) {
+        if let Some(t) = lock(&self.rows).taken.iter_mut().find(|t| t.id == id) {
+            t.fixed = true;
+        }
+    }
+
+    fn unjournal(&self, id: Uuid) -> Option<Arc<spool::Source>> {
+        lock(&self.rows)
+            .taken
+            .iter_mut()
+            .find(|t| t.id == id)
+            .and_then(|t| t.from.take())
+    }
+
+    // The newest write joins the one before it while no write under that one's id has been sent,
+    // so while PostgreSQL is away two writes wait, not one more per flush: what it would hold
+    // with the newest taken in, or `None` when it can't take it.
+    fn joined(&self) -> Option<(Taken, Taken)> {
+        let state = lock(&self.rows);
+        let [.., into, newest] = state.taken.as_slice() else {
+            return None;
+        };
+        if into.fixed || newest.fixed || into.from.is_some() != newest.from.is_some() {
+            return None;
+        }
+        let mut joined = into.clone();
+        joined.rows = merged(joined.rows.drain(..).chain(newest.rows.iter().cloned()));
+        joined.tools = merged_tools(joined.tools.drain(..).chain(newest.tools.iter().copied()));
+        joined.absorbed.push(newest.id);
+        joined.absorbed.extend(&newest.absorbed);
+        Some((joined, newest.clone()))
+    }
+
+    // Puts what `joined` worked out in place of the two writes, unless either changed meanwhile.
+    fn join(&self, joined: Taken, newest: Uuid) -> bool {
+        let mut state = lock(&self.rows);
+        let [.., into, last] = state.taken.as_mut_slice() else {
+            return false;
+        };
+        if into.id != joined.id || into.fixed || last.id != newest || last.fixed {
+            return false;
+        }
+        *into = joined;
+        state.taken.pop();
+        true
+    }
+
+    fn forget_absorbed(&self, into: Uuid, absorbed: &[Uuid]) {
+        if let Some(t) = lock(&self.rows).taken.iter_mut().find(|t| t.id == into) {
+            t.absorbed.retain(|id| !absorbed.contains(id));
+        }
+    }
+
+    // Done: PostgreSQL has it, or it can never be written. Gives the spool file to remove once
+    // nothing from it waits any longer, and the folder of a gateway it was read from once nothing
+    // from that waits either.
+    fn done(&self, id: Uuid) -> Option<(Arc<spool::Source>, Option<Arc<spool::Adopted>>)> {
+        let mut state = lock(&self.rows);
+        let at = state.taken.iter().position(|t| t.id == id)?;
+        let from = state.taken.remove(at).from?;
+        let uses_file = state
+            .taken
+            .iter()
+            .any(|t| t.from.as_ref().is_some_and(|f| Arc::ptr_eq(f, &from)));
+        if uses_file {
+            return None;
+        }
+        let folder = from
+            .folder()
+            .filter(|folder| {
+                !state.taken.iter().any(|t| {
+                    t.from
+                        .as_ref()
+                        .and_then(|f| f.folder())
+                        .is_some_and(|other| Arc::ptr_eq(other, folder))
+                })
+            })
+            .cloned();
+        Some((from, folder))
+    }
+
+    fn split(&self, id: Uuid) -> Vec<Taken> {
+        let mut state = lock(&self.rows);
+        let Some(at) = state.taken.iter().position(|t| t.id == id) else {
+            return Vec::new();
+        };
+        let pieces = state.taken.get(at).map(Taken::pieces).unwrap_or_default();
+        state.taken.splice(at..=at, pieces.clone());
+        pieces
+    }
+
+    // Writes read from the spool, to go before anything counted since; ids already here stay once.
+    fn restore(&self, spooled: Vec<Taken>) {
+        let mut state = lock(&self.rows);
+        let fresh: Vec<Taken> = spooled
+            .into_iter()
+            .filter(|s| !state.taken.iter().any(|t| t.id == s.id))
+            .collect();
+        state.taken.splice(0..0, fresh);
     }
 
     /// What `l` counts of the usage not yet written: `project`'s, or for an organization's
@@ -179,11 +531,11 @@ impl Batch {
 
     fn each_pending(&self, project: Uuid, l: &limits::Limit, mut each: impl FnMut(&UsageRow)) {
         let state = lock(&self.rows);
-        let open: Vec<std::sync::MutexGuard<'_, Open>> = self.open.iter().map(lock).collect();
+        let open: Vec<std::sync::MutexGuard<'_, Shard>> = self.open.iter().map(lock).collect();
         for r in open
             .iter()
-            .flat_map(|o| o.values())
-            .chain(state.flushing.values().flatten())
+            .flat_map(|o| o.rows.values())
+            .chain(state.taken.iter().flat_map(|t| &t.rows))
             .filter(|r| match l.subject {
                 Subject::Org(org) => {
                     r.org_id == org && (l.projects.is_empty() || l.projects.contains(&r.project_id))
@@ -291,142 +643,233 @@ fn never_fits(e: &StoreError) -> bool {
         .is_some_and(|code| code.starts_with("22") || code.starts_with("23"))
 }
 
-// Tool calls are counted in memory per day, project and server, so a warm call writes nothing;
-// the same flush as model usage writes them.
-#[derive(Debug, Default)]
-pub struct ToolBatch([Mutex<HashMap<ToolKey, (i64, i64)>>; SHARDS]);
-
-type ToolKey = (time::Date, Uuid, Uuid, Uuid);
-
-impl ToolBatch {
-    pub fn add(
-        &self,
-        at: time::OffsetDateTime,
-        org: Uuid,
-        project: Uuid,
-        server: Uuid,
-        failed: bool,
-    ) {
-        let day = at.to_offset(time::UtcOffset::UTC).date();
-        let [first, ..] = &self.0;
-        let shard = self
-            .0
-            .get(crate::shard::of_this_thread(SHARDS))
-            .unwrap_or(first);
-        let mut open = lock(shard);
-        let counts = open.entry((day, org, project, server)).or_default();
-        counts.0 += 1;
-        counts.1 += i64::from(failed);
-    }
-
-    fn take(&self) -> Vec<store_usage::ToolUsageRow> {
-        let mut merged: HashMap<ToolKey, (i64, i64)> = HashMap::new();
-        for shard in &self.0 {
-            let drained: Vec<(ToolKey, (i64, i64))> = lock(shard).drain().collect();
-            for (key, (calls, errors)) in drained {
-                let counts = merged.entry(key).or_default();
-                counts.0 += calls;
-                counts.1 += errors;
-            }
-        }
-        merged
-            .into_iter()
-            .map(|((day, org_id, project_id, server_id), (calls, errors))| {
-                store_usage::ToolUsageRow {
-                    day,
-                    org_id,
-                    project_id,
-                    server_id,
-                    calls,
-                    errors,
-                }
-            })
-            .collect()
-    }
-
-    fn restore(&self, rows: Vec<store_usage::ToolUsageRow>) {
-        let [first, ..] = &self.0;
-        let mut open = lock(first);
-        for r in rows {
-            let counts = open
-                .entry((r.day, r.org_id, r.project_id, r.server_id))
-                .or_default();
-            counts.0 += r.calls;
-            counts.1 += r.errors;
-        }
-    }
-}
-
-async fn flush_tools(state: &AppState) -> Result<usize, StoreError> {
-    let rows = state.tool_usage.take();
-    let n = rows.len();
-    match store_usage::add_tool_usage(&state.pg, &rows).await {
-        Ok(()) => Ok(n),
-        Err(e) if never_fits(&e) => {
-            metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(n as u64);
-            tracing::error!(error = %e, rows = n, "tool usage cannot be recorded; it is dropped");
-            Ok(0)
-        }
-        Err(e) => {
-            state.tool_usage.restore(rows);
-            Err(e)
-        }
-    }
-}
-
+/// Writes the usage counted so far, after what waits from earlier writes that failed or from the
+/// spool; the number of rows PostgreSQL took.
 pub async fn flush(state: &AppState) -> Result<usize, StoreError> {
-    let tools = flush_tools(state).await;
-    let models = flush_models(state).await;
-    Ok(tools? + models?)
+    let _writing = state.usage.writing.lock().await;
+    flush_locked(state).await
 }
 
-async fn flush_models(state: &AppState) -> Result<usize, StoreError> {
-    let taken = state.usage.take();
-    let n = taken.rows.len();
-    match store::add_usage(&state.pg, &taken.rows).await {
-        Ok(()) => {
-            state.usage.written(taken.id);
-            Ok(n)
-        }
-        Err(e) if e.is_unavailable() || e.is_conflict() => {
-            state.usage.restore(taken.id, taken.rows);
-            Err(e)
-        }
-        Err(e) => {
-            tracing::warn!(error = %e, rows = n, "cannot record usage in one batch; recording it row by row");
-            flush_rows(state, taken).await
-        }
-    }
-}
-
-async fn flush_rows(state: &AppState, taken: Taken) -> Result<usize, StoreError> {
-    let Taken { id, rows } = taken;
+// The open write closes at every flush, so its journal file stops growing; then what waits goes
+// out oldest first, each under its own id.
+async fn flush_locked(state: &AppState) -> Result<usize, StoreError> {
+    close_open_write(state).await;
     let mut written = 0;
-    let mut rows = rows.into_iter();
-    while let Some(row) = rows.next() {
-        match store::add_usage(&state.pg, std::slice::from_ref(&row)).await {
-            Ok(()) => written += 1,
-            Err(e) if never_fits(&e) => {
-                metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(1);
-                tracing::error!(
-                    error = %e,
-                    org_id = %row.org_id,
-                    project_id = %row.project_id,
-                    day = %row.day,
-                    requests = row.requests,
-                    "a usage row cannot be recorded; it is dropped"
-                );
-            }
-            Err(e) => {
-                state
-                    .usage
-                    .restore(id, std::iter::once(row).chain(rows).collect());
-                return Err(e);
-            }
+    while let Some(next) = state.usage.oldest() {
+        written += write(state, next).await?;
+    }
+    Ok(written)
+}
+
+async fn close_open_write(state: &AppState) {
+    let usage = &state.usage;
+    if close(state).await.is_none() {
+        return;
+    }
+    let Some((joined, newest)) = usage.joined() else {
+        return;
+    };
+    // The journal must hold the joined write before memory does; a gateway that read the two
+    // files apart would count the newest twice once the joined write is in PostgreSQL.
+    if let Some(journal) = usage.journal()
+        && joined.from.is_some()
+        && journal.replace(&joined).await.is_err()
+    {
+        return;
+    }
+    if usage.join(joined.clone(), newest.id)
+        && let Some(file) = &newest.from
+        && spool::removed(file.path()).await
+    {
+        usage.forget_absorbed(joined.id, &[newest.id]);
+    }
+}
+
+// Closes the open write: takes what it counted, with its journal lines on disk. No write may
+// reach PostgreSQL before them: a gateway that reads them back after a crash must find the whole
+// write, or a split of it would get other ids. A write the journal couldn't hold whole keeps no
+// file, so no gateway reads a part of it.
+async fn close(state: &AppState) -> Option<Taken> {
+    let usage = &state.usage;
+    let taken = usage.take()?;
+    if let Some(journal) = usage.journal()
+        && !journal.holds(usage, taken.id).await
+        && let Some(file) = usage.unjournal(taken.id)
+    {
+        spool::remove(file.path()).await;
+    }
+    Some(taken)
+}
+
+async fn write(state: &AppState, taken: Taken) -> Result<usize, StoreError> {
+    let e = match write_once(state, &taken).await {
+        Ok(n) => return Ok(n),
+        Err(e) => e,
+    };
+    if e.is_unavailable() || e.is_conflict() {
+        return Err(e);
+    }
+    if taken.len() == 1 {
+        return give_up_if_never_fits(state, &taken, e).await;
+    }
+    tracing::warn!(error = %e, rows = taken.len(), "cannot record usage in one batch; recording it row by row");
+    let mut written = 0;
+    for piece in state.usage.split(taken.id) {
+        written += match write_once(state, &piece).await {
+            Ok(n) => n,
+            Err(e) => give_up_if_never_fits(state, &piece, e).await?,
+        };
+    }
+    Ok(written)
+}
+
+// A write normally takes milliseconds. One whose server stopped answering without closing the
+// connection, as after a failover, would otherwise hold every later write until the kernel gives
+// the connection up, about 15 minutes later.
+const WRITE_WAIT: Duration = Duration::from_secs(15);
+
+// A write that may already have been committed, whose answer was lost or which another gateway
+// replayed from the spool, adds nothing the second time.
+async fn write_once(state: &AppState, taken: &Taken) -> Result<usize, StoreError> {
+    state.usage.fix(taken.id);
+    let added = tokio::time::timeout(
+        WRITE_WAIT,
+        store::add_usage_once(
+            &state.pg,
+            taken.id,
+            state.clock.now(),
+            &taken.rows,
+            &taken.tools,
+        ),
+    )
+    .await
+    .map_err(|_| StoreError::Postgres(sqlx::Error::Io(std::io::ErrorKind::TimedOut.into())))??;
+    let n = if added { taken.len() } else { 0 };
+    if taken.from.as_ref().is_some_and(|f| f.read_back()) {
+        metrics::counter!(crate::metrics::USAGE_ROWS_REPLAYED).increment(n as u64);
+    }
+    done(state, taken.id).await;
+    Ok(n)
+}
+
+async fn give_up_if_never_fits(
+    state: &AppState,
+    piece: &Taken,
+    e: StoreError,
+) -> Result<usize, StoreError> {
+    if !never_fits(&e) {
+        return Err(e);
+    }
+    metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(piece.len() as u64);
+    if let Some(row) = piece.rows.first() {
+        tracing::error!(
+            error = %e,
+            org_id = %row.org_id,
+            project_id = %row.project_id,
+            day = %row.day,
+            requests = row.requests,
+            "a usage row cannot be recorded; it is dropped"
+        );
+    }
+    if let Some(row) = piece.tools.first() {
+        tracing::error!(
+            error = %e,
+            org_id = %row.org_id,
+            project_id = %row.project_id,
+            day = %row.day,
+            calls = row.calls,
+            "a tool usage row cannot be recorded; it is dropped"
+        );
+    }
+    done(state, piece.id).await;
+    Ok(0)
+}
+
+async fn done(state: &AppState, id: Uuid) {
+    if let Some((file, folder)) = state.usage.done(id) {
+        spool::remove(file.path()).await;
+        if let Some(folder) = folder {
+            folder.remove().await;
         }
     }
-    state.usage.written(id);
-    Ok(written)
+}
+
+/// What the last flush at shutdown did with the usage still in memory, in rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AtShutdown {
+    pub written: usize,
+    pub spooled: usize,
+    pub lost: usize,
+}
+
+const SHUTDOWN_RETRY_FIRST: Duration = Duration::from_millis(250);
+const SHUTDOWN_RETRY_MOST: Duration = Duration::from_secs(2);
+
+/// The last flush, once requests have ended: writes what is counted, trying again while
+/// PostgreSQL is unreachable or a write conflicts, for at most `wait`. What is still unwritten
+/// then stays in the spool, for the next gateway that starts.
+pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
+    let deadline = tokio::time::Instant::now() + wait;
+    let mut out = AtShutdown::default();
+    let mut retry = SHUTDOWN_RETRY_FIRST;
+    loop {
+        // A write of the flusher's may be under way; its rows are written, or wait again under
+        // their id, once it lets go.
+        let Ok(writing) = tokio::time::timeout_at(deadline, state.usage.writing.lock()).await
+        else {
+            break;
+        };
+        match tokio::time::timeout_at(deadline, flush_locked(state)).await {
+            Ok(Ok(n)) => {
+                out.written += n;
+                if state.usage.is_empty() {
+                    if let Some(journal) = state.usage.journal() {
+                        journal.close(true).await;
+                    }
+                    return out;
+                }
+            }
+            Ok(Err(e)) => {
+                drop(writing);
+                tracing::warn!(error = %e, "cannot write usage at shutdown; retrying");
+                let next = (tokio::time::Instant::now() + retry).min(deadline);
+                tokio::time::sleep_until(next).await;
+                retry = (retry * 2).min(SHUTDOWN_RETRY_MOST);
+            }
+            Err(_) => break,
+        }
+    }
+    // A write may still be under way; what it holds is in the journal under its id already.
+    close(state).await;
+    let (spooled, lost) = state
+        .usage
+        .waiting()
+        .iter()
+        .fold((0, 0), |(spooled, lost), t| match t.from {
+            Some(_) => (spooled + t.len(), lost),
+            None => (spooled, lost + t.len()),
+        });
+    let journal = state.usage.journal();
+    if let Some(journal) = journal {
+        journal.close(false).await;
+    }
+    if spooled > 0 {
+        metrics::counter!(crate::metrics::USAGE_ROWS_SPOOLED).increment(spooled as u64);
+        tracing::warn!(
+            rows = spooled,
+            "usage PostgreSQL did not take at shutdown waits in the spool for the next start"
+        );
+    }
+    if lost > 0 {
+        metrics::counter!(crate::metrics::USAGE_ROWS_DROPPED).increment(lost as u64);
+        tracing::error!(
+            rows = lost,
+            "usage PostgreSQL did not take at shutdown is lost: the spool is off or can't be written"
+        );
+    }
+    out.spooled = spooled;
+    out.lost = lost;
+    out
 }
 
 /// Whether the provider served the request, so it may cost something. A request Kaeso refused
@@ -441,6 +884,9 @@ pub fn served(outcome: &Outcome) -> bool {
 /// Whether the request's cost is known; the start of a video job or an image generation is
 /// priced when it ends.
 pub fn cost_known(outcome: &Outcome) -> bool {
+    if ended_unasked(outcome) {
+        return false;
+    }
     if !served(outcome)
         || outcome.response_cache == Some(crate::services::response_cache::Verdict::Hit)
         || billed_when_done(outcome)
@@ -490,7 +936,7 @@ pub fn media_sums(outcome: &Outcome) -> MediaSums {
 }
 
 pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
-    let usage = outcome.usage.clone().unwrap_or_default();
+    let mut usage = outcome.usage.clone().unwrap_or_default();
     // A video job or an image generation is billed once, when it ends; the request that started
     // it costs nothing.
     if !served(outcome)
@@ -499,6 +945,11 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
     {
         return (usage, Decimal::ZERO);
     }
+    // A reply that ended before the provider's usage came may have run every search it was
+    // allowed, and the provider bills those it ran.
+    if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
+        usage.web_searches = Some(outcome.searches_held);
+    }
     let c = outcome
         .prices
         .as_ref()
@@ -506,6 +957,79 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
             cost::cost_with_media(&usage, p, outcome.media.as_ref())
         });
     (usage, c)
+}
+
+/// What a reply's usage object says its request cost, from the prices and units the request log
+/// counts with, for a usage the reply's encoder hands in.
+#[derive(Clone, Debug)]
+pub struct ShownCost {
+    cached: bool,
+    prices: Option<kaeso_core::catalogue::Fields>,
+    observed: Option<Decimal>,
+    media: Option<cost::MediaUnits>,
+    local: Option<crate::services::exchange_rates::Money>,
+}
+
+// A JSON number holds 15 significant digits for every reader; no price is finer than this.
+const SHOWN_DECIMALS: u32 = 12;
+// What a JSON number keeps exactly, the codecs' limit for `cost`.
+const SHOWN_DIGITS: u32 = 15;
+
+impl ShownCost {
+    /// `local` is the organization's currency when it is not the dollar.
+    pub fn of(
+        outcome: &Outcome,
+        cached: bool,
+        local: Option<crate::services::exchange_rates::Money>,
+    ) -> Option<ShownCost> {
+        (!billed_when_done(outcome)).then(|| ShownCost {
+            cached,
+            prices: outcome.prices.clone(),
+            observed: outcome.observed_cost,
+            media: outcome.media.clone(),
+            local,
+        })
+    }
+
+    // The amount, and whether a part of the request had no price.
+    fn usd(&self, usage: &Usage) -> Option<(Decimal, bool)> {
+        if self.cached {
+            return Some((Decimal::ZERO, false));
+        }
+        let media = self.media.as_ref();
+        let unmeasured = media.is_some_and(|m| m.input_length_unknown && m.input_ms == 0)
+            && usage.input_tokens == 0
+            && usage.output_tokens == 0;
+        match (&self.prices, self.observed) {
+            (Some(prices), _) => Some((
+                cost::cost_with_media(usage, prices, media),
+                unmeasured || !cost::is_priced(usage, Some(prices), media),
+            )),
+            (None, Some(observed)) => Some((observed, unmeasured)),
+            (None, None) => (!unmeasured && cost::is_priced(usage, None, media))
+                .then_some((Decimal::ZERO, false)),
+        }
+    }
+
+    pub fn cost(&self, usage: &Usage) -> Option<kaeso_codecs::Cost> {
+        let amount = |d: Decimal| {
+            let shown = d.round_dp(SHOWN_DECIMALS);
+            let shown = shown.round_sf(SHOWN_DIGITS).unwrap_or(shown);
+            kaeso_codecs::Amount::parse(&shown.normalize().to_string())
+        };
+        let (usd, partial) = self.usd(usage)?;
+        // Nothing of the request had a price: unknown, as the `kaeso-cost` header says.
+        if partial && usd.is_zero() {
+            return None;
+        }
+        let mut shown = kaeso_codecs::Cost::new(amount(usd)?).partial(partial);
+        if let Some(money) = &self.local
+            && let Some(local) = money.now(usd).and_then(amount)
+        {
+            shown = shown.with_local(kaeso_codecs::LocalCost::new(money.code.clone(), local));
+        }
+        Some(shown)
+    }
 }
 
 // Uploaded audio whose length neither the provider nor the file says is charged to limits at
@@ -547,8 +1071,22 @@ impl Sink for Accounting {
 // The end of a video job or an image generation adds its cost to the request that started it,
 // not a request of its own.
 fn completes_job(outcome: &Outcome) -> bool {
-    outcome.video == Some(crate::model_api::hooks::VideoCall::Completed)
-        || outcome.generation == Some(crate::model_api::hooks::GenerationCall::Completed)
+    use crate::model_api::hooks::{GenerationCall, VideoCall};
+    matches!(
+        outcome.video,
+        Some(VideoCall::Completed | VideoCall::Expired(_))
+    ) || matches!(
+        outcome.generation,
+        Some(GenerationCall::Completed | GenerationCall::Expired(_))
+    )
+}
+
+/// Whether the outcome ends a job Kaeso stopped waiting for without being able to ask its
+/// provider how it ended: what the provider billed for it is unknown.
+pub fn ended_unasked(outcome: &Outcome) -> bool {
+    use crate::model_api::hooks::{GaveUp, GenerationCall, VideoCall};
+    outcome.video == Some(VideoCall::Expired(GaveUp::Unasked))
+        || outcome.generation == Some(GenerationCall::Expired(GaveUp::Unasked))
 }
 
 pub fn billed_when_done(outcome: &Outcome) -> bool {
@@ -560,19 +1098,10 @@ pub fn billed_when_done(outcome: &Outcome) -> bool {
     ) || outcome.generation == Some(crate::model_api::hooks::GenerationCall::Create)
 }
 
-pub async fn account(state: &AppState, outcome: &Outcome) {
-    let Some(caller) = outcome.caller.clone() else {
-        return;
-    };
-    let (usage, c) = costed(outcome);
-    let finishing = state.charging.finishing().await;
-    state.usage.add(UsageRow {
-        day: outcome
-            .budget_at
-            .unwrap_or(outcome.started_at)
-            .to_offset(time::UtcOffset::UTC)
-            .date(),
-        quarter: Some(whole(outcome.budget_at.unwrap_or(outcome.started_at), 900)),
+fn row(outcome: &Outcome, caller: &Caller, part: Settled, at: OffsetDateTime) -> UsageRow {
+    UsageRow {
+        day: at.to_offset(time::UtcOffset::UTC).date(),
+        quarter: Some(whole(at, 900)),
         org_id: caller.org_id,
         project_id: caller.project_id,
         user_id: caller.user_id,
@@ -588,15 +1117,86 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
             .unwrap_or_default(),
         credential_id: outcome.credential_id,
         source_id: outcome.source_id,
+        requests: 0,
+        errors: 0,
+        input_tokens: i(part.input_tokens),
+        output_tokens: i(part.output_tokens),
+        cache_read_tokens: i(part.cache_read_tokens),
+        cache_write_tokens: i(part.cache_write_tokens),
+        reasoning_tokens: i(part.reasoning_tokens),
+        cost: part.cost,
+        media: MediaSums {
+            characters: i(part.characters),
+            audio_ms: i(part.audio_ms),
+            ..MediaSums::default()
+        },
+    }
+}
+
+/// Adds part of a realtime session's usage while the session runs, in the budget periods of
+/// `at`: to the day's usage and to the counters of its limits, so requests and other sessions
+/// under the same budgets see it before the session ends. The session's own entry then adds only
+/// the rest, and counts the request.
+pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: OffsetDateTime) {
+    let (Some(caller), Some(entry)) = (session.caller.clone(), session.catalogue_model_id) else {
+        return;
+    };
+    let target = limits::Target::new(
+        entry,
+        session.model_id.as_deref().unwrap_or_default(),
+        session.provider_id(),
+    );
+    engine::build_missing(state, &caller, target, at).await;
+    let finishing = state.charging.finishing().await;
+    state.usage.add(row(session, &caller, part, at));
+    let charge = Charge {
+        tokens: i(part.tokens()),
+        input: i(part.input_tokens),
+        output: i(part.output_tokens),
+        cache_read: i(part.cache_read_tokens),
+        cache_write: i(part.cache_write_tokens),
+        nano_usd: cost::nano_usd(part.cost),
+        succeeded: false,
+        requests: 0,
+    };
+    let charged = engine::charge(
+        state,
+        &caller,
+        target,
+        &format!("{}:settled", session.request_id),
+        at,
+        charge,
+    )
+    .await;
+    drop(finishing);
+    if let Ok(moved) = &charged {
+        engine::build_skipped(state, &caller, target, at, moved).await;
+    }
+    after_charge(state, caller, at, charged);
+}
+
+pub async fn account(state: &AppState, outcome: &Outcome) {
+    let Some(caller) = outcome.caller.clone() else {
+        return;
+    };
+    let (usage, c) = costed(outcome);
+    let settled = outcome.settled.unwrap_or_default();
+    let rest = Settled::of(&usage, c).less(settled);
+    // What a realtime session settled while it ran is already in the usage of its days.
+    let mut media = media_sums(outcome);
+    media.characters = media.characters.saturating_sub(i(settled.characters));
+    media.audio_ms = media.audio_ms.saturating_sub(i(settled.audio_ms));
+    let finishing = state.charging.finishing().await;
+    state.usage.add(UsageRow {
         requests: i64::from(!completes_job(outcome)),
         errors: i64::from(outcome.is_error() && !completes_job(outcome)),
-        input_tokens: i(usage.input_tokens),
-        output_tokens: i(usage.output_tokens),
-        cache_read_tokens: i(usage.cache_read_tokens),
-        cache_write_tokens: i(usage.cache_write_tokens),
-        reasoning_tokens: i(usage.reasoning_tokens.unwrap_or(0)),
-        cost: c,
-        media: media_sums(outcome),
+        media,
+        ..row(
+            outcome,
+            &caller,
+            rest,
+            outcome.budget_at.unwrap_or(outcome.started_at),
+        )
     });
     // An observed request counts toward the limits whether or not the project lists its model;
     // the gateway's own metrics describe only what the gateway did.
@@ -630,12 +1230,14 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         return;
     }
     let charge = Charge {
-        tokens: i(cost::total_tokens(&usage)),
-        input: i(usage.input_tokens),
-        output: i(usage.output_tokens),
-        cache_read: i(usage.cache_read_tokens),
-        cache_write: i(usage.cache_write_tokens),
-        nano_usd: cost::nano_usd(charged_cost(outcome, &usage, c)),
+        tokens: i(rest.tokens()),
+        input: i(rest.input_tokens),
+        output: i(rest.output_tokens),
+        cache_read: i(rest.cache_read_tokens),
+        cache_write: i(rest.cache_write_tokens),
+        nano_usd: cost::nano_usd(
+            (charged_cost(outcome, &usage, c) - settled.cost).max(Decimal::ZERO),
+        ),
         succeeded: !outcome.is_error(),
         requests: i64::from(!outcome.is_error() && !completes_job(outcome)),
     };
@@ -879,7 +1481,7 @@ async fn alert(
                 )
                 .await
             }
-            Err(e) => Err(StoreError::Postgres(e)),
+            Err(e) => Err(StoreError::from(e)),
         };
         if let Err(e) = audited {
             tracing::warn!(error = %e, threshold = t, "cannot audit a budget alert");
@@ -985,6 +1587,7 @@ async fn key_owner(
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
 
     use super::*;
 
@@ -1033,6 +1636,81 @@ mod tests {
             ..Default::default()
         });
         o
+    }
+
+    #[test]
+    fn a_shown_cost_without_a_price_for_a_part_is_partial_and_without_any_is_absent() {
+        let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+        o.status = 200;
+        o.prices = Some(kaeso_core::catalogue::Fields {
+            input_price: Some(Decimal::from(2)),
+            output_price: Some(Decimal::from(4)),
+            ..Default::default()
+        });
+        let mut usage = Usage::default();
+        usage.input_tokens = 1_000;
+        usage.output_tokens = 500;
+        let shown =
+            |o: &Outcome, usage: &Usage| ShownCost::of(o, false, None).and_then(|s| s.cost(usage));
+        let whole = shown(&o, &usage).unwrap();
+        assert_eq!((whole.usd.as_str(), whole.partial), ("0.004", false));
+        assert!(whole.local.is_none());
+
+        usage.web_searches = Some(2);
+        let part = shown(&o, &usage).unwrap();
+        assert_eq!((part.usd.as_str(), part.partial), ("0.004", true));
+
+        o.prices = Some(Default::default());
+        assert!(shown(&o, &usage).is_none());
+        o.prices = None;
+        assert!(shown(&o, &usage).is_none());
+        let hit = ShownCost::of(&o, true, None)
+            .and_then(|s| s.cost(&usage))
+            .unwrap();
+        assert_eq!((hit.usd.as_str(), hit.partial), ("0", false));
+    }
+
+    #[test]
+    fn a_reply_without_the_providers_usage_is_charged_every_search_it_held() {
+        let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+        o.status = 200;
+        o.prices = Some(kaeso_core::catalogue::Fields {
+            unit_prices: Some(vec![kaeso_core::catalogue::UnitPrice {
+                per: "search".into(),
+                of: "input".into(),
+                usd: rust_decimal::Decimal::new(1, 2),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        });
+        o.searches_held = 5;
+        let mut reported = Usage::new(0, 0);
+        reported.web_searches = Some(1);
+        o.usage = Some(reported);
+        assert_eq!(costed(&o).1, rust_decimal::Decimal::new(1, 2));
+        o.usage = Some(Usage::new(0, 0));
+        assert_eq!(
+            costed(&o).1,
+            Decimal::ZERO,
+            "the provider reported its usage and no search"
+        );
+        o.usage_estimated = true;
+        let (usage, cost) = costed(&o);
+        assert_eq!(usage.web_searches, Some(5));
+        assert_eq!(cost, rust_decimal::Decimal::new(5, 2));
+        o.response_cache = Some(crate::services::response_cache::Verdict::Hit);
+        assert_eq!(
+            costed(&o),
+            (Usage::new(0, 0), Decimal::ZERO),
+            "a reply from the response cache ran no search"
+        );
+        o.response_cache = None;
+        o.status = 502;
+        assert_eq!(
+            costed(&o),
+            (Usage::new(0, 0), Decimal::ZERO),
+            "a failed request costs nothing"
+        );
     }
 
     #[test]
@@ -1098,17 +1776,134 @@ mod tests {
                 .tokens
         };
         batch.add(row(1, 1, "a"));
-        let first = batch.take();
+        let first = batch.take().unwrap();
         assert_eq!(pending(), 2, "taken for a write that has not finished");
         batch.add(row(1, 1, "a"));
         assert_eq!(pending(), 4);
-        batch.restore(first.id, first.rows);
+        assert_eq!(
+            batch.oldest(),
+            Some(first.clone()),
+            "a failed write waits under its own id"
+        );
         assert_eq!(pending(), 4, "a failed write is counted once");
-        let second = batch.take();
+        let second = batch.take().unwrap();
+        assert_ne!(second.id, first.id);
         assert_eq!(second.rows.len(), 1);
         assert_eq!(pending(), 4);
-        batch.written(second.id);
+        assert!(batch.done(first.id).is_none());
+        assert_eq!(pending(), 2);
+        batch.done(second.id);
         assert_eq!(pending(), 0);
+        assert!(batch.is_empty());
+        assert!(batch.take().is_none(), "nothing to write");
+    }
+
+    #[test]
+    fn while_writes_fail_new_usage_joins_the_write_no_try_has_reached() {
+        let batch = Batch::default();
+        let project = Uuid::from_u128(1);
+        let pending = || {
+            batch
+                .pending(project, &every_request(project), Since::Ever)
+                .tokens
+        };
+        batch.add(row(1, 1, "a"));
+        let tried = batch.take().unwrap();
+        batch.fix(tried.id);
+        batch.add(row(1, 1, "a"));
+        let waiting = batch.take().unwrap();
+        assert!(batch.joined().is_none(), "nothing newer to take in");
+        batch.add(row(1, 1, "a"));
+        batch.add(row(1, 2, "b"));
+        let newest = batch.take().unwrap();
+        assert_eq!(pending(), 8);
+        let (joined, taken_in) = batch.joined().unwrap();
+        assert_eq!((joined.id, taken_in.id), (waiting.id, newest.id));
+        assert_eq!(joined.absorbed, [newest.id]);
+        assert!(batch.join(joined.clone(), newest.id));
+        assert_eq!(pending(), 8, "counted once, before and after");
+        let now_waiting = batch.waiting();
+        assert_eq!(
+            now_waiting.iter().map(|t| t.id).collect::<Vec<_>>(),
+            [tried.id, waiting.id]
+        );
+        let rows: Vec<(u8, String, i64)> = now_waiting[1]
+            .rows
+            .iter()
+            .map(|r| (r.day.day(), r.model_id.clone(), r.requests))
+            .collect();
+        assert_eq!(rows, [(1, "a".into(), 2), (2, "b".into(), 1)]);
+        assert!(!batch.join(joined, newest.id), "joined once");
+        batch.fix(waiting.id);
+        batch.add(row(1, 1, "a"));
+        batch.take().unwrap();
+        assert!(
+            batch.joined().is_none(),
+            "a try may have reached PostgreSQL"
+        );
+    }
+
+    #[test]
+    fn a_batch_split_row_by_row_gets_the_same_ids_on_every_gateway() {
+        let batch = Batch::default();
+        batch.add(row(1, 1, "a"));
+        batch.add(row(1, 2, "a"));
+        let tool = ToolUsageRow {
+            day: Date::from_calendar_date(2026, time::Month::October, 1).unwrap(),
+            org_id: Uuid::nil(),
+            project_id: Uuid::from_u128(1),
+            server_id: Uuid::from_u128(9),
+            calls: 2,
+            errors: 0,
+        };
+        let at = time::macros::datetime!(2026-10-01 12:00 UTC);
+        batch.add_tool_call(at, tool.org_id, tool.project_id, tool.server_id, false);
+        batch.add_tool_call(at, tool.org_id, tool.project_id, tool.server_id, false);
+        let taken = batch.take().unwrap();
+        let later = {
+            batch.add(row(2, 1, "a"));
+            batch.take().unwrap()
+        };
+        let pieces = batch.split(taken.id);
+        assert_eq!(pieces, taken.pieces(), "derived from the batch's id alone");
+        let ids: std::collections::HashSet<Uuid> = pieces.iter().map(|p| p.id).collect();
+        assert_eq!(ids.len(), 3);
+        assert!(!ids.contains(&taken.id) && !ids.contains(&later.id));
+        assert_eq!(pieces.iter().map(Taken::len).collect::<Vec<_>>(), [1, 1, 1]);
+        assert_eq!(pieces[2].tools, [tool]);
+        let waiting: Vec<Uuid> = batch.waiting().iter().map(|t| t.id).collect();
+        let mut expected: Vec<Uuid> = pieces.iter().map(|p| p.id).collect();
+        expected.push(later.id);
+        assert_eq!(waiting, expected, "the pieces wait where their batch did");
+    }
+
+    #[test]
+    fn a_spool_file_is_removed_only_once_every_write_from_it_is_done() {
+        let batch = Batch::default();
+        let file = spool::Source::stopped(PathBuf::from("/spool/usage-1.jsonl"));
+        let spooled = |model: &str| {
+            Taken::read(
+                Uuid::now_v7(),
+                vec![row(1, 1, model)],
+                Vec::new(),
+                file.clone(),
+            )
+        };
+        let (a, b) = (spooled("a"), spooled("b"));
+        batch.add(row(1, 1, "c"));
+        let counted = batch.take().unwrap();
+        batch.restore(vec![a.clone(), b.clone()]);
+        batch.restore(vec![a.clone()]);
+        assert_eq!(
+            batch.waiting().iter().map(|t| t.id).collect::<Vec<_>>(),
+            [a.id, b.id, counted.id],
+            "read once, before what was counted since"
+        );
+        assert!(batch.done(a.id).is_none());
+        let (removed, folder) = batch.done(b.id).unwrap();
+        assert!(Arc::ptr_eq(&removed, &file));
+        assert!(folder.is_none(), "an earlier version's file has no folder");
+        assert!(batch.done(counted.id).is_none());
     }
 
     #[test]
@@ -1125,6 +1920,7 @@ mod tests {
         }
         let taken: Vec<(u128, u8, String, i64)> = batch
             .take()
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| (r.project_id.as_u128(), r.day.day(), r.model_id, r.requests))
@@ -1165,6 +1961,7 @@ mod tests {
         );
         let taken: Vec<(u128, String, i64)> = batch
             .take()
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| (r.project_id.as_u128(), r.model_id, r.requests))
@@ -1181,7 +1978,7 @@ mod tests {
 
     #[test]
     fn tool_calls_on_many_threads_are_counted_once_each() {
-        let batch = std::sync::Arc::new(ToolBatch::default());
+        let batch = std::sync::Arc::new(Batch::default());
         let at = time::macros::datetime!(2026-10-16 12:00 UTC);
         let (org, project, server) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
         let threads: Vec<_> = (0..8)
@@ -1189,7 +1986,7 @@ mod tests {
                 let batch = batch.clone();
                 std::thread::spawn(move || {
                     for i in 0..50 {
-                        batch.add(at, org, project, server, (t + i) % 5 == 0);
+                        batch.add_tool_call(at, org, project, server, (t + i) % 5 == 0);
                     }
                 })
             })
@@ -1197,13 +1994,10 @@ mod tests {
         for t in threads {
             t.join().unwrap();
         }
-        let rows = batch.take();
+        let rows = batch.take().unwrap().tools;
         assert_eq!(rows.len(), 1);
         assert_eq!((rows[0].calls, rows[0].errors), (400, 80));
-        batch.restore(rows);
-        let again = batch.take();
-        assert_eq!((again[0].calls, again[0].errors), (400, 80));
-        assert!(batch.take().is_empty());
+        assert!(batch.take().is_none());
     }
 
     #[test]
@@ -1217,6 +2011,7 @@ mod tests {
         });
         let taken: Vec<(String, i64)> = batch
             .take()
+            .unwrap()
             .rows
             .into_iter()
             .map(|r| (r.ingress_dialect, r.requests))

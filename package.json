@@ -1,6 +1,6 @@
 {
   "name": "kaeso",
-  "version": "0.7.5-rc.8",
+  "version": "0.7.6",
   "private": true,
   "description": "Kaeso, the open-source, self-hosted AI gateway: the TypeScript workspace of the console, the documentation and the UI library.",
   "license": "MIT",
@@ -40,8 +40,8 @@
     "demo": "pnpm --filter kaeso-console demo"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.12.0",
-    "knip": "6.47.0",
+    "@anthropic-ai/sdk": "1.14.0",
+    "knip": "6.48.0",
     "prettier": "3.10.1",
     "prettier-plugin-astro": "1.1.2",
     "semver": "7.8.6",

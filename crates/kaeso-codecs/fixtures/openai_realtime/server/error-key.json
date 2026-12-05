@@ -1,0 +1,11 @@
+{
+  "type": "error",
+  "event_id": "event_C9G5TzmQ4eJrNfL2sYhVu",
+  "error": {
+    "type": "invalid_request_error",
+    "code": "invalid_api_key",
+    "message": "Incorrect API key provided: sk-proj-********************************************0000. You can find your API key at https://platform.openai.com/account/api-keys.",
+    "param": null,
+    "event_id": null
+  }
+}

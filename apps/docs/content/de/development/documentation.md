@@ -8,6 +8,20 @@ Jede Seite dieser Website ist eine Markdown-Datei in `apps/docs/content`, mit ei
 
 Die Regeln auf dieser Seite sind verbindlich. Ein Pull Request, der eine Seite hinzufügt oder ändert, hält sie ein, und das Review prüft sie anhand der [Checkliste](#vor-dem-merge).
 
+## Was jede Seite leistet
+
+Leser kommen mit einem Ziel und überfliegen eine Seite, bevor sie sie lesen. Jede Seite bringt sie an dieses Ziel:
+
+1. **Sie beginnt mit dem, was die Leser erreichen.** Der erste Satz nennt das Ergebnis, etwa „Installieren Sie Kaeso auf einem Server und senden Sie Ihre erste Anfrage darüber.“ Hintergrund folgt später, wenn überhaupt.
+2. **Eine Aufgabe besteht aus nummerierten Schritten.** Jeder Schritt erledigt eine Sache und zeigt den Befehl, den Code oder den Klickpfad. Er endet mit dem, was die Leser sehen, wenn es geklappt hat. Ein funktionierendes Beispiel steht vor allen Optionen.
+3. **Ein Konzept beginnt mit einfachen Worten.** Ein oder zwei Sätze sagen, was die Sache ist und warum sie für die Leser zählt. Danach folgt ein Diagramm oder ein Beispiel, erst dann die Einzelheiten.
+4. **Eine Referenzseite lässt sich überfliegen.** Leser finden einen Eintrag über seinen Namen: unter **Auf dieser Seite**, in der Suche oder mit der Suchfunktion des Browsers. Der erste Satz jedes Eintrags sagt, was er bewirkt.
+5. **Tabellen enthalten nur kurze Fakten.** Braucht jede Zeile eine Beschreibung, nehmen Sie stattdessen [Parametereinträge](#parametereinträge) oder gegliederte Abschnitte.
+6. **Ein Gedanke pro Absatz**, im Aktiv, mit „Sie“ an die Leser gerichtet.
+7. **Sie endet mit dem nächsten Ziel:** Schnellstarts, Anleitungen und Übersichten enden mit [nächsten Schritten](#nächste-schritte).
+8. **Produkte heißen so, wie sie heute heißen.** Cursor ist Grok Build (früher Cursor), seine Terminal-App ist die Grok Build TUI ([umbenannte Produkte](translations.md#umbenannte-produkte)).
+9. **Alle drei Sprachen sagen dasselbe.** Eine Änderung an einer englischen Seite ändert die deutsche und die chinesische Seite im selben Pull Request ([Übersetzen](#übersetzen)).
+
 ## Eine Seite bearbeiten
 
 **Auf GitHub:** Wählen Sie am Fuß jeder Seite **Auf GitHub bearbeiten**, oder öffnen Sie die Datei in `apps/docs/content`, und schlagen Sie die Änderung gegen `dev` vor. GitHub stellt die Seite weitgehend so dar wie die Website, und Links zwischen Seiten funktionieren auch dort.
@@ -90,6 +104,7 @@ The command returns once the gateway, the console and the databases are healthy.
 
 - Ein Weg von Anfang bis Ende, ohne Abzweigungen. Optionen und Alternativen stehen auf den Anleitungen, auf die die Schritte verlinken.
 - Jeder Schritt ist eine `##`-Überschrift, die die Aufgabe im Infinitiv nennt. Darunter sagt ein Satz, was der Schritt tut, gefolgt von einem Befehl oder einer Codegruppe. Ein letzter Satz sagt, was die Leser sehen, wenn es geklappt hat.
+- Bringen Leser zum selben Schritt verschiedene Werkzeuge mit, enthält der Schritt eine [Codegruppe](#codegruppen) mit einem Tab pro Werkzeug statt eines Abschnitts pro Werkzeug.
 - Höchstens zehn Schritte. Der letzte Schritt beweist, dass es funktioniert, etwa eine erste Anfrage und ihre Antwort.
 
 ### Anleitung
@@ -175,7 +190,7 @@ Call the model API with the OpenAI or Anthropic SDK you already use, at your ins
 ~~~
 
 - Eine API-Referenz beginnt mit einer minimalen, lauffähigen Anfrage als [Codegruppe](#codebeispiele), dann folgen die Fakten.
-- Fakten stehen in Tabellen: eine Zeile pro Endpunkt, Einstellung, Feld, Header oder Fehler, jede Zelle höchstens zwei kurze Sätze.
+- Kurze Fakten, die man über wenige Spalten vergleicht, etwa Endpunkte und ihre Formate, stehen in einer Tabelle. Einstellungen, Felder, Header, Befehle und Fehler, die jeweils eine Beschreibung brauchen, sind [Parametereinträge](#parametereinträge), gruppiert unter `###`-Überschriften.
 - Überschriften benennen die Sache (`## Endpunkte`, `### Modellliste`), nie eine Aufgabe.
 
 ### Fehlerbehebung
@@ -305,6 +320,7 @@ console.log(response.output_text);
 - Die Tabs heißen `curl`, `Python` und `TypeScript`, in dieser Reihenfolge und genau so geschrieben, denn die gemerkte Wahl folgt dem Namen. Lassen Sie einen Tab nur weg, wenn diese Sprache den Aufruf nicht machen kann.
 - Jeder Tab tut dasselbe. Eine Gruppe hat mindestens zwei Codeblöcke, und zwischen ihnen stehen nur Leerzeilen.
 - Zeigen Sie beide SDKs, wo eine Seite beide Formate behandelt: eine Gruppe für das OpenAI SDK und eine für das Anthropic SDK, jede eingeleitet von einem Satz, der es nennt.
+- Coding-Tools haben eigene Tabs: `Claude Code`, `Codex`, `Grok Build` und `OpenCode`, in dieser Reihenfolge, jeder mit der Einstellungsdatei oder dem Befehl dieses Werkzeugs. Werkzeuge und Sprachen teilen sich nie eine Gruppe.
 - Ein einzelner Befehl, eine Konfigurationsdatei oder eine Antwort ist ein einfacher Codeblock ohne `tab`.
 
 ## Hinweisboxen
@@ -333,9 +349,30 @@ Die Alerts von GitHub, mit der Art allein in der ersten Zeile:
 
 - **Nummerierte Listen** für Schritte, die Leser der Reihe nach ausführen. Eine Handlung pro Schritt, beginnend mit einem Verb.
 - **Aufzählungen** für drei oder mehr gleichartige Einträge. Die Einträge sind alle ganze Sätze oder alle Satzteile, nie gemischt.
-- **Tabellen** für Referenzdaten mit zwei oder mehr Eigenschaften pro Eintrag: Einstellungen, Endpunkte, Header, Fehler. Die erste Spalte ist der Name der Sache; eine Zelle hat höchstens zwei kurze Sätze.
+- **Tabellen** für kurze Fakten, die Leser über Spalten hinweg vergleichen, etwa Endpunkte und ihre Formate. Höchstens vier Spalten; die erste nennt die Sache, die anderen Zellen enthalten einen Wert oder wenige Wörter. Nur die letzte Spalte darf einen Satz enthalten, höchstens zwei.
+- **Parametereinträge** statt einer Tabelle, deren Zeilen jeweils eine Beschreibung brauchen, etwa Einstellungen, Request-Felder, Befehle oder Fehlercodes ([Parametereinträge](#parametereinträge)).
+- **Gruppen** statt einer langen Tabelle: Ab etwa 15 Zeilen verteilen Sie die Zeilen auf `###`-Überschriften, je nachdem, was die Leser tun wollen.
 - **Fließtext** für Gründe, Abwägungen und Zusammenhänge.
 - Leiten Sie jede Liste, jede Tabelle und jeden Codeblock mit einem Satz ein, der mit einem Doppelpunkt oder einem Punkt endet.
+
+## Parametereinträge
+
+Eine Referenzseite führt Einstellungen, Request-Felder, Befehle und Fehlercodes als Einträge auf, nicht als Tabellenzeilen. Ein Eintrag liest sich in jeder Breite gut, hat einen eigenen Anker und wird von der Suchfunktion des Browsers und der Suche der Website gefunden.
+
+~~~markdown
+### Listening
+
+#### `KAESO_LISTEN`
+
+`listen` · text · default `0.0.0.0:8080`
+
+The address of the model API, the Platform API and the health checks.
+~~~
+
+- Die Überschrift ist `####` mit dem Namen allein, als Code. Ihr Anker ist der Name, wie GitHub ihn bildet, etwa `#kaeso_listen`, sodass andere Seiten auf den Eintrag verlinken können.
+- Die Zeile darunter enthält die kurzen Fakten, getrennt durch ` · `: einen weiteren Namen wie den TOML-Schlüssel, dann den Typ, dann den Standardwert oder „erforderlich“, dann den erlaubten Bereich. Lassen Sie weg, was nicht zutrifft.
+- Danach folgen ein bis drei Sätze: zuerst, was der Eintrag bewirkt, dann, wann man ihn ändert. Eine längere Erklärung gehört in eine Anleitung, auf die der Eintrag verlinkt.
+- Gruppieren Sie Einträge unter `###`-Überschriften danach, was die Leser tun wollen, etwa „Adressen“ oder „E-Mail“, in der Reihenfolge, in der die Leser sie brauchen.
 
 ## Links
 
@@ -537,6 +574,7 @@ Prüfen Sie jede Seite, die der Pull Request hinzufügt oder ändert:
 - [ ] Codegruppen haben die Tabs `curl`, `Python` und `TypeScript` in dieser Reihenfolge, und jedes Beispiel läuft, wenn nur die Platzhalter geändert werden.
 - [ ] Die Sätze sprechen die Leser an, aktiv und im Präsens, und keiner ist länger als 30 Wörter.
 - [ ] Fettdruck markiert nur Beschriftungen der Konsole und erklärte Namen; Code markiert alles, was die Leser eingeben.
+- [ ] Tabellen enthalten nur kurze Fakten; Einstellungen, Felder, Befehle und Fehler mit je einer Beschreibung sind Parametereinträge.
 - [ ] Höchstens eine Hinweisbox pro Abschnitt und drei pro Seite, jede unter 50 Wörtern.
 - [ ] Schnellstarts und Anleitungen enden mit nächsten Schritten aus zwei bis vier Links, Übersichten mit einem Link pro Seite; jeder Link hat einen Satz.
 - [ ] Jede Aussage stimmt mit dem Code auf `dev` überein, und die Version steht als `\{{version}}` da.

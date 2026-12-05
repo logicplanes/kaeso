@@ -55,6 +55,32 @@ fn every_dialect_encodes_errors_with_a_status() {
 }
 
 #[test]
+fn every_dialect_writes_a_filtered_request_as_a_client_error_not_to_retry() {
+    let err = kaeso_kpp::KppError::new(
+        ErrorKind::ContentFiltered,
+        "The guardrail `PII` blocked this request.",
+    )
+    .with_status(400);
+    for dialect in DialectId::ALL {
+        let encoded = dispatch::encode_error(dialect, &err);
+        assert!(
+            (400..500).contains(&encoded.status),
+            "{dialect:?}: {}",
+            encoded.status
+        );
+        assert!(
+            String::from_utf8_lossy(&encoded.body).contains("blocked this request"),
+            "{dialect:?}"
+        );
+        assert_eq!(
+            should_retry_of(dialect, &err).as_deref(),
+            Some("false"),
+            "{dialect:?}"
+        );
+    }
+}
+
+#[test]
 fn only_anthropic_error_bodies_carry_a_request_id() {
     let err = kaeso_kpp::KppError::new(ErrorKind::NotFound, "No such model.").with_status(404);
     for dialect in DIALECTS {

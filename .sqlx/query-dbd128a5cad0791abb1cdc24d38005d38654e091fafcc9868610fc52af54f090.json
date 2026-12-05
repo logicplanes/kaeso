@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT enabled, consent_schema, next_at, last_sent_at, last_report, last_error FROM usage_report WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "usage_report",
+            "name": "enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "consent_schema",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "usage_report",
+            "name": "consent_schema"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "next_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "usage_report",
+            "name": "next_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "usage_report",
+            "name": "last_sent_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_report",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "usage_report",
+            "name": "last_report"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "usage_report",
+            "name": "last_error"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "dbd128a5cad0791abb1cdc24d38005d38654e091fafcc9868610fc52af54f090"
+}

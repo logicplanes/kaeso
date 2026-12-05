@@ -611,7 +611,7 @@ async fn an_openai_app_gets_an_elevenlabs_image_once_its_generation_finishes() {
 
 const ELEVENLABS_SECRET: &str = "sk_test-elevenlabs-images-000000000000000";
 
-async fn with_elevenlabs(env: &Env) {
+pub(crate) async fn with_elevenlabs(env: &Env) {
     let org = &env.owner.org_id;
     let r = env
         .app
@@ -633,11 +633,17 @@ async fn with_elevenlabs(env: &Env) {
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
 }
 
-async fn flows(env: &Env, method: &str, path: &str, key: &str, body: Option<Value>) -> Answer {
+pub(crate) async fn flows(
+    env: &Env,
+    method: &str,
+    path: &str,
+    key: &str,
+    body: Option<Value>,
+) -> Answer {
     flows_with(env, method, path, key, body, &[]).await
 }
 
-async fn flows_with(
+pub(crate) async fn flows_with(
     env: &Env,
     method: &str,
     path: &str,
@@ -676,7 +682,7 @@ async fn flows_with(
     }
 }
 
-async fn start(env: &Env, prompt: &str) -> String {
+pub(crate) async fn start(env: &Env, prompt: &str) -> String {
     let r = flows(
         env,
         "POST",

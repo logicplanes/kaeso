@@ -53,6 +53,7 @@ async fn connect_org_with(
         &mut conn,
         &oidc::Connection {
             org_id: org.uuid(),
+            protocol: oidc::OIDC.to_owned(),
             issuer: idp.issuer().to_owned(),
             client_id: "kaeso".into(),
             secret_ciphertext: sealed.ciphertext,

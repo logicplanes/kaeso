@@ -27,7 +27,7 @@ Apply it with `docker compose up -d --wait`. Without `KAESO_SMTP_FROM`, Kaeso se
 2. Choose **Send test email**. It goes to you, or to the address you enter.
 3. If it fails or doesn't arrive, read the SMTP server's answer in the gateway's log with `docker compose logs gateway`.
 
-On the server, `docker compose exec gateway kaeso mail test you@example.com` sends the same test with the gateway's settings, without signing in, and prints what the SMTP server answered.
+On the server, `docker compose exec gateway kaeso-gateway mail test you@example.com` sends the same test with the gateway's settings, without signing in, and prints what the SMTP server answered.
 
 [Troubleshooting](troubleshooting.md#email-doesnt-arrive) has the usual causes.
 
@@ -35,7 +35,7 @@ On the server, `docker compose exec gateway kaeso mail test you@example.com` sen
 
 Set `KAESO_MAIL_TRANSPORT=log` in `.env`. The gateway then logs the kind of each email instead of sending it, never its recipient or content.
 
-Password sign-in still works, and `kaeso setup-link` prints the setup link either way. Sign-in links, invitations and alerts never arrive.
+Password sign-in still works, and `kaeso-gateway setup-link` prints the setup link either way. Sign-in links, invitations and alerts never arrive.
 
 ## What Kaeso sends
 
@@ -51,7 +51,7 @@ Password sign-in still works, and `kaeso setup-link` prints the setup link eithe
 | Password changed | A password changes |
 | Two-factor on | Someone turns on two-factor authentication |
 | Two-factor off | Someone turns off two-factor authentication |
-| Two-factor reset | An instance admin, or `kaeso user reset-2fa`, resets it |
+| Two-factor reset | An instance admin, or `kaeso-gateway user reset-2fa`, resets it |
 | Two-factor locked | Someone enters 10 wrong two-factor codes in a row, and again after every 10 more |
 | Email changed | An email address changes |
 | Signed out | Every session of a person ends |

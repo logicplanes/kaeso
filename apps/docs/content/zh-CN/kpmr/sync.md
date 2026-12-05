@@ -41,14 +41,14 @@ sequenceDiagram
 KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m: set KAESO_KPMR_INTERVAL=5m or longer, or `interval = "5m"` under `[kpmr]` in the configuration file, or remove it for `auto`
 ```
 
-`kaeso config check` 会打印同样的错误，而不启动网关（[网关不断重启](../self-hosting/troubleshooting.md#网关不断重启)）。
+`kaeso-gateway config check` 会打印同样的错误，而不启动网关（[网关不断重启](../self-hosting/troubleshooting.md#网关不断重启)）。
 
 ## 立即同步
 
 要立即获取目录（例如 KPMR 更正了某个价格之后），请在**实例** › **系统**的**模型数据**卡片上选择**立即同步**（[实例管理](../console/instance-administration.md#检查系统)），或在服务器上运行：
 
 ```bash
-docker compose exec gateway kaeso kpmr sync
+docker compose exec gateway kaeso-gateway kpmr sync
 ```
 
 命令会打印变化的内容，实例中的每个网关都会采用新数据：
@@ -61,7 +61,7 @@ KPMR 没有新内容时，它会打印 `The model data is current: KPMR has noth
 
 ## 网关应用的内容
 
-请求列出此版本 Kaeso 调用的服务商，要求 `application/vnd.kaeso.kpmr+json; version=1`，并发送 `User-Agent: kaeso-gateway/<version>`；不附带实例的任何数据。重定向必须留在同一主机，且不能离开 `https`，最多三次。耗时超过 60 秒的获取或超过 64 MiB 的文档会失败。
+请求列出此版本 Kaeso 调用的服务商，要求 `application/vnd.kaeso.kpmr+json; version=1`，并发送不含版本号的 `User-Agent: kaeso-gateway`；不附带实例的任何数据。重定向必须留在同一主机，且不能离开 `https`，最多三次。耗时超过 60 秒的获取或超过 64 MiB 的文档会失败。
 
 网关应用新目录时：
 
@@ -73,9 +73,9 @@ KPMR 没有新内容时，它会打印 `The model data is current: KPMR has noth
 
 ## 签名和受信任的密钥
 
-KPMR 用 Ed25519 为每个目录签名，并在 `KPMR-Signature` 标头中以 `keyid=<key id>, ed25519=<signature>` 的形式发送针对响应体原始字节的签名。网关信任 KPMR 的内置密钥 `kpmr-2026-10` 以及 `kpmr.public_keys` 中的密钥。未签名、由不受信任的密钥签名或签名不匹配的目录会被拒绝，网关继续使用已有的数据。
+KPMR 用 Ed25519 为每个目录签名，并在 `KPMR-Signature` 标头中以 `keyid=<key id>, ed25519=<signature>` 的形式发送针对响应体原始字节的签名。它还可以用 ML-DSA-87（FIPS 204 中的后量子签名）签名，此时还会发送 `KPMR-Signatures: ed25519=<key id>:<signature>, ml-dsa-87=<key id>:<signature>`；`KPMR-Signature` 保持不变，供较早的网关和工具使用。网关信任 KPMR 的内置密钥 `kpmr-2026-10` 以及 `kpmr.public_keys` 中的密钥。ID 相同的密钥属于同一个签名者：来自该签名者的目录，必须对网关在该 ID 下持有密钥的每种算法都带有有效签名。因此，一旦您以 `kpmr-2026-10:ml-dsa-87:<base64 key>` 的形式加入 KPMR 的 ML-DSA-87 密钥，缺少 ML-DSA-87 签名的目录就会像未签名一样被拒绝（[后量子密码学](../self-hosting/post-quantum.md)）。未签名、由不受信任的密钥签名或签名不匹配的目录会被拒绝，网关继续使用已有的数据。
 
-签名让镜像变得安全：镜像可以从任何地方提供目录，只要它把 KPMR 的应答连同 `KPMR-Signature` 标头逐字节转发，例如保留标头的缓存反向代理。静态的文件副本没有签名标头，会被拒绝。如果您运行自己的注册表，请以 `<key id>:<base64 Ed25519 public key>` 的形式把它的公钥加入 `kpmr.public_keys`。
+签名让镜像变得安全：镜像可以从任何地方提供目录，只要它把 KPMR 的应答连同 `KPMR-Signature` 标头逐字节转发，例如保留标头的缓存反向代理。静态的文件副本没有签名标头，会被拒绝。如果您运行自己的注册表，请以 `<key id>:<base64 Ed25519 public key>` 的形式把它的公钥加入 `kpmr.public_keys`，并以 `<key id>:ml-dsa-87:<base64 key>` 的形式在同一 ID 下加入它的 ML-DSA-87 密钥。使用 ML-DSA-87 时，标头合计约 6.5 KB：镜像需转发这两个标头，镜像前面的代理也必须放行这么大的响应标头，例如 nginx 需设置 `proxy_buffer_size 16k`。
 
 ## 无法访问互联网时
 

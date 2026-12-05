@@ -1279,3 +1279,76 @@ async fn a_client_set_up_for_one_provider_reports_another_makers_model_as_the_ma
     assert_eq!(provider("claude-haiku-4-5"), "anthropic");
     assert_eq!(provider("gemini-2.5-flash"), "google");
 }
+
+#[tokio::test]
+async fn a_grok_build_copy_of_a_gateway_request_with_reasoning_counts_once() {
+    let env = env().await;
+    let org = env.owner.org_id.to_string();
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{org}/credentials"),
+            json!({ "provider": "xai", "name": "xai", "secret": "xai-test-xai-credential-0001" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", base(&env)),
+            json!({ "provider": "xai", "model_id": "grok-4.3" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let (_, key) = source(&env, "grok").await;
+
+    let r = common::v1::call(
+        &env,
+        "/v1/responses",
+        Some(&env.key),
+        false,
+        Some(json!({
+            "model": "xai/grok-4.3",
+            "input": "Think hard. [mock:fixture=providers/xai/recorded-reasoning-effort-high]",
+        })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let usage = r.json()["usage"].clone();
+    let output = usage["output_tokens"].as_u64().unwrap();
+    let reasoning = usage["output_tokens_details"]["reasoning_tokens"]
+        .as_u64()
+        .unwrap();
+    assert!(reasoning > 0 && output > reasoning, "{usage}");
+    // Grok Build passes the Responses API's counts on, the reasoning inside the output.
+    let copy = logs_body(
+        "grok-cli",
+        vec![record_now(
+            &env,
+            0,
+            json!({ "event.name": "grok_code.api_request", "prompt.id": "p1", "session.id": "s1",
+            "event.sequence": "3", "model": "grok-4.3", "duration_ms": "40",
+            "input_tokens": usage["input_tokens"].to_string(),
+            "cache_read_tokens": usage["input_tokens_details"]["cached_tokens"].to_string(),
+            "output_tokens": output.to_string(), "reasoning_tokens": reasoning.to_string() }),
+        )],
+    );
+    let (status, _, _) = post(
+        &env,
+        "/ingest/otlp/v1/logs",
+        Some(&key),
+        "application/json",
+        false,
+        copy,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    flush(&env).await;
+    let observed = logs(&env, "?source=observed").await;
+    assert!(
+        observed.is_empty(),
+        "the copy is the gateway's request: {observed:#?}"
+    );
+}

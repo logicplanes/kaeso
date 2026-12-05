@@ -157,6 +157,59 @@ pub async fn unsettled(
     .await?)
 }
 
+/// Up to `limit` image generations nobody has billed that started at or before `before`,
+/// oldest first.
+pub async fn overdue(
+    db: impl PgExecutor<'_>,
+    before: OffsetDateTime,
+    limit: i64,
+) -> Result<Vec<ImageGenerationRow>, StoreError> {
+    Ok(sqlx::query_as!(
+        ImageGenerationRow,
+        "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, \
+         credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, \
+         request_id, params, prices, status, content_url, content_mime_type, failure_reason, \
+         error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, \
+         alias, line \
+         FROM image_generations WHERE accounted_at IS NULL AND created_at <= $1 \
+         ORDER BY created_at, id LIMIT $2",
+        before,
+        limit
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// Ends a generation that never ended as failed with `failure_reason` and accounts for it in the
+/// same step, with `units` (none when what it made is unknown) and no cost; `true` only to the
+/// one caller that did.
+pub async fn expire(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    id: Uuid,
+    failure_reason: &str,
+    error_message: &str,
+    units: Option<&Value>,
+    at: OffsetDateTime,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "UPDATE image_generations SET status = 'failed', content_url = NULL, content_mime_type = NULL, \
+         failure_reason = $3, error_message = $4, completed_at = COALESCE(completed_at, $6), \
+         units = $5, cost = NULL, accounted_at = $6, tags = '{}', user_agent = NULL, alias = NULL, \
+         line = NULL \
+         WHERE org_id = $1 AND id = $2 AND accounted_at IS NULL RETURNING id",
+        org_id,
+        id,
+        failure_reason,
+        error_message,
+        units,
+        at
+    )
+    .fetch_optional(db)
+    .await?
+    .is_some())
+}
+
 /// The starting requests of the image generations nobody has billed yet that started after `since`.
 pub async fn unsettled_requests(
     db: impl PgExecutor<'_>,

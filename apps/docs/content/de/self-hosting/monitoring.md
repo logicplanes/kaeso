@@ -18,15 +18,15 @@ Das Gateway meldet seinen Zustand an zwei Endpunkten, stellt Prometheus-Metriken
 Beide Endpunkte liegen auf Port 8080 des Gateways. Caddy leitet dorthin nur `/v1/`, `/v1beta/`, `/v2/`, `/platform/`, `/mcp`, `/mcp/`, `/oauth/`, `/ingest/` und `/.well-known/oauth-` weiter, unter Ihrer Domain erreichen diese Pfade also die Konsole. Der Health-Check des Gateway-Containers ruft `/healthz` auf, und `docker compose ps` zeigt das Ergebnis. So lesen Sie `/readyz` auf dem Server:
 
 ```bash
-docker compose exec gateway kaeso healthcheck --ready
+docker compose exec gateway kaeso-gateway healthcheck --ready
 ```
 
-Das Image des Gateways hat keine Shell und kein `curl`. Eine Plattform, die mit einem Befehl im Container prüft, verwendet daher `kaeso healthcheck`:
+Das Image des Gateways hat keine Shell und kein `curl`. Eine Plattform, die mit einem Befehl im Container prüft, verwendet daher `kaeso-gateway healthcheck`:
 
 | Befehl | Fragt | Endet mit 0 | Passt zu |
 | --- | --- | --- | --- |
-| `kaeso healthcheck` | `/healthz` | solange der Prozess antwortet | einer Liveness-Prüfung, die den Container neu startet: Ein Datenbankausfall darf nicht jedes Gateway neu starten |
-| `kaeso healthcheck --ready` | `/readyz`, und gibt die Antwort aus | bei `ready` und `degraded`, nicht bei `not_ready` | einer Readiness-Prüfung, die Verkehr von einem Gateway fernhält, das PostgreSQL oder Valkey nicht erreicht |
+| `kaeso-gateway healthcheck` | `/healthz` | solange der Prozess antwortet | einer Liveness-Prüfung, die den Container neu startet: Ein Datenbankausfall darf nicht jedes Gateway neu starten |
+| `kaeso-gateway healthcheck --ready` | `/readyz`, und gibt die Antwort aus | bei `ready` und `degraded`, nicht bei `not_ready` | einer Readiness-Prüfung, die Verkehr von einem Gateway fernhält, das PostgreSQL oder Valkey nicht erreicht |
 
 ## Metriken
 
@@ -57,6 +57,7 @@ services:
 | `kaeso_gateway_overhead_seconds{provider}` | Die eigene Zeit von Kaeso, bevor es den Anbieter aufruft, ohne den Upload der Anfrage und ohne die Zeit, die gescheiterte Schritte eines Alias auf ihre Anbieter gewartet haben: Schlüssel prüfen, übersetzen und Limits prüfen. Die Buckets beginnen bei 0,1 ms. Ein Anstieg, den `kaeso_time_to_first_byte_seconds` nicht zeigt, liegt bei Kaeso, nicht beim Anbieter |
 | `kaeso_request_upload_seconds{provider}` | Die Zeit, die Apps zum Senden des Bodys ihrer Anfragen brauchen. Sie wächst mit der Größe des Prompts und der Verbindung der App; ein Anstieg liegt bei den Apps oder im Netz, nicht bei Kaeso |
 | `kaeso_upstream_errors_total{kind, provider}` | `overloaded`, `timeout` oder `connect`: ein Ausfall beim Anbieter. `authentication` oder `billing`: ein Anbieter-Schlüssel muss geprüft werden |
+| `kaeso_tls_key_exchanges_total{group, post_quantum}` | TLS-Verbindungen, die das Gateway geöffnet hat, nach dem Schlüsselaustausch, auf den sie sich geeinigt haben. `post_quantum="false"` bei einer wichtigen Verbindung, etwa zu einem Anbieter: Die Gegenseite bietet noch kein ML-KEM an. `kaeso-gateway tls check` zeigt, welche Adresse es ist ([Schlüsselaustausch](domains-and-tls.md#schlüsselaustausch)) |
 | `kaeso_alias_fallbacks_total{provider, reason}` | Schritte von [Alias-Routen](../concepts/alias-routes.md), die scheiterten und auswichen oder übersprungen wurden, weil sie gerade gescheitert waren, nach dem Anbieter des Schritts. Ein Anstieg bei einem Anbieter ist ein Ausfall, den Ihre Routen abfangen |
 | `kaeso_upstream_retries_total{provider, outcome}` | Anfragen, die ein Schritt nach einer abgebrochenen Verbindung, einem 5xx oder einer Überlastung erneut an sein Modell sendete ([Alias-Routen](../concepts/alias-routes.md#fallbacks)), danach, ob ein Versuch beantwortet wurde (`answered`) oder jeder fehlschlug (`gave_up`). Viele `gave_up` heißen, dass die Wiederholungen einen Fehler nur verzögern |
 | `kaeso_retired_model_requests_total{outcome}` | Schritte, die ein Modell nach seinem Abschalttag nannten ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)), danach, ob sie abgelehnt (`refused`) oder vom Nachfolger beantwortet wurden (`replaced`). Jedes `refused` ist eine App oder ein Alias, die noch ein abgeschaltetes Modell nutzen |
@@ -69,14 +70,17 @@ services:
 | `kaeso_log_buffer_rows`, `kaeso_log_buffer_bytes` | Ein wachsender Puffer: ClickHouse nimmt keine Schreibvorgänge an |
 | `kaeso_log_rows_dropped_total`, `kaeso_clickhouse_write_failures_total` | Jeder Anstieg: Protokollzeilen gingen verloren oder sind gefährdet |
 | `kaeso_otel_spans_total{outcome}` | Spans für den [Trace-Collector](#traces): `exported`, `failed` für einen gescheiterten Export und `dropped` für Spans, die ein voller Puffer, die Ablehnung des Collectors oder das Herunterfahren kostete. Ein Anstieg bei `dropped`: Collector und `KAESO_OTEL_ENDPOINT` prüfen |
-| `kaeso_usage_rows_dropped_total` | Jeder Anstieg: PostgreSQL hat Nutzung endgültig abgelehnt, und die Logzeile `a usage row cannot be recorded` nennt den Grund |
-| `kaeso_media_jobs_given_up_total{kind}` | Jeder Anstieg: Ein gestartetes Video (`video`) oder eine Bilderzeugung (`image`), die Kaeso einen Tag lang nicht erreicht hat oder die ihr Anbieter nicht mehr kennt, wird ohne Kosten aufgegeben, und die Logzeile `given up unbilled` nennt sie |
+| `kaeso_usage_journal_failures_total` | Jeder Anstieg: Das Gateway konnte sein Nutzungs-Journal nicht in den [Nutzungs-Spool](configuration.md#nutzungs-spool) schreiben, etwa bei voller Festplatte, und die Logzeile `cannot write the usage journal` nennt den Ordner. Die Nutzung kommt weiter nach PostgreSQL, aber ein Gateway, das inzwischen abgebrochen würde, verlöre sie |
+| `kaeso_usage_rows_dropped_total` | Jeder Anstieg: PostgreSQL hat Nutzung endgültig abgelehnt, und die Logzeile `a usage row cannot be recorded` nennt den Grund, oder ein Gateway stoppte, während PostgreSQL nicht erreichbar war, und hatte keinen [Nutzungs-Spool](configuration.md#nutzungs-spool), um sie aufzubewahren |
+| `kaeso_usage_rows_spooled_total`, `kaeso_usage_rows_replayed_total` | Nutzung, die ein stoppendes Gateway im [Nutzungs-Spool](configuration.md#nutzungs-spool) aufbewahrt hat, weil PostgreSQL sie nicht annahm, und Nutzung aus dem Spool, die ein startendes Gateway hinzugefügt hat. Ein Stopp dauert selten lange genug, um abgefragt zu werden; seine Logzeile `waits in the spool` nennt die Zeilen |
+| `kaeso_media_jobs_given_up_total{kind}` | Jeder Anstieg: Kaeso hat ein gestartetes Video (`video`) oder eine Bilderzeugung (`image`) ohne Abrechnung als fehlgeschlagen beendet, weil es einen Tag nach dem Start nicht geendet hatte oder sein Anbieter es nicht mehr kennt. Die Logzeile `ended as failed a day after it started` oder `given up unbilled` nennt es |
 | `kaeso_valkey_failures_total{operation}`, `kaeso_limits_fail_open_total{reason}` | Probleme mit Valkey. Währenddessen lehnen harte Budgets Anfragen mit 503 ab, und andere Limits lassen sie ungeprüft durch |
 | `kaeso_job_runs_total{job, outcome}` | `outcome="failed"` bei Hintergrundjobs. `job="kpmr_sync"` ist der Abgleich mit [KPMR](../kpmr/index.md) |
 | `kaeso_kpmr_fetched_timestamp_seconds` | Wann KPMR die verwendeten Modelldaten veröffentlicht oder den eingebauten Snapshot erzeugt hat, wie **Instanz** › **System** es zeigt. Der Wert ändert sich nur, wenn KPMR neue Daten veröffentlicht; sein Alter zählt daher vor allem, wo `kpmr.sync` aus ist |
-| `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | Wann das Gateway zuletzt versucht hat, die Daten von KPMR zu holen, und 1, solange dieser Versuch fehlgeschlagen ist, 0 nach einem erfolgreichen. Ein Lauf, für den der Abgleich nicht fällig war, ist kein Versuch. Um von einem fehlschlagenden Abgleich zu erfahren, alarmieren Sie bei `kaeso_kpmr_last_attempt_failed == 1` über einige Stunden; bei mehreren Gateways mit `max()` über alle. `kaeso kpmr sync` versucht es sofort erneut und gibt aus, woran es scheitert |
+| `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed` | Wann das Gateway zuletzt versucht hat, die Daten von KPMR zu holen, und 1, solange dieser Versuch fehlgeschlagen ist, 0 nach einem erfolgreichen. Ein Lauf, für den der Abgleich nicht fällig war, ist kein Versuch. Um von einem fehlschlagenden Abgleich zu erfahren, alarmieren Sie bei `kaeso_kpmr_last_attempt_failed == 1` über einige Stunden; bei mehreren Gateways mit `max()` über alle. `kaeso-gateway kpmr sync` versucht es sofort erneut und gibt aus, woran es scheitert |
 | `kaeso_auth_failures_total{method, reason}` | Häufungen fehlgeschlagener Anmeldungen oder Schlüssel. `reason="throttled"` zählt Anfragen, die die [Drosselung von API-Schlüsseln](configuration.md#drosselung-von-api-schlüsseln) abgelehnt hat |
 | `kaeso_key_failure_blocks_total` | Jeder Anstieg: Eine Adresse rät API-Schlüssel |
+| `kaeso_ip_allowlist_refusals_total{list}` | Anfragen, die außerhalb der [erlaubten Netzwerke](../console/api-keys.md#erlaubte-netzwerke) der Liste `org`, `project` oder `key` abgelehnt wurden. Ein plötzlicher Anstieg: ein durchgesickerter Schlüssel oder ein falsches `KAESO_TRUSTED_PROXIES` |
 | `kaeso_emails_total{kind, outcome}` | `outcome="failed"` oder `dropped`: Prüfen Sie die Einstellungen für [E-Mail](email.md) |
 | `kaeso_webhook_deliveries_total{outcome}` | Versuche, Ereignisse von [Webhooks](../console/webhooks.md) zuzustellen: `delivered`, `retried` für einen gescheiterten Versuch, der wiederholt wird, `failed` nach dem letzten Versuch und `dropped` für Ereignisse eines ausgeschalteten Webhooks. Ein Anstieg bei `failed`: Empfänger prüfen |
 | `kaeso_build_info{version}` | Die laufende Version |

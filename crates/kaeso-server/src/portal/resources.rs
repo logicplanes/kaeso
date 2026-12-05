@@ -11,7 +11,7 @@ use url::Url;
 use super::auth::Caller;
 use super::call::{connection_failure, handshake, handshake_key, owner, upstream_failure};
 use super::snapshot::{PortalSnapshot, PortalView};
-use super::{json_bytes, result_bytes, rpc_error};
+use super::{json_bytes, result_bytes, rpc_error, upstream};
 use crate::services::mcp_connections::{self, Credential};
 use crate::state::AppState;
 
@@ -28,8 +28,15 @@ fn usable<'a>(
     })
 }
 
-pub(super) fn list(snapshot: &PortalSnapshot, caller: &Caller, version: Version) -> String {
-    let resources: Vec<Value> = usable(snapshot, caller)
+// The views the caller's tools name, then each server's own resources under the portal's URIs
+// for them; a view a server lists as a resource too is listed once.
+pub(super) async fn list(
+    state: &AppState,
+    snapshot: &PortalSnapshot,
+    caller: &Caller,
+    version: Version,
+) -> String {
+    let mut resources: Vec<Value> = usable(snapshot, caller)
         .map(|v| {
             json!({
                 "uri": v.exposed,
@@ -38,11 +45,22 @@ pub(super) fn list(snapshot: &PortalSnapshot, caller: &Caller, version: Version)
             })
         })
         .collect();
+    for r in upstream::resources(state, caller, snapshot).await {
+        if !resources.iter().any(|seen| seen.get("uri") == r.get("uri")) {
+            resources.push(r);
+        }
+    }
     listing(json!({ "resources": resources }), version)
 }
 
-pub(super) fn templates(version: Version) -> String {
-    listing(json!({ "resourceTemplates": [] }), version)
+pub(super) async fn templates(
+    state: &AppState,
+    snapshot: &PortalSnapshot,
+    caller: &Caller,
+    version: Version,
+) -> String {
+    let templates = upstream::templates(state, caller, snapshot).await;
+    listing(json!({ "resourceTemplates": templates }), version)
 }
 
 // The newest version's list results say how long a client may keep them, as tools/list does.
@@ -88,18 +106,35 @@ pub(super) async fn read(
     let id = message.id();
     let error = |e: RpcError| rpc_error(StatusCode::OK, id, &e);
     let uri = message.params().and_then(|p| p.string("uri"));
+    let not_found = || {
+        RpcError::new(
+            crate::mcp::server::resource_not_found(version),
+            "No such resource in this project's portal; list the tools again.",
+        )
+    };
     let Some(view) = uri
         .as_deref()
         .and_then(|u| usable(snapshot, caller).find(|v| v.exposed == u))
     else {
-        return error(RpcError::new(
-            code::RESOURCE_NOT_FOUND,
-            "No such resource in this project's portal; list the tools again.",
-        ));
+        let Some(uri) = uri else {
+            return error(not_found());
+        };
+        return match upstream::read(state, caller, snapshot, &uri).await {
+            Some(Ok(mut read)) => {
+                if version.is_stateless()
+                    && let Some(o) = read.as_object_mut()
+                {
+                    o.entry("resultType").or_insert_with(|| json!("complete"));
+                }
+                json_bytes(StatusCode::OK, result_bytes(id, &read.to_string()))
+            }
+            Some(Err(e)) if e.code == code::INTERNAL_ERROR => error(e),
+            Some(Err(_)) | None => error(not_found()),
+        };
     };
     let Some(server) = snapshot.servers.get(view.server) else {
         return error(RpcError::new(
-            code::RESOURCE_NOT_FOUND,
+            crate::mcp::server::resource_not_found(version),
             "No such resource in this project's portal; list the tools again.",
         ));
     };

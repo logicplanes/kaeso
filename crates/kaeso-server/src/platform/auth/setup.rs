@@ -62,7 +62,7 @@ pub(crate) async fn hash_password(param: &str, password: SecretString) -> ApiRes
     summary = "Creates the first user (an instance admin) and the first organization,\n\
     whose owner they become, and signs them in. The setup link works once.",
     description = "With password sign-in off, the first user has no password: they connect \
-    the organization's identity provider in this session, and `kaeso user sign-in-link` \
+    the organization's identity provider in this session, and `kaeso-gateway user sign-in-link` \
     prints a one-time sign-in link for them until it works.",
     tag = "auth",
     request_body = SetupRequest,
@@ -112,7 +112,7 @@ pub async fn setup(
     {
         return Err(ApiError::invalid(
             "token",
-            "The setup link is invalid or expired; run `kaeso setup-link` for a new one.",
+            "The setup link is invalid or expired; run `kaeso-gateway setup-link` for a new one.",
         ));
     }
     // Other links still out there, such as emails from other gateways, end with this one.

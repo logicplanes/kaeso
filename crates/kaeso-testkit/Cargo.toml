@@ -25,6 +25,9 @@ uuid.workspace = true
 url.workspace = true
 openidconnect.workspace = true
 rsa.workspace = true
+rcgen.workspace = true
+flate2.workspace = true
+xml-sec = { workspace = true, features = ["xmldsig-sign"] }
 aws-lc-rs.workspace = true
 p256.workspace = true
 chrono.workspace = true

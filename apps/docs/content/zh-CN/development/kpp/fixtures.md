@@ -48,7 +48,7 @@ order: 10
 | `streams/<name>.sse` | 原样的 SSE 字节 |
 | `errors/<name>.json` 和 `errors/<name>.meta.json` | 错误响应体，以及 `{"status": …, "headers": {…}}`。当编解码器以另一种响应体回复应用时（例如把 SpaceX 的字符串 `error` 改为 OpenAI 错误格式），`"encoded"` 保存该响应体，往返测试与它比较 |
 
-部分端点有自己的子文件夹：Anthropic 和 Gemini 的 `count_tokens/` 以及 OpenAI Responses 的 `input_tokens/`，分别位于 `requests/` 和 `responses/` 中；以及用于模型列表的 `models/`（`anthropic_messages/models/`、`gemini/models/`，以及三个 OpenAI 编解码器共用的 `openai_chat/models/`）。
+部分端点有自己的子文件夹：Anthropic 和 Gemini 的 `count_tokens/` 以及 OpenAI Responses 的 `input_tokens/`，分别位于 `requests/` 和 `responses/` 中；以及用于模型列表的 `models/`（`anthropic_messages/models/`、`gemini/models/`，以及三个 OpenAI 编解码器共用的 `openai_chat/models/`）。Anthropic 的 Message Batches 使用 `anthropic_messages/batches/`，其中结果为 `.jsonl` 文件。
 
 其他使用某个方言的服务商（例如兼容 OpenAI 的 API）的录制内容放在 `<dialect>/providers/<id>/` 中，以该服务商在 `crates/kaeso-core/src/provider.rs` 中的 ID 命名。该文件夹有同样的 `requests/`、`responses/`、`streams/` 和 `errors/` 子文件夹，只在服务商有对应文件时才创建。`requests/` 存放只有该服务商接受的请求；其中每个名称都必须与该方言自己的请求 fixture 不同。
 

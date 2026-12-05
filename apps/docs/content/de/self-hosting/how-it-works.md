@@ -70,7 +70,7 @@ Bewahren Sie Kopien von `.env` und `master-keys` getrennt von den Datenbank-Back
 4. Solange die Installation keine Benutzer hat, protokolliert das Gateway, dass sie noch nicht eingerichtet ist. Den Einrichtungslink protokolliert es nie, denn wer das Protokoll liest, könnte damit die Installation übernehmen. Ist `KAESO_SETUP_EMAIL` gesetzt, sendet es den Link stattdessen an diese Adresse ([Konfiguration](configuration.md#einstellungen)).
 5. Sobald Gateway und Konsole gesund sind, startet Caddy und bezieht das Zertifikat im Hintergrund.
 
-`kaeso setup-link` gibt den Einrichtungslink aus, der den ersten Benutzer anlegt. Dieser wird Instanz-Admin und Inhaber der ersten Organisation. Alle anderen kommen per Einladung dazu oder registrieren sich, wo die Instanz es erlaubt ([Instanzverwaltung](../console/instance-administration.md)).
+`kaeso-gateway setup-link` gibt den Einrichtungslink aus, der den ersten Benutzer anlegt. Dieser wird Instanz-Admin und Inhaber der ersten Organisation. Alle anderen kommen per Einladung dazu oder registrieren sich, wo die Instanz es erlaubt ([Instanzverwaltung](../console/instance-administration.md)).
 
 ## Isolation
 
@@ -91,14 +91,14 @@ Das Gateway hält keinen eigenen Zustand. Für mehrere Instanzen stellen Sie sie
 - Valkey meldet jeder Instanz, wenn sich ein Eintrag im Cache ändert. Solange eine Instanz Valkey nicht hört, behält sie Geladenes höchstens zwei Sekunden, sodass eine Änderung sie innerhalb von zwei Sekunden erreicht.
 - Hintergrundjobs laufen jeweils auf einer Instanz, unter PostgreSQL-Sperren.
 - Migrationen laufen unter einer Sperre, sodass eine Instanz migriert, während die anderen warten.
-- Jede Instanz puffert und schreibt ihre eigenen Zeilen der Anfrageprotokolle und ihre eigene Nutzung.
+- Jede Instanz puffert und schreibt ihre eigenen Zeilen der Anfrageprotokolle und ihre eigene Nutzung. Nutzung, die eine Instanz noch nicht geschrieben hat, protokolliert sie auch im [Nutzungs-Spool](configuration.md#nutzungs-spool), sodass, was eine stoppende oder abgebrochene Instanz nicht schreiben konnte, dort auf jede startende Instanz wartet.
 
 ## Namen, die bleiben
 
 Jedes Release behält diese Namen, damit eine neue `compose.yaml` Ihre Daten findet:
 
 - Das Compose-Projekt `kaeso` mit seinen Diensten `caddy-init`, `caddy`, `gateway`, `console`, `postgres`, `clickhouse` und `valkey`, dazu `updater-init`, `updater` und `docker-proxy` im Profil `updater`.
-- Die Volumes `kaeso_postgres`, `kaeso_clickhouse` und `kaeso_valkey` für Daten, `kaeso_caddy_data` und `kaeso_caddy_config` für Zertifikate, `kaeso_caddy_site` für die Konfiguration von Caddy sowie `kaeso_maintenance` und `kaeso_updater` für den Updater.
+- Die Volumes `kaeso_postgres`, `kaeso_clickhouse` und `kaeso_valkey` für Daten, `kaeso_gateway_spool` für die Nutzungs-Journale der Gateways, `kaeso_caddy_data` und `kaeso_caddy_config` für Zertifikate, `kaeso_caddy_site` für die Konfiguration von Caddy sowie `kaeso_maintenance` und `kaeso_updater` für den Updater.
 - Die Images `ghcr.io/logicplanes/kaeso-gateway`, `ghcr.io/logicplanes/kaeso-console` und `ghcr.io/logicplanes/kaeso-updater`, getaggt mit der Version des Releases.
 
 > [!WARNING]

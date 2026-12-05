@@ -62,7 +62,7 @@ Cohere answers `{"id", "message"}`. The status gives the kind: 400 and 422 `Inva
 
 ## Models
 
-Cohere's own model listing isn't served: `GET /v1/models` answers in OpenAI's shape ([models](openai-chat.md#models)), and lists rerank models like any model.
+Cohere's own model listing isn't served: `GET /v1/models` answers in OpenAI's shape ([models](openai-models.md)), and lists rerank models like any model.
 
 ## Providers that use this format
 

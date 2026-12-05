@@ -42,6 +42,17 @@ Nie übersetzt werden:
 - Einheiten, die die Bibliothek formatiert
 - Die Namen von Personen und Organisationen
 
+## Umbenannte Produkte
+
+Bekommt ein Produkt, mit dem Kaeso arbeitet, einen neuen Namen, steht in jedem Text, den Menschen lesen, der neue. Der alte Name steht bei der ersten Nennung auf einer Seite und in Titeln und Beschreibungen daneben, damit die Seite auch findet, wer nach ihm sucht. Bezeichner, die das Produkt selbst weiter nutzt, behalten das alte Wort, ebenso gespeicherte Werte, API-Felder und Dateinamen von Kaeso. Veröffentlichte Changelog-Einträge und Artikel bleiben, wie sie geschrieben wurden.
+
+| Alter Name | Name heute | Erste Nennung auf Englisch, Deutsch und Chinesisch | Bleiben, wie sie sind |
+| --- | --- | --- | --- |
+| Cursor | Grok Build | Grok Build (formerly Cursor), Grok Build (früher Cursor), Grok Build（原 Cursor） | Links `cursor://anysphere.cursor-deeplink/…`, `.cursor/mcp.json`, `.cursor-plugin/`, `plugins/kaeso-cursor`, das Client-Zeichen `cursor` |
+| Cursor CLI, Grok CLI | Grok Build TUI | die Grok Build TUI, die Terminal-App von Grok Build | der Befehl `grok`, die Quellenart `grok` |
+
+`scripts/product-names.test.mjs` schlägt bei einem Satz fehl, der ein altes Produkt ohne seinen neuen Namen nennt; jede Umbenennung bekommt eine Zeile in seiner Liste `RENAMED`.
+
 ## Glossar
 
 | Englisch | Deutsch | Vereinfachtes Chinesisch |
@@ -138,7 +149,7 @@ Nie übersetzt werden:
 
 - Eine Person wählt unter **Konto** › **Darstellung** › **Sprache**: Automatisch, English, Deutsch oder 简体中文. Die Wahl wird an ihrem Konto gespeichert (`PATCH me` mit `locale`, gelesen aus `auth/session`), sodass sie ihr in jeden Browser folgt.
 - **Automatisch**, der Standard, nimmt die erste Sprache des Browsers, die die Konsole hat (`navigator.languages`: `de-AT` ist Deutsch, jedes Chinesisch ist vereinfachtes Chinesisch), fällt auf Englisch zurück und folgt dem Browser, wenn sich dessen Sprache ändert.
-- Der Browser hält eine Kopie der Wahl des Kontos (`kaeso:locale`), sodass schon das erste Zeichnen, die Anmeldung eingeschlossen, in dieser Sprache erscheint. Englisch lädt nichts weiter; Deutsch und Chinesisch laden ihre Kataloge (den der Konsole und den der Bibliothek, je ein Chunk) vor dem ersten Zeichnen.
+- Der Browser hält eine Kopie der Wahl des Kontos (`kaeso:locale`), sodass schon das erste Zeichnen, die Anmeldung eingeschlossen, in dieser Sprache erscheint. Englisch lädt nichts weiter. Deutsch und Chinesisch laden die ersten Texte der Konsole und den Katalog der Bibliothek vor dem ersten Zeichnen und die eigenen Texte jeder Seite mit der Seite ([Kataloge nach Route](#kataloge-nach-route)).
 - Meldet die Sitzung eine Wahl, die in einem anderen Browser getroffen wurde, wechselt `src/i18n/sync.tsx` zu ihr. Der Wechsel zeichnet die Konsole in der neuen Sprache neu; die Seite, ihre Daten und ihre Position bleiben.
 
 ### Texte schreiben
@@ -171,6 +182,16 @@ tRich("signIn.newHere", "New here? {link}", {
 Die Fehlermeldungen des Gateways, die Namen, Beschreibungen und Kategorien im Rechtekatalog sowie Namen und Beschreibungen der eingebauten Rollen kommen auf Englisch an. Der API-Client (`src/api/`) übersetzt, was er kennt, sobald Antworten eintreffen, mit den Schlüsseln `errors.*` und `rights.*`. Rechte und Rollen übersetzt er über ihre ID, Meldungen über ihren englischen Text und ihre Werte. Was er nicht kennt, erscheint so, wie das Gateway es geschrieben hat.
 
 Ein Sprachwechsel lädt die Daten neu. `crates/kaeso-server/tests/server/error_copy.rs` schlägt fehl, wenn das Gateway eine Meldung schreibt, für die `src/api/gateway-errors.ts` keine Regel hat; eine neue Meldung kommt deshalb mit ihrer deutschen und chinesischen Fassung im selben Pull Request.
+
+### Kataloge nach Route
+
+Die Katalogdateien sind nach Bereichen geteilt, aber eine Sprache lädt ihre Texte in Stücken, die der Build nach Routen schneidet (`scripts/catalogs.mjs`). So lädt eine Person nur, was die Seiten zeigen können, die sie öffnet:
+
+- **Zuerst**, vor dem ersten Zeichnen: jeder Text, den der Einstiegspunkt, der Wurzel- und der angemeldete Rahmen, `src/shell` und die gemeinsamen Wörter (`src/i18n/common.ts`) über ihre Importe erreichen. Die Fehlermeldungen des Gateways gehören dazu, da jede Seite eine zeigen kann.
+- **Mit jeder Route**: jeder Text, den ihre Routendatei über ihre Importe erreicht, auch Dialoge und Seitenpanels, die sie später lädt, ohne die ersten Texte. Routen mit denselben Texten teilen sich ein Stück.
+- Eine Route wartet vor ihrem `beforeLoad` auf ihre Texte (`src/i18n/translated.ts`), sodass weder die Seite noch ihre Lade- und Fehleransichten zuerst auf Englisch erscheinen. Die erste Route eines Seitenwechsels startet die Texte aller Routen, die er erreicht, neben ihrem Code und ihren Daten, und das Zeigen auf einen Link holt sie mit dem Rest.
+
+Es gibt nichts zu deklarieren: Ein Text lädt mit jeder Route, deren Code ihn verwendet. `pnpm build` meldet das erste Zeichnen jeder Route mit Budget auch auf Deutsch und Chinesisch ([Bundles](architecture/console.md#bundles)).
 
 ## Die UI-Bibliothek
 

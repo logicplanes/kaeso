@@ -49,7 +49,7 @@ export const docs = {
   },
   Readout: {
     description:
-      "A cell's number on its text edge: the value and an optional unit word, then a line with its change or a quiet note. The line is always there at `md`, so readouts side by side start their content at the same height.",
+      "A cell's number on its text edge: the value and an optional unit word, then a line with its change or a quiet note. The line is always there, empty or loading too, so readouts side by side start their content at the same height and a note that arrives with the data moves nothing.",
     props: {
       change: "The change against the previous period, written as text by `Delta`.",
       detail: 'A quiet note after the change: "0.7% of requests".',
@@ -65,7 +65,7 @@ export const docs = {
       "The top rows of a breakdown, largest first: the label, the share and the number in columns that line up from row to row, with each row's share of the largest drawn behind it in a neutral fill. Rows open something when `onOpen` is set, such as the request logs filtered to that model.",
     props: {
       "aria-label": "The list's accessible name.",
-      empty: 'What an empty list says: "Nothing in this period".',
+      empty: 'What an empty list says, in the middle of faint, still rows that keep the list\'s room: "Nothing in this period".',
       error:
         "Set when the rows couldn't load. With no rows yet it takes the place of the list, so a failure never reads as nothing in this period; rows already shown stay after a failed refresh. A string becomes its title.",
       items:
@@ -73,7 +73,7 @@ export const docs = {
       loading: "While the rows load: `rows` lines of their shape.",
       onOpen: "Called with a row's id when it is chosen; without it, rows are plain text. Rows that open something grow to 44px on a touch screen.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
-      rows: "How many lines the loading state shows.",
+      rows: "How many lines the list holds room for: the loading state shows that many, an empty list draws that many faintly, and while it can load (`loading` is passed) a short list keeps that room, so nothing under it moves.",
     },
   },
   ModelCard: {
@@ -89,18 +89,33 @@ export const docs = {
       mark: "The provider's mark: a `ProviderBadge` at size `lg`.",
     },
   },
+  AboutHeader: {
+    description:
+      "The head of an About page, centred and monochrome: the wordmark set large, a tagline, then the running version as a figure under its quiet label, its badge and date, and the actions.",
+    props: {
+      actions: "One or two buttons, such as What's new; none of them `primary`.",
+      badge: 'A badge after the version, such as "Pre-release".',
+      meta: "One short line beside the badge, such as when the release was published.",
+      name: 'The wordmark\'s accessible name: "Kaeso" unless the app has another.',
+      tagline: "What the app is, in one line under the wordmark.",
+      version:
+        "The running version alone, set as a figure. Leave it out until it is known: the name draws alone, and the version, badge, date and actions come in together under it.",
+      versionLabel: 'The quiet label over the version: "Version".',
+    },
+  },
   Announcement: {
     description:
-      "One piece of news across the top of a home page: a title set large and tight, what kind of news it is under it (never above it: no eyebrows), a line and an action, all lying on its artwork, such as a new release on a `ReleaseArt` strip. It can be closed.",
+      "One piece of news across the top of a home page: a title set large and tight, what kind of news it is under it (never above it: no eyebrows), a line and an action on a flat surface, and with `accent` Kaeso's squares in the news's own colour beside them, in the page's mode. It can be closed.",
     props: {
-      actions: "One or two buttons.",
-      art: 'The artwork behind the words, filling the announcement: a `ReleaseArt` with `shape="strip"` and `flush`, which keeps its left clear for them.',
-      description: "One line, two at most; it keeps the room of two, so the announcement is as tall while it loads as after.",
+      accent:
+        "The news's hue in OKLCH degrees, such as a release's from `releaseArtHue`: draws Kaeso's squares and their light to the right of the words, tinted on a light card and lit on a dark one, once the announcement is 512px wide.",
+      actions: "One or two buttons; the main one `primary`.",
+      description: "A sentence in lines of about 70 characters, two at most; it keeps the room of two, so the announcement is as tall while it loads as after.",
       eyebrow: 'What kind of news: "New release". It stands under the title as a small label, never above it.',
       onDismiss:
         "Shows a close button in the top right corner and is called when it is pressed; the app remembers which news was closed and leaves the announcement out.",
-      scheme:
-        "The mode the words and buttons take on the artwork, whatever the page's: `releaseArtScheme` of the art, `light` on a paper ground and `dark` on ink or a glow.",
+      quiet:
+        "News that shouldn't lead the page, such as a pre-release: one slim row with the title, its kind (under the title when narrow) and the action, without a description or the accent.",
       title: "The news itself.",
     },
   },

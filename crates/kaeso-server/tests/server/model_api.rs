@@ -1011,7 +1011,8 @@ async fn tool_and_reasoning_controls_a_model_rejects_are_refused_in_the_apps_wor
     let sent = env.mock.last().unwrap().json();
     assert_eq!(
         sent["thinking"],
-        json!({"type": "enabled", "budget_tokens": 24576})
+        json!({"type": "enabled", "budget_tokens": 24576, "display": "summarized"}),
+        "a Chat app that asks for reasoning gets Claude's thinking summaries"
     );
     assert!(sent.get("output_config").is_none(), "{sent}");
 }
@@ -1163,6 +1164,73 @@ async fn a_request_cancelled_while_the_provider_works_is_charged_its_input() {
     gate.open();
 }
 
+async fn cancel_while_the_provider_works(env: &Env, text: &str) -> Option<kaeso_kpp::Usage> {
+    let before = env.outcomes().await.len();
+    let mut gate = env.mock.gate();
+    let held = messages("claude-haiku-4-5", &format!("{text} {}", gate.marker()));
+    let mut sent = Box::pin(call(env, "/v1/messages", Some(&env.key), true, Some(held)));
+    tokio::select! {
+        r = &mut sent => panic!("the held request answered: {}", r.text()),
+        () = gate.wait_for(1) => {}
+    }
+    drop(sent);
+    common::eventually("the cancelled request is recorded", || async {
+        env.outcomes().await.len() > before
+    })
+    .await;
+    gate.open();
+    env.outcomes()
+        .await
+        .into_iter()
+        .rfind(|o| o.cancelled && o.usage_estimated)
+        .and_then(|o| o.usage)
+}
+
+#[tokio::test]
+async fn a_cancelled_request_prices_what_its_key_just_sent_the_model_as_cache_reads() {
+    let env = env().await;
+    let first = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "Hi")),
+    )
+    .await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    let earlier = env
+        .outcomes()
+        .await
+        .into_iter()
+        .find(|o| o.status == 200)
+        .and_then(|o| o.usage)
+        .unwrap()
+        .total_input_tokens();
+    assert!(earlier > 0);
+
+    let usage = cancel_while_the_provider_works(&env, "Hi, and a longer follow-up question")
+        .await
+        .unwrap();
+    let estimate =
+        kaeso_core::estimate::tokens_of_bytes(env.mock.last().unwrap().body.len() as u64);
+    assert!(estimate > earlier, "{estimate} {earlier}");
+    assert_eq!(
+        (usage.cache_read_tokens, usage.input_tokens),
+        (earlier, estimate - earlier),
+        "what the first request sent is read from the provider's cache"
+    );
+
+    env.app.clock.advance(time::Duration::minutes(5));
+    let usage = cancel_while_the_provider_works(&env, "Hi, and a longer follow-up question")
+        .await
+        .unwrap();
+    assert_eq!(
+        (usage.cache_read_tokens, usage.input_tokens),
+        (0, estimate),
+        "after five minutes the provider's cache has let it go"
+    );
+}
+
 #[tokio::test]
 async fn large_requests_are_translated_like_small_ones() {
     let env = env().await;
@@ -1249,6 +1317,7 @@ async fn a_key_with_a_model_list_gets_no_other_model_from_models_cached_before_i
             created_by_kind: "user",
             created_by_id: Some(owner),
             rotated_from: None,
+            allowed_networks: &[],
         },
     )
     .await
@@ -1561,6 +1630,65 @@ async fn cursors_replayed_tool_calls_reach_claude_without_their_stream_index() {
             "toolu_01WxYzAbCdEfGhIjKlMnOpQr"
         ]
     );
+}
+
+#[tokio::test]
+async fn cursors_call_only_turn_with_an_empty_content_array_reaches_claude() {
+    let env = env().await;
+    let mut body: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../kaeso-codecs/fixtures/openai_chat/requests/cursor-empty-content-replay.json"
+    ))
+    .unwrap();
+    body["model"] = json!("claude-haiku-4-5");
+    body["stream"] = json!(false);
+    body.as_object_mut().unwrap().remove("stream_options");
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(body),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-left-out"), Some("messages[4].name"));
+    let sent = env.mock.last().unwrap().json();
+    assert_eq!(
+        sent["messages"][2],
+        json!({"role": "assistant", "content": [{"type": "tool_use",
+            "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl", "name": "shell",
+            "input": {"command": "cargo test -- --list", "description": "List the tests"}}]}),
+        "{sent}"
+    );
+    assert!(!sent.to_string().contains("\"text\":\"\""), "{sent}");
+}
+
+#[tokio::test]
+async fn an_assistant_turn_without_content_or_calls_is_refused_before_any_provider() {
+    let env = env().await;
+    for content in [json!([]), json!(null)] {
+        let body = json!({"model": "claude-haiku-4-5", "max_tokens": 64, "messages": [
+            {"role": "user", "content": "Say hi."},
+            {"role": "assistant", "content": content},
+            {"role": "user", "content": "Again."},
+        ]});
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(body),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+        assert_eq!(
+            r.json()["error"]["message"],
+            "Message 1 has no content.",
+            "{content}"
+        );
+        assert_eq!(r.json()["error"]["param"], "messages[1]", "{content}");
+    }
+    assert!(env.mock.last().is_none());
 }
 
 #[tokio::test]

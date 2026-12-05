@@ -17,6 +17,7 @@ The layout and the provenance marks (`doc:`, `sdk:`, `schema:`) are in [Fixtures
 - `stateful-*` (`conversation` string and object form, `background`) must be rejected by the codec with `Unsupported`. `previous-response-id.json` and `store: true` decode, as extras fields that only the Responses format writes back; the gateway decides whether the provider may keep the response.
 - `explicit-nulls.json` sets every nullable field to `null`, including `previous_response_id`, `conversation` and `background`. A `null` there must not count as a stateful request, and the nulls must survive a round trip.
 - `unknown-*` carry made-up content on purpose: `x_future_field` (top-level request and response), input item type `future_item`, output item type `future_output_item`, stream event `response.future_event`, and the SSE comment line `: keepalive`.
+- `requests/prompts/without-model.json` (doc: the reusable prompts guide's request) names only a `prompt`, which OpenAI takes without `model`. It decodes with an empty model and its `prompt` kept as an extras field; the gateway fills a prompt of its own library in, or needs a model to route by. It sits in a folder of its own because the fixture loops expect a model.
 - Built-in tools (`web_search` tool, `web_search_call` items and `response.web_search_call.*` events) are Unknown/Extras carriers: same-dialect only.
 
 ## Open doubts

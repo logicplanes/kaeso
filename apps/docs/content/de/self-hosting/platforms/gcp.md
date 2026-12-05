@@ -22,10 +22,12 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 | `domain` | Die Domain, auf der Kaeso antwortet; ohne `dns_zone` richten Sie ihren A-Eintrag auf die Ausgabe `public_ip` |
 | `kaeso_version` | Ein zu installierendes Release; leer installiert das neueste stabile Release |
 | `machine_type`, `disk_size_gb` | Standardmäßig `e2-medium` und 40 GB ([Anforderungen](../requirements.md)) |
-| `ssh_source_ranges` | Wer SSH erreichen darf, das `kaeso setup-link` und Upgrades von Hand brauchen |
+| `ssh_source_ranges` | Wer SSH erreichen darf, das `kaeso-gateway setup-link` und Upgrades von Hand brauchen |
 | `dns_zone` | Eine verwaltete Cloud-DNS-Zone der Domain, um ihren Eintrag anzulegen |
 
-Sobald die Instanz läuft und das Zertifikat ausgestellt ist, führen Sie die Ausgabe `setup_link` aus, um den einmaligen Einrichtungslink auszugeben. Updates laufen wie auf jeder Compose-Installation: aus der Konsole, automatisch oder von Hand ([Upgrades](../upgrades.md)).
+Sobald die Instanz läuft und das Zertifikat ausgestellt ist, führen Sie die Ausgabe `setup_link` aus, um den einmaligen Einrichtungslink auszugeben. Das Installationsskript lässt ihn aus dem Log des Startskripts der Instanz heraus. Updates laufen wie auf jeder Compose-Installation: aus der Konsole, automatisch oder von Hand ([Upgrades](../upgrades.md)).
+
+Eine geänderte `domain` verschiebt auf einem bestehenden Server den DNS-Eintrag, aber nicht die Installation. Setzen Sie danach als root auf dem Server `KAESO_DOMAIN` in `/opt/kaeso/.env` und führen Sie `docker compose --project-directory /opt/kaeso up -d` aus; Caddy holt das Zertifikat für den neuen Namen.
 
 ## Verwalteter Betrieb
 
@@ -42,7 +44,7 @@ Sobald die Instanz läuft und das Zertifikat ausgestellt ist, führen Sie die Au
 cd deploy/gcp/managed
 tofu init
 tofu apply -var project=my-project -var domain=kaeso.example.com \
-  -var "master_keys=$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
+  -var "master_keys=$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)" \
   -var setup_email=owner@example.com -var smtp_host=smtp.example.com -var smtp_user=kaeso -var smtp_password=secret \
   -var 'smtp_from=Kaeso <kaeso@example.com>'
 ```

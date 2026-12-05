@@ -44,3 +44,10 @@ pub async fn forget_user_in_org(state: &AppState, org: Uuid, user: Uuid) {
         Err(e) => tracing::error!(error = %e, "cannot drop the user's keys from the cache"),
     }
 }
+
+pub async fn forget_project(state: &AppState, project: Uuid) {
+    match keys::ids_of_project(&state.pg, project).await {
+        Ok(ids) => forget(state, &ids).await,
+        Err(e) => tracing::error!(error = %e, "cannot drop the project's keys from the cache"),
+    }
+}

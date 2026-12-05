@@ -578,6 +578,56 @@ pub async fn add_usage(pool: &sqlx::PgPool, rows: &[UsageRow]) -> Result<(), Sto
     Ok(())
 }
 
+/// How long the ids of usage writes are kept: a write sent again within this time adds nothing.
+pub const WRITES_KEPT: time::Duration = time::Duration::days(30);
+
+/// Adds model and tool usage in one transaction under `id`, unless a write with that id was
+/// committed before, by this gateway or another; then it adds nothing and returns `false`.
+pub async fn add_usage_once(
+    pool: &sqlx::PgPool,
+    id: Uuid,
+    at: OffsetDateTime,
+    rows: &[UsageRow],
+    tools: &[crate::pg::usage::ToolUsageRow],
+) -> Result<bool, StoreError> {
+    let mut tx = pool.begin().await?;
+    // The id goes first: a write of the same id under way elsewhere holds it until it commits or
+    // rolls back, and only then does this one learn whether it is the first.
+    let first = sqlx::query!(
+        "INSERT INTO usage_writes (id, written_at) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
+        id,
+        at
+    )
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        == 1;
+    if !first {
+        tx.rollback().await?;
+        return Ok(false);
+    }
+    if !rows.is_empty() {
+        add_daily(&mut tx, &merged(rows, |r| (r.day, None))).await?;
+        add_quarters(&mut tx, &merged(rows, |r| (r.day, Some(quarter_of(r))))).await?;
+    }
+    crate::pg::usage::add_tool_usage(&mut *tx, tools).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Forgets the ids of usage writes from before `before`.
+pub async fn prune_usage_writes(
+    db: impl PgExecutor<'_>,
+    before: OffsetDateTime,
+) -> Result<u64, StoreError> {
+    Ok(
+        sqlx::query!("DELETE FROM usage_writes WHERE written_at < $1", before)
+            .execute(db)
+            .await?
+            .rows_affected(),
+    )
+}
+
 fn quarter_of(r: &UsageRow) -> OffsetDateTime {
     r.quarter
         .unwrap_or_else(|| r.day.with_time(time::Time::MIDNIGHT).assume_utc())

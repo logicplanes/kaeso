@@ -9,10 +9,12 @@ order: 5
 ## 下一步
 
 - [模型 API](model-api.md)：用 OpenAI、Anthropic 和 Google Gen AI 的 SDK 调用模型，并查阅端点、请求头和模型名称。
+- [请求中的提示词](prompts.md)：按名称把项目库中的提示词填入任意模型请求。
 - [图片 API](images.md)：使用 OpenAI 的 Images API，在所有能生成图片的服务商上生成和编辑图片。
 - [音频 API](audio.md)：使用 OpenAI 的音频 API，在所有提供该功能的服务商上生成语音、转写或翻译音频。
 - [视频 API](videos.md)：使用 OpenAI 的 Videos API，在每个提供视频生成的服务商处生成视频。
 - [批处理 API](batches.md)：使用 OpenAI 的 Batch 和 Files API，以更低价格运行大量请求。
+- [消息批处理 API](message-batches.md)：使用 Anthropic 的 Message Batches API，以半价运行大量 Messages 请求。
 - [决策 API](decisions.md)：以 OpenAI、TypeSafe 或 Gemini 的决策格式向决策模型提出类型化问题。
 - [重排序 API](rerank.md)：以 Cohere 的重排序格式，按文档回答查询的程度为其排序。
 - [ElevenLabs API](elevenlabs.md)：使用 ElevenLabs 官方 SDK 调用 ElevenLabs 的语音、音效、音乐和转写。

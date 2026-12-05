@@ -1,27 +1,29 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AppFrame,
   Button,
   DataTable,
+  DialogScope,
   DisplayOptions,
   Empty,
   Toolbar,
   icons,
   useProviderGroups,
+  type DataTableProps,
   type FilterChipChoice,
   type FilterChipProps,
 } from "@logicplanes/kaeso-ui";
 import { useModelGroups } from "@logicplanes/kaeso-ui/playground";
 import { isApiError } from "~/api/errors";
 import { ENDPOINTS, logErrorsQuery, logsInfiniteQuery, type LogFilters } from "~/api/queries/logs";
-import type { CatalogueModelView, ErrorGroupView } from "~/api/generated/types";
+import type { CatalogueModelView, ErrorGroupView, LogView } from "~/api/generated/types";
 import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
 import { CLIENT_IDS, clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
-import { formatDuration, formatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatISODate, formatNumber, formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { DIALECTS, ERROR_KIND_IDS, dialectLabel, errorKindLabel } from "~/format/labels";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -34,8 +36,11 @@ import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
 import { COLUMNS, columnLabel, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
 import { ExportDialog } from "./export-dialog";
+import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
-import { useLiveLogs } from "./live";
+import { scrollParentOf, useLiveLogs } from "./live";
+import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
+import { RunningAnnouncer } from "./running-cells";
 import { LogInspector } from "./log-inspector";
 import { KindSwitch } from "./tool-calls";
 import {
@@ -92,6 +97,11 @@ type FilterId =
   | "response_cache"
   | "min_duration_ms"
   | "tag"
+  | "feedback"
+  | "min_score"
+  | "max_score"
+  | "prompt"
+  | "prompt_version"
   | "error_message"
   | "client"
   | "guardrail_action"
@@ -121,8 +131,16 @@ const FILTER_IDS: FilterId[] = [
   "min_duration_ms",
   "min_cost",
   "tag",
+  "feedback",
+  "min_score",
+  "max_score",
+  "prompt",
+  "prompt_version",
   "guardrail_action",
 ];
+// Scores a request's feedback may reach at least or stay at most, from 0 to 1.
+const SCORES = [0, 0.25, 0.5, 0.75, 1];
+const scoreOf = (v: string | undefined) => (v === undefined || v === "" ? undefined : Number(v));
 const GUARDRAIL_ACTIONS = ["allow", "block", "replace"] as const;
 // Durations a request may take at least, in milliseconds.
 const SLOWER_THAN = [1_000, 5_000, 10_000, 30_000, 60_000];
@@ -133,6 +151,11 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   model: (model) => ({ model }),
   requested_model: (requested_model) => ({ requested_model }),
   tag: (tag) => ({ tag }),
+  feedback: (feedback) => ({ feedback }),
+  min_score: (v) => ({ min_score: scoreOf(v) }),
+  max_score: (v) => ({ max_score: scoreOf(v) }),
+  prompt: (prompt) => ({ prompt, prompt_version: undefined }),
+  prompt_version: (v) => ({ prompt_version: v ? Number(v) : undefined }),
   error_message: (error_message) => ({ error_message }),
   client: (client) => ({ client }),
   guardrail_action: (v) => ({ guardrail_action: GUARDRAIL_ACTIONS.find((a) => a === v) }),
@@ -158,6 +181,11 @@ const filterLabel = (id: FilterId): string =>
     model: common.model(),
     requested_model: t("logs.filter.requestedModel", "Requested model"),
     tag: t("logs.filter.tag", "Tag"),
+    feedback: t("logs.filter.feedback", "Feedback"),
+    min_score: t("logs.filter.minScore", "Score at least"),
+    max_score: t("logs.filter.maxScore", "Score at most"),
+    prompt: t("logs.filter.prompt", "Prompt"),
+    prompt_version: t("logs.filter.promptVersion", "Prompt version"),
     error_message: t("logs.filter.errorMessage", "Error message"),
     client: t("logs.filter.client", "Client"),
     guardrail_action: t("logs.filter.guardrail", "Guardrail"),
@@ -194,6 +222,26 @@ function tagChoices(rows: readonly { tags: string[] }[], current: string | undef
   const tags = new Set(rows.flatMap((r) => r.tags));
   if (current) tags.add(current);
   return [...tags].sort().map((tag) => ({ value: tag, label: tag }));
+}
+
+// As with tags: the names of the scores on the requests loaded, and the one in the address.
+function feedbackChoices(rows: readonly { feedback: { name: string }[] }[], current: string | undefined): FilterChipChoice[] {
+  const names = new Set(rows.flatMap((r) => r.feedback.map((f) => f.name)));
+  if (current) names.add(current);
+  return [...names].sort().map((name) => ({ value: name, label: name }));
+}
+
+// As with tags: the prompts of the requests loaded, and the one in the address.
+function promptChoices(rows: readonly LogView[], current: string | undefined): FilterChipChoice[] {
+  const named = new Map(rows.flatMap((r) => (r.prompt ? [[r.prompt.id, r.prompt.name] as const] : [])));
+  if (current && !named.has(current)) named.set(current, current);
+  return [...named].map(([value, label]) => ({ value, label }));
+}
+
+function promptVersions(rows: readonly LogView[], prompt: string | undefined, current: number | undefined): FilterChipChoice[] {
+  const versions = new Set(rows.flatMap((r) => (r.prompt && (r.prompt.id === prompt || r.prompt.name === prompt) ? [r.prompt.version] : [])));
+  if (current) versions.add(current);
+  return [...versions].sort((a, b) => b - a).map((v) => ({ value: String(v), label: t("logs.filter.promptVersionValue", "v{version}", { version: v }) }));
 }
 
 function requestedNames(models: { provider: string; model_id: string }[], aliases: { name: string }[]): FilterChipChoice[] {
@@ -250,6 +298,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const [density, setDensity] = useState<Density>("default");
   const [squeezed, setSqueezed] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [copying, setCopying] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
   const width = useWidth(scroller);
 
@@ -258,12 +307,17 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   };
 
   const base = useMemo(() => logs.data?.pages.flatMap((p) => p.data) ?? [], [logs.data]);
-  const { rows, pending, fresh, cut, showPending } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
+  const {
+    rows: logged,
+    pending,
+    fresh: freshLogged,
+    cut,
+    showPending: showPendingLogged,
+  } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
   // Shown above the failures, and the message filter's choices; the same query either way.
   const commonErrors = useQuery({ ...logErrorsQuery(org, project, filters), enabled: filters.failed === true });
   const hasNextPage = logs.hasNextPage && !cut;
   useLoadMoreNearEnd(scroller, { ...logs, hasNextPage });
-  useRowStepping(rows, log, (id) => setSearch({ log: id }));
 
   const spansDays = filters.from ? filters.from !== filters.to : filters.range !== "1h";
   const phone = usePhone();
@@ -273,10 +327,24 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
   // table hands back the rows it drew instead of drawing every one again. The time zone is in the time column's header.
   const timeZone = formatTimeZone();
-  const shownColumns = useMemo(() => {
-    const all = logColumns({ spansDays, layout, withProvider, keyName, partyName, providerName: catalog.name, sourceOf: sources.source, errors, timeZone });
-    return COLUMNS.filter((c) => columns.includes(c) && !(withProvider && c === "provider")).map((c) => all[c]);
-  }, [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone]);
+  const columnsFor = useCallback(
+    (output: ReadonlyMap<string, Output>) => {
+      const all = logColumns({
+        spansDays,
+        layout,
+        withProvider,
+        keyName,
+        partyName,
+        providerName: catalog.name,
+        sourceOf: sources.source,
+        errors,
+        timeZone,
+        output,
+      });
+      return COLUMNS.filter((c) => columns.includes(c) && !(withProvider && c === "provider")).map((c) => all[c]);
+    },
+    [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone],
+  );
 
   const requested = useMemo(() => requestedNames(catalogue.data ?? [], aliases.data ?? []), [catalogue.data, aliases.data]);
   const modelLabel = (id: string) => {
@@ -300,38 +368,47 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                 : id === "requested_model"
                   ? requested
                   : id === "tag"
-                    ? tagChoices(rows, filters.tag)
-                    : id === "error_message"
-                      ? messageChoices(commonErrors.data ?? [], filters.error_message)
-                      : id === "client"
-                        ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
-                        : id === "guardrail_action"
-                          ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                          : id === "endpoint"
-                            ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                            : id === "min_cost"
-                              ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                              : id === "failed"
-                                ? [
-                                    { value: "true", label: outcomeLabel(true) },
-                                    { value: "false", label: outcomeLabel(false) },
-                                  ]
-                                : id === "response_cache"
-                                  ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                  : id === "min_duration_ms"
-                                    ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                    : id === "stream"
-                                      ? [
-                                          { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                          { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                        ]
-                                      : id === "source_id"
-                                        ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                        : [
-                                            { value: "api", label: "API" },
-                                            { value: "playground", label: t("logs.source.playground", "Playground") },
-                                            { value: "observed", label: t("logs.source.observed", "Observed") },
-                                          ];
+                    ? tagChoices(logged, filters.tag)
+                    : id === "feedback"
+                      ? feedbackChoices(logged, filters.feedback)
+                      : id === "prompt"
+                        ? promptChoices(logged, filters.prompt)
+                        : id === "prompt_version"
+                          ? promptVersions(logged, filters.prompt, filters.prompt_version)
+                          : id === "min_score" || id === "max_score"
+                            ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
+                            : id === "error_message"
+                              ? messageChoices(commonErrors.data ?? [], filters.error_message)
+                              : id === "client"
+                                ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
+                                : id === "guardrail_action"
+                                  ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                  : id === "endpoint"
+                                    ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                    : id === "min_cost"
+                                      ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                      : id === "failed"
+                                        ? [
+                                            { value: "true", label: outcomeLabel(true) },
+                                            { value: "false", label: outcomeLabel(false) },
+                                          ]
+                                        : id === "response_cache"
+                                          ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                          : id === "min_duration_ms"
+                                            ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                            : id === "stream"
+                                              ? [
+                                                  { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                  { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                ]
+                                              : id === "source_id"
+                                                ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                : [
+                                                    { value: "api", label: "API" },
+                                                    { value: "playground", label: t("logs.source.playground", "Playground") },
+                                                    { value: "eval", label: t("logs.source.eval", "Eval") },
+                                                    { value: "observed", label: t("logs.source.observed", "Observed") },
+                                                  ];
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
@@ -348,7 +425,9 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             ? sources.name(value)
             : (choice(id).find((c) => c.value === value)?.label ?? value);
   // Reported by offers the project's sources, so it shows where there are some, or one is chosen.
-  const filterIds = FILTER_IDS.filter((id) => id !== "source_id" || sources.sources.length > 0 || filters.source_id);
+  const filterIds = FILTER_IDS.filter(
+    (id) => (id !== "source_id" || sources.sources.length > 0 || filters.source_id) && (id !== "prompt_version" || filters.prompt),
+  );
   const filterDefs: FilterDef[] = filterIds.map((id) =>
     !isChoice(id)
       ? { id, label: filterLabel(id), flag: true, value: filters[id] ? "true" : undefined }
@@ -369,7 +448,15 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               : {
                   values: choice(id),
                   searchable:
-                    id === "key" || id === "member" || id === "alias" || id === "endpoint" || id === "requested_model" || id === "tag" || id === "source_id",
+                    id === "key" ||
+                    id === "member" ||
+                    id === "alias" ||
+                    id === "endpoint" ||
+                    id === "requested_model" ||
+                    id === "tag" ||
+                    id === "feedback" ||
+                    id === "prompt" ||
+                    id === "source_id",
                   ...(id === "error_message"
                     ? {
                         operator: t("logs.filter.contains", "contains"),
@@ -382,9 +469,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const setFilter = (id: string, v: string | undefined) =>
     isChoice(id) ? setSearch({ ...CHOICE_PATCH[id](v), log: undefined }) : setSearch({ [id]: v ? true : undefined, log: undefined });
   const filtered = filterDefs.some((f) => f.value !== undefined);
+  const clearFilters = () =>
+    setSearch(
+      Object.assign({ log: undefined }, ...filterIds.map((id): SearchPatch<LogsSearch> => (isChoice(id) ? CHOICE_PATCH[id](undefined) : { [id]: undefined }))),
+    );
 
   const canExport = rights.has("logs.export");
-  const nothingToExport = logs.isSuccess && rows.length === 0;
+  const nothingToExport = logs.isSuccess && logged.length === 0;
   const unavailable = logs.error && isApiError(logs.error) && logs.error.type === "unavailable";
 
   return (
@@ -405,9 +496,23 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             >
               {common.export()}
             </Button>
+            {rights.has("datasets.logs.add") && (
+              <Button
+                size="sm"
+                leadingIcon={icons.list}
+                disabled={nothingToExport}
+                {...(nothingToExport ? { disabledReason: t("logs.noMatch", "No requests match these filters") } : {})}
+                onClick={() => setCopying(true)}
+              >
+                {t("logs.addToDataset", "Add to dataset")}
+              </Button>
+            )}
           </>
         }
       />
+      <DialogScope open={copying}>
+        <FromLogsDialog org={org} project={project} filters={filters} open={copying} onClose={() => setCopying(false)} />
+      </DialogScope>
       {canExport && (
         <ExportDialog
           org={org}
@@ -426,7 +531,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           onOpenChange={setExporting}
         />
       )}
-      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")} overflow="scroll">
         <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
         <RangeControls value={filters} onChange={setSearch} />
         <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
@@ -451,16 +556,22 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           }}
         />
       </Toolbar>
-      <AppFrame.Body padding="none">
-        <div ref={scroller} className="flex min-h-0 flex-col">
-          {pending.length > 0 && (
-            <div className="my-8 flex justify-center">
-              <Button size="sm" onClick={showPending}>
-                {t("logs.showNew", "{count, plural, one {Show # new request} other {Show # new requests}}", { count: pending.length })}
-              </Button>
-            </div>
-          )}
-          {filters.failed === true && (
+      <LogsBody
+        org={org}
+        project={project}
+        filters={filters}
+        live={!!live}
+        log={log}
+        logged={logged}
+        pending={pending}
+        freshLogged={freshLogged}
+        showPendingLogged={showPendingLogged}
+        scroller={scroller}
+        columnsFor={columnsFor}
+        keyName={keyName}
+        setSearch={setSearch}
+        above={
+          filters.failed === true && (
             <div className="mx-16 my-12">
               <CommonErrors
                 org={org}
@@ -470,43 +581,119 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                 onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
               />
             </div>
+          )
+        }
+        table={{
+          density,
+          loading: logs.isPending,
+          error: logs.isError && !unavailable ? t("logs.loadFailed", "Requests couldn't load") : undefined,
+          onRetry: () => void logs.refetch(),
+          empty: unavailable ? (
+            <Empty
+              title={t("logs.unavailable", "Request logs are unavailable for now")}
+              description={t("logs.unavailableHint", "Usage and limits still work.")}
+            />
+          ) : filtered ? (
+            <Empty
+              title={t("logs.noMatch", "No requests match these filters")}
+              description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
+              actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+            />
+          ) : (
+            <Empty
+              title={t("logs.emptyRange", "No requests in this range")}
+              description={t("logs.emptyRangeHint", "Requests appear here as apps call the gateway with this project's keys.")}
+            />
+          ),
+          hasMore: hasNextPage,
+          loadingMore: logs.isFetchingNextPage,
+          onLoadMore: () => void logs.fetchNextPage(),
+          onHiddenColumnsChange: setSqueezed,
+        }}
+      />
+    </>
+  );
+}
+
+type LogColumn = ReturnType<typeof logColumns>[ColumnId];
+type TableProps = Pick<
+  DataTableProps<LiveRow>,
+  "density" | "loading" | "onRetry" | "empty" | "hasMore" | "loadingMore" | "onLoadMore" | "onHiddenColumnsChange"
+> & { error: string | undefined };
+
+// The requests that run come and go several times a second; they live here, below the page, so only the table and its sheet
+// draw again for them, not the header, the filters and the dialogs.
+function LogsBody({
+  org,
+  project,
+  filters,
+  live,
+  log,
+  logged,
+  pending,
+  freshLogged,
+  showPendingLogged,
+  scroller,
+  columnsFor,
+  keyName,
+  setSearch,
+  above,
+  table,
+}: {
+  org: string;
+  project: string;
+  filters: LogFilters;
+  live: boolean;
+  log: string | undefined;
+  logged: LogView[];
+  pending: readonly { id: string }[];
+  freshLogged: ReadonlySet<string>;
+  showPendingLogged: () => void;
+  scroller: RefObject<HTMLDivElement | null>;
+  columnsFor: (output: ReadonlyMap<string, Output>) => LogColumn[];
+  keyName: (id: string) => string;
+  setSearch: (patch: SearchPatch<LogsSearch>) => void;
+  above: ReactNode;
+  table: TableProps;
+}) {
+  const watching = live && runningMatch(filters, formatISODate(new Date(), { utc: !!filters.utc }));
+  const running = useRunningRows({ org, project, filters, enabled: watching });
+  const ran = useMemo(() => [...running.rows, ...running.landed], [running.rows, running.landed]);
+  const { held, fresh, showHeld } = useNewRunning(ran, freshLogged, scroller);
+  const rows = useMemo(() => mergeRunning(logged, running.rows, running.landed, held), [logged, running.rows, running.landed, held]);
+  const waiting = pending.length + [...held].filter((id) => !pending.some((p) => p.id === id)).length;
+  const showPending = () => {
+    showHeld();
+    showPendingLogged();
+  };
+  useRowStepping(rows, log, (id) => setSearch({ log: id }));
+  // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
+  // table hands back the rows it drew instead of drawing every one again.
+  const columns = useMemo(() => columnsFor(running.output), [columnsFor, running.output]);
+  const { error, ...rest } = table;
+  return (
+    <>
+      <AppFrame.Body padding="none">
+        <div ref={scroller} className="flex min-h-0 flex-col">
+          {waiting > 0 && (
+            <div className="my-8 flex justify-center">
+              <Button size="sm" onClick={showPending}>
+                {t("logs.showNew", "{count, plural, one {Show # new request} other {Show # new requests}}", { count: waiting })}
+              </Button>
+            </div>
           )}
+          <RunningAnnouncer count={running.total} on={running.ready} />
+          {above}
           <DataTable
+            {...rest}
             aria-label={common.requests()}
             data={rows}
-            columns={shownColumns}
+            columns={columns}
             getRowId={(r) => r.id}
-            density={density}
-            loading={logs.isPending}
-            error={logs.isError && !unavailable && rows.length === 0 ? t("logs.loadFailed", "Requests couldn't load") : undefined}
-            onRetry={() => void logs.refetch()}
-            empty={
-              <Empty
-                size="md"
-                icon={filtered && !unavailable ? icons.search : icons.requestLog}
-                title={
-                  unavailable
-                    ? t("logs.unavailable", "Request logs are unavailable for now")
-                    : filtered
-                      ? t("logs.noMatch", "No requests match these filters")
-                      : t("logs.emptyRange", "No requests in this range")
-                }
-                description={
-                  unavailable
-                    ? t("logs.unavailableHint", "Usage and limits still work.")
-                    : filtered
-                      ? t("logs.noMatchHint", "Remove a filter or widen the time range.")
-                      : t("logs.emptyRangeHint", "Requests appear here as apps call the gateway with this project's keys.")
-                }
-              />
-            }
-            hasMore={hasNextPage}
-            loadingMore={logs.isFetchingNextPage}
-            onLoadMore={() => void logs.fetchNextPage()}
+            error={rows.length === 0 ? error : undefined}
             onRowClick={(r) => setSearch({ log: r.id })}
             activeRowId={log}
             freshRowIds={fresh}
-            onHiddenColumnsChange={setSqueezed}
           />
         </div>
       </AppFrame.Body>
@@ -514,12 +701,59 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         org={org}
         project={project}
         logId={log}
+        summary={rows.find((r) => r.id === log)}
+        output={running.output}
         keyName={keyName}
         onClose={() => setSearch({ log: undefined })}
         onFilter={(filter) => setSearch(filter)}
       />
     </>
   );
+}
+
+const FRESH_MS = 1000;
+const NO_IDS: ReadonlySet<string> = new Set();
+
+// A request that starts while the list is scrolled down waits behind "Show new requests", as a logged one does, so no row
+// moves under the reader, also once it ended and its entry landed; one that starts with the list at its top comes in with
+// the new-row highlight. A request that ran in view already completed in place, so its log entry coming in later isn't new.
+interface NewRunning {
+  held: ReadonlySet<string>;
+  started: ReadonlySet<string>;
+  ran: ReadonlySet<string>;
+}
+const NO_NEW: NewRunning = { held: NO_IDS, started: NO_IDS, ran: NO_IDS };
+
+function useNewRunning(running: { id: string }[], logged: ReadonlySet<string>, scroller: RefObject<HTMLElement | null>) {
+  const known = useRef<ReadonlySet<string>>(NO_IDS);
+  const [seen, setSeen] = useState<NewRunning>(NO_NEW);
+  useEffect(() => {
+    const ids = new Set(running.map((r) => r.id));
+    const arrived = running.filter((r) => !known.current.has(r.id)).map((r) => r.id);
+    const left = [...known.current].some((id) => !ids.has(id));
+    known.current = ids;
+    if (!arrived.length && !left) return;
+    const scrolled = arrived.length > 0 && !!scrollParentOf(scroller.current)?.scrollTop;
+    setSeen((s) => {
+      const kept = [...s.held].filter((id) => ids.has(id));
+      return {
+        held: new Set(scrolled ? [...kept, ...arrived] : kept),
+        started: arrived.length && !scrolled ? new Set(arrived) : s.started,
+        ran: arrived.length ? new Set([...s.ran, ...arrived]) : s.ran,
+      };
+    });
+  }, [running, scroller]);
+  useEffect(() => {
+    if (!seen.started.size) return;
+    const timer = setTimeout(() => setSeen((s) => ({ ...s, started: NO_IDS })), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [seen.started]);
+  const { held, started, ran } = seen;
+  const fresh = useMemo(() => {
+    if (!started.size && ![...logged].some((id) => ran.has(id))) return logged;
+    return new Set([...[...logged].filter((id) => !ran.has(id)), ...started]);
+  }, [logged, started, ran]);
+  return { held, fresh, showHeld: () => setSeen((s) => ({ ...s, held: NO_IDS })) };
 }
 
 function useWidth(ref: RefObject<HTMLElement | null>): number {

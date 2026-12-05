@@ -79,8 +79,14 @@ resource "google_compute_instance" "kaeso" {
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
     apt-get install -y -q curl ca-certificates
-    curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain "${var.domain}" --dir /opt/kaeso --install-docker ${var.kaeso_version == "" ? "" : "--version ${var.kaeso_version}"}
+    curl -fsSL https://kaeso.app/install.sh | KAESO_NO_SETUP_LINK=yes sh -s -- --domain "${var.domain}" --dir /opt/kaeso --install-docker ${var.kaeso_version == "" ? "" : "--version ${var.kaeso_version}"}
   EOT
+
+  # A changed startup script replaces the VM and with it the boot disk that holds the install; the script
+  # only installs on the first boot anyway.
+  lifecycle {
+    ignore_changes = [metadata_startup_script]
+  }
 }
 
 resource "google_dns_record_set" "kaeso" {

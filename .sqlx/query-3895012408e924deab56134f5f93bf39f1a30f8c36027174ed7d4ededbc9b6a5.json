@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_saml SET sso_url = $2, certificates = $3, metadata_read_at = $4, metadata_checked_at = $4 WHERE org_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3895012408e924deab56134f5f93bf39f1a30f8c36027174ed7d4ededbc9b6a5"
+}

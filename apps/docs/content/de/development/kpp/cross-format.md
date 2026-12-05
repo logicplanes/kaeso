@@ -83,13 +83,14 @@ Die Fixture-Pfade in diesen Tabellen sind relativ zu `crates/kaeso-codecs/fixtur
 | `header:anthropic-version` | request, aus `anthropic_messages` | Versionierung des Anthropic-Wire-Formats; anderswo bedeutungslos. Ein Wert gleich der festgelegten Version wird gar nicht gespeichert ([die Anthropic-Version](anthropic-messages.md#die-anthropic-version)). | Anthropic-SDKs |
 | `header:openai-beta` | request, aus `openai_chat`, `openai_responses`, `openai_embeddings`, `openai_decisions` | Wie `anthropic-beta`. | Codex sendet `OpenAI-Beta: responses=experimental` |
 | `cache_control` | request, aus `anthropic_messages` | Automatisches Prompt-Caching auf oberster Ebene. Cache-Hinweise sind Hinweise ([Cache-Hinweise](#cache-hinweise)). | `anthropic_messages/requests/system-string-multi-turn.json`, `explicit-nulls.json` |
-| `eager_input_streaming` | tool, aus `anthropic_messages` | Entscheidet nur, ob Claude die Argumente des Tools streamt, während es sie schreibt (feingranulares Tool-Streaming); die Argumente sind dieselben, und andere Formate streamen wie gewohnt. | Claude Code sendet es an den Tools von MCP-Servern, die sich während einer Sitzung verbinden; `anthropic_messages/requests/claude-code-inline-tools.json` |
+| `eager_input_streaming` | tool, aus `anthropic_messages` | Entscheidet nur, ob Claude die Argumente des Tools streamt, während es sie schreibt (feingranulares Tool-Streaming); die Argumente sind dieselben, und andere Formate streamen wie gewohnt. Kaeso setzt es selbst an den Tools gestreamter Anfragen aus anderen Formaten ([Messages-Anbieter](anthropic-messages-providers.md)). | Claude Code sendet es an den Tools von MCP-Servern, die sich während einer Sitzung verbinden; `anthropic_messages/requests/claude-code-inline-tools.json` |
 | `display` (`thinking.display`) | reasoning, aus `anthropic_messages` | Steuert nur, ob Thinking-Text zurückkommt (`summarized` oder `omitted`). OpenAI Responses bekommt stattdessen `reasoning.summary: "auto"`, außer der Wert ist `omitted` ([lesbares Reasoning und Zusammenfassungen](reasoning.md#lesbares-reasoning-und-zusammenfassungen)). | `anthropic_messages/requests/thinking-display-omitted.json`, `thinking-adaptive-effort.json` |
 | `image_url.detail` | image, aus `openai_chat` | Hinweis zur Bildauflösung (`low`, `high`, `auto`): Er ändert die Token-Kosten des Bildes, nicht die Frage. OpenAI Responses erhält ihn als `detail`; Ziele ohne ihn wählen ihre Auflösung selbst. | `openai_chat/requests/image-base64-detail.json` |
+| `image_url.dimensions` | image, aus `openai_chat` | Grok Build (früher Cursor) hält dort die Größe eines angehängten Bilds fest, etwa `{"width": 0, "height": 0}`. Das Modell sieht das Bild selbst. | `openai_chat/requests/grok-build-image-attachment.json` |
 | `file.filename` | document, aus `openai_chat` | Der Dateiname, den OpenAI neben eingebettetem `file_data` verlangt. Metadaten, keine Anweisung. | `openai_chat/requests/file-pdf-data.json` |
 | `prompt_cache_key` | request, aus `openai_chat` | Leitet Anfragen zu einem Prompt-Cache. Wird an OpenAI Responses weitergegeben, deren Anbieter ebenfalls danach leiten, und sonst weggelassen ([Cache-Hinweise](#cache-hinweise)). | `openai_chat/requests/all-params-sdk.json` |
 | `prompt_cache_key` | request, aus `openai_responses` | Leitet Anfragen zu einem Prompt-Cache. Wird an Chat Completions weitergegeben und sonst weggelassen ([Cache-Hinweise](#cache-hinweise)). Ein Chat-Completions-Anbieter, dessen Profil `without_cache_key()` hat, etwa Groq, erhält ihn nicht; `kaeso-left-out` nennt ihn ([Anbieterprofile](openai-chat-providers.md#anbieterprofile)). | `openai_responses/requests/sampling-and-ids.json` |
-| `model_id` | nur Assistenten-Nachrichten, aus `openai_chat` | Das Modell, das eine wiederholte Assistenten-Nachricht geschrieben hat; Grok CLI hält es in seinem eigenen Verlauf fest. Buchführung, die das Modell nie liest; ein protokollierter Anfrage-Body behält sie. Es ist der einzige Schlüssel von `cross::CHAT_ASSISTANT_BOOKKEEPING`, den Chat-Anbieter nur mit `with_message_bookkeeping()` erhalten ([Chat-Anbieter](openai-chat-providers.md)); auf jeder anderen Nachricht wird eine Anfrage an ein anderes Format abgelehnt; Chat-Anbieter erhalten ihn wie gesendet. | Grok CLI sendet es bei jeder wiederholten Assistenten-Nachricht; `openai_chat/requests/grok-cli-model-id.json` |
+| `model_id` | nur Assistenten-Nachrichten, aus `openai_chat` | Das Modell, das eine wiederholte Assistenten-Nachricht geschrieben hat; die Grok Build TUI (früher Grok CLI) hält es in ihrem eigenen Verlauf fest. Buchführung, die das Modell nie liest; ein protokollierter Anfrage-Body behält sie. Es ist der einzige Schlüssel von `cross::CHAT_ASSISTANT_BOOKKEEPING`, den Chat-Anbieter nur mit `with_message_bookkeeping()` erhalten ([Chat-Anbieter](openai-chat-providers.md)); auf jeder anderen Nachricht wird eine Anfrage an ein anderes Format abgelehnt; Chat-Anbieter erhalten ihn wie gesendet. | Die Grok Build TUI sendet es bei jeder wiederholten Assistenten-Nachricht; `openai_chat/requests/grok-cli-model-id.json` |
 | `client_metadata` | request, aus `openai_responses` | Metadaten der Anfrage: Turn- und Thread-IDs, W3C-Trace-Kontext und `x-codex-turn-metadata`. Sie erreichen das Modell nie, und ein protokollierter Anfrage-Body behält sie. | Codex sendet sie bei jedem Zug; `openai_responses/requests/codex-namespace-tools.json` |
 | `detail` (an `input_image`; Responses hält `auto` als Form-Markierung) | image, aus `openai_responses`, `openai_decisions` | Hinweis zur Bildauflösung, wie `image_url.detail` bei Chat, als das er Chat Completions erreicht, außer `original`, das Chat nicht annimmt. `input_file.detail` (PDF-Darstellung) steht **nicht** auf der Allowlist. | `openai_responses/requests/image-base64-file-id.json` |
 | `response`, `responseJsonSchema` | tool, aus `gemini` | Beschreiben den Rückgabewert der Funktion der App, den die App liest, nicht das Modell; das Modell ruft die Funktion ohne sie auf. Weggelassen und in `kaeso-left-out` so genannt, wie die App sie schreibt, etwa google-genais `tools[0].functionDeclarations[0].response_json_schema`. | google-genai deklariert jede Python-Funktion, die es automatisch aufruft, mit `response_json_schema` (`gemini/requests/sdk-automatic-function-calling.json`), und eine mit `from_callable_with_api_option` gebaute mit `response` (`gemini/requests/sdk-function-response-schema.json`) |
@@ -107,6 +108,7 @@ Diese Felder wechseln das Format nur mit den Werten unten (`cross::is_droppable_
 | `text.verbosity` | request, aus `openai_responses` | `low` oder `high` (`medium` ist eine Form-Markierung). Ein Hinweis zur Ausgabelänge ([Feldklassen](index.md#feldklassen)): Ein Chat-Completions-Ziel, dessen Profil `verbosity` annimmt, bekommt ihn dort ([Anbieterprofile](openai-chat-providers.md#anbieterprofile)); Anthropic und andere Chat-Completions-Ziele haben keine Entsprechung, daher wird er weggelassen und in `kaeso-left-out` genannt. | Codex sendet `low` für GPT-Modelle und behält es, wenn ein Thread das Modell wechselt; `openai_responses/requests/multi-turn-roles.json` |
 | `output_config` | message (`role: "system"`), aus `anthropic_messages` | `{}` oder nur `effort`, gleich dem `output_config.effort` der Anfrage. Den Aufwand der Anfrage zu wiederholen ändert nichts. | Claude Code 2.1.296 wiederholt den Aufwand der Anfrage in seiner Systemnachricht mitten in der Unterhaltung; dieselbe Fixture |
 | `prompt_cache_retention`, `prompt_cache_options` | request, aus `openai_chat` und `openai_responses` | Nur gegenüber Anthropic, wo sie festlegen, wie lange der Cache gehalten wird ([Cache-Hinweise](#cache-hinweise)); jedes andere Ziel lehnt sie weiterhin ab. | `openai_chat/requests/prompt-cache-breakpoint.json`, `openai_responses/requests/item-reference-breakpoint.json` |
+| `providerOptions` | image, aus `openai_chat` | Nur `{"cursor": …}`: Grok Build hält dort den Medientyp eines angehängten Bilds für sein eigenes Backend fest, den die Data-URL ebenfalls trägt. Optionen für alles andere bleiben `Unsupported`. | `openai_chat/requests/grok-build-image-attachment.json` |
 
 ## Tool-Namespaces
 
@@ -119,6 +121,18 @@ Ein `namespace`-Tool von OpenAI Responses fasst Funktions-Tools unter einem Name
 - **Abgelehnt.** Ein Namespace mit anderen Schlüsseln als `type`, `name`, `description` und `tools`, ein Tool darin, das keine Funktion ist, ein Feld an einem solchen Tool, das nur Responses kennt, etwa `defer_loading`, und ein umbenannter Name, den schon ein anderes Tool trägt.
 
 `ResponsesProfile::tool_namespaces` sagt, ob ein Responses-Ziel Namespaces annimmt; nur `ResponsesProfile::OPENAI` tut das. `EgressCtx::with_tool_namespaces` überschreibt es für eine Anfrage.
+
+## Freiform-Tools
+
+Ein `custom`-Tool von OpenAI Responses nimmt freien Text statt JSON-Argumenten an, in einem optionalen `format`: einer `grammar` in Lark oder als regulärer Ausdruck, oder `text`. Codex sendet sein Tool `apply_patch` so, wenn sein Modellkatalog `apply_patch_tool_type: "freeform"` angibt. OpenAI bekommt diese Tools unverändert. Jedes andere Ziel bekommt stattdessen ein Funktions-Tool: Anthropic, Chat Completions, Gemini, Amazon Bedrock und Responses-Anbieter wie SpaceX, das `custom` mit 422 beantwortet.
+
+- **Tools.** Die Funktion behält den Namen des Tools und nimmt ein String-Argument an, `input`. Ihre Beschreibung ist die des Tools, dann ein Satz, der den ganzen Text in `input` verlangt, dann die Grammatik, damit das Modell die Syntax weiter kennt. Der Anbieter erzwingt die Grammatik nicht.
+- **Auswahl.** `tool_choice: {type: "custom", name}` erzwingt die Funktion dieses Namens.
+- **Aufrufe im Gespräch.** Ein `custom_tool_call` wird zu einem Aufruf mit dem Argument `input`, für Responses-Anbieter zu einem `function_call`-Item ([Tool-Verlauf von Codex](#tool-verlauf-von-codex)).
+- **Antworten.** Eine Responses-Antwort oder ein Stream macht aus dem Aufruf einer solchen Funktion wieder ein `custom_tool_call`-Item mit dem Text aus `input` und einer `id`, die mit `ctc_` beginnt. Ein Stream sendet die Eingabe ganz, sobald der Aufruf vollständig ist: ein `response.custom_tool_call_input.delta`, dann `.done`. Argumente ohne genau einen String `input` werden so, wie sie geschrieben sind, zur Eingabe.
+- **Abgelehnt.** Ein `custom`-Tool mit anderen Schlüsseln als `type`, `name`, `description` und `format`, etwa `defer_loading`, und ein `custom`-`tool_choice` mit anderen Schlüsseln als `type` und `name`.
+
+Jedes Tool steht mit seinem Pfad, etwa `tools[1]`, im Header `kaeso-adapted` der Antwort. `ResponsesProfile::custom_tools` sagt, ob ein Responses-Ziel Freiform-Tools annimmt; nur `ResponsesProfile::OPENAI` tut das. Item und Events folgen `ResponseCustomToolCall` und `ResponseCustomToolCallInputDeltaEvent` in den SDKs von OpenAI. Fixture: `openai_responses/requests/codex-freeform-apply-patch.json`.
 
 ## Tool-Schemas mit Union-Wurzel
 
@@ -200,7 +214,7 @@ Streams senden eine Suche, sobald ihr Item fertig ist: den Start von `server_too
 
 ## Tool-Verlauf von Codex
 
-Ein Codex-Thread, der auf einem GPT-Modell begann, enthält Items, die nur OpenAI Responses kennt. Läuft der Thread auf Anthropic oder Chat Completions weiter, werden sie zu gewöhnlichen Tool-Aufrufen und -Ergebnissen, sodass das Modell den Verlauf behält:
+Ein Codex-Thread, der auf einem GPT-Modell begann oder ein Freiform-Tool aufrief, enthält Items, die nur OpenAI Responses kennt. Läuft der Thread in einem anderen Format weiter, werden sie zu gewöhnlichen Tool-Aufrufen und -Ergebnissen, sodass das Modell den Verlauf behält; andere Responses-Anbieter bekommen einige davon ebenso, wie unter der Tabelle beschrieben:
 
 | Responses-Item | KPP |
 | --- | --- |
@@ -209,7 +223,9 @@ Ein Codex-Thread, der auf einem GPT-Modell begann, enthält Items, die nur OpenA
 | `local_shell_call` | `Block::ToolCall` namens `local_shell`, sein `action`-Objekt als Argumente |
 | `local_shell_call_output` | `Block::ToolResult` für den Aufruf, den seine `id` nennt; Codex sendet stattdessen ein `function_call_output` |
 
-OpenAI bekommt die Items wie gesendet, SpaceX seine `custom_tool_call`- und `custom_tool_call_output`-Items: SpaceX antwortet aus einem solchen Verlauf (`openai_responses/providers/xai/responses/recorded-codex-gpt-history.json`). `local_shell_call` und `local_shell_call_output` bekommt SpaceX wie oben als Tool-Aufrufe und Ergebnisse, weil es stattdessen `shell_call`-Items annimmt. Die Reasoning-Items von GPT fallen für SpaceX weg, weil SpaceX OpenAIs `encrypted_content` nicht entschlüsseln kann und die Anfrage ablehnen würde ([SpaceX](openai-responses-providers.md#spacex)). Ein Item, das nicht die Form oben hat, bleibt ein unbekannter Block und wird wie einer abgelehnt.
+Ein umgewandelter Aufruf wird Teil der Assistentenrunde daneben und ein umgewandeltes Ergebnis Teil der Benutzerrunde daneben, wie bei `function_call`- und `function_call_output`-Items. Parallele Aufrufe bleiben eine Runde, und ihre Ergebnisse folgen direkt darauf, wie Chat Completions es verlangt.
+
+OpenAI bekommt die Items wie gesendet. Responses-Anbieter ohne Freiform-Tools, etwa SpaceX, bekommen `custom_tool_call` und `custom_tool_call_output` an derselben Stelle als `function_call`- und `function_call_output`-Items, die das Funktions-Tool aufrufen, zu dem das Freiform-Tool wurde; `id` und `status` der Items beschreiben die Custom-Items und fallen weg. SpaceX lehnt einen `custom_tool_call` ohne `id` mit einem 422 ab, und Kaeso sendet seine eigenen `ctc_kaeso_…`-IDs nie (`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`). `local_shell_call` und `local_shell_call_output` bekommt SpaceX wie oben als Tool-Aufrufe und Ergebnisse, weil es stattdessen `shell_call`-Items annimmt. Die Reasoning-Items von GPT fallen für SpaceX weg, weil SpaceX OpenAIs `encrypted_content` nicht entschlüsseln kann und die Anfrage ablehnen würde ([SpaceX](openai-responses-providers.md#spacex)). Ein Item, das nicht die Form oben hat, bleibt ein unbekannter Block und wird wie einer abgelehnt.
 
 ## Agentennachrichten von Codex
 
@@ -233,9 +249,29 @@ Die Argumente eines Tool-Aufrufs sind in jedem Format ein JSON-Objekt. Chat Comp
 - **Andere Werte im Gespräch, für Anthropic.** `tool_use.input` muss ein Objekt sein, und Anthropic lehnt die ganze Anfrage ab, wenn eines im Verlauf keines ist. Ein Aufruf aus einem anderen Format, dessen Argumente etwas anderes sind, wird deshalb zu einem Objekt: Text, der kein JSON ist, etwa von einem Ausgabelimit abgeschnittene Argumente, wird zu `{"input": "<der Text>"}`, wie die [Eingabe eines Freiform-Tools](#tool-verlauf-von-codex); ein Array, eine Zahl oder ein Wahrheitswert wird zu `{"input": <der Wert>}`; und `null` wird zu `{}`. Das Modell sieht, was es geschrieben hat, und das Tool-Ergebnis danach. Jeder solche Aufruf wird in `kaeso-adapted` als `tool call` mit seiner ID genannt, etwa `tool call call_abc`. Anbieter von Chat Completions und Responses bekommen die Argumente wie gesendet. Ein eigenes `tool_use` einer Anthropic-App mit einem `input`, das kein Objekt ist, bleibt `Unsupported`.
 - **Antworten.** Eine Antwort an eine Anthropic-App mit einem Tool-Aufruf, dessen Argumente kein Objekt sind, wird abgelehnt, weil die App das Tool mit Argumenten ausführen würde, die das Modell nie geschrieben hat ([Antworten bei Anthropic](anthropic-messages.md#antworten)).
 
+## Leerer Inhalt
+
+Eine Nachricht kann nichts sagen: `null` oder `""` als Inhalt, ein leerer Textteil oder `content: []` aus Chat Completions. Das Schema von OpenAI verlangt mindestens einen Teil (`minItems: 1`), und OpenAI lehnt `[]` ab. Grok Build (früher Cursor) schickt eine Runde, die nur Tool-Aufrufe enthält, trotzdem mit `content: []` zurück.
+
+- **`[]` aus Chat Completions.** Auf einer Assistentennachricht ist es kein Inhalt, wie `null`. Auf jeder anderen Nachricht ist es ein leerer Textblock, wie `""`. Chat-Anbieter bekommen stattdessen `null` oder `""`, da OpenAI `[]` ablehnt. Ein Anbieter mit `with_empty_content_arrays()` im Profil bekommt `[]` zurück.
+- **Eine Nachricht ohne alles.** Eine Assistentennachricht ohne Inhalt, Tool-Aufrufe, veraltetes `function_call`, Verweigerung, Audio oder zurückgeschicktes Reasoning wird abgelehnt wie bei `null` ("Message N has no content.").
+- **Leerer Text.** Anthropic, Bedrock und Gemini bekommen keinen dort, wo sie ihn ablehnen, und keine Nachricht, die dadurch leer bleibt ([Anthropic](anthropic-messages.md#anfragen-aus-anderen-dialekten), [Bedrock](bedrock-converse.md#anfrage), [Gemini](gemini.md#anfragen-aus-anderen-dialekten)).
+
 ## Nutzung
 
 `Usage::input_tokens` schließt Cache-Lesevorgänge und Cache-Schreibvorgänge aus, die eigene Felder sind. Das entspricht den Preisen im KPMR-Katalog, sodass sich die Kosten als Summe aus jeder Anzahl mal ihrem Preis ergeben. Das rohe Nutzungsobjekt des Anbieters bleibt immer erhalten.
+
+## Kosten in der Nutzung
+
+`kaeso_codecs::Cost` ist, was ein Gateway berechnet hat: der Betrag in US-Dollar als Dezimalzeichenkette (`Amount`), ob ein Teil keinen Preis hatte (`partial`), und der Betrag in einer anderen Währung (`LocalCost`). Es gehört nicht zu KPPs `Usage`, weil keine Antwort eines Anbieters es nennt: Ein Decoder füllt es nie, und ein `cost`, das ein Anbieter wie OpenRouter schreibt, bleibt in `usage.raw`.
+
+Ein Encoder erhält die Kosten aus `EncodeCtx::pricer`, einem `Pricer`, den er mit der Nutzung aufruft, mit der die Antwort endet. Mit einem Pricer entfernt jeder Encoder die Kostenfelder, die ein Anbieter geschrieben hat, aus jedem Nutzungsobjekt. Die Kosten des Pricers schreibt er nur in das letzte: in die Nutzung der Antwort oder die, mit der ein Stream endet. Das gilt auch für den Stream eines Anbieters im selben Dialekt, den er weiterreicht. Laufende Nutzung, etwa die von Chat Completions vor dem `finish_reason` oder die früherer Gemini-Chunks, erhält keine Kosten. Ohne Pricer wird die Nutzung so geschrieben, wie sie kam. Der Betrag geht nur mit höchstens 15 signifikanten Stellen als JSON-Zahl hinaus, die ein Double genau hält; ein längerer bleibt weg.
+
+| Wire | KPP |
+|---|---|
+| `cost` | `Cost::usd`, als JSON-Zahl, nach OpenRouters [Usage Accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting) |
+| `cost_partial` (Gemini: `costPartial`) | `Cost::partial`; nur geschrieben, wenn `true` |
+| `cost_currency`, `cost_in_currency` (Gemini: `costCurrency`, `costInCurrency`) | `Cost::local`; nur geschrieben, wenn gesetzt |
 
 ## Systemnachrichten
 

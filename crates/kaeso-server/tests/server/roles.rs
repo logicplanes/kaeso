@@ -87,6 +87,7 @@ async fn the_catalogue_and_the_built_in_roles_are_served() {
             "tools",
             "limits",
             "logs",
+            "prompts",
             "usage",
             "audit"
         ]

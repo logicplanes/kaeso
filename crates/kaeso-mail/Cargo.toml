@@ -18,14 +18,16 @@ time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 metrics.workspace = true
+resvg.workspace = true
+image.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 url.workspace = true
 reqwest = { workspace = true, features = ["json"] }
-serde_json.workspace = true
-resvg.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

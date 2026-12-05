@@ -39,7 +39,7 @@ flowchart TD
 
 `update.kaeso.app` 是在本仓库之外运行的服务，读取 GitHub 上的版本。`v1/releases.json` 以 GitHub 版本 API 的格式列出最新的版本，并始终包含最新的稳定版。该服务把说明截断到 64 KiB，并让整个文件小于 3 MiB，因为网关最多读取 4 MiB。每个版本的 `release.json` 逐字节镜像到 `download/v<version>/` 下，因为网关只从其版本源自身的源获取清单。
 
-每个条目还带有 `art`，即 update.kaeso.app 为该版本一次性选定并永久保留的配图。它由一种风格、一套调色板和一个种子组成，由 UI 库的 `ReleaseArt` 绘制。每个新版本都以 `glow` 风格绘制：深色背景上的白色版本名，由十二种光色之一的一团光照亮，与 kaeso.app 上的版本文章一致。更早的版本保留它们已有的扁平几何配图。早于 `glow` 的网关不认识它，不会为这样的版本保存配图，在升级之前会根据版本号绘制一幅扁平配图。网关把它为某个版本看到的第一个 `art` 存入 `update_releases.art`，之后从不替换。`me/whats-new` 返回它，版本没有配图时控制台根据版本号绘制一幅。
+每个条目还带有 `art`，即 update.kaeso.app 为该版本一次性选定并永久保留的配图。它由一种风格、一套调色板和一个种子组成，由 UI 库的 `ReleaseArt` 绘制。每个新版本都以 `glow` 风格绘制：深色背景上的白色版本名，由十二种光色之一的一团光照亮，与 kaeso.app 上的版本文章一致。更早的版本保留它们已有的扁平几何配图。早于 `glow` 的网关不认识它，不会为这样的版本保存配图；升级之后，它的第一次检查会读取完整列表，从此保留配图。网关把它为某个版本看到的第一个 `art` 存入 `update_releases.art`，之后从不替换。`me/whats-new` 返回它，版本没有配图时控制台根据版本号绘制一幅。
 
 `v1/releases.json` 的每个响应（包括 `304`）都带有 `Kaeso-Stars` 头，即 logicplanes/kaeso 在 GitHub 上的星标数。网关在内存中保留最近一次成功检查得到的数字，并在 `instance/updates` 中以 `github_stars` 返回。没有该头时（例如来自镜像站点），它为 `null`。**实例** › **更新**从 100 个星标起在**在 GitHub 上加星标**旁显示它。
 
@@ -47,7 +47,7 @@ flowchart TD
 
 `services/updates.rs` 和 `update_check` 任务负责查找新版本。该任务每分钟询问一次下一次检查是否到期（`update_settings.next_check_at`）。
 
-- **列表。** 一次检查带着 `If-None-Match` 获取 `releases_url?per_page=50`，并沿着下一页链接继续，最多十页，因为版本源不按版本顺序列出版本。列表有变化时，在一个事务中替换 `update_releases`。
+- **列表。** 一次检查带着 `If-None-Match` 获取 `releases_url?per_page=50`，并沿着下一页链接继续，最多十页，因为版本源不按版本顺序列出版本。列表有变化时，在一个事务中替换 `update_releases`。ETag 只对读取该列表的版本有效（`update_settings.etag_version`）：另一个版本的第一次检查不带它请求，从而补上更早版本无法读取的内容，例如较新风格的配图。
 - **清单。** 对每个比当前运行版本更新的版本，检查会获取并保存它的 `release.json`，或者保存无法获取的原因。每次检查最多获取十二份，同时获取四份，从最新的开始。清单只从 `https://github.com/logicplanes/kaeso/releases/download/` 获取，使用镜像时则从 `updates.releases_url` 的源获取，而且客户端从不跟随从 HTTPS 到 HTTP 的重定向。
 - **时间。** `update_check` 任务每分钟运行一次，下一次检查在 5 分钟后，再加上一分钟内的随机时间，使各个实例不会同时请求。失败后至少隔 15 分钟，如果更新源的 `Retry-After` 或 GitHub 的 `x-ratelimit-reset` 要求更晚则更晚。但间隔从不超过一小时（`MAX_WAIT`），这是 GitHub 每小时速率限制最长会要求的时间。在此之前，`update_settings.blocked_until` 会推迟该任务的检查。实例管理员通过 `instance/updates/check` 发起的检查最多只在上次检查后等待一分钟。这样更新源无法阻止它，反复点击也不会频繁请求更新源。旧版本保存的等待时间同样最多算一小时。发生 panic 的任务算作失败，并在下一轮再次运行。
 - **自动更新。** 当 `update_settings.mode` 为 `automatic` 时，同一个任务用 `kaeso_update::schedule` 计算更新窗口。窗口是实例 IANA 时区中的那个整点，通过 `jiff` 及其内置的时区数据计算，因此夏令时会让它移动。在窗口的那一小时内，如果上次成功检查已超过一小时且下一次检查已到期，任务会检查新版本。如果到目标版本的上一个任务以 `rolled_back`、`rollback_failed` 或 `needs_attention` 结束，任务会跳过该版本。否则它像 `apply` 一样启动计划的目标版本，设置 `update_jobs.automatic`，且不关联用户，并在同一个事务中于 `update_settings.auto_window_at` 占用该窗口，因此一个窗口最多启动一次更新。在此之前，该小时内的每次运行都会重试。更改模式、窗口或时区会把 `auto_window_at` 设为当前时间，因此更改永远不会立即启动更新。
@@ -180,6 +180,7 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 - 它能根据自身容器的标签找到所属 Compose 项目的网关和控制台容器，并且没有以前更新留下的 `…-previous` 容器。
 - 当前运行版本（来自网关镜像的 `org.opencontainers.image.version`）比该版本旧，且该版本不是新的主版本。
 - `manual` 和 `manual_since` 都没有要求在当前运行版本之后进行手动操作。
+- 一旦 `crates/kaeso-update/data/release-keys.txt` 列出了密钥，版本中的 `release.json.sig` 必须包含列出的每个密钥对 `release.json` 字节的有效签名，例如同一密钥 ID 下的 Ed25519 和 ML-DSA-87（[为版本签名](../releasing.md#为版本签名)）。GitHub 的证明使用经典密钥签名，因此面对量子计算机时仍然成立的是这一项。列表为空时，不需要签名文件。
 - 从 `api.github.com/repos/logicplanes/kaeso/attestations/sha256:…` 获取的每份证明都是 Sigstore bundle，并由 [sigstore-rs](https://github.com/sigstore/sigstore-rs) 根据 `data/trusted_root.json` 中的信任根验证。这涵盖到 Fulcio 的证书链、SCT、DSSE 签名和透明日志条目。
 - 证书指明 `https://github.com/logicplanes/kaeso/.github/workflows/release.yml@refs/heads/prod`，由 `https://token.actions.githubusercontent.com` 签发。
 - 日志的签名条目时间戳能用 Rekor 密钥验证，这一步由更新器自己完成。没有签名条目时间戳的 bundle（Rekor v2 就是这样写的）会被拒绝，并附上说明这一点的消息。

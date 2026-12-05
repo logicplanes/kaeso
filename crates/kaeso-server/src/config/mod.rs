@@ -17,7 +17,7 @@ pub use crate::http::cors::AllowedOrigins;
 
 pub use load::{ConfigError, MapSource, ProcessSource, Source, load, unknown_variables};
 
-/// `kaeso config check`: the settings load and the master keys parse, without a database. Gives
+/// `kaeso-gateway config check`: the settings load and the master keys parse, without a database. Gives
 /// the variables that name no setting, or the error the gateway would stop with.
 pub fn check(source: &dyn Source) -> Result<Vec<String>, String> {
     let config = load(source).map_err(|e| format!("configuration: {e}"))?;
@@ -59,6 +59,10 @@ pub struct Config {
     #[serde(default)]
     pub legal: LegalConfig,
     pub search_engines: bool,
+    // Unset leaves the choice to instance admins, and nothing is sent until one agrees.
+    #[serde(default, deserialize_with = "maybe_bool")]
+    pub usage_report: Option<bool>,
+    pub feedback: bool,
     pub key_failures: KeyFailuresConfig,
     pub kpmr: KpmrConfig,
     pub exchange_rates: ExchangeRatesConfig,
@@ -82,6 +86,7 @@ pub struct Config {
     pub response_cache: ResponseCacheConfig,
     pub body_limits: BodyLimitsConfig,
     pub logs: LogsConfig,
+    pub usage: UsageConfig,
     pub otel: OtelConfig,
     pub instance: InstanceConfig,
     pub log: LogConfig,
@@ -117,6 +122,20 @@ pub struct CorsConfig {
 pub struct PostgresConfig {
     pub url: SecretString,
     pub pool_size: u32,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub tcp_keepalive: Duration,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub tcp_user_timeout: Duration,
+}
+
+impl PostgresConfig {
+    pub fn tcp(&self) -> kaeso_store::pg::Tcp {
+        let set = |d: Duration| (!d.is_zero()).then_some(d);
+        kaeso_store::pg::Tcp {
+            keepalive: set(self.tcp_keepalive),
+            user_timeout: set(self.tcp_user_timeout),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -124,6 +143,8 @@ pub struct PostgresConfig {
 pub struct ClickHouseConfig {
     pub url: Option<SecretString>,
     pub database: String,
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub read_timeout: Duration,
 }
 
 #[derive(Debug, Deserialize)]
@@ -473,6 +494,20 @@ pub struct LogsConfig {
     pub flush_rows: u32,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UsageConfig {
+    pub spool_dir: String,
+}
+
+impl UsageConfig {
+    /// Where the gateway journals usage it hasn't written yet; `None` while the spool is off.
+    pub fn spool(&self) -> Option<std::path::PathBuf> {
+        let dir = self.spool_dir.trim();
+        (dir != "off").then(|| std::path::PathBuf::from(dir))
+    }
+}
+
 /// The export of traces to an OpenTelemetry collector over OTLP/HTTP.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -657,6 +692,14 @@ impl Config {
                 "must be the bare origin of the install, without a path, query or user".into(),
             );
         }
+        if !(Duration::from_secs(1)..=Duration::from_secs(3600))
+            .contains(&self.clickhouse.read_timeout)
+        {
+            return invalid(
+                "clickhouse.read_timeout",
+                "must be between 1s and 1h".into(),
+            );
+        }
         if !(Duration::from_secs(1)..=Duration::from_secs(600))
             .contains(&self.server.header_read_timeout)
         {
@@ -686,6 +729,16 @@ impl Config {
         }
         if self.postgres.pool_size == 0 {
             return invalid("postgres.pool_size", "must be at least 1".into());
+        }
+        for (key, value) in [
+            ("postgres.tcp_keepalive", self.postgres.tcp_keepalive),
+            ("postgres.tcp_user_timeout", self.postgres.tcp_user_timeout),
+        ] {
+            if !value.is_zero()
+                && !(Duration::from_secs(1)..=Duration::from_secs(3600)).contains(&value)
+            {
+                return invalid(key, "must be 0 or between 1s and 1h".into());
+            }
         }
         if self.clickhouse.database.is_empty()
             || !self
@@ -897,6 +950,9 @@ impl Config {
                 "must be between 1s and 1h".into(),
             );
         }
+        if self.usage.spool().is_some_and(|dir| !dir.is_absolute()) {
+            return invalid("usage.spool_dir", "must be an absolute path, or off".into());
+        }
         if self.logs.flush_rows == 0 {
             return invalid("logs.flush_rows", "must be at least 1".into());
         }
@@ -969,6 +1025,25 @@ impl Config {
             );
         }
         Ok(())
+    }
+}
+
+// A bool a file may also leave empty (`""`), meaning unset.
+fn maybe_bool<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Bool(bool),
+        Text(String),
+    }
+    match Raw::deserialize(d)? {
+        Raw::Bool(b) => Ok(Some(b)),
+        Raw::Text(t) => match t.trim() {
+            "" => Ok(None),
+            "true" | "1" | "yes" | "on" => Ok(Some(true)),
+            "false" | "0" | "no" | "off" => Ok(Some(false)),
+            _ => Err(serde::de::Error::custom("must be true, false or empty")),
+        },
     }
 }
 

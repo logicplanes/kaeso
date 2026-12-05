@@ -1,7 +1,7 @@
 ---
 title: Tools
 description: Choose the MCP tools a project's portal offers, decide who may call them, and connect clients.
-order: 6
+order: 13
 ---
 
 **Tools** in a project chooses which MCP servers and tools its portal offers, and connects clients such as claude.ai to it. You need `tools.view` to see the page, `tools.manage` to change it and `tools.use` to call tools ([MCP portal](../concepts/mcp-portal.md) explains the parts).
@@ -25,7 +25,7 @@ The **Servers** tab lists the servers the project uses, with their connection, t
 
 The **Connect** tab, or **Connect a client** in the header, shows the portal address, such as `https://kaeso.example.com/mcp/proj_…`, with a copy button.
 
-1. Choose the client: Claude, ChatGPT, Cursor or GitHub Copilot. The dialog shows that client's steps with the address filled in.
+1. Choose the client: Claude, ChatGPT, Grok Build (formerly Cursor) or GitHub Copilot. The dialog shows that client's steps with the address filled in.
 2. Add the address in the client. The client opens your browser, where you sign in to Kaeso.
 3. Check what the client asks for, then choose **Connect**. The consent page names each server with how many of its tools the client can call, opens to the tools' names, and lists the servers where you still need to connect your own account.
 

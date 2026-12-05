@@ -741,5 +741,35 @@ expression: outcomes
       },
       "total_tokens": 60
     }
+  },
+  "usage-cost": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Hello, how are you today?",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "G-Tvaq3CIPjsxN8P5sOSeQ",
+    "model": "gemini-3.6-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 482,
+      "completion_tokens_details": {
+        "reasoning_tokens": 475
+      },
+      "prompt_tokens": 7,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 489
+    }
   }
 }

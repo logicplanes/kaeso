@@ -75,6 +75,8 @@ impl Default for Options {
 
 pub const VIEW: &str = "ui://x/me";
 pub const VIEW_HTML: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Me</title></head><body>Signed in to X</body></html>";
+pub const PROMPT: &str = "draft_post";
+pub const NOTE: &str = "file:///notes/today.md";
 
 fn shows_apps(capabilities: Option<&Value>) -> bool {
     capabilities
@@ -628,7 +630,7 @@ async fn handle(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: Bytes
         }
         let result = json!({
             "protocolVersion": version,
-            "capabilities": { "tools": { "listChanged": false }, "resources": {} },
+            "capabilities": { "tools": { "listChanged": false }, "resources": {}, "prompts": {} },
             "serverInfo": server_info,
             "instructions": "Posts to X."
         });
@@ -717,7 +719,7 @@ async fn handle(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: Bytes
                 &ok(json!({
                     "resultType": "complete",
                     "supportedVersions": supported,
-                    "capabilities": { "tools": {} },
+                    "capabilities": { "tools": {}, "resources": {}, "prompts": {} },
                     "_meta": { "io.modelcontextprotocol/serverInfo": server_info },
                     "instructions": "Posts to X.",
                     "ttlMs": 3_600_000,
@@ -784,6 +786,10 @@ async fn handle(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: Bytes
             });
             if modern {
                 result["resultType"] = json!("complete");
+                result["_meta"] = json!({
+                    "io.modelcontextprotocol/serverInfo": { "name": "x", "version": "1.0.0" },
+                    "x.example/run": "r1"
+                });
             }
             if inner.options.stream_calls {
                 let progress = json!({
@@ -800,11 +806,83 @@ async fn handle(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: Bytes
                 json_reply(StatusCode::OK, &ok(result), None)
             }
         }
+        "prompts/list" => {
+            let mut result = json!({ "prompts": [{
+                "name": PROMPT,
+                "title": "Draft a post",
+                "description": "Drafts a post about a topic.",
+                "arguments": [{ "name": "topic", "description": "What the post is about.", "required": true }]
+            }] });
+            if modern {
+                result["resultType"] = json!("complete");
+                result["ttlMs"] = json!(300_000);
+                result["cacheScope"] = json!("private");
+            }
+            json_reply(StatusCode::OK, &ok(result), None)
+        }
+        "prompts/get" => {
+            let name = params
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let topic = params.pointer("/arguments/topic").and_then(Value::as_str);
+            let (Some(topic), true) = (topic, name == PROMPT) else {
+                return json_reply(
+                    StatusCode::OK,
+                    &rpc_error(&id, -32602, "draft_post needs `topic`"),
+                    None,
+                );
+            };
+            let mut result = json!({
+                "description": "Drafts a post about a topic.",
+                "messages": [{ "role": "user", "content": { "type": "text", "text": format!("Write a post about {topic}.") } }]
+            });
+            if modern {
+                result["resultType"] = json!("complete");
+            }
+            json_reply(StatusCode::OK, &ok(result), None)
+        }
+        "resources/list" => {
+            let mut result = json!({ "resources": [
+                { "uri": NOTE, "name": "today.md", "mimeType": "text/markdown" },
+                { "uri": VIEW, "name": "post view", "mimeType": "text/html;profile=mcp-app" }
+            ] });
+            if modern {
+                result["resultType"] = json!("complete");
+                result["ttlMs"] = json!(300_000);
+                result["cacheScope"] = json!("private");
+            }
+            json_reply(StatusCode::OK, &ok(result), None)
+        }
+        "resources/templates/list" => {
+            let mut result = json!({ "resourceTemplates": [
+                { "uriTemplate": "notes://topics/{topic}", "name": "topic", "mimeType": "text/markdown" }
+            ] });
+            if modern {
+                result["resultType"] = json!("complete");
+                result["ttlMs"] = json!(300_000);
+                result["cacheScope"] = json!("private");
+            }
+            json_reply(StatusCode::OK, &ok(result), None)
+        }
         "resources/read" => {
             let uri = params
                 .get("uri")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
+            let note = if uri == NOTE {
+                Some("Posted twice today.".to_owned())
+            } else {
+                uri.strip_prefix("notes://topics/")
+                    .map(|topic| format!("Notes on {topic}."))
+            };
+            if let Some(text) = note {
+                let mut result = json!({ "contents": [{ "uri": uri, "mimeType": "text/markdown", "text": text }] });
+                if modern {
+                    result["resultType"] = json!("complete");
+                }
+                return json_reply(StatusCode::OK, &ok(result), None);
+            }
             if uri != VIEW {
                 return json_reply(
                     StatusCode::OK,

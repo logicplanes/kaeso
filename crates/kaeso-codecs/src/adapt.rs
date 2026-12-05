@@ -12,7 +12,7 @@ use crate::cross::{
     is_chat_bookkeeping,
 };
 use crate::openai_chat::ChatProfile;
-use crate::openai_responses::{InputItems, ReasoningReplay, history, namespaces, replay};
+use crate::openai_responses::{InputItems, ReasoningReplay, freeform, history, namespaces, replay};
 use crate::wire::VERBATIM_FORM_KEY;
 use crate::{
     inline_tools, neutral, output_schema, tool_patterns, tool_roots, tool_search, tool_thinking,
@@ -133,7 +133,9 @@ pub(crate) fn for_target<'a>(
         DialectId::AnthropicMessages => {
             web_search::for_anthropic(&mut draft)?;
             web_search::for_claude(&mut draft);
-            // After the search mapping, which decides whether the provider gets a server tool.
+            freeform::as_functions(&mut draft, target)?;
+            // After the search mapping, which decides whether the provider gets a server tool, and
+            // the freeform tools, which become the function tools a forced choice names.
             if ctx.messages_profile.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
@@ -145,6 +147,7 @@ pub(crate) fn for_target<'a>(
         }
         DialectId::OpenAiChat => {
             web_search::for_chat(&mut draft)?;
+            freeform::as_functions(&mut draft, target)?;
             if ctx.chat_profile.request.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
@@ -162,12 +165,14 @@ pub(crate) fn for_target<'a>(
             web_search::for_gemini(&mut draft)?;
             history::agent_messages(&mut draft, "Gemini")?;
             history::as_function_calls(&mut draft)?;
+            freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
         }
         DialectId::BedrockConverse => {
             history::agent_messages(&mut draft, "Amazon Bedrock")?;
             history::as_function_calls(&mut draft)?;
+            freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
         }
@@ -175,6 +180,9 @@ pub(crate) fn for_target<'a>(
             web_search::for_responses(&mut draft, profile)?;
             if profile.reasoning_replay == ReasoningReplay::WithoutNullContent {
                 replay::without_null_reasoning_content(&mut draft);
+            }
+            if !profile.custom_tools {
+                history::custom_calls_as_function_calls(&mut draft)?;
             }
             match profile.input_items {
                 InputItems::AsSent => {}
@@ -185,6 +193,9 @@ pub(crate) fn for_target<'a>(
                     history::agent_messages(&mut draft, profile.provider)?;
                     history::only_items(&mut draft, allowed, profile.provider)?;
                 }
+            }
+            if !profile.custom_tools {
+                freeform::as_functions(&mut draft, target)?;
             }
         }
         _ => {}
@@ -214,6 +225,12 @@ pub(crate) fn for_target<'a>(
         && has_bookkeeping(draft.get())
     {
         strip_bookkeeping(draft.edit());
+    }
+    if target == DialectId::OpenAiChat
+        && !ctx.chat_profile.request.empty_content_arrays
+        && crate::openai_chat::has_empty_arrays(draft.get())
+    {
+        crate::openai_chat::spell_out_empty_arrays(draft.edit());
     }
     verbosity::left_out(&mut draft, target, &ctx.chat_profile);
     cache_key_left_out(&mut draft, target, &ctx.chat_profile);

@@ -54,8 +54,8 @@ order: 4
 | 项目角色 | 权限 |
 | --- | --- |
 | 管理员 | 所有项目权限 |
-| 开发者 | 查看者的权限，以及 `api.request`、`playground.use`、`keys.own.create`、`keys.own.manage`、`logs.content.view`、`tools.manage`、`sources.manage` |
-| 查看者 | `project.view`、`project.members.view`、`service_accounts.view`、`keys.all.view`、`models.view`、`tools.view`、`tools.use`、`limits.view`、`logs.metadata.view`、`sources.view`、`usage.view`、`costs.view` |
+| 开发者 | 查看者的权限，以及 `api.request`、`playground.use`、`keys.own.create`、`keys.own.manage`、`logs.content.view`、`logs.feedback.manage`、`tools.manage`、`sources.manage`、`prompts.manage`、`datasets.view`、`datasets.manage`、`datasets.logs.add`、`evals.view`、`evals.run` |
+| 查看者 | `project.view`、`project.members.view`、`service_accounts.view`、`keys.all.view`、`models.view`、`tools.view`、`tools.use`、`limits.view`、`logs.metadata.view`、`sources.view`、`prompts.view`、`usage.view`、`costs.view` |
 
 有两项组织权限还会延伸到每个项目中。`projects.view.all` 授予 `project.view`，`projects.archive.any` 授予 `project.view` 和 `project.archive`。
 
@@ -144,6 +144,7 @@ order: 4
 | `security.sso.require` | 要求 SSO | 要求此组织管理的账户只能通过其 SSO 登录。 | 敏感；需近期登录 |
 | `security.2fa.require` | 要求双重验证 | 要求成员使用双重验证。 | 需近期登录 |
 | `security.key_policy.manage` | 设置密钥有效期 | 设置组织的密钥最长有效期。 |  |
+| `security.allowed_networks.manage` | 设置允许的网络 | 设置可以使用组织 API 密钥的网络。 | 需近期登录 |
 | `guardrails.view` | 查看防护规则 | 查看组织的防护规则以及使用它们的项目（不含其机密）。 |  |
 | `guardrails.manage` | 管理防护规则 | 添加、更改、测试和删除防护规则，并选择使用它们的项目。 | 敏感；近期登录；需要 `guardrails.view` |
 
@@ -229,6 +230,7 @@ order: 4
 | `service_accounts.keys.create` | 创建服务账号密钥 | 为项目的服务账号创建和轮换密钥。 | 需要 `service_accounts.view` |
 | `keys.platform_access.grant` | 授予密钥平台访问权限 | 授予新密钥访问 Platform API 的权限。 | 敏感；需近期登录 |
 | `security.key_policy.project.manage` | 设置密钥有效期 | 设置项目的密钥最长有效期。 |  |
+| `security.allowed_networks.project.manage` | 设置允许的网络 | 设置可以使用项目 API 密钥的网络。 | 需近期登录 |
 
 ### 模型
 
@@ -259,9 +261,22 @@ order: 4
 | `logs.metadata.view` | 查看请求日志 | 查看请求日志：模型、Token、费用、延迟、状态和密钥。 |  |
 | `logs.content.view` | 查看提示词和输出 | 查看日志中的请求和响应正文。 | 敏感；需要 `logs.metadata.view` |
 | `logs.export` | 导出日志 | 导出项目的请求日志。 | 敏感；需要 `logs.metadata.view` |
+| `logs.feedback.manage` | 为请求评分 | 为已记录的请求添加和移除反馈评分。 | 需要 `logs.metadata.view` |
 | `logs.content.manage` | 切换内容日志 | 为此项目开启或关闭内容日志和媒体保留。 | 敏感 |
 | `sources.view` | 查看来源 | 查看项目的来源、每个来源的设置以及它最近上报的内容（从不显示密钥）。 |  |
 | `sources.manage` | 管理来源 | 添加、更改、停用和归档项目的来源，并更换它们的密钥。 | 需要 `sources.view` |
+
+### 提示词与评估
+
+| 权限 | 名称 | 允许的操作 | 备注 |
+| --- | --- | --- | --- |
+| `prompts.view` | 查看提示词 | 查看项目的提示词、其版本和标签，以及每个版本的使用情况。 |  |
+| `prompts.manage` | 管理提示词 | 添加提示词和版本、移动标签并归档提示词。 | 需要 `prompts.view` |
+| `datasets.view` | 查看数据集 | 查看项目的数据集及其条目（包含提示词和回复），并导出它们。 | 敏感 |
+| `datasets.manage` | 管理数据集 | 添加、更改、上传和归档数据集及其条目。 | 敏感；需要 `datasets.view` |
+| `datasets.logs.add` | 将记录的请求添加到数据集 | 将记录的请求及其回复复制到项目的数据集中。 | 敏感；需要 `datasets.view`、`logs.content.view` |
+| `evals.view` | 查看评估 | 查看项目的评估及其回复、分数和费用，并导出它们。 | 敏感；需要 `datasets.view` |
+| `evals.run` | 运行评估 | 启动和取消评估；评估会以您的身份调用模型并计入您的限额。 | 敏感；需要 `evals.view`、`datasets.view` |
 
 ### 用量与费用
 
@@ -316,8 +331,8 @@ order: 4
 
 | 预设 | 组织权限 | 项目权限 | 账户权限 | 实例预设 |
 | --- | --- | --- | --- | --- |
-| 观察者 | `org.view`、`members.view`、`projects.view.all`、`mcp_servers.view`、`guardrails.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`audit_log.view`、`org.limits.view` | `project.view`、`models.view`、`tools.view`、`limits.view`、`logs.metadata.view`、`usage.view`、`costs.view`、`project.audit_log.view` | `account.view` | 只读 |
-| 构建者 | 开发者角色的权限 | 开发者角色的权限去掉 `logs.content.view` 和 `tools.use`，再加上 `models.manage` | `account.view`、`account.keys.view` | 无 |
+| 观察者 | `org.view`、`members.view`、`projects.view.all`、`mcp_servers.view`、`guardrails.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`audit_log.view`、`org.limits.view` | `project.view`、`models.view`、`tools.view`、`limits.view`、`logs.metadata.view`、`prompts.view`、`usage.view`、`costs.view`、`project.audit_log.view` | `account.view` | 只读 |
+| 构建者 | 开发者角色的权限 | 开发者角色的权限去掉 `logs.content.view`、`tools.use`、`datasets.*` 和 `evals.*` 权限，再加上 `models.manage` | `account.view`、`account.keys.view` | 无 |
 | 运维者 | 管理员角色的权限，去掉不会授予智能体的权限 | 除 `tools.use` 外的全部 | 除 `account.keys.manage` 和 `account.memberships.leave` 外的全部 | 配置 |
 | 完全访问 | 除不会授予智能体的权限外的全部 | 除 `tools.use` 外的全部 | 全部 | 管理员 |
 

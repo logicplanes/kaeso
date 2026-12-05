@@ -6,9 +6,44 @@ order: 3
 
 [快速开始](../get-started/quick-start.md)用一条命令在服务器上安装最新版本。本页介绍这条命令执行的每个步骤、可以换一种做法的地方，以及在实例上运行的命令。
 
+## 安装脚本
+
+快速开始会带上您的域名运行安装脚本：
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain kaeso.example.com
+```
+
+它依次执行以下步骤，某一步失败时会停下并说明要修复什么：
+
+1. 如果 Docker Desktop、OrbStack 或 Colima 已安装但处于停止状态，它会启动它们。在 Linux 上，如果缺少 Docker Engine，它会提议安装。
+2. 检查您的域名是否有 DNS 记录。
+3. 创建一个只有您能读取的 `kaeso` 文件夹，并把最新版本的 `compose.yaml` 下载到其中。
+4. 写入包含您的域名和随机密码的 `.env`，并创建主密钥。
+5. 启动所有服务，然后检查 Caddy 是否已获得该域名的证书。如果没有，它会说明证书颁发机构的答复。
+6. 输出设置链接；在您自己的电脑上运行时，还会在浏览器中打开它。
+
+以下选项可以改变它的行为：
+
+| 选项 | 作用 |
+| --- | --- |
+| `--domain <domain>` | Kaeso 应答的域名，默认为 `localhost`。像 `:80` 这样的端口会在[另一个代理](domains-and-tls.md)后面提供纯 HTTP |
+| `--public-url <url>` | 用户打开的地址，当它不是 `https://` 加域名时使用 |
+| `--dir <folder>` | 安装到这个文件夹，而不是 `./kaeso` |
+| `--version <version>` | 安装最新稳定版以外的版本（[安装指定版本](#安装指定版本)） |
+| `--install-docker` | 在 Linux 上直接安装 Docker Engine，不再询问 |
+| `--no-open` | 不在浏览器中打开设置链接 |
+| `--no-setup-link` | 不在输出中显示设置链接，以免被保存输出的日志记录下来 |
+| `--no-updater` | 不开启[更新器](upgrades.md#更新器)，Kaeso 只能手动更新 |
+| `--update` | 更新现有实例（[升级](upgrades.md)） |
+
+在实例文件夹中再次运行安装脚本即可重新启动 Kaeso。它会保留设置和主密钥，并在启动 Kaeso 之前让网关检查设置。一台机器只运行一个 Kaeso，因此安装脚本会拒绝在其他文件夹中进行第二次安装。
+
+安装脚本会开启更新器，这样 **实例** › **更新** 下的 **更新到 …** 就能安装新版本。在您[添加 SMTP 服务器](email.md)之前，网关只会把邮件写入日志，因此登录链接和邀请不会送达。
+
 ## 手动安装
 
-[安装脚本](../get-started/quick-start.md#安装-kaeso)会替您完成这些步骤。自己执行它们，可以边做边选择文件夹、密码和邮件设置。
+[安装脚本](#安装脚本)会替您完成这些步骤。自己执行它们，可以边做边选择文件夹、密码和邮件设置。
 
 ### 下载 Compose 文件
 
@@ -54,11 +89,12 @@ echo KAESO_MAIL_TRANSPORT=log >> .env
 
 ### 创建主密钥
 
-主密钥用于加密 Kaeso 保存的服务商密钥。将一个主密钥生成到 `master-keys` 中，Compose 会把它作为 Docker secret 交给网关：
+主密钥用于加密 Kaeso 保存的服务商密钥。将一个主密钥生成到 `master-keys` 中，Compose 会把它作为 Docker secret 交给网关。`--log-driver none` 让密钥不进入 Docker 的容器日志，`umask 077` 让该文件创建时只有您能读取：
 
 ```bash
-docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} \
-  master-key generate > master-keys
+(umask 077 && docker run --rm --log-driver none \
+  ghcr.io/logicplanes/kaeso-gateway:{{version}} \
+  master-key generate > master-keys)
 sudo chown 65532:65532 master-keys && sudo chmod 0400 master-keys
 ```
 
@@ -189,24 +225,28 @@ KAESO_CLICKHOUSE_URL=https://kaeso:secret@clickhouse.example.com:8443
 网关镜像同时也是 Kaeso 的命令行。在运行中的网关容器里执行命令，命令会使用网关的设置：
 
 ```bash
-docker compose exec gateway kaeso user reset-2fa owner@example.com
+docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
+
+该命令的旧名称 `kaeso` 目前仍可使用（[网关的命令](upgrades.md#网关的命令是-kaeso-gateway)）。
+
+`setup-link`、`user sign-in-link` 和 `master-key generate` 会输出机密。请用 `docker compose exec` 运行它们，Docker 不会记录其输出；或者在一次性容器中用 `docker run --rm --log-driver none` 运行。
 
 | 命令 | 作用 |
 | --- | --- |
-| `kaeso setup-link` | 在实例还没有用户时打印设置链接。链接仅可使用一次，24 小时内有效，新链接会让旧链接失效 |
-| `kaeso user list` | 列出各个账户的地址、姓名、状态、是否为实例管理员、是否使用双重验证以及创建时间。`--instance-admins` 只列出实例管理员，`--search <text>` 只列出地址或姓名包含该文本的账户 |
-| `kaeso user sign-in-link <email>` | 为有效用户打印一次性登录链接，15 分钟内有效（[重新登录](sign-in.md#重新登录)） |
-| `kaeso user reset-2fa <email>` | 移除用户的双重验证和恢复码，结束其会话并发邮件通知。实例审计日志会记录此操作 |
-| `kaeso sso verify-domain <domain>` | 无需 TXT 记录即可将单点登录的邮箱域名标记为已验证，适用于公共 DNS 无法解析的域名。有多个组织列出该域名时，用 `--org <org>` 指定组织。组织的审计日志会记录此操作 |
-| `kaeso instance admin-sso <org\|none>` | 按 `org_…` 这样的 ID 选择其单点登录可管理实例的组织，或用 `none` 不选，适用于没有实例管理员能在控制台中更改它的情况（见[实例管理员](sign-in.md#实例管理员)）。该组织需要已连接单点登录。实例审计日志会记录此操作 |
-| `kaeso master-key generate` | 以 `id:base64` 格式打印一个新主密钥 |
-| `kaeso master-key rewrap` | 用第一个主密钥重新加密已保存的机密，并报告哪些密钥 ID 仍在使用（[轮换主密钥](backups.md#轮换主密钥)） |
-| `kaeso config check` | 不连接数据库，检查设置和主密钥：有错误时打印网关会因此停止的错误并以 1 退出，否则列出不对应任何设置的 `KAESO_` 变量（[故障排除](troubleshooting.md#网关不断重启)） |
-| `kaeso mail test <email>` | 用网关的邮件设置发送一封测试邮件，并打印 SMTP 服务器的回复（[发送测试邮件](email.md#发送测试邮件)） |
-| `kaeso kpmr sync` | 像定时同步一样立即从 KPMR 获取模型数据，每个网关都会采用。需要开启 `kpmr.sync`（[KPMR](../kpmr/sync.md#立即同步)） |
-| `kaeso migrate` | 运行 PostgreSQL 迁移，请求日志开启时也运行 ClickHouse 迁移，然后退出 |
-| `kaeso serve` | 运行网关。这是镜像的默认命令 |
+| `kaeso-gateway setup-link` | 在实例还没有用户时打印设置链接。链接仅可使用一次，24 小时内有效，新链接会让旧链接失效 |
+| `kaeso-gateway user list` | 列出各个账户的地址、姓名、状态、是否为实例管理员、是否使用双重验证以及创建时间。`--instance-admins` 只列出实例管理员，`--search <text>` 只列出地址或姓名包含该文本的账户 |
+| `kaeso-gateway user sign-in-link <email>` | 为有效用户打印一次性登录链接，15 分钟内有效（[重新登录](sign-in.md#重新登录)） |
+| `kaeso-gateway user reset-2fa <email>` | 移除用户的双重验证和恢复码，结束其会话并发邮件通知。实例审计日志会记录此操作 |
+| `kaeso-gateway sso verify-domain <domain>` | 无需 TXT 记录即可将单点登录的邮箱域名标记为已验证，适用于公共 DNS 无法解析的域名。有多个组织列出该域名时，用 `--org <org>` 指定组织。组织的审计日志会记录此操作 |
+| `kaeso-gateway instance admin-sso <org\|none>` | 按 `org_…` 这样的 ID 选择其单点登录可管理实例的组织，或用 `none` 不选，适用于没有实例管理员能在控制台中更改它的情况（见[实例管理员](sign-in.md#实例管理员)）。该组织需要已连接单点登录。实例审计日志会记录此操作 |
+| `kaeso-gateway master-key generate` | 以 `id:base64` 格式打印一个新主密钥 |
+| `kaeso-gateway master-key rewrap` | 用第一个主密钥重新加密已保存的机密，并报告哪些密钥 ID 仍在使用（[轮换主密钥](backups.md#轮换主密钥)） |
+| `kaeso-gateway config check` | 不连接数据库，检查设置和主密钥：有错误时打印网关会因此停止的错误并以 1 退出，否则列出不对应任何设置的 `KAESO_` 变量（[故障排除](troubleshooting.md#网关不断重启)） |
+| `kaeso-gateway mail test <email>` | 用网关的邮件设置发送一封测试邮件，并打印 SMTP 服务器的回复（[发送测试邮件](email.md#发送测试邮件)） |
+| `kaeso-gateway kpmr sync` | 像定时同步一样立即从 KPMR 获取模型数据，每个网关都会采用。需要开启 `kpmr.sync`（[KPMR](../kpmr/sync.md#立即同步)） |
+| `kaeso-gateway migrate` | 运行 PostgreSQL 迁移，请求日志开启时也运行 ClickHouse 迁移，然后退出 |
+| `kaeso-gateway serve` | 运行网关。这是镜像的默认命令 |
 
 ## 移除 Kaeso
 

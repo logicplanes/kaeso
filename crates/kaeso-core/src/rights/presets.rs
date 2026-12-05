@@ -167,6 +167,7 @@ impl ProjectPreset {
             R::LimitsView,
             R::LogsMetadataView,
             R::SourcesView,
+            R::PromptsView,
             R::UsageView,
             R::CostsView,
         ]
@@ -181,8 +182,15 @@ impl ProjectPreset {
                     R::KeysOwnCreate,
                     R::KeysOwnManage,
                     R::LogsContentView,
+                    R::LogsFeedbackManage,
                     R::ToolsManage,
                     R::SourcesManage,
+                    R::PromptsManage,
+                    R::DatasetsView,
+                    R::DatasetsManage,
+                    R::DatasetsLogsAdd,
+                    R::EvalsView,
+                    R::EvalsRun,
                 ]
                 .into_iter()
                 .collect(),

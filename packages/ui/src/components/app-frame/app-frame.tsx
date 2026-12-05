@@ -144,7 +144,7 @@ function PhoneBar({
   const t = useUiText();
   return (
     <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
-      <div className="mt-8 flex h-52 items-center justify-between px-24">
+      <div className="mt-8 flex h-52 items-center justify-between px-gutter">
         <BrandWordmark href={href} label={label} />
         <span className="flex items-center">
           {actions}
@@ -279,7 +279,10 @@ export const KAESO_APP_FRAME_BODY_VARIANTS = {
   padding: {
     none: { classes: "", description: "Edge to edge: lists and tables that bring their own row insets (default)" },
     list: { classes: "pt-8 pb-24", description: "A list or table under the header: 8px above the first row; rows bring their own side insets" },
-    page: { classes: "px-24 pt-16 pb-48", description: "A content page (overviews, charts, sections): 24px sides, 16px under the header, 48px at the end" },
+    page: {
+      classes: "px-gutter pt-16 pb-48",
+      description: "A content page (overviews, charts, sections): the gutter at its sides, 16px under the header, 48px at the end",
+    },
   },
 } as const;
 export const KAESO_APP_FRAME_BODY_DEFAULT_VARIANTS = { padding: "none" } as const;
@@ -331,8 +334,8 @@ export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
 const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, description, actions, className, children, ...props }, ref) {
   return (
     <Body ref={ref} className="relative">
-      <MenuButton className="absolute top-10 left-24 z-10" />
-      <div className={cn("w-full px-24 pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-64", className)} {...props}>
+      <MenuButton className="absolute top-10 left-gutter z-10" />
+      <div className={cn("w-full px-gutter pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-64", className)} {...props}>
         <header className="flex flex-wrap items-start justify-between gap-x-16 gap-y-8 pb-24 rule-b">
           <h1 className="min-w-0 text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
           {actions && <div className="order-last flex min-h-32 shrink-0 items-center gap-8 sm:order-none sm:ml-auto">{actions}</div>}

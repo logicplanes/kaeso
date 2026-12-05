@@ -326,9 +326,9 @@ fn decode_candidate(
     Ok(known.finish_reason)
 }
 
-pub(crate) fn encode_response(reply: &Reply, _ctx: &EncodeCtx) -> Result<Vec<u8>, KppError> {
+pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError> {
     match reply {
-        Reply::Generate(r) => to_body(&encode_generate(r)?),
+        Reply::Generate(r) => to_body(&encode_generate(r, ctx.pricer.as_ref())?),
         Reply::CountTokens(c) => {
             let w = CountTokensResponseW {
                 total_tokens: c.input_tokens,
@@ -380,7 +380,10 @@ pub(crate) fn content(extras: &Extras, parts: Vec<Raw>) -> Ext<ContentW> {
     )
 }
 
-fn encode_generate(r: &Response) -> Result<Ext<ResponseW>, KppError> {
+fn encode_generate(
+    r: &Response,
+    pricer: Option<&crate::cost::Pricer>,
+) -> Result<Ext<ResponseW>, KppError> {
     let own = r.extras.is_from(D);
     let candidates = match r.extras.form_value(D, FORM_NO_CANDIDATES) {
         Some(Value::Bool(true)) => None,
@@ -415,7 +418,15 @@ fn encode_generate(r: &Response) -> Result<Ext<ResponseW>, KppError> {
     let usage = if r.extras.form_flag(D, FORM_NO_USAGE) {
         None
     } else {
-        Some(serde_json::value::to_raw_value(&encode_usage(&r.usage)).map_err(provider_error)?)
+        Some(
+            serde_json::value::to_raw_value(&crate::cost::priced(
+                encode_usage(&r.usage),
+                &r.usage,
+                pricer,
+                crate::cost::CAMEL,
+            ))
+            .map_err(provider_error)?,
+        )
     };
     Ok(Ext::with(
         ResponseW {

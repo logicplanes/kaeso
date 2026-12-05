@@ -39,6 +39,22 @@ afterEach(() => {
 });
 
 describe("Project › Tools", () => {
+  it("counts all three tabs from the page's first frame, however late the last list arrives", async () => {
+    signedIn();
+    tools({ grants: [portalGrant()] });
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", PORTAL_GRANTS, () => late);
+    const drawn = renderApp(projectPath("tools"));
+    await waitFor(() => expect(requests("GET", PORTAL_GRANTS)).toHaveLength(1));
+    expect(screen.queryByRole("tab", { name: /Tools/ })).not.toBeInTheDocument();
+    answer(page([portalGrant()]));
+    await drawn;
+    expect(await screen.findByRole("tab", { name: /Tools/ })).toHaveTextContent(/2$/);
+    expect(screen.getByRole("tab", { name: /Servers/ })).toHaveTextContent(/1$/);
+    expect(screen.getAllByRole("tab").at(-1)).toHaveTextContent(/1$/);
+  });
+
   it("on a phone, keeps a server's name in its group header, and its state only when it needs a sign-in", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
@@ -129,10 +145,20 @@ describe("Project › Tools", () => {
     await user.click(screen.getByRole("button", { name: "Remove the Server filter" }));
     await waitFor(() => expect(window.location.search).toBe(""));
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
-    expect(await screen.findByText("No tools match")).toBeInTheDocument();
+    expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
+  });
+
+  it("names a server from the address that the project no longer uses by its id, and clears the filter", async () => {
+    signedIn();
+    tools();
+    const { user } = await renderApp(projectPath("tools?server=mcp_gone"));
+    expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Filter: Server" })).getByText("mcp_gone")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
   });
@@ -151,7 +177,7 @@ describe("Project › Tools", () => {
       await user.click(await screen.findByRole("menuitemradio", { name: option }));
       await waitFor(() => expect(window.location.search).toContain(param));
     }
-    expect(await screen.findByText("No tools match")).toBeInTheDocument();
+    expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
   });
 
   it("says the tools couldn't load when the project's servers didn't, and loads both again", async () => {
@@ -383,7 +409,7 @@ describe("Project › Tools › Connect", () => {
     for (const [client, text] of [
       ["Claude", "In Claude, open Settings › Connectors, choose Add custom connector and paste the portal address."],
       ["ChatGPT", "In ChatGPT, open Settings › Apps & Connectors, create a connector and paste the portal address."],
-      ["Cursor", "Add to Cursor"],
+      ["Grok Build", "Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings."],
       ["GitHub Copilot", "Add to VS Code"],
     ] as const) {
       await user.click(screen.getByRole("button", { name: `Add to ${client}` }));
@@ -392,6 +418,16 @@ describe("Project › Tools › Connect", () => {
       await user.click(within(dialog).getByRole("button", { name: "Finish" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: `Add this portal to ${client}` })).not.toBeInTheDocument());
     }
+    await user.click(screen.getByRole("button", { name: "Add to Grok Build" }));
+    const grokBuild = new URL(
+      within(await screen.findByRole("dialog", { name: "Add this portal to Grok Build" }))
+        .getByRole("link", { name: "Add to Grok Build" })
+        .getAttribute("href") ?? "",
+    );
+    expect(`${grokBuild.protocol}//${grokBuild.host}${grokBuild.pathname}`).toBe("cursor://anysphere.cursor-deeplink/mcp/install");
+    expect(JSON.parse(atob(grokBuild.searchParams.get("config") ?? ""))).toEqual({ url: `${window.location.origin}/mcp/proj_checkout` });
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add this portal to Grok Build" })).not.toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", expect.stringContaining("/keys?create=true"));
     const clients = screen.getByRole("grid", { name: "Connected clients" });
     expect(within(clients).getByRole("row", { name: /^Claude/ })).toHaveTextContent("receives sign-ins at claude.ai");

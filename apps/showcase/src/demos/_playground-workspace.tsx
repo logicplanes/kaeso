@@ -274,7 +274,7 @@ export function PlaygroundWorkspace({ initial, initialPrompt = "" }: { initial: 
           })}
         </CompareGrid>
       </div>
-      <div className="flex shrink-0 flex-col gap-12 px-24 pt-4 pb-24">
+      <div className="flex shrink-0 flex-col gap-12 px-gutter pt-4 pb-24">
         <Composer
           ref={prompt}
           size="sm"

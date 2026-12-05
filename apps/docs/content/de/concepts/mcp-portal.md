@@ -4,7 +4,7 @@ description: Geben Sie KI-Clients die Tools Ihrer MCP-Server, mit Anmeldung, Rec
 order: 6
 ---
 
-Jedes Projekt hat ein MCP-Portal unter `/mcp/<Projekt-ID>`. MCP-Clients wie claude.ai, ChatGPT und Cursor verbinden sich damit und rufen die Tools der MCP-Server auf, die das Projekt nutzt. Kaeso meldet sich bei jedem Server an, prüft, wer welches Tool aufrufen darf, wendet die Limits des Projekts an und protokolliert jeden Aufruf.
+Jedes Projekt hat ein MCP-Portal unter `/mcp/<Projekt-ID>`. MCP-Clients wie claude.ai, ChatGPT und Grok Build (früher Cursor) verbinden sich damit und rufen die Tools der MCP-Server auf, die das Projekt nutzt. Kaeso meldet sich bei jedem Server an, prüft, wer welches Tool aufrufen darf, wendet die Limits des Projekts an und protokolliert jeden Aufruf.
 
 ```mermaid
 flowchart LR

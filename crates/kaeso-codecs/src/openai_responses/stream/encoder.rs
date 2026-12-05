@@ -29,7 +29,8 @@ impl Encoder {
                 ctx.created_at.unwrap_or(0),
                 Namespaces::of(ctx.request.as_deref()),
             )
-            .with_exclude_reasoning(exclude_reasoning),
+            .with_exclude_reasoning(exclude_reasoning)
+            .with_pricer(ctx.pricer.clone()),
             exclude_reasoning,
             created_at: ctx.created_at.unwrap_or(0),
             model: ctx

@@ -52,6 +52,56 @@ The gateway migrates the databases when it starts. Migrations only move forward 
 
 When the updater can't install a release, the console shows the installer's command with the exact version.
 
+## The gateway's command is `kaeso-gateway`
+
+The gateway's command in its image is `kaeso-gateway`, at `/usr/local/bin/kaeso-gateway`. Commands you run in its container start with it:
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+Its old name, `kaeso`, still runs the same command, at least through the 0.8 releases. It adds a note on standard error; standard output and the exit code stay the same. The release that removes it says so in its notes.
+
+- **Nothing to change** for Kaeso's `compose.yaml`, the Helm chart, the platform templates and the updater, also when an update goes back to the previous release.
+- **Your own scripts**, cron jobs, runbooks and health checks that run `kaeso` in the gateway's container keep working. Change them to `kaeso-gateway` before the old name goes.
+- **An older release** has only `kaeso`. Use that name in the commands these pages show.
+
+## Upgrading to 0.7.5
+
+> [!IMPORTANT]
+> **Before you upgrade**, check four things: a gateway you run without Kaeso's Compose package or Helm chart needs a folder for its usage spool, a reverse proxy of your own must pass WebSocket upgrades and stream `/platform/`, budgets on an instance outside UTC move to its time zone, and allowed networks now hold agents and MCP portal sign-ins too, so Claude on the web stops working where a list leaves out its addresses.
+
+What changes for the install:
+
+- **Usage spool.** Each gateway journals the usage it hasn't written to PostgreSQL yet in `/var/lib/kaeso/spool`, so usage PostgreSQL can't take while a gateway stops, and the usage of a gateway that is killed or runs out of memory, waits there, and the next gateway counts it once ([usage spool](configuration.md#usage-spool)). A killed gateway loses at most the usage of its last 50 milliseconds; with the spool `off`, up to its last 10 seconds. The Compose package, Coolify, Dokploy and CapRover keep it on the new volume `kaeso_gateway_spool`, the Helm chart in a folder of the pod's own, and the other platform templates turn it `off`. A gateway you run another way spools into its container, which a new container doesn't keep: mount a volume there, or set `KAESO_USAGE_SPOOL_DIR` to `off`.
+- **Your own reverse proxy.** OpenAI's Realtime API at `/v1/realtime` is a WebSocket, and the request log shows running requests from an event stream under `/platform/`. Pass WebSocket upgrades on `/v1/`, and turn off response buffering for every path you send to the gateway ([your own reverse proxy](domains-and-tls.md#use-your-own-reverse-proxy)). The Compose package's Caddy does both.
+- **Budgets in a time zone.** Hourly, daily, weekly and monthly budgets follow the organization's time zone, which is the instance's until an admin chooses another ([windows](../console/limits-and-budgets.md#windows)). On an instance in UTC nothing changes. Elsewhere, existing daily and monthly budgets now reset at the zone's midnight and on its 1st, instead of in UTC.
+- **PostgreSQL failover.** A pooled connection to a server that vanished, as after a failover, no longer costs a console request a 503: the gateway checks each connection before use for at most 2 seconds and replaces the ones opened before it, and connections are replaced after 30 minutes. It also keeps no connection to an old primary that came back as a standby. For PostgreSQL that fails over, turn on the new settings `KAESO_POSTGRES_TCP_KEEPALIVE` and `KAESO_POSTGRES_TCP_USER_TIMEOUT`, so a statement whose server vanished fails after 30 seconds instead of waiting for good. They cost every statement some time and are off by default ([databases](configuration.md#databases)).
+- **Guardrails check every request with text.** A project's request guardrails now also check embeddings, reranking, decisions, image, video, speech, sound and music prompts, token counts and batch files ([what Kaeso checks](../console/guardrails.md#what-kaeso-checks)). A guardrail service sees these requests, tells them apart by the new `endpoint` field, and they wait for its answer.
+- **Batches and guardrails.** A project with a reply guardrail can't upload batch files or create batches any more. In a project with request guardrails, a batch takes only a file they checked on upload, so upload a file from before the upgrade again ([batches](../api/batches.md#what-kaeso-checks)).
+- **The gateway's command** is `kaeso-gateway`; `kaeso` still works ([the gateway's command](#the-gateways-command-is-kaeso-gateway)).
+- **Post-quantum TLS.** Every TLS connection the gateway and the updater open offers `X25519MLKEM768` first, and falls back to a classical group for a peer without it. The Compose package's Caddy also takes clients that offer only P-384, and the AWS template's load balancer moves to a post-quantum policy. `kaeso-gateway tls check` shows what each address settles on ([post-quantum cryptography](post-quantum.md#check-an-install)).
+- **Search engines.** The console and the gateway ask search engines and AI crawlers to stay away, with `robots.txt` and `X-Robots-Tag`. To let them index the sign-in page, set `KAESO_SEARCH_ENGINES` ([search engines](domains-and-tls.md#search-engines)).
+- **Anonymous usage report.** Once a day, the gateway tells `update.kaeso.app` its version, update channel, how it runs, its CPU architecture and replica count, and the previous day's model requests as a range, without any identifier; never names, addresses or content. It's off until you agree: the console asks an instance admin once, with the exact report and two equal answers, and nothing is sent before a yes. Installs nobody signs in to send it only with `KAESO_USAGE_REPORT=on` in `.env`; `off` never sends it and doesn't ask ([what Kaeso sends home](usage-report.md)).
+- **Send feedback.** Everyone signed in to the console finds **Send feedback** in the account menu. The gateway forwards what they write, signed with a key it makes at the first feedback, to `update.kaeso.app`; turning off the usage report leaves it on. To hide it, add `KAESO_FEEDBACK=off` to `.env` or turn it off under **Instance** › **Updates** ([feedback from the console](feedback.md)).
+- **No version in requests to Kaeso's services.** The release check, the [model data](../kpmr/sync.md) fetch, the usage report and feedback send `User-Agent: kaeso-gateway` without the gateway's version. The version reaches `update.kaeso.app` only in the usage report an instance admin agreed to, and in feedback whose sender attaches the technical details.
+
+What changes for apps:
+
+- **Videos and image generations that never end.** A video or ElevenLabs image generation that hasn't ended a day after it started ends as `failed`, with the error code `expired` or ElevenLabs' `failure_reason` `timeout`, billed as its provider last said, and lets go of what it held of the budget ([videos](../api/videos.md#costs-and-logs)). Ones an earlier release stopped asking about end the first time the gateway looks after its jobs after the upgrade, and the request log shows each end as `videos/expired` or `flows/image/expired`.
+- **Cost in replies.** A reply's usage carries `cost` for the Playground and for keys whose owner holds `costs.view`, on by default ([cost in replies](../api/model-api.md#cost-in-replies)). A project whose apps refuse fields they don't know turns **Cost in replies** off in its settings.
+- **Retries.** An error a retry can't fix carries `x-should-retry: false`. A used-up budget sends `Retry-After` with the seconds until it resets, and in OpenAI's formats it is 429 `insufficient_quota` instead of a rate limit ([retries](../api/errors.md#retries)).
+- **Guardrail refusals** on the newly checked endpoints are 400 in the app's format, 498 in Cohere's rerank format; ElevenLabs and Deepgram apps get 400 where a refusal used to be 500.
+- **Usage in Chat Completions streams.** With `stream_options.include_usage`, the usage comes once, in a last chunk with `choices: []`, and every chunk before it has `usage: null`, as OpenAI sends them.
+- **Token counts** for a model whose provider can't count get Kaeso's estimate, marked `kaeso-adapted: count_estimated`, instead of a 400.
+- **Alias names.** Creating or renaming an alias whose name differs from another alias only in case, `_` or `-` is refused. Existing pairs keep working by their exact names, and the console marks them **Name clash** ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
+- **Console-only routes.** Project routes meant for console sessions, such as the Playground's, refuse project keys with platform access, org platform keys and agents with 403 `permission_denied`.
+- **Allowed networks hold agents and portal sign-ins.** This can cut off agents that work today. In an organization or project with [allowed networks](../console/api-keys.md#allowed-networks), agents connected to Kaeso's MCP server and clients signed in to an MCP portal work only from inside those networks, as API keys do. Claude on the web, and any other client that reaches Kaeso from its maker's servers, stops working there unless the lists hold those servers' addresses. Console sessions aren't affected.
+- **MCP tool names.** Kaeso's MCP server names a tool after its route without the ids the path repeats, so `get_orgs_org_projects_project_logs` is now `get_project_logs`, and no name is longer than 48 characters, which Gemini CLI no longer shortens. The former names are deprecated: a call by one still works in 0.7.x and stops working in the next minor release. Tool lists show only the new names, so client settings that allow tools by name, such as Claude Code's `permissions.allow`, need the new names now ([tools](../api/mcp.md#tools)).
+- **MCP toolsets.** An agent connected to Kaeso's MCP server starts with the core tools: organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys. Clients that send every listed tool with each model call, such as Codex and Gemini CLI, then send about a tenth of what they did. The agent reaches every other tool with `search_tools`, `describe_tools` and `call_tool`, and adds toolsets to its list with `enable_toolsets`. To list every tool as before, add `?toolsets=all` to the server's address ([toolsets](../api/mcp.md#toolsets)).
+
+While gateways of the previous release and this one run side by side, as during a rolling update on Kubernetes or a platform, the previous release can't read limits once the new one has migrated the database. Until it is replaced, it answers model requests with 503 and `Retry-After`. Compose stops the old gateway before it starts the new one, so a Compose install doesn't see this.
+
 ## Upgrading to 0.7.0
 
 > [!IMPORTANT]
@@ -67,7 +117,7 @@ When the updater can't install a release, the console shows the installer's comm
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL` (`mcp_servers.sync_interval`) | Raised a shorter interval to a minute | At least `1m` |
 | `KAESO_SMTP_USER` (`smtp.user`) | Sent mail without authentication when no password was set | Needs `KAESO_SMTP_PASSWORD`; for a server without authentication, remove the user |
 
-A gateway with one of these settings stops at startup, before it touches the databases, and its error names the setting, the value and how to fix it. `kaeso config check` prints the same error ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). How an update with such a setting ends:
+A gateway with one of these settings stops at startup, before it touches the databases, and its error names the setting, the value and how to fix it. `kaeso-gateway config check` prints the same error ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). How an update with such a setting ends:
 
 - **From the console or in the update window:** the update stops before it switches anything, puts `compose.yaml` back, and 0.6.0 keeps running. The progress window shows **Not installed** with the refusal, which names the setting. **Instance** › **Updates** lists the update as **Not installed**, with the reason that your Compose files have changes the updater can't apply; `GET /platform/v1/instance/updates/jobs` and `docker compose logs updater` show the refusal too. Correct the setting, apply it with `docker compose up -d --wait`, and update again; an automatic update tries again in the next window. When `KAESO_CONFIG` names a file the updater can't read from the install's folder, such as one in a named volume, the update stops the same way: update with the installer instead.
 - **With the installer:** it checks the settings with the new gateway before it stops the old one, prints the error, puts `compose.yaml` back and leaves 0.6.0 running. Run again after an update that stopped before 0.7.0 started, such as on a failed image download, it checks the settings again before it starts 0.7.0.
@@ -79,7 +129,7 @@ On a platform that starts the new gateway before it stops the old one, such as R
 
 ## New releases
 
-The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install but the gateway's version, and an unchanged list costs only a short `304` answer.
+The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install, not even its version: it says only `User-Agent: kaeso-gateway`. An unchanged list costs only a short `304` answer. Once an instance admin agrees, a check is followed once a day by the anonymous [usage report](usage-report.md).
 
 Instance admins see the result under **Instance** › **Updates**. The page shows the running version, the newest release with the notes of every release since, and when the gateway last looked.
 

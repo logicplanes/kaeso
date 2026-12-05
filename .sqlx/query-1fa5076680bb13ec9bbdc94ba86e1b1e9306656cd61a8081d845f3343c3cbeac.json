@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE eval_results SET state = 'pending', not_before = NULL, lease_until = NULL, attempts = greatest(attempts - 1, 0) WHERE run_id = $1 AND item_id = $2 AND candidate_id = $3 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1fa5076680bb13ec9bbdc94ba86e1b1e9306656cd61a8081d845f3343c3cbeac"
+}

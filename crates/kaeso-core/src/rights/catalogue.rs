@@ -22,6 +22,7 @@ pub enum Category {
     Models,
     Tools,
     Limits,
+    Prompts,
     UsageCosts,
     Instance,
     Account,
@@ -45,6 +46,7 @@ impl Category {
             Category::Models => "models",
             Category::Tools => "tools",
             Category::Limits => "limits",
+            Category::Prompts => "prompts",
             Category::Instance => "instance",
             Category::Account => "account",
         }
@@ -67,6 +69,7 @@ impl Category {
             Category::Models => "Models",
             Category::Tools => "Tools",
             Category::Limits => "Limits & budgets",
+            Category::Prompts => "Prompts & evals",
             Category::UsageCosts => "Usage & costs",
             Category::Instance => "Instance",
             Category::Account => "Account",
@@ -201,6 +204,7 @@ rights!(
         SecuritySsoRequire = "security.sso.require", Security, "Require SSO", true, true, false, [], "Require the accounts this organization manages to sign in only through its SSO.";
         Security2faRequire = "security.2fa.require", Security, "Require two-factor", false, true, false, [], "Require two-factor authentication for members.";
         SecurityKeyPolicyManage = "security.key_policy.manage", Security, "Set key lifetime", false, false, false, [], "Set the organization's maximum key lifetime.";
+        SecurityAllowedNetworksManage = "security.allowed_networks.manage", Security, "Set allowed networks", false, true, false, [], "Set the networks the organization's API keys may be used from.";
         GuardrailsView = "guardrails.view", Security, "View guardrails", false, false, false, [], "See the organization's guardrails and the projects that use them (never their secrets).";
         GuardrailsManage = "guardrails.manage", Security, "Manage guardrails", true, true, false, [GuardrailsView], "Add, change, test and delete guardrails, and choose the projects that use them.";
         PlatformKeysView = "platform_keys.view", Keys, "View platform keys", false, false, false, [], "See the organization's platform keys (metadata).";
@@ -244,6 +248,7 @@ rights!(
         ServiceAccountsKeysCreate = "service_accounts.keys.create", Keys, "Create service account keys", false, false, false, [ServiceAccountsView], "Create and rotate keys for the project's service accounts.";
         KeysPlatformAccessGrant = "keys.platform_access.grant", Keys, "Give keys platform access", true, true, false, [], "Give a new key access to the Platform API.";
         SecurityKeyPolicyProjectManage = "security.key_policy.project.manage", Keys, "Set key lifetime", false, false, false, [], "Set the project's maximum key lifetime.";
+        SecurityAllowedNetworksProjectManage = "security.allowed_networks.project.manage", Keys, "Set allowed networks", false, true, false, [], "Set the networks the project's API keys may be used from.";
         ModelsView = "models.view", Models, "View models", false, false, false, [], "See the project's models, aliases and routing.";
         ModelsManage = "models.manage", Models, "Manage models", false, false, false, [ModelsView], "Add, change and remove models and aliases.";
         ToolsView = "tools.view", Tools, "View tools", false, false, false, [], "See the project's MCP servers and tools, and the clients connected to its portal.";
@@ -254,9 +259,17 @@ rights!(
         LogsMetadataView = "logs.metadata.view", Logs, "View request logs", false, false, false, [], "See request logs: model, tokens, cost, latency, status and key.";
         LogsContentView = "logs.content.view", Logs, "View prompts and outputs", true, false, false, [LogsMetadataView], "See request and response bodies in the logs.";
         LogsExport = "logs.export", Logs, "Export logs", true, false, false, [LogsMetadataView], "Export the project's request logs.";
+        LogsFeedbackManage = "logs.feedback.manage", Logs, "Score requests", false, false, false, [LogsMetadataView], "Give a logged request feedback scores and remove them.";
         LogsContentManage = "logs.content.manage", Logs, "Switch content logging", true, false, false, [], "Switch content logging and kept media on or off for this project.";
         SourcesView = "sources.view", Logs, "View sources", false, false, false, [], "See the project's sources, how each is set up and what it reported last (never keys).";
         SourcesManage = "sources.manage", Logs, "Manage sources", false, false, false, [SourcesView], "Add, change, disable and archive the project's sources and replace their keys.";
+        PromptsView = "prompts.view", Prompts, "View prompts", false, false, false, [], "See the project's prompts, their versions and labels, and how each version is used.";
+        PromptsManage = "prompts.manage", Prompts, "Manage prompts", false, false, false, [PromptsView], "Add prompts and versions, move labels and archive prompts.";
+        DatasetsView = "datasets.view", Prompts, "View datasets", true, false, false, [], "See the project's datasets and their items, which hold prompts and replies, and export them.";
+        DatasetsManage = "datasets.manage", Prompts, "Manage datasets", true, false, false, [DatasetsView], "Add, change, upload and archive datasets and their items.";
+        DatasetsLogsAdd = "datasets.logs.add", Prompts, "Add logged requests to datasets", true, false, false, [DatasetsView, LogsContentView], "Copy logged requests and their replies into the project's datasets.";
+        EvalsView = "evals.view", Prompts, "View evals", true, false, false, [DatasetsView], "See the project's evals with their replies, scores and costs, and export them.";
+        EvalsRun = "evals.run", Prompts, "Run evals", true, false, false, [EvalsView, DatasetsView], "Start and cancel evals, which call models as you and count against your limits.";
         UsageView = "usage.view", UsageCosts, "View usage", false, false, false, [], "See the project's usage.";
         CostsView = "costs.view", UsageCosts, "View costs", false, false, false, [UsageView], "See the project's costs.";
         ProjectAuditLogView = "project.audit_log.view", Audit, "View project audit log", false, false, false, [], "Read the audit log of changes in this project.";

@@ -1,7 +1,7 @@
 ---
 title: Connecting sources
 description: Add a source to a project, connect its client and follow the requests and tool calls it reports.
-order: 4
+order: 3
 ---
 
 A source lets a client that calls its providers directly, such as Claude Code, Codex or a LiteLLM proxy, report those requests to a project. They then show in the project's request logs, usage, costs and limits, marked as observed ([sources](../concepts/sources.md) explains how Kaeso counts them). You need `sources.view` to see **Sources** and `sources.manage` to add and change sources.
@@ -48,7 +48,7 @@ In a source's sheet you can:
 - [Codex](codex.md): Count the requests and MCP tool calls of the Codex CLI.
 - [Gemini CLI](gemini-cli.md): Count Gemini CLI's requests and MCP tool calls.
 - [Antigravity](antigravity.md): Count Antigravity's model calls with a hook script.
-- [Grok Build](grok.md): Count Grok Build's requests, their cost and its MCP tool calls.
+- [Grok Build TUI](grok.md): Count the requests of Grok Build's terminal app, their cost and its MCP tool calls.
 - [LiteLLM](litellm.md): Count the requests a LiteLLM proxy serves.
 - [OpenRouter](openrouter.md): Count your OpenRouter requests with Broadcast.
 - [OpenTelemetry](opentelemetry.md): Count the requests of any app that exports GenAI telemetry.

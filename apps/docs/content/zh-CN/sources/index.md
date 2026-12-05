@@ -1,7 +1,7 @@
 ---
 title: 连接来源
 description: 为项目添加来源、连接其客户端，并跟踪它上报的请求和工具调用。
-order: 4
+order: 3
 ---
 
 来源让直接调用服务商的客户端（例如 Claude Code、Codex 或 LiteLLM 代理）把这些请求上报给项目。这些请求随后会出现在项目的请求日志、用量、费用和限额中，并标记为已观测（[来源](../concepts/sources.md)说明了 Kaeso 如何统计它们）。查看**来源**需要 `sources.view`，添加和更改来源需要 `sources.manage`。
@@ -48,7 +48,7 @@ Kaeso 只显示一次来源密钥，并附上连接其客户端的具体配置�
 - [Codex](codex.md)：统计 Codex CLI 的请求和 MCP 工具调用。
 - [Gemini CLI](gemini-cli.md)：统计 Gemini CLI 的请求和 MCP 工具调用。
 - [Antigravity](antigravity.md)：用钩子脚本统计 Antigravity 的模型调用。
-- [Grok Build](grok.md)：统计 Grok Build 的请求及其费用，以及它的 MCP 工具调用。
+- [Grok Build TUI](grok.md)：统计 Grok Build 终端应用的请求及其费用，以及它的 MCP 工具调用。
 - [LiteLLM](litellm.md)：统计 LiteLLM 代理处理的请求。
 - [OpenRouter](openrouter.md)：通过 Broadcast 统计您的 OpenRouter 请求。
 - [OpenTelemetry](opentelemetry.md)：统计任何导出 GenAI 遥测数据的应用的请求。

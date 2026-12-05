@@ -156,22 +156,31 @@ async fn only_holders_of_the_admin_rights_mint_platform_keys() {
         .await;
     let ada = accepted.cookie().unwrap();
     let ada_id = accepted.body["user"]["id"].as_str().unwrap();
+    let base = format!("/orgs/{org}/platform-keys");
+    let kept = app
+        .post(&base, json!({ "name": "terraform" }), Some(&owner.cookie))
+        .await;
+    assert_eq!(kept.status, StatusCode::CREATED, "{:?}", kept.body);
+    let kept = kept.body["id"].as_str().unwrap().to_owned();
+    let delegate = |role: &str| {
+        json!({
+            "role": role,
+            "rights_added": ["platform_keys.view", "platform_keys.create", "platform_keys.revoke"],
+        })
+    };
     let r = app
         .call(
             Method::PATCH,
             &format!("/orgs/{org}/members/{ada_id}"),
-            Some(json!({ "role": "member", "rights_added": ["platform_keys.view", "platform_keys.create"] })),
+            Some(delegate("member")),
             Some(&owner.cookie),
         )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-    let r = app
-        .post(
-            &format!("/orgs/{org}/platform-keys"),
-            json!({ "name": "ci" }),
-            Some(&ada),
-        )
-        .await;
+    assert_eq!(can_mint(&app, org, &ada).await, Some(false));
+    assert_eq!(can_mint(&app, org, &owner.cookie).await, Some(true));
+
+    let r = app.post(&base, json!({ "name": "ci" }), Some(&ada)).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
     assert!(
         r.body["error"]["message"]
@@ -181,5 +190,65 @@ async fn only_holders_of_the_admin_rights_mint_platform_keys() {
         "{:?}",
         r.body
     );
+    let r = app
+        .post(
+            &format!("{base}/{kept}/rotate"),
+            json!({ "grace_hours": 0 }),
+            Some(&ada),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    let networks = format!("{base}/{kept}/allowed-networks");
+    let list = json!({ "allowed_networks": ["203.0.113.0/24"] });
+    let r = app
+        .call(Method::PUT, &networks, Some(list.clone()), Some(&ada))
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    let r = app
+        .post(&format!("{base}/{kept}/disable"), json!({}), Some(&ada))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let r = app
+        .post(&format!("{base}/{kept}/enable"), json!({}), Some(&ada))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+
+    let r = app
+        .call(
+            Method::PATCH,
+            &format!("/orgs/{org}/members/{ada_id}"),
+            Some(json!({ "role": "admin" })),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(can_mint(&app, org, &ada).await, Some(true));
+    let r = app
+        .call(Method::PUT, &networks, Some(list), Some(&ada))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let r = app
+        .post(
+            &format!("{base}/{kept}/rotate"),
+            json!({ "grace_hours": 0 }),
+            Some(&ada),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let r = app.post(&base, json!({ "name": "ci" }), Some(&ada)).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     s.cleanup().await;
+}
+
+async fn can_mint(app: &App, org: &str, cookie: &str) -> Option<bool> {
+    let session = app.get("/auth/session", cookie).await;
+    assert_eq!(session.status, StatusCode::OK, "{:?}", session.body);
+    session
+        .body
+        .get("memberships")?
+        .as_array()?
+        .iter()
+        .find(|m| m.get("org_id").and_then(|id| id.as_str()) == Some(org))?
+        .get("can_mint_platform_keys")?
+        .as_bool()
 }

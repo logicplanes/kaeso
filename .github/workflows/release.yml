@@ -174,7 +174,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-edit
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -255,7 +255,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-edit
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -1035,6 +1035,12 @@ jobs:
         with:
           name: release-manifest
           path: ${{ runner.temp }}/assets
+      # Updaters that trust release keys refuse a release.json without a valid signature of each
+      # key in crates/kaeso-update/data/release-keys.txt; the script refuses to sign without all of them.
+      - name: Sign release.json
+        env:
+          KAESO_RELEASE_SIGNING_KEYS: ${{ secrets.KAESO_RELEASE_SIGNING_KEYS }}
+        run: node scripts/release-signature.mjs sign "$RUNNER_TEMP/assets/release.json"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-compose

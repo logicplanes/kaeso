@@ -42,7 +42,7 @@
   "public.connectAgentLead": "It acts for you in Kaeso, only with the rights you give it.",
   "public.connectAgentTitle": "Connect {name}",
   "public.connectPortal": "Connect",
-  "public.connectPortalLead": "It calls this project's tools as you, with your access to them.",
+  "public.connectPortalLead": "It calls this project's tools and reads its prompts and resources as you, with your access to them.",
   "public.connectPortalTitle": "Connect {client} to {project}",
   "public.createAccount": "Create account",
   "public.createAnAccount": "Create an account",

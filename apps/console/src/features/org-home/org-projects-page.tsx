@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Avatar, Badge, Button, Empty, FilterRow, List, Input, Select, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { orgUsageQuery } from "~/api/queries/usage";
@@ -14,8 +14,10 @@ import { resolvePeriod } from "~/format/presets";
 import { OrgHeader } from "~/shell/org-header";
 import { projectPath } from "~/shell/pages";
 import { CreateProjectDialog } from "./create-project-dialog";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
+import { Skeleton } from "@logicplanes/kaeso-ui";
 
 export type ProjectsSort = "requests" | "cost";
 
@@ -62,6 +64,8 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
   const requests = (id: string) => {
+    // The line holds its place while the usage loads, so the rows keep their height when it arrives.
+    if (seesUsage && usage.isPending) return <Skeleton shape="word" className="w-140" />;
     if (!usage.data) return undefined;
     const n = usage.data.find((r) => r.key === id)?.requests ?? 0;
     return n
@@ -125,48 +129,51 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
       <AppFrame.Body padding="list">
         {projects.isError && all.length === 0 ? (
           <LoadFailed query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
-        ) : !projects.isPending && list.length === 0 ? (
-          words ? (
-            <Empty
-              size="md"
-              icon={icons.search}
-              title={t("orgHome.noProjectsMatch", "No projects match")}
-              description={t("orgHome.searchAnotherProject", "Search by another project name.")}
-            />
-          ) : scope === "archived" ? (
-            <Empty size="md" title={t("orgHome.noArchivedProjects", "No archived projects")} />
-          ) : (
-            <Empty
-              icon={icons.project}
-              title={rights.has("projects.view.all") ? t("orgHome.noProjectsYet", "No projects yet") : t("orgHome.noProjects", "No projects you can see")}
-              description={
-                rights.has("projects.view.all")
-                  ? t("orgHome.noProjectsYetHint", "A project holds the keys, models and limits of one app or team.")
-                  : t("orgHome.noProjectsHint", "Projects you belong to are listed here.")
-              }
-              actions={
-                <Button
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canCreate}
-                  {...(createReason ? { disabledReason: createReason } : {})}
-                  onClick={() => setCreating(true)}
-                >
-                  {t("orgHome.createProject", "Create project")}
-                </Button>
-              }
-            />
-          )
         ) : (
           <List
             aria-label={t("common.projects", "Projects")}
             loading={projects.isPending}
+            ghost={{ leading: true }}
+            empty={
+              words ? (
+                <Empty
+                  title={t("orgHome.noProjectsMatch", "No projects match “{query}”", { query: query.trim() })}
+                  description={t("orgHome.searchAnotherProject", "Search by another project name.")}
+                  actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
+                />
+              ) : scope === "archived" ? (
+                <Empty
+                  title={t("orgHome.noArchivedProjects", "No archived projects")}
+                  description={t("orgHome.noArchivedProjectsHint", "Archived projects stay here with their history; their keys no longer work.")}
+                />
+              ) : (
+                <Empty
+                  title={rights.has("projects.view.all") ? t("orgHome.noProjectsYet", "No projects yet") : t("orgHome.noProjects", "No projects you can see")}
+                  description={
+                    rights.has("projects.view.all")
+                      ? t("orgHome.noProjectsYetHint", "A project holds the keys, models and limits of one app or team.")
+                      : t("orgHome.noProjectsHint", "Projects you belong to are listed here.")
+                  }
+                  actions={
+                    <Button
+                      variant="primary"
+                      leadingIcon={icons.add}
+                      disabled={!canCreate}
+                      {...(createReason ? { disabledReason: createReason } : {})}
+                      onClick={() => setCreating(true)}
+                    >
+                      {t("orgHome.createProject", "Create project")}
+                    </Button>
+                  }
+                />
+              )
+            }
             items={list.map((p) => ({
               id: p.id,
               textValue: p.name,
               title: p.name,
               subtitle: requests(p.id),
-              leading: <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />,
+              leading: <ProjectPicture org={org} project={p} />,
               meta: p.archived_at ? <Badge>{t("common.archived", "Archived")}</Badge> : undefined,
               date: p.archived_at
                 ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })

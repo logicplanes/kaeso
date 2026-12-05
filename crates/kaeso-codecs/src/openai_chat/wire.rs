@@ -212,7 +212,8 @@ pub(crate) struct AudioPart<A = Ext<InputAudio>> {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct InputAudio<S = String> {
     pub(crate) data: S,
-    pub(crate) format: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) format: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

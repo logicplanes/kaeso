@@ -44,7 +44,7 @@ function claudeCode({ ingestUrl, secret, content }: SetupTarget): CodeTab[] {
   ];
 }
 
-// Grok Build takes its collector's headers only from the environment, never from its config file.
+// The Grok Build TUI takes its collector's headers only from the environment, never from its config file.
 function grok({ ingestUrl, secret, content }: SetupTarget): CodeTab[] {
   const env: [string, string][] = [
     ["GROK_EXTERNAL_OTEL", "1"],

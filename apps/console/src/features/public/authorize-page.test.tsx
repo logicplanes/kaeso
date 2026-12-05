@@ -127,7 +127,7 @@ describe("connecting an agent", () => {
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
     const { user } = await renderApp("/authorize#request=req_tok");
     expect(await screen.findByRole("heading", { name: "Connect Claude to Checkout" })).toBeInTheDocument();
-    expect(screen.getByText("It calls this project's tools as you, with your access to them.")).toBeInTheDocument();
+    expect(screen.getByText("It calls this project's tools and reads its prompts and resources as you, with your access to them.")).toBeInTheDocument();
     const servers = within(screen.getByRole("list", { name: "Tools it can call" }));
     expect(servers.getAllByRole("button").map((b) => b.textContent)).toEqual(["X2 tools", "Linear1 tool"]);
     expect(screen.queryByText("x__create_post")).toBeNull();

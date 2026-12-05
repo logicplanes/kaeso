@@ -4,7 +4,7 @@ description: Give AI clients the tools of your MCP servers, with Kaeso's sign-in
 order: 6
 ---
 
-Every project has an MCP portal at `/mcp/<project id>`. MCP clients such as claude.ai, ChatGPT and Cursor connect to it and call the tools of the MCP servers the project uses. Kaeso signs in to each server, checks who may call which tool, applies the project's limits and logs every call.
+Every project has an MCP portal at `/mcp/<project id>`. MCP clients such as claude.ai, ChatGPT and Grok Build (formerly Cursor) connect to it and call the tools of the MCP servers the project uses. Kaeso signs in to each server, checks who may call which tool, applies the project's limits and logs every call.
 
 ```mermaid
 flowchart LR

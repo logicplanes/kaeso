@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod faults;
 pub mod google;
 pub mod grok;
 pub mod guardrail;
@@ -11,5 +12,6 @@ pub mod mock_videos;
 pub mod oauth;
 pub mod oidc;
 pub mod otel;
+pub mod saml;
 pub mod services;
 pub mod webhooks;

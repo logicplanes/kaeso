@@ -37,7 +37,7 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
       <SettingsPage title={t("account.agent", "Agent")} context={t("account.agents", "Agents")}>
         {gone ? (
           <Empty
-            icon={icons.search}
+            icon={icons.agent}
             title={t("account.agentGone", "This agent was revoked or doesn't exist.")}
             actions={<Button href="/settings/account/agents">{t("account.backToAgents", "Back to agents")}</Button>}
           />

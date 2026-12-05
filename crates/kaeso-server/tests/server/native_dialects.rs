@@ -154,6 +154,32 @@ async fn an_anthropic_apps_custom_tools_reach_deepseek_without_their_type() {
     );
 }
 
+// DeepSeek's Messages API refuses a thinking request whose tool turn has no thinking block (400
+// "The `content[].thinking` in the thinking mode must be passed back to the API"), as one another
+// model wrote has none it can take.
+#[tokio::test]
+async fn a_tool_turn_another_model_wrote_reaches_deepseeks_messages_api_with_empty_thinking() {
+    let env = env_with("deepseek", &[("deepseek-flash", json!({}))]).await;
+    let body = json!({"model": "deepseek-flash", "max_tokens": 50,
+        "tools": [{"name": "get_weather", "input_schema": {"type": "object"}}],
+        "messages": [
+            {"role": "user", "content": "Weather in Paris?"},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01", "name": "get_weather",
+                "input": {"city": "Paris"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_01", "content": "Sunny, 21 °C"}]}]});
+    let r = call(&env, "/v1/messages", Some(&env.key), false, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let sent = env.mock.last().unwrap();
+    assert_eq!(sent.path, "/anthropic/v1/messages");
+    assert_eq!(
+        sent.json()["messages"][1]["content"],
+        json!([
+            {"type": "thinking", "thinking": "", "signature": ""},
+            {"type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": {"city": "Paris"}}
+        ])
+    );
+}
+
 #[tokio::test]
 async fn top_k_deepseek_ignores_is_left_out_and_named() {
     let env = env_with("deepseek", &[("deepseek-flash", json!({}))]).await;

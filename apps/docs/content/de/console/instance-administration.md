@@ -1,7 +1,7 @@
 ---
 title: Instanzverwaltung
 description: Verwalten Sie Benutzer, Organisationen, Einstellungen und Updates der ganzen Installation.
-order: 12
+order: 20
 ---
 
 Instanz-Admins betreiben die Installation. Der erste Benutzer, angelegt über den Einrichtungslink, ist einer und kann weitere zu Instanz-Admins machen. Instanz-Admin zu sein gibt keine Rechte in Organisationen: Sie sehen deren Metadaten, nie ihre Schlüssel, Protokolle oder Inhalte.
@@ -51,7 +51,7 @@ Unter **Allgemein**:
 
 Unter **Protokollierung** legt **Aufbewahrung der Anfrageprotokolle** die Standards für neue Organisationen fest und die längste Aufbewahrung, die eine Organisation wählen darf. Wird die längste gesenkt, sinkt jede Organisation darüber auf sie, und ihre älteren Einträge werden sofort gelöscht, wie wenn eine Organisation ihre Aufbewahrung verkürzt.
 
-Kontoerstellung, Organisationserstellung oder die erlaubten Domains zu ändern erfordert eine kürzliche Anmeldung. Single Sign-on für Instanz-Admins zu ändern erfordert eine mit Passwort oder Anmeldelink; ohne sie ändert ein Operator es auf dem Server mit `kaeso instance admin-sso` ([Kaeso-Befehle ausführen](../self-hosting/installation.md#kaeso-befehle-ausführen)). Die Einrichtungsseite setzt die Zeitzone anfangs auf die des ersten Benutzers, und Nutzungsdiagramme zählen weiter nach UTC-Tagen.
+Kontoerstellung, Organisationserstellung oder die erlaubten Domains zu ändern erfordert eine kürzliche Anmeldung. Single Sign-on für Instanz-Admins zu ändern erfordert eine mit Passwort oder Anmeldelink; ohne sie ändert ein Operator es auf dem Server mit `kaeso-gateway instance admin-sso` ([Kaeso-Befehle ausführen](../self-hosting/installation.md#kaeso-befehle-ausführen)). Die Einrichtungsseite setzt die Zeitzone anfangs auf die des ersten Benutzers, und Nutzungsdiagramme zählen weiter nach UTC-Tagen.
 
 Passwörter, Anmeldelinks und E-Mail legt die [Konfiguration](../self-hosting/configuration.md) des Gateways fest. **Allgemein** zeigt, ob Passwörter und Anmeldelinks eingeschaltet sind, und **System** die E-Mail, beide nur zur Ansicht. Single Sign-on richtet jede Organisation auf ihrer Seite **Sicherheit** ein. **Test-E-Mail senden** auf **System** prüft, ob das Gateway E-Mails senden kann.
 
@@ -83,7 +83,11 @@ Nur die Konsolensitzung eines Instanz-Admins ändert die Richtlinie; kein Agent 
 
 Der Verlauf listet jedes Update mit der Person, die es gestartet hat, oder **Automatisch**, und seinem Ausgang.
 
-Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten ansehen** unter **Updates** zeigt die Notizen der laufenden Version erneut.
+**Anonymer Nutzungsbericht** zeigt den Bericht, den das Gateway einmal am Tag an `update.kaeso.app` sendet, genau so, wie es ihn als Nächstes senden würde, und wann er zuletzt hinausging. Es wird nichts gesendet, bevor ein Instanz-Admin zustimmt: Wenn einer die Konsole zum ersten Mal öffnet, nachdem der Bericht dazugekommen ist, zeigt ein Dialog den Bericht und fragt mit zwei gleichwertigen Antworten, ob er gesendet werden soll. **Nutzungsbericht senden** ändert die Antwort jederzeit, und das Audit-Log hält jede fest ([Was Kaeso nach Hause sendet](../self-hosting/usage-report.md)).
+
+**Feedback aus der Konsole** zeigt, ob Personen im Kontomenü Feedback senden können, den Fingerabdruck des Schlüssels, mit dem die Installation es signiert, und wann zuletzt Feedback hinausging. **Feedback erlauben** blendet **Feedback senden** für alle aus ([Feedback aus der Konsole](../self-hosting/feedback.md)).
+
+Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten ansehen** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
 
 ## Audit-Log lesen
 

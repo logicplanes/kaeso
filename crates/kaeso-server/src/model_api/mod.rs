@@ -4,6 +4,7 @@ mod batch_limits;
 pub(crate) mod batches;
 mod elevenlabs;
 pub mod errors;
+mod feedback;
 pub mod gemini;
 pub(crate) mod generations;
 pub mod hooks;
@@ -13,6 +14,7 @@ mod links;
 pub mod listing;
 mod media;
 pub mod memory;
+mod message_batches;
 pub mod pipeline;
 mod realtime;
 mod stored_responses;
@@ -100,6 +102,7 @@ async fn serve_call(
             elevenlabs: None,
             video: None,
             generation: None,
+            eval_run: None,
         },
     )
     .await
@@ -361,24 +364,32 @@ pub fn router() -> Router<AppState> {
         .route("/v1/images/generations", post(image_generations))
         .route("/v1/images/edits", post(image_edits))
         .route("/v1/images/variations", post(image_variations))
+        .route("/v1/realtime", get(realtime::openai::socket))
+        .route(
+            "/v1/realtime/{*rest}",
+            axum::routing::any(realtime::openai::not_served),
+        )
         .route("/v1/audio/speech", post(audio_speech))
         .route("/v1/audio/transcriptions", post(audio_transcriptions))
         .route("/v1/audio/translations", post(audio_translations))
         .route(
             "/v1/text-to-speech/{*rest}",
-            post(elevenlabs::generate).get(realtime::socket),
+            post(elevenlabs::generate).get(realtime::elevenlabs::socket),
         )
         .route("/v1/text-to-dialogue", post(elevenlabs::generate))
         .route(
             "/v1/text-to-dialogue/{*rest}",
-            post(elevenlabs::generate).get(realtime::socket),
+            post(elevenlabs::generate).get(realtime::elevenlabs::socket),
         )
         .route("/v1/sound-generation", post(elevenlabs::generate))
         .route("/v1/music", post(elevenlabs::generate))
         .route("/v1/music/{*rest}", post(elevenlabs::generate))
         .route("/v1/voice-changer/{*rest}", post(elevenlabs::generate))
         .route("/v1/speech-to-text", post(elevenlabs::generate))
-        .route("/v1/speech-to-text/realtime", get(realtime::socket))
+        .route(
+            "/v1/speech-to-text/realtime",
+            get(realtime::elevenlabs::socket),
+        )
         .route("/v1/voices", get(elevenlabs::voices))
         .route("/v1/voices/{*rest}", get(elevenlabs::voices))
         .route("/v2/voices", get(elevenlabs::voices))
@@ -409,7 +420,24 @@ pub fn router() -> Router<AppState> {
         .route("/v1/videos/{video_id}/content", get(videos::content))
         .route("/v1/videos/{video_id}/remix", post(videos::remix))
         .route("/v1/messages", post(messages))
+        .route("/v1/feedback", post(feedback::create))
         .route("/v1/messages/count_tokens", post(messages_count_tokens))
+        .route(
+            "/v1/messages/batches",
+            post(message_batches::create_batch).get(message_batches::list_batches),
+        )
+        .route(
+            "/v1/messages/batches/{message_batch_id}",
+            get(message_batches::get_batch).delete(message_batches::delete_batch),
+        )
+        .route(
+            "/v1/messages/batches/{message_batch_id}/cancel",
+            post(message_batches::cancel_batch),
+        )
+        .route(
+            "/v1/messages/batches/{message_batch_id}/results",
+            get(message_batches::batch_results),
+        )
         .route("/v1/models", get(models_list))
         .route("/v1/models/{*id}", get(models_get).post(models_post))
         .route("/v1", axum::routing::any(not_found))

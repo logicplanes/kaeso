@@ -140,7 +140,7 @@ Fehler nutzen die Hülle von OpenAI, `{"error": {"message", "type", "param", "co
 
 ## Modelle
 
-Der Codec liest und schreibt die Modellliste von OpenAI, wie unter [Modelle](openai-chat.md#modelle) auf der Seite zu OpenAI Chat Completions beschrieben.
+Der Codec liest und schreibt die Modellliste von OpenAI, wie unter [OpenAI-Modelllisten](openai-models.md) beschrieben.
 
 ## Anbieter, die dieses Format verwenden
 

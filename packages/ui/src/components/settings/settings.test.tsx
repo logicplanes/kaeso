@@ -121,6 +121,11 @@ describe("Settings rows", () => {
     expect(second).toHaveClass("focus-ring-inset", "first:rounded-t-group", "last:rounded-b-group");
   });
 
+  it("marks the group as framed, so a section's heading above it draws no rule against the group's own edge", () => {
+    render(<SettingsGroup aria-label="Account">Name</SettingsGroup>);
+    expect(screen.getByRole("group", { name: "Account" })).toHaveAttribute("data-framed");
+  });
+
   it("gives a settings section the same header as Section: wrapping, actions on the title's line", () => {
     render(
       <Section spacing="settings" title="Members" description="People in the organization." actions={<button type="button">Invite</button>}>

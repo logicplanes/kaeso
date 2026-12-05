@@ -68,7 +68,7 @@ Errors use the OpenAI error shape `{"error": {message, type, param, code, misali
 
 ## Models
 
-`GET /v1/models` and `GET /v1/models/{model}` use the same shape in every OpenAI API. This codec encodes and decodes it with the shared implementation described under [models](openai-chat.md#models) on the OpenAI Chat Completions page, with the fixtures in `fixtures/openai_chat/models/`. Decoded extras carry the origin `openai_embeddings`.
+`GET /v1/models` and `GET /v1/models/{model}` use the same shape in every OpenAI API. This codec encodes and decodes it with the shared implementation described under [OpenAI model listings](openai-models.md), with the fixtures in `fixtures/openai_chat/models/`. Decoded extras carry the origin `openai_embeddings`.
 
 ## Providers that use this format
 

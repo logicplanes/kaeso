@@ -9,6 +9,7 @@ import {
   CodeBlock,
   Collapsible,
   CopyButton,
+  DialogScope,
   Empty,
   JsonView,
   KeyValue,
@@ -46,6 +47,8 @@ import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
 import { inputTokens, totalTokens } from "~/kaeso/tokens";
 import { cachedShare, isEmbedding, isRerank, sentWithoutBreakpoint } from "./columns";
+import type { LiveRow, Output } from "./running";
+import { RunningStatus, RunningSummary } from "./running-cells";
 import { ReportedBy } from "../sources/reported-by";
 import { NotLogged } from "./not-logged";
 import { mediaCount, mediaLabel } from "./media";
@@ -57,12 +60,15 @@ import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
+import { FeedbackSection } from "./feedback";
+import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
 import { toast } from "~/shell/toast";
 import { readDraft, writeDraft } from "../playground/draft";
 import { playgroundStart } from "./playground-start";
 import { foundLabel, guardrailActionLabel, guardrailFailureLabel, guardrailPhaseLabel } from "~/format/guardrails";
+import { bestNumber, byLabel } from "../models/route-editor/labels";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 
@@ -97,12 +103,17 @@ function ConversationPending({ messages }: { messages: number }) {
 }
 
 /** One filter of the request log, set from a value the inspector shows. */
-export type InspectorFilter = Pick<LogFilters, "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id">;
+export type InspectorFilter = Pick<
+  LogFilters,
+  "status" | "model" | "provider" | "alias" | "key" | "member" | "tag" | "source_id" | "prompt" | "prompt_version"
+>;
 
 export function LogInspector({
   org,
   project,
   logId,
+  summary,
+  output,
   keyName,
   onClose,
   onFilter,
@@ -110,53 +121,107 @@ export function LogInspector({
   org: string;
   project: string;
   logId: string | undefined;
+  /** The list's row of the request, when it was opened from the list: it has everything the header shows. */
+  summary?: LiveRow | undefined;
+  /** Output so far of the requests that still run. */
+  output: ReadonlyMap<string, Output>;
   keyName: (id: string) => string;
   onClose: () => void;
   /** Narrows the list to the requests that share a value; the inspector stays open. */
   onFilter: (filter: InspectorFilter) => void;
 }) {
-  const entry = useQuery({ ...logEntryQuery(org, project, logId ?? ""), enabled: !!logId });
+  // A request that still runs has no log entry yet; its row stands in until the entry lands.
+  const running = summary?.id === logId ? summary?.running : undefined;
+  const entry = useQuery({ ...logEntryQuery(org, project, logId ?? ""), enabled: !!logId && !running });
   const modelName = useModelName(org, project);
-  const e = entry.data;
+  const rights = useProjectRights(org, project);
+  const e = running ? undefined : entry.data;
+  // The header is drawn from the list's row while the request loads, so it's final from the first frame: on a phone the
+  // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
+  const head = e ?? (summary?.id === logId ? summary : undefined);
+  const playground = rights.has("logs.content.view") && rights.has("playground.use");
+  const toDataset = rights.has("datasets.logs.add");
+  const [copying, setCopying] = useState(false);
   return (
-    <Sheet
-      open={!!logId}
-      onOpenChange={(o) => !o && onClose()}
-      modal={false}
-      size="lg"
-      title={
-        e ? (
-          <span className="flex min-w-0 items-center gap-8">
-            <StatusCode code={e.status} />
-            <span className="truncate">{e.model ? modelName(e.provider, e.model) : e.endpoint}</span>
-          </span>
-        ) : (
-          t("logs.inspector.title", "Request")
-        )
-      }
-      subtitle={e?.model ? `${e.endpoint} · ${logId}` : logId}
-      actions={
-        e ? (
-          <span className="flex items-center gap-8">
-            {e.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
-            <OpenInPlayground org={org} project={project} e={e} />
-          </span>
-        ) : undefined
-      }
-    >
-      {logId && <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />}
-    </Sheet>
+    <>
+      <Sheet
+        open={!!logId}
+        onOpenChange={(o) => !o && onClose()}
+        modal={false}
+        size="lg"
+        title={
+          head ? (
+            <span className="flex min-w-0 items-center gap-8">
+              {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} />}
+              <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
+            </span>
+          ) : (
+            t("logs.inspector.title", "Request")
+          )
+        }
+        subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
+        actions={
+          head?.stream || playground || toDataset ? (
+            <span className="flex items-center gap-8">
+              {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
+              {toDataset && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={icons.list}
+                  aria-label={t("logs.inspector.addToDataset", "Add to a dataset")}
+                  onClick={() => setCopying(true)}
+                />
+              )}
+              {playground &&
+                (e ? (
+                  <OpenInPlayground org={org} project={project} e={e} />
+                ) : (
+                  <Button size="sm" variant="ghost" leadingIcon={icons.playground} disabled>
+                    {t("logs.inspector.openInPlayground", "Open in Playground")}
+                  </Button>
+                ))}
+            </span>
+          ) : undefined
+        }
+      >
+        {logId &&
+          (running && summary ? (
+            <RunningSummary key={logId} row={summary} output={output} />
+          ) : (
+            <Body key={logId} org={org} project={project} logId={logId} keyName={keyName} onClose={onClose} onFilter={onFilter} />
+          ))}
+      </Sheet>
+      <DialogScope open={copying}>
+        <FromLogsDialog org={org} project={project} requestId={logId} open={copying} onClose={() => setCopying(false)} />
+      </DialogScope>
+    </>
   );
 }
 
 // Tries the logged request again in the Playground: its model, system prompt and settings in the
 // address, its last user message in the composer's draft, never in the address.
+// A request that can't be tried again keeps the button, disabled with the reason, so the header doesn't change when it loads.
 function OpenInPlayground({ org, project, e }: { org: string; project: string; e: LogEntryView }) {
-  const rights = useProjectRights(org, project);
   const navigate = useNavigate();
   const [replacing, setReplacing] = useState(false);
   const start = useMemo(() => playgroundStart(e), [e]);
-  if (!start || !rights.has("logs.content.view") || !rights.has("playground.use")) return null;
+  if (!start)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        leadingIcon={icons.playground}
+        disabled
+        disabledReason={
+          e.content?.request === undefined || e.content?.request === null
+            ? t("logs.inspector.playgroundNotLogged", "This request's content wasn't logged")
+            : t("logs.inspector.playgroundUnsupported", "The Playground can't open this kind of request")
+        }
+      >
+        {t("logs.inspector.openInPlayground", "Open in Playground")}
+      </Button>
+    );
   const open = () => {
     if (start.prompt) writeDraft(project, start.prompt);
     void navigate({ to: "/orgs/$org/projects/$project/playground", params: { org, project }, search: start.search });
@@ -225,7 +290,7 @@ function Body({
     return isApiError(entry.error) && entry.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.search}
+        icon={icons.requestLog}
         title={t("logs.inspector.notFound", "This request doesn't exist or was removed.")}
         actions={<Button onClick={onClose}>{t("logs.inspector.back", "Back to requests")}</Button>}
       />
@@ -335,6 +400,8 @@ function useTargets(org: string, project: string, e: LogEntryView, keyName: (id:
     key: e.key_id && keyName(e.key_id) !== e.key_id ? `${base}/keys?key=${e.key_id}` : undefined,
     sender: sender ? (user ? `${base}/members?member=${e.principal_id}` : `${base}/service-accounts?account=${e.principal_id}`) : undefined,
     source: e.source_id && rights.has("sources.view") ? `${base}/sources?source=${e.source_id}` : undefined,
+    prompt: e.prompt && rights.has("prompts.view") ? `${base}/prompts?prompt=${e.prompt.id}` : undefined,
+    eval: e.eval_run_id && rights.has("evals.view") ? `${base}/evals?eval=${e.eval_run_id}` : undefined,
   };
 }
 
@@ -486,7 +553,9 @@ function Overview({
             e.cost_basis === "none"
               ? t("logs.inspector.notBilled", "Not billed")
               : !e.cost_known
-                ? t("logs.inspector.costUnknown", "No price for what it made")
+                ? e.endpoint.endsWith("/expired")
+                  ? t("logs.inspector.costUnasked", "Kaeso couldn't ask the provider how the job ended")
+                  : t("logs.inspector.costUnknown", "No price for what it made")
                 : e.cost_basis === "measured"
                   ? t("logs.inspector.costMeasured", "From the audio's length, which Kaeso read from the file")
                   : e.cost_basis === "source"
@@ -574,6 +643,23 @@ function Overview({
                   },
                 ]
               : []),
+            ...(e.prompt
+              ? [
+                  {
+                    label: t("logs.inspector.prompt", "Prompt"),
+                    value: (
+                      <Filtered
+                        label={t("logs.inspector.onlyPrompt", "Show only requests with this prompt version")}
+                        onFilter={only({ prompt: e.prompt.id, prompt_version: e.prompt.version })}
+                      >
+                        <Opens href={targets.prompt} mono>
+                          {t("logs.inspector.promptVersion", "{name} v{version}", { name: e.prompt.name, version: e.prompt.version })}
+                        </Opens>
+                      </Filtered>
+                    ),
+                  },
+                ]
+              : []),
             ...(e.line
               ? [
                   {
@@ -608,6 +694,27 @@ function Overview({
                   },
                 ]
               : []),
+            ...e.route_choices.map((c) => ({
+              label: t("logs.inspector.routeChose", "Route chose"),
+              value: (
+                <span className="flex min-w-0 flex-col gap-4">
+                  <Text variant="small">
+                    {c.explored
+                      ? t("logs.inspector.choseToMeasure", "{by}: branch {n}, tried to be measured", { by: byLabel[c.by](), n: formatNumber(c.branch + 1) })
+                      : t("logs.inspector.choseBranch", "{by}: branch {n}", { by: byLabel[c.by](), n: formatNumber(c.branch + 1) })}
+                  </Text>
+                  {c.branches.map((b, i) => (
+                    <Text key={`${c.path}-${i}`} variant="small" tone="secondary">
+                      {t("logs.inspector.choseNumber", "Branch {n}, {model}: {number}", {
+                        n: formatNumber(i + 1),
+                        model: b.model ?? "—",
+                        number: bestNumber(c.by, b),
+                      })}
+                    </Text>
+                  ))}
+                </span>
+              ),
+            })),
             {
               label: t("logs.inspector.upstreamRequest", "Upstream request"),
               value: e.upstream_request_id ? <Long mono>{e.upstream_request_id}</Long> : "—",
@@ -651,16 +758,21 @@ function Overview({
                 ? { label: t("logs.filter.reportedBy", "Reported by"), value: <ReportedBy source={undefined} /> }
                 : e.source === "playground"
                   ? { label: t("logs.filter.source", "Source"), value: t("logs.source.playground", "Playground") }
-                  : {
-                      label: t("logs.column.key", "Key"),
-                      value: e.key_id ? (
-                        <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
-                          <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
-                        </Filtered>
-                      ) : (
-                        "—"
-                      ),
-                    },
+                  : e.source === "eval"
+                    ? {
+                        label: t("logs.filter.source", "Source"),
+                        value: targets.eval ? <Opens href={targets.eval}>{t("logs.source.eval", "Eval")}</Opens> : t("logs.source.eval", "Eval"),
+                      }
+                    : {
+                        label: t("logs.column.key", "Key"),
+                        value: e.key_id ? (
+                          <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
+                            <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
+                          </Filtered>
+                        ) : (
+                          "—"
+                        ),
+                      },
             { label: t("logs.inspector.clientIp", "Client IP"), value: <Long mono>{e.client_ip}</Long> },
             ...(e.client
               ? [
@@ -695,6 +807,7 @@ function Overview({
           ]}
         />
       </Section>
+      <FeedbackSection org={org} project={project} e={e} keyName={keyName} />
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
           <KeyValue
@@ -1053,6 +1166,9 @@ function RawTab({ e, canContent }: { e: LogEntryView; canContent: boolean }) {
         <>
           <CodeBlock title={t("logs.inspector.request", "Request")} lang="json" code={request} />
           <CodeBlock title={t("logs.inspector.reply", "Reply")} lang="json" code={reply} />
+          {content.prompt_variables != null && (
+            <CodeBlock title={t("logs.inspector.promptVariables", "Prompt variables")} lang="json" code={JSON.stringify(content.prompt_variables, null, 2)} />
+          )}
         </>
       )}
     </div>

@@ -1,6 +1,5 @@
 ---
 source: crates/kaeso-core/src/rights/tests.rs
-assertion_line: 816
 expression: rights_reference()
 ---
 ## Organization rights
@@ -34,6 +33,7 @@ expression: rights_reference()
 | `security.sso.require` ⚠ | Security | Require SSO | Require the accounts this organization manages to sign in only through its SSO. |  | ✓ |  |
 | `security.2fa.require` | Security | Require two-factor | Require two-factor authentication for members. |  | ✓ |  |
 | `security.key_policy.manage` | Security | Set key lifetime | Set the organization's maximum key lifetime. |  |  |  |
+| `security.allowed_networks.manage` | Security | Set allowed networks | Set the networks the organization's API keys may be used from. |  | ✓ |  |
 | `guardrails.view` | Security | View guardrails | See the organization's guardrails and the projects that use them (never their secrets). |  |  |  |
 | `guardrails.manage` ⚠ | Security | Manage guardrails | Add, change, test and delete guardrails, and choose the projects that use them. | `guardrails.view` | ✓ |  |
 | `platform_keys.view` | Keys | View platform keys | See the organization's platform keys (metadata). |  |  |  |
@@ -77,6 +77,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` | Keys | Create service account keys | Create and rotate keys for the project's service accounts. | `service_accounts.view` |  |  |
 | `keys.platform_access.grant` ⚠ | Keys | Give keys platform access | Give a new key access to the Platform API. |  | ✓ |  |
 | `security.key_policy.project.manage` | Keys | Set key lifetime | Set the project's maximum key lifetime. |  |  |  |
+| `security.allowed_networks.project.manage` | Keys | Set allowed networks | Set the networks the project's API keys may be used from. |  | ✓ |  |
 | `models.view` | Models | View models | See the project's models, aliases and routing. |  |  |  |
 | `models.manage` | Models | Manage models | Add, change and remove models and aliases. | `models.view` |  |  |
 | `tools.view` | Tools | View tools | See the project's MCP servers and tools, and the clients connected to its portal. |  |  |  |
@@ -87,9 +88,17 @@ expression: rights_reference()
 | `logs.metadata.view` | Logs & data | View request logs | See request logs: model, tokens, cost, latency, status and key. |  |  |  |
 | `logs.content.view` ⚠ | Logs & data | View prompts and outputs | See request and response bodies in the logs. | `logs.metadata.view` |  |  |
 | `logs.export` ⚠ | Logs & data | Export logs | Export the project's request logs. | `logs.metadata.view` |  |  |
+| `logs.feedback.manage` | Logs & data | Score requests | Give a logged request feedback scores and remove them. | `logs.metadata.view` |  |  |
 | `logs.content.manage` ⚠ | Logs & data | Switch content logging | Switch content logging and kept media on or off for this project. |  |  |  |
 | `sources.view` | Logs & data | View sources | See the project's sources, how each is set up and what it reported last (never keys). |  |  |  |
 | `sources.manage` | Logs & data | Manage sources | Add, change, disable and archive the project's sources and replace their keys. | `sources.view` |  |  |
+| `prompts.view` | Prompts & evals | View prompts | See the project's prompts, their versions and labels, and how each version is used. |  |  |  |
+| `prompts.manage` | Prompts & evals | Manage prompts | Add prompts and versions, move labels and archive prompts. | `prompts.view` |  |  |
+| `datasets.view` ⚠ | Prompts & evals | View datasets | See the project's datasets and their items, which hold prompts and replies, and export them. |  |  |  |
+| `datasets.manage` ⚠ | Prompts & evals | Manage datasets | Add, change, upload and archive datasets and their items. | `datasets.view` |  |  |
+| `datasets.logs.add` ⚠ | Prompts & evals | Add logged requests to datasets | Copy logged requests and their replies into the project's datasets. | `datasets.view`, `logs.content.view` |  |  |
+| `evals.view` ⚠ | Prompts & evals | View evals | See the project's evals with their replies, scores and costs, and export them. | `datasets.view` |  |  |
+| `evals.run` ⚠ | Prompts & evals | Run evals | Start and cancel evals, which call models as you and count against your limits. | `evals.view`, `datasets.view` |  |  |
 | `usage.view` | Usage & costs | View usage | See the project's usage. |  |  |  |
 | `costs.view` | Usage & costs | View costs | See the project's costs. | `usage.view` |  |  |
 | `project.audit_log.view` | Audit | View project audit log | Read the audit log of changes in this project. |  |  |  |
@@ -144,6 +153,7 @@ expression: rights_reference()
 | `security.sso.require` | ✓ | ✓ |  |  |  |  |
 | `security.2fa.require` | ✓ | ✓ |  |  |  |  |
 | `security.key_policy.manage` | ✓ | ✓ |  |  |  |  |
+| `security.allowed_networks.manage` | ✓ | ✓ |  |  |  |  |
 | `guardrails.view` | ✓ | ✓ |  | ✓ | ✓ |  |
 | `guardrails.manage` | ✓ | ✓ |  |  |  |  |
 | `platform_keys.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -187,6 +197,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` | ✓ | ✓ |  |  |  |  |
 | `keys.platform_access.grant` | ✓ | ✓ |  |  |  |  |
 | `security.key_policy.project.manage` | ✓ | ✓ |  |  |  |  |
+| `security.allowed_networks.project.manage` | ✓ | ✓ |  |  |  |  |
 | `models.view` | ✓ | ✓ |  |  | ✓ |  |
 | `models.manage` | ✓ | ✓ |  |  |  |  |
 | `tools.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -197,9 +208,17 @@ expression: rights_reference()
 | `logs.metadata.view` | ✓ | ✓ |  |  | ✓ |  |
 | `logs.content.view` | ✓ | ✓ |  |  |  |  |
 | `logs.export` | ✓ | ✓ |  |  |  |  |
+| `logs.feedback.manage` | ✓ | ✓ |  |  |  |  |
 | `logs.content.manage` | ✓ | ✓ |  |  |  |  |
 | `sources.view` | ✓ | ✓ |  |  | ✓ |  |
 | `sources.manage` | ✓ | ✓ |  |  |  |  |
+| `prompts.view` | ✓ | ✓ |  |  | ✓ |  |
+| `prompts.manage` | ✓ | ✓ |  |  |  |  |
+| `datasets.view` | ✓ | ✓ |  |  |  |  |
+| `datasets.manage` | ✓ | ✓ |  |  |  |  |
+| `datasets.logs.add` | ✓ | ✓ |  |  |  |  |
+| `evals.view` | ✓ | ✓ |  |  |  |  |
+| `evals.run` | ✓ | ✓ |  |  |  |  |
 | `usage.view` | ✓ | ✓ |  |  | ✓ |  |
 | `costs.view` | ✓ | ✓ |  |  | ✓ |  |
 | `project.audit_log.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -228,6 +247,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` | ✓ |  |  |
 | `keys.platform_access.grant` | ✓ |  |  |
 | `security.key_policy.project.manage` | ✓ |  |  |
+| `security.allowed_networks.project.manage` | ✓ |  |  |
 | `models.view` | ✓ | ✓ | ✓ |
 | `models.manage` | ✓ |  |  |
 | `tools.view` | ✓ | ✓ | ✓ |
@@ -238,9 +258,17 @@ expression: rights_reference()
 | `logs.metadata.view` | ✓ | ✓ | ✓ |
 | `logs.content.view` | ✓ | ✓ |  |
 | `logs.export` | ✓ |  |  |
+| `logs.feedback.manage` | ✓ | ✓ |  |
 | `logs.content.manage` | ✓ |  |  |
 | `sources.view` | ✓ | ✓ | ✓ |
 | `sources.manage` | ✓ | ✓ |  |
+| `prompts.view` | ✓ | ✓ | ✓ |
+| `prompts.manage` | ✓ | ✓ |  |
+| `datasets.view` | ✓ | ✓ |  |
+| `datasets.manage` | ✓ | ✓ |  |
+| `datasets.logs.add` | ✓ | ✓ |  |
+| `evals.view` | ✓ | ✓ |  |
+| `evals.run` | ✓ | ✓ |  |
 | `usage.view` | ✓ | ✓ | ✓ |
 | `costs.view` | ✓ | ✓ | ✓ |
 | `project.audit_log.view` | ✓ |  |  |
@@ -311,6 +339,7 @@ expression: rights_reference()
 | `security.sso.require` |  |  |  |  |
 | `security.2fa.require` |  |  | ✓ | ✓ |
 | `security.key_policy.manage` |  |  | ✓ | ✓ |
+| `security.allowed_networks.manage` |  |  | ✓ | ✓ |
 | `guardrails.view` | ✓ | ✓ | ✓ | ✓ |
 | `guardrails.manage` |  |  | ✓ | ✓ |
 | `platform_keys.view` |  |  | ✓ | ✓ |
@@ -354,6 +383,7 @@ expression: rights_reference()
 | `service_accounts.keys.create` |  |  | ✓ | ✓ |
 | `keys.platform_access.grant` |  |  | ✓ | ✓ |
 | `security.key_policy.project.manage` |  |  | ✓ | ✓ |
+| `security.allowed_networks.project.manage` |  |  | ✓ | ✓ |
 | `models.view` | ✓ | ✓ | ✓ | ✓ |
 | `models.manage` |  | ✓ | ✓ | ✓ |
 | `tools.view` | ✓ | ✓ | ✓ | ✓ |
@@ -364,9 +394,17 @@ expression: rights_reference()
 | `logs.metadata.view` | ✓ | ✓ | ✓ | ✓ |
 | `logs.content.view` |  |  | ✓ | ✓ |
 | `logs.export` |  |  | ✓ | ✓ |
+| `logs.feedback.manage` |  | ✓ | ✓ | ✓ |
 | `logs.content.manage` |  |  | ✓ | ✓ |
 | `sources.view` |  | ✓ | ✓ | ✓ |
 | `sources.manage` |  | ✓ | ✓ | ✓ |
+| `prompts.view` | ✓ | ✓ | ✓ | ✓ |
+| `prompts.manage` |  | ✓ | ✓ | ✓ |
+| `datasets.view` |  |  | ✓ | ✓ |
+| `datasets.manage` |  |  | ✓ | ✓ |
+| `datasets.logs.add` |  |  | ✓ | ✓ |
+| `evals.view` |  |  | ✓ | ✓ |
+| `evals.run` |  |  | ✓ | ✓ |
 | `usage.view` | ✓ | ✓ | ✓ | ✓ |
 | `costs.view` | ✓ | ✓ | ✓ | ✓ |
 | `project.audit_log.view` | ✓ |  | ✓ | ✓ |

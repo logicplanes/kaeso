@@ -164,6 +164,130 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "cursor-empty-content-replay": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small Rust project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "How many tests does the project have?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+              "input": {
+                "command": "cargo test -- --list",
+                "description": "List the tests"
+              },
+              "name": "shell",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "tests::adds: test\ntests::greets: test\n\n2 tests, 0 benchmarks",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "toolu_01QrStUvWxYzAbCdEfGhIjKl",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Add one for the farewell too.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "name": "shell"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "cursor-tool-call-replay": {
     "body": {
       "max_tokens": 4096,
@@ -285,6 +409,7 @@ expression: outcomes
       "tools": [
         {
           "description": "Read a file from the workspace.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "path": {
@@ -304,6 +429,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Search the workspace for a pattern.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "path": {
@@ -319,6 +445,143 @@ expression: outcomes
             "type": "object"
           },
           "name": "grep"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "empty-content-arrays": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "List the files, then read the notes.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+              "input": {
+                "command": "ls notes"
+              },
+              "name": "shell",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_8Hx2Lq4Zt1Vb6Nm3Pk9Wd5Rs",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+              "input": {
+                "path": "notes/todo.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_3Fj7Kc1Yp8Gm2Ts6Qa4Ve9Lz",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+              "input": {
+                "path": "notes/done.md"
+              },
+              "name": "read_file",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "tool_use_id": "call_6Wn1Dr5Hb9Xk3Ju7Ec2Sf8Ty",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "All three came back empty. What does that mean?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "tools": [
+        {
+          "description": "Run a shell command in the workspace.",
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "The command to run.",
+                "type": "string"
+              },
+              "description": {
+                "description": "What the command does, in a few words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          },
+          "name": "shell"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
         }
       ]
     },
@@ -431,6 +694,83 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "grok-build-image-attachment": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<user_info>The workspace is a small TypeScript project.</user_info>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "source": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA30lEQVR4nO3bQQ0AIQwAQZTgX9R5AQe3HxJ4zKQC2v13LH6N2wu8TqAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgIFgYJAQaAgUBAoCBQECgKFY4G+OZ+aU3cJFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQ8FAXBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKGzpV4xHCCoBbgAAAABJRU5ErkJggg==",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            },
+            {
+              "text": "<image_files>\nThe following image was attached: square.png\n</image_files>",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "<user_query>\nWhat colour is the square in the attached image?\n</user_query>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "metadata": {
+        "user_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding assistant working in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Read a file from the workspace.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "properties": {
+              "path": {
+                "description": "The file to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "name": "read_file"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "grok-cli-model-id": {
     "body": {
       "max_tokens": 4096,
@@ -512,6 +852,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Run a bash command and return its output.",
+          "eager_input_streaming": true,
           "input_schema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "properties": {
@@ -626,6 +967,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Run a bash command and return its output.",
+          "eager_input_streaming": true,
           "input_schema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "properties": {
@@ -866,6 +1208,111 @@ expression: outcomes
       "thinking": {
         "type": "adaptive"
       }
+    },
+    "path": "/v1/messages"
+  },
+  "kilo-code-message-cache-control": {
+    "body": {
+      "max_tokens": 32000,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "\"Read hello.txt and reply with exactly: OK\"",
+              "type": "text"
+            },
+            {
+              "text": "\n\n<environment_details>\nMessage time: 2026-12-05T06:11:33Z\nWorking directory: /workspace/example\nWorkspace root folder: /\n</environment_details>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Reading the file.",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "id": "call_1",
+              "input": {
+                "filePath": "/workspace/example/hello.txt"
+              },
+              "name": "read",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "content": [
+                {
+                  "text": "<path>/workspace/example/hello.txt</path>\n<type>file</type>\n<content>\n1: hello from the example\n\n(End of file - total 1 lines)\n</content>",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are Kilo, a coding agent. Use the tools to read and change files in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tool_choice": {
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Read a file or directory from the local filesystem.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "filePath": {
+                "description": "The absolute path to the file or directory to read",
+                "type": "string"
+              },
+              "limit": {
+                "description": "The maximum number of lines to read (defaults to 2000)",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "offset": {
+                "description": "The line number to start reading from (1-indexed)",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "filePath"
+            ],
+            "type": "object"
+          },
+          "name": "read"
+        }
+      ]
     },
     "path": "/v1/messages"
   },
@@ -1233,6 +1680,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -1314,6 +1762,33 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "prompt-cache-breakpoint-empty-text": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Can I keep my roaming add-on after cancelling?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are the support assistant for Northwind Mobile. Policy summary: plans renew monthly on the signup date; customers may cancel online at any time before renewal; no fees apply for cancellation; partial months are not refunded; roaming add-ons expire with the plan. Always answer in plain language and cite the relevant policy point.",
+          "type": "text"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "providers/alibaba/allowed-tools": {
     "message": "`enable_thinking` comes from an OpenAI Chat Completions request and has no equivalent in Anthropic Messages. Remove it, or send the request to a model served through its original format.",
     "param": null,
@@ -1338,6 +1813,11 @@ expression: outcomes
     "message": "`enable_thinking` comes from an OpenAI Chat Completions request and has no equivalent in Anthropic Messages. Remove it, or send the request to a model served through its original format.",
     "param": null,
     "unsupported": "enable_thinking"
+  },
+  "providers/alibaba/doc-asr-data-url": {
+    "message": "`asr_options` comes from an OpenAI Chat Completions request and has no equivalent in Anthropic Messages. Remove it, or send the request to a model served through its original format.",
+    "param": null,
+    "unsupported": "asr_options"
   },
   "providers/alibaba/embeddings-model": {
     "body": {
@@ -2647,6 +3127,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "additionalProperties": false,
             "properties": {
@@ -4011,6 +4492,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -4666,6 +5148,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a location.",
+          "eager_input_streaming": true,
           "input_schema": {
             "additionalProperties": false,
             "properties": {
@@ -5308,6 +5791,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -5432,6 +5916,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -5785,6 +6270,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -6612,6 +7098,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -7806,6 +8293,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a city.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "city": {
@@ -9346,6 +9834,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Get the current weather for a location.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "location": {
@@ -9768,6 +10257,7 @@ expression: outcomes
       "tools": [
         {
           "description": "Reads and returns the content of a specified file. The file_path argument MUST be an absolute path. Always construct it by combining the project root with the file's relative path (e.g. project root '/path/to/project/' + relative 'foo/bar.txt' = '/path/to/project/foo/bar.txt'). If the user provides a relative path, resolve it against the project root first. If the file is large, the content will be truncated. For text files, the tool's response will clearly indicate if truncation has occurred and will provide details on how to read more of the file using the 'offset' and 'limit' parameters. Handles text, images (PNG, JPG, GIF, WEBP, SVG, BMP), PDF files, and Jupyter notebooks (.ipynb). For text files, it can read specific line ranges. For PDF files, use the 'pages' parameter to extract specific page ranges as text (e.g. '1-5'). Large PDFs cannot be read all at once when the model does not support native PDF input; retry with narrower page ranges if the tool reports a PDF is too large. With a configured vision bridge, failed PDF text extraction or an irreducibly large single page may be transcribed automatically, at most four pages per call; this transcription is lossy and marked as untrusted. Jupyter notebooks return structured cell content with outputs.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "file_path": {
@@ -9808,6 +10298,7 @@ expression: outcomes
             "type": "ephemeral"
           },
           "description": "Writes content to a specified file in the local filesystem. A request to create or generate a file does not establish that the target path is new. Unless the target's absence or current text contents have already been established in this session, you MUST use the read_file tool first; if the file does not exist, then create it. With prior-read enforcement enabled, blind overwrites are rejected. The file_path argument MUST be an absolute path. Always construct it by combining the project root with the file's relative path (e.g. project root '/path/to/project/' + relative 'foo/bar.txt' = '/path/to/project/foo/bar.txt'). If the user provides a relative path, resolve it against the project root first.",
+          "eager_input_streaming": true,
           "input_schema": {
             "properties": {
               "content": {

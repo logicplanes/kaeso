@@ -37,7 +37,7 @@ flowchart LR
 | Gateway Deployment and Service | The `kaeso-gateway` image, 2 replicas, ready on `/readyz` and alive on `/healthz` at port 8080. It runs as a non-root user with a read-only root file system, no capabilities and no privilege escalation, as the Compose package runs it |
 | Metrics Service | Port 9100 alone, so no Ingress or route ever reaches the metrics. A `ServiceMonitor` for the Prometheus Operator is optional |
 | Console Deployment and Service | The `kaeso-console` image at port 3000, read-only, with scratch space for Caddy |
-| Migration Job | `kaeso migrate`, as a Helm hook before every install and upgrade reaches the gateways, so they never migrate side by side |
+| Migration Job | `kaeso-gateway migrate`, as a Helm hook before every install and upgrade reaches the gateways, so they never migrate side by side |
 | Ingress, or HTTPRoute | The APIs to the gateway and every other path to the console, on one host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
@@ -94,7 +94,7 @@ The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the ch
 4. Print the one-time setup link and open it. Helm prints these commands too.
 
    ```bash
-   kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso setup-link
+   kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso-gateway setup-link
    ```
 
 `helm show values oci://ghcr.io/logicplanes/charts/kaeso` lists every value with what it does. The chart checks values against its schema, so a misspelled one fails the install instead of being ignored.
@@ -115,7 +115,7 @@ A tool that renders the chart without the cluster, such as Argo CD, can't see th
 
 ```bash
 kubectl --namespace kaeso create secret generic kaeso-master-keys \
-  --from-literal=master-keys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
+  --from-literal=master-keys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
 ```
 
 The gateway reads the keys as the file `KAESO_MASTER_KEYS_FILE` names, never from an environment variable.
@@ -143,6 +143,16 @@ The chart sets `KAESO_UPDATES_INSTALLED_WITH` to `helm`, so the console's **Upda
 ## Scale
 
 `gateway.replicaCount` sets the number of gateways, or `gateway.autoscaling.enabled` scales them between `minReplicas` and `maxReplicas` on CPU. Rollouts start a new gateway before an old one stops. A stopping gateway keeps taking connections for `gateway.preStopSeconds` while the Service drops it, then finishes its streams within `gateway.terminationGracePeriodSeconds`, 75 seconds ([scaling](../scaling.md)).
+
+## Usage spool
+
+Each gateway journals the usage it hasn't written to PostgreSQL yet in its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`, so a gateway container the kernel stops for running out of memory loses at most its last 50 milliseconds of usage. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
+
+```yaml title="values.yaml"
+gateway:
+  usageSpool:
+    existingClaim: kaeso-usage-spool
+```
 
 ## Metrics
 

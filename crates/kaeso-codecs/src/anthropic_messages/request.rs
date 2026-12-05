@@ -13,12 +13,12 @@ use super::blocks::{
 use super::check::check_reasoning;
 use super::common::{D, internal, nested_ext, request_kind_name, to_raw};
 use super::wire::{
-    JsonFormatW, MessageW, MetadataW, OutputConfigW, Raw, RequestW, ThinkingConfigW, ToolChoiceW,
-    ToolW,
+    JsonFormatW, MessageW, MetadataW, OutputConfigW, Raw, RequestW, ThinkingConfigW, ThinkingW,
+    ToolChoiceW, ToolW,
 };
 use super::{ANTHROPIC_VERSION, COUNT_TOKENS_PATH, MESSAGES_PATH, RAW_PREDICT_VERSION};
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
-use crate::cross::{self, reasoning_map, reasoning_replayable};
+use crate::cross::{self, reasoning_map};
 use crate::inline_media::Media;
 use crate::wire::without_position;
 use crate::wire::{
@@ -28,6 +28,7 @@ use crate::wire::{
 
 const OBJECTS_FORM: &str = "objects";
 const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
+const BLOCK_BINDING: &str = "block_binding";
 const SYSTEM_FORM: &str = "system";
 const MAX_BREAKPOINTS: usize = 4;
 
@@ -379,7 +380,7 @@ pub(crate) fn encode_request(
         r
     };
     let count_only = matches!(req, Request::CountTokens(_)) && !own;
-    let mut enc = BlockEncoder::new(ctx.origin(D), Side::Request);
+    let mut enc = BlockEncoder::new(ctx.target(D), Side::Request);
     let mut w: RequestW = RequestW {
         model: r.model.clone(),
         ..RequestW::default()
@@ -433,12 +434,21 @@ pub(crate) fn encode_request(
         Some(ToolChoice::Required | ToolChoice::Tool(_))
     );
     if enabled
-        && (tool_turn_lacks_thinking(r, &ctx.origin(D))
+        && (tool_turn_lacks_thinking(r, &ctx.target(D))
             || (forced && !reasoning.is_some_and(|c| c.extras.is_from(D))))
     {
         plan = ThinkingPlan::default();
     }
-    let rebuilt = rebuilt_thinking(r, &mut plan, reasoning, ctx, forced, own || is_count)?;
+    let had_thinking = plan.thinking.is_some();
+    let rebuilt = rebuilt_thinking(r, &mut plan, reasoning, ctx, forced, own, is_count)?;
+    let added_thinking = !had_thinking && plan.thinking.is_some();
+    if own {
+        match rebuilt {
+            Rebuilt::Bound => ctx.adapted.push("thinking".to_owned()),
+            Rebuilt::Dropped => ctx.left_out.extend(app_thinking_paths(r, &ctx.target(D))),
+            Rebuilt::None => {}
+        }
+    }
     for (index, m) in r.messages.iter().enumerate() {
         let role = match m.role {
             Role::User => "user",
@@ -457,7 +467,7 @@ pub(crate) fn encode_request(
             kept = m
                 .blocks
                 .iter()
-                .filter(|b| !matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, &ctx.origin(D))))
+                .filter(|b| !matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, &ctx.target(D))))
                 .cloned()
                 .collect();
             &kept
@@ -472,11 +482,17 @@ pub(crate) fn encode_request(
             }
             _ => blocks,
         };
-        let Some(content) = enc.content(blocks, &m.extras, "")? else {
+        let Some(mut content) = enc.content(blocks, &m.extras, "")? else {
             continue;
         };
-        if matches!(&content, StringOr::List(l) if l.is_empty()) && !blocks.is_empty() {
+        if matches!(&content, StringOr::List(l) if l.is_empty()) && !m.blocks.is_empty() {
             continue;
+        }
+        if ctx.messages_profile.thinking_on_tool_turns
+            && m.role == Role::Assistant
+            && let StringOr::List(parts) = &mut content
+        {
+            with_thinking_before_tool_use(parts)?;
         }
         w.messages.push(own_ext(
             MessageW {
@@ -505,8 +521,24 @@ pub(crate) fn encode_request(
         .thinking
         .as_ref()
         .is_some_and(|t| t.known.ty == "enabled" || t.known.ty == "adaptive");
-    if thinking_on && (rebuilt == Rebuilt::Bound || reasoning.is_some_and(|c| !c.extras.is_from(D)))
+    // An Anthropic-format app's own `thinking` keeps the sampling settings it went with; thinking
+    // Kaeso adds goes without them, as Claude takes none beside it.
+    if thinking_on
+        && ((rebuilt == Rebuilt::Bound && (!own || added_thinking))
+            || reasoning.is_some_and(|c| !c.extras.is_from(D)))
     {
+        if own {
+            let set = [
+                ("temperature", w.temperature.is_some()),
+                ("top_p", w.top_p.is_some()),
+                ("top_k", w.top_k.is_some()),
+            ];
+            ctx.left_out.extend(
+                set.iter()
+                    .filter(|(_, set)| *set)
+                    .map(|(name, _)| (*name).to_owned()),
+            );
+        }
         w.temperature = None;
         w.top_p = None;
         w.top_k = None;
@@ -591,6 +623,8 @@ pub(crate) fn encode_request(
         .tools
         .iter()
         .rposition(|t| matches!(t, ToolDef::Function(_)));
+    let eager =
+        !own && !count_only && !r.stream.is_off() && ctx.messages_profile.eager_input_streaming;
     for (i, t) in r.tools.iter().enumerate() {
         match t {
             ToolDef::Function(f) => {
@@ -609,7 +643,14 @@ pub(crate) fn encode_request(
                     strict: f.strict,
                     ..ToolW::default()
                 };
-                w.tools.push(to_raw(&own_ext(w_tool, &f.extras))?);
+                let mut tool = own_ext(w_tool, &f.extras);
+                if eager {
+                    tool.extra.insert(
+                        "eager_input_streaming".to_owned(),
+                        RawJson::from_serialize(&true).map_err(internal)?,
+                    );
+                }
+                w.tools.push(to_raw(&tool)?);
             }
             ToolDef::Unknown(item) => w.tools.push(enc.passed_through(&item.raw)),
             _ => {
@@ -720,7 +761,7 @@ fn cache_slot(b: &mut Block) -> Option<&mut Option<CacheHint>> {
     }
 }
 
-fn takes_cache_control(b: &Block) -> bool {
+pub(super) fn takes_cache_control(b: &Block) -> bool {
     match b {
         Block::Text(t) => !t.text.is_empty(),
         Block::Image(_) | Block::Document(_) | Block::ToolCall(_) | Block::ToolResult(_) => true,
@@ -772,21 +813,32 @@ fn cache_hints(r: &GenerateRequest) -> usize {
     tools + count(&r.system) + r.messages.iter().map(|m| count(&m.blocks)).sum::<usize>()
 }
 
-fn clear_hints_on_empty_text(blocks: &mut [Block]) {
-    for b in blocks {
+// Anthropic refuses `cache_control` on empty text, which is dropped; the text before it ends the
+// same prefix: https://github.com/anthropics/claude-code/issues/54013
+fn move_hints_off_empty_text(blocks: &mut [Block]) {
+    let mut before: Option<&mut kaeso_kpp::TextBlock> = None;
+    for b in blocks.iter_mut() {
         match b {
-            Block::Text(t) if t.text.is_empty() => t.cache = None,
-            Block::ToolResult(t) => clear_hints_on_empty_text(&mut t.content),
-            _ => {}
+            Block::Text(t) if t.text.is_empty() => {
+                if let (Some(hint), Some(text)) = (t.cache.take(), before.take()) {
+                    text.cache.get_or_insert(hint);
+                }
+            }
+            Block::Text(t) => before = Some(t),
+            Block::ToolResult(t) => {
+                move_hints_off_empty_text(&mut t.content);
+                before = None;
+            }
+            _ => before = None,
         }
     }
 }
 
-fn app_hints_for_anthropic(r: &GenerateRequest) -> GenerateRequest {
+pub(super) fn app_hints_for_anthropic(r: &GenerateRequest) -> GenerateRequest {
     let mut r = r.clone();
-    clear_hints_on_empty_text(&mut r.system);
+    move_hints_off_empty_text(&mut r.system);
     for m in &mut r.messages {
-        clear_hints_on_empty_text(&mut m.blocks);
+        move_hints_off_empty_text(&mut m.blocks);
     }
     let mut surplus = cache_hints(&r).saturating_sub(MAX_BREAKPOINTS);
     let long = cross::openai_cache_outlives_five_minutes(&r.extras);
@@ -840,7 +892,9 @@ fn thinking_plan(
         if !own
             && !is_count
             && !c.exclude
-            && (c.summary.is_some() || cross::wants_chat_reasoning(c))
+            && (c.summary.is_some()
+                || cross::wants_chat_reasoning(c)
+                || (cross::wants_chat_reasoning_content(c) && cross::claude_model(&ctx.target(D))))
         {
             let value = RawJson::from_serialize("summarized").map_err(internal)?;
             thinking.extra.insert("display".to_owned(), value);
@@ -931,6 +985,34 @@ fn continued_tool_turn(r: &GenerateRequest) -> Option<&Message> {
     (returns_results && turn.blocks.iter().any(|b| matches!(b, Block::ToolCall(_)))).then_some(turn)
 }
 
+fn with_thinking_before_tool_use(parts: &mut Vec<Raw>) -> Result<(), KppError> {
+    #[derive(serde::Deserialize)]
+    struct Typed<'a> {
+        #[serde(rename = "type", borrow)]
+        ty: Option<std::borrow::Cow<'a, str>>,
+    }
+    let kind = |raw: &Raw| {
+        serde_json::from_str::<Typed<'_>>(raw.get())
+            .ok()
+            .and_then(|t| t.ty)
+            .map(std::borrow::Cow::into_owned)
+    };
+    let kinds: Vec<Option<String>> = parts.iter().map(kind).collect();
+    let calls = kinds.iter().any(|k| k.as_deref() == Some("tool_use"));
+    let thinks = kinds
+        .iter()
+        .any(|k| matches!(k.as_deref(), Some("thinking" | "redacted_thinking")));
+    if calls && !thinks {
+        let empty = ThinkingW {
+            ty: "thinking".into(),
+            thinking: String::new(),
+            signature: Some(String::new()),
+        };
+        parts.insert(0, to_raw(&empty)?);
+    }
+    Ok(())
+}
+
 fn tool_turn_lacks_thinking(r: &GenerateRequest, target: &Origin) -> bool {
     let Some(turn) = continued_tool_turn(r) else {
         return false;
@@ -943,7 +1025,7 @@ fn tool_turn_lacks_thinking(r: &GenerateRequest, target: &Origin) -> bool {
 }
 
 fn replays_as_thinking(b: &ReasoningBlock, target: &Origin) -> bool {
-    reasoning_replayable(b, target)
+    super::blocks::replays_to(b, target)
         && (b.opaque_of(OpaqueKind::AnthropicRedactedThinking).is_some()
             || b.opaque_of(OpaqueKind::AnthropicThinkingSignature)
                 .is_some_and(|o| !o.data.is_empty()))
@@ -962,24 +1044,36 @@ fn rebuilt_thinking(
     reasoning: Option<&ReasoningConfig>,
     ctx: &EgressCtx,
     forced: bool,
-    own_or_count: bool,
+    own: bool,
+    is_count: bool,
 ) -> Result<Rebuilt, KppError> {
-    let target = ctx.origin(D);
+    let target = ctx.target(D);
     let replays = r
         .messages
         .iter()
         .flat_map(|m| &m.blocks)
         .any(|b| matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, &target)));
-    if own_or_count
-        || !replays
-        || ctx.thinking_binding != Some(true)
-        || ctx.adaptive_thinking == Some(false)
-    {
+    if !replays || ctx.adaptive_thinking == Some(false) {
         return Ok(Rebuilt::None);
     }
     let off = reasoning.is_some_and(|c| {
         c.effort == Some(ReasoningEffort::None) || c.mode == Some(ReasoningMode::Disabled)
     });
+    if ctx.thinking_binding != Some(true) {
+        return Ok(Rebuilt::None);
+    }
+    // Only where the request proves its tools changed: Anthropic asks gateways not to hide the
+    // prefix check's 400 otherwise (preserved-thinking/change-tools-or-instructions).
+    if own {
+        return if !reasoning.is_some_and(chose_binding) && calls_undeclared_tools(r) {
+            app_thinking_bound(plan, forced || off)
+        } else {
+            Ok(Rebuilt::None)
+        };
+    }
+    if is_count {
+        return Ok(Rebuilt::None);
+    }
     let thinking = match &mut plan.thinking {
         Some(t) if t.known.ty == "adaptive" => t,
         None if !forced && !off => plan.thinking.insert(Ext::new(ThinkingConfigW {
@@ -992,12 +1086,82 @@ fn rebuilt_thinking(
         }
         _ => return Ok(Rebuilt::Dropped),
     };
+    drop_unbound(thinking)?;
+    Ok(Rebuilt::Bound)
+}
+
+fn drop_unbound(thinking: &mut Ext<ThinkingConfigW>) -> Result<(), KppError> {
     let binding = RawJson::from_serialize(&serde_json::json!({
         "prefix_mismatch_behavior": "drop_block"
     }))
     .map_err(internal)?;
-    thinking.extra.insert("block_binding".to_owned(), binding);
+    thinking.extra.insert(BLOCK_BINDING.to_owned(), binding);
+    Ok(())
+}
+
+fn chose_binding(c: &ReasoningConfig) -> bool {
+    c.extras.is_from(D) && c.extras.fields.contains_key(BLOCK_BINDING)
+}
+
+// Claude refuses thinking written under another `tools` list (preserved thinking's prefix check),
+// so it drops such blocks instead; `disabled` and `between_tools` refuse the setting.
+fn app_thinking_bound(plan: &mut ThinkingPlan, off_or_forced: bool) -> Result<Rebuilt, KppError> {
+    let thinking = match &mut plan.thinking {
+        Some(t) if t.known.ty == "adaptive" || t.known.ty == "enabled" => t,
+        None if !off_or_forced => plan.thinking.insert(Ext::new(ThinkingConfigW {
+            ty: "adaptive".to_owned(),
+            budget_tokens: None,
+        })),
+        _ => return Ok(Rebuilt::Dropped),
+    };
+    drop_unbound(thinking)?;
     Ok(Rebuilt::Bound)
+}
+
+fn app_thinking_paths(r: &GenerateRequest, target: &Origin) -> Vec<String> {
+    r.messages
+        .iter()
+        .enumerate()
+        .flat_map(|(mi, m)| {
+            m.blocks
+                .iter()
+                .enumerate()
+                .filter(
+                    |(_, b)| matches!(b, Block::Reasoning(rb) if replays_as_thinking(rb, target)),
+                )
+                .map(move |(bi, _)| format!("messages[{mi}].content[{bi}]"))
+        })
+        .collect()
+}
+
+fn calls_undeclared_tools(r: &GenerateRequest) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Named {
+        name: String,
+    }
+    let named = |raw: &str| serde_json::from_str::<Named>(raw).ok().map(|n| n.name);
+    let mut declared: std::collections::HashSet<String> = r
+        .tools
+        .iter()
+        .filter_map(|t| match t {
+            ToolDef::Function(f) => Some(f.name.clone()),
+            ToolDef::Unknown(item) => named(item.raw.get()),
+            _ => None,
+        })
+        .collect();
+    for b in r.messages.iter().flat_map(|m| &m.blocks) {
+        if let Block::Unknown(item) = b
+            && let Some(Ok(super::ToolChange::Added(handle))) = super::tool_change(item)
+            && let super::ToolReferent::Definition(raw) = handle.tool
+            && let Some(name) = named(raw.get())
+        {
+            declared.insert(name);
+        }
+    }
+    r.messages
+        .iter()
+        .flat_map(|m| &m.blocks)
+        .any(|b| matches!(b, Block::ToolCall(c) if !declared.contains(&c.name)))
 }
 
 fn request_headers(extras: &Extras, betas: &[&str]) -> HeaderList {
@@ -1015,7 +1179,17 @@ fn request_headers(extras: &Extras, betas: &[&str]) -> HeaderList {
             }
         }
     }
-    let mut added = betas.join(",");
+    let sent = |beta: &&str| {
+        forwarded.iter().any(|(name, value)| {
+            name == "anthropic-beta" && value.split(',').any(|b| b.trim() == *beta)
+        })
+    };
+    let mut added = betas
+        .iter()
+        .filter(|b| !sent(b))
+        .copied()
+        .collect::<Vec<_>>()
+        .join(",");
     for (name, value) in &mut forwarded {
         if name == "anthropic-beta" && !added.is_empty() {
             value.push(',');

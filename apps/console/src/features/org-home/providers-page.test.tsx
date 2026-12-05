@@ -8,6 +8,12 @@ import { showTooltipsAtOnce } from "~/test/tooltip-delay";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { queryClient } from "~/query";
+/** The search field's own clear circle, which shares its name with the empty state's Clear search. */
+function fieldClear() {
+  const button = screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"));
+  if (!button) throw new Error("the search field has no clear button");
+  return button;
+}
 
 const PATH = `/orgs/${ORG}/providers`;
 const CREDENTIALS = "orgs/:org/credentials";
@@ -29,6 +35,21 @@ async function openMenu(user: UserEvent, name: string) {
 }
 
 describe("organization providers", () => {
+  it("counts both tabs from the page's first frame, however late the keys arrive", async () => {
+    signedIn();
+    on("GET", "orgs/:org/custom-providers", { data: [] });
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", CREDENTIALS, () => late);
+    const drawn = renderApp(PATH);
+    await waitFor(() => expect(requests("GET", CREDENTIALS)).toHaveLength(1));
+    expect(screen.queryByRole("tab", { name: /Provider keys/ })).not.toBeInTheDocument();
+    answer({ data: [production, staging] });
+    await drawn;
+    expect(await screen.findByRole("tab", { name: /Provider keys/ })).toHaveTextContent(/2$/);
+    expect(screen.getByRole("tab", { name: /Custom providers/ })).toHaveTextContent(/0$/);
+  });
+
   it("lists each provider's keys, who added them, the projects they serve and when they were used", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com" } })]));
@@ -721,9 +742,12 @@ describe("organization providers", () => {
       expect(await row("Staging")).toHaveTextContent("OpenAI");
       await user.clear(search);
       await user.type(search, "nothing like it");
-      expect(await screen.findByText("No provider keys match")).toBeInTheDocument();
+      expect(await screen.findByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       expect(screen.getByText("Search by another provider, key or project name.")).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Clear search" }));
+      await user.click(within(await table()).getByRole("button", { name: "Clear search" }));
+      expect(search).toHaveValue("");
+      await user.type(search, "nothing like it");
+      await user.click(fieldClear());
       expect(search).toHaveValue("");
       expect(await row("Staging")).toBeInTheDocument();
     });
@@ -747,10 +771,10 @@ describe("organization providers", () => {
       keys(many);
       const { user } = await renderApp(PATH);
       await user.type(await screen.findByRole("searchbox", { name: "Search provider keys" }), "nothing like it");
-      expect(await screen.findByText("No provider keys match")).toBeInTheDocument();
+      expect(await screen.findByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       on("GET", CREDENTIALS, apiError(503, "unavailable", "Down for a moment."));
       await act(() => queryClient.invalidateQueries({ queryKey: ["orgs", ORG, "credentials"] }));
-      expect(screen.getByText("No provider keys match")).toBeInTheDocument();
+      expect(screen.getByText("No provider keys match “nothing like it”")).toBeInTheDocument();
       expect(screen.queryByText("The provider keys couldn't load")).not.toBeInTheDocument();
     });
   });

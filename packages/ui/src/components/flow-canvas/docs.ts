@@ -31,7 +31,7 @@ export const docs = {
     },
   },
   "FlowWorkspace.Panel": {
-    description: "One inspector section on the 24px gutter: a title with actions beside it, a line of description, then the fields.",
+    description: "One inspector section on the gutter: a title with actions beside it, a line of description, then the fields.",
     props: {
       actions: "Buttons beside the title, such as Remove step.",
       children: "The fields, 20px apart.",

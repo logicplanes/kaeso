@@ -403,8 +403,8 @@ describe("MemberSheet", () => {
     await waitFor(() => expect(within(grid()).getAllByRole("row")).toHaveLength(1));
     await user.clear(screen.getByRole("searchbox", { name: "Search members" }));
     await user.type(screen.getByRole("searchbox", { name: "Search members" }), "nobody");
-    expect(await screen.findByText("No members match")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear search and role" }));
+    expect(await screen.findByText("No members match “nobody”")).toBeInTheDocument();
+    await user.click(within(grid()).getByRole("button", { name: "Clear search" }));
     await waitFor(() => expect(within(grid()).getAllByRole("row")).toHaveLength(3));
     await user.type(screen.getByRole("searchbox", { name: "Search members" }), "NORTH");
     await user.click(screen.getByRole("button", { name: "Clear search" }));
@@ -419,7 +419,8 @@ describe("MemberSheet", () => {
     projectData({ members: [me()] });
     await renderApp(projectPath("members?role=role_gone"));
     expect(await screen.findByRole("combobox", { name: "Role" })).toHaveTextContent("role_gone");
-    expect(await screen.findByText("No members match")).toBeInTheDocument();
+    expect(await screen.findByText("No members match these filters")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
   });
 
   it("opens the project's audit log at the member's changes and the changes to them, with View project audit log", async () => {

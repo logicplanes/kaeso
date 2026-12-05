@@ -460,7 +460,25 @@ pub struct AccessContext {
     pub project_grant: Option<Grant>,
 }
 
+// Every request in an organization reads this first, and it only reads, so it goes again on
+// another connection when a failover broke the first.
 pub async fn access_context(
+    pool: &sqlx::PgPool,
+    org_id: Uuid,
+    user_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<Option<AccessContext>, StoreError> {
+    let first = access_context_on(&mut *pool.acquire().await?, org_id, user_id, project_id).await;
+    match first {
+        Err(e) if e.lost_connection() => {
+            tracing::warn!(error = %e, "a read lost its PostgreSQL connection; reading again on another");
+            access_context_on(&mut *pool.acquire().await?, org_id, user_id, project_id).await
+        }
+        found => found,
+    }
+}
+
+async fn access_context_on(
     db: &mut sqlx::PgConnection,
     org_id: Uuid,
     user_id: Option<Uuid>,

@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import { catalogs } from "./scripts/catalogs.mjs";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), catalogs()],
   resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "happy-dom",

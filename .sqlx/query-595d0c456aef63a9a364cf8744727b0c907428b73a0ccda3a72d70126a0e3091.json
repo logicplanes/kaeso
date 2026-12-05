@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT bytes, COALESCE(\n             CASE WHEN jsonb_typeof(input -> 'max_completion_tokens') = 'number'\n               THEN (input ->> 'max_completion_tokens')::numeric END,\n             CASE WHEN jsonb_typeof(input -> 'max_tokens') = 'number'\n               THEN (input ->> 'max_tokens')::numeric END\n           )::bigint AS max_out\n           FROM dataset_items WHERE dataset_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bytes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "dataset_items",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "max_out",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "595d0c456aef63a9a364cf8744727b0c907428b73a0ccda3a72d70126a0e3091"
+}

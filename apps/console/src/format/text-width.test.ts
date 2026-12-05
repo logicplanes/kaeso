@@ -16,46 +16,18 @@ describe("textWidth in a browser", () => {
     vi.resetModules();
   });
 
-  it("measures with the cells' font", async () => {
-    const fonts: string[] = [];
+  it("estimates even where a canvas could measure, so a width doesn't change when the web font arrives", async () => {
     vi.stubGlobal(
       "OffscreenCanvas",
       class {
         getContext() {
-          return {
-            set font(value: string) {
-              fonts.push(value);
-            },
-            measureText: (text: string) => ({ width: text.length * 5 }),
-          };
+          return { font: "", measureText: (text: string) => ({ width: text.length * 5 }) };
         }
       },
     );
     vi.resetModules();
-    const measured = await import("./text-width");
-    expect(measured.textWidth("Key created")).toBe(55);
-    expect(fonts).toEqual([`14px ${getComputedStyle(document.body).fontFamily}`]);
-  });
-
-  it("estimates without a canvas", async () => {
-    vi.stubGlobal("OffscreenCanvas", undefined);
-    vi.resetModules();
-    const estimated = await import("./text-width");
-    expect(estimated.textWidth("Key")).toBeCloseTo(3 * 7.4);
-  });
-
-  it("estimates when the canvas has no 2D context", async () => {
-    vi.stubGlobal(
-      "OffscreenCanvas",
-      class {
-        getContext() {
-          return null;
-        }
-      },
-    );
-    vi.resetModules();
-    const estimated = await import("./text-width");
-    expect(estimated.textWidth("Key")).toBeCloseTo(3 * 7.4);
+    const browser = await import("./text-width");
+    expect(browser.textWidth("Key created")).toBeCloseTo(11 * 7.4);
   });
 });
 

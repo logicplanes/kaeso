@@ -8,7 +8,7 @@
 - Keep the patch as small as that allows. No refactoring, renaming or formatting of unrelated code.
 - Refuse bad input; never drop data silently. A request KPP can't carry goes back to the app as an error in its own format.
 - Keep the gateway's invariants: no `unwrap`, `expect`, `panic!` or panicking indexing outside tests; no `unsafe`; secrets stay in their redacting types; money stays `Decimal`; every query on an organization's data filters by the organization from the authenticated context.
-- A fix to a Platform API endpoint keeps exactly one right per endpoint. When a fix changes the API's shape, it also updates `openapi.json` (`cargo run -q -p kaeso -- openapi > openapi.json`) and the console.
+- A fix to a Platform API endpoint keeps exactly one right per endpoint. When a fix changes the API's shape, it also updates `openapi.json` (`cargo run -q -p kaeso-gateway -- openapi > openapi.json`) and the console.
 
 ## Code style
 

@@ -68,6 +68,10 @@ Die Menüs der Seitenleiste und der Kalender laden außerdem, sobald die Seite u
 - Geben Sie Code, den der Einstiegspunkt importiert, den aber erst spätere Seiten nutzen, ein eigenes Modul.
 - Laden Sie, was das erste Zeichnen nicht braucht, erst bei Gebrauch oder sobald die Seite untätig ist.
 
+Deutsche und chinesische Texte laden ebenso nach Route: Der Einstiegspunkt enthält keine, die ersten Texte einer Sprache laden vor dem ersten Zeichnen, und jede Route bringt die Texte mit, die ihr Code zeigen kann ([Kataloge nach Route](../translations.md#kataloge-nach-route)).
+
+Die Prüfung zählt das gzip-komprimierte JavaScript, das eine Route zuerst lädt, auf Englisch und, mit den Texten, die sie zuerst laden, auf Deutsch und Chinesisch. Jeden Inhalts-Hash in einem Dateinamen misst sie als Platzhalter gleicher Länge, der nur von der Datei abhängt, auf die der Name zeigt: Der Hash eines Chunks ändert sich, sobald sich ein Chunk ändert, den er importiert, und neue Hashes komprimieren etwas anders, sodass eine Änderung an anderer Stelle die Zahl einer Route um bis zu 0,1 kB verschieben würde. Jede Zeile nennt, wie viele Bytes bis zur Obergrenze bleiben oder wie viele darüber liegen.
+
 ## Fehler
 
 Jeder Fehler ist ein Toast; Fehler erscheinen nie im Seiteninhalt.

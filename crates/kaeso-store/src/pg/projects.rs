@@ -1,3 +1,4 @@
+use ipnet::IpNet;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -17,6 +18,7 @@ pub struct Project {
     pub archived_at: Option<OffsetDateTime>,
     pub created_at: OffsetDateTime,
     pub avatar: Option<String>,
+    pub allowed_networks: Vec<IpNet>,
 }
 
 pub async fn insert(
@@ -43,7 +45,7 @@ pub async fn get(
 ) -> Result<Option<Project>, StoreError> {
     Ok(sqlx::query_as!(
         Project,
-        "SELECT id, org_id, name, content_logging, keep_media, max_key_lifetime_days, retries, archived_at, created_at, avatar \
+        "SELECT id, org_id, name, content_logging, keep_media, max_key_lifetime_days, retries, archived_at, created_at, avatar, allowed_networks \
          FROM projects WHERE org_id = $1 AND id = $2",
         org_id,
         id
@@ -74,7 +76,7 @@ pub async fn get_for_update(
 ) -> Result<Option<Project>, StoreError> {
     Ok(sqlx::query_as!(
         Project,
-        "SELECT id, org_id, name, content_logging, keep_media, max_key_lifetime_days, retries, archived_at, created_at, avatar \
+        "SELECT id, org_id, name, content_logging, keep_media, max_key_lifetime_days, retries, archived_at, created_at, avatar, allowed_networks \
          FROM projects WHERE org_id = $1 AND id = $2 FOR NO KEY UPDATE",
         org_id,
         id
@@ -111,7 +113,7 @@ pub async fn set_keep_media(
 pub async fn update(db: impl PgExecutor<'_>, p: &Project) -> Result<(), StoreError> {
     sqlx::query!(
         "UPDATE projects SET name = $3, content_logging = $4, max_key_lifetime_days = $5, archived_at = $6, \
-         avatar = $7, retries = $8, updated_at = now() WHERE org_id = $1 AND id = $2",
+         avatar = $7, retries = $8, allowed_networks = $9, updated_at = now() WHERE org_id = $1 AND id = $2",
         p.org_id,
         p.id,
         p.name,
@@ -119,7 +121,8 @@ pub async fn update(db: impl PgExecutor<'_>, p: &Project) -> Result<(), StoreErr
         p.max_key_lifetime_days,
         p.archived_at,
         p.avatar,
-        p.retries
+        p.retries,
+        &p.allowed_networks
     )
     .execute(db)
     .await?;
@@ -137,7 +140,7 @@ pub async fn list(
 ) -> Result<Vec<Project>, StoreError> {
     Ok(sqlx::query_as!(
         Project,
-        "SELECT p.id, p.org_id, p.name, p.content_logging, p.keep_media, p.max_key_lifetime_days, p.retries, p.archived_at, p.created_at, p.avatar \
+        "SELECT p.id, p.org_id, p.name, p.content_logging, p.keep_media, p.max_key_lifetime_days, p.retries, p.archived_at, p.created_at, p.avatar, p.allowed_networks \
          FROM projects p WHERE p.org_id = $1 \
          AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM project_memberships m WHERE m.project_id = p.id AND m.user_id = $2)) \
          AND ($6::uuid[] IS NULL OR p.id = ANY($6)) \

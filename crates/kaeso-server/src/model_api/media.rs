@@ -210,6 +210,7 @@ pub(super) fn units_of_request(r: &ImageRequest) -> MediaUnits {
         size: r.size.as_ref().map(|s| s.as_wire().to_owned()),
         quality: r.quality.as_ref().map(|q| q.as_wire().to_owned()),
         resolution: r.resolution.clone(),
+        style: kaeso_core::cost::image_style(r),
         ..MediaUnits::default()
     }
 }

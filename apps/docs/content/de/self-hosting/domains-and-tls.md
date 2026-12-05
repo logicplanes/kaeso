@@ -29,6 +29,18 @@ HTTPS-Anfragen können eine Minute lang scheitern, während Caddy das Zertifikat
 
 Caddy bewahrt seine Zertifikate im Volume `caddy_data` auf. Mit `KAESO_DOMAIN=localhost` signiert er stattdessen eines mit seiner eigenen lokalen Zertifizierungsstelle ([Auf dem eigenen Rechner ausprobieren](installation.md#auf-dem-eigenen-rechner-ausprobieren)).
 
+## Schlüsselaustausch
+
+Caddy bietet zuerst den hybriden Post-Quanten-Schlüsselaustausch `X25519MLKEM768` an, der ML-KEM-768 mit X25519 verbindet, und danach `x25519`, `secp256r1` und `secp384r1`. Browser und SDKs mit ML-KEM nutzen ihn, sodass ein Mitschnitt ihres Verkehrs später nicht mit einem Quantencomputer entschlüsselt werden kann; alle anderen Clients verbinden sich weiterhin. Das Gateway macht es bei jeder Verbindung, die es öffnet, genauso: zu Anbietern, KPMR, der Update-Prüfung, Webhooks, MCP-Servern, Identitätsanbietern und seinen Datenbanken.
+
+Mit denselben TLS-Einstellungen, die das Gateway verwendet, prüfen Sie, worauf sich eine Adresse einigt:
+
+```bash
+docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+```
+
+Es gibt die TLS-Version, den Schlüsselaustausch, ob er Post-Quanten-sicher ist, und den Schlüssel des Zertifikats aus. Ohne Adressen prüft es jede Adresse, die die Einstellungen nennen: KPMR, den Release-Feed, ClickHouse, Valkey, den Trace-Collector, Mail mit implizitem TLS und die Basis-URL jedes Anbieters. `--ca` fügt eine PEM-Datei mit Zertifizierungsstellen hinzu, denen es vertraut, und mit `--require-post-quantum` endet es mit 1, wenn sich nicht jede Adresse auf einen Post-Quanten-Schlüsselaustausch geeinigt hat. [`kaeso_tls_key_exchanges_total`](monitoring.md#metriken) zählt die Schlüsselaustausche der Verbindungen, die das Gateway öffnet. [Post-Quanten-Kryptografie](post-quantum.md) erklärt, was das schützt, was von anderen abhängt und wie Sie es prüfen.
+
 ## Eigenen Reverse Proxy verwenden
 
 Um Kaeso hinter einem Proxy oder Load Balancer zu betreiben, den Sie schon haben, schalten Sie Caddy ab und veröffentlichen Gateway und Konsole auf der Loopback-Adresse:
@@ -58,10 +70,10 @@ Agenten melden sich über `/oauth/` und `/.well-known/oauth-` an und rufen dann 
 
 Richten Sie den Proxy für Kaeso ein:
 
-- Schalten Sie die Pufferung von Antworten für `/v1/` und `/v1beta/` ab, damit gestreamte Antworten die Apps sofort erreichen.
-- Lassen Sie WebSocket-Upgrades auf `/v1/` durch, damit ElevenLabs-Apps [Echtzeit-Sitzungen](../api/elevenlabs.md#echtzeit-sitzungen) öffnen können.
+- Schalten Sie die Pufferung von Antworten für jeden Pfad ab, den Sie an das Gateway leiten, damit gestreamte Antworten die Apps sofort erreichen und die Antworten im Playground und die [laufenden Anfragen](../console/request-logs.md#laufende-anfragen-beobachten) im Anfrageprotokoll die Konsole live erreichen.
+- Lassen Sie WebSocket-Upgrades auf `/v1/` durch, damit Apps Echtzeit-Sitzungen mit [ElevenLabs](../api/elevenlabs.md#echtzeit-sitzungen) und [OpenAI](../api/model-api.md#echtzeit-sitzungen) öffnen können.
 - Lassen Sie Anfragekörper bis zur höchsten [Größengrenze](configuration.md#anfrage--und-antwortkörper) des Gateways durch, standardmäßig 64 MiB, etwa mit `client_max_body_size` bei nginx. Einen größeren Körper beantwortet das Gateway mit 413 im Format der App. Es liest jeden Körper bis zum Ende, bevor es antwortet, bis zu 1 GiB, auch einen, den es ungelesen ablehnt, sodass ein Proxy, der ihn streamt, etwa Traefik, die 413 oder die Ablehnung weitergibt.
-- Geben Sie `X-Forwarded-For` weiter, und setzen Sie `KAESO_TRUSTED_PROXIES` in `.env` auf die genaue Adresse Ihres Proxys. Nur von dort glaubt das Gateway den Header. Standardmäßig vertraut das Compose-Paket Loopback und dem Netzwerk `edge`, `EDGE_SUBNET`. Ein Proxy auf dem Server, der die Ports oben aufruft, erreicht das Gateway von der ersten Adresse von `EDGE_SUBNET` aus, standardmäßig `172.30.83.1`. Hinter einem Proxy, dem es nicht vertraut, sehen Protokolle und die [Drosselung von API-Schlüsseln](configuration.md#drosselung-von-api-schlüsseln) jeden Client als den Proxy.
+- Geben Sie `X-Forwarded-For` weiter, und setzen Sie `KAESO_TRUSTED_PROXIES` in `.env` auf die genaue Adresse Ihres Proxys. Nur von dort glaubt das Gateway den Header. Standardmäßig vertraut das Compose-Paket Loopback und dem Netzwerk `edge`, `EDGE_SUBNET`. Ein Proxy auf dem Server, der die Ports oben aufruft, erreicht das Gateway von der ersten Adresse von `EDGE_SUBNET` aus, standardmäßig `172.30.83.1`. Hinter einem Proxy, dem es nicht vertraut, sehen Protokolle und die [Drosselung von API-Schlüsseln](configuration.md#drosselung-von-api-schlüsseln) jeden Client als den Proxy, und [erlaubte Netzwerke](../console/api-keys.md#erlaubte-netzwerke) prüfen die Adresse des Proxys statt die des Aufrufers.
 - Erreichen Personen Kaeso unter einer anderen Adresse als `https://` und `KAESO_DOMAIN`, setzen Sie `KAESO_PUBLIC_URL` in der `.env` auf diese Adresse.
 - Leiten Sie den Metrik-Port 9100 nie weiter.
 

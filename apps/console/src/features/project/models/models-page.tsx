@@ -311,44 +311,60 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           )}
           <AppFrame.Body padding="list">
             <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
-            {catalogue.isPending ? (
-              <List aria-label={common.models()} items={[]} loading />
-            ) : catalogue.isError ? (
+            {catalogue.isError ? (
               <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />
-            ) : filtered.length === 0 ? (
-              <Empty
-                {...(filtering ? { size: "md" as const, icon: icons.search } : { icon: icons.model })}
-                title={filtering ? t("models.noMatches", "No models match these filters") : t("models.empty", "No models yet")}
-                description={
-                  filtering
-                    ? t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")
-                    : t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")
-                }
-                actions={
+            ) : (
+              <List
+                aria-label={common.models()}
+                groups={groups}
+                loading={catalogue.isPending}
+                headings={{
+                  title: t("models.heading.model", "Model"),
+                  meta: (
+                    <span className="hidden items-center gap-8 md:flex">
+                      <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
+                      <span className="min-w-120 text-right">{t("models.heading.price", "Price per 1M")}</span>
+                    </span>
+                  ),
+                  date: t("models.field.released", "Released"),
+                }}
+                onOpen={(item) => setSearch({ model: item.id })}
+                ghost={{ leading: true, meta: 2 }}
+                empty={
                   filtering ? (
-                    <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
-                      {t("models.clearFilters", "Clear filters")}
-                    </Button>
+                    <Empty
+                      title={t("models.noMatches", "No models match these filters")}
+                      description={t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")}
+                      actions={
+                        <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
+                          {t("models.clearFilters", "Clear filters")}
+                        </Button>
+                      }
+                    />
                   ) : (
-                    <>
-                      <Button
-                        variant="primary"
-                        leadingIcon={icons.add}
-                        disabled={!canManage}
-                        {...(reason ? { disabledReason: reason } : {})}
-                        onClick={create.run}
-                      >
-                        {create.label}
-                      </Button>
-                      <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
-                        {t("models.readAbout", "Read about models")}
-                      </Link>
-                    </>
+                    <Empty
+                      title={t("models.empty", "No models yet")}
+                      description={t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")}
+                      actions={
+                        <>
+                          <Button
+                            variant="primary"
+                            leadingIcon={icons.add}
+                            disabled={!canManage}
+                            {...(reason ? { disabledReason: reason } : {})}
+                            onClick={create.run}
+                          >
+                            {create.label}
+                          </Button>
+                          <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
+                            {t("models.readAbout", "Read about models")}
+                          </Link>
+                        </>
+                      }
+                    />
                   )
                 }
               />
-            ) : (
-              <List aria-label={common.models()} groups={groups} onOpen={(item) => setSearch({ model: item.id })} />
             )}
           </AppFrame.Body>
         </>
@@ -444,7 +460,7 @@ function ModelMeta({ m, prices, shutdown }: { m: CatalogueModelView; prices: Pri
           </Text>
         )}
         <Tooltip content={cache ? t("models.priceWithCache", "{unit}; {cache}", { unit, cache }) : unit}>
-          <Text variant="small" tone="secondary" tabular tabIndex={0} className="min-w-96 text-right">
+          <Text variant="small" tone="secondary" tabular tabIndex={0} className="min-w-120 text-right">
             {priceLabel(f, prices)}
           </Text>
         </Tooltip>

@@ -485,3 +485,51 @@ async fn an_open_session_holds_a_request_of_a_request_budget() {
     send(&mut ws, json!({"text": ""})).await;
     until_closed(&mut ws).await;
 }
+
+#[tokio::test]
+async fn a_session_opens_only_from_the_allowed_networks() {
+    let (env, _) = env().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("ws://{}", listener.local_addr().unwrap());
+    let service = env
+        .app
+        .router
+        .clone()
+        .into_make_service_with_connect_info::<std::net::SocketAddr>();
+    tokio::spawn(async move { axum::serve(listener, service).await });
+    let org = &env.owner.org_id;
+    let path = format!(
+        "/v1/text-to-speech/{VOICE}/stream-input?model_id=eleven_flash_v2_5&output_format=mp3_44100_128"
+    );
+    let allow = async |networks: Value| {
+        let r = env
+            .app
+            .call(
+                axum::http::Method::PUT,
+                &format!("/orgs/{org}/security/allowed-networks"),
+                Some(json!({ "allowed_networks": networks })),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    };
+
+    allow(json!(["203.0.113.0/24", "2001:db8::/32"])).await;
+    let (status, body) = refusal(open(&base, &path, Some(&env.key)).await.err().unwrap());
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(
+        body["detail"]["message"],
+        "This API key is not allowed from `127.0.0.1`; ask an admin to add it."
+    );
+    assert!(
+        !env.mock
+            .received()
+            .iter()
+            .any(|r| r.path.contains("stream-input")),
+        "ElevenLabs was never asked"
+    );
+
+    allow(json!(["127.0.0.0/8"])).await;
+    let (mut ws, _) = open(&base, &path, Some(&env.key)).await.unwrap();
+    ws.close(None).await.unwrap();
+}

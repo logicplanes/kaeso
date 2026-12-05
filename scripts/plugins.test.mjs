@@ -10,7 +10,8 @@ const text = (path) => readFileSync(join(root, path), "utf8");
 const version = json("package.json").version;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// Claude Code installs plugins/kaeso from the plugin directory, Cursor installs plugins/kaeso-cursor.
+// Claude Code installs plugins/kaeso from the plugin directory, Grok Build (formerly Cursor) installs plugins/kaeso-cursor, a
+// folder name its marketplace listing points to.
 const CLAUDE = "plugins/kaeso";
 const CURSOR = "plugins/kaeso-cursor";
 
@@ -74,7 +75,7 @@ for (const [dir, manifest] of [
 
 // The plugin directory reads the icon from .claude-plugin/icon.png or from `icon`: a square PNG or JPEG of 512 to 2048 px
 // under 2 MB. Only plugin.json and the icon belong in .claude-plugin; every other file sits at the plugin's root.
-test("the Claude Code plugin has its listing icon next to its manifest, its links, and no Cursor files", () => {
+test("the Claude Code plugin has its listing icon next to its manifest, its links, and no Grok Build files", () => {
   const claude = json(`${CLAUDE}/.claude-plugin/plugin.json`);
   assert.equal(claude.icon, "./.claude-plugin/icon.png");
   assert.deepEqual(readdirSync(join(root, CLAUDE, ".claude-plugin")).sort(), ["icon.png", "plugin.json"]);
@@ -110,7 +111,7 @@ const ADDS_A_SERVER = [
     /customize\/connectors|admin-settings\/connectors|add-custom-connector|connectorUrl|custom connector/i,
     "Open **Customize** › **Connectors** and choose **Add custom connector**.",
   ],
-  ["the console's connect buttons", /\bAdd to (Claude|Cursor|VS Code)\b/i, "Choose **Add to Claude** in the console."],
+  ["the console's connect buttons", /\bAdd to (Claude|Cursor|Grok Build|VS Code)\b/i, "Choose **Add to Claude** in the console."],
   ["an MCP server configuration", /\.?\bmcp\.json\b|\bmcpServers\b|\/plugin configure|\buser_config\b/, "Set `${user_config.kaeso_mcp_url}` in `.mcp.json`."],
   [
     "a step that adds or connects a server",
@@ -150,7 +151,7 @@ test("the Release workflow's Tag job fast-forwards claude-plugin, the branch the
   assert.ok(tag.indexOf("refs/heads/claude-plugin") > tag.indexOf('git push origin "refs/tags/v$VERSION"'), "after the tag");
 });
 
-test("the Cursor plugin asks for the instance's address and reaches its MCP server there", () => {
+test("the Grok Build plugin asks for the instance's address and reaches its MCP server there", () => {
   const cursor = json(`${CURSOR}/.cursor-plugin/plugin.json`);
   assert.match(cursor.logo, /^[\w/-]+\.svg$/);
   assert.match(text(join(CURSOR, cursor.logo)), /^<svg [^>]*viewBox="0 0 512 512"/);
@@ -162,7 +163,35 @@ test("the Cursor plugin asks for the instance's address and reaches its MCP serv
   }
 });
 
-test("the Cursor plugin ships the Claude Code plugin's skills unchanged", () => {
+// The MCP server names each tool after its method and route, as `route_name` in crates/kaeso-server/src/mcp/tools.rs
+// does, and offers only operations an agent may call, plus show_usage_stats, which draws its own view.
+test("every tool the skills name is one the MCP server offers", () => {
+  const singular = (w) => (w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.endsWith("ases") ? w.slice(0, -2) : w.endsWith("ss") ? w : w.replace(/s$/, ""));
+  const routeName = (method, path) => {
+    const segments = path.replace("/platform/v1", "").split("/").filter(Boolean);
+    const words = [];
+    for (let i = 0; i < segments.length; i += 1) {
+      const next = segments[i + 1];
+      if (!segments[i].startsWith("{") && next?.startsWith("{")) {
+        const one = singular(segments[i]);
+        words.push(one, ...(one === segments[i] ? [next.slice(1, -1)] : []));
+        i += 1;
+      } else words.push(segments[i].replace(/[{}]/g, ""));
+    }
+    if (words[0] === "org" && words[1] === "project") words.shift();
+    return [method, ...words].join("_").replaceAll("-", "_");
+  };
+  const offered = new Set(["show_usage_stats"]);
+  for (const [path, item] of Object.entries(json("openapi.json").paths))
+    for (const [method, op] of Object.entries(item)) if (op?.operationId && op.security?.some((req) => "agent" in req)) offered.add(routeName(method, path));
+  for (const name of readdirSync(join(root, CLAUDE, "skills"))) {
+    const named = [...skill(`${CLAUDE}/skills/${name}/SKILL.md`).body.matchAll(/`((?:get|post|put|patch|delete|show)_[a-z_]+)`/g)].map((m) => m[1]);
+    assert.ok(named.length >= 20, `${name} names ${named.length} tools`);
+    for (const tool of named) assert.ok(offered.has(tool), `${name} names ${tool}, which the MCP server doesn't offer`);
+  }
+});
+
+test("the Grok Build plugin ships the Claude Code plugin's skills unchanged", () => {
   const skills = (dir) => readdirSync(join(root, dir, "skills")).sort();
   assert.deepEqual(skills(CURSOR), skills(CLAUDE));
   for (const name of skills(CLAUDE)) assert.equal(text(`${CURSOR}/skills/${name}/SKILL.md`), text(`${CLAUDE}/skills/${name}/SKILL.md`), name);

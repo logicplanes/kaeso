@@ -5,12 +5,12 @@ description: How the codecs carry reasoning, its settings and its signatures bet
 order: 3
 ---
 
-Anthropic signs its thinking blocks, OpenAI encrypts its reasoning items, and Gemini puts thought signatures on the parts of its replies. Opaque reasoning (signatures, encrypted content, item ids) is only ever replayed to the dialect and provider that issued it.
+Anthropic signs its thinking blocks, OpenAI encrypts its reasoning items, and Gemini puts thought signatures on the parts of its replies. Opaque reasoning (signatures, encrypted content, item ids) is only ever replayed to a provider that can verify it. That is the dialect and provider that issued it, or for a Claude model's thinking any platform that serves Claude ([signatures across models](#signatures-across-models)).
 
 ## Which reasoning is replayed
 
 - **In requests,** readable reasoning text and summaries going to another dialect are dropped as a hint. The [reasoning blob](#reasoning-blobs) next to them restores the original block when the conversation returns to its provider.
-- **Without a signature,** an Anthropic `thinking` block read from Anthropic Messages goes back to Anthropic as received, in requests and replies. An absent `signature` stays absent and `signature: ""` stays `""`. Unsigned Anthropic reasoning that wasn't read from Anthropic Messages, such as a block built by code, has nothing to replay and is left out.
+- **Without a signature,** an Anthropic `thinking` block read from Anthropic Messages goes back as received, in requests and replies. An absent `signature` stays absent and `signature: ""` stays `""`. A Claude model gets no such block, since Claude refuses them ([thinking Claude refuses](#thinking-claude-refuses)). Unsigned Anthropic reasoning that wasn't read from Anthropic Messages, such as a block built by code, has nothing to replay and is left out.
 - **In replies,** reasoning of another dialect is shown in the app's own reasoning shape where it has one. There, the original block travels in a reasoning blob, so it reaches its origin again on the next turn. OpenAI Chat apps have no such shape, so the gateway keeps their reasoning between turns.
 
 ## Effort and budget
@@ -80,7 +80,7 @@ The reply's `kaeso-adapted` header names the change by the app's field, such as 
 
 OpenAI returns readable reasoning only when the request sets `reasoning.summary`, and Claude Opus 4.7 and later return thinking blocks with empty text unless the request sets `thinking.display: "summarized"`. So, except for token counting:
 
-- a request from another dialect with a reasoning summary (`auto`, `concise`, `detailed`), or a Chat Completions request with OpenRouter's `reasoning` object and without `exclude: true`, and thinking on goes to Anthropic with `display: "summarized"`;
+- a request from another dialect with a reasoning summary (`auto`, `concise`, `detailed`), or a Chat Completions request with OpenRouter's `reasoning` object and without `exclude: true`, and thinking on goes to Anthropic with `display: "summarized"`. So does a Chat Completions request with a `reasoning_effort` other than `none`, but only to a Claude model;
 - an Anthropic Messages request with thinking on (`enabled`, `adaptive`, or an effort other than `none`) and a `display` other than `omitted`, or a Chat Completions request with OpenRouter's `reasoning` object and without `exclude: true`, goes to OpenAI Responses with `summary: "auto"`.
 
 The gateway also tells the encoders whether the target model reasons (`EgressCtx::reasoning`, from the catalogue's `reasoning`). With `Some(true)`:
@@ -90,7 +90,7 @@ The gateway also tells the encoders whether the target model reasons (`EgressCtx
 
 Gemini returns thoughts only with `includeThoughts: true`, which a request from another dialect gets with a reasoning summary, with Anthropic thinking whose `display` isn't `omitted`, or with OpenRouter's `reasoning` object on Chat Completions without `exclude: true` ([Gemini API](gemini.md#thinking)).
 
-Requests without reasoning settings, the effort `none`, and models that don't reason or aren't known never get reasoning switched on. Standard OpenAI Chat apps (`reasoning_effort` or no `reasoning`) ask for no summaries and see no reasoning in replies. Chat apps sending OpenRouter's `reasoning` object without `exclude: true` get readable reasoning in `message.reasoning` and streamed `delta.reasoning`. With `exclude: true`, no summaries are requested and reasoning is hidden from Chat and Responses replies while keeping `reasoning_tokens` in usage.
+Requests without reasoning settings, the effort `none`, and models that don't reason or aren't known never get reasoning switched on. Chat apps without reasoning settings ask for no summaries and see no reasoning in replies. Chat apps that send a `reasoning_effort` other than `none` get Claude's thinking summaries, and other formats' readable reasoning, in `message.reasoning_content` and streamed `delta.reasoning_content`. DeepSeek, vLLM and the Grok Build TUI use that field. Claude bills the same thinking tokens with or without summaries. OpenAI Responses targets get no summary for these apps, since OpenAI refuses summaries to organizations it hasn't verified. Chat apps sending OpenRouter's `reasoning` object without `exclude: true` get readable reasoning in `message.reasoning` and streamed `delta.reasoning`. With `exclude: true`, no summaries are requested and reasoning is hidden from Chat and Responses replies while keeping `reasoning_tokens` in usage.
 
 Providers that serve Chat Completions return readable reasoning in a field of their own, such as DeepSeek's `reasoning_content` or Groq's `reasoning`, without being asked for a summary. Their chat profile names the field (`reasoning_fields`, [provider profiles](openai-chat-providers.md#provider-profiles)), so the reasoning becomes a KPP reasoning block: Anthropic Messages apps get it as a `thinking` block and Responses apps as a reasoning item with a summary, each with the original block in a [reasoning blob](#reasoning-blobs).
 
@@ -135,6 +135,8 @@ Both request decoders recognise a blob wherever it sits (`continuity::unwrap_rea
 - **Never mistaken for provider data.** The prefix contains `:`, which is in neither the base64 alphabet of Anthropic signatures nor the base64url alphabet of OpenAI's encrypted content. A value with the prefix that doesn't decode is kept as the provider's own opaque data, and the provider then refuses it, so nothing is dropped silently.
 - **Not encrypted or signed by Kaeso.** It holds what the app already saw, and data only the issuing provider can verify.
 
+Reasoning of the app's own dialect travels in a blob too when someone other than the format's own vendor wrote it ([sealed reasoning](#sealed-reasoning)).
+
 Requests from other dialects ask OpenAI Responses for `include: ["reasoning.encrypted_content"]` when they set an effort other than `none` or a thinking budget. They also ask for it when they turn thinking on for a model the gateway knows reasons ([readable reasoning and summaries](#readable-reasoning-and-summaries)). Otherwise Kaeso can't tell that the model reasons, and OpenAI refuses encrypted reasoning for models that don't. Since these requests carry `store: false` ([Responses storage and ids](cross-format.md#responses-storage-and-ids)), reasoning without encrypted content is not sent to OpenAI, which couldn't resolve its item id.
 
 ### Reasoning kept by the gateway
@@ -148,3 +150,39 @@ Chat Completions has no field for reasoning, and KPP does not invent one. The re
 The encoders replay restored blocks to their own provider only. For Anthropic, a request that replays them asks Anthropic to drop a block whose conversation changed instead of refusing the request ([Anthropic Messages](anthropic-messages.md)).
 
 A Responses app that doesn't send `store: false` may point to a reply's reasoning and messages with `item_reference` items instead of sending them back. For such an app the gateway keeps every reasoning block before a tool call (`continuity::items_for_tool_calls`, `ReasoningCollector::every`), the ones its reply carried as reasoning items, signed or not, since DeepSeek, for one, needs its plain reasoning back. It also keeps the text right before each call, one list of parts per message item, as plain text (`CarriedReasoning::messages`), where the project allows responses stored at the provider (`Carry::text`); text after the last call isn't kept. The Responses decoder reads an `item_reference` to a reasoning item as a `Block::Reasoning`, and one to a message as an empty `Block::Text`, that stands for it (`openai_responses::reference`). The gateway puts the text back first (`continuity::resolve_message_references`), before the request's guardrails, which check it as any other text. The references before each call take the text kept right before that call. `continuity::resolve_kept_references` puts the kept reasoning of the turn's tool calls before each call, and each kept message, in order, where its reference stands. It leaves out references to reasoning in turns without tool calls. It names the first reference it has nothing for (`continuity::Unresolved`), which the gateway refuses: reasoning or text that isn't kept, or a message outside a tool turn. A Responses provider that keeps nothing of the request could look reasoning up only by id, so kept reasoning with neither text nor encrypted content answers its reference there but isn't sent.
+
+## Signatures across models
+
+Each reasoning block records where it came from: its dialect, its provider and the model family from the catalogue, such as `claude-opus` or `deepseek-flash` (`Origin::family`). The gateway sets the family from KPMR on every request (`EgressCtx::with_family`). A block then goes back only to a model that can verify it (`cross::reasoning_replayable`):
+
+| Reasoning from | Goes back to |
+| --- | --- |
+| A Claude model | Every Claude model on every platform: Anthropic, Amazon Bedrock, Google Cloud, or a gateway that serves Claude |
+| Another model | Its own provider, and never a Claude model |
+| An app, with no recorded origin | Every provider of its dialect |
+
+Anthropic documents that thinking signatures work on every platform that serves Claude. A Claude model drops another Claude model's blocks it can't read without refusing the request. A signature it can't decrypt, though, always gets a 400 ([thinking](https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption)).
+
+### Sealed reasoning
+
+An app sends back what it got, without knowing who wrote it. So raw data in an Anthropic Messages app's `signature` reads as Claude's, and in an OpenAI Responses app's `encrypted_content` as OpenAI's. Reasoning of the app's own dialect that another model wrote therefore reaches the app sealed (`ReplyPolicy::Seal`, `cross::sealed_reasoning`):
+
+- For Anthropic Messages apps, signed thinking of a known model that isn't Claude, such as DeepSeek's or Kimi's on their Messages APIs.
+- For OpenAI Responses apps, reasoning with encrypted content from a provider other than OpenAI, such as xAI's.
+
+A sealed block looks as the provider sent it, except that its signature or encrypted content is a [reasoning blob](#reasoning-blobs). The request decoders restore the original from it, which then goes back only to its own provider. Thinking without a signature has nothing to seal and goes as sent. A stream with sealed reasoning isn't passed through as it came (`passthrough::for_stream`).
+
+An app may move the blob into another format's field. The Grok Build TUI (formerly Cursor's CLI) does: after a switch from Grok to Claude, it sends each Grok reasoning item's `encrypted_content` as a thinking `signature`. Kaeso recognises its blob there, and the reasoning is left out for Claude.
+
+The way back goes the same way: after a switch from Claude to Grok, the TUI sends each Claude thinking `signature` as a reasoning item's `encrypted_content`. A provider whose reasoning reaches apps sealed never wrote raw encrypted content an app sends, so a request to it leaves such an item out instead of getting 400 "Could not decrypt the provided encrypted_content". OpenAI, and a provider's model of an unknown family, still get it as sent.
+
+### Thinking Claude refuses
+
+A request to a Claude model also leaves out a `thinking` block:
+
+- without a signature or with `signature: ""`, as the Grok Build TUI sends for DeepSeek's `reasoning_content`;
+- whose signature is OpenAI's encrypted reasoning, a Fernet token that starts with `gAAAAA`.
+
+Kaeso can't tell where any other raw signature came from, so it goes as received, and Claude may refuse it with a 400. Kaeso doesn't send the request again without it, as it never tries a refused request again ([retries](../../api/errors.md#retries)).
+
+Like any reasoning a target can't replay, left-out thinking isn't named in `kaeso-left-out`. A long agent session holds hundreds of thinking blocks, too many to name in a header.

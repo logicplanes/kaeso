@@ -32,6 +32,7 @@ pub const EXTRAS_ALLOWLIST: &[(DialectId, Scope, &str)] = &[
     ),
     (DialectId::AnthropicMessages, "reasoning", "display"),
     (DialectId::OpenAiChat, "image", "image_url.detail"),
+    (DialectId::OpenAiChat, "image", "image_url.dimensions"),
     (DialectId::OpenAiChat, "document", "file.filename"),
     (DialectId::OpenAiChat, "request", "prompt_cache_key"),
     (DialectId::OpenAiResponses, "request", "prompt_cache_key"),
@@ -283,6 +284,19 @@ pub mod reasoning_map {
     }
 }
 
+// A Chat Completions app that asks for reasoning with `reasoning_effort` alone reads thinking as
+// `reasoning_content`, as DeepSeek, vLLM and the Grok Build TUI write it. Only Claude is asked for
+// it: OpenAI refuses reasoning summaries to organizations it hasn't verified.
+pub(crate) fn wants_chat_reasoning_content(cfg: &kaeso_kpp::ReasoningConfig) -> bool {
+    cfg.extras.is_from(DialectId::OpenAiChat)
+        && !cfg.exclude
+        && !crate::openai_chat::is_reasoning_object(cfg)
+        && cfg
+            .effort
+            .as_ref()
+            .is_some_and(|e| *e != ReasoningEffort::None)
+}
+
 pub(crate) fn wants_chat_reasoning(cfg: &kaeso_kpp::ReasoningConfig) -> bool {
     if cfg.exclude || !crate::openai_chat::is_reasoning_object(cfg) {
         return false;
@@ -311,8 +325,26 @@ pub fn is_droppable_value(origin: DialectId, scope: &str, key: &str, value: &Raw
         (DialectId::OpenAiResponses, "request", "text.verbosity") => {
             matches!(value.parse::<String>().as_deref(), Ok("low" | "high"))
         }
+        (DialectId::OpenAiChat, "image", "providerOptions") => grok_build_options(value),
+        (
+            DialectId::OpenAiChat,
+            "text" | "message" | "tool_call" | "tool_result",
+            "cache_control",
+        )
+        | (DialectId::OpenAiChat, "text", "message.cache_control") => {
+            crate::openai_chat::cache_control_hint(value).is_some()
+        }
         _ => false,
     }
+}
+
+// Grok Build (formerly Cursor) records an attached image's media type for its own backend,
+// `{"cursor": {"mimeType": "image/png"}}`, which the data URL carries too.
+fn grok_build_options(value: &RawJson) -> bool {
+    matches!(
+        value.parse::<serde_json::Map<String, serde_json::Value>>(),
+        Ok(options) if !options.is_empty() && options.keys().all(|k| k == "cursor")
+    )
 }
 
 /// Request fields that ask for nothing at these values, by origin, key and value as JSON text:
@@ -487,6 +519,29 @@ pub(crate) fn claude_code_hint(origin: DialectId, scope: &str, key: &str) -> Opt
     )
 }
 
+// A 400 whose message carries this token makes Claude Code send the request again without the
+// beta value and keep it out (https://code.claude.com/docs/en/llm-gateway-protocol, "Retry
+// without a rejected beta value").
+pub(crate) fn rejected_beta(
+    origin: DialectId,
+    scope: &str,
+    key: &str,
+    extras: &Extras,
+) -> Option<String> {
+    let prefix = match (origin, scope, key) {
+        (DialectId::AnthropicMessages, "request", "context_management") => "context-management-",
+        (DialectId::AnthropicMessages, "request", "output_config.task_budget") => "task-budgets-",
+        _ => return None,
+    };
+    let (_, betas) = extras
+        .headers()
+        .find(|(name, _)| *name == "anthropic-beta")?;
+    let value = betas.split(',').map(str::trim).find(|beta| {
+        beta.starts_with(prefix) && beta.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })?;
+    Some(format!("capability_rejected: beta_header:{value}"))
+}
+
 fn file_store(dialect: DialectId) -> &'static str {
     match dialect {
         DialectId::AnthropicMessages => "anthropic",
@@ -499,16 +554,52 @@ pub fn file_id_usable(origin: &Origin, target: &Origin) -> bool {
     file_store(origin.dialect) == file_store(target.dialect) && same_provider(origin, target)
 }
 
+/// Whether `target` can verify `opaque`: the same dialect, and the provider that issued it, or
+/// for a Claude model's thinking signatures any platform that serves Claude. Data whose origin
+/// names no provider or model family, such as an app's own history, goes to any provider of
+/// its dialect.
 pub fn opaque_replayable(opaque: &Opaque, target: &Origin) -> bool {
-    opaque.origin.dialect == target.dialect && same_provider(&opaque.origin, target)
+    opaque.origin.dialect == target.dialect && same_signer(&opaque.origin, target)
 }
 
+/// Whether `target` can take `block` back as its own reasoning: see [`opaque_replayable`].
 pub fn reasoning_replayable(block: &ReasoningBlock, target: &Origin) -> bool {
     let origin_ok = block
         .origin
         .as_ref()
-        .is_some_and(|o| o.dialect == target.dialect && same_provider(o, target));
+        .is_some_and(|o| o.dialect == target.dialect && same_signer(o, target));
     origin_ok && block.opaque.iter().all(|o| opaque_replayable(o, target))
+}
+
+// OpenAI's `encrypted_content` is a Fernet token: the version byte 0x80, then a big-endian
+// timestamp, so it starts with `gAAAAA` (https://github.com/fernet/spec/blob/master/Spec.md).
+pub(crate) fn openai_encrypted(data: &str) -> bool {
+    data.starts_with("gAAAAA")
+}
+
+/// Whether a model family of the catalogue is one of Claude's, such as `claude-opus`.
+pub fn is_claude_family(family: &str) -> bool {
+    family == "claude" || family.starts_with("claude-")
+}
+
+fn claude(o: &Origin) -> Option<bool> {
+    o.family.as_deref().map(is_claude_family)
+}
+
+/// Whether `target` is a Claude model the catalogue knows.
+pub(crate) fn claude_model(target: &Origin) -> bool {
+    claude(target) == Some(true)
+}
+
+// Claude's thinking signatures verify on every platform that serves Claude and nowhere else
+// (https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption); a Claude
+// model drops another Claude model's blocks it can't read instead of refusing them.
+fn same_signer(a: &Origin, b: &Origin) -> bool {
+    match (claude(a), claude(b)) {
+        (Some(true), Some(true)) if a.dialect == DialectId::AnthropicMessages => true,
+        (Some(x), Some(y)) if x != y => false,
+        _ => same_provider(a, b),
+    }
 }
 
 fn same_provider(a: &Origin, b: &Origin) -> bool {
@@ -960,7 +1051,7 @@ fn check_extras_with(
             None if path.is_empty() => sent.to_owned(),
             None => format!("{path}.{sent}"),
         };
-        return Err(foreign(
+        let mut err = foreign(
             feature,
             origin,
             target,
@@ -968,7 +1059,11 @@ fn check_extras_with(
             claude_code_hint(origin.dialect, scope, key).unwrap_or(
                 "Remove it, or send the request to a model served through its original format.",
             ),
-        ));
+        );
+        if let Some(token) = rejected_beta(origin.dialect, scope, key, extras) {
+            err.message = format!("{} {token}", err.message);
+        }
+        return Err(err);
     }
     Ok(())
 }
@@ -979,6 +1074,9 @@ pub enum ReplyPolicy {
     Keep,
     Carry,
     Omit,
+    /// Shown as the provider sent it, with its signature or encrypted content replaced by a
+    /// reasoning blob that names where it came from ([`sealed_reasoning`]).
+    Seal,
 }
 
 pub fn reply_policy(origin: Option<&Origin>, target: DialectId) -> ReplyPolicy {
@@ -991,6 +1089,7 @@ pub fn reply_policy(origin: Option<&Origin>, target: DialectId) -> ReplyPolicy {
 
 pub fn reasoning_reply_policy(origin: Option<&Origin>, target: DialectId) -> ReplyPolicy {
     match reply_policy(origin, target) {
+        ReplyPolicy::Keep if origin.is_some_and(sealed_reasoning) => ReplyPolicy::Seal,
         ReplyPolicy::Omit
             if matches!(
                 target,
@@ -1000,6 +1099,21 @@ pub fn reasoning_reply_policy(origin: Option<&Origin>, target: DialectId) -> Rep
             ReplyPolicy::Carry
         }
         other => other,
+    }
+}
+
+/// Whether reasoning of `origin` reaches an app of its own dialect sealed: with its signature or
+/// encrypted content in a reasoning blob, because the app would send the raw data back as the
+/// format's own vendor's, and so to a provider that refuses it. That is reasoning of a known
+/// model on Anthropic Messages that isn't Claude, such as DeepSeek's, and on OpenAI Responses
+/// from a provider other than OpenAI, such as xAI's.
+pub fn sealed_reasoning(origin: &Origin) -> bool {
+    match origin.dialect {
+        DialectId::AnthropicMessages => claude(origin) == Some(false),
+        DialectId::OpenAiResponses => {
+            origin.family.is_some() && origin.provider.as_deref().is_some_and(|p| p != "openai")
+        }
+        _ => false,
     }
 }
 
@@ -1359,5 +1473,104 @@ mod tests {
         let sig = Opaque::new(A, OpaqueKind::AnthropicThinkingSignature, "s");
         assert!(reply_opaque_visible(&sig, A));
         assert!(!reply_opaque_visible(&sig, C));
+    }
+
+    fn of(dialect: DialectId, provider: &str, family: &str) -> Origin {
+        Origin::new(dialect)
+            .with_provider(provider)
+            .with_family(family)
+    }
+
+    fn signed(origin: &Origin) -> ReasoningBlock {
+        let mut r = ReasoningBlock::new(origin.clone());
+        r.text.push("t".into());
+        r.opaque.push(Opaque::new(
+            origin.clone(),
+            OpaqueKind::AnthropicThinkingSignature,
+            "s",
+        ));
+        r
+    }
+
+    #[test]
+    fn claude_signatures_replay_on_every_platform_that_serves_claude_and_nowhere_else() {
+        let opus = signed(&of(A, "anthropic", "claude-opus"));
+        assert!(reasoning_replayable(
+            &opus,
+            &of(A, "amazon-bedrock", "claude-sonnet")
+        ));
+        assert!(reasoning_replayable(
+            &opus,
+            &of(A, "openrouter", "claude-haiku")
+        ));
+        assert!(!reasoning_replayable(
+            &opus,
+            &of(A, "deepseek", "deepseek-flash")
+        ));
+        assert!(!reasoning_replayable(&opus, &of(A, "openrouter", "kimi")));
+        assert!(reasoning_replayable(&opus, &Origin::new(A)));
+        assert!(!reasoning_replayable(
+            &opus,
+            &Origin::new(A).with_provider("custom")
+        ));
+
+        let deepseek = signed(&of(A, "deepseek", "deepseek-flash"));
+        assert!(reasoning_replayable(
+            &deepseek,
+            &of(A, "deepseek", "deepseek-pro")
+        ));
+        assert!(!reasoning_replayable(
+            &deepseek,
+            &of(A, "anthropic", "claude-opus")
+        ));
+        assert!(!reasoning_replayable(
+            &deepseek,
+            &of(A, "moonshotai", "kimi")
+        ));
+
+        let unknown = signed(&Origin::new(A));
+        for target in [
+            of(A, "anthropic", "claude-opus"),
+            of(A, "deepseek", "deepseek-flash"),
+        ] {
+            assert!(reasoning_replayable(&unknown, &target));
+        }
+    }
+
+    #[test]
+    fn reasoning_is_sealed_where_its_app_would_send_it_back_as_another_vendors() {
+        let sealed = |o: Origin| reasoning_reply_policy(Some(&o), o.dialect);
+        let r = DialectId::OpenAiResponses;
+        assert_eq!(
+            sealed(of(A, "deepseek", "deepseek-flash")),
+            ReplyPolicy::Seal
+        );
+        assert_eq!(sealed(of(A, "openrouter", "kimi")), ReplyPolicy::Seal);
+        assert_eq!(sealed(of(A, "anthropic", "claude-opus")), ReplyPolicy::Keep);
+        assert_eq!(
+            sealed(of(A, "openrouter", "claude-sonnet")),
+            ReplyPolicy::Keep
+        );
+        assert_eq!(
+            sealed(Origin::new(A).with_provider("deepseek")),
+            ReplyPolicy::Keep
+        );
+        assert_eq!(sealed(of(r, "xai", "grok")), ReplyPolicy::Seal);
+        assert_eq!(sealed(of(r, "azure", "gpt-luna")), ReplyPolicy::Seal);
+        assert_eq!(sealed(of(r, "openai", "gpt-luna")), ReplyPolicy::Keep);
+        assert_eq!(
+            sealed(Origin::new(r).with_provider("xai")),
+            ReplyPolicy::Keep
+        );
+        assert_eq!(
+            sealed(of(C, "deepseek", "deepseek-flash")),
+            ReplyPolicy::Keep
+        );
+        assert_eq!(
+            reasoning_reply_policy(Some(&of(A, "deepseek", "deepseek-flash")), r),
+            ReplyPolicy::Carry
+        );
+        assert!(is_claude_family("claude-mythos"));
+        assert!(!is_claude_family("claudette"));
     }
 }

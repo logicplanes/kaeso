@@ -57,12 +57,12 @@ def stop(process: subprocess.Popen) -> None:
 @pytest.fixture(scope="session")
 def gateway():
     subprocess.run(
-        ["cargo", "build", "--quiet", "-p", "kaeso", "-p", "kaeso-testkit", "--bins"],
+        ["cargo", "build", "--quiet", "-p", "kaeso-gateway", "-p", "kaeso-testkit", "--bins"],
         cwd=ROOT,
         check=True,
     )
     LOGS.mkdir(parents=True, exist_ok=True)
-    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso")
+    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso-gateway")
     mcp_addr = f"127.0.0.1:{free_port()}"
     port = free_port()
     url = f"http://localhost:{port}"
@@ -86,6 +86,7 @@ def gateway():
         KAESO_MASTER_KEYS=subprocess.check_output([kaeso, "master-key", "generate"], text=True).strip(),
         KAESO_MAIL_TRANSPORT="log",
         KAESO_KPMR_SYNC="false",
+        KAESO_USAGE_REPORT="off",
         KAESO_LOG_FORMAT="json",
         KAESO_MCP_SERVERS_ALLOWED_NETWORKS="127.0.0.0/8",
     )

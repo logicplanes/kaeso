@@ -1175,12 +1175,14 @@ pub const PROVIDERS: &[Provider] = &[
             .tool_schema_root(ToolSchemaRoot::TypedObjectUnions)
             .tool_patterns(ToolPatterns::Compiled)
             .forced_tool_without_thinking()
+            .reasoning_on_tool_calls()
             .json_mode(),
         responses: ResponsesProfile::compatible("DeepSeek"),
         messages: MessagesProfile::compatible("DeepSeek")
             .refusing(&["top_k", "container", "mcp_servers"])
             .without_custom_tool_type()
-            .forced_tool_without_thinking(),
+            .forced_tool_without_thinking()
+            .thinking_on_tool_turns(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -2078,7 +2080,8 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed).
         messages: MessagesProfile::compatible("Gemini Enterprise Agent Platform")
             .refusing(&["mcp_servers", "container"])
-            .raw_predict(),
+            .raw_predict()
+            .with_eager_input_streaming(),
         gemini: GeminiProfile::AGENT_PLATFORM,
         account: None,
         routes: &[
@@ -3488,7 +3491,8 @@ pub const PROVIDERS: &[Provider] = &[
         // The Claude features Anthropic lists as unavailable on bedrock-runtime
         // (https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy).
         messages: MessagesProfile::compatible("Amazon Bedrock")
-            .refusing(&["mcp_servers", "container"]),
+            .refusing(&["mcp_servers", "container"])
+            .with_eager_input_streaming(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -6148,6 +6152,20 @@ mod tests {
             !provider("openai")
                 .unwrap()
                 .refuses_key("Incorrect API key provided: sk-…")
+        );
+    }
+
+    #[test]
+    fn only_the_platforms_that_serve_claude_itself_stream_tool_input_as_written() {
+        let streaming: Vec<&str> = PROVIDERS
+            .iter()
+            .filter(|p| p.dialects.contains(&DialectId::AnthropicMessages))
+            .filter(|p| p.messages.eager_input_streaming)
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(
+            streaming,
+            ["anthropic", "gemini-agent-platform", "amazon-bedrock"]
         );
     }
 

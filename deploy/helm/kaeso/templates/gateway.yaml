@@ -67,6 +67,8 @@ spec:
           {{- end }}
           volumeMounts:
             {{- include "kaeso.gatewayMounts" . | nindent 12 }}
+            - name: usage-spool
+              mountPath: /var/lib/kaeso/spool
           # The gateway stops taking connections at the signal, before every node has stopped
           # sending it new ones; the pause lets the Service drop it first.
           {{- if .Values.gateway.preStopSeconds }}
@@ -102,6 +104,13 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
       volumes:
         {{- include "kaeso.gatewayVolumes" (dict "root" . "configMap" (printf "%s-config" $fullname)) | nindent 8 }}
+        - name: usage-spool
+          {{- with .Values.gateway.usageSpool.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
       {{- with .Values.gateway.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

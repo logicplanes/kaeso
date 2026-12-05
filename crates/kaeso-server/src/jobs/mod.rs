@@ -202,13 +202,27 @@ pub fn all() -> Vec<Job> {
                     let videos = crate::model_api::videos::look_after(&s).await;
                     let images = crate::model_api::generations::look_after(&s).await;
                     let ((videos, running_videos), (images, running_images)) = (videos?, images?);
-                    let (billed, running) = (videos + images, running_videos + running_images);
+                    let (ended, running) = (videos + images, running_videos + running_images);
                     Ok(Ran::of(
-                        format!("{billed} billed, {running} running"),
-                        billed + running > 0,
+                        format!("{ended} ended, {running} running"),
+                        ended + running > 0,
                     ))
                 })
             },
+        },
+        // Hourly; `saml_metadata::EVERY` decides which connections are due.
+        Job {
+            name: "saml_metadata",
+            every: Duration::from_secs(3600),
+            lock: 16,
+            run: |s| Box::pin(crate::services::saml_metadata::run(s)),
+        },
+        // Often, so an eval's next calls start soon after its last ones end.
+        Job {
+            name: "evals",
+            every: Duration::from_secs(5),
+            lock: 17,
+            run: |s| Box::pin(async move { crate::services::evals::step(&s).await }),
         },
         // Shorter than `RENEW_AHEAD`, so an account in use never waits for its renewal.
         Job {
@@ -271,7 +285,9 @@ pub async fn tick(state: &AppState, job: Job) {
     }
 }
 
-pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) {
+/// Returns the replica beat's task, which ends once this gateway has left the replica count.
+pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) -> tokio::task::JoinHandle<()> {
+    let beat = spawn_beat(state, shutdown);
     for job in all() {
         let state = state.clone();
         let shutdown = shutdown.clone();
@@ -292,6 +308,24 @@ pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) {
             }
         });
     }
+    beat
+}
+
+// Every process notes that it runs, outside the jobs' locks, so the usage report's replica count
+// sees each one. Leaving happens here too, after the last beat, so a beat can't bring it back.
+fn spawn_beat(state: &AppState, shutdown: &CancellationToken) -> tokio::task::JoinHandle<()> {
+    let state = state.clone();
+    let shutdown = shutdown.clone();
+    tokio::spawn(async move {
+        loop {
+            crate::services::usage_report::beat(&state).await;
+            tokio::select! {
+                () = shutdown.cancelled() => break,
+                () = tokio::time::sleep(crate::services::usage_report::BEAT) => {}
+            }
+        }
+        crate::services::usage_report::leave(&state).await;
+    })
 }
 
 #[cfg(test)]

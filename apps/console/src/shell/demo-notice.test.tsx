@@ -37,7 +37,7 @@ describe("a demo install", () => {
     signedIn({ session: whoAmI({ demo: true }) });
     await renderApp(`/orgs/${ORG}`, { locale: "de" });
     const { link, text } = await notice("installieren Sie Kaeso");
-    expect(text).toBe("Dies ist eine schreibgeschützte Demo mit Beispieldaten; installieren Sie Kaeso, um eigene Anbieter zu verbinden.");
+    expect(text).toBe("Dies ist eine schreibgeschützte Demo mit Beispieldaten. installieren Sie Kaeso, um eigene Anbieter zu verbinden.");
     expect(link).toHaveAttribute("href", "https://docs.kaeso.app/de/self-hosting/installation");
   });
 });

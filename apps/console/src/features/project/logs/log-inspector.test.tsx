@@ -1,17 +1,20 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { logEntryQuery } from "~/api/queries/logs";
+import { Route as LogsRoute } from "~/routes/_app/orgs/$org/projects/$project/logs";
 import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
-import { apiError, on, page } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const sheet = () => screen.findByRole("dialog", { name: /^\d{3}/ });
 const section = (container: HTMLElement, name: string) => within(container).getByRole("heading", { name }).closest("section") as HTMLElement;
 const noSection = (container: HTMLElement, name: string) => expect(within(container).queryByRole("heading", { name })).not.toBeInTheDocument();
 const openTab = async (user: { click: (el: Element) => Promise<void> }, name: string) => {
-  await user.click(within(await sheet()).getByRole("tab", { name }));
+  await user.click(await within(await sheet()).findByRole("tab", { name }));
   return within(await sheet()).findByRole("tabpanel");
 };
 
@@ -224,6 +227,31 @@ describe("LogInspector", () => {
     const sheetEl = await sheet();
     expect(await within(sheetEl).findByText("No price for what it made")).toBeInTheDocument();
     expect(within(sheetEl).getAllByText("Unknown").length).toBeGreaterThan(0);
+  });
+
+  it("says the cost of a job Kaeso ended without hearing from its provider is unknown, and why", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ cost: "0", cost_known: false, status: 504 })],
+      entries: [
+        logEntry({
+          endpoint: "videos/expired",
+          status: 504,
+          error_kind: "timeout",
+          error_message: "Kaeso stopped waiting a day after the video started; it couldn't ask its provider.",
+          cost: "0",
+          cost_known: false,
+          cost_basis: "reported",
+        }),
+      ],
+    });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const sheetEl = await sheet();
+    expect(await within(sheetEl).findByText("Kaeso couldn't ask the provider how the job ended")).toBeInTheDocument();
+    expect(within(sheetEl).getAllByText("Unknown").length).toBeGreaterThan(0);
+    expect(within(section(sheetEl, "Outcome")).queryByText(/Message from/)).toBeNull();
+    expect(within(sheetEl).getByText("Kaeso stopped waiting a day after the video started; it couldn't ask its provider.")).toBeInTheDocument();
   });
 
   it("says when a cost comes from the audio length Kaeso read from the file", async () => {
@@ -439,12 +467,30 @@ describe("LogInspector", () => {
               retried: false,
             },
           ],
+          route_choices: [
+            {
+              path: "route",
+              by: "latency",
+              branch: 1,
+              explored: false,
+              branches: [
+                { model: "anthropic/claude-sonnet-4-5", value: 812, samples: 37 },
+                { model: "openai/gpt-5", value: 304, samples: 52 },
+              ],
+            },
+            { path: "route.fallback", by: "cost", branch: 0, explored: true, branches: [{ model: null, value: null, samples: null }] },
+          ],
         }),
       ],
     });
     await renderApp(projectPath("logs?log=req_0001"));
     const route = section(await sheet(), "Route");
     expect(route).toHaveTextContent("Aliassturdy");
+    expect(route).toHaveTextContent("Lowest latency: branch 2");
+    expect(route).toHaveTextContent("Branch 1, anthropic/claude-sonnet-4-5: 812 ms over 37 requests");
+    expect(route).toHaveTextContent("Branch 2, openai/gpt-5: 304 ms over 52 requests");
+    expect(route).toHaveTextContent("Lowest cost: branch 1, tried to be measured");
+    expect(route).toHaveTextContent("Branch 1, —: No number yet");
     expect(route).toHaveTextContent("Tried first529Overloadedanthropic/claude-sonnet-4-5Failed after 1.2 s");
   });
 
@@ -581,6 +627,38 @@ describe("LogInspector", () => {
     await user.click(within(dialog).getByRole("link", { name: /checkout-web/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`${base}/keys`));
     expect(router.state.location.search).toEqual({ key: "key_web" });
+  });
+
+  it("names the prompt a request was filled in from, opens it and narrows the list to its version", async () => {
+    signedIn();
+    projectData();
+    const prompt = { id: "prompt_support", name: "support-reply", version: 3 };
+    logsData({
+      rows: [logRow({ prompt }), logRow({ id: "req_0002", prompt: { ...prompt, version: 2 } }), logRow({ id: "req_0003" })],
+      entries: [logEntry({ prompt })],
+    });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("Promptsupport-reply v3");
+    expect(within(route).getByRole("link", { name: "support-reply v3" })).toHaveAttribute(
+      "href",
+      `/orgs/${ORG}/projects/${PROJECT}/prompts?prompt=prompt_support`,
+    );
+    await user.click(within(route).getByRole("button", { name: "Show only requests with this prompt version" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_0001", prompt: "prompt_support", prompt_version: 3 }));
+    const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
+    expect(await within(toolbar).findByRole("group", { name: "Filter: Prompt" })).toHaveTextContent("support-reply");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Prompt version" })).toHaveTextContent("v3");
+  });
+
+  it("shows a prompt it can't open as text", async () => {
+    signedIn({ projectRights: without("prompts.view") });
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry({ prompt: { id: "prompt_support", name: "support-reply", version: 1 } })] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("Promptsupport-reply v1");
+    expect(within(route).queryByRole("link", { name: "support-reply v1" })).not.toBeInTheDocument();
   });
 
   it("names the client app the user agent names, with its version", async () => {
@@ -770,8 +848,51 @@ describe("LogInspector", () => {
     on("GET", "orgs/:org/projects/:project/logs/:log", apiError(403, "permission_denied", "You can't open this request."));
     await renderApp(projectPath("logs?log=req_0001"));
 
-    const dialog = await screen.findByRole("dialog", { name: "Request" });
+    const dialog = await sheet();
     expect(await within(dialog).findByText("Couldn't load this request.")).toBeInTheDocument();
+  });
+
+  it("waits in the route for a request its address opens, and not for one opened from the list", async () => {
+    logsData({ rows: [logRow()], entries: [logEntry()] });
+    const queryClient = new QueryClient();
+    const loader = LogsRoute.options.loader as unknown as (ctx: unknown) => Promise<void>;
+    const ctx = (search: Record<string, unknown>) => ({ context: { queryClient }, params: { org: ORG, project: PROJECT }, deps: {}, location: { search } });
+    await loader(ctx({}));
+    expect(queryClient.getQueryData(logEntryQuery(ORG, PROJECT, "req_0001").queryKey)).toBeUndefined();
+    await loader(ctx({ log: "req_0001" }));
+    expect(queryClient.getQueryData(logEntryQuery(ORG, PROJECT, "req_0001").queryKey)).toMatchObject({ id: "req_0001" });
+    // A filter changed with the request open runs the loader again; the request it already has doesn't hold it.
+    await loader(ctx({ log: "req_0001" }));
+    expect(requests("GET", "orgs/:org/projects/:project/logs/:log").filter((r) => r.path.endsWith("/req_0001"))).toHaveLength(1);
+  });
+
+  it("draws the header from the list's row while a request opened from the list loads", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()] });
+    on("GET", "orgs/:org/projects/:project/logs/:log", () => new Promise(() => {}));
+    const { user } = await renderApp(projectPath("logs"));
+    await user.click((await within(await screen.findByRole("grid", { name: "Requests" })).findAllByRole("gridcell"))[0] as HTMLElement);
+
+    const dialog = await sheet();
+    expect(within(dialog).getByText("/v1/chat/completions · req_0001")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Open in Playground" })).toBeDisabled();
+    expect(within(dialog).queryByRole("tab", { name: "Request" })).not.toBeInTheDocument();
+  });
+
+  it("keeps Open in Playground for a request it can't open, disabled with the reason, and has a linked request in the first frame", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry()] });
+    await renderApp(projectPath("logs?log=req_0001"));
+
+    // The route waited for the request its address opens, so the sheet's header is final as soon as the page is drawn.
+    const dialog = screen.getByRole("dialog", { name: /^\d{3}/ });
+    expect(within(dialog).getByText("/v1/chat/completions · req_0001")).toBeInTheDocument();
+    await within(dialog).findByRole("tab", { name: "Request" });
+    const open = within(dialog).getByRole("button", { name: "Open in Playground" });
+    expect(open).toHaveAttribute("aria-disabled", "true");
+    expect(open).toHaveAttribute("aria-description", "This request's content wasn't logged");
   });
 
   it("opens the request in the Playground with its model and settings, its last message in the composer", async () => {

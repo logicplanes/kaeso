@@ -46,6 +46,18 @@ pub struct MessagesProfile {
     /// as Anthropic's API does. A provider that reads `type` only as a server tool's, as
     /// DeepSeek does, gets the app's tools without it; they mean the same.
     pub custom_tool_type: bool,
+    /// Whether the provider streams a tool's input as Claude writes it when a tool sets
+    /// `eager_input_streaming`, as Anthropic's API, Amazon Bedrock and Google Cloud do
+    /// (<https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming>).
+    /// Kaeso then sets it on the tools of a streamed request from another format, whose apps
+    /// expect a call's arguments as they are written, as OpenAI's APIs stream them. A
+    /// provider without it buffers each argument until Claude has written all of it.
+    pub eager_input_streaming: bool,
+    /// Whether the provider needs a thinking block in every assistant message with a tool
+    /// call while it thinks, as DeepSeek does (400 "The `content[].thinking` in the thinking
+    /// mode must be passed back to the API"). A message whose thinking it didn't write, such
+    /// as another model's after a switch or an alias fallback, gets an empty one.
+    pub thinking_on_tool_turns: bool,
 }
 
 /// The video media types MiniMax takes in a `video` block's base64 source: `MediaSource`'s
@@ -101,14 +113,27 @@ impl MessagesProfile {
         video_media_types: &[],
         forced_tool_without_thinking: false,
         custom_tool_type: true,
+        eager_input_streaming: true,
+        thinking_on_tool_turns: false,
     };
 
-    /// Another provider's Messages API, as Anthropic's until a setting says otherwise.
+    /// Another provider's Messages API, as Anthropic's until a setting says otherwise, except
+    /// that tools are sent without `eager_input_streaming`
+    /// ([`MessagesProfile::eager_input_streaming`]).
     pub const fn compatible(provider: &'static str) -> Self {
         MessagesProfile {
             provider,
+            eager_input_streaming: false,
             ..MessagesProfile::ANTHROPIC
         }
+    }
+
+    /// The provider streams a tool's input as Claude writes it
+    /// ([`MessagesProfile::eager_input_streaming`]).
+    #[must_use]
+    pub const fn with_eager_input_streaming(mut self) -> Self {
+        self.eager_input_streaming = true;
+        self
     }
 
     /// Refuses these fields; each call replaces the list.
@@ -150,6 +175,14 @@ impl MessagesProfile {
     #[must_use]
     pub const fn forced_tool_without_thinking(mut self) -> Self {
         self.forced_tool_without_thinking = true;
+        self
+    }
+
+    /// The provider needs a thinking block on every assistant tool call
+    /// ([`MessagesProfile::thinking_on_tool_turns`]).
+    #[must_use]
+    pub const fn thinking_on_tool_turns(mut self) -> Self {
+        self.thinking_on_tool_turns = true;
         self
     }
 
@@ -242,6 +275,9 @@ pub(crate) fn apply(d: &mut Draft<'_>, profile: &MessagesProfile) -> Result<(), 
                 let mut err = profile.refused(other);
                 if let Some(hint) = cross::claude_code_hint(D, "request", other) {
                     err.message = format!("{} {hint}", err.message);
+                }
+                if let Some(token) = cross::rejected_beta(D, "request", other, &r.extras) {
+                    err.message = format!("{} {token}", err.message);
                 }
                 return Err(err);
             }

@@ -33,11 +33,11 @@ const VSCODE_CONFIG = ".vscode/mcp.json";
 const CLIENTS: readonly ClientMark[] = ["claude", "chatgpt", "cursor", "github-copilot"];
 
 const clientName = (client: ClientMark): string =>
-  client === "claude" ? "Claude" : client === "chatgpt" ? "ChatGPT" : client === "cursor" ? "Cursor" : "GitHub Copilot";
+  client === "claude" ? "Claude" : client === "chatgpt" ? "ChatGPT" : client === "cursor" ? "Grok Build" : "GitHub Copilot";
 
-// Install links as Cursor and VS Code document them: https://cursor.com/docs/context/mcp/install-links and
+// Install links as Grok Build and VS Code document them: https://docs.grok.com/build/agents-window/mcp/install-links and
 // https://code.visualstudio.com/docs/copilot/guides/mcp-developer-guide
-const cursorLink = (url: string): string => `cursor://anysphere.cursor-deeplink/mcp/install?name=kaeso&config=${btoa(JSON.stringify({ url }))}`;
+const grokBuildLink = (url: string): string => `cursor://anysphere.cursor-deeplink/mcp/install?name=kaeso&config=${btoa(JSON.stringify({ url }))}`;
 const vscodeLink = (url: string): string => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "kaeso", type: "http", url }))}`;
 
 function Steps({ client, url }: { client: ClientMark; url: string }) {
@@ -52,9 +52,14 @@ function Steps({ client, url }: { client: ClientMark; url: string }) {
     return <Text>{t("project.tools.chatgptSteps", "In ChatGPT, open Settings › Apps & Connectors, create a connector and paste the portal address.")}</Text>;
   if (client === "cursor")
     return (
-      <Button variant="primary" fullWidth href={cursorLink(url)} target="_self">
-        {t("account.addToCursor", "Add to Cursor")}
-      </Button>
+      <div className="flex flex-col gap-12">
+        <Button variant="primary" fullWidth href={grokBuildLink(url)} target="_self">
+          {t("account.addToGrokBuild", "Add to Grok Build")}
+        </Button>
+        <Text variant="small" tone="secondary">
+          {t("account.connectGrokBuildSignIn", "Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings.")}
+        </Text>
+      </div>
     );
   return (
     <div className="flex flex-col gap-12">

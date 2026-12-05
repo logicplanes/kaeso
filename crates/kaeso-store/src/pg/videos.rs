@@ -146,6 +146,27 @@ pub async fn unsettled(
     .await?)
 }
 
+/// Up to `limit` videos nobody has billed that started at or before `before`, oldest first.
+pub async fn overdue(
+    db: impl PgExecutor<'_>,
+    before: OffsetDateTime,
+    limit: i64,
+) -> Result<Vec<VideoRow>, StoreError> {
+    Ok(sqlx::query_as!(
+        VideoRow,
+        "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, \
+         model, upstream_model, dialect, upstream_id, request_id, params, prices, status, progress, \
+         error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, \
+         tags, user_agent, alias, line, playground \
+         FROM videos WHERE accounted_at IS NULL AND created_at <= $1 \
+         ORDER BY created_at, id LIMIT $2",
+        before,
+        limit
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 /// The starting requests of the videos nobody has billed yet that started after `since`.
 pub async fn unsettled_requests(
     db: impl PgExecutor<'_>,

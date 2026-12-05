@@ -1,10 +1,10 @@
 ---
 title: API keys
 description: Create keys for apps and scripts, limit what they can do, and turn them off.
-order: 6
+order: 3
 ---
 
-Apps and scripts call Kaeso with an API key. A key belongs to a member or a service account in one project, and acts with their rights there. Its own model access and limits can narrow it further.
+Give each app and script its own API key, and limit what it may call and spend. A key belongs to a member or a service account in one project, and acts with their rights there. Its own model access and limits can narrow it further.
 
 ## Create a key
 
@@ -75,6 +75,32 @@ A key also stops working when it expires, when its project is archived, and when
 
 **API keys** in your [account](account.md) lists your own keys across every project, where you can disable, enable or archive them. You create new keys in a project.
 
+## Allowed networks
+
+A list of allowed networks limits where keys work from. The organization, a project, a key and a platform key can each hold one, of up to 50 IPv4 or IPv6 networks in CIDR form, such as `203.0.113.0/24` or `2001:db8::/32`. A single address counts as a network of one.
+
+| List         | Where you set it                        | Who sets it                                                                     |
+| ------------ | --------------------------------------- | ------------------------------------------------------------------------------- |
+| Organization | **Organization settings**, **Security** | **Set allowed networks**, from a console session                                |
+| Project      | The project's **Settings**              | **Set allowed networks** in the project, from a console session                 |
+| Key          | The key's sheet                         | **Manage all keys**                                                             |
+| Platform key | The platform key's details              | **Create platform keys** and every right of the Admin role, from a console session |
+
+A request passes only when the caller's address is inside every list that is set: the organization's, the project's and the key's. A platform key follows the organization's list and its own. An empty list adds no limit of its own.
+
+A list only narrows the lists above it, so Kaeso refuses a network outside them: a project's networks lie inside the organization's, and a key's inside both. The organization can always narrow its own list. What that leaves out of a lower list lets nobody in, and rotating such a key still works.
+
+Changing the organization's, a project's or a platform key's list needs a sign-in from the last 15 minutes. API keys can't change these lists, so a leaked key can't widen where it works. A key with platform access can set the list of a key in its project, and give a key it creates or rotates a list, but only inside its own. A rotated key keeps its list.
+
+Kaeso checks every request a key authenticates: the model API with its files, batches and realtime WebSockets, the Platform API and the MCP portal. A refused request gets a 403 that names the caller's address. The request log records refused model requests, and `kaeso_ip_allowlist_refusals_total` counts every refusal by list ([health and metrics](../self-hosting/monitoring.md)). A changed list applies to the next request on every gateway.
+
+Agents and MCP portal sign-ins hold tokens that work wherever their client runs, as a key does, so they follow the organization's and the project's lists too: an agent's call in an organization or one of its projects, and every call of a portal sign-in, passes only from inside them. A client that reaches Kaeso from its maker's servers, such as Claude on the web, then works only if the lists hold those servers' addresses. Console sessions aren't checked, so a list never locks anyone out of the console, where it can be changed. Source keys and SCIM tokens aren't checked either. Before you save a list that leaves out your own address, the console asks, because the API keys, agents and portal sign-ins you use from there stop working.
+
+> [!IMPORTANT]
+> The list is only as good as `KAESO_TRUSTED_PROXIES`. Kaeso reads the caller's address from `X-Forwarded-For` only when a trusted proxy sends it, and never from `Forwarded` or other headers. Trust too much and a caller can claim any address; trust too little and every caller looks like your proxy ([reverse proxies](../self-hosting/domains-and-tls.md)).
+
+During a rolling update, gateways of an earlier release don't check the lists yet.
+
 ## Platform keys
 
 Platform keys are for scripts and infrastructure that manage the whole organization, such as Terraform. A platform key starts with `sk-kso-org-`. It acts with the Admin role's rights in the organization and every project, and never calls models.
@@ -82,9 +108,9 @@ Platform keys are for scripts and infrastructure that manage the whole organizat
 1. In **Organization settings**, open **Platform keys** and choose **Create platform key**.
 2. Say what uses the key, and when it expires. The choices and the organization's maximum key lifetime are the same as for API keys.
 
-Creating a platform key needs the right **Create platform keys**, a console session and a recent sign-in. You disable, enable and archive platform keys like API keys, with the right **Disable platform keys**; a platform key that a person disabled is enabled only by a person.
+Creating a platform key needs the right **Create platform keys**, every right of the Admin role, a console session and a recent sign-in. A role that holds every Admin right counts, whatever it's called; without all of them, **Create platform key**, **Rotate** and editing a key's allowed networks stay disabled and say so. You disable, enable and archive platform keys like API keys, with the right **Disable platform keys**; a platform key that a person disabled is enabled only by a person.
 
-**Rotate** in a platform key's menu works like [rotating an API key](#rotate-a-key) and keeps the key's name. It needs both rights, a console session and a recent sign-in.
+**Rotate** in a platform key's menu works like [rotating an API key](#rotate-a-key) and keeps the key's name. It needs both rights, every right of the Admin role, a console session and a recent sign-in.
 
 Choose a platform key to open its details: who created it and when, when it expires, when it was last used, its id, and the actions of its menu. After a rotation, **Replaced by** and **Rotated from** link the old and the new key, which share a name. A platform key named in the organization's audit log opens the same details.
 

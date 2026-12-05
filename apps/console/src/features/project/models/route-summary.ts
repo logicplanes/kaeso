@@ -13,8 +13,8 @@ function chain(route: RouteStep): string[] | undefined {
   return out;
 }
 
-function shape(route: RouteStep): { conditions: number; splits: number; models: Set<string> } {
-  const count = { conditions: 0, splits: 0, models: new Set<string>() };
+function shape(route: RouteStep): { conditions: number; splits: number; bests: number; models: Set<string> } {
+  const count = { conditions: 0, splits: 0, bests: 0, models: new Set<string>() };
   const visit = (s: RouteStep | null | undefined) => {
     if (!s) return;
     if (s.type === "model") {
@@ -26,6 +26,11 @@ function shape(route: RouteStep): { conditions: number; splits: number; models: 
       visit(s.then);
       visit(s.else);
       return;
+    }
+    if (s.type === "best") {
+      count.bests++;
+      for (const b of s.branches) visit(b.step);
+      return visit(s.fallback);
     }
     count.splits++;
     for (const b of s.branches) visit(b.step);
@@ -43,6 +48,9 @@ export function routeSummary(route: RouteStep, models: ReadonlyMap<string, Catal
   if (steps) return steps.map(name).join(" → ");
   const found = shape(route);
   const count = found.models.size;
+  if (found.bests > 0 && found.conditions === 0 && found.splits === 0)
+    return t("models.alias.byBest", "Picks the best of {count, plural, one {# model} other {# models}}", { count });
+  if (found.bests > 0) return t("models.alias.byMixed", "Routes to {count, plural, one {# model} other {# models}} by several steps", { count });
   if (found.conditions > 0 && found.splits > 0)
     return t("models.alias.byBoth", "Routes to {count, plural, one {# model} other {# models}} by conditions and splits", { count });
   if (found.conditions > 0) return t("models.alias.byConditions", "Routes to {count, plural, one {# model} other {# models}} by conditions", { count });

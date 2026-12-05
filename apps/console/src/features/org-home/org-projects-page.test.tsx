@@ -4,6 +4,12 @@ import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, project, signedIn, withRights } fro
 import { hoverReason, notifications, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+/** The search field's own clear circle, which shares its name with the empty state's Clear search. */
+function fieldClear() {
+  const button = screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"));
+  if (!button) throw new Error("the search field has no clear button");
+  return button;
+}
 
 const PATH = `/orgs/${ORG}/projects`;
 const PROJECTS = "orgs/:org/projects";
@@ -22,7 +28,7 @@ describe("organization projects", () => {
     const { user, router } = await renderApp(PATH);
     const zeta = await within(await list()).findByRole("gridcell", { name: /Zeta/ });
     expect(zeta.querySelector('img[src="/avatars/zeta.webp"]')).not.toBeNull();
-    expect(await titles()).toEqual(["AAlphaCreated 15 Oct 2026", "CCheckout assistantCreated 15 Oct 2026", "ZetaCreated 15 Oct 2026"]);
+    expect(await titles()).toEqual(["AlphaCreated 15 Oct 2026", "Checkout assistantCreated 15 Oct 2026", "ZetaCreated 15 Oct 2026"]);
     expect(within(await list()).queryByRole("button")).not.toBeInTheDocument();
     expect(requests("GET", PROJECTS)[0]?.query.get("include_archived")).toBe("true");
     await user.click(within(await list()).getByRole("gridcell", { name: /Alpha/ }));
@@ -54,9 +60,13 @@ describe("organization projects", () => {
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Projects" })).getAllByRole("gridcell")).toHaveLength(1));
     await user.clear(search);
     await user.type(search, "billing");
-    expect(await screen.findByText("No projects match")).toBeInTheDocument();
+    expect(await screen.findByText("No projects match “billing”")).toBeInTheDocument();
     expect(screen.getByText("Search by another project name.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await user.click(within(await list()).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    await user.type(search, "billing");
+    await user.click(fieldClear());
+    expect(search).toHaveValue("");
     expect(await within(await list()).findByRole("gridcell", { name: /Support triage/ })).toBeInTheDocument();
   });
 
@@ -196,7 +206,7 @@ describe("organization projects", () => {
     await user.click(await screen.findByRole("tab", { name: "All" }));
     await user.type(await screen.findByRole("searchbox", { name: "Search projects" }), "zzz");
     await user.click(screen.getByRole("tab", { name: "Active" }));
-    expect(await screen.findByRole("heading", { name: "No projects match" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No projects match “zzz”" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Search projects" })).toHaveValue("zzz");
     expect(screen.getByRole("button", { name: "Create project" })).toBeInTheDocument();
   });
@@ -223,7 +233,7 @@ describe("organization projects", () => {
       project({ id: "proj_c", name: "Charlie" }),
       project({ id: "proj_d", name: "Delta", archived_at: "2026-09-01T00:00:00Z" }),
     ];
-    const names = async () => (await titles()).map((t) => t?.replace(/^.|(\d[\d,]* requests?|No requests) in 30 days.*$/g, ""));
+    const names = async () => (await titles()).map((t) => t?.replace(/^D(?=Delta)|(\d[\d,]* requests?|No requests) in 30 days.*$/g, ""));
 
     function usage() {
       on("GET", PROJECTS, page(FOUR));
@@ -279,7 +289,7 @@ describe("organization projects", () => {
       on("GET", PROJECTS, page(FOUR));
       await renderApp(`${PATH}?sort=requests`);
       await within(await list()).findByRole("gridcell", { name: /Charlie/ });
-      expect((await titles()).map((t) => t?.slice(1, 6))).toEqual(["Alpha", "Bravo", "Charl"]);
+      expect((await titles()).map((t) => t?.slice(0, 5))).toEqual(["Alpha", "Bravo", "Charl"]);
       expect(screen.queryByRole("combobox", { name: "Sort" })).not.toBeInTheDocument();
     });
   });

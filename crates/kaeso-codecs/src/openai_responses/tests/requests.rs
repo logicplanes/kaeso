@@ -6,6 +6,28 @@ use serde_json::json;
 
 use super::*;
 
+// Requests an app sent back with item ids Kaeso invented in its replies, which no provider knows
+// and Kaeso never sends; they round-trip without those ids.
+const WITH_KAESO_ITEM_IDS: &[&str] = &["providers/xai/codex-freeform-after-apply-patch"];
+
+fn without_kaeso_item_ids(name: &str, body: &[u8]) -> Vec<u8> {
+    let mut v: serde_json::Value = serde_json::from_slice(body).unwrap();
+    let mut removed = 0;
+    for item in v["input"].as_array_mut().unwrap() {
+        let item = item.as_object_mut().unwrap();
+        if item
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(super::super::parts::is_kaeso_id)
+        {
+            item.remove("id");
+            removed += 1;
+        }
+    }
+    assert!(removed > 0, "{name} holds no Kaeso item id");
+    serde_json::to_vec(&v).unwrap()
+}
+
 #[test]
 fn every_request_fixture_round_trips() {
     for (folder, kind) in [
@@ -25,6 +47,11 @@ fn every_request_fixture_round_trips() {
                 INPUT_TOKENS_PATH
             };
             assert_eq!(enc.path, path);
+            let body = if WITH_KAESO_ITEM_IDS.contains(&name.as_str()) {
+                without_kaeso_item_ids(&name, &body)
+            } else {
+                body
+            };
             assert_json_eq(&name, &body, &enc.body);
         }
     }

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM usage_writes WHERE written_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71926035a3ad9b3b6dca7b40d76e8f29a1fd44588def82e7e2ae49595cdf4b8b"
+}

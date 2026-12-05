@@ -164,7 +164,7 @@ fn log(
                 .unwrap_or_default(),
         )
     });
-    state.tool_usage.add(
+    state.usage.add_tool_call(
         l.at,
         l.caller.org,
         l.caller.project,

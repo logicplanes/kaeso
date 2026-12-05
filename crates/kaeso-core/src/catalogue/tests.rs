@@ -9,7 +9,9 @@ use rust_decimal_macros::dec;
 use uuid::Uuid;
 
 use super::capability::{effort_levels, model_info, prepare};
-use super::resolve::{Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, Via};
+use super::resolve::{
+    Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, Via, spelling,
+};
 use super::route::Step;
 use super::*;
 use crate::id::CatalogueModelId;
@@ -680,6 +682,136 @@ fn names_resolve_alias_then_prefixed_then_native() {
     assert!(super::resolve::validate_alias_name("fast chat").is_err());
     assert!(super::resolve::validate_alias_name("gpt-4o\u{200B}").is_err());
     assert!(super::resolve::validate_alias_name("chat\u{202E}tset").is_err());
+}
+
+#[test]
+fn display_names_spell_out_as_alias_names() {
+    for (name, spelled) in [
+        ("opus-5.5", "opus-5.5"),
+        ("Opus 5.5", "opus-5.5"),
+        (" opus 5.5 ", "opus-5.5"),
+        ("OPUS_5.5", "opus-5.5"),
+        ("Opus  5.5", "opus-5.5"),
+        ("Opus\t5.5\n", "opus-5.5"),
+        ("Opus\u{00A0}5.5", "opus-5.5"),
+        ("Opus - 5.5", "opus-5.5"),
+        ("opus--5.5", "opus-5.5"),
+        ("opus_-_5.5", "opus-5.5"),
+        ("GPT-5.4 Mini", "gpt-5.4-mini"),
+        ("_fast", "-fast"),
+        ("fast_ ", "fast-"),
+        ("Über Modell", "über-modell"),
+        ("ΟΔΟΣ", "οδος"),
+        ("İzmir", "i\u{307}zmir"),
+        ("openai/GPT 4o", "openai/gpt-4o"),
+        ("", ""),
+        ("   ", ""),
+    ] {
+        assert_eq!(spelling(name), spelled, "{name:?}");
+        assert_eq!(
+            spelling(spelled),
+            spelled,
+            "{spelled:?} spells out as itself"
+        );
+    }
+}
+
+#[test]
+fn a_name_nothing_knows_reaches_the_alias_it_spells() {
+    let opus = entry("anthropic", "claude-opus-5-5");
+    let gpt = entry("openai", "gpt-4o");
+    let catalogue = Catalogue::new(
+        vec![opus.clone(), gpt.clone()],
+        vec![alias("opus-5.5", opus.id), alias("Fast_Chat", gpt.id)],
+    );
+    let r = |n: &str| target(&catalogue, n);
+    for name in [
+        "opus-5.5",
+        "Opus 5.5",
+        " opus 5.5 ",
+        "OPUS_5.5",
+        "Opus  5.5",
+        "opus--5.5",
+    ] {
+        assert_eq!(r(name), Ok((opus.id, None)), "{name:?}");
+    }
+    for name in [
+        "Fast_Chat",
+        "fast chat",
+        "Fast Chat",
+        "fast-chat",
+        "FAST-CHAT",
+    ] {
+        assert_eq!(r(name), Ok((gpt.id, None)), "{name:?}");
+    }
+    for name in ["Opus 5", "opus.5.5", "GPT-4o", "OpenAI/GPT-4o", "opus-5.5x"] {
+        assert_eq!(
+            r(name),
+            Err(ResolveError::NotInCatalogue(name.to_owned())),
+            "{name:?} spells no alias and is no exact model"
+        );
+    }
+}
+
+#[test]
+fn exact_names_come_before_spelled_out_ones() {
+    let gpt = entry("openai", "gpt-4o");
+    let mini = entry("openai", "gpt-4o-mini");
+    let claude = entry("anthropic", "claude-sonnet-4-5");
+    let twins = [entry("openai", "same"), entry("anthropic", "same")];
+    let catalogue = Catalogue::new(
+        vec![
+            gpt.clone(),
+            mini.clone(),
+            claude.clone(),
+            twins[0].clone(),
+            twins[1].clone(),
+        ],
+        vec![
+            alias("GPT_4o", claude.id),
+            alias("Gpt-4o-Mini", claude.id),
+            alias("SAME", claude.id),
+            alias("openai-gpt-4o", claude.id),
+        ],
+    );
+    let r = |n: &str| target(&catalogue, n);
+    assert_eq!(r("gpt-4o"), Ok((gpt.id, Some(Via::Native))));
+    assert_eq!(r("openai/gpt-4o"), Ok((gpt.id, Some(Via::Prefixed))));
+    assert_eq!(r("gpt-4o-mini"), Ok((mini.id, Some(Via::Native))));
+    assert_eq!(r("GPT_4o"), Ok((claude.id, None)));
+    assert_eq!(r("GPT 4o"), Ok((claude.id, None)));
+    assert_eq!(r("gpt 4o mini"), Ok((claude.id, None)));
+    assert!(
+        matches!(r("same"), Err(ResolveError::Ambiguous { .. })),
+        "a model id two providers serve stays ambiguous though an alias spells it"
+    );
+    assert_eq!(r("Same"), Ok((claude.id, None)));
+    assert_eq!(r("OpenAI GPT 4o"), Ok((claude.id, None)));
+}
+
+#[test]
+fn a_spelling_two_aliases_share_reaches_neither() {
+    let opus = entry("anthropic", "claude-opus-5-5");
+    let sonnet = entry("anthropic", "claude-sonnet-4-5");
+    let catalogue = Catalogue::new(
+        vec![opus.clone(), sonnet.clone()],
+        vec![alias("opus-5.5", opus.id), alias("Opus_5.5", sonnet.id)],
+    );
+    let r = |n: &str| target(&catalogue, n);
+    assert_eq!(r("opus-5.5"), Ok((opus.id, None)));
+    assert_eq!(r("Opus_5.5"), Ok((sonnet.id, None)));
+    let err = r("Opus 5.5").unwrap_err();
+    assert_eq!(
+        err,
+        ResolveError::SpelledLikeSeveral {
+            name: "Opus 5.5".into(),
+            aliases: vec!["opus-5.5".into(), "Opus_5.5".into()],
+        }
+    );
+    assert_eq!(
+        err.to_string(),
+        "`Opus 5.5` reads as several aliases: opus-5.5, Opus_5.5"
+    );
 }
 
 #[test]
@@ -2429,7 +2561,23 @@ fn linear_resolve(name: &str, entries: &[Entry], aliases: &[Alias]) -> Result<Fo
     if let Some(alias) = aliases.iter().find(|a| a.name == name) {
         return Ok(Found::Alias(alias.name.clone()));
     }
-    linear_model(name, entries).map(|(e, v)| Found::Model(std::ptr::from_ref(e), v))
+    match linear_model(name, entries) {
+        Err(ResolveError::NotInCatalogue(_)) => {
+            let alike: Vec<&Alias> = aliases
+                .iter()
+                .filter(|a| spelling(&a.name) == spelling(name))
+                .collect();
+            match alike.as_slice() {
+                [] => Err(ResolveError::NotInCatalogue(name.to_owned())),
+                [one] => Ok(Found::Alias(one.name.clone())),
+                many => Err(ResolveError::SpelledLikeSeveral {
+                    name: name.to_owned(),
+                    aliases: many.iter().map(|a| a.name.clone()).collect(),
+                }),
+            }
+        }
+        found => found.map(|(e, v)| Found::Model(std::ptr::from_ref(e), v)),
+    }
 }
 
 fn linear_model<'a>(name: &str, entries: &'a [Entry]) -> Result<(&'a Entry, Via), ResolveError> {
@@ -2468,7 +2616,18 @@ mod indexed {
 
     const PROVIDERS: &[&str] = &["openai", "anthropic", "deepseek", "a-b"];
     const MODELS: &[&str] = &["m1", "m2", "gpt-4o", "x/y", "m1/z", ""];
-    const NAMES: &[&str] = &["fast", "m1", "gpt-4o", "openai/m1", "x/y"];
+    const NAMES: &[&str] = &[
+        "fast",
+        "m1",
+        "gpt-4o",
+        "openai/m1",
+        "x/y",
+        "Fast",
+        "gpt_4o",
+        "GPT 4o",
+        " fast",
+        "M1",
+    ];
 
     fn id(n: u8) -> Uuid {
         Uuid::from_u128(u128::from(n))
@@ -3119,6 +3278,88 @@ fn media_prices_set_by_hand_are_checked() {
         &serde_json::from_str(r#"{"unit_prices":[{"per":"image","of":"output"}]}"#).unwrap(),
     );
     assert!(wrong.is_err());
+}
+
+#[test]
+fn prices_by_mode_style_voices_video_pixels_length_and_session_can_be_set_by_hand() {
+    let vercel = ProviderRef::from(provider::provider("vercel").unwrap());
+    let mut patched = Fields::default();
+    patched
+        .patch(
+            &serde_json::from_str(
+                r#"{"unit_prices":[
+                    {"per":"second","of":"output","usd":"0.392","mode":"pro","audio":true,"voice_control":true},
+                    {"per":"image","of":"output","usd":"0.08","style":"vector_illustration"},
+                    {"per":"image","of":"output","usd":"0.045","max_pixels":2610000},
+                    {"per":"second","of":"output","usd":"0.105","duration_above":15},
+                    {"per":"million_video_tokens","of":"output","usd":"4.3","input_video":true},
+                    {"per":"second","of":"session","usd":"0.0008334"}
+                ]}"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    patched.validate(&vercel).unwrap();
+    let units = patched.unit_prices.clone().unwrap();
+    assert_eq!(units[0].voice_control, Some(true));
+    assert_eq!(units[2].max_pixels, Some(2_610_000));
+    assert_eq!(units[3].duration_above, Some(15));
+    assert_eq!(units[4].input_video, Some(true));
+    let session_image = Fields {
+        unit_prices: Some(vec![UnitPrice {
+            per: "image".into(),
+            of: "session".into(),
+            usd: dec!(1),
+            ..UnitPrice::default()
+        }]),
+        ..Fields::default()
+    };
+    assert_eq!(
+        session_image.validate(&vercel).unwrap_err().field,
+        "unit_prices",
+        "only time is counted for a session"
+    );
+    let stripped = units[0].without_conditions();
+    assert_eq!(
+        (
+            stripped.mode,
+            stripped.audio,
+            stripped.voice_control,
+            stripped.usd
+        ),
+        (None, None, None, dec!(0.392))
+    );
+}
+
+#[test]
+fn kpmrs_strict_prices_join_its_other_prices_per_unit() {
+    let json = catalogue(
+        r#"{"vercel":{"id":"vercel","models":{"recraft/recraft-v3":{"id":"recraft/recraft-v3","kind":"image","modalities":{"input":["text"],"output":["image"]},"pricing":{"unit":"usd_per_million_tokens","per_unit":[{"per":"image","of":"input","usd":"0.01"}],"per_unit_strict":[{"per":"image","of":"output","usd":"0.04","style":null},{"per":"image","of":"output","usd":"0.08","style":"vector_illustration"}]}},"recraft/recraft-v2":{"id":"recraft/recraft-v2","kind":"image","modalities":{"input":["text"],"output":["image"]},"pricing":{"unit":"usd_per_million_tokens","per_unit":[],"per_unit_strict":[{"per":"image","of":"output","usd":"0.022"},{"per":"image","of":"output","usd":"0.044","style":"vector_illustration","colour":"blue"}]}}}}}"#,
+    );
+    let snap = kpmr::parse(&json, &crate::provider::known_ids())
+        .unwrap()
+        .catalogue;
+    let fields = |id: &str| {
+        effective(&entry("vercel", id), &snap, &OrgProviders::default())
+            .unwrap()
+            .fields
+    };
+    let v3 = fields("recraft/recraft-v3").unit_prices.unwrap();
+    assert_eq!(
+        v3.iter()
+            .map(|u| (u.of.as_str(), u.usd, u.style.as_deref()))
+            .collect::<Vec<_>>(),
+        [
+            ("input", dec!(0.01), None),
+            ("output", dec!(0.04), None),
+            ("output", dec!(0.08), Some("vector_illustration")),
+        ]
+    );
+    assert_eq!(
+        fields("recraft/recraft-v2").unit_prices,
+        None,
+        "a strict price with a condition Kaeso doesn't know leaves the model unpriced, not cheaper"
+    );
 }
 
 #[test]
@@ -4155,6 +4396,38 @@ fn decisions_are_set_by_hand_only_where_the_provider_has_a_decisions_api() {
 }
 
 #[test]
+fn a_custom_realtime_model_priced_by_its_session_needs_no_token_prices() {
+    let live = Fields {
+        input_modalities: Some(vec!["text".into(), "audio".into()]),
+        output_modalities: Some(vec!["text".into(), "audio".into()]),
+        context_limit: Some(32_000),
+        output_limit: Some(4_096),
+        egress_dialect: Some(DialectId::OpenAiResponses),
+        unit_prices: Some(vec![UnitPrice {
+            per: "second".into(),
+            of: "session".into(),
+            usd: dec!(0.0008334),
+            ..UnitPrice::default()
+        }]),
+        ..Fields::default()
+    };
+    assert!(live.validate_custom().is_ok());
+    let per_output_second = Fields {
+        unit_prices: Some(vec![UnitPrice {
+            per: "second".into(),
+            of: "output".into(),
+            usd: dec!(0.0008334),
+            ..UnitPrice::default()
+        }]),
+        ..live
+    };
+    assert_eq!(
+        per_output_second.validate_custom().unwrap_err().message,
+        "A custom model needs input_price, output_price."
+    );
+}
+
+#[test]
 fn venice_models_speak_chat_completions_with_venices_prices_and_efforts_and_its_embedders_embed() {
     let glm = eff(&entry("venice", "zai-org-glm-5-1"));
     assert_eq!(glm.dialect, DialectId::OpenAiChat);
@@ -4566,5 +4839,46 @@ fn openrouter_reasoning_object_follows_clamping_left_out_and_refusals() {
             Some(ReasoningEffort::Medium),
             None
         )
+    );
+}
+
+#[test]
+fn a_model_a_best_step_measures_is_measured_under_every_name_that_calls_it() {
+    let target = entry("openai", "gpt-4o-mini");
+    let mut line = entry("openai", "gpt-small-latest");
+    line.target = Some("gpt-4o-mini".into());
+    let other = entry("anthropic", "claude-haiku-4-5");
+    let busy = entry("openai", "gpt-4o");
+    let branch = |id: Uuid| serde_json::json!({ "step": { "type": "model", "model": CatalogueModelId::from_uuid(id) } });
+    let route = |by: &str, a: Uuid, b: Uuid| -> Step {
+        serde_json::from_value(
+            serde_json::json!({ "type": "best", "by": by, "branches": [branch(a), branch(b)] }),
+        )
+        .unwrap()
+    };
+    let catalogue = Catalogue::new(
+        vec![target.clone(), line.clone(), other.clone(), busy.clone()],
+        vec![
+            Alias {
+                id: Uuid::now_v7(),
+                name: "fast".into(),
+                route: route("latency", line.id, other.id),
+            },
+            Alias {
+                id: Uuid::now_v7(),
+                name: "idle".into(),
+                route: route("least_busy", busy.id, other.id),
+            },
+        ],
+    );
+    assert!(catalogue.measured(&line));
+    assert!(
+        catalogue.measured(&target),
+        "requests that name the line's model add to the line's numbers"
+    );
+    assert!(catalogue.measured(&other));
+    assert!(
+        !catalogue.measured(&busy),
+        "least_busy counts requests in flight, not measurements"
     );
 }

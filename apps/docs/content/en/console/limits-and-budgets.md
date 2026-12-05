@@ -1,10 +1,10 @@
 ---
 title: Limits and budgets
 description: Cap the requests, tokens and spending of the organization, a project, a member or a key.
-order: 7
+order: 4
 ---
 
-Limits cap the requests, tokens and spending of the organization, a project, a member or service account, or a key. A request must pass every limit that applies to it: its key's, its owner's, its project's and its organization's.
+Cap how many requests and tokens, and how much money, the organization, a project, a member or a single key may use. A request must pass every limit that applies to it: its key's, its owner's, its project's and its organization's.
 
 ## Add a limit
 
@@ -63,6 +63,7 @@ A request counts when its model is named or the provider that serves it is. A pr
 - **Alias routes.** Each step counts against the limits of its own model and provider. When a limit on one provider refuses a step, the route [falls back](../concepts/alias-routes.md) on `limited` to the next step. That step counts against its own provider's limits.
 - **Every kind of request.** Chats, embeddings, images, videos, audio, batches and realtime sessions count by the model and provider that serve them. A [source's](../sources/index.md) requests count by the provider it reported.
 - **Removed models.** When a model leaves the project, it leaves every limit that names it. A limit that named nothing else goes with it, as does one that named only a deleted custom provider.
+- **Rolling updates.** While gateways of an earlier release still serve, they check a limit that names one model, or no model, as before, and leave a limit that names several models or a provider unchecked.
 
 A tool call rate counts the project's tools, so it names no providers or models.
 
@@ -74,23 +75,11 @@ To send requests elsewhere once a limit is used up, have apps call an [alias](..
 
 A rate always refuses requests above it, and never alerts. A budget is hard while **Refuse requests when used up** is on, as it is for a new limit. A hard budget refuses requests until its period resets. A soft budget lets requests through and only alerts.
 
+Under any spend budget, hard or soft, Kaeso refuses with status 403 a request that uses a feature it can't price, such as a code tool the provider runs ([features a spend budget can't price](../concepts/limits.md#features-a-spend-budget-cant-price)).
+
 Requests that [sources](../sources/index.md) report count toward budgets and alerts like the gateway's own, and a budget shows how much of its use they make up. Kaeso can't refuse them, because they never pass through it, but a hard budget they use up refuses the requests that do.
 
 A budget alerts at up to 10 percentages of its amount, by default at 50, 80 and 100 percent. At each, Kaeso emails the organization's owners and admins and the project's admins. For a key's budget, it also emails the key's owner. Each email names the organization, the project, what the budget applies to, its amount, what was used and when it resets; a hard budget that is used up sends the same facts under **Limit reached**. Anyone can turn the alerts off under **Budget alerts** in their account.
-
-## Features a spend budget can't price
-
-Kaeso prices a request by its tokens. Some features also bill per call or at a higher rate, and Kaeso can't count that. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:
-
-- a tool the provider runs, such as Anthropic's `web_search` or `code_execution`, or OpenAI's `web_search`, `file_search`, `image_generation`, `code_interpreter` or `mcp`, also when Kaeso sends OpenAI's `web_search` to Claude;
-- `mcp_servers`, `web_search_options`, OpenRouter's `plugins` or xAI's `search_parameters`;
-- a `service_tier` other than `auto`, `default`, `flex`, `on_demand` or `standard_only`, such as `priority`;
-- the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate;
-- a model without an input or output price, or with a price of zero, unless an admin set that price on the model by hand. Embeddings and decisions need only an input price, and a decision's output is never billed.
-
-Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer` and `memory`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
-
-To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `web_search_20250305`; ask an admin."
 
 ## Change a limit
 
@@ -112,19 +101,7 @@ Kaeso answers a refused request with status 429, in the app's own API format, wi
 
 Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. An organization's limit reads `org`, such as `"org.spend.month"`. A request budget reads `requests` with its period, such as `"project.requests.day"`, a token limit that counts only some tokens `input_tokens`, `output_tokens` or `cached_tokens`, and a rolling window its length, such as `"key.tokens.24h"` or `"org.spend.7d"`. A limit that names models carries `model`, and one that names providers `provider`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).
 
-While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the model's prices. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). A stream holds it for as long as it runs.
-
-A video or an image generation holds it from its start until it is billed or has failed, in the budget period it started in. Its cost counts in that period too. When videos still being made hold what a request needs, Kaeso refuses it with `Retry-After: 60` and says so.
-
-A transcription, a translation or a voice change holds the longest its uploaded audio can last, at the model's highest price per second, minute or hour of audio; a model priced by the token holds the upload's size as input and the model's output limit. An uncompressed WAV file lasts exactly as long as its samples; any other file lasts at most as long as its headers state or as its size allows at 4 kbit/s, whichever is longer, so a large upload holds more than its header may claim ([audio](../api/audio.md#costs-and-logs)).
-
-The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](models-and-aliases.md#change-a-models-values)).
-
-SpaceX's limit leaves reasoning out, so a request to a SpaceX reasoning model holds the model's own output limit. A ChatGPT account can't send an output limit, so a request through one holds the model's own too. Under a budget, a request holds at least what an average request cost in the period, or in the 30 days before.
-
-Kaeso refuses a request that could cost more than what's left of a hard budget or a token rate, even with nothing else running. The message asks for fewer output tokens, or for shorter audio when audio sets the cost: a transcription, a translation, a voice change or a chat request billed by length. Under a token rate that has room for the request once older requests leave the minute, the message says when to retry instead. To run more requests side by side under a small budget, send a lower output limit.
-
-Kaeso can't bound a request that sets no output limit, to a model with neither an output limit nor a context window. Nor can it bound audio it never reads: a link or a file id sent to a model priced by its length, or a chat request's part it can't read. Such a request passes when nothing else runs, so it can overrun a limit by itself. Under a hard budget with no finished request in its period or the 30 days before, it runs alone, though videos and image generations still being made don't stop it.
+[How limits work](../concepts/limits.md) explains what a running request holds against a budget, so you can tell when Kaeso refuses one before it starts, and which features a spend budget refuses.
 
 > [!NOTE]
 > Kaeso counts limits in Valkey. While Valkey can't be reached, rates and soft budgets let requests through, and hard budgets refuse them with status 503 and `Retry-After: 5`, or 529 in the Anthropic format. The request log shows them as `overloaded`, Kaeso's own refusal, not the provider's error.
@@ -134,3 +111,4 @@ Kaeso can't bound a request that sets no output limit, to a model with neither a
 - [API keys](api-keys.md): Give each app its own key, so its limits are its own.
 - [Request logs](request-logs.md): Find the requests a limit refused.
 - [Errors](../api/errors.md): See how a refused request looks in each API format.
+- [How limits work](../concepts/limits.md): See what a running request holds and which features a spend budget refuses.

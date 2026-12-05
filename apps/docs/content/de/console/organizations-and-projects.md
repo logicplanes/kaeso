@@ -1,7 +1,7 @@
 ---
 title: Organisationen und Projekte
 description: Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
-order: 1
+order: 16
 ---
 
 Eine Organisation umfasst Mitglieder, Anbieter-Schlüssel und Projekte. Ein Projekt umfasst einen Modellkatalog, API-Schlüssel, Dienstkonten, Limits und Anfrageprotokolle. Personen gehören einer Organisation mit einer Organisationsrolle an und jedem ihrer Projekte mit einer Projektrolle.
@@ -14,7 +14,7 @@ Dasselbe Menü listet Ihre Organisationen und wechselt zwischen ihnen. Wer Kaeso
 
 ## Nutzung ablesen
 
-Die **Übersicht** der Organisation ist ihre Startseite. Sie beginnt mit dem Release, das Kaeso ausführt, und zeigt dann Anfragen, Token, Cache-Treffer und fehlgeschlagene Anfragen der letzten 7, 14 oder 30 Tage, mit dem Recht auf Kosten auch die Ausgaben des Monats nach Projekt. Darunter stehen die Projekte mit ihren heutigen Anfragen, die Mitglieder, Anbieterschlüssel, MCP-Server, die letzten Änderungen und die neuesten Modelle im Katalog. Jede Summe öffnet **Analysen** bei dieser Kennzahl.
+Die **Übersicht** der Organisation ist ihre Startseite. Sie beginnt mit dem Release, das Kaeso ausführt (eine Vorabversion als eine schmale Zeile), und zeigt dann Anfragen, Token, Cache-Treffer und fehlgeschlagene Anfragen der letzten 7, 14 oder 30 Tage, mit dem Recht auf Kosten auch die Ausgaben des Monats nach Projekt. Ein Projekt hat eine Farbe in seiner Kachel, in der Seitenleiste und in jedem Diagramm; ein Projekt mit Bild nimmt die Farbe, die dem Bild am nächsten ist. Darunter stehen die Projekte mit ihren Anfragen der letzten 14 Tage, die Mitglieder, Anbieterschlüssel, MCP-Server, die letzten Änderungen und die neuesten Modelle im Katalog. Jede Summe öffnet **Analysen** bei dieser Kennzahl.
 
 **Analysen** zeigt Anfragen, Token, Kosten, Fehler und Tool-Aufrufe für einen Zeitraum Ihrer Wahl, von heute bis zur gesamten Laufzeit, und vergleicht jede Summe mit dem Zeitraum davor, außer für heute, das noch läuft, und die gesamte Laufzeit. Die Summen stehen oben, und die gewählte wird gegen den Zeitraum davor gezeichnet, der als gestrichelte Linie erscheint: nach Stunden für ein bis zwei Tage, wenn Anfrageprotokolle an sind, nach UTC-Tagen bis zu einem Quartal, nach Wochen bis zu zwei Jahren und darüber nach Monaten. Unter dem Diagramm stehen die fünf Projekte und Modelle mit dem größten Anteil an dieser Summe, jeweils mit Anteil und Änderung. **Zuverlässigkeit** zeigt die fehlgeschlagenen Anfragen, ihre Arten und die langsamsten Stunden. **Kosten und Effizienz**, ohne das Recht auf Kosten **Effizienz**, zeigt die Cache-Treffer und die Token pro Anfrage und mit diesem Recht die Prognose für den Monat und die Kosten nach Projekt. Die Fehlerarten und die langsamsten Stunden stammen aus den Anfrageprotokollen, für Zeiträume bis 62 Tage. Einen Tag, eine Woche oder einen Monat, der noch läuft, zeichnet sie gestrichelt oder heller, und sein Tooltip sagt „bisher“. **Projekte**, **Modelle** und **Mitglieder** schlüsseln den Zeitraum zeilenweise auf, mit Anteil, Wachstum und Rückgang, Fehlerquote, Token, Cache-Treffern und Kosten. **Aufschlüsselung** gruppiert den Zeitraum nach Projekt, Modell oder Mitglied oder **Nach zahlendem Schlüssel**: nach dem Anbieterschlüssel, mit dem jede Anfrage zuletzt gesendet wurde, und **Kein Anbieter** für Anfragen, die an keinen gingen. Für die Nutzung brauchen Sie das Recht **Gesamtnutzung ansehen**, für die Kosten **Gesamtkosten ansehen**. **Teilen** erstellt einen schreibgeschützten Link zur Seite für Personen ohne Konto ([Nutzung teilen](share-usage.md)). Kosten stehen in der Währung der Organisation, zum EZB-Kurs des jeweiligen Tages ([Währungen](../concepts/currencies.md)).
 
@@ -48,7 +48,7 @@ Ein Bild ist eine PNG-, JPEG- oder WebP-Datei, die die Konsole quadratisch zusch
 
 ## Single Sign-on
 
-Mit Single Sign-on melden sich Mitglieder über Ihren OpenID-Connect-Identitätsanbieter an. Legen Sie zuerst beim Anbieter eine App für Kaeso an. Wählen Sie dann unter **Sicherheit** **Identitätsanbieter verbinden** und beantworten Sie fünf Schritte:
+Mit Single Sign-on melden sich Mitglieder über Ihren Identitätsanbieter an, per OpenID Connect oder SAML 2.0. Legen Sie zuerst beim Anbieter eine App für Kaeso an. Wählen Sie dann unter **Sicherheit** **Identitätsanbieter verbinden** und beantworten Sie fünf Schritte. Der erste Schritt wählt das Protokoll; diese Liste folgt OpenID Connect, die Schritte für SAML stehen unter [SAML-Single-Sign-on](../self-hosting/sign-in-saml.md):
 
 1. **Wo ist Ihr Identitätsanbieter?** Der Schritt zeigt die **Weiterleitungs-URL**, die Sie in der App als Callback der Anmeldung eintragen. Geben Sie die Issuer-URL der App ein, etwa `https://login.example.com`.
 2. **Welche App meldet Personen an?** Geben Sie ihre Client-ID und ihr Client-Secret ein.
@@ -56,7 +56,7 @@ Mit Single Sign-on melden sich Mitglieder über Ihren OpenID-Connect-Identitäts
 4. **Beitritt ohne Einladung möglich?** Wählen Sie **Nur mit Einladung** oder die Rolle, mit der Personen ohne Kaeso-Konto beitreten. Diese Rolle kann nicht Inhaber sein.
 5. **Wie bietet die Anmeldeseite ihn an?** Tragen Sie unter **Name auf der Schaltfläche** einen Namen ein, etwa `Acme ID` für „Weiter mit Acme ID“. Bleibt das Feld leer, steht auf dem Button „Weiter mit SSO“. Mit **Ohne Klick starten** geht die Anmeldeseite zu Ihrem Anbieter weiter, ohne seinen Button zu zeigen. Das geschieht, wenn jemand eine Adresse an Ihren bestätigten Domains eingibt und der Anbieter sein einziger Weg hinein ist. **Bestätigte Adressen verlangen** weist Tokens ab, die die Adresse nicht als bestätigt kennzeichnen; schalten Sie es nur für einen Anbieter ab, der `email_verified` nie sendet.
 
-Nach dem Verbinden zeigt die Seite die **Weiterleitungs-URL**: Tragen Sie sie beim Anbieter als Callback der Anmeldung ein. Um Mitglieder aus dem Intranet oder über ein Lesezeichen zu Single Sign-on zu schicken, verlinken Sie die Anmeldeseite Ihrer Installation, etwa `https://kaeso.example.com/sign-in`. Sie fragt zuerst nach der Adresse ([die Anmeldeseite](../self-hosting/sign-in.md#die-anmeldeseite)).
+Nach dem Verbinden zeigt die Seite die **Weiterleitungs-URL**: Tragen Sie sie beim Anbieter als Callback der Anmeldung ein. Per SAML zeigt sie stattdessen die **ACS-URL** und die **Entitäts-ID**, mit den Signaturzertifikaten des Anbieters. Um Mitglieder aus dem Intranet oder über ein Lesezeichen zu Single Sign-on zu schicken, verlinken Sie die Anmeldeseite Ihrer Installation, etwa `https://kaeso.example.com/sign-in`. Sie fragt zuerst nach der Adresse ([die Anmeldeseite](../self-hosting/sign-in.md#die-anmeldeseite)).
 
 ### E-Mail-Domains bestätigen
 
@@ -66,7 +66,7 @@ Single Sign-on meldet nur Adressen bestätigter Domains an und lässt nur sie be
 _kaeso-verify.acme.example  TXT  "kaeso-verify=Qm9ZtX3c8L1aV7pK2rN5wE0yH4uJ6sD9fG1bC3xT8eA"
 ```
 
-DNS-Änderungen brauchen etwas, bis sie sichtbar sind; wählen Sie **Bestätigen** später erneut. Domains öffentlicher Mail-Anbieter wie `gmail.com` lassen sich nicht hinzufügen, ebenso wenig eine Domain, die eine andere Organisation bestätigt hat. Eine Domain, für die das öffentliche DNS nicht antwortet, bestätigt ein Operator auf dem Server mit `kaeso sso verify-domain acme.example`.
+DNS-Änderungen brauchen etwas, bis sie sichtbar sind; wählen Sie **Bestätigen** später erneut. Domains öffentlicher Mail-Anbieter wie `gmail.com` lassen sich nicht hinzufügen, ebenso wenig eine Domain, die eine andere Organisation bestätigt hat. Eine Domain, für die das öffentliche DNS nicht antwortet, bestätigt ein Operator auf dem Server mit `kaeso-gateway sso verify-domain acme.example`.
 
 **Single Sign-on bearbeiten** ändert die Verbindung. Ein leeres Client-Secret behält das gespeicherte, solange Issuer und Client-ID gleich bleiben. Ein neuer Issuer oder eine neue Client-ID beendet die Sitzungen, die der bisherige Anbieter angemeldet hat, und die Agenten und Portal-Clients, die darin freigegeben wurden. **Trennen** entfernt sie und beendet die Sitzungen, die sie angemeldet hat, samt ihren Agenten und Portal-Clients, und Mitglieder melden sich wieder mit Passwort oder Anmeldelink an.
 
@@ -173,6 +173,7 @@ Die Seite **Einstellungen** eines Projekts enthält diese Einstellungen:
 | Antwort-Cache | Ob wiederholte identische Anfragen eine gespeicherte Antwort bekommen, und wie lange ([Antwort-Cache](response-cache.md#cache-einschalten)) |
 | Guardrails | Die Guardrails der Organisation, die die Anfragen dieses Projekts der Reihe nach durchlaufen ([Guardrails](guardrails.md#die-projekte-wählen)) |
 | Beim Anbieter gespeicherte Antworten erlauben | Ob Responses-Apps den Anbieter ihre Antworten aufbewahren lassen und fortsetzen dürfen ([Gespeicherte Antworten](#gespeicherte-antworten)). Lässt sich nicht einschalten, solange die Organisation es nicht erlaubt |
+| Kosten in Antworten | Ob das Nutzungsobjekt einer Antwort die Kosten der Anfrage nennt ([Kosten in Antworten](../api/model-api.md#kosten-in-antworten)). Standardmäßig an; aus für Apps, die Felder ablehnen, die die API ihres Anbieters nicht definiert |
 | Modellabschaltung | Ob Aliasse am Abschalttag eines Modells zu seinem Ersatz wechseln und ob Anfragen an ein abgeschaltetes Modell den Ersatz bekommen ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)) |
 | Projekt archivieren | Archiviert das Projekt mit seinen Schlüsseln und Dienstkonten endgültig. Seine Schlüssel hören sofort auf zu funktionieren |
 

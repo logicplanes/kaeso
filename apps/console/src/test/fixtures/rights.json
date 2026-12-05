@@ -333,6 +333,17 @@
             "needs": ["org.view"]
           },
           {
+            "id": "security.allowed_networks.manage",
+            "scope": "org",
+            "name": "Set allowed networks",
+            "description": "Set the networks the organization's API keys may be used from.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["org.view"]
+          },
+          {
             "id": "guardrails.view",
             "scope": "org",
             "name": "View guardrails",
@@ -807,6 +818,17 @@
             "cloud_only": false,
             "owner_only": false,
             "needs": ["project.view"]
+          },
+          {
+            "id": "security.allowed_networks.project.manage",
+            "scope": "project",
+            "name": "Set allowed networks",
+            "description": "Set the networks the project's API keys may be used from.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view"]
           }
         ]
       },
@@ -943,6 +965,17 @@
             "needs": ["project.view", "logs.metadata.view"]
           },
           {
+            "id": "logs.feedback.manage",
+            "scope": "project",
+            "name": "Score requests",
+            "description": "Give a logged request feedback scores and remove them.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "logs.metadata.view"]
+          },
+          {
             "id": "logs.content.manage",
             "scope": "project",
             "name": "Switch content logging",
@@ -974,6 +1007,89 @@
             "cloud_only": false,
             "owner_only": false,
             "needs": ["project.view", "sources.view"]
+          }
+        ]
+      },
+      {
+        "id": "prompts",
+        "name": "Prompts & evals",
+        "rights": [
+          {
+            "id": "prompts.view",
+            "scope": "project",
+            "name": "View prompts",
+            "description": "See the project's prompts, their versions and labels, and how each version is used.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view"]
+          },
+          {
+            "id": "prompts.manage",
+            "scope": "project",
+            "name": "Manage prompts",
+            "description": "Add prompts and versions, move labels and archive prompts.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "prompts.view"]
+          },
+          {
+            "id": "datasets.view",
+            "scope": "project",
+            "name": "View datasets",
+            "description": "See the project's datasets and their items, which hold prompts and replies, and export them.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view"]
+          },
+          {
+            "id": "datasets.manage",
+            "scope": "project",
+            "name": "Manage datasets",
+            "description": "Add, change, upload and archive datasets and their items.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "datasets.view"]
+          },
+          {
+            "id": "datasets.logs.add",
+            "scope": "project",
+            "name": "Add logged requests to datasets",
+            "description": "Copy logged requests and their replies into the project's datasets.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "datasets.view", "logs.content.view"]
+          },
+          {
+            "id": "evals.view",
+            "scope": "project",
+            "name": "View evals",
+            "description": "See the project's evals with their replies, scores and costs, and export them.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "datasets.view"]
+          },
+          {
+            "id": "evals.run",
+            "scope": "project",
+            "name": "Run evals",
+            "description": "Start and cancel evals, which call models as you and count against your limits.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "evals.view", "datasets.view"]
           }
         ]
       },

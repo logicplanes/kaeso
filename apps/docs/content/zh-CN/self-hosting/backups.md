@@ -65,7 +65,7 @@ docker compose stop clickhouse
 1. 生成一个新密钥，写在旧密钥前面。命令直接写入现有文件，因此文件保留原有的所有者和权限。只有两个密钥都读取成功时才会写入，之后 shell 会清除这两个密钥：
 
 ```bash
-new=$(docker compose exec -T gateway kaeso master-key generate) &&
+new=$(docker compose exec -T gateway kaeso-gateway master-key generate) &&
   old=$(sudo cat master-keys) &&
   printf '%s,%s\n' "$new" "$old" | sudo tee master-keys > /dev/null
 unset new old
@@ -80,12 +80,12 @@ docker compose up -d --wait --force-recreate gateway
 3. 用新密钥重新加密每个已保存的机密：
 
 ```bash
-docker compose exec gateway kaeso master-key rewrap
+docker compose exec gateway kaeso-gateway master-key rewrap
 ```
 
 该命令会报告每个密钥 ID 仍在加密多少个机密，以及哪些旧 ID 已不再被使用。
 
-4. 从 `master-keys` 中删除不再使用的旧密钥，并用第 2 步的命令重新创建网关。有多个网关实例时，请等每个实例都使用新列表运行后再删除。轮换前发出的邮件中的退订链接由旧密钥签名，删除旧密钥后这些链接将失效，因此你可以为它们多保留旧密钥一段时间。
+4. 从 `master-keys` 中删除不再使用的旧密钥，并用第 2 步的命令重新创建网关。有多个网关实例时，请等每个实例都使用新列表运行后再删除。轮换前发出的邮件中的退订链接由旧密钥签名，删除旧密钥后这些链接将失效，因此您可以为它们多保留旧密钥一段时间。
 
 > [!WARNING]
 > 只要已保存的机密使用了未配置的密钥 ID，网关就不会启动。在 `rewrap` 报告某个密钥未被使用之前，切勿删除它。

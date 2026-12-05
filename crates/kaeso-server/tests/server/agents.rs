@@ -202,11 +202,69 @@ async fn tool(app: &App, token: &str, name: &str, args: Value) -> Value {
     .await
     .expect_status(StatusCode::OK);
     assert_eq!(r.body["id"], 7, "{:?}", r.body);
-    r.body["result"].clone()
+    let result = r.body["result"].clone();
+    meets_output_schema(name, &result);
+    result
 }
 
+// Clients such as the official SDKs check `structuredContent` against the tool's output schema
+// and refuse a result that doesn't match, so every call these tests make is checked the same way.
+fn meets_output_schema(name: &str, result: &Value) {
+    let Some(schema) = kaeso_server::mcp::tools::catalogue()
+        .get(name)
+        .and_then(|t| t.output_schema.clone())
+    else {
+        return;
+    };
+    if result["isError"] == true {
+        return;
+    }
+    let structured = result.get("structuredContent");
+    assert!(
+        structured.is_some(),
+        "{name} has an output schema but answered without structuredContent"
+    );
+    let structured = structured.unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(structured)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{name}: {errors:?}\n{structured}");
+}
+
+async fn mcp_at(app: &App, token: &str, uri: &str, method: &str, params: Value) -> common::Resp {
+    app.raw(
+        Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .body(Body::from(
+                json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params })
+                    .to_string(),
+            ))
+            .unwrap(),
+    )
+    .await
+}
+
+async fn listed_at(app: &App, token: &str, uri: &str) -> Vec<String> {
+    let r = mcp_at(app, token, uri, "tools/list", json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    r.body["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+// Every tool the agent may use, whatever toolsets it lists.
 async fn tool_names(app: &App, token: &str) -> Vec<String> {
-    let r = mcp(app, token, "tools/list", json!({}))
+    let r = mcp_at(app, token, "/mcp?toolsets=all", "tools/list", json!({}))
         .await
         .expect_status(StatusCode::OK);
     r.body["result"]["tools"]
@@ -319,16 +377,13 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
     assert_eq!(note.status, StatusCode::ACCEPTED);
 
     let names = tool_names(&app, &a.access).await;
+    assert!(names.contains(&"get_org_usage".to_owned()), "{names:?}");
     assert!(
-        names.contains(&"get_orgs_org_usage".to_owned()),
+        names.contains(&"get_project_models".to_owned()),
         "{names:?}"
     );
     assert!(
-        names.contains(&"get_orgs_org_projects_project_models".to_owned()),
-        "{names:?}"
-    );
-    assert!(
-        !names.contains(&"post_orgs_org_projects".to_owned()),
+        !names.contains(&"post_org_projects".to_owned()),
         "not granted"
     );
     assert!(
@@ -340,20 +395,31 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         "never a tool"
     );
 
-    let org = tool(
+    let org = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
+    assert_eq!(org["isError"], false, "{org:?}");
+    assert_eq!(org["structuredContent"]["name"], "Acme");
+    assert!(
+        names.iter().all(|n| n.len() <= 48),
+        "{:?}",
+        names.iter().max_by_key(|n| n.len())
+    );
+    assert!(
+        !names.contains(&"get_orgs_org".to_owned()),
+        "old names aren't listed"
+    );
+    let by_old_name = tool(
         &app,
         &a.access,
         "get_orgs_org",
         json!({ "org": owner.org_id }),
     )
     .await;
-    assert_eq!(org["isError"], false, "{org:?}");
-    assert_eq!(org["structuredContent"]["name"], "Acme");
+    assert_eq!(by_old_name["structuredContent"]["name"], "Acme");
 
     let refused = tool(
         &app,
         &a.access,
-        "post_orgs_org_projects",
+        "post_org_projects",
         json!({ "org": owner.org_id, "body": { "name": "New" } }),
     )
     .await;
@@ -382,12 +448,16 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         .await
         .expect_status(StatusCode::OK);
     let calls = activity.body["data"].as_array().unwrap();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0]["tool"], "post_orgs_org_projects");
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[0]["tool"], "post_org_projects");
+    assert_eq!(
+        calls[1]["tool"], "get_org",
+        "an old name is recorded as the tool it reaches"
+    );
     assert_eq!(calls[0]["result"], "insufficient_rights");
     assert_eq!(calls[0]["status"], 403);
     assert_eq!(calls[0]["org_id"], owner.org_id);
-    assert_eq!(calls[1]["result"], "ok");
+    assert_eq!(calls[2]["result"], "ok");
 }
 
 #[tokio::test]
@@ -671,7 +741,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     let projects = tool(
         &app,
         &a.access,
-        "get_orgs_org_projects",
+        "get_org_projects",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -688,7 +758,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     let usage = tool(
         &app,
         &a.access,
-        "get_orgs_org_usage",
+        "get_org_usage",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -699,7 +769,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     assert!(
         !tool_names(&app, &a.access)
             .await
-            .contains(&"get_orgs_org_usage".to_owned())
+            .contains(&"get_org_usage".to_owned())
     );
 
     app.call(
@@ -710,13 +780,7 @@ async fn an_agent_never_exceeds_its_user_or_the_policies() {
     )
     .await
     .expect_status(StatusCode::OK);
-    let closed = tool(
-        &app,
-        &a.access,
-        "get_orgs_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let closed = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(closed["isError"], true);
     assert!(
         closed["content"][0]["text"]
@@ -754,7 +818,7 @@ async fn the_org_policy_caps_rights_and_only_sessions_change_policies() {
     assert!(
         tool_names(&app, &a.access)
             .await
-            .contains(&"post_orgs_org_projects".to_owned())
+            .contains(&"post_org_projects".to_owned())
     );
     app.call(
         Method::PUT,
@@ -767,7 +831,7 @@ async fn the_org_policy_caps_rights_and_only_sessions_change_policies() {
     assert!(
         !tool_names(&app, &a.access)
             .await
-            .contains(&"post_orgs_org_projects".to_owned())
+            .contains(&"post_org_projects".to_owned())
     );
     let policy = app
         .get(
@@ -942,7 +1006,7 @@ async fn audit_logs_name_the_agent_and_filter_by_agents() {
     let made = tool(
         &app,
         &a.access,
-        "post_orgs_org_projects",
+        "post_org_projects",
         json!({ "org": owner.org_id, "body": { "name": "Agent work" }, "agent_model": "gpt" }),
     )
     .await;
@@ -979,7 +1043,7 @@ async fn audit_logs_name_the_agent_and_filter_by_agents() {
     let odd = tool(
         &app,
         &a.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": owner.org_id, "agent_model": "parrot" }),
     )
     .await;
@@ -1049,7 +1113,7 @@ async fn the_agents_tab_lists_renames_regrants_and_revokes() {
     assert!(
         tool_names(&app, &a.access)
             .await
-            .contains(&"post_orgs_org_projects".to_owned())
+            .contains(&"post_org_projects".to_owned())
     );
 
     let org_view = app
@@ -1066,13 +1130,7 @@ async fn the_agents_tab_lists_renames_regrants_and_revokes() {
     )
     .await
     .expect_status(StatusCode::NO_CONTENT);
-    let closed = tool(
-        &app,
-        &a.access,
-        "get_orgs_org",
-        json!({ "org": owner.org_id }),
-    )
-    .await;
+    let closed = tool(&app, &a.access, "get_org", json!({ "org": owner.org_id })).await;
     assert_eq!(closed["isError"], true);
     assert_eq!(closed["structuredContent"]["error"]["type"], "not_found");
 
@@ -1202,7 +1260,7 @@ async fn mcp_speaks_json_rpc_and_refuses_strangers() {
     let bad_args = tool(
         &app,
         &a.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": owner.org_id, "extra": 1 }),
     )
     .await;
@@ -1311,8 +1369,7 @@ async fn agents_stop_when_every_session_of_their_user_ends() {
         None,
     )
     .await;
-    app.wait_for_mail("owner@example.com", mails + 1).await;
-    let reset = app.last_token("owner@example.com");
+    let reset = app.wait_for_token("owner@example.com", mails).await;
     app.post(
         "/auth/password-reset/verify",
         json!({ "token": reset, "password": "a brand new passphrase" }),
@@ -1604,19 +1661,19 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let seen = tool(
         &app,
         &a.access,
-        "get_orgs_org_projects",
+        "get_org_projects",
         json!({ "org": owner.org_id }),
     )
     .await;
     assert_eq!(listed_ids(&seen), vec![first.clone()], "only its project");
     let keys = tool(&app, &a.access, "get_me_keys", json!({})).await;
     assert!(listed_ids(&keys).is_empty(), "the key's project is closed");
-    let one = tool(&app, &a.access, "get_me_keys_key", json!({ "key": key })).await;
+    let one = tool(&app, &a.access, "get_me_key", json!({ "key": key })).await;
     assert_eq!(one["structuredContent"]["error"]["type"], "not_found");
     let disable = tool(
         &app,
         &a.access,
-        "post_me_keys_key_disable",
+        "post_me_key_disable",
         json!({ "key": key }),
     )
     .await;
@@ -1630,7 +1687,7 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let b = sign_in(&app, &owner.cookie, wide).await;
     let keys = tool(&app, &b.access, "get_me_keys", json!({})).await;
     assert_eq!(listed_ids(&keys), vec![key.clone()]);
-    let one = tool(&app, &b.access, "get_me_keys_key", json!({ "key": key })).await;
+    let one = tool(&app, &b.access, "get_me_key", json!({ "key": key })).await;
     assert_eq!(one["isError"], false, "{one:?}");
 
     app.call(
@@ -1646,7 +1703,7 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let disable = tool(
         &app,
         &b.access,
-        "post_me_keys_key_disable",
+        "post_me_key_disable",
         json!({ "key": key }),
     )
     .await;
@@ -1657,7 +1714,7 @@ async fn personal_keys_and_projects_stay_within_the_agents_grant() {
     let left = tool(
         &app,
         &b.access,
-        "delete_me_memberships_org",
+        "delete_me_membership",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -1735,7 +1792,7 @@ async fn an_agent_sees_only_the_orgs_and_projects_it_can_open() {
     let rights = tool(
         &app,
         &a.access,
-        "get_orgs_org_members_user_rights",
+        "get_org_member_rights",
         json!({ "org": owner.org_id, "user": owner.user_id }),
     )
     .await;
@@ -1787,7 +1844,7 @@ async fn a_closed_org_cant_be_left_by_the_agent() {
     let left = tool(
         &app,
         &a.access,
-        "delete_me_memberships_org",
+        "delete_me_membership",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -1835,7 +1892,7 @@ async fn orgs_joined_later_show_as_open_and_stay_open_after_a_save() {
         .await
         .expect_status(StatusCode::OK);
     assert_eq!(saved.body["grant"], viewed.body["grant"]);
-    let org = tool(&app, &a.access, "get_orgs_org", json!({ "org": later })).await;
+    let org = tool(&app, &a.access, "get_org", json!({ "org": later })).await;
     assert_eq!(org["isError"], false, "{org:?}");
 }
 
@@ -2412,6 +2469,115 @@ async fn usage_by_key_names_a_reporting_source_on_any_page_only_for_an_agent_tha
 }
 
 #[tokio::test]
+async fn running_requests_answer_at_once_and_big_results_are_cut_to_fit_a_client() {
+    let (_s, app, owner) = setup().await;
+    let project = common::first_project(&app, &owner).await;
+    let at = json!({ "org": owner.org_id, "project": project, "agent_model": "claude" });
+    let reader = sign_in(
+        &app,
+        &owner.cookie,
+        grant(&owner.org_id, &["org.view"], &["project.view"]),
+    )
+    .await;
+    let names = tool_names(&app, &reader.access).await;
+    assert!(!names.contains(&"get_project_logs_running".to_owned()));
+    let refused = tool(&app, &reader.access, "get_project_prompts", at.clone()).await;
+    assert_eq!(refused["isError"], true);
+    assert_eq!(
+        refused["structuredContent"]["error"]["right"], "prompts.view",
+        "{refused:?}"
+    );
+
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(
+            &owner.org_id,
+            &["org.view"],
+            &[
+                "project.view",
+                "logs.metadata.view",
+                "prompts.view",
+                "prompts.manage",
+            ],
+        ),
+    )
+    .await;
+    let listed = mcp_at(
+        &app,
+        &a.access,
+        "/mcp?toolsets=logs",
+        "tools/list",
+        json!({}),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let running = listed.body["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "get_project_logs_running")
+        .unwrap()
+        .clone();
+    assert!(
+        running["description"]
+            .as_str()
+            .unwrap()
+            .contains("As a tool, it answers at once with the data of the stream's first event"),
+        "{running:?}"
+    );
+    let started = std::time::Instant::now();
+    let now = tool(&app, &a.access, "get_project_logs_running", at.clone()).await;
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "the stream lasts two minutes; the tool answers with its first event"
+    );
+    assert_eq!(now["isError"], false, "{now:?}");
+    assert_eq!(
+        now["structuredContent"],
+        json!({ "kind": "snapshot", "running": [], "progress": [], "ended": [], "total": 0 })
+    );
+    assert_eq!(
+        now["content"][0]["text"],
+        r#"{"ended":[],"kind":"snapshot","progress":[],"running":[],"total":0}"#,
+        "results are compact JSON"
+    );
+
+    let long = "a".repeat(60_000);
+    app.post(
+        &format!("/orgs/{}/projects/{project}/prompts", owner.org_id),
+        json!({
+            "name": "long-one",
+            "version": { "messages": [{ "role": "system", "content": long }] },
+        }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    let mut read = at.clone();
+    read["prompt"] = json!("long-one");
+    read["version"] = json!("latest");
+    let version = tool(&app, &a.access, "get_project_prompt_version", read).await;
+    assert_eq!(
+        version["isError"], true,
+        "a tool with an output schema sends a result it has to cut as an error"
+    );
+    let text = version["content"][0]["text"].as_str().unwrap();
+    assert!(text.len() < 48_200, "{}", text.len());
+    assert!(
+        text.ends_with(
+            "… (cut at 48000 bytes; ask for a smaller page with `limit`, or narrow the filters)"
+        ),
+        "{}",
+        &text[text.len() - 200..]
+    );
+    assert!(
+        version.get("structuredContent").is_none(),
+        "a result that is cut has no structured content"
+    );
+}
+
+#[tokio::test]
 async fn usage_stats_keep_to_the_agents_rights() {
     let (_s, app, owner) = setup().await;
     let none = sign_in(
@@ -2594,8 +2760,8 @@ async fn mcp_speaks_the_stateless_protocol_and_the_older_ones() {
         &app,
         &a.access,
         "tools/call",
-        Some("get_orgs_org"),
-        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+        Some("get_org"),
+        json!({ "name": "get_org", "arguments": { "org": owner.org_id } }),
     )
     .await
     .expect_status(StatusCode::OK);
@@ -2612,8 +2778,8 @@ async fn mcp_speaks_the_stateless_protocol_and_the_older_ones() {
         &app,
         &a.access,
         "tools/call",
-        Some("delete_orgs_org"),
-        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+        Some("delete_org"),
+        json!({ "name": "get_org", "arguments": { "org": owner.org_id } }),
     )
     .await
     .expect_status(StatusCode::BAD_REQUEST);
@@ -2758,7 +2924,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called = tool(
         &app,
         &vault_agent.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": strict_org }),
     )
     .await;
@@ -2766,7 +2932,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called_open_key = tool(
         &app,
         &vault_agent.access,
-        "get_me_keys_key",
+        "get_me_key",
         json!({ "key": open_key }),
     )
     .await;
@@ -2774,7 +2940,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called_strict_key = tool(
         &app,
         &vault_agent.access,
-        "get_me_keys_key",
+        "get_me_key",
         json!({ "key": strict_key }),
     )
     .await;
@@ -2782,7 +2948,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let called_inst_user = tool(
         &app,
         &vault_agent.access,
-        "get_instance_users_user",
+        "get_instance_user",
         json!({ "user": owner.user_id }),
     )
     .await;
@@ -2833,7 +2999,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["tool"] == "get_orgs_org")
+        .find(|e| e["tool"] == "get_org")
         .unwrap();
     assert_eq!(org_call["org_id"], Value::Null);
     assert_eq!(org_call["target"], Value::Null);
@@ -2887,7 +3053,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let still_closed = tool(
         &app,
         &no_2fa_future.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": strict_org }),
     )
     .await;
@@ -2919,7 +3085,7 @@ async fn agent_views_and_grants_keep_to_the_sessions_open_orgs_and_areas() {
     let kept = tool(
         &app,
         &vault_agent.access,
-        "get_orgs_org",
+        "get_org",
         json!({ "org": strict_org }),
     )
     .await;
@@ -3131,7 +3297,7 @@ async fn an_agent_shares_only_what_its_grant_lets_it_see() {
     let usage = tool(
         &app,
         &a.access,
-        "get_orgs_org_usage",
+        "get_org_usage",
         json!({ "org": owner.org_id }),
     )
     .await;
@@ -3146,7 +3312,7 @@ async fn an_agent_shares_only_what_its_grant_lets_it_see() {
             tool(
                 app,
                 &token,
-                "post_orgs_org_shared_links",
+                "post_org_shared_links",
                 json!({ "org": org, "body": body }),
             )
             .await
@@ -3193,5 +3359,602 @@ async fn an_agent_shares_only_what_its_grant_lets_it_see() {
     assert_eq!(
         seen["structuredContent"]["link"]["hide_members"], true,
         "the grant has no `members.view`"
+    );
+}
+
+fn reader(grant_org: &str) -> Value {
+    grant(
+        grant_org,
+        &["org.view", "usage.org.view"],
+        &[
+            "project.view",
+            "usage.view",
+            "logs.metadata.view",
+            "models.view",
+            "keys.all.view",
+        ],
+    )
+}
+
+fn sse_messages(bytes: &[u8]) -> Vec<Value> {
+    String::from_utf8_lossy(bytes)
+        .split("\n\n")
+        .filter_map(|block| block.strip_prefix("data: "))
+        .map(|data| serde_json::from_str(data).unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_toolsets() {
+    let (_s, app, owner) = setup().await;
+    let project = projects_of(&app, &owner).await.remove(0);
+    let a = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+
+    let listed = listed_at(&app, &a.access, "/mcp").await;
+    for core in [
+        "get_me_memberships",
+        "get_project_logs",
+        "get_project_keys",
+        "show_usage_stats",
+        "search_tools",
+        "describe_tools",
+        "enable_toolsets",
+        "call_tool",
+    ] {
+        assert!(listed.contains(&core.to_owned()), "{core}: {listed:?}");
+    }
+    assert!(
+        listed.contains(&"get_project_logs_running".to_owned()),
+        "what runs now is in the core list"
+    );
+    assert!(!listed.contains(&"get_project_logs_errors".to_owned()));
+    let everything = tool_names(&app, &a.access).await;
+    assert!(everything.contains(&"get_project_logs_errors".to_owned()));
+    assert!(everything.len() > listed.len());
+    let with_logs = listed_at(&app, &a.access, "/mcp?toolsets=logs,nope").await;
+    assert!(with_logs.contains(&"get_project_logs_errors".to_owned()));
+    assert!(!with_logs.contains(&"get_project_key".to_owned()));
+
+    let found = tool(
+        &app,
+        &a.access,
+        "search_tools",
+        json!({ "query": "requests running now" }),
+    )
+    .await;
+    let first = &found["structuredContent"]["tools"][0];
+    assert_eq!(first["name"], "get_project_logs_running", "{found}");
+    assert_eq!(first["listed"], true);
+    assert_eq!(first["toolset"], "core");
+    let live = tool(&app, &a.access, "search_tools", json!({ "query": "live" })).await;
+    assert_eq!(
+        live["structuredContent"]["tools"][0]["name"], "get_project_logs_running",
+        "{live}"
+    );
+    let failures = tool(
+        &app,
+        &a.access,
+        "search_tools",
+        json!({ "query": "most common failures" }),
+    )
+    .await;
+    let first = &failures["structuredContent"]["tools"][0];
+    assert_eq!(first["name"], "get_project_logs_errors", "{failures}");
+    assert_eq!(first["listed"], false);
+    assert_eq!(first["toolset"], "logs");
+    let rotate = tool(
+        &app,
+        &a.access,
+        "search_tools",
+        json!({ "query": "rotate" }),
+    )
+    .await;
+    assert!(
+        rotate["structuredContent"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| !t["name"].as_str().unwrap().contains("rotate")),
+        "a tool the agent may not use isn't found: {rotate}"
+    );
+    let described = tool(
+        &app,
+        &a.access,
+        "describe_tools",
+        json!({ "names": ["get_project_logs_running", "post_project_key_rotate"] }),
+    )
+    .await;
+    assert_eq!(
+        described["structuredContent"]["tools"][0]["inputSchema"]["required"],
+        json!(["org", "project", "agent_model"])
+    );
+    assert_eq!(
+        described["structuredContent"]["unknown"],
+        json!(["post_project_key_rotate"])
+    );
+    let called = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "get_project_logs_running", "arguments": { "org": owner.org_id, "project": project, "agent_model": "claude" } }),
+    )
+    .await;
+    assert_eq!(called["isError"], false, "{called}");
+    assert!(
+        called["structuredContent"]["running"].is_array(),
+        "{called}"
+    );
+    let by_old_name = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+    )
+    .await;
+    assert_eq!(by_old_name["isError"], false, "{by_old_name}");
+    let nested = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "call_tool", "arguments": {} }),
+    )
+    .await;
+    assert_eq!(nested["isError"], true);
+    let searched = tool(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "name": "search_tools", "arguments": { "query": "running" } }),
+    )
+    .await;
+    assert_eq!(
+        searched["structuredContent"]["tools"][0]["name"], "get_project_logs_running",
+        "call_tool reaches the other meta tools too: {searched}"
+    );
+
+    let enabled = mcp_at(
+        &app,
+        &a.access,
+        "/mcp",
+        "tools/call",
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["logs"] } }),
+    )
+    .await;
+    assert_eq!(
+        enabled.headers[header::CONTENT_TYPE],
+        "text/event-stream",
+        "a client that takes a stream hears the list changed first"
+    );
+    let (_, _, raw) = app
+        .raw_bytes(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/mcp")
+                .header(header::AUTHORIZATION, format!("Bearer {}", a.access))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ACCEPT, "application/json, text/event-stream")
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": { "name": "enable_toolsets", "arguments": { "toolsets": ["logs", "keys"] } } })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await;
+    let messages = sse_messages(&raw);
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert_eq!(messages[0]["method"], "notifications/tools/list_changed");
+    assert_eq!(messages[1]["id"], 8);
+    let result = &messages[1]["result"];
+    assert_eq!(
+        result["structuredContent"]["toolsets"],
+        json!(["keys", "logs"])
+    );
+    assert!(
+        result["structuredContent"]["added"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("get_project_key")),
+        "{result}"
+    );
+    let listed = listed_at(&app, &a.access, "/mcp").await;
+    assert!(listed.contains(&"get_project_logs_errors".to_owned()));
+    assert!(listed.contains(&"get_project_key".to_owned()));
+    let again = mcp(
+        &app,
+        &a.access,
+        "tools/call",
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["logs"] } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        again.body["result"]["structuredContent"]["added"],
+        json!([])
+    );
+    let wrong = tool(
+        &app,
+        &a.access,
+        "enable_toolsets",
+        json!({ "toolsets": ["everything"] }),
+    )
+    .await;
+    assert_eq!(wrong["isError"], true);
+
+    let other = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+    assert!(
+        !listed_at(&app, &other.access, "/mcp")
+            .await
+            .contains(&"get_project_logs_errors".to_owned()),
+        "toolsets belong to the agent that turned them on"
+    );
+    let activity = app
+        .get(&format!("/me/agents/{}/activity", a.agent), &owner.cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    let tools: Vec<&str> = activity.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["tool"].as_str().unwrap())
+        .collect();
+    assert!(tools.contains(&"enable_toolsets"), "{tools:?}");
+    assert!(tools.contains(&"get_project_logs_running"), "{tools:?}");
+    assert!(!tools.contains(&"search_tools"), "{tools:?}");
+}
+
+#[tokio::test]
+async fn a_subscription_hears_when_its_agent_turns_on_a_toolset() {
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let (_s, app, owner) = setup().await;
+    let a = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+    let b = sign_in(&app, &owner.cookie, reader(&owner.org_id)).await;
+    let discovered = stateless(&app, &a.access, "server/discover", None, json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(
+        discovered.body["result"]["capabilities"]["tools"]["listChanged"],
+        true
+    );
+    let listen = |token: &str, notifications: Value| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/mcp")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2026-07-28")
+            .header("mcp-method", "subscriptions/listen")
+            .body(Body::from(
+                json!({ "jsonrpc": "2.0", "id": "sub-1", "method": "subscriptions/listen", "params": { "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }, "notifications": notifications } })
+                    .to_string(),
+            ))
+            .unwrap()
+    };
+    async fn next(body: &mut Body) -> Value {
+        loop {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(10), body.frame())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            if let Ok(data) = frame.into_data()
+                && let Some(m) = sse_messages(&data).into_iter().next()
+            {
+                return m;
+            }
+        }
+    }
+    let res = app
+        .router
+        .clone()
+        .oneshot(listen(
+            &a.access,
+            json!({ "toolsListChanged": true, "promptsListChanged": true }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "text/event-stream");
+    let mut body = res.into_body();
+    let ack = next(&mut body).await;
+    assert_eq!(ack["method"], "notifications/subscriptions/acknowledged");
+    assert_eq!(
+        ack["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        "sub-1"
+    );
+    assert_eq!(
+        ack["params"]["notifications"],
+        json!({ "toolsListChanged": true })
+    );
+
+    let by_b = stateless(
+        &app,
+        &b.access,
+        "tools/call",
+        Some("enable_toolsets"),
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["models"] } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(by_b.body["result"]["isError"], false, "{:?}", by_b.body);
+    let by_a = stateless(
+        &app,
+        &a.access,
+        "tools/call",
+        Some("enable_toolsets"),
+        json!({ "name": "enable_toolsets", "arguments": { "toolsets": ["logs"] } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        by_a.headers[header::CONTENT_TYPE],
+        "application/json",
+        "2026-07-28 tells listeners, not the response"
+    );
+    let changed = next(&mut body).await;
+    assert_eq!(
+        changed["method"], "notifications/tools/list_changed",
+        "only a's own change: {changed}"
+    );
+    assert_eq!(
+        changed["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        "sub-1"
+    );
+    let mut more = reader(&owner.org_id);
+    more["orgs"][0]["projects"]["rights"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("limits.view"));
+    app.call(
+        Method::PUT,
+        &format!("/me/agents/{}/rights", a.agent),
+        Some(more),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let regranted = next(&mut body).await;
+    assert_eq!(
+        regranted["method"], "notifications/tools/list_changed",
+        "approving a right changes the list too"
+    );
+
+    let nothing = app
+        .router
+        .clone()
+        .oneshot(listen(
+            &a.access,
+            json!({ "resourceSubscriptions": ["ui://kaeso/stats"] }),
+        ))
+        .await
+        .unwrap();
+    let all = axum::body::to_bytes(nothing.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let messages = sse_messages(&all);
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert_eq!(messages[0]["params"]["notifications"], json!({}));
+    assert_eq!(messages[1]["id"], "sub-1");
+    assert_eq!(messages[1]["result"]["resultType"], "complete");
+
+    let legacy = mcp(&app, &a.access, "subscriptions/listen", json!({}))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(legacy.body["error"]["code"], -32601);
+}
+
+async fn call_2026(app: &App, token: &str, name: &str, params: Value, elicitation: bool) -> Value {
+    let mut params = params;
+    let mut meta = json!({ "io.modelcontextprotocol/protocolVersion": "2026-07-28" });
+    if elicitation {
+        meta["io.modelcontextprotocol/clientCapabilities"] = json!({ "elicitation": {} });
+    }
+    params["_meta"] = meta;
+    params["name"] = json!(name);
+    let r = app
+        .raw(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/mcp")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header("mcp-protocol-version", "2026-07-28")
+                .header("mcp-method", "tools/call")
+                .header("mcp-name", name)
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": params })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    r.body["result"].clone()
+}
+
+#[tokio::test]
+async fn results_name_the_server_and_destructive_tools_ask_the_user_first() {
+    let (_s, app, owner) = setup().await;
+    let project = common::first_project(&app, &owner).await;
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(
+            &owner.org_id,
+            &["org.view"],
+            &["project.view", "keys.all.view", "keys.all.manage"],
+        ),
+    )
+    .await;
+    let keys = format!("/orgs/{}/projects/{project}/keys", owner.org_id);
+    let new_key = |name: &'static str| {
+        let app = &app;
+        let keys = keys.clone();
+        let cookie = owner.cookie.clone();
+        async move {
+            app.post(&keys, json!({ "name": name }), Some(&cookie))
+                .await
+                .expect_status(StatusCode::CREATED)
+                .body["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        }
+    };
+    let state_of = |key: String| {
+        let app = &app;
+        let keys = keys.clone();
+        let cookie = owner.cookie.clone();
+        async move {
+            app.get(&format!("{keys}/{key}"), &cookie)
+                .await
+                .expect_status(StatusCode::OK)
+                .body["state"]
+                .clone()
+        }
+    };
+    let first = new_key("first").await;
+    let args = |key: &str| json!({ "org": owner.org_id, "project": project, "key": key, "agent_model": "claude" });
+
+    let listed = mcp_at(
+        &app,
+        &a.access,
+        "/mcp?toolsets=all",
+        "tools/list",
+        json!({}),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let find = |name: &str| {
+        listed.body["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == name)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        find("post_project_key_disable")["annotations"]["destructiveHint"],
+        true
+    );
+    assert_eq!(
+        find("post_project_key_enable")["annotations"]["destructiveHint"],
+        false
+    );
+    let key_schema = &find("get_project_key")["outputSchema"];
+    assert_eq!(key_schema["type"], "object");
+    assert!(
+        key_schema["properties"]["state"].is_object(),
+        "{key_schema}"
+    );
+    let read = call_2026(
+        &app,
+        &a.access,
+        "get_project_key",
+        json!({ "arguments": args(&first) }),
+        true,
+    )
+    .await;
+    assert_eq!(
+        read["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "kaeso"
+    );
+    meets_output_schema("get_project_key", &read);
+
+    let asked = call_2026(
+        &app,
+        &a.access,
+        "post_project_key_disable",
+        json!({ "arguments": args(&first) }),
+        true,
+    )
+    .await;
+    assert_eq!(asked["resultType"], "input_required", "{asked}");
+    let request = &asked["inputRequests"]["confirm"];
+    assert_eq!(request["method"], "elicitation/create");
+    assert_eq!(request["params"]["mode"], "form");
+    let message = request["params"]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("Release helper asks to call post_project_key_disable on ")
+            && message.ends_with("Allow it?"),
+        "{message}"
+    );
+    let state = asked["requestState"].as_str().unwrap().to_owned();
+    assert_eq!(state_of(first.clone()).await, "active");
+
+    let answered = |action: &'static str, state: String, key: String| {
+        let app = &app;
+        let access = a.access.clone();
+        let arguments = args(&key);
+        async move {
+            call_2026(
+                app,
+                &access,
+                "post_project_key_disable",
+                json!({ "arguments": arguments, "inputResponses": { "confirm": { "action": action } }, "requestState": state }),
+                true,
+            )
+            .await
+        }
+    };
+    let declined = answered("decline", state.clone(), first.clone()).await;
+    assert_eq!(declined["isError"], true, "{declined}");
+    assert!(
+        declined["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("didn't allow")
+    );
+    assert_eq!(state_of(first.clone()).await, "active");
+    let tampered = answered("accept", format!("{state}x"), first.clone()).await;
+    assert_eq!(
+        tampered["resultType"], "input_required",
+        "a changed state asks again"
+    );
+    let second = new_key("second").await;
+    let other_key = answered("accept", state.clone(), second.clone()).await;
+    assert_eq!(
+        other_key["resultType"], "input_required",
+        "an answer holds only for the call it was asked for"
+    );
+    assert_eq!(state_of(second.clone()).await, "active");
+    let allowed = answered("accept", state.clone(), first.clone()).await;
+    assert_eq!(allowed["resultType"], "complete", "{allowed}");
+    assert_eq!(allowed["isError"], false, "{allowed}");
+    assert_eq!(
+        allowed["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "kaeso"
+    );
+    assert_eq!(state_of(first.clone()).await, "disabled");
+    let through_call_tool = call_2026(
+        &app,
+        &a.access,
+        "call_tool",
+        json!({ "arguments": { "name": "post_project_key_disable", "arguments": args(&second) } }),
+        true,
+    )
+    .await;
+    assert_eq!(through_call_tool["resultType"], "input_required");
+
+    let without = call_2026(
+        &app,
+        &a.access,
+        "post_project_key_disable",
+        json!({ "arguments": args(&second) }),
+        false,
+    )
+    .await;
+    assert_eq!(
+        without["isError"], false,
+        "a client that can't answer gets the hint only: {without}"
+    );
+    assert_eq!(state_of(second).await, "disabled");
+    let third = new_key("third").await;
+    let legacy = tool(&app, &a.access, "post_project_key_disable", args(&third)).await;
+    assert_eq!(legacy["isError"], false, "{legacy}");
+    assert!(
+        legacy.get("_meta").is_none(),
+        "older versions name the server in initialize"
     );
 }

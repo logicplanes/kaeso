@@ -3,7 +3,7 @@ import { Matrix, STATE_COLUMNS, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "ClientButton",
-  description: "An agent client's mark in a raised circle, such as Claude, Cursor or GitHub Copilot, that opens how to connect it.",
+  description: "An agent client's mark in a raised circle, such as Claude, Grok Build (formerly Cursor) or GitHub Copilot, that opens how to connect it.",
   group: "Kaeso",
   entry: "kaeso",
   import: "ClientButton",
@@ -15,7 +15,7 @@ export function Clients() {
   return (
     <div className="flex gap-8">
       <ClientButton client="claude" aria-label="Add to Claude Code" />
-      <ClientButton client="cursor" aria-label="Add to Cursor" />
+      <ClientButton client="cursor" aria-label="Add to Grok Build" />
       <ClientButton client="github-copilot" aria-label="Add to GitHub Copilot" />
     </div>
   );
@@ -23,7 +23,7 @@ export function Clients() {
 
 const CLIENTS = [
   ["claude", "Add to Claude Code"],
-  ["cursor", "Add to Cursor"],
+  ["cursor", "Add to Grok Build"],
   ["github-copilot", "Add to GitHub Copilot"],
 ] as const;
 

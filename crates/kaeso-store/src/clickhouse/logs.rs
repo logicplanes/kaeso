@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{ClickHouse, parts};
+use super::{Bounded, ClickHouse, parts};
 use crate::StoreError;
 use crate::pg::usage::{Filter as UsageFilter, Member};
 
@@ -84,6 +84,18 @@ pub struct LogRow {
     /// The reasoning effort the request asked its model for, such as `high`; empty when it
     /// named none.
     pub reasoning_effort: String,
+    /// What the `best` steps of the alias's route chose, as JSON; empty without one.
+    pub route_choices: String,
+    /// The library prompt the request was filled in from; the nil id without one.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub prompt_id: Uuid,
+    /// That prompt's name when the request was made; empty without one.
+    pub prompt_name: String,
+    /// The version filled in; 0 without one.
+    pub prompt_version: u32,
+    /// The eval run the request was part of; the nil id for every other request.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub eval_run_id: Uuid,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -102,6 +114,61 @@ pub struct ContentRow {
     pub expires_at: OffsetDateTime,
     /// How many placeholders for parts `request_body` holds; 0 for a body stored whole.
     pub request_parts: u32,
+    /// The values the request gave its prompt's variables, as JSON; empty without a prompt.
+    pub prompt_variables: String,
+}
+
+/// A table the request log writes, each row known by its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    Logs,
+    Contents,
+    Calls,
+    CallContents,
+}
+
+#[derive(Row, Deserialize)]
+struct WrittenId {
+    #[serde(with = "clickhouse::serde::uuid")]
+    id: Uuid,
+}
+
+/// Which of `ids`, of rows that started at `since` or later, `table` already holds: a write
+/// whose answer was lost may have been written all the same.
+pub async fn already_written(
+    ch: &ClickHouse,
+    table: Written,
+    ids: &[Uuid],
+    since: OffsetDateTime,
+) -> Result<std::collections::HashSet<Uuid>, StoreError> {
+    if ids.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let sql = match table {
+        Written::Logs => {
+            "SELECT DISTINCT request_id AS id FROM request_log WHERE started_at >= fromUnixTimestamp64Milli(?) AND request_id IN ?"
+        }
+        Written::Contents => {
+            "SELECT DISTINCT request_id AS id FROM request_content WHERE started_at >= fromUnixTimestamp64Milli(?) AND request_id IN ?"
+        }
+        Written::Calls => {
+            "SELECT DISTINCT id FROM tool_calls WHERE started_at >= fromUnixTimestamp64Milli(?) AND id IN ?"
+        }
+        Written::CallContents => {
+            "SELECT DISTINCT id FROM tool_call_content WHERE started_at >= fromUnixTimestamp64Milli(?) AND id IN ?"
+        }
+    };
+    Ok(ch
+        .client()
+        .query(sql)
+        .bind(i64::try_from(since.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
+        .bind(ids)
+        .fetch_all::<WrittenId>()
+        .bounded(ch)
+        .await?
+        .into_iter()
+        .map(|r| r.id)
+        .collect())
 }
 
 pub async fn insert_logs<'a>(
@@ -172,6 +239,24 @@ pub struct Filter {
     pub guardrail_action: Option<String>,
     /// The source that reported the requests; the nil id for the gateway's own.
     pub source_id: Option<Uuid>,
+    /// Only requests with a feedback score that matches.
+    pub score: Option<ScoreFilter>,
+    /// Only requests filled in from this library prompt.
+    pub prompt_id: Option<Uuid>,
+    /// Only requests filled in from a prompt of this name.
+    pub prompt_name: Option<String>,
+    /// Only requests filled in from this version of the prompt.
+    pub prompt_version: Option<u32>,
+    /// Only requests of this eval run.
+    pub eval_run_id: Option<Uuid>,
+}
+
+/// A feedback score a request must have: its name, and the range its value lies in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScoreFilter {
+    pub name: Option<String>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
 }
 
 /// User-agent prefixes and the client app each names, compared without case. An entry's
@@ -256,7 +341,7 @@ pub async fn search(
     let mut sql =
         String::from("SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ?");
     let mut q_parts: Vec<Bind> = vec![Bind::Uuid(org), Bind::Uuid(project)];
-    filter_sql(f, &mut sql, &mut q_parts);
+    filter_sql(f, org, project, &mut sql, &mut q_parts);
     if let Some((at, id)) = after {
         sql.push_str(" AND (started_at, request_id) < (fromUnixTimestamp64Milli(?), ?)");
         q_parts.push(Bind::Millis(at));
@@ -268,7 +353,7 @@ pub async fn search(
     for b in q_parts {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<LogRow>().await?)
+    q.fetch_all::<LogRow>().bounded(ch).await
 }
 
 enum Bind {
@@ -278,6 +363,7 @@ enum Bind {
     U16(u16),
     I64(i64),
     Bool(bool),
+    F64(f64),
 }
 
 impl Bind {
@@ -291,11 +377,12 @@ impl Bind {
             Bind::U16(v) => q.bind(v),
             Bind::I64(v) => q.bind(v),
             Bind::Bool(v) => q.bind(v),
+            Bind::F64(v) => q.bind(v),
         }
     }
 }
 
-fn filter_sql(f: &Filter, sql: &mut String, binds: &mut Vec<Bind>) {
+fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mut Vec<Bind>) {
     if let Some(t) = f.from {
         sql.push_str(" AND started_at >= fromUnixTimestamp64Milli(?)");
         binds.push(Bind::Millis(t));
@@ -403,6 +490,52 @@ fn filter_sql(f: &Filter, sql: &mut String, binds: &mut Vec<Bind>) {
         sql.push_str(&format!(" AND {} = ?", CLIENT_SQL.as_str()));
         binds.push(Bind::Str(c.clone()));
     }
+    if let Some(p) = f.prompt_id {
+        sql.push_str(" AND prompt_id = ?");
+        binds.push(Bind::Uuid(p));
+    }
+    if let Some(p) = &f.prompt_name {
+        sql.push_str(" AND prompt_name = ?");
+        binds.push(Bind::Str(p.clone()));
+    }
+    if let Some(v) = f.prompt_version {
+        sql.push_str(" AND prompt_version = ?");
+        binds.push(Bind::I64(i64::from(v)));
+    }
+    if let Some(r) = f.eval_run_id {
+        sql.push_str(" AND eval_run_id = ?");
+        binds.push(Bind::Uuid(r));
+    }
+    if let Some(score) = &f.score {
+        sql.push_str(
+            " AND request_id IN (SELECT request_id FROM request_feedback FINAL \
+             WHERE org_id = ? AND project_id = ? AND NOT deleted",
+        );
+        binds.push(Bind::Uuid(org));
+        binds.push(Bind::Uuid(project));
+        // A score has its request's start, so the range keeps the set to the partitions read.
+        if let Some(t) = f.from {
+            sql.push_str(" AND started_at >= fromUnixTimestamp64Milli(?)");
+            binds.push(Bind::Millis(t));
+        }
+        if let Some(t) = f.to {
+            sql.push_str(" AND started_at < fromUnixTimestamp64Milli(?)");
+            binds.push(Bind::Millis(t));
+        }
+        if let Some(n) = &score.name {
+            sql.push_str(" AND name = ?");
+            binds.push(Bind::Str(n.clone()));
+        }
+        if let Some(min) = score.min {
+            sql.push_str(" AND score >= ?");
+            binds.push(Bind::F64(min));
+        }
+        if let Some(max) = score.max {
+            sql.push_str(" AND score <= ?");
+            binds.push(Bind::F64(max));
+        }
+        sql.push(')');
+    }
 }
 
 /// One kind of failure: requests with the same error kind, status, provider and message once
@@ -449,7 +582,7 @@ pub async fn common_errors(
          FROM request_log WHERE org_id = ? AND project_id = ? AND status >= 400",
     );
     let mut binds: Vec<Bind> = vec![Bind::Uuid(org), Bind::Uuid(project)];
-    filter_sql(f, &mut sql, &mut binds);
+    filter_sql(f, org, project, &mut sql, &mut binds);
     let mut pattern = String::from("error_message");
     for (regex, with) in MESSAGE_VARIES {
         pattern = format!("replaceRegexpAll({pattern}, ?, ?)");
@@ -464,7 +597,7 @@ pub async fn common_errors(
     for b in binds {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<ErrorGroup>().await?)
+    q.fetch_all::<ErrorGroup>().bounded(ch).await
 }
 
 pub async fn get(
@@ -473,14 +606,15 @@ pub async fn get(
     project: Uuid,
     id: Uuid,
 ) -> Result<Option<LogRow>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query("SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ? AND request_id = ? LIMIT 1")
         .bind(org)
         .bind(project)
         .bind(id)
         .fetch_optional::<LogRow>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 pub async fn contents(
@@ -499,6 +633,7 @@ pub async fn contents(
         .bind(project)
         .bind(ids)
         .fetch_all::<ContentRow>()
+        .bounded(ch)
         .await?;
     let wanted: Vec<parts::Hash> = rows
         .iter()
@@ -533,7 +668,7 @@ pub struct ProjectStorage {
 }
 
 pub async fn storage(ch: &ClickHouse, org: Uuid) -> Result<Vec<ProjectStorage>, StoreError> {
-    Ok(ch
+    ch
         .client()
         .query(
             "SELECT project_id, count() AS entries, countIf(has_content) AS with_content, sum(logical_bytes) AS logical_bytes \
@@ -541,7 +676,8 @@ pub async fn storage(ch: &ClickHouse, org: Uuid) -> Result<Vec<ProjectStorage>, 
         )
         .bind(org)
         .fetch_all::<ProjectStorage>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Row, Deserialize)]
@@ -563,6 +699,7 @@ pub async fn table_size(ch: &ClickHouse, table: &str) -> Result<TableSize, Store
         .bind(ch.database())
         .bind(table)
         .fetch_optional::<TableSize>()
+        .bounded(ch)
         .await?
         .unwrap_or_default())
 }
@@ -578,6 +715,7 @@ pub async fn logical_total(ch: &ClickHouse) -> Result<u64, StoreError> {
         .client()
         .query("SELECT toUInt64(sum(logical_bytes)) AS bytes FROM request_log")
         .fetch_one::<Total>()
+        .bounded(ch)
         .await?
         .bytes)
 }
@@ -599,6 +737,7 @@ pub async fn shorten_expiry(
             "request_content",
             "tool_calls",
             "tool_call_content",
+            "request_feedback",
         ]
     };
     for table in tables {
@@ -613,6 +752,7 @@ pub async fn shorten_expiry(
             .bind(org)
             .bind(days)
             .execute()
+            .bounded(ch)
             .await?;
     }
     Ok(())
@@ -634,6 +774,7 @@ pub async fn delete_range(
             "request_content",
             "tool_calls",
             "tool_call_content",
+            "request_feedback",
         ]
     };
     for table in tables {
@@ -656,7 +797,7 @@ pub async fn delete_range(
         if let Some(p) = project {
             q = q.bind(p);
         }
-        q.execute().await?;
+        q.execute().bounded(ch).await?;
     }
     delete_parts(ch, org, project, from, to).await
 }
@@ -687,7 +828,7 @@ async fn delete_parts(
     if let Some(p) = project {
         q = q.bind(p);
     }
-    q.execute().await?;
+    q.execute().bounded(ch).await?;
     Ok(())
 }
 
@@ -701,6 +842,7 @@ const ORG_TABLES: &[&str] = &[
     "request_content_part",
     "tool_calls",
     "tool_call_content",
+    "request_feedback",
 ];
 
 pub async fn delete_org(ch: &ClickHouse, org: Uuid) -> Result<(), StoreError> {
@@ -710,6 +852,7 @@ pub async fn delete_org(ch: &ClickHouse, org: Uuid) -> Result<(), StoreError> {
             .bind(clickhouse::sql::Identifier(table))
             .bind(org)
             .execute()
+            .bounded(ch)
             .await?;
     }
     Ok(())
@@ -722,14 +865,14 @@ pub struct Disk {
 }
 
 pub async fn disk(ch: &ClickHouse) -> Result<Disk, StoreError> {
-    Ok(ch
-        .client()
+    ch.client()
         .query(
             "SELECT sum(bytes_on_disk) AS bytes, sumIf(rows, table = 'request_log') AS rows \
              FROM system.parts WHERE active AND database = currentDatabase()",
         )
         .fetch_one::<Disk>()
-        .await?)
+        .bounded(ch)
+        .await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -912,7 +1055,7 @@ pub async fn timeline(
     for b in binds {
         q = b.bind(q);
     }
-    Ok(q.fetch_all::<TimelineRow>().await?)
+    q.fetch_all::<TimelineRow>().bounded(ch).await
 }
 
 #[cfg(test)]

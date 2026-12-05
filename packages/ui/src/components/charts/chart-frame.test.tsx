@@ -34,6 +34,24 @@ describe("ChartFrame", () => {
   });
 });
 
+describe("ChartFrame while it loads", () => {
+  it("keeps View as table while the chart loads with nothing to draw yet, and its room once it finished empty", () => {
+    const { container, rerender } = render(
+      <ChartFrame label="Requests per day" height={200} table={table} legend={<Legend items={items} />} state={{ loading: true, empty: true }}>
+        <svg />
+      </ChartFrame>,
+    );
+    expect(screen.getByRole("button", { name: "View as table" })).toBeInTheDocument();
+    rerender(
+      <ChartFrame label="Requests per day" height={200} table={table} legend={<Legend items={items} />} state={{ empty: true }}>
+        <svg />
+      </ChartFrame>,
+    );
+    expect(screen.queryByRole("button", { name: "View as table" })).toBeNull();
+    expect(container.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
+  });
+});
+
 describe("ChartFrame states", () => {
   it("gives screen readers no data table for a chart that couldn't load", () => {
     const { container, rerender } = render(

@@ -111,14 +111,14 @@ describe("organization analytics", () => {
     expect(where.parentElement).toBe(name.parentElement);
   });
 
-  it("sizes the token column for German values", async () => {
+  it("sizes the number columns for German values, the errors for the widest it usually shows", async () => {
     signedIn();
     usage({ project: wrap([usageRow(PROJECT, { requests: 30, input_tokens: 137_400_000, output_tokens: 100_000 })]) });
     await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}`, { locale: "de" });
     const table = await screen.findByLabelText("Nutzung im Detail", { selector: "[role=grid]" });
     await within(table).findByText("137,5 Mio.");
     const header = within(table).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toMatch(/^minmax\([^)]*\) 104px 112px 104px/);
+    expect(header.style.gridTemplateColumns).toMatch(/^minmax\([^)]*\) 104px 120px 104px/);
   });
 
   it("gives Requests room for its header and the sort arrow beside it", async () => {
@@ -180,11 +180,14 @@ describe("organization analytics", () => {
     await within(table).findByRole("link", { name: "Checkout assistant" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("gridcell")[0]?.textContent)).toEqual([
-      "CCheckout assistant",
-      "SSupport triage",
-      "OOld pilotArchived",
+      "Checkout assistant",
+      "Support triage",
+      "Old pilotArchived",
       "proj_deleted",
     ]);
+    const tile = (row: HTMLElement | undefined) => (row?.querySelector("[aria-hidden]") as HTMLElement | null)?.style.backgroundColor;
+    expect(tile(rows[2])).toMatch(/^var\(--k-swatch-\d+\)$/);
+    expect(new Set(rows.slice(0, 3).map(tile)).size).toBe(3);
     expect(rows[0]).toHaveTextContent("10.0%3");
     expect(rows[2]).toHaveTextContent("100%5");
     expect(rows[3]).toHaveTextContent("—");

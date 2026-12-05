@@ -54,8 +54,8 @@ Eine Organisationsrolle enthält auch Rechte in jedem Projekt, zusätzlich zur e
 | Projektrolle | Rechte |
 | --- | --- |
 | Admin | Alle Projektrechte |
-| Entwickler | Die des Betrachters und `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `tools.manage`, `sources.manage` |
-| Betrachter | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `usage.view`, `costs.view` |
+| Entwickler | Die des Betrachters und `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage`, `datasets.view`, `datasets.manage`, `datasets.logs.add`, `evals.view`, `evals.run` |
+| Betrachter | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `prompts.view`, `usage.view`, `costs.view` |
 
 Zwei Organisationsrechte reichen ebenfalls in jedes Projekt. `projects.view.all` gibt `project.view`, und `projects.archive.any` gibt `project.view` und `project.archive`.
 
@@ -144,6 +144,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `security.sso.require` | SSO verlangen | Von den Konten, die diese Organisation verwaltet, die Anmeldung nur über ihre SSO verlangen. | sensibel; kürzliche Anmeldung |
 | `security.2fa.require` | Zwei-Faktor verlangen | Zwei-Faktor-Authentifizierung für Mitglieder verlangen. | kürzliche Anmeldung |
 | `security.key_policy.manage` | Schlüssellaufzeit festlegen | Die maximale Schlüssellaufzeit der Organisation festlegen. |  |
+| `security.allowed_networks.manage` | Erlaubte Netzwerke festlegen | Die Netzwerke festlegen, aus denen die API-Schlüssel der Organisation genutzt werden dürfen. | kürzliche Anmeldung |
 | `guardrails.view` | Guardrails ansehen | Die Guardrails der Organisation und die Projekte, die sie nutzen, sehen (nie ihre Secrets). |  |
 | `guardrails.manage` | Guardrails verwalten | Guardrails hinzufügen, ändern, testen und löschen und die Projekte wählen, die sie nutzen. | sensibel; kürzliche Anmeldung; erfordert `guardrails.view` |
 
@@ -229,6 +230,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `service_accounts.keys.create` | Dienstkonto-Schlüssel erstellen | Schlüssel für die Dienstkonten des Projekts erstellen und rotieren. | erfordert `service_accounts.view` |
 | `keys.platform_access.grant` | Plattformzugriff vergeben | Einem neuen Schlüssel Zugriff auf die Platform API geben. | sensibel; kürzliche Anmeldung |
 | `security.key_policy.project.manage` | Schlüssellaufzeit festlegen | Die maximale Schlüssellaufzeit des Projekts festlegen. |  |
+| `security.allowed_networks.project.manage` | Erlaubte Netzwerke festlegen | Die Netzwerke festlegen, aus denen die API-Schlüssel des Projekts genutzt werden dürfen. | kürzliche Anmeldung |
 
 ### Modelle
 
@@ -259,9 +261,22 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `logs.metadata.view` | Anfrageprotokolle ansehen | Anfrageprotokolle sehen: Modell, Token, Kosten, Latenz, Status und Schlüssel. |  |
 | `logs.content.view` | Prompts und Ausgaben ansehen | Anfrage- und Antwortinhalte in den Protokollen sehen. | sensibel; erfordert `logs.metadata.view` |
 | `logs.export` | Protokolle exportieren | Die Anfrageprotokolle des Projekts exportieren. | sensibel; erfordert `logs.metadata.view` |
+| `logs.feedback.manage` | Anfragen bewerten | Einer protokollierten Anfrage Feedback-Bewertungen geben und sie entfernen. | erfordert `logs.metadata.view` |
 | `logs.content.manage` | Inhaltsprotokollierung schalten | Inhaltsprotokollierung und aufbewahrte Medien für dieses Projekt ein- oder ausschalten. | sensibel |
 | `sources.view` | Quellen ansehen | Die Quellen des Projekts sehen, wie jede eingerichtet ist und was sie zuletzt gemeldet hat (nie Schlüssel). |  |
 | `sources.manage` | Quellen verwalten | Quellen des Projekts hinzufügen, ändern, deaktivieren und archivieren und ihre Schlüssel ersetzen. | erfordert `sources.view` |
+
+### Prompts & Evals
+
+| Recht | Name | Was es erlaubt | Hinweise |
+| --- | --- | --- | --- |
+| `prompts.view` | Prompts ansehen | Die Prompts des Projekts, ihre Versionen und Labels sehen und wie jede Version genutzt wird. |  |
+| `prompts.manage` | Prompts verwalten | Prompts und Versionen hinzufügen, Labels verschieben und Prompts archivieren. | erfordert `prompts.view` |
+| `datasets.view` | Datensätze ansehen | Die Datensätze des Projekts und ihre Einträge mit Prompts und Antworten sehen und exportieren. | sensibel |
+| `datasets.manage` | Datensätze verwalten | Datensätze und ihre Einträge hinzufügen, ändern, hochladen und archivieren. | sensibel; erfordert `datasets.view` |
+| `datasets.logs.add` | Protokollierte Anfragen zu Datensätzen hinzufügen | Protokollierte Anfragen und ihre Antworten in die Datensätze des Projekts kopieren. | sensibel; erfordert `datasets.view`, `logs.content.view` |
+| `evals.view` | Evals ansehen | Die Evals des Projekts mit Antworten, Bewertungen und Kosten sehen und exportieren. | sensibel; erfordert `datasets.view` |
+| `evals.run` | Evals ausführen | Evals starten und abbrechen; sie rufen Modelle als Sie auf und zählen gegen Ihre Limits. | sensibel; erfordert `evals.view`, `datasets.view` |
 
 ### Nutzung & Kosten
 
@@ -316,8 +331,8 @@ Die Konsole bietet vier Vorlagen für einen Agenten. Jede ist ein Ausgangspunkt,
 
 | Vorlage | Organisationsrechte | Projektrechte | Kontorechte | Instanz-Vorlage |
 | --- | --- | --- | --- | --- |
-| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
-| Builder | Die der Rolle Entwickler | Die der Rolle Entwickler ohne `logs.content.view` und `tools.use`, und `models.manage` | `account.view`, `account.keys.view` | Keine |
+| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `prompts.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Lesen |
+| Builder | Die der Rolle Entwickler | Die der Rolle Entwickler ohne `logs.content.view`, `tools.use` und die Rechte `datasets.*` und `evals.*`, und `models.manage` | `account.view`, `account.keys.view` | Keine |
 | Operator | Die der Rolle Admin, ohne die Rechte, die Agenten nie erhalten | Alle außer `tools.use` | Alle außer `account.keys.manage` und `account.memberships.leave` | Konfigurieren |
 | Vollzugriff | Alle außer den Rechten, die Agenten nie erhalten | Alle außer `tools.use` | Alle | Admin |
 

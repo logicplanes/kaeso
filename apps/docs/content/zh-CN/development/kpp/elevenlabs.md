@@ -9,15 +9,15 @@ order: 9
 - **编解码器：**`kaeso_codecs::elevenlabs::ElevenLabs`（`crates/kaeso-codecs/src/elevenlabs/`）
 - **Fixture：**`crates/kaeso-codecs/fixtures/elevenlabs/`，实时录制，每个端点一次
 
-**来源。**ElevenLabs 的 OpenAPI 文档 [api.elevenlabs.io/openapi.json](https://api.elevenlabs.io/openapi.json)（2026-11-08 查阅）、其[错误](https://elevenlabs.io/docs/eleven-api/resources/errors)和[费用响应头](https://elevenlabs.io/docs/api-reference/introduction)，以及官方 Python SDK 的路径（每个操作的 `x-fern-sdk-method-name`）。
+**来源。** ElevenLabs 的 OpenAPI 文档 [api.elevenlabs.io/openapi.json](https://api.elevenlabs.io/openapi.json)（2026-11-08 查阅）、其[错误](https://elevenlabs.io/docs/eleven-api/resources/errors)和[费用响应头](https://elevenlabs.io/docs/api-reference/introduction)，以及官方 Python SDK 的路径（每个操作的 `x-fern-sdk-method-name`）。
 
 ## 决定
 
 - **路径指明调用。**`ElevenLabsCall::from_path` 读取操作、声音 ID 以及 `/stream` 和 `/with-timestamps` 形式；应用的请求用 `dispatch::decode_elevenlabs_request` 解码。生成变为 `Request::Speech`（`Speech`、`Dialogue`、`SoundEffect`、`Music`、`VoiceChange`），语音转文本变为 `Request::Transcription`。
-- **声音 ID，从不猜测。**ElevenLabs 按 ID 接收声音。`Voice::Id`，或者像 ElevenLabs 的 ID 那样由二十个字母和数字组成的名称，作为 ID 发送；其他任何名称，例如 OpenAI 的 `alloy`，都是 `Unsupported`，并提示使用 `GET /v1/voices`。
-- **音频边生成边传输。**对于其他格式的应用，Kaeso 调用 `/stream` 路径，它边生成边发送音频；WAV 例外，只有非流式路径接受它。`/with-timestamps` 返回 JSON，整体读取（`EgressCtx::speech_reply_json`）；`/stream/with-timestamps` 每个片段返回一行 JSON，作为带对齐信息的 `SpeechEvent` 读取。
-- **字符数来自响应头。**ElevenLabs 按字符对语音计费，并在 `character-cost` 响应头中给出字符数；`elevenlabs::billed_characters` 读取它来计算费用。
-- **默认模型。**没有 `model_id` 的请求会得到 ElevenLabs 为该操作记录的默认模型（`eleven_multilingual_v2`，对话为 `eleven_v3`，`eleven_text_to_sound_v2`、`music_v1`、`eleven_english_sts_v2`），以便 Kaeso 解析它；`default_model` 标记让它不出现在发给 ElevenLabs 的请求中。
+- **声音 ID，从不猜测。** ElevenLabs 按 ID 接收声音。`Voice::Id`，或者像 ElevenLabs 的 ID 那样由二十个字母和数字组成的名称，作为 ID 发送；其他任何名称，例如 OpenAI 的 `alloy`，都是 `Unsupported`，并提示使用 `GET /v1/voices`。
+- **音频边生成边传输。** 对于其他格式的应用，Kaeso 调用 `/stream` 路径，它边生成边发送音频；WAV 例外，只有非流式路径接受它。`/with-timestamps` 返回 JSON，整体读取（`EgressCtx::speech_reply_json`）；`/stream/with-timestamps` 每个片段返回一行 JSON，作为带对齐信息的 `SpeechEvent` 读取。
+- **字符数来自响应头。** ElevenLabs 按字符对语音计费，并在 `character-cost` 响应头中给出字符数；`elevenlabs::billed_characters` 读取它来计算费用。
+- **默认模型。** 没有 `model_id` 的请求会得到 ElevenLabs 为该操作记录的默认模型（`eleven_multilingual_v2`，对话为 `eleven_v3`，`eleven_text_to_sound_v2`、`music_v1`、`eleven_english_sts_v2`），以便 Kaeso 解析它；`default_model` 标记让它不出现在发给 ElevenLabs 的请求中。
 - **查询参数只传给 ElevenLabs。**`output_format` 是有类型的；`enable_logging` 和 `optimize_streaming_latency` 是 extras，因此其他服务商会拒绝它们，而不是丢失零保留设置。
 
 ## 请求
@@ -59,7 +59,7 @@ OpenAI 应用收到的 ElevenLabs 词不含其 `spacing` 和 `audio_event` 条�
 
 ## 错误
 
-ElevenLabs 返回 `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`；较早的端点返回 `{"detail": {"status", "message"}}`，校验错误返回 `{"detail": [{"loc", "msg"}]}`。Kaeso 读取这三种结构，把 `type` 和 `code` 映射为错误类型（`insufficient_credits` 和 `payment_required` 映射为计费，`rate_limit_error` 映射为速率限制），并以文档规定的结构向 ElevenLabs 应用写出自己的错误。ElevenLabs 自己的错误连同其状态码按原样传递。
+ElevenLabs 返回 `{"detail": {"type", "code", "message", "status", "request_id", "param"}}`；较早的端点返回 `{"detail": {"status", "message"}}`，校验错误返回 `{"detail": [{"loc", "msg"}]}`。Kaeso 读取这三种结构，把 `type` 和 `code` 映射为错误类型（`insufficient_credits` 和 `payment_required` 映射为计费，`rate_limit_error` 映射为速率限制，[音乐指南](https://elevenlabs.io/docs/eleven-api/guides/cookbooks/music)中被拒绝提示词的 `bad_prompt` 和 `bad_composition_plan` 映射为内容过滤），并以文档规定的结构向 ElevenLabs 应用写出自己的错误。Kaeso 因内容而拒绝的请求（例如被防护规则拦截的请求）返回 400，类型为 `validation_error`，代码为 `bad_prompt`。ElevenLabs 自己的错误连同其状态码按原样传递。
 
 ## 图片生成
 

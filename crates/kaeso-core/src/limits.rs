@@ -851,6 +851,47 @@ fn asks_for_one_hour_cache(request: &kaeso_kpp::Request) -> bool {
         })
 }
 
+// Every input token at the dearest input and cache price and every output token at the dearest
+// output and reasoning price, of the model's own prices and of each long-context tier's.
+fn dearest(request: &kaeso_kpp::Request, prices: &Fields) -> Fields {
+    let one_hour = asks_for_one_hour_cache(request);
+    let lengths = std::iter::once(0).chain(
+        prices
+            .price_tiers
+            .iter()
+            .flatten()
+            .map(|t| t.context_above.saturating_add(1)),
+    );
+    let (mut input, mut output) = (None, None);
+    for length in lengths {
+        let at = crate::cost::prices_for_prompt(prices, length);
+        let written = one_hour
+            .then(|| crate::cost::one_hour_cache_write_price(&at))
+            .flatten();
+        input = [
+            input,
+            at.input_price,
+            at.cache_read_price,
+            at.cache_write_price,
+            written,
+        ]
+        .into_iter()
+        .flatten()
+        .max();
+        output = [output, at.output_price, at.reasoning_price]
+            .into_iter()
+            .flatten()
+            .max();
+    }
+    Fields {
+        input_price: input,
+        output_price: output,
+        reasoning_price: None,
+        price_tiers: None,
+        ..prices.clone()
+    }
+}
+
 impl WorstCase {
     pub fn of(
         request: &kaeso_kpp::Request,
@@ -859,6 +900,57 @@ impl WorstCase {
         provider: &crate::providers::ProviderRef,
     ) -> WorstCase {
         WorstCase::continuing(request, body_bytes, 0, prices, provider)
+    }
+
+    /// As [`WorstCase::continuing`] for a request the provider may run further model calls
+    /// for: each call reads up to the whole context window, and every search the cap allows
+    /// costs its price. Only spend grows: token limits hold the request's own input and output,
+    /// so a token rate doesn't refuse every search as too large.
+    pub fn running(
+        request: &kaeso_kpp::Request,
+        body_bytes: usize,
+        earlier: u64,
+        prices: &Fields,
+        provider: &crate::providers::ProviderRef,
+        run: crate::cost::ProviderRun,
+    ) -> WorstCase {
+        let mut prices = prices.clone();
+        if run.long_context {
+            prices.context_limit = prices
+                .context_limit
+                .map(|c| c.max(crate::cost::LONG_CONTEXT_TOKENS));
+        }
+        let worst = WorstCase::continuing(request, body_bytes, earlier, &prices, provider);
+        if run.searches == 0 && !run.long_context {
+            return worst;
+        }
+        // The size estimate may fall short of the tokens the provider counts, and a long
+        // prompt crosses a long-context threshold by then. A search's first call isn't bounded
+        // by it either: a document the request links to is read there, so every call holds
+        // the whole window.
+        let input = match prices.context_limit {
+            _ if run.searches == 0 => {
+                u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0)
+            }
+            Some(window) => window.saturating_mul(run.calls.max(1)),
+            None => {
+                return WorstCase {
+                    bounded: false,
+                    ..worst
+                };
+            }
+        };
+        let output = u64::try_from(worst.output).unwrap_or(0);
+        let cost = crate::cost::cost(
+            &kaeso_kpp::Usage::new(input, output),
+            &dearest(request, &prices),
+        )
+        .checked_add(crate::cost::searches_cost(run.searches, &prices))
+        .unwrap_or(rust_decimal::Decimal::MAX);
+        WorstCase {
+            nano_usd: crate::cost::nano_usd(cost).max(worst.nano_usd),
+            ..worst
+        }
     }
 
     /// As [`WorstCase::of`] for a request that continues a conversation the provider keeps:
@@ -958,15 +1050,10 @@ impl WorstCase {
                 .and_then(|(w, h)| u64::from(w).checked_mul(u64::from(h))),
             ..crate::cost::MediaUnits::default()
         };
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                ..p.clone()
-            })
-        });
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let output_price = prices.output_image_price.or(prices.output_price);
         let output = match (prices.output_limit, output_price) {
             (_, None) => Some(0),
@@ -1016,7 +1103,7 @@ impl WorstCase {
         let dearest = prices
             .unit_prices
             .as_deref()
-            .map(|list| dearest_by_unit(list, Clone::clone));
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let unmeasured = heard == Some(None) && priced_by_length(dearest.as_deref());
         let mut priced = Fields {
             unit_prices: dearest,
@@ -1044,16 +1131,10 @@ impl WorstCase {
         prices: &Fields,
     ) -> WorstCase {
         let heard = crate::cost::longest_audio_ms(&r.audio);
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                duration: None,
-                ..p.clone()
-            })
-        });
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let unmeasured = heard.is_none() && priced_by_length(dearest.as_deref());
         let by_token = [
             prices.input_price,
@@ -1106,16 +1187,10 @@ impl WorstCase {
     #[must_use]
     pub fn hearing(self, g: &kaeso_kpp::GenerateRequest, prices: &Fields) -> (WorstCase, bool) {
         let longest = crate::cost::longest_heard_ms(g);
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                duration: None,
-                ..p.clone()
-            })
-        });
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
         let priced = Fields {
             unit_prices: dearest,
             ..Fields::default()
@@ -1137,33 +1212,38 @@ impl WorstCase {
     }
 
     // Every video at the dearest price per video or second of the model, whatever its
-    // resolution, sound or length, and token-priced video up to the model's output limit. A
-    // job without a length priced by the second, or by the token without a limit, has no bound.
+    // resolution, sound, mode or length, and token-priced video up to the model's output limit,
+    // at its output price or its dearest price per million video tokens. A job without a length
+    // priced by the second, or by the token without a limit, has no bound.
     fn of_videos(r: &kaeso_kpp::VideoRequest, prices: &Fields) -> WorstCase {
         let count = u64::from(r.count.unwrap_or(1).max(1));
+        let dearest = prices
+            .unit_prices
+            .as_deref()
+            .map(|list| dearest_by_unit(list, crate::catalogue::UnitPrice::without_conditions));
+        let per_time = dearest.as_ref().is_some_and(|top| {
+            top.iter()
+                .any(|p| matches!(p.per.as_str(), "second" | "minute" | "hour"))
+        });
+        let per_token = dearest
+            .iter()
+            .flatten()
+            .any(|p| p.per == "million_video_tokens" && p.of == "output");
+        let video_tokens = if per_token {
+            prices.output_limit.map(|l| l.saturating_mul(count))
+        } else {
+            Some(0)
+        };
         let units = crate::cost::MediaUnits {
             output_videos: count,
             output_ms: r.seconds.map_or(0, |s| {
                 u64::from(s).saturating_mul(1000).saturating_mul(count)
             }),
+            video_tokens: video_tokens.unwrap_or(0),
             ..crate::cost::MediaUnits::default()
         };
-        let dearest = prices.unit_prices.as_deref().map(|list| {
-            dearest_by_unit(list, |p| crate::catalogue::UnitPrice {
-                size: None,
-                quality: None,
-                resolution: None,
-                audio: None,
-                duration: None,
-                ..p.clone()
-            })
-        });
-        let per_time = dearest.as_ref().is_some_and(|top| {
-            top.iter()
-                .any(|p| matches!(p.per.as_str(), "second" | "minute" | "hour"))
-        });
         let output = match (prices.output_limit, prices.output_price) {
-            (_, None) => Some(0),
+            (_, None) => video_tokens,
             (limit, Some(_)) => limit.map(|l| l.saturating_mul(count)),
         };
         let usage = kaeso_kpp::Usage::new(0, output.unwrap_or(0));
@@ -1177,6 +1257,37 @@ impl WorstCase {
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some() && (r.seconds.is_some() || !per_time),
+            requests: 1,
+        }
+    }
+
+    /// One response of a realtime session: output up to the model's limit at the dearest output
+    /// price, and input filling the rest of the context window, or up to the model's input limit
+    /// when that is smaller, at the dearest input price. A session makes many responses, so it
+    /// is checked against its budgets again after each one.
+    pub fn of_realtime_response(prices: &Fields, input_limit: Option<u64>) -> WorstCase {
+        let context = prices.context_limit;
+        let output = prices
+            .output_limit
+            .or(context)
+            .map(|o| context.map_or(o, |c| o.min(c)));
+        let input = [
+            context.map(|c| c.saturating_sub(output.unwrap_or(0))),
+            input_limit,
+        ]
+        .into_iter()
+        .flatten()
+        .min();
+        let usage = kaeso_kpp::Usage::new(input.unwrap_or(0), output.unwrap_or(0));
+        let dearest = |a: Option<Decimal>, b: Option<Decimal>| [a, b].into_iter().flatten().max();
+        let mut priced = prices.clone();
+        priced.input_price = dearest(prices.input_price, prices.input_audio_price);
+        priced.output_price = dearest(prices.output_price, prices.output_audio_price);
+        WorstCase {
+            output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
+            tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
+            nano_usd: crate::cost::nano_usd(crate::cost::cost(&usage, &priced)),
+            bounded: input.is_some() && output.is_some(),
             requests: 1,
         }
     }
@@ -1793,6 +1904,188 @@ mod tests {
     }
 
     #[test]
+    fn web_searches_reserve_a_context_window_for_every_later_model_call_and_their_price() {
+        use crate::cost::ProviderRun;
+        let mut prices = priced("1", "5");
+        prices.context_limit = Some(200_000);
+        prices.cache_write_price = Some(dec!(1.25));
+        prices.unit_prices = Some(vec![crate::catalogue::UnitPrice {
+            per: "search".into(),
+            of: "input".into(),
+            usd: dec!(0.01),
+            ..crate::catalogue::UnitPrice::default()
+        }]);
+        let request = generate(Some(1000));
+        let plain = WorstCase::of(&request, 4000, &prices, openai());
+        let run = |searches, calls, prices: &Fields| {
+            WorstCase::running(
+                &request,
+                4000,
+                0,
+                prices,
+                openai(),
+                ProviderRun {
+                    searches,
+                    calls,
+                    long_context: false,
+                },
+            )
+        };
+        assert_eq!(run(0, 1, &prices), plain);
+        let worst = run(5, 6, &prices);
+        assert_eq!(
+            worst.nano_usd,
+            crate::cost::nano_usd(
+                dec!(1200000) * dec!(1.25) / dec!(1000000)
+                    + dec!(1000) * dec!(5) / dec!(1000000)
+                    + dec!(0.05)
+            ),
+            "six windows at the cache write price, the output once, five searches"
+        );
+        assert_eq!(
+            (worst.tokens, worst.output, worst.bounded),
+            (plain.tokens, plain.output, true),
+            "token limits hold what they held"
+        );
+        let tiny = WorstCase::running(
+            &request,
+            40,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 5,
+                calls: 6,
+                long_context: false,
+            },
+        );
+        assert_eq!(
+            tiny.nano_usd, worst.nano_usd,
+            "a document the request links to can fill the first call's window, however small \
+             the body"
+        );
+        assert_eq!(
+            run(5, 10, &prices).nano_usd,
+            crate::cost::nano_usd(dec!(2000000) * dec!(1.25) / dec!(1000000) + dec!(0.055)),
+            "Claude's loop of ten calls reads ten windows"
+        );
+        prices.price_tiers = Some(vec![crate::catalogue::PriceTier {
+            context_above: 100_000,
+            input_price: Some(dec!(2)),
+            output_price: Some(dec!(10)),
+            ..crate::catalogue::PriceTier::default()
+        }]);
+        assert_eq!(
+            run(5, 6, &prices).nano_usd,
+            crate::cost::nano_usd(dec!(2.4) + dec!(0.01) + dec!(0.05)),
+            "a window is longer than the tier's threshold, so all of it pays the tier"
+        );
+        let asks = {
+            let mut g = kaeso_kpp::GenerateRequest::new("m");
+            g.sampling.max_output_tokens = Some(1000);
+            g.extras = kaeso_kpp::Extras::new(kaeso_kpp::DialectId::AnthropicMessages).with_field(
+                "cache_control",
+                kaeso_kpp::RawJson::from_serialize(
+                    &serde_json::json!({ "type": "ephemeral", "ttl": "1h" }),
+                )
+                .unwrap(),
+            );
+            kaeso_kpp::Request::Generate(g)
+        };
+        let one_hour = WorstCase::running(
+            &asks,
+            4000,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 5,
+                calls: 6,
+                long_context: false,
+            },
+        );
+        assert_eq!(
+            one_hour.nano_usd,
+            crate::cost::nano_usd(dec!(4.8) + dec!(0.01) + dec!(0.05)),
+            "a one-hour cache write costs twice the tier's input price"
+        );
+        prices.context_limit = None;
+        assert!(!run(5, 6, &prices).bounded);
+        let unlimited = WorstCase::running(
+            &generate(None),
+            4000,
+            0,
+            &Fields {
+                context_limit: Some(200_000),
+                output_limit: None,
+                ..prices.clone()
+            },
+            openai(),
+            ProviderRun {
+                searches: u64::MAX,
+                calls: u64::MAX,
+                long_context: false,
+            },
+        );
+        assert_eq!(unlimited.nano_usd, i64::MAX);
+    }
+
+    #[test]
+    fn the_long_context_beta_reserves_input_beyond_the_listed_window_at_the_tiers_price() {
+        use crate::cost::ProviderRun;
+        let mut prices = priced("3", "15");
+        prices.context_limit = Some(200_000);
+        prices.price_tiers = Some(vec![crate::catalogue::PriceTier {
+            context_above: 200_000,
+            input_price: Some(dec!(6)),
+            output_price: Some(dec!(22.5)),
+            ..crate::catalogue::PriceTier::default()
+        }]);
+        let request = generate(Some(1000));
+        let bytes = 2_000_000;
+        let input = crate::estimate::tokens_of_bytes(bytes as u64);
+        assert_eq!(input, 500_000);
+        let long = WorstCase::running(
+            &request,
+            bytes,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 0,
+                calls: 1,
+                long_context: true,
+            },
+        );
+        assert_eq!(
+            long.nano_usd,
+            crate::cost::nano_usd(dec!(3) + dec!(1000) * dec!(22.5) / dec!(1000000))
+        );
+        let short = WorstCase::running(
+            &request,
+            4000,
+            0,
+            &prices,
+            openai(),
+            ProviderRun {
+                searches: 0,
+                calls: 1,
+                long_context: true,
+            },
+        );
+        assert_eq!(
+            short.nano_usd,
+            crate::cost::nano_usd(dec!(1000) * dec!(6) / dec!(1000000) + dec!(0.0225)),
+            "a prompt estimated below the threshold holds the tier's prices all the same"
+        );
+        let listed = WorstCase::of(&request, bytes, &prices, openai());
+        assert!(
+            listed.nano_usd < long.nano_usd,
+            "without the beta the listed window bounds the input"
+        );
+    }
+
+    #[test]
     fn a_decision_reserves_its_input_at_the_dearest_input_price_and_no_output() {
         let decide = kaeso_kpp::Request::Decide(kaeso_kpp::DecideRequest::new(
             "m",
@@ -1874,6 +2167,61 @@ mod tests {
         file.extend(boxed(b"moov", &boxed(b"mvhd", &mvhd)));
         file.extend(boxed(b"mdat", &vec![0u8; media]));
         file
+    }
+
+    #[test]
+    fn a_realtime_response_reserves_its_context_window_at_the_audio_prices() {
+        let prices = Fields {
+            context_limit: Some(100),
+            output_limit: Some(40),
+            input_price: Some(dec!(4)),
+            output_price: Some(dec!(24)),
+            cache_read_price: Some(dec!(0.4)),
+            input_audio_price: Some(dec!(32)),
+            output_audio_price: Some(dec!(64)),
+            ..Fields::default()
+        };
+        assert_eq!(
+            WorstCase::of_realtime_response(&prices, None),
+            WorstCase {
+                tokens: 100,
+                output: 40,
+                nano_usd: 4_480_000,
+                bounded: true,
+                requests: 1,
+            },
+            "60 tokens in at $32 and 40 out at $64, per million"
+        );
+        assert_eq!(
+            WorstCase::of_realtime_response(&prices, Some(30)).nano_usd,
+            3_520_000,
+            "an input limit below the rest of the window bounds the input"
+        );
+        assert_eq!(
+            WorstCase::of_realtime_response(&prices, Some(90)).tokens,
+            100,
+            "input never fills more than the window leaves"
+        );
+        let text_only = Fields {
+            input_audio_price: None,
+            output_audio_price: None,
+            output_limit: None,
+            ..prices.clone()
+        };
+        let worst = WorstCase::of_realtime_response(&text_only, None);
+        assert_eq!((worst.output, worst.nano_usd), (100, 2_400_000));
+        let open_ended = Fields {
+            context_limit: None,
+            output_limit: None,
+            ..prices.clone()
+        };
+        assert!(!WorstCase::of_realtime_response(&open_ended, None).bounded);
+        let no_window = Fields {
+            context_limit: None,
+            ..prices
+        };
+        assert!(WorstCase::of_realtime_response(&no_window, Some(60)).bounded);
+        assert!(!WorstCase::of_realtime_response(&no_window, None).bounded);
     }
 
     fn by_length(per: &str, usd: Decimal) -> Fields {
@@ -2335,6 +2683,58 @@ mod tests {
             openai(),
         );
         assert!(!unbounded.bounded);
+    }
+
+    #[test]
+    fn a_video_reserves_its_dearest_mode_and_video_tokens_up_to_the_output_limit() {
+        use kaeso_kpp::{Request, VideoOperation, VideoRequest};
+        let price = |per: &str, usd: Decimal, mode: Option<&str>, video: Option<bool>| {
+            crate::catalogue::UnitPrice {
+                per: per.into(),
+                of: "output".into(),
+                usd,
+                mode: mode.map(str::to_owned),
+                input_video: video,
+                voice_control: Some(false),
+                ..crate::catalogue::UnitPrice::default()
+            }
+        };
+        let kling = Fields {
+            unit_prices: Some(vec![
+                price("second", dec!(0.042), Some("std"), None),
+                price("second", dec!(0.07), Some("pro"), None),
+            ]),
+            ..Fields::default()
+        };
+        let mut r = VideoRequest::new("m", VideoOperation::Generate).with_prompt("a fox");
+        r.seconds = Some(10);
+        r.count = Some(2);
+        let w = WorstCase::of(&Request::Video(r.clone()), 400, &kling, openai());
+        assert_eq!(
+            (w.nano_usd, w.bounded),
+            (1_400_000_000, true),
+            "two clips of 10 s at pro"
+        );
+        let seedance = Fields {
+            unit_prices: Some(vec![
+                price("million_video_tokens", dec!(7), None, Some(false)),
+                price("million_video_tokens", dec!(4.3), None, Some(true)),
+            ]),
+            output_limit: Some(500_000),
+            ..Fields::default()
+        };
+        let w = WorstCase::of(&Request::Video(r.clone()), 400, &seedance, openai());
+        assert_eq!(
+            (w.nano_usd, w.output, w.bounded),
+            (7_000_000_000, 1_000_000, true),
+            "up to 500,000 video tokens a clip at the dearest price"
+        );
+        let unlimited = Fields {
+            output_limit: None,
+            ..seedance
+        };
+        let w = WorstCase::of(&Request::Video(r), 400, &unlimited, openai());
+        assert!(!w.bounded, "video tokens without a limit have no bound");
     }
 
     #[test]

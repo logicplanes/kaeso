@@ -1,7 +1,7 @@
 ---
 title: Instance administration
 description: Manage the users, organizations, settings and updates of the whole install.
-order: 12
+order: 20
 ---
 
 Instance admins run the install. The first user, created with the setup link, is one, and can make others instance admins. Being an instance admin gives no rights inside organizations: you see their metadata, never their keys, logs or content.
@@ -51,7 +51,7 @@ Under **General**:
 
 Under **Logging**, **Request log retention** sets the defaults for new organizations, and the longest an organization may choose. Lowering the longest brings every organization above it down to it, and their older entries are deleted at once, as when an organization shortens its retention.
 
-Changing account creation, organization creation or the allowed domains needs a recent sign-in. Changing single sign-on for instance admins needs one with a password or a sign-in link; without one, an operator changes it on the server with `kaeso instance admin-sso` ([run Kaeso's commands](../self-hosting/installation.md#run-kaesos-commands)). The setup page starts the time zone at the first user's, and usage charts keep counting by UTC day.
+Changing account creation, organization creation or the allowed domains needs a recent sign-in. Changing single sign-on for instance admins needs one with a password or a sign-in link; without one, an operator changes it on the server with `kaeso-gateway instance admin-sso` ([run Kaeso's commands](../self-hosting/installation.md#run-kaesos-commands)). The setup page starts the time zone at the first user's, and usage charts keep counting by UTC day.
 
 Passwords, sign-in links and email are set in the gateway's [configuration](../self-hosting/configuration.md). **General** shows whether passwords and sign-in links are on and **System** shows email, both read-only. Single sign-on is set up per organization, on its **Security** page. **Send test email** on **System** checks that the gateway can send mail.
 
@@ -83,7 +83,11 @@ Only an instance admin's console session changes the policy; no agent can. An ag
 
 The history lists every update, with who started it, or **Automatically**, and how it ended.
 
-After an update, everyone who opens the console sees **What's new in Kaeso** once. It shows the new version on its own artwork, which never changes, with its improvements, and **Next** leads through every release they missed. **Continue**, Escape or a click outside closes it. **See what's new** on **Updates** shows the running version's notes again.
+**Anonymous usage report** shows the report the gateway sends `update.kaeso.app` once a day, exactly as it would send it next, and when it last went out. Nothing is sent until an instance admin agrees: the first time one opens the console after the report arrives, a dialog shows the report and asks, with two equal answers, whether to send it. **Send the usage report** changes the answer any time, and the audit log records each one ([what Kaeso sends home](../self-hosting/usage-report.md)).
+
+**Feedback from the console** shows whether people can send feedback from the account menu, the fingerprint of the key the install signs it with, and when feedback last went out. **Let people send feedback** hides **Send feedback** for everyone ([feedback from the console](../self-hosting/feedback.md)).
+
+After an update, everyone who opens the console sees **What's new in Kaeso** once. It shows the new version on its own artwork, which never changes, with its improvements, and **Next** leads through every release they missed. **Continue**, Escape or a click outside closes it. **See what's new** on **Updates**, or **What's new in Kaeso** on **About** at the end of the settings, shows the running version's notes again.
 
 ## Read the audit log
 

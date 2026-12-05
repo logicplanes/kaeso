@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
-import { Sidebar, icons } from "@logicplanes/kaeso-ui";
+import { Sidebar } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
@@ -8,8 +8,9 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { Picture, ProjectSwitcher } from "./project-switcher";
-import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
+import { ProjectSwitcher } from "./project-switcher";
+import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 
 export function AppSidebar() {
@@ -25,10 +26,10 @@ export function AppSidebar() {
       <Sidebar.Brand lead={org && project && !gone ? <ProjectSwitcher org={org} project={project} /> : org ? <OrgSwitcher org={org} /> : undefined}>
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
+      <Sidebar.Search label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
       <Sidebar.Content>{org && project && !gone ? <ProjectArea org={org} project={project} /> : org && <OrgArea org={org} />}</Sidebar.Content>
       <Sidebar.Footer>
         <AccountSwitcher />
-        <Sidebar.Action icon={icons.search} label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
       </Sidebar.Footer>
     </Sidebar>
   );
@@ -64,21 +65,31 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const pages = useProjectPages(org, project);
   const pathname = useLocation({ select: (l) => l.pathname });
   const base = projectPath(org, project);
+  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id) })).filter(({ own }) => own.length > 0);
+  const list = (own: typeof pages) =>
+    own.map((p) => {
+      const href = p.path ? `${base}/${p.path}` : base;
+      const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
+      return (
+        <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
+          {p.label()}
+        </Sidebar.Item>
+      );
+    });
+  const [first, ...rest] = groups;
+  const lead = first && !first.group.label ? first : undefined;
   return (
-    <div className="flex flex-col gap-4">
-      <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
-      <Sidebar.Group>
-        {pages.map((p) => {
-          const href = p.path ? `${base}/${p.path}` : base;
-          const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
-          return (
-            <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
-              {p.label()}
-            </Sidebar.Item>
-          );
-        })}
-      </Sidebar.Group>
-    </div>
+    <>
+      <div className="flex flex-col gap-4">
+        <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
+        {lead && <Sidebar.Group>{list(lead.own)}</Sidebar.Group>}
+      </div>
+      {(lead ? rest : groups).map(({ group, own }) => (
+        <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
+          {list(own)}
+        </Sidebar.Group>
+      ))}
+    </>
   );
 }
 
@@ -89,7 +100,7 @@ function Projects({ org }: { org: string }) {
     <Sidebar.Group label={t("common.projects", "Projects")} id="projects">
       {projects.isPending && <Sidebar.Loading rows={2} />}
       {list.map((p) => (
-        <Sidebar.Item key={p.id} leading={<Picture project={p} />} href={projectPath(org, p.id)}>
+        <Sidebar.Item key={p.id} leading={<ProjectPicture org={org} project={p} />} href={projectPath(org, p.id)}>
           {p.name}
         </Sidebar.Item>
       ))}

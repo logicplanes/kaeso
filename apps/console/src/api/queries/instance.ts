@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import type {
+  InstanceFeedbackView,
   InstanceOrgUsage,
   InstanceOrgView,
   InstanceUserOrg,
@@ -12,6 +13,7 @@ import type {
   SystemView,
   UpdateJobView,
   UpdatesView,
+  UsageReportView,
 } from "../generated/types";
 import { allPages, nextPageParam, refetchOnFocusWhileOnePage } from "../paging";
 
@@ -129,6 +131,18 @@ export const systemQuery = queryOptions({
 export const updatesQuery = queryOptions({
   queryKey: ["instance", "updates"],
   queryFn: async (): Promise<UpdatesView> => data(await api.GET("/platform/v1/instance/updates")),
+  staleTime: 60_000,
+});
+
+export const usageReportQuery = queryOptions({
+  queryKey: ["instance", "usage-report"],
+  queryFn: async (): Promise<UsageReportView> => data(await api.GET("/platform/v1/instance/usage-report")),
+  staleTime: 60_000,
+});
+
+export const instanceFeedbackQuery = queryOptions({
+  queryKey: ["instance", "feedback"],
+  queryFn: async (): Promise<InstanceFeedbackView> => data(await api.GET("/platform/v1/instance/feedback")),
   staleTime: 60_000,
 });
 

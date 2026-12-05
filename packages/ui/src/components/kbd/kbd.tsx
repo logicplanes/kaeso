@@ -10,19 +10,26 @@ export const KAESO_KBD_VARIANTS = {
 } as const;
 export const KAESO_KBD_DEFAULT_VARIANTS = { tone: "default" } as const;
 
-const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+// Client hints name the platform where the browser sends them (Chromium); elsewhere `platform` still does. A server render
+// and a test without either stay on Ctrl, so their output doesn't depend on the machine.
+const isMac = () => {
+  if (typeof navigator === "undefined") return false;
+  const hinted = (navigator as Navigator & { userAgentData?: { platform?: string | undefined } | undefined }).userAgentData?.platform;
+  return /^(?:mac|iphone|ipad|ipod|ios)/i.test(hinted || navigator.platform || "");
+};
 const subscribePlatform = () => () => undefined;
 const useMac = () => useSyncExternalStore(subscribePlatform, isMac, () => false);
 
-function modifiers(t: UiText): Record<string, [mac: string, other: string, name: string]> {
+function modifiers(t: UiText): Record<string, [mac: string, other: string, name: string, otherName?: string]> {
   const ctrl = t("kbd.ctrl", "Ctrl");
   const option = t("kbd.optionName", "Option");
+  const control = t("kbd.controlName", "Control");
   return {
-    mod: ["⌘", ctrl, t("kbd.commandName", "Command")],
-    cmd: ["⌘", ctrl, t("kbd.commandName", "Command")],
-    ctrl: ["⌃", ctrl, t("kbd.controlName", "Control")],
-    alt: ["⌥", "Alt", option],
-    option: ["⌥", "Alt", option],
+    mod: ["⌘", ctrl, t("kbd.commandName", "Command"), control],
+    cmd: ["⌘", ctrl, t("kbd.commandName", "Command"), control],
+    ctrl: ["⌃", ctrl, control],
+    alt: ["⌥", "Alt", option, "Alt"],
+    option: ["⌥", "Alt", option, "Alt"],
     shift: ["⇧", t("kbd.shift", "Shift"), t("kbd.shiftName", "Shift")],
     enter: ["↵", "Enter", t("kbd.enterName", "Enter")],
     esc: ["esc", "Esc", t("kbd.escapeName", "Escape")],
@@ -38,7 +45,7 @@ function modifiers(t: UiText): Record<string, [mac: string, other: string, name:
 export function keyLabel(key: string, t: UiText = englishText, mac: boolean = isMac()): { visual: string; spoken: string } {
   const m = modifiers(t)[key.toLowerCase()];
   if (!m) return { visual: key.length === 1 ? key.toUpperCase() : key, spoken: key };
-  return { visual: mac ? m[0] : m[1], spoken: m[2] };
+  return { visual: mac ? m[0] : m[1], spoken: mac ? m[2] : (m[3] ?? m[2]) };
 }
 
 export interface KbdProps extends HTMLAttributes<HTMLElement> {

@@ -99,6 +99,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         }
         A::SecurityRequireSso | A::SecurityRequire2fa => &[Kind::OrgSecurity, Kind::SignInRequired],
         A::SecurityAgentsPolicy
+        | A::SecurityAllowedNetworks
         | A::SecurityKeyPolicy
         | A::SecuritySsoDelete
         | A::SecuritySsoDomainVerify
@@ -170,6 +171,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::InstanceUpdateCheck
         | A::InstanceUpdateSettings
         | A::InstanceUpdateStart
+        | A::InstanceUsageReport
+        | A::InstanceFeedback
+        | A::InstanceFeedbackSent
         | A::InviteCreate
         | A::InviteResend
         | A::InviteRevoke
@@ -182,6 +186,8 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::LimitUpdate
         | A::LogsDelete
         | A::LogsExport
+        | A::LogsFeedbackDelete
+        | A::LogsFeedbackSet
         | A::LogsProjectKeepMedia
         | A::LogsSettingsUpdate
         | A::McpServerConnect
@@ -196,6 +202,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::OrgOwnerAppointedByInstanceAdmin
         | A::OrgRestore
         | A::OrgUpdate
+        | A::KeyAllowedNetworks
+        | A::PlatformKeyAllowedNetworks
+        | A::ProjectAllowedNetworks
         | A::PlatformKeyArchive
         | A::PlatformKeyDisable
         | A::PlatformKeyEnable
@@ -215,11 +224,28 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::RoleUpdate
         | A::StoredResponsesOrgUpdate
         | A::StoredResponsesProjectUpdate
+        | A::UsageCostProjectUpdate
         | A::ServiceAccountArchive
         | A::ServiceAccountCreate
         | A::ServiceAccountUpdate
         | A::SourceArchive
         | A::SourceCreate
+        | A::PromptArchive
+        | A::PromptCreate
+        | A::PromptLabelMove
+        | A::PromptLabelRemove
+        | A::PromptUpdate
+        | A::PromptVersionCreate
+        | A::DatasetArchive
+        | A::DatasetCreate
+        | A::DatasetExport
+        | A::DatasetItemDelete
+        | A::DatasetItemUpdate
+        | A::DatasetItemsAdd
+        | A::DatasetUpdate
+        | A::EvalCancel
+        | A::EvalExport
+        | A::EvalStart
         | A::SourceRotate
         | A::SourceUpdate
         | A::ToolApprove

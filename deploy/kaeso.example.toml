@@ -5,6 +5,11 @@ trusted_proxies = "127.0.0.0/8,::1/128"
 shutdown_grace = "30s"
 # The console's server reads only the variable: set KAESO_SEARCH_ENGINES for the gateway and the console instead.
 search_engines = false
+# The anonymous daily usage report to update.kaeso.app: empty leaves it to instance admins, and nothing is sent until
+# one agrees in the console; `true` sends it without asking; `false` never sends it.
+usage_report = ""
+# Feedback people send from the console's account menu, through the gateway to update.kaeso.app; `false` hides it.
+feedback = true
 
 [server]
 header_read_timeout = "30s"
@@ -18,9 +23,12 @@ allowed_headers = ""
 
 [postgres]
 pool_size = 20
+tcp_keepalive = "0"
+tcp_user_timeout = "0"
 
 [clickhouse]
 database = "kaeso"
+read_timeout = "120s"
 
 [valkey]
 key_prefix = "kaeso:"
@@ -279,6 +287,10 @@ provider_response = "128MiB"
 buffer_size = "256MiB"
 flush_interval = "1s"
 flush_rows = 5000
+
+[usage]
+# Usage PostgreSQL can't take while the gateway stops waits here for the next start; "off" keeps none.
+spool_dir = "/var/lib/kaeso/spool"
 
 [otel]
 # An OTLP/HTTP collector such as "http://otel-collector:4318"; empty sends no traces.

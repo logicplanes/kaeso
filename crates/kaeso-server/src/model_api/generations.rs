@@ -30,7 +30,7 @@ use kaeso_upstream::{Call, Outgoing, ResponseBody, Timeouts};
 use url::Url;
 
 use super::errors::{Served, error, respond};
-use super::hooks::{Caller, GenerationCall};
+use super::hooks::{Caller, GaveUp, GenerationCall};
 use super::pipeline::{self, Incoming, Recording};
 use crate::http::client_ip::ClientIp;
 use crate::services::credentials::Resolved;
@@ -230,6 +230,7 @@ pub(super) async fn create(
             elevenlabs: None,
             video: None,
             generation: Some(GenerationCall::Create),
+            eval_run: None,
         },
     )
     .await
@@ -596,7 +597,8 @@ async fn settle(
 
 /// Asks ElevenLabs about started generations that nobody has billed yet, so one its app never
 /// asks about again is billed when it ends, and renews what the running ones hold of their
-/// budgets. Returns how many it billed and how many still run.
+/// budgets; a day after a generation started it ends, billed or not. Returns how many it billed
+/// or ended and how many still run.
 pub(crate) async fn look_after(
     state: &AppState,
 ) -> Result<(usize, usize), kaeso_store::StoreError> {
@@ -617,23 +619,111 @@ pub(crate) async fn look_after(
     .await?;
     let billed: Vec<bool> = stream::iter(rows)
         .map(|row| async move {
-            let last_day = row.created_at <= now - GIVEN_UP_AFTER + ASKED_AFTER * 2;
-            let id = row.id;
-            let billed = matches!(
+            matches!(
                 tokio::time::timeout(ASK_TIMEOUT, refresh(state, None, row)).await,
                 Ok(Ok(row)) if row.accounted_at.is_some()
-            );
-            if !billed && last_day {
-                metrics::counter!(crate::metrics::MEDIA_JOBS_GIVEN_UP, "kind" => "image").increment(1);
-                tracing::warn!(generation_id = %id, "an image generation is given up unbilled a day after it started");
-            }
-            billed
+            )
         })
         .buffer_unordered(ASKED_AT_ONCE)
         .collect()
         .await;
     let done = billed.iter().filter(|b| **b).count();
-    Ok((done, billed.len() - done))
+    let ended = end_overdue(state, now).await?;
+    Ok((done + ended, billed.len() - done))
+}
+
+/// Ends the generations nobody billed a day after they started, also those an earlier release
+/// gave up on: ElevenLabs is asked once more, a generation it reports ended is billed as usual,
+/// and one it still makes, or can't be asked about, ends as failed. Returns how many it ended.
+async fn end_overdue(
+    state: &AppState,
+    now: time::OffsetDateTime,
+) -> Result<usize, kaeso_store::StoreError> {
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use futures::stream::{self, StreamExt as _};
+    let rows = store::overdue(&state.pg, now - GIVEN_UP_AFTER, ASKED_PER_RUN).await?;
+    let ended: Vec<bool> = stream::iter(rows)
+        .map(|row| async move {
+            let heard = tokio::time::timeout(ASK_TIMEOUT, last_word(state, &row))
+                .await
+                .ok()
+                .flatten();
+            match heard {
+                Some(seen) if seen.status.is_done() => Box::pin(settle(state, row, &seen))
+                    .await
+                    .is_ok_and(|row| row.accounted_at.is_some()),
+                Some(_) => give_up(state, &row, GaveUp::StillRunning).await,
+                None => give_up(state, &row, GaveUp::Unasked).await,
+            }
+        })
+        .buffer_unordered(ASKED_AT_ONCE)
+        .collect()
+        .await;
+    Ok(ended.iter().filter(|e| **e).count())
+}
+
+// How ElevenLabs says the generation stands; `None` when it can't be asked.
+async fn last_word(state: &AppState, row: &ImageGenerationRow) -> Option<Generation> {
+    let up = reach(state, None, row).await.ok()?;
+    match poll(state, &up, row).await {
+        Ok(seen) => Some(seen),
+        Err(e) => {
+            tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %e.message, "a provider did not say how an image generation stands");
+            None
+        }
+    }
+}
+
+// Ends a generation that never ended as failed, with ElevenLabs' own reason for one that took
+// too long. ElevenLabs bills an image once it is made, so one still being made cost nothing; one
+// whose provider couldn't be asked may have, so its cost is unknown and it keeps no units.
+async fn give_up(state: &AppState, row: &ImageGenerationRow, gave_up: GaveUp) -> bool {
+    let now = state.clock.now();
+    let message = match gave_up {
+        GaveUp::StillRunning => {
+            "Kaeso stopped waiting a day after the image started; ElevenLabs never finished it."
+        }
+        GaveUp::Unasked => {
+            "Kaeso stopped waiting a day after the image started; it couldn't ask ElevenLabs."
+        }
+    };
+    let units = (gave_up == GaveUp::StillRunning)
+        .then(|| {
+            let mut units =
+                serde_json::from_value::<MediaUnits>(row.params.clone()).unwrap_or_default();
+            units.output_images = 0;
+            serde_json::to_value(&units).ok()
+        })
+        .flatten();
+    let won = match store::expire(
+        &state.pg,
+        row.org_id,
+        row.id,
+        "timeout",
+        message,
+        units.as_ref(),
+        now,
+    )
+    .await
+    {
+        Ok(won) => won,
+        Err(e) => {
+            tracing::error!(error = %e, "cannot end an image generation that never ended");
+            return false;
+        }
+    };
+    if won {
+        metrics::counter!(crate::metrics::MEDIA_JOBS_GIVEN_UP, "kind" => "image").increment(1);
+        tracing::warn!(generation_id = %row.id, heard = gave_up == GaveUp::StillRunning, "an image generation that never ended is ended as failed a day after it started");
+        let mut o = ended(state, row);
+        o.status = 504;
+        o.error_kind = Some(ErrorKind::Timeout.as_str().to_owned());
+        o.error_message = Some(message.to_owned());
+        o.generation = Some(GenerationCall::Expired(gave_up));
+        state.sink.finish(state, o).await;
+        super::media::release_hold(state, row.request_id).await;
+    }
+    won
 }
 
 async fn record_completion(
@@ -642,6 +732,17 @@ async fn record_completion(
     units: MediaUnits,
     prices: Option<Fields>,
 ) {
+    let mut o = ended(state, row);
+    o.prices = prices;
+    o.status = 200;
+    o.media = Some(units);
+    o.generation = Some(GenerationCall::Completed);
+    state.sink.finish(state, o).await;
+}
+
+// The outcome of a generation's end, logged under the request that started it and billed to its
+// budget period.
+fn ended(state: &AppState, row: &ImageGenerationRow) -> super::hooks::Outcome {
     let mut o = pipeline::blank_outcome(RequestId::new());
     o.caller = Some(Caller {
         org_id: row.org_id,
@@ -669,12 +770,8 @@ async fn record_completion(
     o.catalogue_model_id = row.catalogue_model_id;
     o.model_id = Some(row.upstream_model.clone());
     o.response_model = Some(row.upstream_model.clone());
-    o.prices = prices;
-    o.status = 200;
     o.started_at = state.clock.now();
     o.budget_at = Some(row.created_at);
     o.upstream_request_id = Some(row.upstream_id.clone());
-    o.media = Some(units);
-    o.generation = Some(GenerationCall::Completed);
-    state.sink.finish(state, o).await;
+    o
 }

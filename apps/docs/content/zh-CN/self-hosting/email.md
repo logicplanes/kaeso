@@ -27,7 +27,7 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 2. 选择**发送测试邮件**。邮件发给您自己，或发给您输入的地址。
 3. 如果发送失败或没有收到，用 `docker compose logs gateway` 在网关日志中查看 SMTP 服务器的回应。
 
-在服务器上，`docker compose exec gateway kaeso mail test you@example.com` 会用网关的设置发送同样的测试邮件，无需登录，并输出 SMTP 服务器的回应。
+在服务器上，`docker compose exec gateway kaeso-gateway mail test you@example.com` 会用网关的设置发送同样的测试邮件，无需登录，并输出 SMTP 服务器的回应。
 
 [故障排除](troubleshooting.md#收不到邮件)列出了常见原因。
 
@@ -35,7 +35,7 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 
 在 `.env` 中设置 `KAESO_MAIL_TRANSPORT=log`。网关随后只记录每封邮件的类型而不发送，从不记录收件人或内容。
 
-密码登录仍然可用，`kaeso setup-link` 也照常打印设置链接。登录链接、邀请和提醒都不会送达。
+密码登录仍然可用，`kaeso-gateway setup-link` 也照常打印设置链接。登录链接、邀请和提醒都不会送达。
 
 ## Kaeso 发送的邮件
 
@@ -51,7 +51,7 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 | 密码已更改 | 密码发生变化 |
 | 双重验证已开启 | 有人开启双重验证 |
 | 双重验证已关闭 | 有人关闭双重验证 |
-| 双重验证已重置 | 实例管理员或 `kaeso user reset-2fa` 重置了它 |
+| 双重验证已重置 | 实例管理员或 `kaeso-gateway user reset-2fa` 重置了它 |
 | 双重验证已锁定 | 有人连续输错 10 次双重验证码，此后每再输错 10 次也会发送 |
 | 邮箱已更改 | 邮箱地址发生变化 |
 | 已退出登录 | 某人的所有会话都已结束 |

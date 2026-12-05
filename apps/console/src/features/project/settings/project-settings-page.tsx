@@ -17,11 +17,12 @@ import {
   Text,
 } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
+import { awaitingFirst } from "~/api/first-answer";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
-import { projectLogSettingsQuery } from "~/api/queries/project-settings";
+import { modelLifecycleQuery, projectLogSettingsQuery, projectUsageCostQuery } from "~/api/queries/project-settings";
 import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -31,24 +32,37 @@ import { GuardrailsSection } from "./guardrails-section";
 import { ResponseCacheSection } from "./response-cache-section";
 import { RetriesSection } from "./retries-section";
 import { StoredResponsesSection } from "./stored-responses-section";
+import { UsageCostSection } from "./usage-cost-section";
 import { ModelLifecycleSection } from "./model-lifecycle-section";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { useNeedsRight } from "~/auth/needs-right";
+import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
 
 export function ProjectSettingsPage({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);
   const requestLogs = useRequestLogs();
   const view = useQuery(projectQuery(org, project));
+  // Model retirement's rows describe their setting only once it's in, so drawn without it the rows grew and pushed Archive
+  // down. The page waits for its first answer; it loads beside the project.
+  const models = rights.has("models.view");
+  const lifecycle = useQuery({ ...modelLifecycleQuery(org, project), enabled: models });
+  // Cost in replies describes its setting only once it's in, the same way.
+  const usageCost = useQuery(projectUsageCostQuery(org, project));
   const p = view.data;
   return (
     <>
       <ProjectHeader org={org} project={project} page={common.settings()} path="settings" />
       <AppFrame.Body padding="page">
         <div className="flex w-full flex-col lg:mx-auto lg:max-w-720">
-          {!p ? (
+          {!p || awaitingFirst(usageCost) || (models && awaitingFirst(lifecycle)) ? (
             <SettingsLoading rows={4} />
           ) : (
             <>
@@ -65,11 +79,32 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
               {rights.has("security.key_policy.project.manage") && (
                 <KeyLifetime org={org} project={project} days={p.max_key_lifetime_days ?? null} archived={!!p.archived_at} />
               )}
+              {rights.has("security.allowed_networks.project.manage") && (
+                <AllowedNetworksSection
+                  spacing="settings"
+                  networks={p.allowed_networks}
+                  description={t("project.settings.networksDescription", "Where this project's keys work from, inside the organization's list.")}
+                  empty={t("project.settings.networksEmpty", "The organization's networks apply.")}
+                  hint={t("project.settings.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
+                  canEdit={!p.archived_at}
+                  warnsOwnAddress
+                  invalidates={[projectViewKey(org, project)]}
+                  save={async (allowed_networks) =>
+                    data(
+                      await api.PUT("/platform/v1/orgs/{org}/projects/{project}/allowed-networks", {
+                        params: { path: { org, project } },
+                        body: { allowed_networks },
+                      }),
+                    )
+                  }
+                />
+              )}
               {requestLogs && <ContentLogging org={org} project={project} canChange={rights.has("logs.content.manage")} archived={!!p.archived_at} />}
               <RetriesSection org={org} project={project} retries={p.retries} canChange={rights.has("project.update")} archived={!!p.archived_at} />
               <ResponseCacheSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
               <GuardrailsSection org={org} project={project} />
               <StoredResponsesSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
+              <UsageCostSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
               {rights.has("models.view") && (
                 <ModelLifecycleSection org={org} project={project} canChange={rights.has("models.manage")} archived={!!p.archived_at} />
               )}
@@ -113,7 +148,7 @@ function General({
   const locked = !canUpdate ? needs("project.update") : archived ? archivedReadOnly() : undefined;
   const reason = locked ?? (!next ? t("org.general.enterName", "Enter a name") : next === name ? t("org.noChange", "No change to save") : undefined);
   return (
-    <Section spacing="settings" title={common.project()}>
+    <Section title={common.project()}>
       <SettingsGroup>
         <PictureRow
           org={org}

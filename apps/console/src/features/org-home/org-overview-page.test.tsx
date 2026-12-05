@@ -91,28 +91,6 @@ describe("the organization overview", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("40.4.2");
   });
 
-  it("keeps the release banner's place while what's new loads, so the activity below doesn't drop when it arrives", async () => {
-    signedIn();
-    usage();
-    models(0);
-    on("GET", "me/whats-new", () => new Promise(() => {}));
-    await renderApp(`/orgs/${ORG}`);
-    const news = await screen.findByRole("group", { name: "News" });
-    expect(news).toHaveAttribute("aria-busy", "true");
-    expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
-  });
-
-  it("keeps no place for the banner while what's new loads once someone has closed one", async () => {
-    window.localStorage.setItem("kaeso:release-dismissed", "40.4.2");
-    signedIn();
-    usage();
-    models(0);
-    on("GET", "me/whats-new", () => new Promise(() => {}));
-    await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("group", { name: "Activity" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
-  });
-
   it("closes the release banner for good, until a newer release brings it back", async () => {
     signedIn();
     usage();
@@ -195,18 +173,18 @@ describe("the organization overview", () => {
     models(0);
     on("GET", "orgs/:org/projects", () => new Promise(() => {}));
     await renderApp(`/orgs/${ORG}`);
-    const cell = (await screen.findByRole("link", { name: /Projects, requests today/ })).closest("section") as HTMLElement;
+    const cell = (await screen.findByRole("link", { name: /Projects, requests in the last 14 days/ })).closest("section") as HTMLElement;
     expect(within(cell).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
-  it("lists the projects by today's requests and opens one", async () => {
+  it("lists the projects by their requests in the 14 days their trends draw, and opens one", async () => {
     signedIn();
     usage();
     models(0);
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*12/));
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*3/);
+    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
+    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
     await user.click(within(list).getByRole("button", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
   });
@@ -230,11 +208,11 @@ describe("the organization overview", () => {
     }));
     await renderApp(`/orgs/${ORG}`);
     const onPhone = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*12/));
+    await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(onPhone).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
   });
 
-  it("orders the projects by the number it shows, today's requests, not by the last 14 days", async () => {
+  it("shows each project's requests over the 14 days its trend draws, not today's alone", async () => {
     signedIn();
     usage();
     on("GET", "orgs/:org/projects/:project/usage", ({ params }: { params: Record<string, string> }) => ({
@@ -242,9 +220,10 @@ describe("the organization overview", () => {
     }));
     models(0);
     await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("link", { name: /Projects, requests in the last 14 days/ })).toBeInTheDocument();
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Support triage.*265/));
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Checkout assistant.*12/);
+    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
+    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
     expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
@@ -273,7 +252,7 @@ describe("the organization overview", () => {
         within(list)
           .getAllByRole("button")
           .map((b) => b.textContent),
-      ).toEqual(["CCheckout assistant", "SSupport triage"]),
+      ).toEqual(["Checkout assistant", "Support triage"]),
     );
     expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
@@ -328,6 +307,40 @@ describe("the organization overview", () => {
     const bar = await screen.findByRole("img", { name: /^Cost by project:/ });
     expect(bar).toHaveAccessibleName(/Checkout assistant \$4\.00.*Support triage \$1\.00.*proj_gone \$0\.50/);
     expect(bar).not.toHaveAccessibleName(/proj_free/);
+  });
+
+  it("colours each project's share of the month's cost as its tile in the sidebar, an archived project's too", async () => {
+    signedIn({
+      projects: [
+        project({ created_at: "2026-03-01T00:00:00Z" }),
+        project({ id: OTHER_PROJECT, name: "Support triage", created_at: "2026-05-01T00:00:00Z" }),
+        project({ id: "proj_old", name: "Old experiment", created_at: "2026-04-01T00:00:00Z", archived_at: "2026-09-01T00:00:00Z" }),
+      ],
+    });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "project"
+          ? [usageRow(OTHER_PROJECT, { cost: "4" }), usageRow("proj_old", { cost: "2" }), usageRow(PROJECT, { cost: "1" })]
+          : [],
+    }));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const bar = await screen.findByRole("img", { name: /^Cost by project:/ });
+    const legend = bar.parentElement?.querySelector("ul") as HTMLElement;
+    const sliceColour = (name: string) => (within(legend).getByText(name).closest("li")?.querySelector("[aria-hidden]") as HTMLElement).style.background;
+    const sidebar = screen.getByRole("navigation", { name: "Console" });
+    const tileColour = async (name: string) =>
+      ((await within(sidebar).findByRole("link", { name })).querySelector("[aria-hidden]") as HTMLElement).style.backgroundColor;
+    await waitFor(() => expect(sliceColour("Checkout assistant")).toBe("var(--k-swatch-1)"));
+    expect(await tileColour("Checkout assistant")).toBe(sliceColour("Checkout assistant"));
+    expect(await tileColour("Support triage")).toBe(sliceColour("Support triage"));
+    expect(sliceColour("Support triage")).toBe("var(--k-swatch-3)");
+    expect(sliceColour("Old experiment")).toBe("var(--k-swatch-2)");
+    expect(within(sidebar).queryByRole("link", { name: "Old experiment" })).not.toBeInTheDocument();
+    const segments = [...bar.querySelectorAll<HTMLElement>("span")].map((s) => s.style.background);
+    expect(segments).toEqual(["var(--k-swatch-3)", "var(--k-swatch-2)", "var(--k-swatch-1)"]);
   });
 
   it("lists provider keys by last use with the ones that need attention", async () => {
@@ -459,8 +472,8 @@ describe("the organization overview", () => {
     });
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
-    await waitFor(() => expect(news).toHaveTextContent("Pre-release, running now"));
-    expect(news).toHaveTextContent("Faster lists.");
+    await waitFor(() => expect(news).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new"));
+    expect(news).not.toHaveTextContent("Faster lists.");
   });
 
   it("cards models without a date, a context or prices, and opens the catalogue from the list and the dialog", async () => {

@@ -59,9 +59,9 @@ describe("Banner", () => {
   it("full width shares the page's 24px side inset with the page header and a content page", () => {
     render(<PageHeader title="Request logs" />);
     const header = screen.getByRole("banner");
-    expect(KAESO_BANNER_VARIANTS.layout.full.classes).toContain("px-24");
-    expect(header).toHaveClass("px-24");
-    expect(KAESO_APP_FRAME_BODY_VARIANTS.padding.page.classes).toContain("px-24");
+    expect(KAESO_BANNER_VARIANTS.layout.full.classes).toContain("px-gutter");
+    expect(header).toHaveClass("px-gutter");
+    expect(KAESO_APP_FRAME_BODY_VARIANTS.padding.page.classes).toContain("px-gutter");
   });
   it("can be dismissed only when it informs", async () => {
     const onDismiss = vi.fn();

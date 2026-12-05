@@ -693,8 +693,8 @@ fn errors_without_a_body_or_from_elsewhere_get_deepgrams_shape() {
         ),
         (
             KppError::new(ErrorKind::ContentFiltered, "No."),
-            500,
-            "Internal Server Error",
+            400,
+            "Bad Request",
         ),
         (
             KppError::provider("Down.").with_status(502),

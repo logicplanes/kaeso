@@ -390,9 +390,13 @@ for i = 1, limits do
   elseif t == 4 then
     release(holds, req)
     if redis.call('HEXISTS', key, 'a') == 1 then
+      -- The window the charge lands in: a charge dated before the latest hour, such as a job
+      -- billed later or a realtime session's request, doesn't count the hours after it.
       local before = 0
+      local last = tonumber(hour)
       for _, f in ipairs(redis.call('HKEYS', key)) do
-        if string.sub(f, 1, 1) == 'b' and tonumber(string.sub(f, 2)) >= from then
+        local h = string.sub(f, 1, 1) == 'b' and tonumber(string.sub(f, 2))
+        if h and h >= from and h <= last then
           before = before + tonumber(redis.call('HGET', key, f))
         end
       end
@@ -924,9 +928,37 @@ async fn count_one(
 pub async fn session_within_budgets(
     state: &AppState,
     caller: &Caller,
-    (model, model_id, provider): (Uuid, &str, &Serving),
+    target: (Uuid, &str, &Serving),
     at: OffsetDateTime,
     spent_nano_usd: i64,
+) -> Result<(), Refusal> {
+    hard_spend(state, caller, target, at, |used, limit| {
+        used.saturating_add(spent_nano_usd) >= limit
+    })
+    .await
+}
+
+/// Whether every hard spend budget of the target has room for `worst_nano_usd` more, as
+/// admission counts it: a budget that is used up refuses, one that fits it exactly doesn't.
+pub async fn spend_fits(
+    state: &AppState,
+    caller: &Caller,
+    target: (Uuid, &str, &Serving),
+    at: OffsetDateTime,
+    worst_nano_usd: i64,
+) -> Result<(), Refusal> {
+    hard_spend(state, caller, target, at, |used, limit| {
+        used >= limit || used.saturating_add(worst_nano_usd) > limit
+    })
+    .await
+}
+
+async fn hard_spend(
+    state: &AppState,
+    caller: &Caller,
+    (model, model_id, provider): (Uuid, &str, &Serving),
+    at: OffsetDateTime,
+    over: impl Fn(i64, i64) -> bool,
 ) -> Result<(), Refusal> {
     let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
         return Ok(());
@@ -943,7 +975,7 @@ pub async fn session_within_budgets(
         .filter(|l| l.kind == Kind::SpendBudget && l.enforced())
     {
         let used = current(state, caller.project_id, l, at).await.unwrap_or(0);
-        if used.saturating_add(spent_nano_usd) >= l.units(&rates::book(state)) {
+        if over(used, l.units(&rates::book(state))) {
             metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
             return Err(refusal(l, at, Why::Over(0), Some(provider)));
         }
@@ -986,9 +1018,9 @@ enum Why {
     Over(i64),
     Busy,
     HeldByJobs,
-    // A transcription, a translation or a voice change is made smaller by shorter audio, not by
-    // fewer output tokens.
-    TooLarge { audio: bool },
+    // A transcription, a translation or a voice change is made smaller by shorter audio, and the
+    // spend of a web search by leaving it out, not by fewer output tokens.
+    TooLarge { audio: bool, searches: bool },
 }
 
 // What part of a limit's scope the refused request fell under: its provider when the limit names
@@ -1035,10 +1067,10 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Re
             param: None,
             left: None,
         },
-        Why::TooLarge { audio: false } => Refusal {
+        Why::TooLarge { audio: true, .. } => Refusal {
             status: 429,
             message: format!(
-                "This request could exceed {} {}{scope}; ask for fewer output tokens.",
+                "This request could exceed {} {}{scope}; send shorter audio.",
                 noun(l.subject),
                 l.describe()
             ),
@@ -1047,10 +1079,22 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Re
             param: None,
             left: None,
         },
-        Why::TooLarge { audio: true } => Refusal {
+        Why::TooLarge { searches: true, .. } if l.kind == Kind::SpendBudget => Refusal {
             status: 429,
             message: format!(
-                "This request could exceed {} {}{scope}; send shorter audio.",
+                "This request could exceed {} {}{scope}; send it without a web search.",
+                noun(l.subject),
+                l.describe()
+            ),
+            retry_after: None,
+            retry: Some(kaeso_kpp::Retry::Futile),
+            param: None,
+            left: None,
+        },
+        Why::TooLarge { .. } => Refusal {
+            status: 429,
+            message: format!(
+                "This request could exceed {} {}{scope}; ask for fewer output tokens.",
                 noun(l.subject),
                 l.describe()
             ),
@@ -1122,7 +1166,33 @@ fn until(now: OffsetDateTime, reset: OffsetDateTime) -> Duration {
 
 fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
     let feature = &u.feature;
-    let message = match subject.level() {
+    let message = match (subject.level(), u.cap) {
+        (Level::Org, Some(cap)) => {
+            format!("The organization has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Project, Some(cap)) => {
+            format!("The project has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Member, Some(cap)) => {
+            format!("The member has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Key, Some(cap)) => {
+            format!("This key has a spend budget, so a web search needs `{cap}`.")
+        }
+        (level, None) => unpriced_message(level, feature),
+    };
+    Refusal {
+        status: 403,
+        message,
+        retry_after: None,
+        retry: None,
+        param: Some(u.param),
+        left: None,
+    }
+}
+
+fn unpriced_message(level: Level, feature: &str) -> String {
+    match level {
         Level::Org => format!(
             "The organization has a spend budget that can't price `{feature}`; ask an admin."
         ),
@@ -1135,14 +1205,6 @@ fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
         Level::Key => {
             format!("This key has a spend budget that can't price `{feature}`; ask an admin.")
         }
-    };
-    Refusal {
-        status: 403,
-        message,
-        retry_after: None,
-        retry: None,
-        param: Some(u.param),
-        left: None,
     }
 }
 
@@ -1356,6 +1418,7 @@ impl Limits for ValkeyLimits {
                             i,
                             Why::TooLarge {
                                 audio: a.sends_audio,
+                                searches: a.runs_searches,
                             },
                         );
                     }
@@ -1640,6 +1703,80 @@ pub async fn charge(
         l.kind != Kind::RequestRate
     })
     .await
+}
+
+/// Builds the missing counters of the budgets a charge to `target` at `at` will count in, as
+/// admission does, such as a budget made while a realtime session runs or a new budget period it
+/// runs into. Run it before buffering the usage to charge: the charge then moves the counter, and
+/// the alerts it crosses are sent.
+pub async fn build_missing(
+    state: &AppState,
+    caller: &Caller,
+    target: Target<'_>,
+    at: OffsetDateTime,
+) {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
+        return;
+    };
+    let budgets: Vec<&Limit> = limits::applicable(
+        all.iter(),
+        caller.project_id,
+        member_of(caller),
+        caller.key_id,
+        target,
+    )
+    .into_iter()
+    .filter(|l| !l.kind.is_rate())
+    .collect();
+    if budgets.is_empty() {
+        return;
+    }
+    let mut pipe = redis::pipe();
+    for l in &budgets {
+        pipe.cmd("HEXISTS")
+            .arg(state.valkey.key(&l.counter(at)))
+            .arg(if l.rolling.is_some() { "a" } else { "v" });
+    }
+    let mut conn = state.valkey.conn();
+    let built: Vec<bool> =
+        match tokio::time::timeout(VALKEY_DEADLINE, pipe.query_async(&mut conn)).await {
+            Ok(Ok(built)) => built,
+            _ => return,
+        };
+    for (l, _) in budgets.iter().zip(built).filter(|(_, built)| !built) {
+        if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
+            tracing::warn!(error = %e, "cannot build a limit counter before a charge");
+        }
+    }
+}
+
+/// Builds the counters of budgets a charge found missing all the same, such as one that expired
+/// between [`build_missing`] and the charge. The rebuild counts the usage the charge's caller
+/// already buffered, so that usage counts once.
+pub async fn build_skipped(
+    state: &AppState,
+    caller: &Caller,
+    target: Target<'_>,
+    at: OffsetDateTime,
+    charged: &[(Limit, i64, i64)],
+) {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
+        return;
+    };
+    let skipped = limits::applicable(
+        all.iter(),
+        caller.project_id,
+        member_of(caller),
+        caller.key_id,
+        target,
+    )
+    .into_iter()
+    .filter(|l| !l.kind.is_rate() && !charged.iter().any(|(c, _, _)| c.id == l.id));
+    for l in skipped {
+        if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
+            tracing::warn!(error = %e, "cannot build a limit counter a charge found missing");
+        }
+    }
 }
 
 /// Counts the request that started a video or an image generation in its request budgets, which

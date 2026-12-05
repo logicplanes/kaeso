@@ -14,17 +14,17 @@ order: 10
 claude mcp add --transport http kaeso https://kaeso.example.com/mcp
 ```
 
-然后在 Claude Code 中运行 `/mcp` 并选择 `kaeso` 进行登录。浏览器会打开控制台，询问智能体可以做什么。选择**授权**后，智能体的工具即可使用。
+然后在 Claude Code 中运行 `/mcp` 并选择 `kaeso` 进行登录。浏览器会打开控制台，询问智能体可以做什么。选择**授权**后，智能体的工具即可使用。智能体从核心工具开始，其余工具由它自己查找；参见[工具集](#工具集)。
 
 ## 客户端
 
 下面每种客户端都会自行通过 OAuth 登录。它从服务器的第一个响应中找到 Kaeso 的登录方式，完成注册并打开您的浏览器，您无需复制任何密钥。
 
-控制台中的**账户** › **智能体**会在您实例的 MCP 地址旁显示 Claude、Cursor 和 GitHub Copilot 的标志。点击任一标志即可打开该客户端的步骤，并已填好您实例的地址：**添加到 Claude** 以及 Claude Code 的命令和插件、**添加到 Cursor**，以及用于 GitHub Copilot 的**添加到 VS Code**。
+控制台中的**账户** › **智能体**会在您实例的 MCP 地址旁显示 Claude、Grok Build（原 Cursor）和 GitHub Copilot 的标志。点击任一标志即可打开该客户端的步骤，并已填好您实例的地址：**添加到 Claude** 以及 Claude Code 的命令和插件、**添加到 Grok Build**，以及用于 GitHub Copilot 的**添加到 VS Code**。
 
 ### Claude Code
 
-上面的命令会把服务器添加到当前项目。加上 `--scope user` 后，它在每个项目中都可用。`/mcp` 用于登录，撤销智能体之后也用它重新登录。如果 `/mcp` 还没有列出 `kaeso`，请重启 Claude Code。
+上面的命令会把服务器添加到当前项目。加上 `--scope user` 后，它在每个项目中都可用。Claude Code 只在工具搜索找到工具时才加载它们，因此所有 Kaeso 工具在那里的开销都很小：将服务器添加为 `https://kaeso.example.com/mcp?toolsets=all` 即可列出全部工具。`/mcp` 用于登录，撤销智能体之后也用它重新登录。如果 `/mcp` 还没有列出 `kaeso`，请重启 Claude Code。
 
 Kaeso 插件会添加 Kaeso 的技能，教智能体如何使用服务器的工具。插件本身不包含服务器，因此还需用上面的命令添加服务器：
 
@@ -63,9 +63,11 @@ url = "https://kaeso.example.com/mcp"
 codex mcp login kaeso
 ```
 
-### Cursor
+Codex 每次调用模型都会发送所有已列出的工具，因此请保留默认列表，并把每天都用的工具集加到地址中，例如 `https://kaeso.example.com/mcp?toolsets=prompts`（[工具集](#工具集)）。
 
-在项目的 `.cursor/mcp.json` 中添加服务器，或在 `~/.cursor/mcp.json` 中添加以用于所有项目：
+### Grok Build
+
+Grok Build 沿用 Cursor 的路径：在项目的 `.cursor/mcp.json` 中添加服务器，或在 `~/.cursor/mcp.json` 中添加以用于所有项目。Grok Build TUI 也会读取这两个文件：
 
 ```json
 {
@@ -77,7 +79,7 @@ codex mcp login kaeso
 }
 ```
 
-Cursor 会在其 MCP 设置中列出该服务器，并在那里请您登录。您也可以从 Cursor Marketplace 安装 **Kaeso**，它会以 `KAESO_URL` 询问您实例的地址。
+Grok Build 会在其 MCP 设置中列出该服务器，并在那里请您登录。您也可以从 Grok Build Marketplace 安装 **Kaeso**，它会以 `KAESO_URL` 询问您实例的地址。
 
 ### VS Code 和 GitHub Copilot
 
@@ -110,7 +112,7 @@ GitHub Copilot 在智能体模式下首次使用该服务器时，VS Code 会请
 }
 ```
 
-然后在 Gemini CLI 中运行 `/mcp auth kaeso`。
+然后在 Gemini CLI 中运行 `/mcp auth kaeso`。与 Codex 一样，Gemini CLI 每次调用模型都会发送所有已列出的工具，因此请保留默认列表（[工具集](#工具集)）。
 
 ### OpenCode
 
@@ -132,7 +134,7 @@ OpenCode 第一次使用该服务器时会登录。如需提前登录，运行 `
 
 ### 其他客户端
 
-任何支持 Streamable HTTP 以及带动态客户端注册的 OAuth 2.1 的 MCP 客户端，都以同样的方式连接。
+任何支持 Streamable HTTP 以及带动态客户端注册的 OAuth 2.1 的 MCP 客户端，都以同样的方式连接。先搜索工具再加载的客户端适合使用 `?toolsets=all`；每次调用都发送全部工具的客户端则更适合默认列表（[工具集](#工具集)）。
 
 ## 登录
 
@@ -215,18 +217,22 @@ sequenceDiagram
 }
 ```
 
-智能体会请您打开这个链接。控制台只提供这一项权限，限定在该组织和项目中，规则与授权页面相同。Kaeso 不会通知工具已变化，因此智能体之后要重新列出工具。
+智能体会请您打开这个链接。控制台只提供这一项权限，限定在该组织和项目中，规则与授权页面相同。您批准后，Kaeso 会通知在协议 `2026-07-28` 中监听 `notifications/tools/list_changed` 的客户端；其他客户端之后会重新列出工具。
 
 ## 工具
 
-智能体可以使用的每个 Platform API 操作都是一个工具，名称取自其 operation id 的蛇形命名。`GET /platform/v1/orgs/{org}/usage` 对应 `get_orgs_org_usage`。另有一个工具 `show_usage_stats`，以交互视图展示用量；参见[交互视图](#交互视图)。
+智能体可以使用的每个 Platform API 操作都是一个工具，名称取自其方法和路由。集合与其 ID（例如 `projects/{project}`）合为一个词，项目之前的组织省略：`GET /platform/v1/orgs/{org}/usage` 对应 `get_org_usage`，`GET /platform/v1/orgs/{org}/projects/{project}/logs/running` 对应 `get_project_logs_running`。名称最长 48 个字符，因此加上客户端的前缀（例如 Claude Code 和 Codex 的 `mcp__kaeso__`、Gemini CLI 的 `mcp_kaeso_`）后，仍在模型允许的 64 个字符以内。另有一个工具 `show_usage_stats`，以交互视图展示用量；参见[交互视图](#交互视图)。
 
-- **列出。** `tools/list` 只显示智能体当前在其任一组织和项目中可以使用的工具。
+- **列出。** `tools/list` 显示智能体的[工具集](#工具集)中、它当前在其任一组织和项目中可以使用的工具。
+- **以前的名称。** 工具以前的名称，即其 operation id 的蛇形命名（例如 `get_orgs_org_usage`），已弃用：在下一个次版本发布之前仍可调用该工具，但工具列表只显示新名称，智能体的活动也记录新名称。
 - **参数。** 工具接受操作的路径参数（例如 `org` 和 `project`）、查询参数，以及作为请求体的 `body`。路径参数必填，工具没有的参数会被 Kaeso 拒绝。
-- **结果。** 工具以文本和 `structuredContent` 两种形式返回 Platform API 的 JSON。超过 200 KB 的结果会被截断；请用 `limit` 请求更小的一页。
+- **Schema。** 工具 `inputSchema` 中的每个 schema 只有一个 `type`：可以为 `null` 的字段写成其类型与 `null` 的 `anyOf`，可以是任意 JSON 的值会列出每种类型。这样，把 schema 映射到单一类型方言的客户端（例如 Gemini 的函数声明）可以直接使用每个工具。
+- **结果。** 工具以紧凑文本和 `structuredContent` 两种形式返回 Platform API 的 JSON。如果工具的路由以一个 JSON 对象响应，工具会以 `outputSchema` 声明其结构；客户端据此检查结果，编写代码的客户端据此为结果加上类型。字段的含义写在工具的描述中，因此该 schema 省略描述和示例。超过 48,000 字节的结果会被截断，且不带 `structuredContent`，这样在 Claude Code 等会把较长结果移到文件中的客户端里，它仍留在对话中；带有 `outputSchema` 的工具会把这种结果作为错误发送，因为它的结果必须包含完整的对象。请用 `limit` 请求更小的一页。
+- **正在运行的请求。** `get_project_logs_running` 会立即返回当前正在运行的请求，即其事件流的第一个事件，而不是等到事件流结束。再次调用即可重新查看。
 - **模型。** 每个工具都接受 `agent_model`，即智能体所用的模型系列：`claude`、`gpt`、`gemini`、`gemma`、`grok`、`llama`、`mistral`、`deepseek`、`qwen`、`kimi`、`glm`、`minimax`、`command`、`nova`、`phi`、`granite`、`jamba`、`ernie`、`hunyuan`、`doubao`、`yi`、`nemotron`、`olmo`、`sonar`、`reka` 或 `unknown`。Kaeso 在每次调用时保存它，并在智能体旁显示该系列的名称；其他值一律视为 `unknown`。在首次调用之前，智能体显示为 `unknown`。
-- **提示。** 读取类工具标有 `readOnlyHint`，其中包括不发送任何请求的 `post_orgs_org_projects_project_aliases_trace`；删除类工具标有 `destructiveHint`。
-- **说明。** 服务器提示智能体先用 `get_me_memberships` 列出其组织，在您想查看某项统计时调用 `show_usage_stats`，并说明如何由粗到细分析用量：有用量的日期（`get_orgs_org_usage_span`）；按时间段或按模型、服务商、密钥、成员、路由、项目汇总的用量，其筛选条件接受任意分组的 `key`（`get_orgs_org_usage`）；按分钟或小时的请求与延迟（`get_orgs_org_usage_timeline`）；以及峰值背后的单个请求（`get_orgs_org_projects_project_logs`）。它只列出智能体能打开的组织和项目，`get_orgs_org_members_user_rights` 中成员的权限也是如此。
+- **提示。** 读取类工具标有 `readOnlyHint`，其中包括不发送任何请求的 `post_project_aliases_trace`。删除、归档、轮换、撤销、停用、清空或替换某项内容，重置双重验证，安排删除组织，删除日志或转让所有权的工具标有 `destructiveHint`。
+- **确认。** 在标有 `destructiveHint` 的工具运行之前，如果客户端在协议 `2026-07-28` 中声明了 `elicitation`，Kaeso 会通过客户端询问您：客户端显示智能体的名称、工具及其作用的 ID，只有您允许后调用才会运行。被拒绝的调用不做任何更改，`call_tool` 也会同样询问。您的回答只对这一次调用有效，期限为 10 分钟。使用较早协议版本的客户端只在 `initialize` 中声明其能力，因此在这些客户端中，由 `destructiveHint` 和客户端自身的批准提示把关此类调用。
+- **说明。** 服务器提示智能体先用 `get_me_memberships` 列出其组织，在您想查看某项统计时调用 `show_usage_stats`，并说明如何由粗到细分析用量：有用量的日期（`get_org_usage_span`）；按时间段或按模型、服务商、密钥、成员、路由、项目汇总的用量，其筛选条件接受任意分组的 `key`（`get_org_usage`）；按分钟或小时的请求与延迟（`get_org_usage_timeline`）；以及峰值背后的单个请求（`get_project_logs`）。它只列出智能体能打开的组织和项目，`get_org_member_rights` 中成员的权限也是如此。
 
 以下操作需要控制台会话，因此任何智能体都没有对应的工具：
 
@@ -238,6 +244,34 @@ sequenceDiagram
 - 创建或轮换平台密钥、创建具有平台访问权限的密钥，以及试验场。
 
 智能体只能在拥有 `api.request` 的项目中创建调用模型的 API 密钥。
+
+## 工具集
+
+客户端每次调用模型都会发送每个已列出工具的描述，因此智能体的工具列表从小处开始：如果列出全部 Kaeso 工具，Codex 每次调用约消耗 200,000 个 token，Gemini CLI 约 300,000 个。其余工具只需一次调用即可用到。
+
+- **核心。** 每个智能体都会列出核心工具：其组织和项目、用量、请求日志和正在运行的请求，以及项目的模型、别名和密钥，另加 `show_usage_stats` 和下面四个工具。
+- **查找其余工具。** `search_tools` 按工具名称、标题和描述中的词，在智能体可以使用的全部工具中查找，无论是否已列出；`describe_tools` 给出它们的描述和参数。`call_tool` 按名称调用其中任意一个，权限和结果与直接调用相同。服务器的说明要求智能体在断定 Kaeso 没有相应工具之前先用它搜索。
+- **开启工具集。** `enable_toolsets` 把整个工具集加入智能体的列表。开启后，它们对该智能体保持开启，在其客户端的每个会话中都有效，直到您撤销该智能体。遵循 `notifications/tools/list_changed` 的客户端会立即显示新工具：客户端接受事件流时，Kaeso 在 `enable_toolsets` 的响应中发送该通知；在协议 `2026-07-28` 中则通过 `subscriptions/listen` 发送。其他客户端在重新列出工具时显示它们，在此之前通过 `call_tool` 调用。
+- **写在地址中。** 在地址后加上 `?toolsets=` 和以逗号分隔的工具集名称，即可从一开始就列出它们；`?toolsets=all` 列出全部工具：`https://kaeso.example.com/mcp?toolsets=prompts,evals`。Kaeso 会忽略它不认识的名称。
+- **按名称调用。** 按名称调用工具的客户端（例如使用 MCP SDK 的脚本）可以用到智能体能够使用的每个工具，无论是否已列出。
+
+| 工具集 | 包含的工具 |
+| --- | --- |
+| `core` | 组织和项目、用量、请求日志和正在运行的请求，以及项目的模型、别名和密钥；始终列出 |
+| `logs` | 深入的请求日志：错误、导出、工具调用、反馈、日志设置和删除 |
+| `models` | 项目的模型和模型系列、模型目录、弃用和生命周期 |
+| `aliases` | 别名路由：创建、修改、删除和追踪 |
+| `keys` | API 密钥、服务账号、来源、密钥策略和平台密钥 |
+| `limits` | 组织和项目的限额与预算 |
+| `guardrails` | 护栏及其检查的项目 |
+| `caching` | 响应缓存和存储的响应 |
+| `prompts` | 提示词库：提示词、版本、标签和用量 |
+| `evals` | 数据集和评测 |
+| `mcp` | MCP 服务器及其工具，以及项目的 MCP 门户和工具访问权限 |
+| `members` | 组织和项目的成员、邀请、角色、权限和智能体 |
+| `providers` | 服务商密钥和自定义服务商 |
+| `settings` | 组织、项目和账户设置：安全、Webhook、共享链接、审计日志、头像、归档 |
+| `instance` | 实例，供实例管理员使用：用户、组织、设置、审计日志和更新 |
 
 ## 交互视图
 
@@ -265,9 +299,9 @@ sequenceDiagram
 | 项目 | 规则 |
 | --- | --- |
 | 地址 | `POST https://kaeso.example.com/mcp` |
-| 传输 | Streamable HTTP，每个请求一条 JSON-RPC 消息，以 JSON 响应。Kaeso 不打开事件流：`GET` 和 `DELETE` 返回 405 和 `Allow: POST` |
-| 协议版本 | `2026-07-28`、`2025-11-25`、`2025-06-18` 和 `2025-03-26`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本。较早的版本以 `initialize` 开始：如果 Kaeso 支持客户端请求的版本，就返回该版本，否则返回 `2025-11-25` |
-| 方法 | `server/discover`、`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list` 和 `resources/read`。通知返回 202 |
+| 传输 | Streamable HTTP，每个请求一条 JSON-RPC 消息，以 JSON 响应。当 `enable_toolsets` 改变了列表且客户端接受 `text/event-stream` 时，它以事件流响应，先发送 `notifications/tools/list_changed`。在 `2026-07-28` 中，`subscriptions/listen` 以该智能体的 `notifications/tools/list_changed` 事件流响应，30 分钟后结束。`GET` 和 `DELETE` 返回 405 和 `Allow: POST` |
+| 协议版本 | `2026-07-28`、`2025-11-25`、`2025-06-18` 和 `2025-03-26`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本。较早的版本以 `initialize` 开始：如果 Kaeso 支持客户端请求的版本，就返回该版本，否则返回 `2025-11-25`。在 `2026-07-28` 中，每个结果都在 `_meta` 中以 `io.modelcontextprotocol/serverInfo` 写明服务器 |
+| 方法 | `server/discover`、`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`，以及 `2026-07-28` 中的 `subscriptions/listen`。通知返回 202 |
 | 身份验证 | `Authorization: Bearer kso_at_…` |
 | `Origin` | 可选。如果发送，必须是实例的源或 `KAESO_CORS_ALLOWED_ORIGINS` 中的一个 |
 | 请求体 | 最大为 `KAESO_BODY_LIMITS_PLATFORM_API`，默认 1 MiB |
@@ -331,6 +365,8 @@ Kaeso 自己就是授权服务器。其颁发者是实例的公共 URL，例如 
 | 组织的策略 | 是否允许成员的智能体在组织中行事，以及它们在其中最多可拥有的权限 | 开启，**完全访问** | 拥有**更改成员角色**的成员（[组织和项目](../console/organizations-and-projects.md#允许成员的智能体)） |
 
 收紧策略后，每个智能体在下一次请求时即受影响。为实例关闭智能体后，每个智能体都会收到 403。为某个组织关闭智能体后，智能体在该组织中收到 403，在其他地方照常工作。
+
+组织和项目的[允许的网络](../console/api-keys.md#允许的网络)同样约束智能体：在设有列表的组织或项目中，智能体的调用只有来自列表内的地址才能通过，否则会收到写明该地址的 403 `permission_denied`。智能体的其他组织不受影响。
 
 ## 活动和审计
 

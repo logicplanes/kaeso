@@ -721,7 +721,7 @@ fn grok_builds_requests_count_their_cache_price_and_turn() {
             record(
                 json!({ "event.name": "grok_code.api_request", "prompt.id": "p1", "session.id": "s1", "event.sequence": 9,
                 "model": "grok-code-fast-2", "duration_ms": 900, "input_tokens": 12400, "cache_read_tokens": 12000,
-                "output_tokens": 40 }),
+                "output_tokens": 40, "reasoning_tokens": 260 }),
             ),
             record(
                 json!({ "event.name": "grok_code.assistant_response", "prompt.id": "p1", "response": "Added." }),
@@ -753,7 +753,13 @@ fn grok_builds_requests_count_their_cache_price_and_turn() {
             r.tokens.output,
             r.tokens.reasoning
         ),
-        (2_000, 10_000, 420, 120)
+        (2_000, 10_000, 300, 120),
+        "over Responses, Grok Build's output count holds the reasoning"
+    );
+    assert_eq!(
+        (b.requests[1].tokens.output, b.requests[1].tokens.reasoning),
+        (300, 260),
+        "an output count below the reasoning leaves it out, as SpaceX's Chat Completions do"
     );
     assert_eq!(r.reported_cost, Some("0.00215".parse().unwrap()));
     assert_eq!(r.prompt.as_deref(), Some("Add a test"));

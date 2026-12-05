@@ -1,0 +1,34 @@
+{
+  "type": "response.done",
+  "event_id": "event_C9G5WkL7vBnTs2FqYpZcE",
+  "response": {
+    "object": "realtime.response",
+    "id": "resp_C9G5WfH3aMdXo9RtKyUjP",
+    "status": "failed",
+    "status_details": {
+      "type": "failed",
+      "error": {
+        "type": "server_error",
+        "code": "server_error",
+        "message": "The server had an error while processing your request."
+      }
+    },
+    "output": [],
+    "conversation_id": "conv_C9G5Q1sNw6LbEz0VgTmAr",
+    "output_modalities": [
+      "audio"
+    ],
+    "max_output_tokens": "inf",
+    "audio": {
+      "output": {
+        "format": {
+          "type": "audio/pcm",
+          "rate": 24000
+        },
+        "voice": "marin"
+      }
+    },
+    "usage": null,
+    "metadata": null
+  }
+}

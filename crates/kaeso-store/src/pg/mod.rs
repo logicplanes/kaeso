@@ -1,8 +1,6 @@
 use std::time::Duration;
 
-use secrecy::{ExposeSecret, SecretString};
 use sqlx::migrate::{MigrateError, Migrator};
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::StoreError;
@@ -12,13 +10,18 @@ pub mod audit;
 pub mod avatars;
 pub mod batches;
 pub mod catalogue;
+#[cfg(target_os = "linux")]
+mod connector;
 pub mod credentials;
 pub mod custom_providers;
+pub mod datasets;
+pub mod evals;
 pub mod exchange_rates;
 pub mod guardrails;
 pub mod image_generations;
 pub mod instance;
 pub mod invites;
+pub mod kaeso_feedback;
 pub mod key_lifecycle;
 pub mod keys;
 pub mod limits;
@@ -32,10 +35,13 @@ pub mod model_lifecycle;
 pub mod notifications;
 pub mod oidc;
 pub mod orgs;
+pub(crate) mod pool;
 pub mod portal_grants;
 pub mod projects;
+pub mod prompts;
 pub mod response_cache;
 pub mod roles;
+pub mod saml;
 pub mod scim;
 pub mod service_accounts;
 pub mod sessions;
@@ -49,9 +55,13 @@ pub mod tool_access;
 pub mod totp;
 pub mod updates;
 pub mod usage;
+pub mod usage_cost;
+pub mod usage_report;
 pub mod users;
 pub mod videos;
 pub mod webhooks;
+
+pub use pool::{PING_WAIT, Tcp, connect};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("migrations/postgres");
 
@@ -67,18 +77,6 @@ pub type Tx<'a> = Transaction<'a, Postgres>;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub fn connect(url: &SecretString, pool_size: u32) -> Result<PgPool, StoreError> {
-    let options: PgConnectOptions = url.expose_secret().parse().map_err(|_| {
-        StoreError::Config("KAESO_POSTGRES_URL is not a valid PostgreSQL URL".into())
-    })?;
-    let options = options.application_name("kaeso");
-    Ok(PgPoolOptions::new()
-        .max_connections(pool_size)
-        .acquire_timeout(Duration::from_secs(5))
-        .idle_timeout(Duration::from_secs(300))
-        .connect_lazy_with(options))
-}
-
 pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
     MIGRATOR.run(pool).await.map_err(|e| match e {
         MigrateError::VersionMissing(version) => StoreError::Migrate(format!(
@@ -87,19 +85,27 @@ pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
         MigrateError::VersionMismatch(version) => StoreError::Migrate(format!(
             "migration {version} was changed after it was applied; migrations are forward-only"
         )),
-        MigrateError::Execute(e) => StoreError::Postgres(e),
+        MigrateError::Execute(e) => StoreError::from(e),
         other => StoreError::Migrate(other.to_string()),
     })
 }
 
+// A lock held on a standby keeps no other gateway out: they take theirs on the new primary.
 async fn lock_connection(pool: &PgPool) -> Result<PgConnection, StoreError> {
     let options = pool.connect_options();
-    match tokio::time::timeout(CONNECT_TIMEOUT, options.connect()).await {
-        Ok(connection) => Ok(connection?),
-        Err(_) => Err(StoreError::Postgres(sqlx::Error::Io(
-            std::io::ErrorKind::TimedOut.into(),
-        ))),
+    let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, options.connect()).await {
+        Ok(connection) => connection?,
+        Err(_) => {
+            return Err(StoreError::Postgres(sqlx::Error::Io(
+                std::io::ErrorKind::TimedOut.into(),
+            )));
+        }
+    };
+    if let Err(e) = pool::refuse_read_only(&mut connection).await {
+        connection.close_hard().await.ok();
+        return Err(e.into());
     }
+    Ok(connection)
 }
 
 async fn unlock<T>(

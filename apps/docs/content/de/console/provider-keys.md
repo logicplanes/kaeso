@@ -1,19 +1,21 @@
 ---
 title: Anbieter-Schlüssel
 description: Verbinden Sie die Schlüssel Ihrer Organisation für Modellanbieter und wählen Sie, welche Projekte welchen nutzen.
-order: 3
+order: 1
 ---
 
-Anbieter-Schlüssel sind die Schlüssel Ihrer Organisation für die [Modellanbieter, die Kaeso aufruft](../concepts/supported-providers.md). Kaeso speichert sie verschlüsselt mit dem Hauptschlüssel der Installation und zeigt sie nie wieder an. Apps sehen sie nie: Sie rufen Kaeso stattdessen mit [API-Schlüsseln](api-keys.md) auf.
+Verbinden Sie die Schlüssel Ihrer Organisation für die [Modellanbieter, die Kaeso aufruft](../concepts/supported-providers.md), damit ihre Projekte deren Modelle aufrufen können. Kaeso speichert jeden Schlüssel verschlüsselt mit dem Hauptschlüssel der Installation und zeigt ihn nie wieder an. Apps sehen ihn nie: Sie rufen Kaeso stattdessen mit [API-Schlüsseln](api-keys.md) auf.
 
 ## Schlüssel hinzufügen
 
-**Anbieter** listet unter **Anbieter-Schlüssel** die Anbieter, für die Ihre Organisation Schlüssel hat. Solange sie keinen hat, erklärt die Seite Anbieter-Schlüssel und bietet **Anbieter-Schlüssel hinzufügen** an. Ab mehr als acht Schlüsseln findet eine Suche über der Liste sie nach Anbieter, Schlüssel oder Projektname. Daneben listet **Eigene Anbieter** die Server, die Ihre Organisation selbst hinzugefügt hat ([Eigene Anbieter](custom-providers.md)).
+So fügen Sie einen Schlüssel hinzu:
 
 1. Wählen Sie unter **Anbieter** **Anbieter-Schlüssel hinzufügen**.
 2. **Für welchen Anbieter ist der Schlüssel?** Suchen Sie den Anbieter und wählen Sie ihn. Anbieter, die schon Schlüssel haben, stehen oben, mit der Anzahl ihrer Schlüssel.
 3. Fügen Sie den Schlüssel ein und geben Sie ihm einen Namen, etwa `Production`. Der Dialog verlinkt die Seite des Anbieters, auf der Sie Schlüssel erstellen; [Unterstützte Anbieter](../concepts/supported-providers.md) nennt sie ebenfalls.
 4. Hat der Anbieter schon einen Standardschlüssel, wählen Sie, ob der neue Schlüssel zum Standard wird.
+
+**Anbieter** listet unter **Anbieter-Schlüssel** die Anbieter, für die Ihre Organisation Schlüssel hat. Solange sie keinen hat, erklärt die Seite Anbieter-Schlüssel und bietet **Anbieter-Schlüssel hinzufügen** an. Ab mehr als acht Schlüsseln findet eine Suche über der Liste sie nach Anbieter, Schlüssel oder Projektname. Daneben listet **Eigene Anbieter** die Server, die Ihre Organisation selbst hinzugefügt hat ([Eigene Anbieter](custom-providers.md)).
 
 Jede Aktion an Anbieter-Schlüsseln braucht ihr eigenes Recht:
 
@@ -25,7 +27,11 @@ Jede Aktion an Anbieter-Schlüsseln braucht ihr eigenes Recht:
 
 Jede Aktion außer dem Löschen erfordert zusätzlich eine kürzliche Anmeldung.
 
-## Dienstkonto-Schlüssel von Google Cloud hinzufügen
+## Schlüssel, die mehr als ein Secret brauchen
+
+Die meisten Anbieter nehmen ein einzelnes Secret an. Diese brauchen zusätzlich einen Standort, ein Konto oder eine Art der Anmeldung:
+
+### Dienstkonto-Schlüssel von Google Cloud hinzufügen
 
 Für Gemini Enterprise Agent Platform ist ein Anbieter-Schlüssel entweder ein API-Schlüssel für den Express-Modus oder der JSON-Schlüssel eines Dienstkontos von Google Cloud. Ein Schlüssel für den Express-Modus erreicht nur die Gemini-Modelle, die der Express-Modus führt. Ein Dienstkonto-Schlüssel erreicht jedes Modell, das die Plattform seinem Projekt anbietet.
 
@@ -38,7 +44,7 @@ Kaeso prüft, dass die Datei ein Dienstkonto-Schlüssel ist, dessen `token_uri` 
 
 Um einen anderen Standort aufzurufen, wählen Sie im Menü des Schlüssels **Bearbeiten**. Um eine neue Schlüsseldatei desselben Dienstkontos zu verwenden, wählen Sie **Ersetzen**. Löschen Sie die heruntergeladene Datei, sobald Kaeso den Schlüssel hat.
 
-## Schlüssel für Cloudflare AI Gateway
+### Schlüssel für Cloudflare AI Gateway
 
 Für Cloudflare AI Gateway ist ein Anbieter-Schlüssel ein Cloudflare-API-Token, und er nennt das Konto, das er aufruft, und optional das Gateway, über das seine Anfragen laufen.
 
@@ -51,7 +57,7 @@ Modelle anderer Anbieter werden mit den Unified-Billing-Guthaben des Kontos beza
 
 Die Liste zeigt die Konto-ID und das Gateway neben dem Schlüssel. Um den Schlüssel auf ein anderes Konto oder Gateway umzustellen, wählen Sie **Bearbeiten** in seinem Menü.
 
-## Schlüssel für Amazon Bedrock
+### Schlüssel für Amazon Bedrock
 
 Für Amazon Bedrock nennt ein Anbieter-Schlüssel die Region, in der seine Anfragen laufen, und meldet sich auf eine von drei Arten an. Wählen Sie unter **Anbieter** **Anbieter-Schlüssel hinzufügen**, dann **Amazon Bedrock**, und beantworten Sie **Wie meldet sich Kaeso bei Amazon Bedrock an?**:
 
@@ -63,7 +69,7 @@ Die Identität des Schlüssels braucht `bedrock:InvokeModel` für die Modelle, d
 
 Die Liste zeigt die Region neben dem Schlüssel. Um den Schlüssel auf eine andere Region umzustellen, wählen Sie **Bearbeiten** in seinem Menü.
 
-## Schlüssel für Azure
+### Schlüssel für Azure
 
 Für Azure gehört ein Anbieter-Schlüssel zu einer Azure-OpenAI- oder Foundry-Ressource und nennt deren Endpunkt. Er meldet sich mit dem Schlüssel der Ressource oder mit einem Service Principal von Microsoft Entra ID an. Wählen Sie unter **Anbieter** **Anbieter-Schlüssel hinzufügen**, dann **Azure**, und beantworten Sie **Wie meldet sich Kaeso bei Azure an?**:
 
@@ -74,12 +80,16 @@ Kaeso ruft die OpenAI-v1-API der Ressource auf, `{endpoint}/openai/v1`. Eine Anf
 
 Die Liste zeigt den Host des Endpunkts neben dem Schlüssel, bei einem Service Principal auch den Mandanten und die letzten vier Zeichen der Client-ID. Um den Schlüssel auf eine andere Ressource umzustellen, wählen Sie **Bearbeiten** in seinem Menü und geben den Endpunkt der anderen Ressource an; ein neuer Schlüssel derselben Ressource behält den Endpunkt.
 
-## Mit einem ChatGPT-Konto anmelden
+## Mit einem Konto anmelden
 
-Für OpenAI kann ein Anbieter-Schlüssel auch ein ChatGPT-Konto sein. Seine Anfragen nutzen dann das ChatGPT-Abo des Kontos statt eines OpenAI-API-Kontos, im Rahmen der Limits des Abos.
+OpenAI und SpaceX nehmen statt eines API-Kontos auch einen persönlichen Tarif an: Sie melden sich mit einem ChatGPT- oder Grok-Konto an, und seine Anfragen nutzen den Tarif.
 
 > [!WARNING]
-> Nutzen Sie nur Ihr eigenes Konto; es zu teilen verstößt gegen die Bedingungen von OpenAI.
+> Nutzen Sie nur Ihr eigenes Konto; es zu teilen verstößt gegen die Bedingungen von OpenAI und SpaceX. Grok-Konten sind experimentell: xAI kann ändern, wie seine Anmeldung funktioniert.
+
+### Mit einem ChatGPT-Konto anmelden
+
+Für OpenAI kann ein Anbieter-Schlüssel auch ein ChatGPT-Konto sein. Seine Anfragen nutzen dann das ChatGPT-Abo des Kontos statt eines OpenAI-API-Kontos, im Rahmen der Limits des Abos.
 
 1. Wählen Sie unter **Anbieter** **Anbieter-Schlüssel hinzufügen** und dann **OpenAI**.
 2. Wählen Sie **ChatGPT-Konto**. Hat OpenAI schon einen Standardschlüssel, wählen Sie, ob das Konto zum Standard wird.
@@ -98,12 +108,9 @@ Ein ChatGPT-Konto bedient Anfragen nach den Regeln von OpenAI für die Nutzung v
 - Ist das Nutzungslimit des Abos erreicht, erhalten Apps eine `429`, die auf die [Nutzungseinstellungen von ChatGPT](https://chatgpt.com/settings/usage) verweist.
 - **Verfügbarkeit prüfen** bietet nur die Modelle an, die das Konto für sein Abo listet.
 
-## Mit einem Grok-Konto anmelden
+### Mit einem Grok-Konto anmelden
 
 Für SpaceX kann ein Anbieter-Schlüssel auch ein Grok-Konto sein. Seine Anfragen nutzen dann das Grok-Abo des Kontos statt eines xAI-API-Kontos, sofern das Abo API-Zugang enthält.
-
-> [!WARNING]
-> Grok-Konten sind experimentell: xAI kann ändern, wie seine Anmeldung funktioniert. Nutzen Sie nur Ihr eigenes Konto; es zu teilen verstößt gegen die Bedingungen von SpaceX.
 
 1. Wählen Sie unter **Anbieter** **Anbieter-Schlüssel hinzufügen** und dann **SpaceX**.
 2. Wählen Sie **Grok-Konto**, markiert als **Experimentell**. Hat SpaceX schon einen Standardschlüssel, wählen Sie, ob das Konto zum Standard wird.
@@ -121,20 +128,24 @@ Jeder Anbieter hat einen Standardschlüssel, den jedes Projekt ohne zugewiesenen
 
 Um einigen Projekten einen anderen Schlüssel zu geben, wählen Sie **Projekten zuweisen** im Menü dieses Schlüssels und wählen Sie die Projekte. Sie nutzen dann für diesen Anbieter diesen Schlüssel statt des Standards.
 
-Ein Projekt kann mehrere Schlüssel eines Anbieters nutzen, etwa Konten, deren Rate-Limits sich addieren, oder Azure-Ressourcen in mehreren Regionen: Weisen Sie ihm jeden davon zu. Jeder Aufrufer, nach seinem API-Schlüssel, Dienstkonto oder Mitglied, zieht dann einen der Schlüssel des Projekts und behält ihn, damit der Prompt-Cache des Anbieters weiter wirkt; ein Schlüssel mit höherer **Gewichtung in** dem Projekt wird von mehr Aufrufern gezogen, im Verhältnis der Gewichtungen von 1 bis 100. Wird ein Schlüssel abgelehnt, ist er abgemeldet, ohne Guthaben oder rate-limitiert, geht die Anfrage an den nächsten Schlüssel des Projekts, bevor ein Alias auf ein anderes Modell ausweicht, und der Schlüssel wartet: bei einem Rate-Limit bis zum `retry-after` des Anbieters, sonst fünf Minuten. Jedes Gateway einer Installation sieht dieselbe Ziehung und dieselben wartenden Schlüssel. Video-Jobs, nach denen Kaeso später fragt, nutzen den zuerst zugewiesenen Schlüssel des Projekts.
+Ein Projekt kann mehrere Schlüssel eines Anbieters nutzen, etwa Konten, deren Rate-Limits sich addieren, oder Azure-Ressourcen in mehreren Regionen: Weisen Sie ihm jeden davon zu. Kaeso verteilt die Anfragen des Projekts dann darauf:
+
+- **Jeder Aufrufer behält seinen Schlüssel.** Jeder Aufrufer, nach seinem API-Schlüssel, Dienstkonto oder Mitglied, zieht einen der Schlüssel des Projekts und behält ihn, damit der Prompt-Cache des Anbieters weiter wirkt.
+- **Gewichtungen.** Ein Schlüssel mit höherer **Gewichtung in** dem Projekt wird von mehr Aufrufern gezogen, im Verhältnis der Gewichtungen von 1 bis 100.
+- **Ausweichen.** Wird ein Schlüssel abgelehnt, ist er abgemeldet, ohne Guthaben oder rate-limitiert, geht die Anfrage an den nächsten Schlüssel des Projekts, bevor ein Alias auf ein anderes Modell ausweicht. Der Schlüssel wartet dann: bei einem Rate-Limit bis zum `retry-after` des Anbieters, sonst fünf Minuten.
+- **Auf jedem Gateway gleich.** Jedes Gateway einer Installation sieht dieselbe Ziehung und dieselben wartenden Schlüssel.
+- **Video-Jobs.** Nach ihnen fragt Kaeso später, daher nutzen sie den zuerst zugewiesenen Schlüssel des Projekts.
 
 ## Schlüssel ersetzen, umbenennen oder löschen
 
 Die Liste zeigt zu jedem Schlüssel seinen Namen, die letzten vier Zeichen, die Projekte, die ihn nutzen, wer ihn hinzugefügt hat und wann er zuletzt genutzt wurde. Ein Konto zeigt statt der letzten vier Zeichen seine E-Mail-Adresse und sein Produkt, etwa **ChatGPT** oder **Grok**; ein Grok-Konto ist zusätzlich als **Experimentell** markiert. Das Menü eines Schlüssels hat diese Aktionen:
 
-| Aktion | Wirkung |
-| --- | --- |
-| Schlüssel testen | Fragt den Anbieter, ob er den Schlüssel annimmt, indem es seine Modellliste damit liest: Es meldet, dass der Anbieter den Schlüssel annimmt und wie viele Modelle er dafür führt, oder zeigt die Ablehnung des Anbieters. Nichts wird abgerechnet. Ein Anbieter, der dort, wo der Schlüssel ihn aufruft, keine Modelle führt, etwa Amazon Bedrock, kann es nicht sagen; nur eine Modellanfrage bestätigt den Schlüssel |
-| Ersetzen | Nimmt ein neues Secret für denselben Schlüssel an, etwa nachdem Sie ihn beim Anbieter rotiert haben; bei einem Dienstkonto-Schlüssel eine neue JSON-Schlüsseldatei |
-| Erneut anmelden | Für ein Konto: meldet dasselbe Konto erneut an, etwa nachdem es **Abgemeldet** oder **Kein API-Zugang** zeigt, und beendet seine vorherige Sitzung bei OpenAI oder xAI |
-| Nutzung verwalten | Für ein ChatGPT-Konto: öffnet die Nutzungseinstellungen von ChatGPT, in denen sein Inhaber prüft und begrenzt, was Kaeso nutzt |
-| Umbenennen | Ändert den Namen, den die Konsole zeigt. Bei einem Dienstkonto-Schlüssel heißt es **Bearbeiten** und ändert auch den Standort, bei einem Schlüssel für Cloudflare AI Gateway das Konto und das Gateway, bei einem Schlüssel für Amazon Bedrock die Region |
-| Löschen | Entfernt den Schlüssel. Seine Projekte ohne weiteren Schlüssel des Anbieters nutzen wieder den Standard. Bei einem Konto beendet Kaeso außerdem seine Sitzung bei OpenAI oder xAI |
+- **Schlüssel testen.** Fragt den Anbieter, ob er den Schlüssel annimmt, indem es seine Modellliste damit liest: Es meldet, dass der Anbieter den Schlüssel annimmt und wie viele Modelle er dafür führt, oder zeigt die Ablehnung des Anbieters. Nichts wird abgerechnet. Ein Anbieter, der dort, wo der Schlüssel ihn aufruft, keine Modelle führt, etwa Amazon Bedrock, kann es nicht sagen; nur eine Modellanfrage bestätigt den Schlüssel.
+- **Ersetzen.** Nimmt ein neues Secret für denselben Schlüssel an, etwa nachdem Sie ihn beim Anbieter rotiert haben; bei einem Dienstkonto-Schlüssel eine neue JSON-Schlüsseldatei.
+- **Erneut anmelden.** Für ein Konto: meldet dasselbe Konto erneut an, etwa nachdem es **Abgemeldet** oder **Kein API-Zugang** zeigt, und beendet seine vorherige Sitzung bei OpenAI oder xAI.
+- **Nutzung verwalten.** Für ein ChatGPT-Konto: öffnet die Nutzungseinstellungen von ChatGPT, in denen sein Inhaber prüft und begrenzt, was Kaeso nutzt.
+- **Umbenennen.** Ändert den Namen, den die Konsole zeigt. Bei einem Dienstkonto-Schlüssel heißt es **Bearbeiten** und ändert auch den Standort, bei einem Schlüssel für Cloudflare AI Gateway das Konto und das Gateway, bei einem Schlüssel für Amazon Bedrock die Region.
+- **Löschen.** Entfernt den Schlüssel. Seine Projekte ohne weiteren Schlüssel des Anbieters nutzen wieder den Standard. Bei einem Konto beendet Kaeso außerdem seine Sitzung bei OpenAI oder xAI.
 
 Ein Konto zeigt **Abgemeldet**, wenn der Anbieter seine Sitzung beendet hat, etwa nachdem sein Inhaber Kaeso in ChatGPT getrennt hat. Ein Grok-Konto zeigt **Kein API-Zugang**, wenn xAI sein Abo ablehnt. In beiden Fällen schlagen seine Anfragen fehl, bis jemand mit **Anbieter-Schlüssel ändern** **Erneut anmelden** wählt.
 

@@ -1,4 +1,16 @@
-import { forwardRef, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import {
+  createContext,
+  forwardRef,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { useGutterPadded, useInset } from "../../utils/inset.js";
@@ -8,6 +20,7 @@ import { Button } from "../button/button.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { Skeleton } from "../skeleton/skeleton.js";
+import { ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
@@ -59,9 +72,28 @@ export interface ListGroup {
 
 type Flat = { kind: "header"; group: ListGroup; key: string } | { kind: "row"; item: ListItemData; depth: 0 | 1; lastChild: boolean; key: string };
 
+/** The shape of the faint rows an empty list draws behind its message, like its real rows. */
+export interface ListGhost {
+  /** A second line of text beside the title, as most rows have (default). */
+  subtitle?: boolean | undefined;
+  /** How many badges a row carries before its date. */
+  meta?: number | undefined;
+  /** A date at the row's end (default). */
+  date?: boolean | undefined;
+  /** A picture or mark before the title. */
+  leading?: boolean | undefined;
+}
+
+export interface ListHeadings {
+  title?: ReactNode | undefined;
+  meta?: ReactNode | undefined;
+  date?: ReactNode | undefined;
+}
+
 export interface ListProps {
   items?: ListItemData[] | undefined;
   groups?: ListGroup[] | undefined;
+  headings?: ListHeadings | undefined;
   onOpen?: ((item: ListItemData) => void) | undefined;
   selectable?: boolean | undefined;
   selected?: Set<string> | undefined;
@@ -74,6 +106,7 @@ export interface ListProps {
   selectionBar?: boolean | undefined;
   loading?: boolean | undefined;
   empty?: ReactNode | undefined;
+  ghost?: ListGhost | false | undefined;
   "aria-label": string;
   className?: string | undefined;
   "data-force-row"?: string | undefined;
@@ -99,6 +132,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   {
     items,
     groups,
+    headings,
     onOpen,
     selectable,
     selected: selectedProp,
@@ -111,6 +145,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     selectionBar = true,
     loading,
     empty,
+    ghost = {},
     className,
     "aria-label": ariaLabel,
     "data-force-row": forceRow,
@@ -118,6 +153,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   ref,
 ) {
   const inset = useInset();
+  const padded = useGutterPadded();
   const [selectedInner, setSelectedInner] = useState<Set<string>>(new Set());
   const selected = selectedProp ?? selectedInner;
   const setSelected = useCallback(
@@ -147,6 +183,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const firstRow = flat.findIndex((f) => f.kind === "row");
   const dated = flat.some((f) => f.kind === "row" && f.item.date !== undefined);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
+  // An empty list on a page or in a card draws faint rows behind its message; in a sheet or a dialog the message stands alone.
+  const ghosted = none && !!empty && !loading && !!ghost && (inset || !padded);
+  const headed = !!headings && !narrow && (!none || ghosted);
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
@@ -355,68 +394,99 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     );
 
   return (
-    <div
-      ref={(e) => {
-        root.current = e;
-        if (typeof ref === "function") ref(e);
-        else if (ref) ref.current = e;
-      }}
-      role="grid"
-      aria-label={ariaLabel}
-      aria-rowcount={flat.length || undefined}
-      aria-multiselectable={selectable || undefined}
-      aria-busy={loading || undefined}
-      onKeyDown={(e) => {
-        retryRows();
-        onKeyDown(e);
-      }}
-      onPointerEnter={retryRows}
-      onPointerDown={retryRows}
-      onFocus={(e) => {
-        retryRows();
-        // A row's menu or dialog is a portal: its focus events reach here through React, not the page.
-        if (!e.currentTarget.contains(e.target)) return;
-        const index = Number((e.target as HTMLElement).closest("[role=row]")?.querySelector<HTMLElement>("[data-index]")?.dataset.index);
-        const f = flat[index];
-        lastFocus.current = f ? { key: f.key, index } : null;
-      }}
-      onBlur={(e) => {
-        // Focus that goes to nothing (a click on the page) has left the list. Focus that goes to
-        // another element may be in the row's menu or dialog, which hands it back to the row when it closes.
-        if (e.currentTarget.contains(e.target) && !e.relatedTarget) lastFocus.current = null;
-      }}
-      onWheel={retryRows}
-      className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
-    >
-      {loading && (none || flat.length === 0) ? (
-        <LoadingRows density={density} grouped={!!groups} />
-      ) : none && empty ? (
-        <div role="row">
-          <div role="gridcell">{empty}</div>
-        </div>
-      ) : virtual && VirtualRows ? (
-        <VirtualRows
-          count={flat.length}
-          estimateSize={estimateSize}
-          getScrollElement={() => scrollParent(root.current)}
-          scrollTo={scrollTo}
-          row={(i) => render(flat[i]!, i)}
-          measure={narrow}
-        />
-      ) : virtual ? (
-        <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
-      ) : (
-        flat.map(render)
-      )}
-      {selectable && selecting && selectionBar && (
-        <SelectionBar ref={bar} count={selected.size} onClear={() => setSelected(new Set())}>
-          {selectionActions}
-        </SelectionBar>
-      )}
-    </div>
+    <Headed.Provider value={headed}>
+      <div
+        ref={(e) => {
+          root.current = e;
+          if (typeof ref === "function") ref(e);
+          else if (ref) ref.current = e;
+        }}
+        role="grid"
+        aria-label={ariaLabel}
+        aria-rowcount={flat.length ? flat.length + (headed ? 1 : 0) : undefined}
+        aria-multiselectable={selectable || undefined}
+        aria-busy={loading || undefined}
+        onKeyDown={(e) => {
+          retryRows();
+          onKeyDown(e);
+        }}
+        onPointerEnter={retryRows}
+        onPointerDown={retryRows}
+        onFocus={(e) => {
+          retryRows();
+          // A row's menu or dialog is a portal: its focus events reach here through React, not the page.
+          if (!e.currentTarget.contains(e.target)) return;
+          const index = Number((e.target as HTMLElement).closest("[role=row]")?.querySelector<HTMLElement>("[data-index]")?.dataset.index);
+          const f = flat[index];
+          lastFocus.current = f ? { key: f.key, index } : null;
+        }}
+        onBlur={(e) => {
+          // Focus that goes to nothing (a click on the page) has left the list. Focus that goes to
+          // another element may be in the row's menu or dialog, which hands it back to the row when it closes.
+          if (e.currentTarget.contains(e.target) && !e.relatedTarget) lastFocus.current = null;
+        }}
+        onWheel={retryRows}
+        className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
+      >
+        {loading && (none || flat.length === 0) ? (
+          <LoadingRows density={density} grouped={!!groups} />
+        ) : none && empty ? (
+          <div role="row">
+            <div role="gridcell">{ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), empty) : empty}</div>
+          </div>
+        ) : null}
+        {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
+        {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
+          <VirtualRows
+            count={flat.length}
+            estimateSize={estimateSize}
+            getScrollElement={() => scrollParent(root.current)}
+            scrollTo={scrollTo}
+            row={(i) => render(flat[i]!, i)}
+            measure={narrow}
+          />
+        ) : virtual ? (
+          <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
+        ) : (
+          flat.map(render)
+        )}
+        {selectable && selecting && selectionBar && (
+          <SelectionBar ref={bar} count={selected.size} onClear={() => setSelected(new Set())}>
+            {selectionActions}
+          </SelectionBar>
+        )}
+      </div>
+    </Headed.Provider>
   );
 });
 List.displayName = "List";
+
+const Headed = createContext(false);
+
+function Headings({ headings, dated, selectable, ruled }: { headings: ListHeadings; dated: boolean; selectable: boolean; ruled: boolean }) {
+  const card = useInset();
+  const padded = useGutterPadded();
+  return (
+    <div role="row" aria-rowindex={1} className={card || padded ? "px-0" : "px-gutter"}>
+      <div className={cn("flex h-32 items-center gap-12 text-small text-fg-tertiary", card ? "px-20" : "px-12", ruled && !card && "row-rule")}>
+        {selectable && <span aria-hidden className="size-18 shrink-0" />}
+        <span role="columnheader" className="min-w-0 flex-1 truncate">
+          {headings.title}
+        </span>
+        {headings.meta && (
+          <span role="columnheader" className="flex shrink-0 items-center gap-6">
+            {headings.meta}
+          </span>
+        )}
+        {dated && (
+          <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}>
+            {headings.date}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function rowTone(card: boolean, selected: boolean) {
   if (selected)
@@ -463,14 +533,14 @@ function LoadingRows({ density, grouped }: { density: keyof typeof KAESO_LIST_VA
   return (
     <div role="presentation">
       {grouped && (
-        <div role="presentation" className={padded ? "px-0" : "px-24"}>
+        <div role="presentation" className={padded ? "px-0" : "px-gutter"}>
           <div className="flex h-36 items-center px-12">
             <Skeleton shape="line" className="w-80" />
           </div>
         </div>
       )}
       {[62, 48, 70, 54, 40, 58].map((w, i) => (
-        <div key={i} role="presentation" className={padded ? "px-0" : "px-24"}>
+        <div key={i} role="presentation" className={padded ? "px-0" : "px-gutter"}>
           <div className={cn("flex items-center gap-12 px-12", KAESO_LIST_VARIANTS.density[density].classes)}>
             <Skeleton shape="line" className="min-w-0" style={{ width: `${w}%` }} />
             <span className="flex-1" />
@@ -480,6 +550,34 @@ function LoadingRows({ density, grouped }: { density: keyof typeof KAESO_LIST_VA
       ))}
     </div>
   );
+}
+
+const GHOST_TITLE = [136, 176, 112, 160, 128, 184, 104, 152, 120, 168];
+const GHOST_LINE = [184, 128, 216, 152, 200, 120, 168, 232, 144, 192];
+
+function Bar({ w, faint }: { w: number; faint?: boolean | undefined }) {
+  return <span className={cn("h-8 shrink-0 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
+}
+
+// Still bars in the places of a row's text, as many rows as fill a page (three in a card), each with its rule.
+function ghostRows(shape: ListGhost, density: keyof typeof KAESO_LIST_VARIANTS.density, narrow: boolean, card: boolean, padded: boolean) {
+  const count = card ? 3 : 10;
+  return GHOST_TITLE.slice(0, count).map((w, i) => (
+    <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : padded ? "" : "px-gutter"} style={{ opacity: ghostOpacity(i, count) }}>
+      <div className={cn("flex items-center gap-12", card ? "h-48 px-20" : cn("px-12 row-rule", KAESO_LIST_VARIANTS.density[density].classes))}>
+        {shape.leading && <span className="size-20 shrink-0 rounded-avatar bg-fill-1" />}
+        <Bar w={narrow ? w * 0.75 : w} />
+        {shape.subtitle !== false && !narrow && <Bar w={GHOST_LINE[i]!} faint />}
+        <span className="flex-1" />
+        {!narrow && Array.from({ length: shape.meta ?? 0 }, (_, m) => <span key={m} className="h-20 w-48 shrink-0 rounded-code bg-fill-1" />)}
+        {shape.date !== false && (
+          <span className="flex shrink-0 justify-end" style={{ minWidth: narrow ? 0 : "max(112px, var(--k-list-date, 0px))" }}>
+            <Bar w={56 + (i % 3) * 8} />
+          </span>
+        )}
+      </div>
+    </div>
+  ));
 }
 
 export interface ListRowProps {
@@ -527,6 +625,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const card = useInset();
   const padded = useGutterPadded();
   const t = useUiText();
+  const headed = useContext(Headed);
   const lines = narrow && !!(item.meta || item.date);
   const stacked = (card || lines) && !!item.subtitle;
   const wraps = stacked && wrapSubtitle;
@@ -535,8 +634,8 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   return (
     <div
       role="row"
-      aria-rowindex={index !== undefined ? index + 1 : undefined}
-      className={card ? cn("px-0", index !== undefined && index > 0 && "hairline-t") : padded ? "px-0" : "px-24"}
+      aria-rowindex={index !== undefined ? index + (headed ? 2 : 1) : undefined}
+      className={card ? cn("px-0", index !== undefined && index > 0 && "hairline-t") : padded ? "px-0" : "px-gutter"}
     >
       <div
         ref={ref}
@@ -703,13 +802,14 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
   const card = useInset();
   const padded = useGutterPadded();
   const t = useUiText();
+  const headed = useContext(Headed);
   return (
     <div
       ref={ref}
       role="row"
-      aria-rowindex={index !== undefined ? index + 1 : undefined}
+      aria-rowindex={index !== undefined ? index + (headed ? 2 : 1) : undefined}
       onFocus={onFocus}
-      className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", padded ? "px-0" : "px-24")}
+      className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", padded ? "px-0" : "px-gutter")}
     >
       <div role="gridcell" className={cn("flex h-36 items-center gap-4", card && "pr-12 pl-8")}>
         <button

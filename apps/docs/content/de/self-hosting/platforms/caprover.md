@@ -24,7 +24,8 @@ Der nginx von CapRover hängt an das `X-Forwarded-For` des Aufrufers an, deshalb
 1. Erzeugen Sie einen Hauptschlüssel und bewahren Sie ihn in einem Passwort-Manager auf:
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. Öffnen Sie in CapRover **Apps**, dann **One-Click Apps/Databases**, und wählen Sie **>> TEMPLATE <<** am Ende der Liste.
@@ -45,7 +46,7 @@ Der nginx von CapRover hängt an das `X-Forwarded-For` des Aufrufers an, deshalb
 7. Öffnen Sie den Einrichtungslink, um den ersten Benutzer anzulegen ([der erste Start](../how-it-works.md#der-erste-start)). Mit SMTP kommt er an die Setup-E-Mail. Sonst geben Sie ihn auf dem Server aus:
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso setup-link
+   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso-gateway setup-link
    ```
 
 ## Aktualisieren und zurückrollen

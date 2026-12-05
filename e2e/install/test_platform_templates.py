@@ -114,6 +114,7 @@ def test_the_quick_servers_install_the_newest_stable_release_unless_told_a_versi
     for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/main.tf", "deploy/azure/quick-server.json"]:
         text = (ROOT / file).read_text()
         assert "kaeso.app/install.sh" in text and "--install-docker" in text, file
+        assert "install.sh | KAESO_NO_SETUP_LINK=yes sh -s --" in text, f"{file}: the boot log keeps the installer's output; older installers ignore the variable"
         assert not images_in(text), file
         assert VERSION not in text, file
         assert "chown" not in text, f"{file}: the installer owns the master key file; a chown after it locks the gateway out"
@@ -230,6 +231,18 @@ def managed_aws() -> dict:
 
     Tagged.add_multi_constructor("!", tagged)
     return yaml.load((ROOT / "deploy/aws/managed.yaml").read_text(), Loader=Tagged)
+
+
+def test_the_aws_health_check_runs_a_name_the_pinned_image_and_this_build_both_have(managed_aws):
+    [gateway] = managed_aws["Resources"]["GatewayTask"]["Properties"]["ContainerDefinitions"]
+    assert gateway["HealthCheck"]["Command"] == ["CMD", "/usr/local/bin/kaeso", "healthcheck"]
+    dockerfile = (ROOT / "deploy" / "gateway.Dockerfile").read_text()
+    assert "ln -s kaeso-gateway /bin-out/kaeso" in dockerfile and "COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/" in dockerfile
+
+
+def test_aws_offers_hybrid_post_quantum_key_exchange_at_the_load_balancer(managed_aws):
+    listeners = [r["Properties"] for r in managed_aws["Resources"].values() if r["Type"] == "AWS::ElasticLoadBalancingV2::Listener"]
+    assert [l.get("SslPolicy") for l in listeners if l["Protocol"] == "HTTPS"] == ["ELBSecurityPolicy-TLS13-1-2-PQ-2025-09"]
 
 
 def test_aws_routes_api_paths_to_the_gateway_and_keeps_the_data_stores_private(managed_aws):
@@ -518,7 +531,8 @@ def test_azure_keeps_secrets_out_of_the_template_and_follows_resource_manager_pr
     [script] = [r for r in azure["resources"] if r["type"] == "Microsoft.Compute/virtualMachines/extensions"]
     assert "--dir /opt/kaeso --install-docker --no-open" in script["properties"]["protectedSettings"]["commandToExecute"]
     assert {"url", "fqdn", "publicIp", "setupLink"} == set(azure["outputs"])
-    assert "docker compose exec -T gateway kaeso setup-link" in azure["outputs"]["setupLink"]["value"]
+    command = "(docker compose exec -T gateway kaeso-gateway setup-link || docker compose exec -T gateway kaeso setup-link)"
+    assert command in azure["outputs"]["setupLink"]["value"], "exec, so the link never reaches a log; the old name for older releases"
 
 
 def test_the_azure_portal_form_fills_exactly_the_templates_parameters(azure):
@@ -572,3 +586,37 @@ def test_every_template_gives_the_gateway_and_the_console_one_search_engines_val
         block = block[: block.index("\nresource ")] if "\nresource " in block else block
         assert 'name  = "KAESO_SEARCH_ENGINES"\n        value = tostring(var.search_engines)' in block, service
     assert re.search(r'variable "search_engines" \{\n.*\n  type        = bool\n  default     = false\n\}', (ROOT / "deploy/gcp/managed/variables.tf").read_text())
+
+
+def test_the_gateway_keeps_its_usage_spool_on_a_volume_or_turns_it_off_where_no_disk_outlives_it(app_spec, deploy_template, render, caprover, fly):
+    for file in ("deploy/coolify/compose.yaml", "deploy/dokploy/docker-compose.yml"):
+        compose = yaml.safe_load((ROOT / file).read_text())
+        assert compose["services"]["gateway"]["volumes"] == ["gateway_spool:/var/lib/kaeso/spool"], file
+        assert "gateway_spool" in compose["volumes"], file
+    assert caprover["services"]["$$cap_appname-gateway"]["volumes"] == ["$$cap_appname-gateway-spool:/var/lib/kaeso/spool"]
+
+    gateway = {e["key"]: e for e in {s["name"]: s for s in render["services"]}["kaeso-gateway"]["envVars"]}
+    assert gateway["KAESO_USAGE_SPOOL_DIR"]["value"] == "off"
+    for spec in (app_spec, deploy_template["spec"]):
+        [component] = [s for s in spec["services"] if s["name"] == "kaeso-gateway"]
+        assert {e["key"]: e.get("value") for e in component["envs"]}["KAESO_USAGE_SPOOL_DIR"] == "off"
+    railway = (ROOT / ".railway/railway.ts").read_text()
+    assert 'KAESO_USAGE_SPOOL_DIR: "off"' in railway[railway.index('service("kaeso-gateway"') : railway.index('service("kaeso-console"')]
+    assert fly["gateway"]["env"]["KAESO_USAGE_SPOOL_DIR"] == "off"
+    assert '- { Name: KAESO_USAGE_SPOOL_DIR, Value: "off" }' in (ROOT / "deploy/aws/managed.yaml").read_text()
+    gcp = (ROOT / "deploy/gcp/managed/main.tf").read_text()
+    block = gcp[gcp.index('resource "google_cloud_run_v2_service" "gateway"') : gcp.index('resource "google_cloud_run_v2_service" "console"')]
+    assert 'name  = "KAESO_USAGE_SPOOL_DIR"\n        value = "off"' in block
+
+
+def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter_the_install():
+    for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/outputs.tf"]:
+        text = (ROOT / file).read_text()
+        assert "cd /opt/kaeso" not in text, f"{file}: the installer makes /opt/kaeso root-only, so cd fails before sudo"
+        for binary in ("kaeso-gateway", "kaeso"):
+            assert f"sudo docker compose --project-directory /opt/kaeso exec -T gateway {binary} setup-link" in text, file
+
+
+def test_a_changed_startup_script_never_replaces_a_google_cloud_quick_server():
+    text = (ROOT / "deploy/gcp/quick-server/main.tf").read_text()
+    assert "ignore_changes = [metadata_startup_script]" in text, "replacing the VM deletes the boot disk with the install"

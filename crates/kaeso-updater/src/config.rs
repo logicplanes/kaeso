@@ -123,6 +123,7 @@ impl Config {
             docker_wait: Duration::from_secs(120),
             compose_timeout: Duration::from_secs(1800),
             stop_seconds: 40,
+            release_keys: kaeso_update::signature::built_in_keys(),
         }
     }
 }

@@ -88,7 +88,9 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
           {view === "reliability" ? (
             <Reliability o={o} />
           ) : view === "efficiency" ? (
-            <Efficiency o={o} />
+            // The forecast draws a spend budget's meter under it, so the view waits for the project's limits: drawn without
+            // them, the cell grew and moved what's under it when they came.
+            !o.spendPending && <Efficiency o={o} />
           ) : view === "breakdown" ? (
             <Suspense fallback={null}>
               <Breakdown

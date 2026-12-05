@@ -19,10 +19,38 @@ pub static PUBLIC_KEYS: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
+static ML_DSA: LazyLock<aws_lc_rs::signature::PqdsaKeyPair> = LazyLock::new(|| {
+    aws_lc_rs::signature::PqdsaKeyPair::from_seed(
+        &aws_lc_rs::signature::ML_DSA_87_SIGNING,
+        &[42; 32],
+    )
+    .unwrap()
+});
+
+// The ML-DSA-87 half of the test signer, in the key list form an operator adds.
+pub static ML_DSA_KEY: LazyLock<String> = LazyLock::new(|| {
+    use aws_lc_rs::signature::KeyPair as _;
+    format!(
+        "{KEY_ID}:ml-dsa-87:{}",
+        STANDARD.encode(ML_DSA.public_key().as_ref())
+    )
+});
+
 pub fn sign(body: &[u8]) -> String {
     format!(
         "keyid={KEY_ID}, ed25519={}",
         STANDARD.encode(KEY.sign(body).to_bytes())
+    )
+}
+
+// KPMR's second header once it signs with ML-DSA-87 too; `kpmr-signature` stays as it was.
+pub fn signatures(body: &[u8]) -> String {
+    let mut sig = vec![0; 4627];
+    let n = ML_DSA.sign(body, &mut sig).unwrap();
+    format!(
+        "ed25519={KEY_ID}:{}, ml-dsa-87={KEY_ID}:{}",
+        STANDARD.encode(KEY.sign(body).to_bytes()),
+        STANDARD.encode(&sig[..n])
     )
 }
 
@@ -38,6 +66,7 @@ pub struct Served {
     pub status: u16,
     pub body: String,
     pub signed: bool,
+    pub ml_dsa: bool,
     pub not_modified: usize,
 }
 
@@ -47,6 +76,7 @@ impl Served {
             status: 200,
             body,
             signed: true,
+            ml_dsa: false,
             not_modified: 0,
         }))
     }
@@ -79,6 +109,12 @@ pub async fn serve(served: Arc<Mutex<Served>>) -> String {
                     reply
                         .headers_mut()
                         .insert("kpmr-signature", sign(s.body.as_bytes()).parse().unwrap());
+                }
+                if s.signed && s.ml_dsa {
+                    reply.headers_mut().insert(
+                        "kpmr-signatures",
+                        signatures(s.body.as_bytes()).parse().unwrap(),
+                    );
                 }
                 reply
             }

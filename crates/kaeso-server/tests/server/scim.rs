@@ -31,6 +31,7 @@ async fn connect(app: &App, org: &str, domain: &str) {
         &mut conn,
         &oidc::Connection {
             org_id: org.uuid(),
+            protocol: oidc::OIDC.to_owned(),
             issuer: "https://idp.acme.example".into(),
             client_id: "kaeso".into(),
             secret_ciphertext: sealed.ciphertext,

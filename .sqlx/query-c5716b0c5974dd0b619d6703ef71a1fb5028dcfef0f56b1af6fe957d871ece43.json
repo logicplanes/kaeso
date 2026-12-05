@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM batch_results_recorded r USING batches b WHERE r.batch_id = b.id AND b.accounted_at IS NOT NULL AND b.settling_until IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c5716b0c5974dd0b619d6703ef71a1fb5028dcfef0f56b1af6fe957d871ece43"
+}

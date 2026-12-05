@@ -302,6 +302,7 @@ pub async fn responses(
         elevenlabs: None,
         video: None,
         generation: None,
+        eval_run: None,
     };
     Ok(pipeline::serve_with(state, incoming, answer_with(&CHAT)).await)
 }

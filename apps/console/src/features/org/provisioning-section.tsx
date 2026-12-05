@@ -11,7 +11,7 @@ import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 
-const scimQuery = (org: string) => ({
+export const scimQuery = (org: string) => ({
   queryKey: ["orgs", org, "scim"] as const,
   queryFn: async (): Promise<ScimStatus> => data(await api.GET("/platform/v1/orgs/{org}/scim", { params: { path: { org } } })),
 });

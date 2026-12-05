@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -39,6 +39,8 @@ pub enum ResolveError {
         name: String,
         providers: Vec<String>,
     },
+    #[error("`{name}` reads as several aliases: {}", .aliases.join(", "))]
+    SpelledLikeSeveral { name: String, aliases: Vec<String> },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,9 +49,12 @@ pub struct Catalogue {
     aliases: Vec<Alias>,
     by_id: HashMap<Uuid, usize>,
     by_alias: HashMap<String, usize>,
+    by_spelling: HashMap<String, Vec<usize>>,
     by_target: HashMap<Uuid, Vec<usize>>,
     by_provider: HashMap<String, HashMap<String, usize>>,
     by_model: HashMap<String, Vec<usize>>,
+    // By provider and the model a request calls, so a line and the model it points at share it.
+    measured: HashMap<String, HashSet<String>>,
 }
 
 impl Catalogue {
@@ -67,11 +72,26 @@ impl Catalogue {
             by_model.entry(e.model_id.clone()).or_default().push(i);
         }
         let mut by_alias = HashMap::with_capacity(aliases.len());
+        let mut by_spelling: HashMap<String, Vec<usize>> = HashMap::with_capacity(aliases.len());
         let mut by_target: HashMap<Uuid, Vec<usize>> = HashMap::with_capacity(aliases.len());
+        let mut measured: HashMap<String, HashSet<String>> = HashMap::new();
         for (i, a) in aliases.iter().enumerate() {
             by_alias.entry(a.name.clone()).or_insert(i);
+            by_spelling.entry(spelling(&a.name)).or_default().push(i);
+            let measures = a
+                .route
+                .compares_by()
+                .iter()
+                .any(|b| *b != super::route::BestBy::LeastBusy);
             for model in a.route.models() {
                 by_target.entry(model.uuid()).or_default().push(i);
+                let entry = by_id.get(&model.uuid()).and_then(|e| entries.get(*e));
+                if let Some(e) = entry.filter(|_| measures) {
+                    measured
+                        .entry(e.provider.clone())
+                        .or_default()
+                        .insert(e.called().to_owned());
+                }
             }
         }
         Catalogue {
@@ -79,10 +99,20 @@ impl Catalogue {
             aliases,
             by_id,
             by_alias,
+            by_spelling,
             by_target,
             by_provider,
             by_model,
+            measured,
         }
+    }
+
+    /// Whether a route compares this model by its measurements, so every request it answers adds
+    /// to them, also those that name it directly or through a line.
+    pub fn measured(&self, entry: &Entry) -> bool {
+        self.measured
+            .get(&entry.provider)
+            .is_some_and(|m| m.contains(entry.called()))
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -117,12 +147,39 @@ impl Catalogue {
         self.entry(id.uuid())
     }
 
+    // Every exact name keeps its meaning; only a name nothing knows is read as an alias's
+    // spelling (`Opus 5.5` for `opus-5.5`), and a spelling two aliases share names neither.
     pub fn resolve(&self, name: &str) -> Result<Resolved<'_>, ResolveError> {
         if let Some(alias) = self.alias(name) {
             return Ok(Resolved::Alias(alias));
         }
-        self.resolve_model(name)
-            .map(|(e, via)| Resolved::Model(e, via))
+        match self.resolve_model(name) {
+            Err(ResolveError::NotInCatalogue(_)) => self.spelled(name),
+            found => found.map(|(e, via)| Resolved::Model(e, via)),
+        }
+    }
+
+    fn spelled(&self, name: &str) -> Result<Resolved<'_>, ResolveError> {
+        let alike = self
+            .by_spelling
+            .get(&spelling(name))
+            .map_or(&[][..], Vec::as_slice);
+        match alike {
+            [] => Err(ResolveError::NotInCatalogue(name.to_owned())),
+            [one] => self
+                .aliases
+                .get(*one)
+                .map(Resolved::Alias)
+                .ok_or_else(|| ResolveError::NotInCatalogue(name.to_owned())),
+            many => Err(ResolveError::SpelledLikeSeveral {
+                name: name.to_owned(),
+                aliases: many
+                    .iter()
+                    .filter_map(|i| self.aliases.get(*i))
+                    .map(|a| a.name.clone())
+                    .collect(),
+            }),
+        }
     }
 
     pub fn resolve_model(&self, name: &str) -> Result<(&Entry, Via), ResolveError> {
@@ -162,6 +219,29 @@ impl Catalogue {
         let i = self.by_provider.get(provider)?.get(model)?;
         self.entries.get(*i)
     }
+}
+
+// Alias names may hold `_` and repeated `-`, so runs of them collapse with the spaces: names that
+// differ only there can't both be told apart from a display name such as `Opus 5.5`.
+pub fn spelling(name: &str) -> String {
+    let lower = name.trim().to_lowercase();
+    let mut out = String::with_capacity(lower.len());
+    let mut gap = false;
+    for c in lower.chars() {
+        if c.is_whitespace() || c == '_' || c == '-' {
+            gap = true;
+            continue;
+        }
+        if gap {
+            out.push('-');
+            gap = false;
+        }
+        out.push(c);
+    }
+    if gap {
+        out.push('-');
+    }
+    out
 }
 
 pub fn validate_alias_name(name: &str) -> Result<(), String> {

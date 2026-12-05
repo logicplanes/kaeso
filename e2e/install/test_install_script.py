@@ -404,6 +404,37 @@ def test_the_setup_link_opens_in_the_browser_on_this_computer(setting, opened, t
         assert "It's open in your browser." in out
 
 
+NOT_FOUND = 'echo \'OCI runtime exec failed: exec failed: unable to start container process: exec: "kaeso-gateway": executable file not found in $PATH: unknown\' >&2; return 126'
+LINK = 'echo "https://kaeso.example.com/setup#token=stp_1"; echo; echo "The link works once, for 24 hours."'
+SETUP_ANSWERS = {
+    "link": ({"kaeso-gateway": LINK}, ["kaeso-gateway"]),
+    "set up": ({"kaeso-gateway": 'echo "Kaeso is already set up: a user exists. Sign in instead."'}, ["kaeso-gateway"]),
+    "failed": ({"kaeso-gateway": 'echo "Error: cannot connect to PostgreSQL" >&2; return 1'}, ["kaeso-gateway"]),
+    "older release": ({"kaeso-gateway": NOT_FOUND, "kaeso": LINK}, ["kaeso-gateway", "kaeso"]),
+}
+
+
+@pytest.mark.parametrize("answer", SETUP_ANSWERS, ids=list(SETUP_ANSWERS))
+def test_the_setup_link_comes_from_the_running_gateway_under_either_name_and_a_failure_is_shown(answer, tmp_path):
+    (tmp_path / ".env").write_text("KAESO_PUBLIC_URL=https://kaeso.example.com\n")
+    bodies, tried = SETUP_ANSWERS[answer]
+    cases = "".join(f'    {name}) {body} ;;\n' for name, body in bodies.items())
+    fake = f'docker() {{ echo "$*" >>"{tmp_path}/calls"; case "$5" in\n{cases}  esac; }}'
+    result = run_part(f'{fake}\nhere="{tmp_path}"; open_browser=no; print_setup_link', tmp_path)
+    assert result.returncode == 0, result.stderr
+    calls = [f"compose exec -T gateway {name} setup-link" for name in tried]
+    assert (tmp_path / "calls").read_text().splitlines() == calls, "exec in the running gateway, never a one-off container whose output Docker logs"
+    if answer in ("link", "older release"):
+        assert "Open this link to create the first user:" in result.stdout
+        assert "https://kaeso.example.com/setup#token=stp_1\n\nThe link works once" in result.stdout
+    elif answer == "set up":
+        assert "Kaeso is running at https://kaeso.example.com. Sign in there." in result.stdout
+    else:
+        assert "Error: cannot connect to PostgreSQL" in result.stderr
+        assert f"couldn't print the setup link. Print it in {tmp_path} with: docker compose exec gateway kaeso-gateway setup-link" in result.stdout
+        assert "Sign in there" not in result.stdout
+
+
 def test_the_setup_link_stays_closed_when_the_output_is_not_a_terminal(tmp_path):
     env = stub(tmp_path, "uname", "echo Darwin")
     stub(tmp_path, "open", f'touch "{tmp_path}/opened"')
@@ -839,7 +870,8 @@ case "$*" in
     fi
     echo "The configuration is valid." ;;
   "compose up "*) sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
-  "compose exec -T gateway kaeso setup-link") exit 1 ;;
+  "compose exec -T gateway kaeso-gateway setup-link") exit 1 ;;
+  "compose exec -T gateway kaeso-gateway --version") echo "kaeso-gateway 40.7.0" ;;
   *) echo "unexpected: docker $*" >&2; exit 99 ;;
 esac''',
     )
@@ -893,3 +925,98 @@ def test_an_update_whose_pull_failed_checks_the_settings_when_run_again(again, t
     assert (install / "compose.yaml").read_text() == compose_with_console("40.7.0")
     assert (install / "compose.yaml.previous").read_text() == compose_with_console("40.6.0")
     assert (state / "started").read_text().strip() == gateway_image("40.7.0")
+
+
+def test_the_master_key_comes_from_a_container_that_logs_nothing_into_a_file_only_you_read(tmp_path):
+    (tmp_path / "bin").mkdir()
+    env = stub(tmp_path, "uname", "echo Linux")
+    fake = (
+        f'docker() {{ echo "$*" >>"{tmp_path}/calls"; case "$*" in\n'
+        f'    "run --rm --log-driver none {gateway_image("40.7.0")} master-key generate") '
+        f'stat -c %a master-keys.part >"{tmp_path}/mode"; echo "k0123456789:{"A" * 43}=" ;;\n'
+        "  esac; }"
+    )
+    result = run_part(f'{fake}\nhere="{tmp_path}"; create_master_key "{gateway_image("40.7.0")}" console:test', tmp_path, env)
+    assert result.returncode == 0, result.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls[0] == f"run --rm --log-driver none {gateway_image('40.7.0')} master-key generate", "Docker's logging driver never sees the key"
+    assert (tmp_path / "mode").read_text().strip() == "600", "only you can read the key while it is written"
+    assert (tmp_path / "master-keys").read_text() == f"k0123456789:{'A' * 43}=\n"
+    assert not (tmp_path / "master-keys.part").exists()
+    assert calls[-1].startswith("run --rm --user 0:0 -v") and "chown 65532:" in calls[-1]
+
+
+@pytest.mark.parametrize("left_out", [False, True], ids=["printed", "left out"])
+def test_no_setup_link_keeps_the_link_out_of_the_installers_output(left_out, tmp_path):
+    install = an_install(tmp_path, "40.6.0")
+    (install / "compose.yaml").write_text(compose_with_console("40.6.0"))
+    (install / ".env").write_text("KAESO_DOMAIN=:80\nKAESO_PUBLIC_URL=http://localhost\nEDGE_SUBNET=172.31.83.0/24\nKAESO_UPDATER_TOKEN=kept\nCOMPOSE_PROFILES=updater\n")
+    (install / "master-keys").write_text("kept\n")
+    release_dir(tmp_path, "40.7.0", compose_with_console("40.7.0"), latest=True)
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "pulled").write_text("".join(f"{line.split('image: ')[1]}\n" for line in compose_with_console("40.6.0").splitlines() if "image: " in line))
+    (state / "started").write_text(gateway_image("40.6.0") + "\n")
+    env = {**docker_for_updates(tmp_path, state), "KAESO_RELEASES_URL": (tmp_path / "releases").as_uri(), "COMPOSE_PROJECT_NAME": "kaeso"}
+    if left_out:
+        env["KAESO_NO_SETUP_LINK"] = "yes"
+    with SCRIPT.open() as script:
+        result = subprocess.run(
+            ["sh", "-s", "--", "--dir", str(install), "--no-open", "--update"],
+            stdin=script, env={**os.environ, **env}, capture_output=True, text=True, timeout=60, start_new_session=True,
+        )
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = (state / "calls").read_text()
+    if left_out:
+        assert "setup-link" not in calls, "the gateway never printed a link the boot log could keep"
+        assert f"Kaeso is running at http://localhost. If it has no users yet, print the one-time setup link in {install.resolve()} with: docker compose exec gateway kaeso-gateway setup-link" in result.stdout
+    else:
+        assert "compose exec -T gateway kaeso-gateway setup-link" in calls
+
+
+@pytest.mark.parametrize(("status", "binary"), [(0, "kaeso-gateway"), (126, "kaeso"), (127, "kaeso"), (1, "kaeso-gateway")], ids=["new", "old-126", "old-127", "down"])
+def test_the_setup_command_the_installer_names_is_the_one_the_image_has(status, binary, tmp_path):
+    (tmp_path / ".env").write_text("KAESO_PUBLIC_URL=https://kaeso.example.com\n")
+    fake = f'docker() {{ echo "$*" >>"{tmp_path}/calls"; return {status}; }}'
+    result = run_part(f'{fake}\nhere="{tmp_path}"; say_setup_command', tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "calls").read_text() == "compose exec -T gateway kaeso-gateway --version\n", "asks for the version, never for a link"
+    assert result.stdout.strip().endswith(f"docker compose exec gateway {binary} setup-link")
+
+
+def test_no_setup_link_is_an_option_and_a_variable(tmp_path):
+    with SCRIPT.open() as script:
+        result = subprocess.run(["sh", "-s", "--", "--help"], stdin=script, capture_output=True, text=True)
+    assert "--no-setup-link" in result.stdout and "KAESO_NO_SETUP_LINK=yes" in result.stdout
+
+
+SECRET_COMMANDS = re.compile(r"\b(master-key generate|setup-link|sign-in-link)\b")
+
+
+def shipped_commands():
+    """Every logical line (backslash continuations joined) of the docs, deploy files and READMEs people copy from."""
+    listed = subprocess.run(["git", "ls-files", "apps/docs/content", "deploy", "README.md", "plugins"], cwd=ROOT, capture_output=True, text=True, check=True)
+    for name in listed.stdout.split():
+        path = ROOT / name
+        if path.suffix in (".png", ".svg", ".jpg", ".ico") or not path.is_file():
+            continue
+        joined = path.read_text(errors="ignore").replace("\\\n", " ")
+        for number, line in enumerate(joined.splitlines(), 1):
+            yield name, number, line
+
+
+def test_no_shipped_command_prints_a_secret_from_a_container_whose_output_docker_logs():
+    logged = []
+    for name, number, line in shipped_commands():
+        if not SECRET_COMMANDS.search(line):
+            continue
+        one_off = re.search(r"\bdocker (container )?run\b", line)
+        if "compose run" in line or (one_off and "--log-driver none" not in line):
+            logged.append(f"{name}:{number}: {line.strip()[:160]}")
+    assert logged == [], "run these with docker compose exec, or docker run --rm --log-driver none:\n" + "\n".join(logged)
+
+
+def test_no_page_prints_the_master_key_through_a_cloud_run_command():
+    retained = re.compile(r"setupLink|SetupLink|setup_link|run-command|RunShellScript|Cloud Shell")
+    found = [f"{name}:{number}" for name, number, line in shipped_commands() if "master-keys" in line and retained.search(line)]
+    assert found == [], "a cloud keeps a run command's output; read the key over SSH instead: " + ", ".join(found)

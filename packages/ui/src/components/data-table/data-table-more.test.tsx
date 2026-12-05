@@ -31,10 +31,18 @@ describe("DataTable selection and rows", () => {
     expect(drawn).toEqual(["b"]);
     expect(screen.getByRole("row", { current: true })).toHaveTextContent("ci-runner");
     drawn.length = 0;
-    rerender(table([{ ...rows[0]!, key: "checkout-api" }, rows[1]!], "b"));
-    expect(drawn.sort()).toEqual(["a", "b"]);
+    const changed = { ...rows[0]!, key: "checkout-api" };
+    rerender(table([changed, rows[1]!], "b"));
+    expect(drawn).toEqual(["a"]);
     expect(screen.getByText("checkout-api")).toBeInTheDocument();
     drawn.length = 0;
+    // A row that arrives, as a live log's new request does, is the only one drawn; the others keep their cells.
+    rerender(table([{ id: "c", key: "batch-jobs", requests: 1 }, changed, rows[1]!], "b"));
+    expect(drawn).toEqual(["c"]);
+    expect(screen.getAllByRole("row").map((r) => r.textContent)).toEqual(["Key", "batch-jobs", "checkout-api", "ci-runner"]);
+    drawn.length = 0;
+    rerender(table([changed, rows[1]!], "b"));
+    expect(drawn).toEqual([]);
     rerender(table(rows, "b", [...counted]));
     expect(drawn.sort()).toEqual(["a", "b"]);
   });

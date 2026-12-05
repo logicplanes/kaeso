@@ -70,7 +70,7 @@ Keep copies of `.env` and `master-keys` apart from the database backups ([backup
 4. While the install has no users, the gateway logs that it isn't set up yet. It never logs the setup link, because anyone who reads the log could take the install over with it. With `KAESO_SETUP_EMAIL` set, it emails the link to that address instead ([configuration](configuration.md#settings)).
 5. Once the gateway and the console are healthy, Caddy starts and gets the certificate in the background.
 
-`kaeso setup-link` prints the setup link, which creates the first user. That user becomes an instance admin and the owner of the first organization. Everyone else joins by invitation, or signs up where the instance allows it ([instance administration](../console/instance-administration.md)).
+`kaeso-gateway setup-link` prints the setup link, which creates the first user. That user becomes an instance admin and the owner of the first organization. Everyone else joins by invitation, or signs up where the instance allows it ([instance administration](../console/instance-administration.md)).
 
 ## Isolation
 
@@ -91,14 +91,14 @@ The gateway keeps no state of its own. To run several instances, put them behind
 - Valkey tells every instance when a cached entry changes. While an instance can't hear Valkey, it keeps what it loads for two seconds at most, so a change reaches it within two seconds.
 - Background jobs run on one instance at a time, under PostgreSQL locks.
 - Migrations run under a lock, so one instance migrates while the others wait.
-- Each instance buffers and writes its own request log rows and usage.
+- Each instance buffers and writes its own request log rows and usage. Usage an instance hasn't written yet is also journaled in the [usage spool](configuration.md#usage-spool), so what a stopping or killed instance couldn't write waits there for any instance that starts.
 
 ## Names that stay
 
 Every release keeps these names, so a new `compose.yaml` finds your data:
 
 - The Compose project `kaeso` and its services `caddy-init`, `caddy`, `gateway`, `console`, `postgres`, `clickhouse` and `valkey`, plus `updater-init`, `updater` and `docker-proxy` in the `updater` profile.
-- The volumes `kaeso_postgres`, `kaeso_clickhouse` and `kaeso_valkey` for data, `kaeso_caddy_data` and `kaeso_caddy_config` for certificates, `kaeso_caddy_site` for Caddy's configuration, and `kaeso_maintenance` and `kaeso_updater` for the updater.
+- The volumes `kaeso_postgres`, `kaeso_clickhouse` and `kaeso_valkey` for data, `kaeso_gateway_spool` for the gateways' usage journals, `kaeso_caddy_data` and `kaeso_caddy_config` for certificates, `kaeso_caddy_site` for Caddy's configuration, and `kaeso_maintenance` and `kaeso_updater` for the updater.
 - The images `ghcr.io/logicplanes/kaeso-gateway`, `ghcr.io/logicplanes/kaeso-console` and `ghcr.io/logicplanes/kaeso-updater`, tagged with the release's version.
 
 > [!WARNING]

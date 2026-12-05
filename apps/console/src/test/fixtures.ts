@@ -14,7 +14,7 @@ import rightsCatalogue from "./fixtures/rights.json";
 import roleList from "./fixtures/roles.json";
 import providerList from "./fixtures/providers.json";
 import { noContent, on, page } from "./network";
-import { me } from "./fixtures/instance-account";
+import { feedbackInfo, instanceFeedback, me, usageReport } from "./fixtures/instance-account";
 
 export const ORG = "org_northwind";
 export const PROJECT = "proj_checkout";
@@ -54,6 +54,7 @@ export function membership(overrides: Partial<Membership> = {}): Membership {
     preset: "owner",
     rights: ALL_ORG_RIGHTS,
     project_rights: ALL_PROJECT_RIGHTS,
+    can_mint_platform_keys: true,
     access: "all",
     sso: false,
     ...overrides,
@@ -85,6 +86,8 @@ export function whoAmI(overrides: Partial<WhoAmI> = {}): WhoAmI {
     request_logs: true,
     demo: false,
     legal: { imprint_url: null, privacy_url: null },
+    usage_report_notice: false,
+    feedback: false,
     ...overrides,
   } as WhoAmI;
 }
@@ -119,6 +122,7 @@ export function myMembership(overrides: Partial<MyMembership> = {}): MyMembershi
 
 export function project(overrides: Partial<ProjectView> = {}): ProjectView {
   return {
+    allowed_networks: [],
     id: PROJECT,
     org_id: ORG,
     name: "Checkout assistant",
@@ -134,6 +138,7 @@ export function project(overrides: Partial<ProjectView> = {}): ProjectView {
 
 export function org(overrides: Partial<OrgView> = {}): OrgView {
   return {
+    allowed_networks: [],
     id: ORG,
     name: "Northwind Labs",
     state: "active",
@@ -210,12 +215,17 @@ export function signedIn(options: SignedInOptions = {}): WhoAmI {
   on("POST", "me/whats-new/seen", noContent);
   on("GET", "me", () => me());
   on("GET", "me/exchange-rates", exchangeRates());
+  on("GET", "instance/usage-report", usageReport());
+  on("GET", "instance/feedback", instanceFeedback());
+  on("GET", "me/feedback", feedbackInfo());
   on("GET", "orgs/:org/security", {
     require_2fa: false,
     require_sso: false,
     sso: null,
     sso_default_role: null,
     sso_redirect_url: "https://console.northwind.test/sso/callback",
+    saml_acs_url: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs",
+    saml_entity_id: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata",
     max_key_lifetime_days: null,
     shared_links: { allow: "members", max_days: 90 },
   });

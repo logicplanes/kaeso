@@ -13,10 +13,20 @@ order: 13
 | 共享方式 | 内容 |
 | --- | --- |
 | PostgreSQL | 用户、会话、组织、项目、密钥、目录、限额、用量和审计日志；在一个网关上登录的会话在其他网关上同样有效 |
-| Valkey | 速率、token 和预算计数器，因此限额对所有网关生效；[响应缓存](../console/response-cache.md)；推理连续性；密钥、目录和设置的共享缓存，失效通知在一秒内到达每个网关；哪些[别名路由](../concepts/alias-routes.md#被跳过的步骤)步骤刚刚失败，一个网关失败的调用因此替其他网关省下 |
+| Valkey | 速率、token 和预算计数器，因此限额对所有网关生效；[响应缓存](../console/response-cache.md)；推理连续性；密钥、目录和设置的共享缓存，失效通知在一秒内到达每个网关；哪些[别名路由](../concepts/alias-routes.md#被跳过的步骤)步骤刚刚失败，一个网关失败的调用因此替其他网关省下；[最优步骤](../concepts/alias-routes.md#最优)比较所用的测量值 |
 | PostgreSQL 锁 | 后台任务：KPMR 同步、更新检查、通知和清理每次只在一个网关上运行，而不是每个网关各运行一次 |
+| PostgreSQL 租约 | [评估](../console/evals.md)的调用：发送调用的网关持有它一分钟，并在调用进行期间续期；租约因该网关停止而到期后，由另一个网关发送该调用 |
 
-每个网关只保留属于自己进程的内容：每秒写入的请求日志行、每 10 秒记录的用量、用于翻译流的内存预算，以及自己的指标。请抓取每个网关的 `/metrics`；计数器可以相加（[健康状态和指标](monitoring.md#指标)）。
+每个网关只保留属于自己进程的内容：每秒写入的请求日志行、每 10 秒记录的用量、每秒写入两次的最优步骤测量数据、用于翻译流的内存预算，以及自己的指标。每个网关在[用量暂存区](configuration.md#用量暂存区)中自己的文件夹里记录尚未写入的用量，Compose 包的网关共享该暂存区；启动的网关会写入已停止或被终止的网关留下的用量。它还统计正在发往各模型的请求，`least_busy` 最优步骤据此比较。请抓取每个网关的 `/metrics`；计数器可以相加（[健康状态和指标](monitoring.md#指标)）。
+
+> [!IMPORTANT]
+> 请让各网关的时钟保持同步（例如使用 NTP），误差远小于一分钟。网关按自己的时钟读取其他网关的评估租约，时钟快一分钟的网关会发送另一个网关仍在发送的调用。
+
+## PostgreSQL 故障切换时
+
+将 `KAESO_POSTGRES_URL` 指向一个随主库变化的地址，例如托管数据库的写入端点，或由故障切换工具迁移的名称。这样每个网关都会自行找到新主库：它会更换通往已停止应答或不接受写入的服务器的连接。在地址指向新主库之前，需要 PostgreSQL 的请求会得到 503。
+
+另外请设置 `KAESO_POSTGRES_TCP_KEEPALIVE=10s` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`。不设置时，旧主库的主机消失时正在运行的语句会一直等下去；设置后，它会在 30 秒后失败。这两项会让每条语句多花一些时间，因此默认关闭（见[数据库](configuration.md#数据库)）。
 
 ## 在 Compose 软件包中
 
@@ -27,7 +37,7 @@ echo GATEWAY_REPLICAS=2 >> .env
 docker compose up -d --wait
 ```
 
-Compose 会启动 `gateway-1`、`gateway-2` 等，每个都有自己的内存和进程数上限（[容器限制](configuration.md#容器限制)）。Caddy 每秒通过 Docker 的 DNS 解析 `gateway`，把每个请求发给打开连接最少的网关，并在某个网关失败后 5 秒内跳过它。`docker compose exec gateway` 连接到第一个网关，对 `kaeso setup-link` 和其他命令来说足够了。
+Compose 会启动 `gateway-1`、`gateway-2` 等，每个都有自己的内存和进程数上限（[容器限制](configuration.md#容器限制)）。Caddy 每秒通过 Docker 的 DNS 解析 `gateway`，把每个请求发给打开连接最少的网关，并在某个网关失败后 5 秒内跳过它。`docker compose exec gateway` 连接到第一个网关，对 `kaeso-gateway setup-link` 和其他命令来说足够了。
 
 更新器会处理每个副本：先停止全部，再逐个启动新的并等待各自健康，这样不会有旧网关在新网关迁移数据库时继续运行（[更新器](upgrades.md#更新器)）。
 

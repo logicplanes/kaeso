@@ -30,11 +30,11 @@ for (const name of dirs(resolve(src, "components"))) {
 for (const file of ["identity", "moments", "usage", "conversation", "rights"]) {
   entries[`components/kaeso/${file}`] = resolve(src, "components/kaeso", `${file}.tsx`);
 }
-for (const file of ["timeseries", "bar", "sparkline", "donut", "heatmap", "sankey"]) {
+for (const file of ["timeseries", "bar", "sparkline", "donut", "heatmap", "sankey", "swatches"]) {
   entries[`components/charts/${file}`] = resolve(src, "components/charts", `${file}.tsx`);
 }
 // The dashboard's parts are entries of their own, so a page loads only the parts it shows.
-for (const file of ["metric-tabs", "rank-list", "legend", "model-card"]) {
+for (const file of ["metric-tabs", "rank-list", "legend", "model-card", "about-header"]) {
   entries[`components/dashboard/${file}`] = resolve(src, "components/dashboard", `${file}.tsx`);
 }
 

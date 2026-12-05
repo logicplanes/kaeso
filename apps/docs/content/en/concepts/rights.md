@@ -54,8 +54,8 @@ An organization role also holds rights in every project, on top of the member's 
 | Project role | Rights |
 | --- | --- |
 | Admin | All project rights |
-| Developer | The Viewer's, and `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `tools.manage`, `sources.manage` |
-| Viewer | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `usage.view`, `costs.view` |
+| Developer | The Viewer's, and `api.request`, `playground.use`, `keys.own.create`, `keys.own.manage`, `logs.content.view`, `logs.feedback.manage`, `tools.manage`, `sources.manage`, `prompts.manage`, `datasets.view`, `datasets.manage`, `datasets.logs.add`, `evals.view`, `evals.run` |
+| Viewer | `project.view`, `project.members.view`, `service_accounts.view`, `keys.all.view`, `models.view`, `tools.view`, `tools.use`, `limits.view`, `logs.metadata.view`, `sources.view`, `prompts.view`, `usage.view`, `costs.view` |
 
 Two organization rights also reach into every project. `projects.view.all` gives `project.view`, and `projects.archive.any` gives `project.view` and `project.archive`.
 
@@ -144,6 +144,7 @@ Every change of roles and rights follows these rules:
 | `security.sso.require` | Require SSO | Require the accounts this organization manages to sign in only through its SSO. | sensitive; recent sign-in |
 | `security.2fa.require` | Require two-factor | Require two-factor authentication for members. | recent sign-in |
 | `security.key_policy.manage` | Set key lifetime | Set the organization's maximum key lifetime. |  |
+| `security.allowed_networks.manage` | Set allowed networks | Set the networks the organization's API keys may be used from. | recent sign-in |
 | `guardrails.view` | View guardrails | See the organization's guardrails and the projects that use them (never their secrets). |  |
 | `guardrails.manage` | Manage guardrails | Add, change, test and delete guardrails, and choose the projects that use them. | sensitive; recent sign-in; needs `guardrails.view` |
 
@@ -229,6 +230,7 @@ Every change of roles and rights follows these rules:
 | `service_accounts.keys.create` | Create service account keys | Create and rotate keys for the project's service accounts. | needs `service_accounts.view` |
 | `keys.platform_access.grant` | Give keys platform access | Give a new key access to the Platform API. | sensitive; recent sign-in |
 | `security.key_policy.project.manage` | Set key lifetime | Set the project's maximum key lifetime. |  |
+| `security.allowed_networks.project.manage` | Set allowed networks | Set the networks the project's API keys may be used from. | recent sign-in |
 
 ### Models
 
@@ -259,9 +261,22 @@ Every change of roles and rights follows these rules:
 | `logs.metadata.view` | View request logs | See request logs: model, tokens, cost, latency, status and key. |  |
 | `logs.content.view` | View prompts and outputs | See request and response bodies in the logs. | sensitive; needs `logs.metadata.view` |
 | `logs.export` | Export logs | Export the project's request logs. | sensitive; needs `logs.metadata.view` |
+| `logs.feedback.manage` | Score requests | Give a logged request feedback scores and remove them. | needs `logs.metadata.view` |
 | `logs.content.manage` | Switch content logging | Switch content logging and kept media on or off for this project. | sensitive |
 | `sources.view` | View sources | See the project's sources, how each is set up and what it reported last (never keys). |  |
 | `sources.manage` | Manage sources | Add, change, disable and archive the project's sources and replace their keys. | needs `sources.view` |
+
+### Prompts & evals
+
+| Right | Name | What it allows | Notes |
+| --- | --- | --- | --- |
+| `prompts.view` | View prompts | See the project's prompts, their versions and labels, and how each version is used. |  |
+| `prompts.manage` | Manage prompts | Add prompts and versions, move labels and archive prompts. | needs `prompts.view` |
+| `datasets.view` | View datasets | See the project's datasets and their items, which hold prompts and replies, and export them. | sensitive |
+| `datasets.manage` | Manage datasets | Add, change, upload and archive datasets and their items. | sensitive; needs `datasets.view` |
+| `datasets.logs.add` | Add logged requests to datasets | Copy logged requests and their replies into the project's datasets. | sensitive; needs `datasets.view`, `logs.content.view` |
+| `evals.view` | View evals | See the project's evals with their replies, scores and costs, and export them. | sensitive; needs `datasets.view` |
+| `evals.run` | Run evals | Start and cancel evals, which call models as you and count against your limits. | sensitive; needs `evals.view`, `datasets.view` |
 
 ### Usage & costs
 
@@ -316,8 +331,8 @@ The console offers four presets for an agent. Each is a starting point, and you 
 
 | Preset | Organization rights | Project rights | Account rights | Instance preset |
 | --- | --- | --- | --- | --- |
-| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
-| Builder | The Developer role's | The Developer role's without `logs.content.view` and `tools.use`, and `models.manage` | `account.view`, `account.keys.view` | None |
+| Observer | `org.view`, `members.view`, `projects.view.all`, `mcp_servers.view`, `guardrails.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `audit_log.view`, `org.limits.view` | `project.view`, `models.view`, `tools.view`, `limits.view`, `logs.metadata.view`, `prompts.view`, `usage.view`, `costs.view`, `project.audit_log.view` | `account.view` | Read |
+| Builder | The Developer role's | The Developer role's without `logs.content.view`, `tools.use` and the `datasets.*` and `evals.*` rights, and `models.manage` | `account.view`, `account.keys.view` | None |
 | Operator | The Admin role's, without the rights never given to agents | All but `tools.use` | All but `account.keys.manage` and `account.memberships.leave` | Configure |
 | Full access | All but the rights never given to agents | All but `tools.use` | All | Admin |
 

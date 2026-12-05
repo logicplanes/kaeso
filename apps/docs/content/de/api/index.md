@@ -9,10 +9,12 @@ Jede Installation stellt auf ihrer Domain zwei APIs bereit. Apps rufen Modelle �
 ## N채chste Schritte
 
 - [Modell-API](model-api.md): Modelle mit den SDKs von OpenAI, Anthropic und Google Gen AI aufrufen und Endpunkte, Header und Modellnamen nachschlagen.
+- [Prompts in Anfragen](prompts.md): Einen Prompt aus der Bibliothek des Projekts per Namen in jede Modellanfrage einf체llen.
 - [Bilder-API](images.md): Bilder mit der Images API von OpenAI bei jedem Anbieter erzeugen und bearbeiten, der Bilder macht.
 - [Audio-API](audio.md): Sprache erzeugen und Audio transkribieren oder 체bersetzen, mit der Audio-API von OpenAI bei jedem Anbieter, der sie anbietet.
 - [Videos-API](videos.md): Videos mit der Videos API von OpenAI bei jedem Anbieter machen, der Videos macht.
 - [Batches-API](batches.md): Viele Anfragen g체nstiger ausf체hren, mit OpenAIs Batch- und Files-APIs.
+- [Message-Batches-API](message-batches.md): Viele Messages-Anfragen zum halben Preis ausf체hren, mit Anthropics Message-Batches-API.
 - [Decisions-API](decisions.md): Entscheidungsmodellen typisierte Fragen im Entscheidungsformat von OpenAI, TypeSafe oder Gemini stellen.
 - [Rerank-API](rerank.md): Dokumente im Rerank-Format von Cohere danach ordnen, wie gut sie eine Anfrage beantworten.
 - [ElevenLabs-API](elevenlabs.md): Sprache, Kl채nge, Musik und Transkription von ElevenLabs mit den offiziellen SDKs von ElevenLabs aufrufen.

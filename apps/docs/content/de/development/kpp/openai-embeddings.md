@@ -68,7 +68,7 @@ Fehler haben die Fehlergestalt von OpenAI, `{"error": {message, type, param, cod
 
 ## Modelle
 
-`GET /v1/models` und `GET /v1/models/{model}` haben in jeder OpenAI-API dieselbe Gestalt. Dieser Codec kodiert und dekodiert sie mit der gemeinsamen Umsetzung, die unter [Modelle](openai-chat.md#modelle) auf der Seite zu OpenAI Chat Completions beschrieben ist, mit den Fixtures in `fixtures/openai_chat/models/`. Dekodierte Extras tragen den Ursprung `openai_embeddings`.
+`GET /v1/models` und `GET /v1/models/{model}` haben in jeder OpenAI-API dieselbe Gestalt. Dieser Codec kodiert und dekodiert sie mit der gemeinsamen Umsetzung, die unter [OpenAI-Modelllisten](openai-models.md) beschrieben ist, mit den Fixtures in `fixtures/openai_chat/models/`. Dekodierte Extras tragen den Ursprung `openai_embeddings`.
 
 ## Anbieter mit diesem Format
 

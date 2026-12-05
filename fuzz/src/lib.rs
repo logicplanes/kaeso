@@ -234,6 +234,35 @@ pub fn decoders(dialect: DialectId, data: &[u8]) {
     stream(dialect, data);
     if dialect == DialectId::AnthropicMessages {
         nested(data, salt, &headers);
+        message_batches(data, &headers);
+    }
+}
+
+fn message_batches(data: &[u8], headers: &HeaderList) {
+    use kaeso_codecs::anthropic_messages::batches;
+    if let Ok(requests) = batches::decode_create(data, headers) {
+        for r in &requests {
+            request(DialectId::AnthropicMessages, &r.request);
+        }
+    }
+    if let Ok(batch) = batches::decode_batch(data) {
+        let _ = batches::encode_batch(&batch);
+    }
+    if let Ok(list) = batches::decode_batch_list(data) {
+        let _ = batches::encode_batch_list(&list);
+    }
+    if let Ok(deleted) = batches::decode_deleted(data) {
+        let _ = batches::encode_deleted(&deleted);
+    }
+    let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off);
+    if let Ok(result) = batches::decode_result(data, &ctx) {
+        let _ = batches::encode_result(
+            &result,
+            &EncodeCtx::new(RequestKind::Generate, StreamMode::Off),
+        );
+    }
+    if let Ok(query) = std::str::from_utf8(data) {
+        let _ = batches::decode_list_query(query);
     }
 }
 
@@ -557,6 +586,50 @@ pub fn sse(data: &[u8]) {
         let limit = SSE_LIMIT.max(written.len());
         assert_eq!(parse(limit, [written.as_slice()]), Ok(items));
     }
+}
+
+pub fn openai_realtime(data: &[u8]) {
+    use kaeso_codecs::openai_realtime::{self as rt, ClientEvent, ServerEvent};
+    let Ok(text) = std::str::from_utf8(data) else {
+        return;
+    };
+    // A turn's fixture holds one event a line; a single event is read whole as well.
+    for event in std::iter::once(text).chain(text.lines()) {
+        match rt::read_client_event(event) {
+            Ok(ClientEvent::SessionUpdate(update)) => {
+                let written = update.encode();
+                let again = match rt::read_client_event(&written) {
+                    Ok(ClientEvent::SessionUpdate(again)) => again,
+                    other => panic!("a written session.update reads again: {other:?}"),
+                };
+                assert_eq!(again.session, update.session);
+                let named = update.session.model.is_some();
+                let renamed = again.with_model("fuzz-model");
+                let model = renamed.session.model.as_deref();
+                assert_eq!(model, named.then_some("fuzz-model"));
+            }
+            Ok(_) => {}
+            Err(e) => {
+                let caused_by = rt::event_id(event);
+                let (written, close) = rt::error_event(&e, "event_fuzz", caused_by.as_deref());
+                assert!(close == 1008 || close == 1011);
+                assert!(matches!(
+                    rt::read_server_event(&written),
+                    Ok(ServerEvent::Error(_))
+                ));
+            }
+        }
+        if let Ok(ServerEvent::ResponseDone(done)) = rt::read_server_event(event)
+            && let Some(usage) = done.usage
+        {
+            assert!(usage.input_audio_tokens.is_some() && usage.output_audio_tokens.is_some());
+            let _ = usage.total_tokens();
+        }
+    }
+    let offered = rt::read_subprotocols(text.lines());
+    assert!(offered.key.as_deref() != Some(""));
+    let _ = rt::Unserved::from_path(text).map(rt::Unserved::error);
+    let _ = rt::is_client_secret(text);
 }
 
 pub fn mcp(data: &[u8]) {

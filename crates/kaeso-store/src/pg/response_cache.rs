@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use crate::StoreError;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CacheSettings {
     pub org_allows: bool,
     pub enabled: bool,
@@ -12,6 +12,10 @@ pub struct CacheSettings {
     /// Whether the project may keep responses at its providers (`stored_responses`), read with
     /// the cache's settings so a request reads one cached row.
     pub stores_responses: bool,
+    /// Whether replies say their cost in the usage object, and the currency the organization
+    /// counts in, read here for the same reason.
+    pub usage_cost: bool,
+    pub currency: String,
 }
 
 impl CacheSettings {
@@ -35,7 +39,8 @@ pub async fn settings(
         CacheSettings,
         "SELECT o.response_cache AS org_allows, p.response_cache AS enabled, \
          p.response_cache_ttl_seconds AS ttl_seconds, p.response_cache_generation AS generation, \
-         (o.stored_responses AND p.stored_responses) AS \"stores_responses!\" \
+         (o.stored_responses AND p.stored_responses) AS \"stores_responses!\", \
+         p.usage_cost, o.currency \
          FROM projects p JOIN organizations o ON o.id = p.org_id WHERE p.id = $1",
         project_id
     )

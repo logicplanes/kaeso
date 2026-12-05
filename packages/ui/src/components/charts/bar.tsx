@@ -162,7 +162,11 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const lo = drawn[drawn.length - 2] ?? niceLo;
   const hi = drawn[drawn.length - 1] ?? niceHi;
   const vals = shown.map((_, si) => categories.map((_, ci) => drawn[si * categories.length + ci] ?? 0));
-  const palette = seriesColors(series.map((s) => s.id));
+  const palette = seriesColors(
+    series.filter((s) => !s.color).map((s) => s.id),
+    false,
+    series.flatMap((s) => (s.color ? [s.color] : [])),
+  );
   const color = (s: BarSeries) => s.color ?? palette.get(s.id)!;
   const axisLabel = tickLabel(formatValue ?? formatTokens);
   const ticks = empty

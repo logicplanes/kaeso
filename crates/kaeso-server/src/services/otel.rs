@@ -1263,6 +1263,7 @@ mod tests {
             cancelled: false,
             stream_progress: None,
             usage_estimated: false,
+            searches_held: 0,
             budget_at: None,
             job_billed: false,
             content_kept: false,
@@ -1284,11 +1285,13 @@ mod tests {
                 skipped: false,
                 retried: false,
             }],
+            chose: Vec::new(),
             gemini: None,
             image: None,
             transcription: None,
             elevenlabs: None,
             realtime: None,
+            settled: None,
             media: None,
             video: None,
             generation: None,
@@ -1297,6 +1300,8 @@ mod tests {
             log_masks: Vec::new(),
             reasoning_effort: None,
             sources_noted: false,
+            prompt: None,
+            eval_run_id: None,
         };
         let trace = request_trace(&outcome, [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();

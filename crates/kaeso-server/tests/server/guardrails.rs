@@ -696,24 +696,6 @@ async fn a_key_over_its_request_rate_is_refused_before_the_guardrail_is_asked() 
 }
 
 #[tokio::test]
-async fn embeddings_pass_unchecked() {
-    let env = env().await;
-    let g = MockGuardrail::start().await;
-    guard(&env, "Words", &g.url("/check"), json!({})).await;
-    let a = call(
-        &env,
-        "/v1/embeddings",
-        Some(&env.key),
-        false,
-        Some(json!({ "model": "text-embedding-3-small", "input": "forbidden" })),
-    )
-    .await;
-    assert_eq!(a.status, StatusCode::OK, "{}", a.text());
-    assert!(a.header("kaeso-guardrails").is_none());
-    assert!(g.seen().is_empty());
-}
-
-#[tokio::test]
 async fn the_playground_is_checked_like_the_api() {
     let env = env().await;
     let g = MockGuardrail::start().await;
@@ -926,6 +908,14 @@ async fn a_test_asks_the_guardrail_without_a_request() {
         replaced.body["messages"][0]["content"][0]["text"],
         "a [REDACTED]"
     );
+    assert_eq!(g.seen().pop().unwrap().body["endpoint"], "chat");
+    let rerank = test(json!({ "endpoint": "rerank", "messages": [
+        { "role": "user", "content": [{ "type": "text", "text": "Which?" }] },
+        { "role": "user", "content": [{ "type": "text", "text": "One" }] }
+    ] }))
+    .await;
+    assert_eq!(rerank.body["action"], "allow");
+    assert_eq!(g.seen().pop().unwrap().body["endpoint"], "rerank");
     let reply = test(json!({
         "phase": "reply",
         "messages": [{ "role": "user", "content": [{ "type": "text", "text": "Hi" }] }],

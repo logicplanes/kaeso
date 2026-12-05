@@ -25,7 +25,7 @@ flowchart TD
   gateway --> data[(PostgreSQL<br>ClickHouse<br>Valkey)]
 ```
 
-- **The gateway** runs as `kaeso serve` does, with the same router, connection handling, limits, request logs and metrics. It gets a fresh process before each scenario, and 50 requests and 8 streams warm it up.
+- **The gateway** runs as `kaeso-gateway serve` does, with the same router, connection handling, limits, request logs and metrics. It gets a fresh process before each scenario, and 50 requests and 8 streams warm it up.
 - **The request path** is the one most apps take: the clients call `POST /v1/chat/completions` in the OpenAI Chat Completions format for `gpt-4o`. Kaeso translates each request to the OpenAI Responses format for the mock, and each reply back.
 - **The mock provider** writes a reply's first chunk at once and the next ones at a fixed gap, 100 ms by default. With four tokens a chunk, that is 40 tokens a second per stream.
 - **The clients** open one connection per stream, at most 100 at a time. They close connections with a reset, so a run of thousands of streams doesn't use up the local ports.

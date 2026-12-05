@@ -2,6 +2,7 @@ use std::net::IpAddr;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use ipnet::IpNet;
 use kaeso_core::id::ProjectId;
 use kaeso_core::rights::ProjectRight;
 use serde_json::json;
@@ -27,6 +28,8 @@ pub struct Caller {
     pub user: Option<Uuid>,
     pub service_account: Option<Uuid>,
     pub client: Option<String>,
+    /// May read the project's prompts (`prompts.view`), which the portal offers as MCP prompts.
+    pub prompts: bool,
 }
 
 // What a portal access token stands for, kept by the token's hash so a warm call reads no row;
@@ -43,6 +46,13 @@ pub struct TokenAuth {
     pub expires_at: Option<OffsetDateTime>,
     pub active: bool,
     pub standing: Standing,
+    // Tokens cached by a gateway of an earlier release read as false until they are read again.
+    #[serde(default)]
+    pub prompts: bool,
+    // No serde default: an entry an earlier gateway cached fails to parse and is read again from
+    // PostgreSQL, instead of reading as "no list".
+    pub org_allowed_networks: Vec<IpNet>,
+    pub project_allowed_networks: Vec<IpNet>,
 }
 
 /// Whether a grant's person may call the project's tools now, decided as for their sessions:
@@ -93,6 +103,21 @@ pub async fn forget(state: &AppState, hash: &[u8]) {
         .await;
 }
 
+// A changed list of allowed networks reaches the organization's or project's sign-ins at once on
+// every gateway, instead of after their cached entries run out.
+pub async fn forget_in(state: &AppState, org: Uuid, project: Option<Uuid>) {
+    match portal_grants::access_hashes_in(&state.pg, org, project).await {
+        Ok(hashes) => {
+            for h in hashes {
+                forget(state, &h).await;
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "portal sign-ins couldn't be dropped from the cache; they read the new list within 30 seconds");
+        }
+    }
+}
+
 pub async fn forget_grant(state: &AppState, grant: Uuid) {
     match portal_grants::access_hashes(&state.pg, grant).await {
         Ok(hashes) => {
@@ -106,23 +131,41 @@ pub async fn forget_grant(state: &AppState, grant: Uuid) {
     }
 }
 
+struct Held {
+    standing: Standing,
+    prompts: bool,
+    org_networks: Vec<IpNet>,
+    project_networks: Vec<IpNet>,
+}
+
+impl Held {
+    fn refused(standing: Standing) -> Held {
+        Held {
+            standing,
+            prompts: false,
+            org_networks: Vec::new(),
+            project_networks: Vec::new(),
+        }
+    }
+}
+
+// Whether the person may call tools now, whether they may read the project's prompts, and the
+// networks the organization and project allow.
 async fn standing(
     state: &AppState,
     a: &portal_grants::PortalAuth,
-) -> Result<Standing, kaeso_store::StoreError> {
+) -> Result<Held, kaeso_store::StoreError> {
     use crate::platform::access::{Area, PolicyGap, policy_gap};
-    let mut conn = state.pg.acquire().await?;
     let Some(found) =
-        members::access_context(&mut conn, a.org_id, Some(a.user_id), Some(a.project_id)).await?
+        members::access_context(&state.pg, a.org_id, Some(a.user_id), Some(a.project_id)).await?
     else {
-        return Ok(Standing::NoRight);
+        return Ok(Held::refused(Standing::NoRight));
     };
-    drop(conn);
     let Some(project) = &found.project else {
-        return Ok(Standing::NoRight);
+        return Ok(Held::refused(Standing::NoRight));
     };
     if project.archived_at.is_some() || found.org.state != "active" {
-        return Ok(Standing::Closed);
+        return Ok(Held::refused(Standing::Closed));
     }
     let org_grant = found
         .org_grant
@@ -132,11 +175,9 @@ async fn standing(
         .project_grant
         .as_ref()
         .and_then(|g| crate::platform::grants::project_from_store(g).ok());
-    if org_grant.is_none()
-        || !effective_project_rights(org_grant.as_ref(), project_grant.as_ref())
-            .contains(ProjectRight::ToolsUse)
-    {
-        return Ok(Standing::NoRight);
+    let rights = effective_project_rights(org_grant.as_ref(), project_grant.as_ref());
+    if org_grant.is_none() || !rights.contains(ProjectRight::ToolsUse) {
+        return Ok(Held::refused(Standing::NoRight));
     }
     let sign_in = SessionRow {
         id: a.grant_id,
@@ -154,15 +195,26 @@ async fn standing(
     let manager = crate::services::managed::of_user(&state.pg, a.user_id)
         .await?
         .map(|m| m.org_id);
-    Ok(match policy_gap(&sign_in, manager, area) {
+    let standing = match policy_gap(&sign_in, manager, area) {
         None => Standing::Allowed,
         Some(PolicyGap::NeedsSso) => Standing::NeedsSso,
         Some(PolicyGap::NeedsOtherSignIn) => Standing::NeedsOtherSignIn,
         Some(PolicyGap::Needs2fa) => Standing::Needs2fa,
+    };
+    Ok(Held {
+        standing,
+        prompts: rights.contains(ProjectRight::PromptsView),
+        org_networks: found.org.allowed_networks.clone(),
+        project_networks: project.allowed_networks.clone(),
     })
 }
 
-async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Caller, Response> {
+async fn token(
+    state: &AppState,
+    presented: &str,
+    project: Uuid,
+    ip: Option<IpAddr>,
+) -> Result<Caller, Response> {
     let hash = secret::hash(presented);
     let st = state.clone();
     let looked = state
@@ -172,7 +224,7 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
             let Some(a) = portal_grants::authenticate(&st.pg, &hash, st.clock.now()).await? else {
                 return Ok(None);
             };
-            let standing = standing(&st, &a).await?;
+            let held = standing(&st, &a).await?;
             Ok::<_, kaeso_store::StoreError>(Some(TokenAuth {
                 grant: a.grant_id,
                 user: a.user_id,
@@ -182,7 +234,10 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
                 resource: a.resource,
                 expires_at: a.token_expires_at,
                 active: a.user_state == "active",
-                standing,
+                standing: held.standing,
+                prompts: held.prompts,
+                org_allowed_networks: held.org_networks,
+                project_allowed_networks: held.project_networks,
             }))
         })
         .await;
@@ -219,6 +274,15 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
     if let Some(message) = a.standing.refusal() {
         return Err(refused(StatusCode::FORBIDDEN, "permission_denied", message));
     }
+    if keys::person_token_excluded_by(ip, &a.org_allowed_networks, &a.project_allowed_networks)
+        .is_some()
+    {
+        return Err(refused(
+            StatusCode::FORBIDDEN,
+            "permission_denied",
+            &keys::sign_in_not_allowed_from(ip),
+        ));
+    }
     Ok(Caller {
         org: a.org,
         project,
@@ -227,6 +291,7 @@ async fn token(state: &AppState, presented: &str, project: Uuid) -> Result<Calle
         user: Some(a.user),
         service_account: None,
         client: Some(a.client.clone()),
+        prompts: a.prompts,
     })
 }
 
@@ -297,7 +362,7 @@ pub async fn authenticate(
         ));
     };
     if secret.starts_with(oauth::PORTAL_ACCESS_PREFIX) {
-        return token(state, secret, project).await;
+        return token(state, secret, project, ip).await;
     }
     let found = match keys::authenticate(state, secret, ip).await {
         Ok(found) => found,
@@ -326,9 +391,16 @@ pub async fn authenticate(
                 "Org platform keys can't call tools; use a project key with tool access.",
             ));
         }
+        Err(refusal @ keys::Refusal::Address(_)) => {
+            return Err(refused(
+                StatusCode::FORBIDDEN,
+                "permission_denied",
+                &refusal.message(),
+            ));
+        }
         Err(refusal) => {
             metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "portal", "reason" => "refused").increment(1);
-            return Err(challenge(state, project, true, refusal.message()));
+            return Err(challenge(state, project, true, &refusal.message()));
         }
     };
     if key.project_id != project {
@@ -345,7 +417,8 @@ pub async fn authenticate(
             "This API key has no tool access; create a key with tool access for the portal.",
         ));
     }
-    if !keys::project_rights(&key).contains(ProjectRight::ToolsUse) {
+    let rights = keys::project_rights(&key);
+    if !rights.contains(ProjectRight::ToolsUse) {
         return Err(refused(
             StatusCode::FORBIDDEN,
             "permission_denied",
@@ -360,5 +433,6 @@ pub async fn authenticate(
         user: key.user_id,
         service_account: key.service_account_id,
         client: None,
+        prompts: rights.contains(ProjectRight::PromptsView),
     })
 }

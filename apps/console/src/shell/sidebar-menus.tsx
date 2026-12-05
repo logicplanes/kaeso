@@ -10,8 +10,11 @@ import { t } from "~/i18n";
 import { deletionCaption } from "./org-switcher";
 import { orgPath, projectPath } from "./pages";
 import { forgetUserData } from "~/auth/user-data";
-import { Picture } from "./project-switcher";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { anyLegalLink } from "./legal-links";
+
+// The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
+const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
 
 const PERIOD = ["period", "from", "to", "by", "metric"] as const;
 
@@ -52,7 +55,7 @@ export function ProjectMenu({
           }
         >
           {list.map((p) => (
-            <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<Picture project={p} />}>
+            <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<ProjectPicture org={org} project={p} />}>
               {p.name}
             </Menu.RadioItem>
           ))}
@@ -142,6 +145,11 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
       {memberships.length === 0 && session.can_create_orgs && (
         <Menu.Item icon={icons.add} onClick={onCreate}>
           {t("shell.createOrg", "Create organization")}
+        </Menu.Item>
+      )}
+      {session.feedback && (
+        <Menu.Item icon={icons.mail} onClick={openFeedback}>
+          {t("shell.feedback", "Send feedback")}
         </Menu.Item>
       )}
       <LegalMenuItems legal={session.legal} />

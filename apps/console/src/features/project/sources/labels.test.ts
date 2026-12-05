@@ -10,7 +10,7 @@ describe("source labels", () => {
       "Codex",
       "Gemini CLI",
       "Antigravity",
-      "Grok Build",
+      "Grok Build TUI",
       "LiteLLM",
       "OpenRouter",
       "OpenTelemetry",

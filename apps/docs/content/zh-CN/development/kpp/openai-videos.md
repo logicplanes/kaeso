@@ -10,7 +10,7 @@ order: 8
 - **端点：**`POST /v1/videos`（JSON 或 `multipart/form-data`）、`POST /v1/videos/{video_id}/remix`、`GET /v1/videos`、`GET /v1/videos/{video_id}`、`GET /v1/videos/{video_id}/content` 和 `DELETE /v1/videos/{video_id}`
 - **Fixture：**`crates/kaeso-codecs/fixtures/openai_videos/`，依据规范和 Together AI 的参考文档构建，没有录制的
 
-**来源。**OpenAI OpenAPI 规范，提交 `926a7b8133226630bac025350e84b0ca5c31d45a`（2026-11-07）：`CreateVideoJsonBody`、`CreateVideoMultipartBody`、`ImageRefParam-2`、`CreateVideoRemixBody`、`VideoResource`、`VideoListResource`、`DeletedVideoResource`、`VideoContentVariant`、`Error-2`，以及 openai-python 3.41.0 写出的字段名。Together AI：[创建视频](https://docs.together.ai/reference/create-videos)和[获取视频元数据](https://docs.together.ai/reference/get-videos-id)，2026-11-09 查阅。
+**来源。** OpenAI OpenAPI 规范，提交 `926a7b8133226630bac025350e84b0ca5c31d45a`（2026-11-07）：`CreateVideoJsonBody`、`CreateVideoMultipartBody`、`ImageRefParam-2`、`CreateVideoRemixBody`、`VideoResource`、`VideoListResource`、`DeletedVideoResource`、`VideoContentVariant`、`Error-2`，以及 openai-python 3.41.0 写出的字段名。Together AI：[创建视频](https://docs.together.ai/reference/create-videos)和[获取视频元数据](https://docs.together.ai/reference/get-videos-id)，2026-11-09 查阅。
 
 ## 决定
 
@@ -19,8 +19,8 @@ order: 8
 - **视频是一个任务。**`Request::Video(VideoRequest)` 启动一个任务，`VideoOperation` 为 `Generate` 或 `Remix`；回复是 `Reply::Video(VideoJob)`，即服务商报告的任务。之后查询任务不是 KPP 请求：`Codec` trait 的 `encode_video_poll` 和 `decode_video_poll` 构建并读取这次调用，`encode_video_delete` 在服务商支持时删除任务，`encode_video_file` 和 `decode_video_file` 把文件 ID 变为链接。
 - **图片说明自己的用途。**`VideoImage` 带有 `VideoImageRole` `FirstFrame`、`LastFrame` 或 `Reference`。OpenAI 的 `input_reference` 是 Sora 视频的第一帧，因此解码为 `FirstFrame`。
 - **输出指明文件所在。**`VideoJob.outputs` 以链接、内联字节或文件 ID 的形式保存每个文件，并带有其 `VideoVariant`（`video`、`thumbnail`、`spritesheet`）。以 `/` 开头的链接是服务商处的路径。
-- **没有这种格式的服务商。**OpenAI 于 2026-09-24 关闭了其视频模型。应用仍然使用这个 API，因此 Kaeso 以这种格式回答；`VideosProfile::OPENAI` 保留用于往返测试，只有 Together AI 以它的一种形式接收任务。
-- **尺寸只在服务商列出时转换。**只有当服务商同时记录了分辨率和宽高比时，`size` 才会变为该服务商的分辨率和宽高比，例如 1280x720 是 16:9 的 720p。Kaeso 不缩放也不转换。
+- **没有这种格式的服务商。** OpenAI 于 2026-09-24 关闭了其视频模型。应用仍然使用这个 API，因此 Kaeso 以这种格式回答；`VideosProfile::OPENAI` 保留用于往返测试，只有 Together AI 以它的一种形式接收任务。
+- **尺寸只在服务商列出时转换。** 只有当服务商同时记录了分辨率和宽高比时，`size` 才会变为该服务商的分辨率和宽高比，例如 1280x720 是 16:9 的 720p。Kaeso 不缩放也不转换。
 
 ## 如何阅读表格
 

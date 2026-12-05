@@ -4,7 +4,7 @@ captainVersion: 4
 
 services:
   $$cap_appname:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.6
     # CapRover sets this as the container's entrypoint; the console image has none of its own.
     command: ["kaeso-edge"]
     environment:
@@ -21,7 +21,7 @@ services:
       websocketSupport: "true"
 
   $$cap_appname-gateway:
-    image: ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-gateway:0.7.6
     environment:
       KAESO_PUBLIC_URL: $$cap_public_url
       KAESO_MASTER_KEYS: $$cap_master_keys
@@ -40,6 +40,9 @@ services:
       KAESO_METRICS_LISTEN: 127.0.0.1:9100
       KAESO_SEARCH_ENGINES: $$cap_search_engines
       KAESO_LOG_FORMAT: json
+    # Usage PostgreSQL can't take while the gateway stops waits here for its next start.
+    volumes:
+      - $$cap_appname-gateway-spool:/var/lib/kaeso/spool
     depends_on:
       - $$cap_appname-postgres
       - $$cap_appname-valkey
@@ -48,14 +51,14 @@ services:
       notExposeAsWebApp: "true"
 
   $$cap_appname-console:
-    image: ghcr.io/logicplanes/kaeso-console:0.7.5-rc.8
+    image: ghcr.io/logicplanes/kaeso-console:0.7.6
     environment:
       KAESO_SEARCH_ENGINES: $$cap_search_engines
     caproverExtra:
       notExposeAsWebApp: "true"
 
   $$cap_appname-postgres:
-    image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     # The gateway signs in as kaeso, which owns its database but isn't a superuser, as in the Compose package.
     command:
       - sh
@@ -77,7 +80,7 @@ services:
       notExposeAsWebApp: "true"
 
   $$cap_appname-clickhouse:
-    image: clickhouse/clickhouse-server:26.3.67.30-alpine@sha256:44ed7f257af9a8f8ecc5bac3f0c95205e96da1361f2f6406597edf43d05d2c83
+    image: clickhouse/clickhouse-server:26.3.72.6-alpine@sha256:9bd5e1792b7162ac634a634966a3f9aea110af0a2ea0abd82b75575307360fc5
     # ClickHouse's own diagnostics tables, which Kaeso never reads, as in deploy/compose.yaml.
     command:
       - sh
@@ -122,7 +125,7 @@ services:
       notExposeAsWebApp: "true"
 
   $$cap_appname-valkey:
-    image: valkey/valkey:9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882
+    image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
     # Through the image's entrypoint, so Valkey runs as its own user. Never evict, so a full Valkey refuses
     # writes instead of dropping limit counters.
     command:
@@ -151,13 +154,13 @@ caproverOneClickApp:
       Kaeso is an AI gateway: one API for every model provider, with keys, limits, budgets and request logs.
       It runs six services, the edge, the gateway, the console, PostgreSQL, ClickHouse and Valkey, and needs a server with at least 4 GB of memory.
       Before you continue, generate a master key with:
-      docker run --rm ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.8 master-key generate
+      docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:0.7.6 master-key generate
       and keep it in a password manager. The docs: https://docs.kaeso.app/self-hosting/platforms/caprover
     end: |-
       Kaeso is starting as $$cap_appname. It takes a minute or two.
       Open the app $$cap_appname, turn on HTTPS and Force HTTPS, and connect your domain if KAESO_PUBLIC_URL names one.
       Then create the first user with the setup link: it arrives at the setup email when SMTP is set, or run this on the server:
-      docker exec $(docker ps -q -f name=srv-captain--$$cap_appname-gateway) kaeso setup-link
+      docker exec $(docker ps -q -f name=srv-captain--$$cap_appname-gateway) kaeso-gateway setup-link
   variables:
     - id: $$cap_public_url
       label: Public URL
@@ -166,7 +169,7 @@ caproverOneClickApp:
       validRegex: /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/
     - id: $$cap_master_keys
       label: Master key
-      description: The output of docker run --rm ghcr.io/logicplanes/kaeso-gateway:0.7.5-rc.8 master-key generate. Keep a copy in a password manager; without it, stored provider keys can't be decrypted.
+      description: The output of docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:0.7.6 master-key generate. Keep a copy in a password manager; without it, stored provider keys can't be decrypted.
       validRegex: /^[A-Za-z0-9_-]{1,32}:[A-Za-z0-9+\/]{43}=$/
     - id: $$cap_postgres_password
       label: PostgreSQL password of the gateway

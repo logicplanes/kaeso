@@ -7,8 +7,8 @@ import { PROVIDER_MARKS } from "./provider-marks.js";
 describe("ClientButton", () => {
   it("is a button named after the client that draws its mark", async () => {
     const onClick = vi.fn();
-    render(<ClientButton client="cursor" aria-label="Cursor" onClick={onClick} />);
-    const button = screen.getByRole("button", { name: "Cursor" });
+    render(<ClientButton client="cursor" aria-label="Grok Build" onClick={onClick} />);
+    const button = screen.getByRole("button", { name: "Grok Build" });
     expect(button.querySelector("path")).toHaveAttribute("d", CLIENT_MARKS.cursor);
     await userEvent.click(button);
     expect(onClick).toHaveBeenCalledOnce();

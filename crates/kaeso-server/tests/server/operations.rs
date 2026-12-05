@@ -720,7 +720,7 @@ async fn the_operator_sends_a_test_email_and_reads_the_mail_servers_answer() {
     let sent = mail.to("ops@example.com");
     assert_eq!(sent.len(), 1);
     assert!(
-        sent[0].text.contains("kaeso mail test command"),
+        sent[0].text.contains("kaeso-gateway mail test command"),
         "{}",
         sent[0].text
     );

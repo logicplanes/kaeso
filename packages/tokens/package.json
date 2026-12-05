@@ -1,6 +1,6 @@
 {
   "name": "@logicplanes/kaeso-tokens",
-  "version": "0.7.5-rc.8",
+  "version": "0.7.6",
   "description": "Kaeso's design tokens: CSS variables, the Tailwind v4 theme, TypeScript constants and JSON.",
   "license": "MIT",
   "author": "Devin Oldenburg",
@@ -49,11 +49,11 @@
     "test": "vitest run --coverage"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.1",
-    "oxlint": "1.94.0",
+    "@types/node": "24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxlint": "1.95.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

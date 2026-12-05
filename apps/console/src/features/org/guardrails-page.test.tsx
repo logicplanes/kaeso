@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { ADMIN_ORG_RIGHTS, ORG, PROJECT, asAdmin, signedIn } from "~/test/fixtures";
 import { fill, hoverReason, notifications, paged } from "~/test/fixtures/org";
@@ -292,6 +292,19 @@ describe("guardrails", () => {
     expect(screen.queryByRole("dialog", { name: "Test PII check" })).not.toBeInTheDocument();
   });
 
+  it("writes a failure's status in Chinese brackets", async () => {
+    signedIn();
+    on("GET", LIST, paged([guardrail()]));
+    on("POST", `${ONE}/test`, { action: null, category: null, message: null, messages: null, failure: "status", status: 500, duration_ms: 3, found: {} });
+    const { user } = await renderApp(PATH, { locale: "zh-CN" });
+    await user.click(await screen.findByRole("button", { name: "PII check 的操作" }));
+    await user.click(await screen.findByRole("menuitem", { name: "测试" }));
+    const dialog = await screen.findByRole("dialog", { name: "测试 PII check" });
+    await fill(user, within(dialog).getByLabelText("提示词"), "Hi");
+    await user.click(within(dialog).getByRole("button", { name: "发送示例" }));
+    expect(await within(dialog).findByText("返回了错误（500）")).toBeInTheDocument();
+  });
+
   it("names every failure a test can show", async () => {
     signedIn();
     on("GET", LIST, paged([guardrail()]));
@@ -318,6 +331,35 @@ describe("guardrails", () => {
       expect(await within(dialog).findByText(text)).toBeInTheDocument();
     }
     expect(within(dialog).getByText("Allowed")).toBeInTheDocument();
+  });
+
+  it("sends a sample as the endpoint a person chooses", async () => {
+    signedIn();
+    on("GET", LIST, paged([guardrail({ phases: ["request", "reply"] })]));
+    on("POST", `${ONE}/test`, { action: "allow", category: null, message: null, messages: null, failure: null, status: null, duration_ms: 1, found: {} });
+    const { user } = await renderApp(PATH);
+    await menuOf(user, "PII check");
+    await user.click(await screen.findByRole("menuitem", { name: "Test" }));
+    const dialog = await screen.findByRole("dialog", { name: "Test PII check" });
+    await fill(user, within(dialog).getByLabelText("Prompt"), "Which plan?");
+    await user.click(within(dialog).getByRole("combobox", { name: "Endpoint" }));
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(names).toEqual(["Chat", "Token count", "Embedding", "Reranking", "Decision", "Image prompt", "Video prompt", "Speech", "Sound effect", "Music"]);
+    await user.click(screen.getByRole("option", { name: "Reranking" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send sample" }));
+    expect(await within(dialog).findByText("Allowed")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Endpoint" }));
+    await user.click(await screen.findByRole("option", { name: "Music" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send sample" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Replies" }));
+    expect(within(dialog).queryByRole("combobox", { name: "Endpoint" })).not.toBeInTheDocument();
+    const text = { role: "user", content: [{ type: "text", text: "Which plan?" }] };
+    await vi.waitFor(() =>
+      expect(requests("POST", `${ONE}/test`).map((r) => r.body)).toEqual([
+        { phase: "request", endpoint: "rerank", messages: [text, text] },
+        { phase: "request", endpoint: "music", messages: [text] },
+      ]),
+    );
   });
 
   it("lets people without Manage guardrails only look", async () => {

@@ -1,0 +1,113 @@
+{
+  "model": "grok-4.7",
+  "instructions": "You are a coding agent. Edit files with apply_patch and run commands with exec_command.",
+  "input": [
+    {
+      "type": "message",
+      "id": "msg_01a20000-0000-7000-8000-000000000002",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<permissions instructions>Commands run without a sandbox.</permissions instructions>"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_01a20000-0000-7000-8000-000000000003",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Make greet() in hello.py take a name."
+        }
+      ]
+    },
+    {
+      "type": "reasoning",
+      "id": "rs_0d3b1c52-6f0e-4a7b-9c21-5e8a4f7d2b10",
+      "summary": [
+        {
+          "type": "summary_text",
+          "text": "I'll patch greet() to take a name."
+        }
+      ],
+      "content": null
+    },
+    {
+      "type": "custom_tool_call",
+      "id": "ctc_kaeso_0d3b1c526f0e4a7b9c215e8a4f7d2b10_1",
+      "call_id": "call-0d3b1c52-6f0e-4a7b-9c21-5e8a4f7d2b10-0",
+      "name": "apply_patch",
+      "input": "*** Begin Patch\n*** Update File: hello.py\n@@\n-def greet():\n-    return \"hi\"\n+def greet(name):\n+    return f\"hi {name}\"\n*** End Patch\n"
+    },
+    {
+      "type": "message",
+      "status": "completed",
+      "id": "msg_0d3b1c52-6f0e-4a7b-9c21-5e8a4f7d2b10",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Updating hello.py.",
+          "annotations": [],
+          "logprobs": []
+        }
+      ]
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a20000-0000-7000-8000-000000000004",
+      "call_id": "call-0d3b1c52-6f0e-4a7b-9c21-5e8a4f7d2b10-0",
+      "output": "Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nM hello.py\n"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string",
+            "description": "Shell command to execute."
+          },
+          "workdir": {
+            "type": "string",
+            "description": "Working directory for the command. Defaults to the turn cwd."
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "apply_patch",
+      "description": "The `apply_patch` tool can be used to edit files. This is a FREEFORM tool, so do not wrap the patch in JSON.",
+      "format": {
+        "type": "grammar",
+        "syntax": "lark",
+        "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "medium",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "01a20000-0000-7000-8000-000000000001"
+}

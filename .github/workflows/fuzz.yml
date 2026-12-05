@@ -63,6 +63,7 @@ jobs:
             decode_openai_decisions,
             decode_openai_embeddings,
             decode_openai_images,
+            decode_openai_realtime,
             decode_openai_responses,
             decode_openai_speech,
             decode_openai_transcriptions,
@@ -100,7 +101,7 @@ jobs:
           workspaces: fuzz
           shared-key: fuzz-nightly
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-fuzz
       - name: Run the target with the fixtures as its seed corpus
@@ -157,7 +158,7 @@ jobs:
           workspaces: fuzz
           shared-key: fuzz-nightly
           save-if: false
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
           tool: cargo-fuzz
       - name: Run this shard's targets with the fixtures as their seed corpus

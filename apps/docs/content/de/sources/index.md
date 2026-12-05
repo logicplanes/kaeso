@@ -1,7 +1,7 @@
 ---
 title: Quellen verbinden
 description: Fügen Sie einem Projekt eine Quelle hinzu, verbinden Sie ihren Client und verfolgen Sie die gemeldeten Anfragen und Tool-Aufrufe.
-order: 4
+order: 3
 ---
 
 Eine Quelle lässt einen Client, der seine Anbieter direkt aufruft, etwa Claude Code, Codex oder einen LiteLLM-Proxy, diese Anfragen an ein Projekt melden. Sie erscheinen dann in den Anfrageprotokollen, der Nutzung, den Kosten und den Limits des Projekts, markiert als beobachtet ([Quellen](../concepts/sources.md) erklärt, wie Kaeso sie zählt). Für **Quellen** brauchen Sie `sources.view`, zum Hinzufügen und Ändern von Quellen `sources.manage`.
@@ -48,7 +48,7 @@ In der Detailansicht einer Quelle können Sie:
 - [Codex](codex.md): Zählen Sie die Anfragen und MCP-Tool-Aufrufe der Codex-CLI.
 - [Gemini CLI](gemini-cli.md): Zählen Sie die Anfragen und MCP-Tool-Aufrufe von Gemini CLI.
 - [Antigravity](antigravity.md): Zählen Sie die Modellaufrufe von Antigravity mit einem Hook-Skript.
-- [Grok Build](grok.md): Zählen Sie die Anfragen von Grok Build, ihre Kosten und seine MCP-Tool-Aufrufe.
+- [Grok Build TUI](grok.md): Zählen Sie die Anfragen der Terminal-App von Grok Build, ihre Kosten und ihre MCP-Tool-Aufrufe.
 - [LiteLLM](litellm.md): Zählen Sie die Anfragen, die ein LiteLLM-Proxy bedient.
 - [OpenRouter](openrouter.md): Zählen Sie Ihre OpenRouter-Anfragen mit Broadcast.
 - [OpenTelemetry](opentelemetry.md): Zählen Sie die Anfragen jeder App, die GenAI-Telemetrie exportiert.

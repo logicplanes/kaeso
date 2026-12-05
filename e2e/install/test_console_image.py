@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from test_install import free_port, poll
 
@@ -201,6 +202,71 @@ def test_robots_txt_allows_exactly_what_the_console_serves_without_noindex():
         shipped = any(p.startswith(name.removesuffix("*")) for p in public) or f'"{name}"' in vite
         assert shipped, f"{file} is a file the console serves"
     assert ROBOTS_META in vite, "the console's build writes the template these tests serve"
+
+
+def front_door(domain: str, image: str, site: Path) -> None:
+    compose = yaml.safe_load((ROOT / "deploy" / "compose.yaml").read_text())
+    site.mkdir()
+    site.chmod(0o755)
+    (site / "Caddyfile").write_text(compose["configs"]["caddyfile"]["content"].replace("$$", "$"))
+    (site / "Caddyfile").chmod(0o644)
+    script = compose["services"]["caddy-init"]["command"][2].replace("$$", "$")
+    script = script.replace("exec chown -R 65532:65532 /data /config", "chmod 644 /site/tls.caddy")
+    subprocess.run(
+        ["docker", "run", "--rm", "--user", "0:0", "--network", "none", "-e", f"KAESO_DOMAIN={domain}"]
+        + ["-v", f"{site}:/site", "--entrypoint", "sh", image, "-c", script],
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.mark.parametrize("domain", ["localhost", "kaeso.example.com:8443", ":80", "http://kaeso.example.com", "kaeso.example.com:80"])
+def test_caddy_takes_the_front_doors_tls_settings_for_every_kind_of_domain(image, tmp_path, domain):
+    front_door(domain, image, tmp_path / "site")
+    written = (tmp_path / "site" / "tls.caddy").read_text()
+    serves_tls = domain in ("localhost", "kaeso.example.com:8443")
+    assert ("curves x25519mlkem768 x25519 secp256r1 secp384r1" in written) is serves_tls, written
+    checked = subprocess.run(
+        ["docker", "run", "--rm", "-e", f"KAESO_DOMAIN={domain}", "-v", f"{tmp_path / 'site'}:/etc/caddy:ro"]
+        + ["--entrypoint", "caddy", image, "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert checked.returncode == 0, checked.stderr[-2000:]
+
+
+def test_the_front_door_settles_on_a_post_quantum_key_exchange_and_still_takes_classical_clients(image, tmp_path):
+    front_door("localhost", image, tmp_path / "site")
+    name = f"kaeso-front-door-{uuid.uuid4().hex[:8]}"
+    subprocess.run(
+        ["docker", "run", "-d", "--name", name, "--sysctl", "net.ipv4.ip_unprivileged_port_start=0", "-e", "KAESO_DOMAIN=localhost"]
+        + ["-v", f"{tmp_path / 'site'}:/etc/caddy:ro", image, "caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"],
+        check=True,
+        capture_output=True,
+    )
+    alpine = re.search(r"^FROM (alpine:\S+)$", DOCKERFILE.read_text(), re.M).group(1)
+    shake = "; ".join(
+        f"echo '== {groups}'; echo | openssl s_client -connect 127.0.0.1:443 -servername localhost -groups {groups} 2>&1"
+        for groups in ("X25519MLKEM768:X25519", "secp384r1", "X25519")
+    )
+    try:
+        def handshakes() -> str | None:
+            run = subprocess.run(
+                ["docker", "run", "--rm", "--network", f"container:{name}", alpine, "sh", "-c", f"apk add -q --no-cache openssl >/dev/null && {shake}"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            return run.stdout if "Negotiated TLS1.3 group" in run.stdout else None
+
+        out = poll(handshakes, "a TLS handshake with the front door", seconds=60)
+        hybrid, p384, x25519 = out.split("== ")[1:]
+        assert "Negotiated TLS1.3 group: X25519MLKEM768" in hybrid, hybrid
+        assert "Peer Temp Key: ECDH, secp384r1, 384 bits" in p384, p384
+        assert "Peer Temp Key: X25519, 253 bits" in x25519, x25519
+    finally:
+        subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
 
 
 def version(text: str) -> tuple[int, ...]:

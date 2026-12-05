@@ -3,7 +3,7 @@ import { moneyIn } from "~/format/currency";
 import { describe, expect, it } from "vitest";
 import { usageRow } from "~/test/fixtures/project";
 import { renderUi } from "~/test/render";
-import { costWidth, hasMedia, mediaSummary, UsageCost } from "./media-usage";
+import { costWidth, hasMedia, mediaSummary, UsageCost, widest } from "./media-usage";
 
 const usd = moneyIn("USD");
 const none = { images: 0, characters: 0, audio_ms: 0, videos: 0, video_ms: 0 };
@@ -19,11 +19,12 @@ describe("media usage", () => {
     expect(hasMedia([usageRow()])).toBe(false);
   });
 
-  it("widens a cost column only for amounts under a cent or a count of unknown requests", () => {
-    expect(costWidth([usageRow({ cost: "2.5" }), usageRow({ cost: "0", unpriced: 1, requests: 1 })], 96, false)).toBe(96);
-    expect(costWidth([usageRow({ cost: "0.001" })], 96, false)).toBe(120);
-    expect(costWidth([usageRow({ cost: "0.5", unpriced: 1, requests: 3 })], 88, false)).toBe(120);
-    expect(costWidth([usageRow({ cost: "0.5", unpriced: 1, requests: 3 })], 88, true)).toBe(106);
+  it("keeps a cost column the room of its second line, and sizes columns for the widest values they usually hold", () => {
+    expect(costWidth(96, false)).toBe(120);
+    // A phone keeps the column's width, so a 320px screen still has the requests beside it.
+    expect(costWidth(88, true)).toBe(88);
+    expect(costWidth(140, false)).toBe(140);
+    expect([widest.count(), widest.tokens(), widest.percent(), widest.money(usd)]).toEqual(["9,999,999", "999.9M", "100%", "$9,999.99"]);
   });
 
   it("shows a cost no price covers as unknown, and counts the unknown requests beside a known cost", async () => {

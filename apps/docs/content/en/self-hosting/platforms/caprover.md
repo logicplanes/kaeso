@@ -24,7 +24,8 @@ CapRover's nginx appends to the caller's `X-Forwarded-For`, so the edge reads `X
 1. Generate a master key, and keep it in a password manager:
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. In CapRover, open **Apps**, then **One-Click Apps/Databases**, and choose **>> TEMPLATE <<** at the end of the list.
@@ -45,7 +46,7 @@ CapRover's nginx appends to the caller's `X-Forwarded-For`, so the edge reads `X
 7. Open the setup link to create the first user ([the first start](../how-it-works.md#the-first-start)). With SMTP, it arrives at the setup email. Otherwise, print it on the server:
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso setup-link
+   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso-gateway setup-link
    ```
 
 ## Update and roll back

@@ -59,7 +59,7 @@ console.log(await response.json());
 [`openapi.json`](https://github.com/logicplanes/kaeso/blob/dev/openapi.json) 描述每个操作：路径、字段、响应，以及它检查的那一项权限。网关根据自身代码生成该文档。获取您所运行版本的文档：
 
 ```bash
-docker compose exec gateway kaeso openapi > openapi.json
+docker compose exec gateway kaeso-gateway openapi > openapi.json
 ```
 
 ## 身份验证
@@ -77,7 +77,7 @@ docker compose exec gateway kaeso openapi > openapi.json
 - **智能体可以访问指定了权限的路由。** 即平台密钥可以使用的所有 `orgs/{org}/*` 路由、指定了 `instance.*` 权限的 `instance/*` 路由，以及指定了 `account.*` 权限的 `me/*` 路由。其他路由会对智能体返回 403（[工具](mcp.md#工具)）。
 - **密钥放在 `Authorization` 中。** Platform API 从不读取 `x-api-key`。
 - **平台访问权限在创建密钥时选择**，即 `"access": "platform"` 或 `"both"`。默认为 `inference`，授予平台访问权限需要 `keys.platform_access.grant` 权限（[API 密钥](../console/api-keys.md)）。
-- **平台密钥只能在会话中创建**，且创建者必须拥有管理员角色的全部权限。平台密钥从不调用模型。
+- **平台密钥只能在会话中创建**，且创建者必须拥有管理员角色的全部权限。轮换平台密钥和更改其允许的网络同样如此；`auth/session` 在每个组织的 `can_mint_platform_keys` 中说明用户是否拥有这些权限。平台密钥从不调用模型。
 - **密钥通过一个请求轮换。** `POST …/keys/{key}/rotate`、`…/service-accounts/{account}/keys/{key}/rotate` 和 `orgs/{org}/platform-keys/{key}/rotate` 接受 `grace_hours`（0、1、24 或 168）以及新密钥的过期时间。它们返回保留旧密钥设置的新密钥，所需条件与创建该密钥相同，另需管理该密钥的权限（[轮换密钥](../console/api-keys.md#轮换密钥)）。
 - **组织策略作用于会话和智能体。** 要求单点登录的组织会对其管理的账户的会话返回 403，除非会话来自其身份提供商；访客的会话可以通过。要求双重验证的组织会对没有第二重验证的会话返回 403。例外是来自在该组织有效的单点登录的会话：即其自己的单点登录，或管理该账户的组织的单点登录（见[受管理的账户](../self-hosting/sign-in.md#受管理的账户)）。
 - **未知密钥会被限流。** 来自同一地址、使用未知密钥的请求过多时（两个 API 合并计算），会收到 `429 rate_limited` 和 `Retry-After`（[API 密钥查找失败](../self-hosting/configuration.md#api-密钥查找失败)）。
@@ -91,6 +91,7 @@ docker compose exec gateway kaeso openapi > openapi.json
 - 使用 API 密钥或平台密钥的请求不需要 `Origin`。
 - `GET`、`HEAD` 和 `OPTIONS` 从不需要它，`GET auth/methods` 也不例外。
 - 调用 `POST auth/methods`、`POST auth/password` 或 `POST auth/oidc/start` 的服务器需发送实例的源。若要从其他网站把人员送往单点登录，请链接到控制台的登录页，它会先询问地址（[登录和单点登录](../self-hosting/sign-in.md#登录页)）。
+- `POST auth/saml/{org}/acs` 接收 SAML 身份提供商的答复时不要求 `Origin`，因为浏览器是从身份提供商的页面发送它的。此时起作用的是身份提供商的签名（[SAML 单点登录](../self-hosting/sign-in-saml.md#kaeso-检查什么)）。
 
 ### 近期登录
 
@@ -98,9 +99,9 @@ docker compose exec gateway kaeso openapi > openapi.json
 
 `GET me/sign-in-again` 列出账户可用的确认方式：`password`、`magic_link`，以及 `set_password`：账户尚无密码，但可以通过 `POST auth/password-reset` 设置一个。只有这三项都为 `false` 时，`sso` 才列出账户已关联其身份提供商的组织。管理该账户的组织排在最前。如果该组织要求单点登录，则只有它的身份提供商可以确认。
 
-`POST me/sign-in-again/sso` 在其中一个身份提供商开始确认。Kaeso 会要求身份提供商进行一次新的登录（`prompt=login`、`max_age=0`），只有同一账户可以确认。随后 Kaeso 会把会话替换为来自该组织单点登录的会话。失败时浏览器会带着 `#sso_error=` 回到 `next`，例如 `other_account` 或 `link_required`。
+`POST me/sign-in-again/sso` 在其中一个身份提供商开始确认。Kaeso 会要求身份提供商进行一次新的登录（`prompt=login` 和 `max_age=0`，通过 SAML 时为 `ForceAuthn`），只有同一账户可以确认。随后 Kaeso 会把会话替换为来自该组织单点登录的会话。失败时浏览器会带着 `#sso_error=` 回到 `next`，例如 `other_account` 或 `link_required`。
 
-`cannot_confirm` 表示身份提供商的答复没有显示新的登录：它省略了 `auth_time`，或带回了它沿用的较早登录。此后 `sso` 不再列出该组织，其连接在 `GET orgs/{org}/security` 中显示 `confirms_sign_in: false`。
+`cannot_confirm` 表示身份提供商的答复没有显示新的登录：它省略了 `auth_time`，或带回了它沿用的较早登录（通过 SAML 时为较早的 `AuthnInstant`）。此后 `sso` 不再列出该组织，其连接在 `GET orgs/{org}/security` 中显示 `confirms_sign_in: false`。
 
 以下操作要求近期登录：
 
@@ -185,12 +186,12 @@ docker compose exec gateway kaeso openapi > openapi.json
 
 | 路径 | 内容 |
 | --- | --- |
-| `auth/*` | 首次设置、登录方式、密码和双重验证登录、登录链接、重置密码、单点登录、会话、实例允许该地址时的注册，以及邀请。`auth/session` 返回用户、其带有角色和权限的成员身份、管理该账户的组织（`managed_by`），以及能否创建组织（`can_create_orgs`）。 |
+| `auth/*` | 首次设置、登录方式、密码和双重验证登录、登录链接、重置密码、使用 OpenID Connect 或 SAML 的单点登录（其服务提供方元数据位于 `auth/saml/{org}/metadata`）、会话、实例允许该地址时的注册，以及邀请。`auth/session` 返回用户、其带有角色和权限的成员身份以及每个成员身份能否创建平台密钥（`can_mint_platform_keys`）、管理该账户的组织（`managed_by`），以及能否创建组织（`can_create_orgs`）。 |
 | `me`、`me/*` | 您的个人资料、头像和语言（`locale`：`auto`、`en`、`de` 或 `zh-CN`）、电子邮件地址、密码、双重验证和恢复码。还有您的会话、成员身份、密钥、通知和智能体、汇率（`exchange-rates`），以及创建组织和删除账户。 |
 | `share/{token}` | [共享链接](../console/share-usage.md)显示的内容及其预览图（`share/{token}/image.png`）。面向所有人的链接无需登录；仅限成员的链接需要该组织某位成员的会话。 |
 | `notifications/unsubscribe` | 邮件末尾的链接：`GET` 说明它会停止哪封邮件，`POST` 关闭该邮件。它不需要会话，并且为了邮件应用的一键退订（RFC 8058）也不需要 `Origin`；链接中的签名令牌即为凭证。 |
-| `orgs/{org}/*` | 组织及其头像、成员、邀请、角色和权限，以及项目。还有 Kaeso 调用的服务商、服务商密钥、自定义服务商（`custom-providers`）、MCP 服务器及其工具（`mcp-servers`）、项目能否使用响应缓存（`response-cache`）、安全设置、SCIM 预配（`scim`）、防护规则（`guardrails`）、共享链接（`shared-links`）、项目能否在服务商处保存响应（`stored-responses`）、调用即将停用模型的项目（`deprecations`）、平台密钥、Webhook 及其投递（`webhooks`）、日志设置和存储、用量及其时间线（`usage/timeline`）和首末日期（`usage/span`）、审计日志、所有权转让、删除和恢复。 |
-| `orgs/{org}/projects/{project}/*` | 项目及其头像、成员及其模型访问范围、服务账号、密钥及其模型和限额，以及密钥策略。还有目录、模型系列（`lines`）和别名、即将停用的模型（`deprecations`、`model-lifecycle`）、限额、响应缓存、其请求经过的防护规则、在服务商处保存的响应（`stored-responses`）、项目使用的 MCP 服务器及其工具（`tools`）和谁可以调用哪个工具（`tool-access`）、连接到其门户的客户端（`portal-grants`）、内容日志、请求日志及其最常见的失败（`logs/errors`）、工具调用（`logs/tool-calls`）和导出、带 `usage/timeline` 和 `usage/span` 的用量、审计日志和[试验场](#试验场)。 |
+| `orgs/{org}/*` | 组织及其头像、成员、邀请、角色和权限，以及项目。还有 Kaeso 调用的服务商、服务商密钥、自定义服务商（`custom-providers`）、MCP 服务器及其工具（`mcp-servers`）、项目能否使用响应缓存（`response-cache`）、安全设置及允许的网络（`security/allowed-networks`）、SCIM 预配（`scim`）、组织限额及其预览（`limits`、`limits/preview`）和它们可以统计的模型（`limits/models`）、防护规则（`guardrails`）、共享链接（`shared-links`）、项目能否在服务商处保存响应（`stored-responses`）、调用即将停用模型的项目（`deprecations`）、平台密钥及其允许的网络、Webhook 及其投递（`webhooks`）、日志设置和存储、用量及其时间线（`usage/timeline`）和首末日期（`usage/span`）、审计日志、所有权转让、删除和恢复。 |
+| `orgs/{org}/projects/{project}/*` | 项目及其头像、成员及其模型访问范围、服务账号、密钥及其模型、限额和允许的网络、项目允许的网络（`allowed-networks`），以及密钥策略。还有目录、模型系列（`lines`）和别名、即将停用的模型（`deprecations`、`model-lifecycle`）、限额及其预览（`limits/preview`）、响应缓存、其请求经过的防护规则、在服务商处保存的响应（`stored-responses`）、回复中的费用（`usage-cost`）、项目使用的 MCP 服务器及其工具（`tools`）和谁可以调用哪个工具（`tool-access`）、连接到其门户的客户端（`portal-grants`）、提示词库（`prompts`）及每个提示词的版本、标签和用量、数据集及其条目（`datasets`）、上传、导出和从请求日志复制、评估（`evals`）及其估算、结果、取消和 CSV 导出、内容日志、请求日志及其最常见的失败（`logs/errors`）和以服务器发送事件形式提供的正在运行的请求（`logs/running`）、请求的反馈评分（`logs/{log}/feedback`）、工具调用（`logs/tool-calls`）和导出、带 `usage/timeline` 和 `usage/span` 的用量、审计日志和[试验场](#试验场)。 |
 | `instance/*` | 供实例管理员使用：用户和发往本安装的邀请（`users/invites`）、组织、实例设置和可通过其单点登录管理实例的组织（`instance/settings/admin-sso`）、智能体策略、系统健康状况、存储和模型数据及按需同步（`kpmr/sync`）、更新，以及实例审计日志。 |
 | `orgs/{org}/agents`、`orgs/{org}/security/agents`、`me/agents/*`、`me/agent-requests/*` | 智能体、其权限和智能体策略，带有 `agents` 标签（[路由](mcp.md#platform-api-路由)）。 |
 
@@ -198,7 +199,7 @@ docker compose exec gateway kaeso openapi > openapi.json
 
 实例管理员能看到每个组织的元数据，但从不能看到其内容。他们在 `instance/orgs` 下创建、重命名、计划删除、恢复和删除组织。`POST instance/orgs/{org}/owner` 可将任何有效用户设为所有者，管理员本人也可以；实例管理员正是借此进入组织进行管理。组织的审计日志会记录此操作。
 
-实例管理员用 `POST instance/users/{user}/reset-2fa` 重置用户的双重验证，运维人员也可以在服务器上用 `kaeso user reset-2fa` 重置（[有人丢失了双重验证](../self-hosting/troubleshooting.md#有人丢失了双重验证)）。没有计费路由：`billing.view` 和 `billing.manage` 权限用于 Kaeso Cloud，在 `orgs/{org}/rights` 中带有 `cloud_only` 标记。
+实例管理员用 `POST instance/users/{user}/reset-2fa` 重置用户的双重验证，运维人员也可以在服务器上用 `kaeso-gateway user reset-2fa` 重置（[有人丢失了双重验证](../self-hosting/troubleshooting.md#有人丢失了双重验证)）。没有计费路由：`billing.view` 和 `billing.manage` 权限用于 Kaeso Cloud，在 `orgs/{org}/rights` 中带有 `cloud_only` 标记。
 
 `GET orgs/{org}/providers` 需要 `org.view`，列出 Kaeso 调用的每个服务商，在每个组织中都相同。每个服务商带有：
 

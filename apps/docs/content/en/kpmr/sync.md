@@ -41,14 +41,14 @@ An interval below 5 minutes, such as `1m` or `0`, stops the gateway at startup, 
 KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m: set KAESO_KPMR_INTERVAL=5m or longer, or `interval = "5m"` under `[kpmr]` in the configuration file, or remove it for `auto`
 ```
 
-`kaeso config check` prints the same error without starting the gateway ([the gateway keeps restarting](../self-hosting/troubleshooting.md#the-gateway-keeps-restarting)).
+`kaeso-gateway config check` prints the same error without starting the gateway ([the gateway keeps restarting](../self-hosting/troubleshooting.md#the-gateway-keeps-restarting)).
 
 ## Sync now
 
 To fetch the catalogue at once, such as after KPMR fixed a price, choose **Sync now** on the **Model data** card under **Instance** › **System** ([instance administration](../console/instance-administration.md#check-the-system)), or run this on the server:
 
 ```bash
-docker compose exec gateway kaeso kpmr sync
+docker compose exec gateway kaeso-gateway kpmr sync
 ```
 
 It prints what changed, and every gateway of the install takes the new data:
@@ -61,7 +61,7 @@ When KPMR has nothing new, it prints `The model data is current: KPMR has nothin
 
 ## What the gateway applies
 
-The request names the providers this version of Kaeso calls, asks for `application/vnd.kaeso.kpmr+json; version=1` and sends `User-Agent: kaeso-gateway/<version>`; no data from the install goes with it. Redirects must stay on the same host and may not leave `https`, at most three. A fetch that takes longer than 60 seconds, or a document over 64 MiB, fails.
+The request names the providers this version of Kaeso calls, asks for `application/vnd.kaeso.kpmr+json; version=1` and sends `User-Agent: kaeso-gateway`, without the version; no data from the install goes with it. Redirects must stay on the same host and may not leave `https`, at most three. A fetch that takes longer than 60 seconds, or a document over 64 MiB, fails.
 
 When the gateway applies a new catalogue:
 
@@ -73,9 +73,9 @@ If an attempt fails, the data in use stays, and **Instance** › **System** show
 
 ## Signatures and trusted keys
 
-KPMR signs every catalogue with Ed25519 and sends the signature in the `KPMR-Signature` header, as `keyid=<key id>, ed25519=<signature>`, over the exact bytes of the body. The gateway trusts KPMR's built-in key, `kpmr-2026-10`, and the keys in `kpmr.public_keys`. It refuses a catalogue that is unsigned, signed with a key it doesn't trust, or whose signature doesn't match, and keeps the data it has.
+KPMR signs every catalogue with Ed25519 and sends the signature in the `KPMR-Signature` header, as `keyid=<key id>, ed25519=<signature>`, over the exact bytes of the body. It can sign with ML-DSA-87 as well, the post-quantum signature of FIPS 204, and then also sends `KPMR-Signatures: ed25519=<key id>:<signature>, ml-dsa-87=<key id>:<signature>`; `KPMR-Signature` stays as it is for gateways and tools that predate it. The gateway trusts KPMR's built-in key, `kpmr-2026-10`, and the keys in `kpmr.public_keys`. Keys with the same id are one signer: a catalogue from that signer must carry a valid signature of each algorithm the gateway holds a key of under its id. So once you add KPMR's ML-DSA-87 key as `kpmr-2026-10:ml-dsa-87:<base64 key>`, a catalogue without its ML-DSA-87 signature is refused, as if it were unsigned ([post-quantum cryptography](../self-hosting/post-quantum.md)). The gateway refuses a catalogue that is unsigned, signed with a key it doesn't trust, or whose signature doesn't match, and keeps the data it has.
 
-The signature makes a mirror safe: it may serve the catalogue from anywhere, as long as it passes on KPMR's answer byte for byte with its `KPMR-Signature` header, such as a caching reverse proxy that keeps the headers. A static copy of the file has no signature header and is refused. If you run a registry of your own, add its public key to `kpmr.public_keys` as `<key id>:<base64 Ed25519 public key>`.
+The signature makes a mirror safe: it may serve the catalogue from anywhere, as long as it passes on KPMR's answer byte for byte with its `KPMR-Signature` header, such as a caching reverse proxy that keeps the headers. A static copy of the file has no signature header and is refused. If you run a registry of your own, add its public key to `kpmr.public_keys` as `<key id>:<base64 Ed25519 public key>`, and its ML-DSA-87 key under the same id as `<key id>:ml-dsa-87:<base64 key>`. With ML-DSA-87, the headers are about 6.5 KB: a mirror passes on both, and a proxy in front of it must take response headers that size, such as nginx with `proxy_buffer_size 16k`.
 
 ## Without internet access
 

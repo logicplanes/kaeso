@@ -142,3 +142,141 @@ fn a_providers_reply_keeps_a_tool_calls_index_where_it_was() {
     );
     assert!(!call.extras.form.contains_key("index"));
 }
+
+#[test]
+fn grok_builds_image_attachment_reaches_every_format() {
+    let (_, req) = fixture("grok-build-image-attachment");
+    for target in [A, B, G, R] {
+        let (body, left_out) = sent(target, &req).unwrap_or_else(|e| panic!("{target}: {e}"));
+        assert!(left_out.is_empty(), "{target}: {left_out:?}");
+        assert_eq!(keys_named(&body, "providerOptions"), 0, "{target}: {body}");
+        assert_eq!(keys_named(&body, "dimensions"), 0, "{target}: {body}");
+        assert!(
+            body.to_string().contains("iVBORw0KGgo"),
+            "{target}: the image is sent: {body}"
+        );
+    }
+}
+
+#[test]
+fn a_chat_provider_gets_grok_builds_image_part_as_sent() {
+    let (original, req) = fixture("grok-build-image-attachment");
+    let (body, left_out) = sent(C, &req).unwrap();
+    assert!(left_out.is_empty(), "{left_out:?}");
+    assert_eq!(
+        body["messages"][2]["content"],
+        original["messages"][2]["content"]
+    );
+}
+
+#[test]
+fn provider_options_for_another_app_are_still_refused() {
+    let (mut original, _) = fixture("grok-build-image-attachment");
+    original["messages"][2]["content"][0]["providerOptions"] =
+        json!({"cursor": {"mimeType": "image/png"}, "openai": {"imageDetail": "low"}});
+    let req = decoded(original.to_string().as_bytes());
+    for target in [A, B, G, R] {
+        let err = sent(target, &req).unwrap_err();
+        assert!(
+            err.message.contains("providerOptions"),
+            "{target}: {}",
+            err.message
+        );
+    }
+}
+
+#[test]
+fn kilo_codes_breakpoints_reach_claude_on_the_blocks_they_mark() {
+    let (_, req) = fixture("kilo-code-message-cache-control");
+    let (body, left_out) = sent(A, &req).unwrap();
+    assert!(left_out.is_empty(), "{left_out:?}");
+    let ephemeral = json!({"type": "ephemeral"});
+    let system = body["system"].as_array().unwrap();
+    assert_eq!(system.last().unwrap()["cache_control"], ephemeral);
+    let call = body["messages"][1]["content"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap();
+    assert_eq!(call["type"], "tool_use");
+    assert_eq!(call["cache_control"], ephemeral);
+    let result = &body["messages"][2]["content"][0];
+    assert_eq!(result["type"], "tool_result");
+    assert_eq!(result["cache_control"], ephemeral);
+    assert_eq!(
+        keys_named(&body, "cache_control"),
+        3,
+        "the app's own breakpoints, no others: {body}"
+    );
+}
+
+#[test]
+fn kilo_codes_breakpoints_reach_every_other_format() {
+    let (_, req) = fixture("kilo-code-message-cache-control");
+    for target in [B, G, R] {
+        let (body, left_out) = sent(target, &req).unwrap_or_else(|e| panic!("{target}: {e}"));
+        assert!(left_out.is_empty(), "{target}: {left_out:?}");
+        assert_eq!(keys_named(&body, "cache_control"), 0, "{target}: {body}");
+    }
+    let (body, _) = sent(B, &req).unwrap();
+    assert_eq!(keys_named(&body, "cachePoint"), 3, "{body}");
+}
+
+#[test]
+fn a_chat_provider_gets_kilo_codes_breakpoints_as_written() {
+    let (original, req) = fixture("kilo-code-message-cache-control");
+    let (body, left_out) = sent(C, &req).unwrap();
+    assert!(left_out.is_empty(), "{left_out:?}");
+    assert_eq!(body["messages"], original["messages"]);
+}
+
+#[test]
+fn a_message_breakpoint_goes_on_its_last_part_unless_the_part_has_one() {
+    let body = json!({"model": "m", "max_completion_tokens": 100, "messages": [
+        {"role": "user", "content": "Hi.", "cache_control": {"type": "ephemeral", "ttl": "1h"}},
+        {"role": "assistant", "content": "Hello."},
+        {"role": "user", "cache_control": {"type": "ephemeral"}, "content": [
+            {"type": "text", "text": "One."},
+            {"type": "text", "text": "Two.", "cache_control": {"type": "ephemeral", "ttl": "1h"}}
+        ]}
+    ]});
+    let req = decoded(body.to_string().as_bytes());
+    let (out, left_out) = sent(A, &req).unwrap();
+    assert!(left_out.is_empty(), "{left_out:?}");
+    let hour = json!({"type": "ephemeral", "ttl": "1h"});
+    assert_eq!(out["messages"][0]["content"][0]["cache_control"], hour);
+    assert_eq!(out["messages"][2]["content"][1]["cache_control"], hour);
+    assert_eq!(keys_named(&out, "cache_control"), 2, "{out}");
+}
+
+#[test]
+fn a_message_breakpoint_claude_cant_read_is_still_refused() {
+    for (i, message) in [
+        json!({"role": "system", "content": "Be brief.", "cache_control": {"type": "persistent"}}),
+        json!({"role": "user", "content": "Hi.", "cache_control": {"type": "ephemeral", "ttl": "1d"}}),
+        json!({"role": "tool", "tool_call_id": "call_1", "content": "done", "cache_control": {"type": "ephemeral", "scope": "global"}}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut messages = vec![
+            json!({"role": "user", "content": "Read it."}),
+            json!({"role": "assistant", "content": null, "tool_calls": [
+                {"id": "call_1", "type": "function", "function": {"name": "read", "arguments": "{}"}}
+            ]}),
+        ];
+        match i {
+            0 => messages.insert(0, message),
+            _ if message["role"] == "tool" => messages.push(message),
+            _ => messages = vec![message],
+        }
+        let req = decoded(
+            json!({"model": "m", "max_completion_tokens": 100, "messages": messages})
+                .to_string()
+                .as_bytes(),
+        );
+        let e = sent(A, &req).unwrap_err();
+        assert!(e.message.contains("cache_control"), "{i}: {}", e.message);
+        assert!(sent(C, &req).is_ok(), "{i}: a Chat provider gets it as sent");
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "prompt": {
+    "id": "pmpt_abc123",
+    "version": "2",
+    "variables": {
+      "customer_name": "Jane Doe",
+      "product": "40oz juice box"
+    }
+  }
+}

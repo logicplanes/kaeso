@@ -140,7 +140,7 @@ Errors use OpenAI's envelope, `{"error": {"message", "type", "param", "code"}}`,
 
 ## Models
 
-The codec reads and writes OpenAI's listing, as described under [models](openai-chat.md#models) on the OpenAI Chat Completions page.
+The codec reads and writes OpenAI's listing, as described under [OpenAI model listings](openai-models.md).
 
 ## Providers that use this format
 

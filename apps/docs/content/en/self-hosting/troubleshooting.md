@@ -71,7 +71,7 @@ Caddy couldn't get a certificate for `KAESO_DOMAIN`, usually because of DNS or a
 The setup link works once, for 24 hours, and only while the install has no users. Print a new one:
 
 ```bash
-docker compose exec gateway kaeso setup-link
+docker compose exec gateway kaeso-gateway setup-link
 ```
 
 If Kaeso is already set up, the command says so. The setup page says the same, with a link to sign in. Sign in at your domain instead.
@@ -81,7 +81,7 @@ If Kaeso is already set up, the command says so. The setup page says the same, w
 The gateway can't reach the SMTP server, or the server refuses the email.
 
 1. Choose **Send test email** under **Instance** › **System**.
-2. Read the SMTP server's answer in the gateway's log. Without the console, `docker compose exec gateway kaeso mail test you@example.com` sends one and prints the answer.
+2. Read the SMTP server's answer in the gateway's log. Without the console, `docker compose exec gateway kaeso-gateway mail test you@example.com` sends one and prints the answer.
 3. Check `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS` and the credentials in `.env`, and that the server may send from `KAESO_SMTP_FROM`.
 
 With `KAESO_MAIL_TRANSPORT=log`, the gateway only logs emails and never sends them ([email](email.md)).
@@ -106,7 +106,7 @@ In the OpenAI formats, some of the gateway's own 503 errors arrive as 500.
 A proxy or load balancer between the app and Kaeso closes connections that stay idle too long.
 
 1. Lower `KAESO_STREAMS_KEEPALIVE_INTERVAL` in `compose.override.yaml` below the proxy's idle timeout. The default is 15 seconds.
-2. Behind your own proxy, turn off response buffering for `/v1/`.
+2. Behind your own proxy, turn off response buffering for every path the gateway serves ([your own reverse proxy](domains-and-tls.md#use-your-own-reverse-proxy)).
 
 [Long streams](domains-and-tls.md#long-streams) explains the keepalives.
 
@@ -128,12 +128,14 @@ The console and the Platform API answer 503 with "Kaeso cannot reach its databas
 
 Requests work again as soon as the database is back, without a restart. The Platform API answers the same 503 when a request needs Valkey or ClickHouse and can't reach them.
 
+If the gateway's log says the server `takes no writes`, `KAESO_POSTGRES_URL` reaches a standby, as for a while after a failover. Requests work again once that address reaches the primary ([several gateways](scaling.md#when-postgresql-fails-over)).
+
 ## Someone lost their second factor
 
 An instance admin resets it under **Instance** › **Users**, in the person's sheet, with **Reset two-factor**. Without an instance admin who can sign in, reset it on the server:
 
 ```bash
-docker compose exec gateway kaeso user reset-2fa owner@example.com
+docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 ```
 
 Either way, Kaeso removes their authenticator and recovery codes, ends their sessions and sends them an email. Where two-factor authentication is required, they set it up again at their next sign-in.
@@ -146,7 +148,7 @@ Kaeso then signs neither in by that address, sends neither a link, and logs `acc
 
 ## Nobody can sign in through single sign-on
 
-On an install without passwords, a broken identity provider leaves no way in. Don't turn passwords back on: find an instance admin's address with `kaeso user list --instance-admins` and print a one-time sign-in link for them, as [get back in](sign-in.md#get-back-in) shows.
+On an install without passwords, a broken identity provider leaves no way in. Don't turn passwords back on: find an instance admin's address with `kaeso-gateway user list --instance-admins` and print a one-time sign-in link for them, as [get back in](sign-in.md#get-back-in) shows.
 
 ## Someone reports a request id
 

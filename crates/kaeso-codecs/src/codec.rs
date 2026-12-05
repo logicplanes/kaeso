@@ -187,8 +187,10 @@ pub trait StreamDecoder: Send + sealed::Sealed {
     fn finish(&mut self) -> Vec<StreamEvent>;
     /// Releases the events the decoder still holds back, such as a Chat Completions tool call
     /// waiting for its `id` and `name`, for a stream that ends without [`finish`](Self::finish):
-    /// the provider's connection broke, the app left, or the gateway ended the stream. Unlike
-    /// `finish`, it adds no error for the unfinished reply. The decoder takes no more bytes after.
+    /// the provider's connection broke, the app left, or the gateway ended the stream. A usage
+    /// the provider counted so far comes as a [`ResponseDelta`](kaeso_kpp::ResponseDelta) without
+    /// a stop reason. Unlike `finish`, it adds no error for the unfinished reply. The decoder
+    /// takes no more bytes after.
     fn flush(&mut self) -> Vec<StreamEvent> {
         Vec::new()
     }
@@ -209,6 +211,9 @@ pub struct EncodeCtx {
     pub stream: StreamMode,
     pub request: Option<Arc<Request>>,
     pub created_at: Option<u64>,
+    /// What prices the reply's final usage. With one, the usage object says only the cost it
+    /// gives: a `cost` the provider wrote is taken out.
+    pub pricer: Option<crate::cost::Pricer>,
 }
 
 impl EncodeCtx {
@@ -218,6 +223,7 @@ impl EncodeCtx {
             stream,
             request: None,
             created_at: None,
+            pricer: None,
         }
     }
 
@@ -228,7 +234,15 @@ impl EncodeCtx {
             stream: req.stream_mode(),
             request: Some(req),
             created_at: None,
+            pricer: None,
         }
+    }
+
+    /// Writes the cost `pricer` gives for the reply's final usage into its usage object.
+    #[must_use]
+    pub fn with_pricer(mut self, pricer: crate::cost::Pricer) -> Self {
+        self.pricer = Some(pricer);
+        self
     }
 
     #[must_use]
@@ -244,6 +258,10 @@ pub struct EgressCtx {
     pub kind: RequestKind,
     pub stream: StreamMode,
     pub provider: Option<String>,
+    /// The family of the model the request goes to, as the model catalogue names it. It is part
+    /// of [`EgressCtx::target`], and [`crate::dispatch`] stamps it on the reasoning of the reply,
+    /// which decides where that reasoning may be replayed ([`crate::cross::reasoning_replayable`]).
+    pub family: Option<String>,
     pub(crate) tool_ids: IndexMap<String, String>,
     pub(crate) tool_names: IndexMap<String, String>,
     pub adaptive_thinking: Option<bool>,
@@ -329,6 +347,7 @@ impl EgressCtx {
             kind,
             stream,
             provider: None,
+            family: None,
             tool_ids: IndexMap::new(),
             tool_names: IndexMap::new(),
             adaptive_thinking: None,
@@ -496,11 +515,27 @@ impl EgressCtx {
         self
     }
 
+    /// Sends the request to a model of `family`, as the model catalogue names it, such as
+    /// `claude-opus`.
+    #[must_use]
+    pub fn with_family(mut self, family: impl Into<String>) -> Self {
+        self.family = Some(family.into());
+        self
+    }
+
     pub fn origin(&self, dialect: DialectId) -> Origin {
         match &self.provider {
             Some(p) => Origin::new(dialect).with_provider(p.clone()),
             None => Origin::new(dialect),
         }
+    }
+
+    /// The model the request goes to, as replayed reasoning must match it: [`EgressCtx::origin`]
+    /// with the model's family.
+    pub fn target(&self, dialect: DialectId) -> Origin {
+        let mut target = self.origin(dialect);
+        target.family.clone_from(&self.family);
+        target
     }
 
     pub fn original_tool_id<'a>(&'a self, sent: &'a str) -> &'a str {

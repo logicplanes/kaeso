@@ -8,7 +8,7 @@ import { useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
 import { orgPath, placePath } from "./pages";
-import { ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, type SettingsPage } from "./settings-pages";
+import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, type SettingsPage } from "./settings-pages";
 
 export function SettingsSidebar() {
   const params = useParams({ strict: false });
@@ -36,9 +36,10 @@ export function SettingsSidebar() {
     ...ACCOUNT_PAGES.filter(match).map((p) => `/settings/account/${p.path}`),
     ...orgPages.filter(match).map((p) => `/settings/orgs/${org}/${p.path}`),
     ...(session.user.is_instance_admin ? INSTANCE_PAGES.filter(match).map((p) => `/settings/instance/${p.path}`) : []),
+    ...ABOUT_PAGES.filter(match).map((p) => `/settings/${p.path}`),
   ];
   const anyMatch = matches.length > 0;
-  const group = (label: string, base: string, pages: SettingsPage[], extra?: (p: SettingsPage) => ReactNode) => {
+  const group = (label: string | undefined, base: string, pages: SettingsPage[], extra?: (p: SettingsPage) => ReactNode) => {
     const shown = pages.filter(match);
     if (!shown.length) return null;
     return (
@@ -77,6 +78,7 @@ export function SettingsSidebar() {
         {group(t("shell.account", "Account"), "/settings/account", ACCOUNT_PAGES)}
         {org && group(orgName, `/settings/orgs/${org}`, orgPages)}
         {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}
+        {group(undefined, "/settings", ABOUT_PAGES)}
         {query.trim() && !anyMatch && (
           <Text variant="small" tone="secondary" className="mx-12">
             {t("shell.noSettingsMatch", "No settings match")}

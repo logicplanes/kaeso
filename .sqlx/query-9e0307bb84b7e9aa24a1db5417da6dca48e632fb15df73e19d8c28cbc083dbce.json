@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.org_id FROM org_saml s JOIN org_oidc c ON c.org_id = s.org_id WHERE c.protocol = 'saml' AND s.metadata_url IS NOT NULL AND s.metadata_checked_at < $1 ORDER BY s.metadata_checked_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "org_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "org_saml",
+            "name": "org_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9e0307bb84b7e9aa24a1db5417da6dca48e632fb15df73e19d8c28cbc083dbce"
+}

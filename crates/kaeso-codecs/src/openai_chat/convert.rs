@@ -1,7 +1,7 @@
 use indexmap::IndexMap;
 use kaeso_kpp::{
-    AudioBlock, Base64Source, Block, CacheHint, DocumentBlock, Extras, ImageBlock, KppError,
-    Origin, RawItem, RawJson, RefusalBlock, Source, TextBlock, ToolCallBlock, VideoBlock,
+    AudioBlock, Base64Source, Block, CacheHint, CacheTtl, DocumentBlock, Extras, ImageBlock,
+    KppError, Origin, RawItem, RawJson, RefusalBlock, Source, TextBlock, ToolCallBlock, VideoBlock,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -277,9 +277,31 @@ fn decode_text_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> 
     let mut block = TextBlock::new(known.text);
     block.cache = known
         .prompt_cache_breakpoint
-        .map(|bp| decode_breakpoint(bp, origin));
+        .map(|bp| decode_breakpoint(bp, origin))
+        .or_else(|| extra.get("cache_control").and_then(cache_control_hint));
     block.extras = extras_of(origin, extra, verbatim);
     Ok(Block::Text(block))
+}
+
+// OpenRouter's Chat Completions, and Grok Build (formerly Cursor) for Claude models, mark a cache
+// breakpoint with Anthropic's `cache_control` on a text part. The part keeps it as written for
+// Chat providers; the hint carries it to the others.
+pub(crate) fn cache_control_hint(value: &RawJson) -> Option<CacheHint> {
+    let Ok(Value::Object(fields)) = value.to_value() else {
+        return None;
+    };
+    if fields.get("type").and_then(Value::as_str) != Some("ephemeral")
+        || fields.keys().any(|k| k != "type" && k != "ttl")
+    {
+        return None;
+    }
+    let ttl = match fields.get("ttl") {
+        None => None,
+        Some(Value::String(t)) if t == "5m" => Some(CacheTtl::FiveMinutes),
+        Some(Value::String(t)) if t == "1h" => Some(CacheTtl::OneHour),
+        Some(_) => return None,
+    };
+    Some(CacheHint::new(ttl))
 }
 
 // Nested objects are read as `&RawValue` and then as their own `Ext`, which reports what is
@@ -348,14 +370,17 @@ fn decode_audio_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError>
     else {
         return unknown();
     };
-    let Some(media_type) = crate::media::audio_media_type(&audio.format) else {
-        return unknown();
+    let data = audio.data.as_str();
+    let url = parse_data_url(data).filter(|d| crate::media::is_audio(d.media_type));
+    let source = match (&url, audio.format.as_deref()) {
+        (Some(url), _) => from_base64(url.media_type, url.data, "input_audio.data")?,
+        (None, Some(format)) => match crate::media::audio_media_type(format) {
+            Some(media_type) => from_base64(media_type, data, "input_audio.data")?,
+            None => return unknown(),
+        },
+        (None, None) => return unknown(),
     };
-    let mut block = AudioBlock::new(from_base64(
-        media_type,
-        audio.data.as_str(),
-        "input_audio.data",
-    )?);
+    let mut block = AudioBlock::new(source);
     block.cache = known
         .prompt_cache_breakpoint
         .map(|bp| decode_breakpoint(bp, origin));
@@ -366,7 +391,28 @@ fn decode_audio_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError>
         audio_extra,
         audio_verbatim,
     );
+    if let Some(url) = url {
+        mark_header(&mut block.extras, url.header);
+        block.extras.form.insert(
+            FORM_AUDIO_DATA_URL.to_owned(),
+            audio.format.map_or(Value::Null, Value::String),
+        );
+    }
     Ok(Block::Audio(block))
+}
+
+// QwenCloud's ASR models take inline audio as a data URL in `input_audio.data`, without
+// `format`; such a part goes back as a data URL with the `format` it came with, or none.
+pub(crate) const FORM_AUDIO_DATA_URL: &str = "audio_url";
+
+pub(crate) fn written_audio_format(block: &AudioBlock) -> Option<&str> {
+    match block.extras.form_value(DIALECT, FORM_AUDIO_DATA_URL) {
+        Some(sent) => sent.as_str(),
+        None => block
+            .source
+            .media_type()
+            .and_then(crate::media::chat_audio_format),
+    }
 }
 
 // OpenRouter's and Moonshot's `video_url` part, which OpenAI's API doesn't have.
@@ -500,19 +546,29 @@ pub(crate) fn encode_audio_part(
     let Source::Base64(b) = &block.source else {
         return Err(source_unsupported("audio", &block.source));
     };
-    let Some(format) = crate::media::chat_audio_format(&b.media_type) else {
+    let as_url = block
+        .extras
+        .form_value(DIALECT, FORM_AUDIO_DATA_URL)
+        .is_some();
+    let format = written_audio_format(block);
+    if format.is_none() && !as_url {
         return Err(KppError::unsupported_by(
             format!("audio media type `{}`", b.media_type),
             DIALECT,
             "Its `input_audio.format` has no value for this media type; send WAV or MP3 audio.",
         ));
+    }
+    let data = if as_url {
+        data_url_for(&block.extras, b, media)
+    } else {
+        media.base64_string(b)
     };
     let part = AudioPart {
         ty: "input_audio".to_owned(),
         input_audio: ext_nested(
             InputAudio {
-                data: media.base64_string(b),
-                format: format.to_owned(),
+                data,
+                format: format.map(str::to_owned),
             },
             &block.extras,
             "input_audio",
@@ -642,7 +698,7 @@ pub(crate) fn decode_tool_call(
         verbatim,
         ..
     } = call;
-    // Cursor replays a call with its stream delta's `index` (`ChatCompletionMessageToolCallChunk`);
+    // Grok Build (formerly Cursor) replays a call with its stream delta's `index` (`ChatCompletionMessageToolCallChunk`);
     // history pairs calls and results by `id`, so in a request the index is form, not data.
     let index = extra
         .get(FORM_INDEX)
@@ -669,6 +725,9 @@ pub(crate) fn decode_tool_call(
         .or(generated_id)
         .unwrap_or_default();
     let mut block = ToolCallBlock::new(id, name_back(&function.name), arguments);
+    if !from_provider {
+        block.cache = extra.get("cache_control").and_then(cache_control_hint);
+    }
     block.extras = extras_of(origin, extra, verbatim);
     add_nested(&mut block.extras, "function", fn_extra, fn_verbatim);
     if let Some(literal) = literal {

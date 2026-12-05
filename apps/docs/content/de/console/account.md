@@ -1,7 +1,7 @@
 ---
 title: Konto und Sprache
 description: Schützen Sie Ihr Konto, melden Sie andere Browser ab und wählen Sie Design und Sprache.
-order: 11
+order: 19
 ---
 
 Ihr Konto finden Sie unter **Konto** im Menü am Fuß der Seitenleiste. Es hat diese Seiten:
@@ -65,7 +65,7 @@ Eine Sitzung endet nach 7 Tagen ohne Nutzung, spätestens nach 30 Tagen.
 
 ## Agenten verwalten
 
-Oben zeigt **Agenten** die Adresse des MCP-Servers mit den Zeichen von Claude, Cursor und GitHub Copilot; jedes zeigt, wie Sie den Server zu diesem Client hinzufügen. Für Claude fügt **Zu Claude hinzufügen** ihn als benutzerdefinierten Connector zu claude.ai, den Desktop- und Mobil-Apps und Cowork hinzu, und ein Befehl fügt ihn zu Claude Code hinzu. Darunter listet es jeden Agenten, den Sie autorisiert haben: seinen Namen und seine Modellfamilie, eine Zusammenfassung seiner Rechte, die Organisationen, die er erreicht, und wann er erstellt und zuletzt genutzt wurde. Wählen Sie einen Agenten, um seine Seite zu öffnen. Dort können Sie:
+Oben zeigt **Agenten** die Adresse des MCP-Servers mit den Zeichen von Claude, Grok Build (früher Cursor) und GitHub Copilot; jedes zeigt, wie Sie den Server zu diesem Client hinzufügen. Für Claude fügt **Zu Claude hinzufügen** ihn als benutzerdefinierten Connector zu claude.ai, den Desktop- und Mobil-Apps und Cowork hinzu, und ein Befehl fügt ihn zu Claude Code hinzu. Darunter listet es jeden Agenten, den Sie autorisiert haben: seinen Namen und seine Modellfamilie, eine Zusammenfassung seiner Rechte, die Organisationen, die er erreicht, und wann er erstellt und zuletzt genutzt wurde. Wählen Sie einen Agenten, um seine Seite zu öffnen. Dort können Sie:
 
 - ihn umbenennen;
 - seine Rechte im selben Editor wie auf der Zustimmungsseite ändern und dann **Rechte speichern** wählen;
@@ -161,6 +161,10 @@ Unter **Darstellung**:
 - **Sprache** ist automatisch, English, Deutsch oder 简体中文. Automatisch folgt der Sprache Ihres Browsers, oder Englisch, wenn die Konsole sie nicht hat. Kaeso speichert die Wahl in Ihrem Konto, sodass sie Ihnen in andere Browser folgt, und auch E-Mails von Kaeso verwenden sie.
 
 Produktnamen und Modell-IDs bleiben in jeder Sprache, wie sie sind.
+
+## Feedback senden
+
+**Feedback senden** im selben Menü schickt Kaesos Entwicklern ein Problem oder eine Idee. Wählen Sie **Problem**, **Idee** oder **Sonstiges**, schreiben Sie bis zu 2.000 Zeichen und entscheiden Sie, ob die Entwickler Ihnen per E-Mail antworten dürfen und ob technische Details angehängt werden: die Version, wie Kaeso läuft, Ihr Browser und System und die Seite ohne IDs. **Was gesendet wird** zeigt den genauen Text, bevor Sie ihn senden. Er geht über Ihre Installation an `update.kaeso.app` und braucht etwa eine Sekunde; danach zeigt der Dialog seine Referenz. Instanz-Admins können es ausschalten ([Feedback aus der Konsole](../self-hosting/feedback.md)).
 
 ## Organisation verlassen oder Konto löschen
 

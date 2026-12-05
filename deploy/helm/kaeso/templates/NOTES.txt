@@ -12,6 +12,6 @@ them, the provider keys stored in Kaeso can't be read. `helm uninstall` keeps th
 Once the gateway is ready, print the one-time setup link and open it:
 
   kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "kaeso.fullname" . }}-gateway
-  kubectl --namespace {{ .Release.Namespace }} exec deployment/{{ include "kaeso.fullname" . }}-gateway -- kaeso setup-link
+  kubectl --namespace {{ .Release.Namespace }} exec deployment/{{ include "kaeso.fullname" . }}-gateway -- kaeso-gateway setup-link
 
 Kaeso answers at {{ .Values.publicUrl }}.

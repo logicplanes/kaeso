@@ -1441,7 +1441,7 @@ async fn record_call(
     };
     // Counted where Analytics reads tool calls, as the MCP portal counts its own; reported calls
     // belong to no server of Kaeso's.
-    state.tool_usage.add(
+    state.usage.add_tool_call(
         row.started_at,
         source.org_id,
         source.project_id,

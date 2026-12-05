@@ -646,6 +646,7 @@ async fn admit_held(
         },
         unpriced: None,
         sends_audio: false,
+        runs_searches: false,
     };
     kaeso_server::services::limits::ValkeyLimits
         .admit(&env.app.state, &admission)

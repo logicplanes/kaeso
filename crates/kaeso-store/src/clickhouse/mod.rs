@@ -1,5 +1,7 @@
+pub mod feedback;
 pub mod logs;
 pub mod parts;
+pub mod prompts;
 pub mod tool_calls;
 
 use secrecy::{ExposeSecret, SecretString};
@@ -145,12 +147,77 @@ const MIGRATIONS: &[Migration] = &[
         name: "reasoning_effort",
         sql: include_str!("../../migrations/clickhouse/0022_reasoning_effort.sql"),
     },
+    Migration {
+        version: 23,
+        name: "request_feedback",
+        sql: include_str!("../../migrations/clickhouse/0023_request_feedback.sql"),
+    },
+    // What each `best` step of an alias's route chose and the numbers it chose by, as JSON;
+    // empty for a route without such a step and for requests logged before.
+    Migration {
+        version: 24,
+        name: "route_choices",
+        sql: include_str!("../../migrations/clickhouse/0024_route_choices.sql"),
+    },
+    // The prompt from the project's library a request was filled in from, with its version; the
+    // nil id, an empty name and version 0 for requests without one and those logged before.
+    Migration {
+        version: 25,
+        name: "prompts",
+        sql: include_str!("../../migrations/clickhouse/0025_prompts.sql"),
+    },
+    // The values a request gave its prompt's variables, as JSON; kept with the content, so a
+    // dataset item copied from the request can fill the prompt in again. Empty for requests
+    // without a prompt, those logged before and those whose content isn't kept.
+    Migration {
+        version: 26,
+        name: "prompt_variables",
+        sql: include_str!("../../migrations/clickhouse/0026_prompt_variables.sql"),
+    },
+    // The eval run a request was part of; nil for every other request.
+    Migration {
+        version: 27,
+        name: "eval_runs",
+        sql: include_str!("../../migrations/clickhouse/0027_eval_runs.sql"),
+    },
 ];
+
+// ClickHouse's client sets no timeouts of its own. A server that stops answering without closing
+// the connection (a hung process, a network that drops packets) would hold a read, and the
+// request waiting on it, until the kernel gives the connection up, or for good.
+pub const READ_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 
 #[derive(Clone)]
 pub struct ClickHouse {
     client: clickhouse::Client,
     database: String,
+    read_wait: std::time::Duration,
+}
+
+pub(crate) trait Bounded<T> {
+    fn bounded<'a>(self, ch: &ClickHouse) -> futures::future::BoxFuture<'a, Result<T, StoreError>>
+    where
+        Self: 'a,
+        T: 'a;
+}
+
+impl<T: Send, F> Bounded<T> for F
+where
+    F: std::future::Future<Output = Result<T, clickhouse::error::Error>> + Send,
+{
+    fn bounded<'a>(self, ch: &ClickHouse) -> futures::future::BoxFuture<'a, Result<T, StoreError>>
+    where
+        Self: 'a,
+        T: 'a,
+    {
+        let wait = ch.read_wait;
+        Box::pin(async move {
+            match tokio::time::timeout(wait, self).await {
+                Ok(read) => Ok(read?),
+                Err(_) => Err(StoreError::ClickHouse(clickhouse::error::Error::TimedOut)),
+            }
+        })
+    }
 }
 
 impl std::fmt::Debug for ClickHouse {
@@ -182,7 +249,15 @@ impl ClickHouse {
         Ok(ClickHouse {
             client,
             database: database.to_owned(),
+            read_wait: READ_WAIT,
         })
+    }
+
+    /// How long a read waits for ClickHouse before it fails as unavailable.
+    #[must_use]
+    pub fn with_read_wait(mut self, wait: std::time::Duration) -> ClickHouse {
+        self.read_wait = wait;
+        self
     }
 
     pub fn client(&self) -> &clickhouse::Client {
@@ -297,7 +372,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 42);
+        assert_eq!(all.len(), 49);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

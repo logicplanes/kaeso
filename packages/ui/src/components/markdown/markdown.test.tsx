@@ -174,7 +174,7 @@ describe("Markdown blocks", () => {
     const c = md(
       "# One\n\n## Two\n\n### Three\n\n#### Four\n\n" +
         Array.from({ length: 10 }, (_, i) => `${i + 1}. item`).join("\n") +
-        "\n\nRun `docker compose exec gateway kaeso openapi`.",
+        "\n\nRun `docker compose exec gateway kaeso-gateway openapi`.",
     );
     const sizes = [...c.querySelectorAll("h3, h4, h5, h6")].map((h) =>
       [...h.classList].filter((k) => k.startsWith("text-") || k.startsWith("font-")).join(" "),
@@ -183,6 +183,6 @@ describe("Markdown blocks", () => {
     expect(sizes[3]).toContain("font-medium");
     const numbers = [...c.querySelectorAll("ol > li > span")] as HTMLElement[];
     expect(numbers.map((n) => n.style.minWidth)).toEqual(Array(10).fill("2.5ch"));
-    expect(screen.getByText("docker compose exec gateway kaeso openapi")).toHaveClass("inline", "box-decoration-clone");
+    expect(screen.getByText("docker compose exec gateway kaeso-gateway openapi")).toHaveClass("inline", "box-decoration-clone");
   });
 });

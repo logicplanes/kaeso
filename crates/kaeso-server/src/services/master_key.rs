@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use kaeso_crypto::{CryptoError, KeyRing, Sealed};
 use kaeso_store::StoreError;
 use kaeso_store::pg::{
-    credentials, guardrails, mcp_connections, mcp_servers, oidc, totp, webhooks,
+    credentials, guardrails, kaeso_feedback, mcp_connections, mcp_servers, oidc, totp, webhooks,
 };
 use sqlx::PgPool;
 
@@ -173,6 +173,25 @@ pub async fn rewrap(pg: &PgPool, ring: &KeyRing) -> Result<RewrapReport, MasterK
             && webhooks::set_wrapped_key(
                 pg,
                 w.id,
+                &sealed.wrapped_key,
+                &new.wrapped_key,
+                &new.key_id,
+            )
+            .await?
+        {
+            report.rewrapped += 1;
+        }
+    }
+    for k in kaeso_feedback::all_sealed(pg).await? {
+        let sealed = Sealed {
+            ciphertext: k.ciphertext,
+            nonce: k.nonce,
+            wrapped_key: k.wrapped_key,
+            key_id: k.key_id,
+        };
+        if let Some(new) = kaeso_crypto::rewrap(ring, &sealed)?
+            && kaeso_feedback::set_wrapped_key(
+                pg,
                 &sealed.wrapped_key,
                 &new.wrapped_key,
                 &new.key_id,

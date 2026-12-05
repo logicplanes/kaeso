@@ -4,7 +4,7 @@ import { myMembership, providers as providerList, signedIn, whoAmI, without } fr
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, externalSource, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { errorGroup, listPage, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { logColumns } from "./columns";
 
@@ -193,13 +193,16 @@ describe("LogsPage", () => {
     await hoverReason(user, exportButton, "No requests match these filters");
   });
 
-  it("suggests widening the search when the filters match nothing", async () => {
+  it("suggests widening the search when the filters match nothing, and clears every filter at once", async () => {
     signedIn();
-    projectData();
+    projectData({ models: [catalogueModel()] });
     logsData();
-    await renderApp(projectPath("logs?failed=true"));
+    const { user, router } = await renderApp(projectPath("logs?range=7d&failed=true&status=429&model=claude-sonnet-4-5"));
     expect(await screen.findByText("No requests match these filters")).toBeInTheDocument();
     expect(screen.getByText("Remove a filter or widen the time range.")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ range: "7d" }));
+    expect(await screen.findByText("No requests in this range")).toBeInTheDocument();
   });
 
   it("explains that request logs are unavailable", async () => {
@@ -263,6 +266,34 @@ describe("LogsPage", () => {
     expect(within(toolbar).getByRole("group", { name: "Filter: Streaming" })).toHaveTextContent("Not streamed");
     expect(within(toolbar).getByRole("group", { name: "Filter: Source" })).toHaveTextContent("Playground");
     expect(within(toolbar).getByRole("combobox", { name: "Time range" })).toHaveTextContent("Last 7 days");
+  });
+
+  it("narrows to a prompt and its version, and offers the version only with a prompt", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ prompt: { id: "prompt_support", name: "support-reply", version: 1 } })] });
+    const { user, router } = await renderApp(projectPath("logs?prompt=support-reply&prompt_version=2"));
+    const toolbar = await screen.findByRole("toolbar", { name: "Filter requests" });
+    await waitFor(() => expect(lastQuery()).toMatchObject({ prompt: "support-reply", prompt_version: "2" }));
+    expect(within(toolbar).getByRole("group", { name: "Filter: Prompt" })).toHaveTextContent("support-reply");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Prompt version" })).toHaveTextContent("v2");
+    await user.click(screen.getByRole("button", { name: "Remove the Prompt filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(within(toolbar).queryByRole("group", { name: "Filter: Prompt version" })).not.toBeInTheDocument();
+
+    await router.navigate({ href: projectPath("logs?prompt_version=2") });
+    await waitFor(() => expect(lastQuery().prompt_version).toBeUndefined());
+
+    await router.navigate({ href: projectPath("logs?prompt=support-reply") });
+    await waitFor(() => expect(lastQuery()).toMatchObject({ prompt: "support-reply" }));
+    expect(lastQuery().prompt_version).toBeUndefined();
+    await screen.findByRole("row", { name: /key_web/ });
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(within(await screen.findByRole("menu", { name: "Add filter" })).getByRole("menuitem", { name: "Prompt version" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "v1" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ prompt: "support-reply", prompt_version: 1 }));
+    await user.click(screen.getByRole("button", { name: "Remove the Prompt version filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ prompt: "support-reply" }));
   });
 
   it("removes a filter from the URL and the request", async () => {
@@ -433,14 +464,54 @@ describe("LogsPage", () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ error_message: "Rate limit reached for gpt", error_kind: "rate_limited" }));
   });
 
-  it("shows no most common errors without failures to count, and says when they couldn't load", async () => {
+  it("keeps the room of three common errors and opens the rest on request, so the table under them never moves", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ status: 429 })],
+      errors: [1, 2, 3, 4, 5].map((n) => errorGroup({ example: `Upstream failure ${n}`, count: 10 - n })),
+    });
+    const { user, router } = await renderApp(projectPath("logs?failed=true"));
+    const list = await screen.findByRole("grid", { name: "Most common errors" });
+    await waitFor(() => expect(within(list).getAllByRole("row")).toHaveLength(3));
+    // The box's height comes from an invisible list of three rows shaped like these, whatever the answer holds.
+    const room = [...document.querySelectorAll(".invisible[aria-hidden]")].find((e) => e.querySelector("[role=grid]"));
+    expect(room?.querySelectorAll("[role=row]")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Show all 5" }));
+    expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(5);
+    await user.click(screen.getByRole("button", { name: "Show the most common" }));
+    expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(3);
+
+    // Opened, then a filter that leaves two: they go back into their room, with nothing more to show.
+    await user.click(screen.getByRole("button", { name: "Show all 5" }));
+    on("GET", "orgs/:org/projects/:project/logs/errors", page([errorGroup(), errorGroup({ example: "Upstream failure 9" })]));
+    await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 429 } } as never);
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Most common errors" })).getAllByRole("row")).toHaveLength(2));
+    expect(screen.getByRole("grid", { name: "Most common errors" }).closest(".absolute")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
+  });
+
+  it("stands three rows of the same shape in for the most common errors while they load", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/logs/errors", () => new Promise(() => {}));
+    await renderApp(projectPath("logs?failed=true"));
+    const list = await screen.findByRole("grid", { name: "Most common errors" });
+    expect(list).toHaveAttribute("aria-busy", "true");
+    expect(within(list).getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
+  });
+
+  it("says in the list's room when there are no failures to group, and when they couldn't load", async () => {
     signedIn();
     projectData();
     logsData({ rows: [logRow()] });
     const { router } = await renderApp(projectPath("logs?failed=true"));
     await screen.findByRole("grid", { name: "Requests" });
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/logs/errors")).toHaveLength(1));
-    expect(screen.queryByText("Most common errors")).not.toBeInTheDocument();
+    expect(await screen.findByText("No failures to group.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
     on("GET", "orgs/:org/projects/:project/logs/errors", apiError(503, "unavailable", "The request log is unavailable."));
     await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 500 } } as never);
     expect(await screen.findByText("The most common errors couldn't load.")).toBeInTheDocument();

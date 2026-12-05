@@ -69,7 +69,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 - **环境变量。** 每项设置都有一个，例如 `KAESO_LOG_LEVEL`。空变量视为未设置。
 - **TOML 文件。** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` 从文件读取设置，使用下表中的 TOML 键；`KAESO_CONFIG` 为空时不读取文件。环境变量优先于文件，不是设置的键会报错。[`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) 设置了除机密以外的每项设置。
 - **从文件读取机密。** 每个机密都可以改从 `<VARIABLE>_FILE` 指定的文件读取，例如 `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`。末尾的换行符会被忽略，两者同时设置会报错。
-- **启动时检查。** 设置缺失或无效时，网关不会启动。错误消息会指明该设置，但从不打印机密。`kaeso config check` 在不启动网关的情况下执行同样的检查（[网关不断重启](troubleshooting.md#网关不断重启)）。不对应任何设置的 `KAESO_` 变量会被忽略，并在日志中留下警告。
+- **启动时检查。** 设置缺失或无效时，网关不会启动。错误消息会指明该设置，但从不打印机密。`kaeso-gateway config check` 在不启动网关的情况下执行同样的检查（[网关不断重启](troubleshooting.md#网关不断重启)）。不对应任何设置的 `KAESO_` 变量会被忽略，并在日志中留下警告。
 
 | 类型 | 取值 |
 | --- | --- |
@@ -110,18 +110,27 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | --- | --- | --- | --- |
 | `KAESO_POSTGRES_URL`<br>`postgres.url` | 文本，机密 | 必填 | PostgreSQL 连接 URL。 |
 | `KAESO_POSTGRES_POOL_SIZE`<br>`postgres.pool_size` | 整数 | `20` | 每个网关实例的 PostgreSQL 连接池大小，至少为 1。后台任务运行时会在连接池之外另开最多 11 条连接，实例管理员每发起一次版本检查再多开一条。PostgreSQL 的 `max_connections` 须为每个实例同时容纳这两部分。 |
+| `KAESO_POSTGRES_TCP_KEEPALIVE`<br>`postgres.tcp_keepalive` | 文本 | `0` | PostgreSQL 连接静默多久后网关开始发送 TCP 保活探测，之后按同样的间隔发送；1s 到 1h，`0` 表示不发送。对会故障切换的 PostgreSQL，建议设为 `10s`（见[多个网关](scaling.md#postgresql-故障切换时)）。 |
+| `KAESO_POSTGRES_TCP_USER_TIMEOUT`<br>`postgres.tcp_user_timeout` | 文本 | `0` | 网关发往 PostgreSQL 的数据或保活探测最多可以多久得不到应答，超时后网关关闭该连接；1s 到 1h，`0` 表示使用系统的上限（约 15 分钟）。在仍有应答的服务器上运行的长语句永远不会被中断；对会故障切换的 PostgreSQL，建议设为 `30s`。 |
 | `KAESO_CLICKHOUSE_URL`<br>`clickhouse.url` | 文本，机密 | — | 带用户和密码的 ClickHouse HTTP URL，例如 `http://kaeso:secret@clickhouse:8123`。不设置或为空时关闭请求日志。 |
 | `KAESO_CLICKHOUSE_DATABASE`<br>`clickhouse.database` | 文本 | `kaeso` | 存放请求日志的 ClickHouse 数据库，由字母、数字和 `_` 组成。不存在时网关会创建它。 |
+| `KAESO_CLICKHOUSE_READ_TIMEOUT`<br>`clickhouse.read_timeout` | 文本 | `120s` | 读取请求日志或其分析数据时等待 ClickHouse 的最长时间，超时即失败；1s 到 1h。这样，停止应答的 ClickHouse 不会让控制台的请求一直挂起。如果大型安装上较长的分析时间范围需要更多时间，请调大此值。 |
 | `KAESO_VALKEY_URL`<br>`valkey.url` | 文本，机密 | 必填 | 带密码的 Valkey（或 Redis）URL，例如 `redis://:secret@valkey:6379`。 |
 | `KAESO_VALKEY_KEY_PREFIX`<br>`valkey.key_prefix` | 文本 | `kaeso:` | 每个 Valkey 键和频道的前缀，便于相互信任的多个安装共用一个 Valkey。 |
 | `KAESO_VALKEY_CA`<br>`valkey.ca` | 文本 | 未设置 | 签发 Valkey 服务器证书的机构的 PEM，用于机构为私有的 `rediss://` URL，托管数据库通常如此。 |
+
+网关每次使用连接池中的 PostgreSQL 连接之前都会检查它，最多 2 秒。没有应答的连接（例如故障切换后旧服务器的连接悬而未断）会连同在它之前打开的所有连接一起关闭，请求改用新连接：只需等待这 2 秒一次，而不会失败。连接在 30 分钟后更换，以便网关连到服务器的新地址；空闲 5 分钟后也会更换。如果请求在读取当前登录者或其在组织中的权限时连接中断，网关会在另一个连接上再读一次；写入从不发送两次，因为 PostgreSQL 可能在应答丢失之前已经执行了它。
+
+故障切换之后，旧主库可能以备库身份重新上线：它会应答，但不接受写入。网关不会保留通往 `transaction_read_only` 为 `on` 的服务器的新连接：请求最多等待 5 秒，等待一个接受写入的服务器，然后得到 503。PostgreSQL 以只读为由拒绝的第一次写入同样得到 503，随后网关会更换在它之前打开的所有连接，因此地址一旦指向新主库，后续写入就会到达新主库。
+
+如果语句运行期间服务器的主机或网络消失，就不会再有任何返回，连错误也没有；默认情况下，该语句会一直等下去。设置 `KAESO_POSTGRES_TCP_KEEPALIVE` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT`（例如 `10s` 和 `30s`）后，TCP 会在用户超时后结束这样的连接，请求得到 503。PostgreSQL 会故障切换到另一台主机时，请开启这两项。它们默认关闭，因为会让每条语句都付出代价：开启后，网关自行打开每个 PostgreSQL 连接，再通过内存中的套接字交给其数据库库。在 PostgreSQL 与网关位于同一主机的测量中，每次往返约多 75 到 160 微秒，高负载下每秒语句数减半。模型请求很少用到 PostgreSQL，因此主要由控制台和后台任务承担这部分开销。在 PgBouncer 或其他代理之后，超时只能看到代理，因此只有代理本身消失时才会结束连接。两者在 Kaeso 镜像所运行的 Linux 上生效；为 macOS 或 Windows 构建的网关会忽略它们。
 
 ### 主密钥
 
 | 变量<br>TOML 键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | 文本，机密 | 必填 | 格式为 `id:base64,…` 的主密钥，当前使用的排在最前。用 `kaeso master-key generate` 生成（[备份和主密钥](backups.md)）。 |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | 文本 | 未设置 | 在还没有用户时，网关每次启动都会把一次性设置链接发到此地址，供无法在 shell 中运行 `kaeso setup-link` 的安装使用。每个发出的链接在完成设置或 `kaeso setup-link` 打印新链接之前都有效，多个网关同时启动时也是如此；需要 `mail.transport` 为 `smtp`（[首次启动](how-it-works.md#首次启动)）。 |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | 文本，机密 | 必填 | 格式为 `id:base64,…` 的主密钥，当前使用的排在最前。用 `kaeso-gateway master-key generate` 生成（[备份和主密钥](backups.md)）。 |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | 文本 | 未设置 | 在还没有用户时，网关每次启动都会把一次性设置链接发到此地址，供无法在 shell 中运行 `kaeso-gateway setup-link` 的安装使用。每个发出的链接在完成设置或 `kaeso-gateway setup-link` 打印新链接之前都有效，多个网关同时启动时也是如此；需要 `mail.transport` 为 `smtp`（[首次启动](how-it-works.md#首次启动)）。 |
 
 ### 电子邮件
 
@@ -144,7 +153,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_AUTH_PASSWORD`<br>`auth.password` | 布尔 | `true` | 允许用邮箱和密码登录。 |
 | `KAESO_AUTH_MAGIC_LINK`<br>`auth.magic_link` | 布尔 | `true` | 允许用邮件中的链接登录。 |
 | `KAESO_AUTH_DEMO_USER`<br>`auth.demo_user` | 文本 | — | 将实例变为公开的只读演示：填写一个现有用户的邮箱，每位访客都以该用户身份登录。每位访客只能看到自己的会话，任何内容都无法更改，模型 API 和 MCP 关闭（[运行公开演示](installation.md#运行公开演示)）。 |
-| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | 布尔 | `false` | 允许向私有地址和回环地址发出 OIDC 请求，用于部署在您自己网络中的身份提供商。仅在允许组织管理员借网关访问您内部网络的情况下开启。链路本地地址和云元数据地址（例如 `169.254.169.254`）始终被拒绝。 |
+| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | 布尔 | `false` | 允许向私有地址和回环地址发出 OIDC 请求和读取 SAML 元数据，用于部署在您自己网络中的身份提供商。仅在允许组织管理员借网关访问您内部网络的情况下开启。链路本地地址和云元数据地址（例如 `169.254.169.254`）始终被拒绝。 |
 
 ### 法律页面
 
@@ -179,7 +188,7 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_KPMR_SYNC`<br>`kpmr.sync` | 布尔 | `true` | 从 KPMR（Kaeso Provider & Model Registry）获取模型数据。没有互联网的实例请关闭，此时使用内置快照。 |
 | `KAESO_KPMR_URL`<br>`kpmr.url` | 文本 | `https://kpmr.kaeso.app/v1/catalogue` | 从哪里获取 KPMR 目录：KPMR 或其镜像。必须使用 `https`，localhost 上可用 `http`；重定向必须留在同一主机并使用 `https`，最多 3 次。 |
 | `KAESO_KPMR_INTERVAL`<br>`kpmr.interval` | 文本 | `auto` | 多久向 KPMR 询问一次变更：`auto` 跟随目录的 `refresh_seconds`，限定在 5 分钟到 24 小时之间；也可设为至少 5 分钟的时长，例如 `6h`。更短的时长会让网关在启动时停止。 |
-| `KAESO_KPMR_PUBLIC_KEYS`<br>`kpmr.public_keys` | 文本 | — | 除 KPMR 内置密钥外还要信任的密钥，以逗号分隔，每个为 `<key id>:<base64 Ed25519 public key>`，用于您自己的注册表；签名无法由任何受信任密钥验证的目录会被拒绝。 |
+| `KAESO_KPMR_PUBLIC_KEYS`<br>`kpmr.public_keys` | 文本 | — | 除 KPMR 内置密钥外还要信任的密钥，以逗号分隔，每个为 `<key id>:<base64 Ed25519 public key>` 或 `<key id>:ml-dsa-87:<base64 ML-DSA-87 public key>`；目录必须对其密钥 ID 下列出的每种算法都带有有效签名，因此以 `kpmr-2026-10:ml-dsa-87:…` 加入 KPMR 的 ML-DSA-87 密钥后，该签名即成为必需。 |
 
 ### 汇率
 
@@ -200,6 +209,8 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 | `KAESO_UPDATES_MODE`<br>`updates.mode` | 文本 | `manual` | 新实例通过更新器获取更新的方式：`manual`，由实例管理员逐次启动；或 `automatic`，在更新窗口内自动安装。 |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | 文本 | `https://update.kaeso.app/v1/releases.json` | 版本列表的来源：update.kaeso.app，或以 GitHub Releases API 格式响应的镜像。 |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | 文本 | `compose` | Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose），或由 [Helm chart](platforms/kubernetes.md) 设置的 `helm`。控制台的**更新**页面会显示对应的更新命令。 |
+| `KAESO_USAGE_REPORT`<br>`usage_report` | 布尔 | — | 匿名[使用报告](usage-report.md)，每天在版本检查之后发送一次。未设置时，在实例管理员于控制台中同意之前不会发送任何内容；`on` 不经询问即发送，适用于无人登录的实例；`off` 从不发送，也不会询问。`updates.check` 关闭时也不发送。 |
+| `KAESO_FEEDBACK`<br>`feedback` | 布尔 | `true` | 在控制台的账户菜单中提供**发送反馈**；网关把每条消息签名后转发给版本服务器（[来自控制台的反馈](feedback.md)）。关闭后隐藏；`updates.check` 关闭时也会隐藏。实例管理员也可以在控制台中关闭。 |
 | `KAESO_UPDATER_URL`<br>`updater.url` | 文本 | `http://updater:8081` | 更新器的地址。 |
 | `KAESO_UPDATER_TOKEN`<br>`updater.token` | 文本，机密 | — | 网关和更新器共享的令牌，至少 32 个字符。没有它，网关从不调用更新器。 |
 
@@ -350,6 +361,22 @@ Webhook 的地址由组织管理员选择，因此网关会像对待 MCP 服务�
 | `KAESO_LOGS_BUFFER_SIZE`<br>`logs.buffer_size` | 文本 | `256MiB` | 等待写入 ClickHouse 的请求日志行所占内存。超出时丢弃最旧的行。 |
 | `KAESO_LOGS_FLUSH_INTERVAL`<br>`logs.flush_interval` | 文本 | `1s` | 网关把等待中的行写入 ClickHouse 的间隔。 |
 | `KAESO_LOGS_FLUSH_ROWS`<br>`logs.flush_rows` | 整数 | `5000` | 等待的行数达到此值时立即写入，至少为 1。 |
+
+### 用量暂存区
+
+| 变量<br>TOML 键 | 类型 | 默认值 | 作用 |
+| --- | --- | --- | --- |
+| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | 文本 | `/var/lib/kaeso/spool` | 网关在此文件夹中记录尚未写入 PostgreSQL 的用量，供它停止或被终止后启动的下一个网关使用：一个绝对路径，或 `off`。 |
+
+网关每 10 秒把统计到的用量写入 PostgreSQL，开始停止后改为每秒一次。在此之前，每个请求的用量还会在 50 毫秒内写入此文件夹中的日志并同步到磁盘，日志位于网关自己的文件夹中，网关运行期间一直锁定该文件夹。停止的最后阶段，它与请求日志的最后一次写入同时进行，最多再尝试写入 PostgreSQL 10 秒。届时 PostgreSQL 仍未接收的用量（因为无法连接或写入冲突）会留在日志中。被 `SIGKILL` 或因内存耗尽而终止的网关同样会留下日志，最多丢失最后 50 毫秒的用量。下一个使用该文件夹启动的网关会在后台写入已不再运行的网关留下的用量，并删除它们的日志；仍在运行的网关的日志不会被动用。PostgreSQL 会把每次用量写入的 ID 保留 30 天，因此两个网关都写入的用量，或者网关在停止前刚写入的用量，只计一次。PostgreSQL 无法连接期间，其间统计到的用量作为一次写入等待，因此日志随使用中的项目、密钥和模型数量增长，而不是随请求数量增长。
+
+| 模板 | 暂存区 |
+| --- | --- |
+| Compose 包、Coolify、Dokploy、CapRover | 卷 `kaeso_gateway_spool`（CapRover：`<app>-gateway-spool`），由所有网关共享 |
+| [Kubernetes](platforms/kubernetes.md#用量暂存区) | Pod 自己的文件夹，除非 `gateway.usageSpool.existingClaim` 指定了一个 claim |
+| AWS、Google Cloud、Fly.io、Render、Railway、DigitalOcean | `off`：这些平台上没有比实例存活更久的磁盘。挂载一个卷并把文件夹指向它即可开启 |
+
+暂存区关闭，或网关无法写入该文件夹时，停止的最后阶段 PostgreSQL 仍未接收的用量会丢失，被终止的网关最多丢失最后 10 秒的用量。网关会在日志中记录行数，并计入 `kaeso_usage_rows_dropped_total`；无法写入该文件夹的网关会在每次启动时在日志中说明（[指标](monitoring.md#指标)）。暂存文件包含带项目、密钥和成员 ID 的用量计数，从不包含请求内容。
 
 ### 追踪
 

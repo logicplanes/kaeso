@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -38,41 +38,116 @@ function files(dir) {
   });
 }
 
-export function extract() {
-  const keys = new Map();
-  const problems = [];
-  for (const file of files(SRC).filter((f) => !f.endsWith(join("i18n", "rich.tsx")))) {
+const literal = (n) => n && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n));
+
+function resolveImport(from, spec) {
+  const base = spec.startsWith("~/") ? join(SRC, spec.slice(2)) : spec.startsWith(".") ? join(dirname(from), spec) : undefined;
+  if (!base) return undefined;
+  return [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")].find((f) => existsSync(f) && statSync(f).isFile());
+}
+
+// Each source file's texts (the t() and tRich() calls of a file that imports them from ~/i18n), the files it imports,
+// statically or when used, and the route id it passes to createFileRoute.
+function scan() {
+  const found = new Map();
+  for (const file of files(SRC)) {
     const text = readFileSync(file, "utf8");
-    if (!/\bt\(/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-    const imported = source.statements.some(
-      (s) =>
-        ts.isImportDeclaration(s) &&
-        /(^~\/i18n(\/rich)?$|^\.\.?(\/\.\.)*\/i18n(\/rich)?$|^\.\/index$)/.test(s.moduleSpecifier.text) &&
-        s.importClause?.namedBindings &&
-        ts.isNamedImports(s.importClause.namedBindings) &&
-        s.importClause.namedBindings.elements.some((e) => e.name.text === "t" || e.name.text === "tRich"),
-    );
-    if (!imported) continue;
+    const translates =
+      !file.endsWith(join("i18n", "rich.tsx")) &&
+      source.statements.some(
+        (s) =>
+          ts.isImportDeclaration(s) &&
+          /(^~\/i18n(\/rich)?$|^\.\.?(\/\.\.)*\/i18n(\/rich)?$|^\.\/index$)/.test(s.moduleSpecifier.text) &&
+          s.importClause?.namedBindings &&
+          ts.isNamedImports(s.importClause.namedBindings) &&
+          s.importClause.namedBindings.elements.some((e) => e.name.text === "t" || e.name.text === "tRich"),
+      );
+    const entry = { calls: [], imports: new Set(), route: undefined };
     const where = (node) => `${relative(root, file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     const visit = (node) => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && (node.expression.text === "t" || node.expression.text === "tRich")) {
-        const [key, english] = node.arguments;
-        const literal = (n) => n && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n));
-        if (!literal(key) || !literal(english)) problems.push(`${where(node)}: t() takes a literal key and literal English`);
-        else if (!KEY.test(key.text) || !AREAS.includes(key.text.split(".")[0]))
-          problems.push(`${where(node)}: "${key.text}" is not <area>.<words> with an area of ${AREAS.join(", ")}`);
-        else {
-          const seen = keys.get(key.text);
-          if (seen && seen.english !== english.text) problems.push(`${where(node)}: "${key.text}" is "${seen.english}" at ${seen.where}; one key, one English`);
-          else if (!seen) keys.set(key.text, { english: english.text, where: where(node) });
-        }
+      const from =
+        (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) || (ts.isExportDeclaration(node) && !node.isTypeOnly)
+          ? node.moduleSpecifier
+          : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+            ? node.arguments[0]
+            : undefined;
+      const imported = literal(from) && resolveImport(file, from.text);
+      if (imported) entry.imports.add(imported);
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        const name = node.expression.text;
+        if (translates && (name === "t" || name === "tRich")) entry.calls.push({ node, where: where(node) });
+        if (name === "createFileRoute" && literal(node.arguments[0])) entry.route = node.arguments[0].text;
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
+    found.set(file, entry);
   }
+  return found;
+}
+
+export function extract(scanned = scan()) {
+  const keys = new Map();
+  const problems = [];
+  for (const { calls } of scanned.values())
+    for (const { node, where } of calls) {
+      const [key, english] = node.arguments;
+      if (!literal(key) || !literal(english)) problems.push(`${where}: t() takes a literal key and literal English`);
+      else if (!KEY.test(key.text) || !AREAS.includes(key.text.split(".")[0]))
+        problems.push(`${where}: "${key.text}" is not <area>.<words> with an area of ${AREAS.join(", ")}`);
+      else {
+        const seen = keys.get(key.text);
+        if (seen && seen.english !== english.text) problems.push(`${where}: "${key.text}" is "${seen.english}" at ${seen.where}; one key, one English`);
+        else if (!seen) keys.set(key.text, { english: english.text, where });
+      }
+    }
   return { keys, problems };
+}
+
+const ROUTES = join(SRC, "routes");
+// Everything a page draws before its own route's texts are in: the entry, the root and signed-in frames, and src/shell,
+// whose pending and error views stand in for a page that is still loading or failed. The shared words go with them.
+const SHELL = [join(SRC, "main.tsx"), join(ROUTES, "__root.tsx"), join(ROUTES, "_app.tsx")];
+const SHARED = join(SRC, "i18n", "common.ts");
+
+// The texts each language loads at start (the shell) and with each route: every text a route's file can reach through
+// its imports, those it loads later included, less the shell's. Another route's file ends the walk; that route brings
+// its own texts.
+export function catalogPlan(scanned = scan()) {
+  const reach = (start) => {
+    const seen = new Set();
+    const walk = (file) => {
+      if (seen.has(file) || (file !== start && file.startsWith(ROUTES) && !SHELL.includes(file))) return;
+      seen.add(file);
+      for (const next of scanned.get(file)?.imports ?? []) walk(next);
+    };
+    walk(start);
+    return seen;
+  };
+  const textsOf = (reached) =>
+    new Set(
+      [...reached].flatMap((f) =>
+        (scanned.get(f)?.calls ?? [])
+          .map(({ node }) => node.arguments[0])
+          .filter(literal)
+          .map((k) => k.text),
+      ),
+    );
+  const shellFiles = [...SHELL, SHARED, ...[...scanned.keys()].filter((f) => f.startsWith(join(SRC, "shell") + sep))];
+  const shell = new Set(shellFiles.flatMap((f) => [...textsOf(reach(f))]));
+  const routes = new Map();
+  const problems = [];
+  for (const [file, { route }] of scanned) {
+    if (!file.startsWith(ROUTES) || SHELL.includes(file)) continue;
+    if (route === undefined) {
+      problems.push(`${relative(root, file)}: a route file names its route with createFileRoute("…")`);
+      continue;
+    }
+    const texts = [...textsOf(reach(file))].filter((k) => !shell.has(k)).sort();
+    if (texts.length) routes.set(route, { file: relative(root, file).split(sep).join("/"), texts });
+  }
+  return { shell: [...shell].sort(), routes, problems };
 }
 
 const read = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {});
@@ -126,6 +201,7 @@ export const SAME_AS_ENGLISH = new Set([
   "logs.inspector.microseconds",
   "logs.param.topK",
   "logs.param.topP",
+  "org.sso.oidc",
   "org.webhooks.formatSlack",
   "orgHome.defaultGateway",
   "orgHome.mcp.headerValuePlaceholder",
@@ -160,7 +236,9 @@ export function styleProblems(locale, key, english, translated) {
 }
 
 export function check({ write = false } = {}) {
-  const { keys, problems } = extract();
+  const scanned = scan();
+  const { keys, problems } = extract(scanned);
+  problems.push(...catalogPlan(scanned).problems);
   const byArea = new Map(AREAS.map((a) => [a, new Map()]));
   for (const [key, { english }] of keys) byArea.get(key.split(".")[0]).set(key, english);
   for (const area of AREAS) {

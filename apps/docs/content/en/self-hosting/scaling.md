@@ -13,10 +13,20 @@ Every gateway of an install reads the same PostgreSQL, Valkey and ClickHouse, an
 | Shared through | What |
 | --- | --- |
 | PostgreSQL | Users, sessions, organizations, projects, keys, catalogues, limits, usage and audit logs; a session signed in on one gateway is valid on every other |
-| Valkey | Rate, token and budget counters, so a limit holds across all gateways; the [response cache](../console/response-cache.md); reasoning continuity; the shared caches of keys, catalogues and settings, with invalidations every gateway receives within a second; which [alias route](../concepts/alias-routes.md#steps-that-are-skipped) steps just failed, so one gateway's failed call spares the others |
+| Valkey | Rate, token and budget counters, so a limit holds across all gateways; the [response cache](../console/response-cache.md); reasoning continuity; the shared caches of keys, catalogues and settings, with invalidations every gateway receives within a second; which [alias route](../concepts/alias-routes.md#steps-that-are-skipped) steps just failed, so one gateway's failed call spares the others; the measurements [best steps](../concepts/alias-routes.md#best) compare by |
 | PostgreSQL locks | Background jobs: the KPMR sync, update checks, notifications and cleanups run on one gateway at a time, never once per gateway |
+| PostgreSQL leases | [Eval](../console/evals.md) calls: the gateway sending one holds it for a minute and renews that while the call runs; when the lease runs out, because that gateway stopped, another sends the call |
 
-Each gateway keeps to itself only what belongs to its process: the request log rows it writes every second and the usage it records every 10 seconds, its memory budget for translating streams, and its metrics. Scrape every gateway's `/metrics`; the counters add up ([health and metrics](monitoring.md#metrics)).
+Each gateway keeps to itself only what belongs to its process: the request log rows it writes every second, the usage it records every 10 seconds, the best steps' measurements it writes twice a second, its memory budget for translating streams, and its metrics. Each journals the usage it hasn't written yet in a folder of its own in the [usage spool](configuration.md#usage-spool), which the Compose package's gateways share; a gateway that starts writes what stopped or killed ones left there. It also counts the requests it is sending to each model, which `least_busy` best steps compare. Scrape every gateway's `/metrics`; the counters add up ([health and metrics](monitoring.md#metrics)).
+
+> [!IMPORTANT]
+> Keep the gateways' clocks in sync, such as with NTP, to well within a minute. A gateway reads another's eval leases by its own clock, so one whose clock runs a minute ahead sends calls that another gateway is still sending.
+
+## When PostgreSQL fails over
+
+Point `KAESO_POSTGRES_URL` at an address that follows the primary, such as a managed database's writer endpoint or a name your failover tool moves. Each gateway then finds the new primary by itself: it replaces connections to a server that stopped answering or takes no writes. Requests that need PostgreSQL get a 503 until the address reaches the new primary.
+
+Also set `KAESO_POSTGRES_TCP_KEEPALIVE=10s` and `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`. Without them, a statement that was running when the old primary's host vanished waits for good; with them, it fails after 30 seconds. They cost every statement some time, so they are off by default ([databases](configuration.md#databases)).
 
 ## In the Compose package
 
@@ -27,7 +37,7 @@ echo GATEWAY_REPLICAS=2 >> .env
 docker compose up -d --wait
 ```
 
-Compose starts `gateway-1`, `gateway-2` and so on, each with its own memory and process limits ([container limits](configuration.md#container-limits)). Caddy resolves `gateway` through Docker's DNS every second, sends each request to the gateway with the fewest open connections, and skips one that fails for 5 seconds. `docker compose exec gateway` reaches the first one, which is enough for `kaeso setup-link` and the other commands.
+Compose starts `gateway-1`, `gateway-2` and so on, each with its own memory and process limits ([container limits](configuration.md#container-limits)). Caddy resolves `gateway` through Docker's DNS every second, sends each request to the gateway with the fewest open connections, and skips one that fails for 5 seconds. `docker compose exec gateway` reaches the first one, which is enough for `kaeso-gateway setup-link` and the other commands.
 
 The updater handles every replica: it stops all of them, then starts the new ones one by one and waits for each to be healthy, so no old gateway runs against a database the new one is migrating ([the updater](upgrades.md#the-updater)).
 

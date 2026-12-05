@@ -371,7 +371,15 @@ pub(super) fn encode_messages(
         if m.extras.form_flag(DIALECT, RAW_ITEM)
             && let [Block::Unknown(item)] = m.blocks.as_slice()
         {
-            items.push(Node::raw(&item.raw));
+            let mut node = Node::raw(&item.raw);
+            if node.get_str("type").as_deref() == Some("custom_tool_call")
+                && node
+                    .get_str("id")
+                    .is_some_and(|id| super::parts::is_kaeso_id(&id))
+            {
+                node.remove("id");
+            }
+            items.push(node);
             continue;
         }
         let empty_at = m
@@ -439,6 +447,7 @@ pub(super) fn encode_messages(
                         && super::parts::reasoning_sendable(r)
                         && (names.takes_openai_encrypted_reasoning()
                             || !super::parts::has_openai_encryption(r))
+                        && !super::parts::unsealed_for_a_sealing_target(r, target)
                         && (!stateless
                             || r.opaque_of(OpaqueKind::OpenAiEncryptedReasoning).is_some()) =>
                 {

@@ -8,7 +8,7 @@ import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { AliasView } from "~/api/generated/types";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
-import { t } from "~/i18n";
+import { locale, t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { DeleteAliasDialog } from "./delete-alias-dialog";
@@ -17,6 +17,11 @@ import { routeSummary } from "./route-summary";
 const MODEL_FIELD = "model";
 
 const shadowText = (name: string) => t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name });
+
+const clashText = (others: string[]) =>
+  t("models.alias.nameClashHint", "Apps that send a display name can't tell this alias from {others}; only case, `_` or `-` differ, so rename one.", {
+    others: new Intl.ListFormat(locale(), { type: "conjunction" }).format(others.map((name) => `\`${name}\``)),
+  });
 
 export function AliasesTab({ org, project, canManage }: { org: string; project: string; canManage: boolean }) {
   const needs = useNeedsRight(org, project);
@@ -31,41 +36,42 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
   const list = aliases.data ?? [];
   return (
     <>
-      {aliases.isPending ? (
-        <List aria-label={t("models.aliases", "Aliases")} items={[]} loading />
-      ) : aliases.isError ? (
+      {aliases.isError ? (
         <LoadFailed query={aliases} title={t("models.alias.loadFailed", "The aliases couldn't load")} />
-      ) : list.length === 0 ? (
-        <Empty
-          icon={icons.alias}
-          title={t("models.alias.empty", "No aliases yet")}
-          description={tRich("models.alias.emptyHint", "A name like {name} that apps send as {field}; it falls back when a model fails.", {
-            name: <Code>{t("models.alias.nameExample", "fast")}</Code>,
-            field: <Code>{MODEL_FIELD}</Code>,
-          })}
-          actions={
-            <>
-              <Button
-                variant="primary"
-                leadingIcon={icons.add}
-                disabled={!canManage}
-                {...(canManage ? {} : { disabledReason: needs("models.manage") })}
-                onClick={create}
-              >
-                {t("models.createAlias", "Create alias")}
-              </Button>
-              <Link variant="action" href={docsPage("/concepts/alias-routes")} external>
-                {t("models.alias.readAbout", "Read about aliases")}
-              </Link>
-            </>
-          }
-        />
       ) : (
         <List
           aria-label={t("models.aliases", "Aliases")}
+          loading={aliases.isPending}
+          ghost={{ meta: 1 }}
+          empty={
+            <Empty
+              title={t("models.alias.empty", "No aliases yet")}
+              description={tRich("models.alias.emptyHint", "A name like {name} that apps send as {field}; it falls back when a model fails.", {
+                name: <Code>{t("models.alias.nameExample", "fast")}</Code>,
+                field: <Code>{MODEL_FIELD}</Code>,
+              })}
+              actions={
+                <>
+                  <Button
+                    variant="primary"
+                    leadingIcon={icons.add}
+                    disabled={!canManage}
+                    {...(canManage ? {} : { disabledReason: needs("models.manage") })}
+                    onClick={create}
+                  >
+                    {t("models.createAlias", "Create alias")}
+                  </Button>
+                  <Link variant="action" href={docsPage("/concepts/alias-routes")} external>
+                    {t("models.alias.readAbout", "Read about aliases")}
+                  </Link>
+                </>
+              }
+            />
+          }
           onOpen={(item) => open(item.id)}
           items={list.map((a) => {
             const removed = a.models.some((m) => !m.target);
+            const clash = a.spelled_like.length > 0;
             return {
               id: a.id,
               textValue: a.name,
@@ -75,7 +81,7 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                   {routeSummary(a.route, models)}
                 </Text>
               ),
-              ...(removed || a.shadows_model
+              ...(removed || a.shadows_model || clash
                 ? {
                     meta: (
                       <span className="flex items-center gap-6">
@@ -84,6 +90,13 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                           <Tooltip content={shadowText(a.name)}>
                             <Badge tone="warning" tabIndex={0}>
                               {t("models.alias.shadowsModel", "Shadows a model")}
+                            </Badge>
+                          </Tooltip>
+                        )}
+                        {clash && (
+                          <Tooltip content={clashText(a.spelled_like)}>
+                            <Badge tone="warning" tabIndex={0}>
+                              {t("models.alias.nameClash", "Name clash")}
                             </Badge>
                           </Tooltip>
                         )}

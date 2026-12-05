@@ -26,7 +26,7 @@ order: 3
 
 | 值 | 填写内容 |
 | --- | --- |
-| `KAESO_MASTER_KEYS` | 用 `docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate` 生成的主密钥，同时保存在密码管理器中 |
+| `KAESO_MASTER_KEYS` | 用 `docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate` 生成的主密钥，同时保存在密码管理器中 |
 | `KAESO_SETUP_EMAIL` | 您的邮箱地址；网关会把设置链接发到这里 |
 | `KAESO_SMTP_HOST`、`KAESO_SMTP_USER`、`KAESO_SMTP_PASSWORD`、`KAESO_SMTP_FROM` | 您的 SMTP 服务器（[邮件](../email.md)） |
 | `KAESO_CLICKHOUSE_URL` | 用于请求日志的 ClickHouse HTTP URL，含用户名和密码；留空则关闭请求日志 |
@@ -38,7 +38,8 @@ order: 3
 1. 生成主密钥，并保存在密码管理器中：
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. 打开 [Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/logicplanes/kaeso/tree/prod&refcode=881255e24b11)。App Platform 从 `prod` 分支读取规范，该分支是最新版本。

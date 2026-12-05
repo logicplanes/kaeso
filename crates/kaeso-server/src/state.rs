@@ -35,7 +35,6 @@ pub struct Inner {
     pub limits: Arc<dyn crate::model_api::hooks::Limits>,
     pub sink: Arc<dyn crate::model_api::hooks::Sink>,
     pub usage: crate::services::usage::Batch,
-    pub tool_usage: crate::services::usage::ToolBatch,
     pub distrusted: crate::services::limits::Distrusted,
     pub rebuilds: crate::services::limits::Rebuilds,
     pub charging: crate::services::limits::Charging,
@@ -45,9 +44,15 @@ pub struct Inner {
     /// The clients webhook deliveries go through.
     pub webhooks: crate::services::webhooks::Http,
     pub in_flight: crate::model_api::in_flight::InFlight,
+    pub running: crate::services::running::Running,
+    /// When this gateway process started, on [`Inner::clock`].
+    pub started_at: time::OffsetDateTime,
+    pub evals: crate::services::evals::Flights,
+    pub recent_input: crate::services::recent_input::RecentInput,
     pub translating: crate::model_api::memory::Budget,
     pub availability: crate::services::availability::Recall,
     pub cooldowns: crate::services::cooldowns::Cooldowns,
+    pub measurements: crate::services::measurements::Measurements,
     pub dns: Arc<dyn crate::services::dns::TxtLookup>,
     pub accounts: crate::services::provider_accounts::Endpoints,
     pub google_tokens: crate::services::google_auth::GoogleTokens,
@@ -72,6 +77,14 @@ pub struct Parts {
 }
 
 impl AppState {
+    pub(crate) fn downgrade(&self) -> std::sync::Weak<Inner> {
+        Arc::downgrade(&self.0)
+    }
+
+    pub(crate) fn upgrade(gateway: &std::sync::Weak<Inner>) -> Option<AppState> {
+        gateway.upgrade().map(AppState)
+    }
+
     pub fn new(p: Parts) -> AppState {
         let caches = Caches::new(&p.valkey, &p.keyring);
         let response_cache = crate::services::response_cache::Shared::new(&p.keyring);
@@ -88,6 +101,14 @@ impl AppState {
             crate::services::webhooks::Http::new(p.config.webhooks.allowed_networks.clone());
         caches.listen(&p.valkey);
         p.valkey.keep_healthy();
+        let journal = p.config.usage.spool().and_then(|dir| {
+            crate::services::usage::spool::Journal::open(&dir)
+                .inspect_err(|e| {
+                    tracing::warn!(error = %e, dir = %dir.display(), "the usage spool folder can't be written: usage of a gateway that is killed or stops while PostgreSQL is away would be lost; set KAESO_USAGE_SPOOL_DIR to a folder on a volume");
+                })
+                .ok()
+        });
+        let started_at = p.clock.now();
         AppState(Arc::new(Inner {
             config: p.config,
             pg: p.pg,
@@ -136,8 +157,7 @@ impl AppState {
             sink: p
                 .sink
                 .unwrap_or_else(|| Arc::new(crate::services::logs::Recorder)),
-            usage: crate::services::usage::Batch::default(),
-            tool_usage: crate::services::usage::ToolBatch::default(),
+            usage: crate::services::usage::Batch::new(journal),
             distrusted: crate::services::limits::Distrusted::default(),
             rebuilds: crate::services::limits::Rebuilds::default(),
             charging: crate::services::limits::Charging::default(),
@@ -145,9 +165,14 @@ impl AppState {
             otel,
             webhooks,
             in_flight: crate::model_api::in_flight::InFlight::default(),
+            running: crate::services::running::Running::default(),
+            started_at,
+            evals: crate::services::evals::Flights::default(),
+            recent_input: crate::services::recent_input::RecentInput::default(),
             translating,
             availability: crate::services::availability::Recall::default(),
             cooldowns: crate::services::cooldowns::Cooldowns::default(),
+            measurements: crate::services::measurements::Measurements::default(),
             dns: p
                 .dns
                 .unwrap_or_else(|| Arc::new(crate::services::dns::SystemResolver::default())),

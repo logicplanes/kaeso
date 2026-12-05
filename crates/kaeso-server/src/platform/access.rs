@@ -35,7 +35,9 @@ use crate::state::AppState;
 const WHILE_SCHEDULED: &[&str] = &["/orgs/{org}/restore"];
 // RFC 8058 one-click unsubscribes come from mail providers without `Origin`; the signed token in
 // the link is the authority, so a forged request can do nothing the link's holder couldn't.
-const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe"];
+// A SAML answer is posted by the browser from the identity provider's page, so its `Origin` is
+// the provider's; the provider's signature on the assertion is the authority there.
+const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe", "/auth/saml/{org}/acs"];
 pub const AGENT_NEEDS_SESSION: &str = "Agents can't do this; it needs a console session.";
 const SESSION_ONLY: &str = "Only a console session can do this; API keys and agents can't.";
 const ORG_REFUSES_AGENTS: &str = "This organization doesn't allow agents; ask one of its admins.";
@@ -51,8 +53,8 @@ pub enum Access {
     Org(OrgRight),
     OrgSession(OrgRight),
     Project(ProjectRight),
-    // A project right whose handler then takes only a console session, such as the Playground's:
-    // documented for sessions alone, so no agent gets a tool for it.
+    // A project right for console sessions only, such as the Playground's: API keys and agents are
+    // refused here, as for `OrgSession`, and it is documented for sessions alone.
     ProjectSession(ProjectRight),
 }
 
@@ -562,7 +564,9 @@ async fn check(
                 Caller::Session(_) => org_scope(state, &ctx, org, None, changes_org).await?,
                 Caller::OrgKey(_) | Caller::ProjectKey(_) | Caller::Agent(_) => {
                     let scope = match &ctx.caller {
-                        Caller::Agent(a) => agent_scope(state, a, org, None, changes_org).await?,
+                        Caller::Agent(a) => {
+                            agent_scope(state, a, ctx.ip, org, None, changes_org).await?
+                        }
                         _ => key_scope(state, &ctx, org, None).await?,
                     };
                     if session_only {
@@ -587,10 +591,17 @@ async fn check(
                 Caller::OrgKey(_) | Caller::ProjectKey(_) => {
                     key_scope(state, &ctx, org, Some(project)).await?
                 }
-                Caller::Agent(a) => agent_scope(state, a, org, Some(project), changes_org).await?,
+                Caller::Agent(a) => {
+                    agent_scope(state, a, ctx.ip, org, Some(project), changes_org).await?
+                }
                 Caller::Anonymous => return Err(ApiError::Authentication("Sign in first.".into())),
             };
             let project_scope = project_scope.ok_or_else(|| ApiError::not_found("project"))?;
+            if matches!(access, Access::ProjectSession(_))
+                && !matches!(ctx.caller, Caller::Session(_))
+            {
+                return Err(ApiError::PermissionDenied(SESSION_ONLY.into()));
+            }
             if !project_scope.rights.contains(right) {
                 return Err(refused(&ctx.caller, Right::Project(right), "project"));
             }
@@ -618,12 +629,12 @@ pub(crate) async fn rights_in(
         Caller::OrgKey(_) | Caller::ProjectKey(_) => {
             key_scope(state, &ctx.0, org, Some(project)).await
         }
-        Caller::Agent(a) => agent_scope(state, a, org, Some(project), false).await,
+        Caller::Agent(a) => agent_scope(state, a, ctx.ip, org, Some(project), false).await,
         Caller::Anonymous => return Ok(None),
     };
     match found {
         Ok((_, scope)) => Ok(scope.map(|s| s.rights)),
-        Err(ApiError::NotFound(_)) => Ok(None),
+        Err(ApiError::NotFound(_) | ApiError::AddressNotAllowed(_)) => Ok(None),
         Err(e) => Err(e),
     }
 }
@@ -703,6 +714,9 @@ async fn authenticate(state: &AppState, req: &Parts, ip: Option<IpAddr>) -> ApiR
             }
             Ok(KeyCaller::Project(k)) => Ok(Caller::ProjectKey(k)),
             Ok(KeyCaller::Org(k)) => Ok(Caller::OrgKey(k)),
+            Err(refusal @ keys::Refusal::Address(_)) => {
+                Err(ApiError::PermissionDenied(refusal.message().into()))
+            }
             Err(refusal) => {
                 metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "api_key", "reason" => "refused").increment(1);
                 Err(ApiError::Authentication(refusal.message().into()))
@@ -784,8 +798,7 @@ async fn key_scope(
             "organization"
         }));
     }
-    let mut conn = state.pg.acquire().await?;
-    let found = members::access_context(&mut conn, org.uuid(), None, project.map(|p| p.uuid()))
+    let found = members::access_context(&state.pg, org.uuid(), None, project.map(|p| p.uuid()))
         .await?
         .ok_or_else(|| ApiError::not_found("organization"))?;
     let project_scope = match (found.project, project) {
@@ -815,6 +828,7 @@ async fn key_scope(
 pub(crate) async fn agent_scope(
     state: &AppState,
     agent: &AgentCaller,
+    ip: Option<IpAddr>,
     org: OrgId,
     project: Option<ProjectId>,
     changes: bool,
@@ -823,9 +837,8 @@ pub(crate) async fn agent_scope(
         .grant
         .org(org.uuid())
         .ok_or_else(|| ApiError::not_found("organization"))?;
-    let mut conn = state.pg.acquire().await?;
     let found = members::access_context(
-        &mut conn,
+        &state.pg,
         org.uuid(),
         Some(agent.user_id()),
         project.map(|p| p.uuid()),
@@ -838,11 +851,10 @@ pub(crate) async fn agent_scope(
         .map(super::grants::org_from_store)
         .transpose()?
         .ok_or_else(|| ApiError::not_found("organization"))?;
-    let policy = kaeso_store::pg::agents::org_policy(&mut *conn, org.uuid())
+    let policy = kaeso_store::pg::agents::org_policy(&state.pg, org.uuid())
         .await?
         .map(|p| OrgPolicy::from_store(&p))
         .ok_or_else(|| ApiError::not_found("organization"))?;
-    drop(conn);
     if !policy.allowed {
         return Err(ApiError::PermissionDenied(ORG_REFUSES_AGENTS.into()));
     }
@@ -850,6 +862,15 @@ pub(crate) async fn agent_scope(
         return Err(ApiError::OrgScheduledForDeletion);
     }
     require_policy(state, &agent.sign_in, Area::of_org(&found.org)).await?;
+    let project_networks = found
+        .project
+        .as_ref()
+        .map_or(&[][..], |p| p.allowed_networks.as_slice());
+    if keys::person_token_excluded_by(ip, &found.org.allowed_networks, project_networks).is_some() {
+        return Err(ApiError::AddressNotAllowed(keys::agent_not_allowed_from(
+            ip,
+        )));
+    }
     let rights = agent_org_rights(grant.effective(), access.rights, policy.max);
     let every_project = grant
         .every_project()
@@ -1010,9 +1031,8 @@ async fn org_scope(
     let Caller::Session(session) = &ctx.caller else {
         return Err(ApiError::Authentication("Sign in first.".into()));
     };
-    let mut conn = state.pg.acquire().await?;
     let found = members::access_context(
-        &mut conn,
+        &state.pg,
         org.uuid(),
         Some(session.user_id),
         project.map(|p| p.uuid()),

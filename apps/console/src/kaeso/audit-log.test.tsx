@@ -132,13 +132,18 @@ describe("AuditLog", () => {
     expect(target).toBe("minmax(152px,");
   });
 
-  it("sizes the action to the names in view", async () => {
-    orgLog([auditEvent({ id: "evt_key", action: "key.create", target_kind: "key", target_id: "key_web" })]);
-    await renderApp(PATH);
-
-    const grid = await table();
-    await within(grid).findByText("Key created");
-    expect((within(grid).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns).toMatch(/^140px 168px 152px minmax\(152px, 1fr\)/);
+  it("sizes the action column for every action's name, so it keeps its width while rows arrive and whatever they say", async () => {
+    orgLog([]);
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", ORG_LOG, () => late);
+    const drawn = renderApp(PATH);
+    const header = () => (within(screen.getByRole("grid")).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns;
+    await waitFor(() => expect(header()).toMatch(/^140px 168px 264px minmax\(152px, 1fr\)/));
+    answer(paged([auditEvent({ id: "evt_key", action: "key.create", target_kind: "key", target_id: "key_web" })]));
+    await drawn;
+    await within(await table()).findByText("Key created");
+    expect(header()).toMatch(/^140px 168px 264px minmax\(152px, 1fr\)/);
   });
 
   it("on a phone, keeps who acted as a named picture and shortens the time", async () => {
@@ -276,7 +281,7 @@ describe("AuditLog", () => {
     orgLog([]);
     const { user, router } = await renderApp(`${PATH}?from=2026-10-01&to=2026-10-03`);
 
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
     expect(screen.getByText("Remove a filter or widen the days.")).toBeInTheDocument();
     expect(logQuery()).toContainEqual({ from: "2026-10-01T00:00:00.000Z", to: "2026-10-04T00:00:00.000Z", limit: "100" });
 
@@ -311,7 +316,7 @@ describe("AuditLog", () => {
     signedIn({ session: whoAmI({ timezone: "Asia/Tokyo", memberships: [membership({ rights: ALL_ORG_RIGHTS })] }) });
     const { user, router } = await renderApp(`${PATH}?from=2026-10-01&to=2026-10-03`);
 
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
     expect(logQuery()).toContainEqual({ from: "2026-09-30T15:00:00.000Z", to: "2026-10-03T15:00:00.000Z", limit: "100" });
     await user.click(screen.getByRole("button", { description: "Days" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Choose a date range" })).getByRole("option", { name: "Today" }));
@@ -530,7 +535,7 @@ describe("AuditLog", () => {
     on("GET", "orgs/:org/members", paged([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper", email: null } })]));
     const { user, router } = await renderApp(`${PATH}?actor=${OTHER_USER}&action=key.create`);
 
-    expect(await screen.findByText("No events match")).toBeInTheDocument();
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
     const actor = screen.getByRole("combobox", { name: "Actor" });
     await waitFor(() => expect(actor).toHaveValue("Grace Hopper"));
     await user.clear(actor);
@@ -549,6 +554,16 @@ describe("AuditLog", () => {
     await user.type(target, "key_web");
     await user.tab();
     await waitFor(() => expect(router.state.location.search).toMatchObject({ target: "key_web" }));
+  });
+
+  it("clears every filter, the target too, from the empty state that nothing matches", async () => {
+    orgLog([]);
+    const { user, router } = await renderApp(`${PATH}?actor=${OTHER_USER}&action=key.create&target=key_web&from=2026-10-01&to=2026-10-03&by_agents=true`);
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(screen.getByRole("searchbox", { name: "Target id" })).toHaveValue("");
+    expect(await screen.findByText("No events yet")).toBeInTheDocument();
   });
 
   it("removes the target filter at once with Clear search or Escape", async () => {

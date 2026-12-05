@@ -200,6 +200,7 @@ Jeder Schlüssel ist vorhanden und `null`, bis der Anbieter ihn ankündigt. `sta
 | `tiers` | Preise für lange Kontexte, das niedrigste `context_above` zuerst, oder leer ([Stufen für lange Kontexte](#stufen-für-lange-kontexte)) |
 | `above_200k` | Eine ältere Form der Preise für lange Kontexte, für ältere Leser behalten und oft `null`. Lesen Sie `tiers`, das die genaue Schwelle hat |
 | `per_unit` | Preise je Bild, Sekunde oder anderer Einheit, für Medienmodelle ([Preise je Einheit](#preise-je-einheit)) |
+| `per_unit_strict` | Preise je Einheit mit Bedingungen oder Einheiten, die ältere Gateways nicht kennen ([strikte Preise je Einheit](#strikte-preise-je-einheit)) |
 
 ### Stufen für lange Kontexte
 
@@ -231,12 +232,32 @@ Medienmodelle listen Preise in `per_unit`: was ein Bild, eine Sekunde Video oder
 | `minimum_seconds` | Die kürzeste abgerechnete Länge für eine Zeiteinheit |
 | `estimate` | `true`, wo der Anbieter nur eine Schätzung veröffentlicht |
 
+### Strikte Preise je Einheit
+
+Ein Gateway liest einen Preis, dessen Bedingung es nicht kennt, als hätte der Preis keine, und würde so einen teureren Fall zum günstigeren Preis abrechnen. KPMR listet solche Preise deshalb in `per_unit_strict`. Ältere Gateways lesen die Liste nicht und lassen das Modell ohne Preis. Ein Gateway, das sie liest, wendet die Liste nur an, wenn es jedes Feld und jeden Wert jedes Eintrags kennt; sonst lässt es die ganze Liste weg. `per_unit` bleibt für sich allein richtig.
+
+Ein Eintrag hat jedes Feld von `per_unit` und diese:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `per` | Auch `million_video_tokens`: die Video-Token, die der Anbieter meldet und die bei Seedance auch das Eingabevideo zählen |
+| `of` | Auch `session`: die Länge einer Echtzeitsitzung, mit `per` als `second`, `minute` oder `hour` |
+| `mode` | Der Generierungsmodus, für den er gilt, so geschrieben wie beim Anbieter, etwa `pro` bei Kling oder `reference_to_video` bei HeyGen |
+| `style` | Der Bildstil, für den er gilt, etwa `vector_illustration` bei Recraft |
+| `voice_control` | Ob er für Video gilt, dessen Sprache Stimmen nutzt, die die Anfrage nennt |
+| `input_video` | Ob er für Anfragen gilt, die ein Video senden |
+| `max_pixels` | Die meisten Pixel, Breite mal Höhe, eines Bildes, für das er gilt |
+| `duration_above` | Die Länge in Sekunden, die ein Clip, für den er gilt, überschreitet |
+
+KPMR listet jeden Fall so, wie der Anbieter ihn listet, dazu den Standard des Anbieters für eine Bedingung, die eine Anfrage weglassen kann. So kommen die Preise von Seedance nach Auflösung und Eingabevideo mit den Preisen für 720p ohne Auflösung, weil BytePlus dann 720p erzeugt.
+
 ## Wie das Gateway ihn liest
 
 Das Gateway liest nur die Anbieter, die es aufruft, und prüft jedes Modell für sich:
 
 - **Ein Modell, das es nicht lesen kann, überspringt es**, und der Rest des Katalogs gilt trotzdem. Das ist ein Modell, dessen Schlüssel von seiner `id` abweicht, dessen `pricing.unit` nicht `usd_per_million_tokens` ist oder dessen Preis keine Dezimalzahl von 0 bis 1.000.000 ist.
 - **Eine Stufe oder eine Linie, die es nicht lesen kann, lässt es weg**, nie das Modell oder den Anbieter.
+- **Ein strikter Preis, den es nicht anwenden kann, lässt die ganze Liste `per_unit_strict` des Modells weg**, sodass das Modell nur seine übrigen Preise behält, wie auf einem älteren Gateway.
 - **Einen Katalog in einem anderen Format** lehnt es ganz ab, und die verwendeten Daten bleiben.
 - **Die Werte speisen den Katalog jedes Projekts** als Werte von KPMR, die ein Projekt überschreiben kann ([Modelle und Aliasse](../console/models-and-aliases.md#werte-eines-modells-ändern)).
 

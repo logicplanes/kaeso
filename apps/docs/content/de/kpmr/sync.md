@@ -41,14 +41,14 @@ Ein Intervall unter 5 Minuten, etwa `1m` oder `0`, hält das Gateway beim Start 
 KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m: set KAESO_KPMR_INTERVAL=5m or longer, or `interval = "5m"` under `[kpmr]` in the configuration file, or remove it for `auto`
 ```
 
-`kaeso config check` gibt denselben Fehler aus, ohne das Gateway zu starten ([Das Gateway startet immer wieder neu](../self-hosting/troubleshooting.md#das-gateway-startet-immer-wieder-neu)).
+`kaeso-gateway config check` gibt denselben Fehler aus, ohne das Gateway zu starten ([Das Gateway startet immer wieder neu](../self-hosting/troubleshooting.md#das-gateway-startet-immer-wieder-neu)).
 
 ## Jetzt synchronisieren
 
 Um den Katalog sofort abzurufen, etwa nachdem KPMR einen Preis korrigiert hat, wählen Sie **Jetzt synchronisieren** auf der Karte **Modelldaten** unter **Instanz** › **System** ([Instanzverwaltung](../console/instance-administration.md#system-prüfen)), oder führen Sie dies auf dem Server aus:
 
 ```bash
-docker compose exec gateway kaeso kpmr sync
+docker compose exec gateway kaeso-gateway kpmr sync
 ```
 
 Der Befehl gibt aus, was sich geändert hat, und jedes Gateway der Installation übernimmt die neuen Daten:
@@ -61,7 +61,7 @@ Hat KPMR nichts Neues, gibt er `The model data is current: KPMR has nothing new.
 
 ## Was das Gateway übernimmt
 
-Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `application/vnd.kaeso.kpmr+json; version=1` und sendet `User-Agent: kaeso-gateway/<version>`; Daten der Installation gehen nicht mit. Weiterleitungen müssen auf demselben Host bleiben und dürfen `https` nicht verlassen, höchstens drei. Ein Abruf, der länger als 60 Sekunden dauert, oder ein Dokument über 64 MiB scheitert.
+Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `application/vnd.kaeso.kpmr+json; version=1` und sendet `User-Agent: kaeso-gateway` ohne Version; Daten der Installation gehen nicht mit. Weiterleitungen müssen auf demselben Host bleiben und dürfen `https` nicht verlassen, höchstens drei. Ein Abruf, der länger als 60 Sekunden dauert, oder ein Dokument über 64 MiB scheitert.
 
 Übernimmt das Gateway einen neuen Katalog:
 
@@ -73,9 +73,9 @@ Schlägt ein Versuch fehl, bleiben die verwendeten Daten in Gebrauch, und **Inst
 
 ## Signaturen und vertrauenswürdige Schlüssel
 
-KPMR signiert jeden Katalog mit Ed25519 und sendet die Signatur im Header `KPMR-Signature` als `keyid=<key id>, ed25519=<signature>`, über die genauen Bytes des Bodys. Das Gateway vertraut dem eingebauten Schlüssel von KPMR, `kpmr-2026-10`, und den Schlüsseln in `kpmr.public_keys`. Es lehnt einen Katalog ab, der nicht signiert ist, mit einem Schlüssel signiert ist, dem es nicht vertraut, oder dessen Signatur nicht passt, und behält die Daten, die es hat.
+KPMR signiert jeden Katalog mit Ed25519 und sendet die Signatur im Header `KPMR-Signature` als `keyid=<key id>, ed25519=<signature>`, über die genauen Bytes des Bodys. Es kann zusätzlich mit ML-DSA-87 signieren, der Post-Quanten-Signatur aus FIPS 204, und sendet dann auch `KPMR-Signatures: ed25519=<key id>:<signature>, ml-dsa-87=<key id>:<signature>`; `KPMR-Signature` bleibt für ältere Gateways und Werkzeuge, wie er ist. Das Gateway vertraut dem eingebauten Schlüssel von KPMR, `kpmr-2026-10`, und den Schlüsseln in `kpmr.public_keys`. Schlüssel mit derselben ID sind ein Unterzeichner: Ein Katalog dieses Unterzeichners braucht eine gültige Signatur jedes Algorithmus, für den das Gateway unter dieser ID einen Schlüssel hat. Sobald Sie den ML-DSA-87-Schlüssel von KPMR als `kpmr-2026-10:ml-dsa-87:<base64 key>` hinzufügen, wird ein Katalog ohne seine ML-DSA-87-Signatur also abgelehnt, als wäre er nicht signiert ([Post-Quanten-Kryptografie](../self-hosting/post-quantum.md)). Das Gateway lehnt einen Katalog ab, der nicht signiert ist, mit einem Schlüssel signiert ist, dem es nicht vertraut, oder dessen Signatur nicht passt, und behält die Daten, die es hat.
 
-Die Signatur macht einen Spiegel sicher: Er darf den Katalog von überall ausliefern, solange er die Antwort von KPMR Byte für Byte mit ihrem Header `KPMR-Signature` weitergibt, etwa als zwischenspeichernder Reverse Proxy, der die Header behält. Eine statische Kopie der Datei hat keinen Signatur-Header und wird abgelehnt. Betreiben Sie eine eigene Registry, tragen Sie ihren öffentlichen Schlüssel als `<key id>:<base64 Ed25519 public key>` in `kpmr.public_keys` ein.
+Die Signatur macht einen Spiegel sicher: Er darf den Katalog von überall ausliefern, solange er die Antwort von KPMR Byte für Byte mit ihrem Header `KPMR-Signature` weitergibt, etwa als zwischenspeichernder Reverse Proxy, der die Header behält. Eine statische Kopie der Datei hat keinen Signatur-Header und wird abgelehnt. Betreiben Sie eine eigene Registry, tragen Sie ihren öffentlichen Schlüssel als `<key id>:<base64 Ed25519 public key>` in `kpmr.public_keys` ein, und ihren ML-DSA-87-Schlüssel unter derselben ID als `<key id>:ml-dsa-87:<base64 key>`. Mit ML-DSA-87 sind die Header etwa 6,5 KB groß: Ein Spiegel gibt beide weiter, und ein Proxy davor muss Antwort-Header dieser Größe durchlassen, etwa nginx mit `proxy_buffer_size 16k`.
 
 ## Ohne Internetzugang
 

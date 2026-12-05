@@ -61,6 +61,8 @@ pub(crate) const SHUTDOWN_FLUSH_INTERVAL: Duration = Duration::from_secs(1);
 const METRICS_SHUTDOWN_GRACE: Duration = Duration::from_secs(1);
 const IN_FLIGHT_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
 const LOG_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
+const USAGE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(10);
+const REPLICA_LEAVE_WAIT: Duration = Duration::from_secs(10);
 const TRACE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 const OVERDUE_ANSWER_WAIT: Duration = Duration::from_secs(1);
 const METRICS_MAX_CONNECTIONS: usize = 64;
@@ -90,14 +92,21 @@ pub async fn prepare(config: Config) -> Result<AppState, ServeError> {
 
 pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppState, ServeError> {
     let keyring = KeyRing::parse(&config.master_keys)?;
-    let pool = pg::connect(&config.postgres.url, config.postgres.pool_size)?;
+    let pool = pg::connect(
+        &config.postgres.url,
+        config.postgres.pool_size,
+        config.postgres.tcp(),
+    )?;
     migrate_postgres(&pool).await?;
     crate::services::master_key::check(&pool, &keyring).await?;
     let clickhouse = config
         .clickhouse
         .url
         .as_ref()
-        .map(|url| ClickHouse::new(url, &config.clickhouse.database))
+        .map(|url| {
+            ClickHouse::new(url, &config.clickhouse.database)
+                .map(|ch| ch.with_read_wait(config.clickhouse.read_timeout))
+        })
         .transpose()?;
     let valkey = Valkey::new(
         &config.valkey.url,
@@ -121,12 +130,14 @@ pub async fn prepare_with(config: Config, overrides: Overrides) -> Result<AppSta
         dns: overrides.dns,
         accounts: overrides.accounts,
     });
+    pg::usage_report::seed(&state.pg).await?;
+    crate::services::usage::spool::spawn_journal(&state);
     crate::services::kpmr::init(&state).await?;
     crate::services::exchange_rates::load(&state).await?;
     Ok(state)
 }
 
-/// `kaeso mail test`: sends a test email with the mailer the settings describe, without a
+/// `kaeso-gateway mail test`: sends a test email with the mailer the settings describe, without a
 /// database, and gives what the mail server answered when it refused.
 pub async fn send_test_email(config: &Config, to: &str) -> Result<(), MailError> {
     send_test_email_with(config, mail_transport(config), to).await
@@ -259,15 +270,19 @@ pub async fn run(
     let shutdown = CancellationToken::new();
     crate::services::kpmr::spawn_reloader(&state);
     spawn_clickhouse_migrations(state.clone(), shutdown.clone());
-    crate::jobs::spawn_all(&state, &shutdown);
+    let beat = crate::jobs::spawn_all(&state, &shutdown);
     let flushing = CancellationToken::new();
     spawn_usage_flusher(state.clone(), shutdown.clone(), flushing.clone());
+    crate::services::usage::spool::spawn_replay(state.clone());
     crate::services::logs::spawn_writer(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
     state.caches.spawn_keep_warm(shutdown.clone());
+    crate::services::running::publish::spawn(state.clone(), shutdown.clone());
+    crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 
     crate::setup::announce(&state).await;
+    crate::services::usage_report::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.
     crate::services::updates::report_available(&state).await;
 
@@ -280,10 +295,14 @@ pub async fn run(
     let app = crate::app::router(state.clone());
     let metrics_app = crate::metrics::router(metrics);
     let trigger = shutdown.clone();
+    let closing = state.running.closing();
+    let stopping = state.clone();
     tokio::spawn(async move {
         signal.await;
         tracing::info!("shutting down: no new connections; waiting for in-flight requests");
         trigger.cancel();
+        closing.cancel();
+        stopping.evals.close();
     });
     let header_read_timeout = config.server.header_read_timeout;
     let (public, internal) = tokio::join!(
@@ -319,12 +338,17 @@ pub async fn run(
         tracing::error!(open, "requests could not record their outcome at shutdown");
     }
     flushing.cancel();
-    match crate::services::usage::flush(&state).await {
-        Ok(n) => tracing::info!(rows = n, "usage written"),
-        Err(e) => tracing::error!(error = %e, "cannot write the last usage at shutdown"),
-    }
-    let written = crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT).await;
-    let left = state.logs.len();
+    // Usage goes to PostgreSQL and logs to ClickHouse: each gets its own window, side by side, so
+    // the stop takes no longer than with one of them.
+    let (usage, written, (), _) = tokio::join!(
+        crate::services::usage::flush_at_shutdown(&state, USAGE_FLUSH_SHUTDOWN_WAIT),
+        crate::services::logs::flush_all(&state, LOG_FLUSH_SHUTDOWN_WAIT),
+        state.measurements.write(&state.valkey, state.clock.now()),
+        // Out of the replica count before the pool closes; a beat stuck on PostgreSQL can't hold the stop.
+        tokio::time::timeout(REPLICA_LEAVE_WAIT, beat),
+    );
+    tracing::info!(rows = usage.written, "usage written");
+    let left = state.logs.held();
     if left > 0 {
         tracing::error!(
             written,
@@ -529,7 +553,7 @@ async fn serve_connection(
     });
     let mut builder = Builder::clone(&builder);
     builder.http1().timer(ConnectionTimer::default());
-    // ElevenLabs' realtime sockets upgrade the connection (RFC 6455, section 4.2.2).
+    // Realtime sessions upgrade the connection (RFC 6455, section 4.2.2).
     let connection = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     let mut connection = std::pin::pin!(connection);
     let deadline = tokio::time::sleep(first_request_within);

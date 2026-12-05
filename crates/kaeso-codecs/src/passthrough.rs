@@ -7,6 +7,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::codec::{EgressCtx, EncodeCtx, sealed};
+use crate::cost::Pricer;
 use crate::keepalive;
 use crate::openai_chat::profile::ReplyReasoning;
 use crate::openai_chat::response::{ReasoningOutput, chat_reasoning_output};
@@ -65,6 +66,9 @@ pub trait StreamPassthrough: Send + sealed::Sealed {
     fn encode_error(&mut self, err: &KppError) -> Vec<u8>;
     fn keepalive(&mut self) -> Vec<u8>;
     fn summary(&self) -> PassthroughSummary;
+    /// The output deltas counted so far, as [`summary`](StreamPassthrough::summary) has them,
+    /// without copying the stream's id, model and usage, so it can be read after every chunk.
+    fn tally(&self) -> PassthroughTally;
 }
 
 /// Returns a same-dialect passthrough handler when the stream can be forwarded directly without
@@ -78,6 +82,9 @@ pub fn for_stream(
         return None;
     }
     if !egress.tool_names.is_empty() || !egress.tool_ids.is_empty() {
+        return None;
+    }
+    if crate::cross::sealed_reasoning(&egress.target(dialect)) {
         return None;
     }
     match dialect {
@@ -96,24 +103,28 @@ pub fn for_stream(
                 }
             );
             let running = crate::openai_chat::asks_running_usage(encode.request.as_deref());
-            Some(Box::new(ChatPassthrough::new(
-                egress,
-                include_usage,
-                running,
-            )))
+            let mut pass = ChatPassthrough::new(egress, include_usage, running);
+            pass.state.pricer.clone_from(&encode.pricer);
+            Some(Box::new(pass))
         }
         DialectId::OpenAiResponses => {
             if crate::openai_responses::response::excludes_reasoning(encode.request.as_deref()) {
                 return None;
             }
-            if !crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
-                .is_empty()
+            if crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
+                .renames_calls(egress.responses_profile.custom_tools)
             {
                 return None;
             }
-            Some(Box::new(ResponsesPassthrough::new(egress)))
+            let mut pass = ResponsesPassthrough::new(egress);
+            pass.state.pricer.clone_from(&encode.pricer);
+            Some(Box::new(pass))
         }
-        DialectId::AnthropicMessages => Some(Box::new(AnthropicPassthrough::new(egress))),
+        DialectId::AnthropicMessages => {
+            let mut pass = AnthropicPassthrough::new(egress);
+            pass.state.pricer.clone_from(&encode.pricer);
+            Some(Box::new(pass))
+        }
         _ => None,
     }
 }
@@ -518,6 +529,7 @@ struct ChatPassthrough {
 
 struct ChatState {
     origin: Origin,
+    pricer: Option<Pricer>,
     include_usage: bool,
     running_usage_asked: bool,
     reasons_first: bool,
@@ -547,6 +559,7 @@ impl ChatPassthrough {
             framer: RawSseFramer::new(),
             state: ChatState {
                 origin: ctx.origin(DialectId::OpenAiChat),
+                pricer: None,
                 include_usage,
                 running_usage_asked,
                 reasons_first: !ctx.chat_profile.reply.reasoning_fields.is_empty(),
@@ -805,9 +818,34 @@ impl ChatState {
                 }
             }
         }
-        // The chunk goes on with the usage so far where the provider counted only its own.
-        let rewritten = summed.as_ref().and_then(|sum| {
-            let data = chunk_with_usage(&frame.data, UsageOut::Set(sum.as_raw()))?;
+        // The chunk goes on with the usage so far where the provider counted only its own. Only
+        // a usage the choice has finished by is the one Kaeso bills, so only a usage chunk of
+        // its own from then on says the cost; every other usage loses a cost the provider wrote.
+        let billed = self.finished || finishes;
+        let (own_usage, alone) = match (&self.pricer, &decoded_usage, tap.usage) {
+            (Some(pricer), Some(decoded), Some(sent)) if self.include_usage => {
+                let counts = summed.as_ref().map_or(sent, |sum| sum.as_raw());
+                let price = |last: bool| {
+                    crate::cost::priced_raw(
+                        counts,
+                        last.then_some(decoded),
+                        pricer,
+                        crate::cost::SNAKE,
+                    )
+                };
+                let alone = (billed && !choices_empty)
+                    .then(|| price(true))
+                    .flatten()
+                    .and_then(|usage| chunk_with_usage(&frame.data, UsageOut::Set(&usage)));
+                (price(billed && choices_empty), alone)
+            }
+            _ => (None, None),
+        };
+        let usage_out = own_usage
+            .as_deref()
+            .or_else(|| summed.as_ref().map(|sum| sum.as_raw()));
+        let rewritten = usage_out.and_then(|usage| {
+            let data = chunk_with_usage(&frame.data, UsageOut::Set(usage))?;
             let mut bytes = Vec::new();
             write_frame(&data, raw, frame.has_non_plain_framing, &mut bytes)
                 .then_some((data, bytes))
@@ -927,7 +965,7 @@ impl ChatState {
             && has_non_null_usage
             && tap.choices.as_ref().is_some_and(|c| !c.is_empty())
         {
-            if let Some(chunk) = usage_chunk(data) {
+            if let Some(chunk) = usage_chunk(alone.as_deref().unwrap_or(data)) {
                 self.usage_chunk = Some(chunk);
             }
             if !self.running_usage_asked
@@ -1131,6 +1169,12 @@ impl StreamPassthrough for ChatPassthrough {
             tally,
         }
     }
+
+    fn tally(&self) -> PassthroughTally {
+        let mut tally = self.state.tally;
+        tally.final_usage |= self.state.running_usage.is_some();
+        tally
+    }
 }
 
 // ---------- OpenAI Responses passthrough ----------
@@ -1142,6 +1186,7 @@ struct ResponsesPassthrough {
 
 struct ResponsesState {
     origin: Origin,
+    pricer: Option<Pricer>,
     id: String,
     model: String,
     usage: Usage,
@@ -1163,6 +1208,7 @@ impl ResponsesPassthrough {
             framer: RawSseFramer::new(),
             state: ResponsesState {
                 origin: ctx.origin(DialectId::OpenAiResponses),
+                pricer: None,
                 id: String::new(),
                 model: String::new(),
                 usage: Usage::default(),
@@ -1335,6 +1381,7 @@ impl ResponsesState {
                         .and_then(|d| d.reason.as_deref()),
                     has_calls,
                 );
+                let mut priced = None;
                 if let Some(u_raw) = w.usage {
                     match crate::openai_responses::response::decode_usage(u_raw, &self.origin) {
                         Ok(mut u) => {
@@ -1345,6 +1392,19 @@ impl ResponsesState {
                             if searches > 0 {
                                 u.web_searches = Some(searches);
                             }
+                            priced = self.pricer.as_ref().and_then(|pricer| {
+                                let usage = crate::cost::priced_raw(
+                                    u_raw,
+                                    Some(&u),
+                                    pricer,
+                                    crate::cost::SNAKE,
+                                )?;
+                                crate::cost::with_member(
+                                    &frame.data,
+                                    &["response", "usage"],
+                                    &usage,
+                                )
+                            });
                             self.usage = u;
                             self.tally.final_usage = true;
                         }
@@ -1361,7 +1421,9 @@ impl ResponsesState {
                 step.saw_output = true;
                 step.ended = true;
                 step.events = step.events.saturating_add(1);
-                out.extend_from_slice(raw);
+                if !priced.is_some_and(|data| write_frame(&data, raw, true, out)) {
+                    out.extend_from_slice(raw);
+                }
             }
             Some(
                 "response.output_text.delta"
@@ -1536,6 +1598,10 @@ impl StreamPassthrough for ResponsesPassthrough {
             tally: self.state.tally,
         }
     }
+
+    fn tally(&self) -> PassthroughTally {
+        self.state.tally
+    }
 }
 
 // ---------- Anthropic Messages passthrough ----------
@@ -1547,6 +1613,7 @@ struct AnthropicPassthrough {
 
 struct AnthropicState {
     origin: Origin,
+    pricer: Option<Pricer>,
     id: String,
     model: String,
     start_usage: Option<Usage>,
@@ -1567,6 +1634,7 @@ impl AnthropicPassthrough {
             framer: RawSseFramer::new(),
             state: AnthropicState {
                 origin: ctx.origin(DialectId::AnthropicMessages),
+                pricer: None,
                 id: String::new(),
                 model: String::new(),
                 start_usage: None,
@@ -1667,6 +1735,7 @@ impl AnthropicState {
             }
             Some("message_start") => {
                 self.started = true;
+                let mut stripped = None;
                 if let Some(msg) = tap.message {
                     if let Some(id) = msg.id
                         && !id.is_empty()
@@ -1682,12 +1751,19 @@ impl AnthropicState {
                         && let Ok(u) =
                             crate::anthropic_messages::response::decode_usage(u_raw, &self.origin)
                     {
+                        stripped = self.pricer.as_ref().and_then(|pricer| {
+                            let usage =
+                                crate::cost::priced_raw(u_raw, None, pricer, crate::cost::SNAKE)?;
+                            crate::cost::with_member(&frame.data, &["message", "usage"], &usage)
+                        });
                         self.start_usage = Some(u.clone());
                         self.usage = u;
                     }
                 }
                 step.events = step.events.saturating_add(1);
-                out.extend_from_slice(raw);
+                if !stripped.is_some_and(|data| write_frame(&data, raw, true, out)) {
+                    out.extend_from_slice(raw);
+                }
             }
             Some("content_block_delta") => {
                 if let Some(d) = tap.delta {
@@ -1715,6 +1791,7 @@ impl AnthropicState {
                 out.extend_from_slice(raw);
             }
             Some("message_delta") => {
+                let mut priced = None;
                 if let Some(d) = tap.delta
                     && let Some(reason) = d.stop_reason.as_deref()
                 {
@@ -1730,12 +1807,19 @@ impl AnthropicState {
                         self.start_usage.as_ref(),
                     )
                 {
+                    priced = self.pricer.as_ref().and_then(|pricer| {
+                        let usage =
+                            crate::cost::priced_raw(u_raw, Some(&u), pricer, crate::cost::SNAKE)?;
+                        crate::cost::with_member(&frame.data, &["usage"], &usage)
+                    });
                     self.usage = u;
                     self.tally.final_usage = true;
                 }
                 step.saw_output = true;
                 step.events = step.events.saturating_add(1);
-                out.extend_from_slice(raw);
+                if !priced.is_some_and(|data| write_frame(&data, raw, true, out)) {
+                    out.extend_from_slice(raw);
+                }
             }
             Some("message_stop") => {
                 self.done = true;
@@ -1832,6 +1916,10 @@ impl StreamPassthrough for AnthropicPassthrough {
             tally: self.state.tally,
         }
     }
+
+    fn tally(&self) -> PassthroughTally {
+        self.state.tally
+    }
 }
 
 #[cfg(test)]
@@ -1841,6 +1929,26 @@ mod tests {
 
     fn fixture(rel: &str) -> Vec<u8> {
         std::fs::read(format!("{}/fixtures/{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    #[test]
+    fn streams_whose_reasoning_is_sealed_are_not_passed_through() {
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        let passes = |dialect, provider: &str, family: Option<&str>| {
+            let mut ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true))
+                .with_provider(provider);
+            if let Some(f) = family {
+                ectx = ectx.with_family(f);
+            }
+            for_stream(dialect, &ectx, &enc).is_some()
+        };
+        let (a, r) = (DialectId::AnthropicMessages, DialectId::OpenAiResponses);
+        assert!(!passes(a, "deepseek", Some("deepseek-flash")));
+        assert!(!passes(r, "xai", Some("grok")));
+        assert!(passes(a, "anthropic", Some("claude-opus")));
+        assert!(passes(a, "deepseek", None));
+        assert!(passes(r, "openai", Some("gpt-luna")));
+        assert!(passes(r, "xai", None));
     }
 
     fn feed_chunked(
@@ -2420,6 +2528,7 @@ mod tests {
         assert!(summary.complete && summary.tally.final_usage);
         assert_eq!(summary.tally.deltas, 2);
         assert_eq!(summary.tally.bytes, 11);
+        assert_eq!(pass_with.tally(), summary.tally);
 
         let enc_without = EncodeCtx::new(RequestKind::Generate, StreamMode::on(false));
         let mut pass_without = for_stream(DialectId::OpenAiChat, &ectx, &enc_without).unwrap();
@@ -2794,6 +2903,7 @@ mod tests {
         assert!(summary.complete && summary.tally.final_usage);
         assert_eq!(summary.tally.reasoning_deltas, 2);
         assert_eq!(summary.tally.reasoning_bytes, 4);
+        assert_eq!(pass.tally(), summary.tally);
         assert!(pass.keepalive().is_empty());
         // Feeding after inert is a no-op.
         let mut extra = Vec::new();
@@ -2962,6 +3072,7 @@ mod tests {
         assert!(s1.saw_output && s1.ended && s1.error.is_none());
         assert_eq!(pass.summary().tally.reasoning_deltas, 1);
         assert_eq!(pass.summary().tally.reasoning_bytes, 5);
+        assert_eq!(pass.tally(), pass.summary().tally);
         assert!(pass.keepalive().is_empty());
         // Inert after `response.completed`: subsequent frames are ignored.
         let len_before = out.len();
@@ -3096,6 +3207,7 @@ mod tests {
         assert_eq!(sum.usage.output_tokens, 5);
         assert_eq!(sum.tally.reasoning_deltas, 1);
         assert_eq!(sum.tally.reasoning_bytes, 3);
+        assert_eq!(pass.tally(), sum.tally);
         assert!(pass.keepalive().is_empty());
         // Inert after `message_stop`.
         assert_eq!(

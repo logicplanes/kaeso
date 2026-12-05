@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { limitsQuery } from "~/api/queries/limits";
+import { catalogueQuery } from "~/api/queries/models";
+import { orgCredentialsQuery } from "~/api/queries/credentials";
+import { loadedProjectRights } from "~/auth/rights";
+import { loadedOrgRights } from "~/auth/session";
 import { LimitsPage, type LimitsSearch } from "~/features/project/limits/limits-page";
 
 const limitsSearch = (s: Record<string, unknown>): LimitsSearch => ({
@@ -11,7 +15,14 @@ const limitsSearch = (s: Record<string, unknown>): LimitsSearch => ({
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/limits")({
   validateSearch: limitsSearch,
-  loader: ({ context, params }) => context.queryClient.prefetchQuery(limitsQuery(params.org, params.project)),
+  // The provider filter shows when the catalogue and the organization's keys name more than one provider, so they are in
+  // with the limits: a filter added to the header after the first frame moved the actions beside it.
+  loader: ({ context: { queryClient }, params: { org, project } }) =>
+    Promise.all([
+      queryClient.prefetchQuery(limitsQuery(org, project)),
+      loadedProjectRights(queryClient, org, project).has("models.view") && queryClient.prefetchQuery(catalogueQuery(org, project)),
+      loadedOrgRights(queryClient, org).has("provider_credentials.view") && queryClient.prefetchQuery(orgCredentialsQuery(org)),
+    ]),
   component: Limits,
 });
 

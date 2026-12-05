@@ -8,12 +8,13 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bytes::Bytes;
 use kaeso_core::cost::cost_from_raw;
 use kaeso_core::id::{
-    ApiKeyId, CatalogueModelId, GuardrailId, OrgId, ProjectId, RequestId, ServiceAccountId,
-    SourceId, UserId,
+    ApiKeyId, CatalogueModelId, EvalRunId, GuardrailId, OrgId, ProjectId, PromptId, RequestId,
+    ServiceAccountId, SourceId, UserId,
 };
 use kaeso_core::rights::ProjectRight;
 use kaeso_kpp::DialectId;
 use kaeso_store::clickhouse::ClickHouse;
+use kaeso_store::clickhouse::feedback::{self as feedback_store, FeedbackRow};
 use kaeso_store::clickhouse::logs::{self as ch, Filter, LogRow};
 use kaeso_store::pg::{instance, log_jobs, orgs, projects};
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,7 @@ use super::pagination::{List, PageParams};
 use crate::platform::audit::Action;
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
+use crate::services::feedback;
 use crate::services::logs::forget;
 use crate::state::AppState;
 
@@ -664,7 +666,7 @@ pub struct LogFilter {
     #[doc = "Only streamed (`true`) or complete (`false`) requests."]
     pub stream: Option<bool>,
     #[doc = "Only requests from the model API (`api`), the console's\n\
-        Playground (`playground`) or reported by a source (`observed`)."]
+        Playground (`playground`), an eval run (`eval`) or reported by a source (`observed`)."]
     pub source: Option<String>,
     #[doc = "Only requests this source reported."]
     pub source_id: Option<SourceId>,
@@ -706,6 +708,22 @@ pub struct LogFilter {
     pub client: Option<String>,
     #[doc = "Only requests a guardrail allowed, blocked or rewrote."]
     pub guardrail_action: Option<crate::services::guardrails::Action>,
+    #[doc = "Only requests with a feedback score of this name; with `min_score` or\n\
+        `max_score`, only when that score lies in the range."]
+    #[param(example = "helpful")]
+    pub feedback: Option<String>,
+    #[doc = "Only requests with a feedback score of at least this value, from 0 to 1."]
+    pub min_score: Option<f64>,
+    #[doc = "Only requests with a feedback score of at most this value, from 0 to 1."]
+    pub max_score: Option<f64>,
+    #[doc = "Only requests filled in from this prompt of the library, by its id or by the\n\
+        name it had when the request was made."]
+    #[param(example = "support-reply")]
+    pub prompt: Option<String>,
+    #[doc = "With `prompt`, only requests filled in from this version of it."]
+    pub prompt_version: Option<u32>,
+    #[doc = "Only the requests of this eval run, its judge's included."]
+    pub eval: Option<EvalRunId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -792,13 +810,13 @@ fn bad_key() -> ApiError {
 }
 
 impl LogFilter {
-    fn filter(&self, money: &Money) -> ApiResult<Filter> {
+    pub(crate) fn filter(&self, money: &Money) -> ApiResult<Filter> {
         if let Some(s) = &self.source
             && !SOURCES.contains(&s.as_str())
         {
             return Err(ApiError::invalid(
                 "source",
-                "`source` must be `api`, `playground` or `observed`.",
+                "`source` must be `api`, `playground`, `eval` or `observed`.",
             ));
         }
         let (key, key_source) = match self.key.as_deref().map(str::trim) {
@@ -870,7 +888,62 @@ impl LogFilter {
             client: self.client.as_deref().map(client_filter).transpose()?,
             guardrail_action: self.guardrail_action.map(|a| a.as_str().to_owned()),
             source_id: self.source_id.map(|s| s.uuid()).or(key_source),
+            score: self.score_filter()?,
+            prompt_id: self.prompt_id(),
+            prompt_name: self.prompt.clone().filter(|_| self.prompt_id().is_none()),
+            prompt_version: self.prompt_version()?,
+            eval_run_id: self.eval.map(|e| e.uuid()),
         })
+    }
+
+    fn prompt_id(&self) -> Option<Uuid> {
+        self.prompt
+            .as_deref()
+            .and_then(|p| p.parse::<PromptId>().ok())
+            .map(|id| id.uuid())
+    }
+
+    fn prompt_version(&self) -> ApiResult<Option<u32>> {
+        match (self.prompt_version, &self.prompt) {
+            (Some(_), None) => Err(ApiError::invalid(
+                "prompt_version",
+                "`prompt_version` goes with `prompt`; name the prompt too.",
+            )),
+            (Some(0), _) => Err(ApiError::invalid(
+                "prompt_version",
+                "`prompt_version` is a version number from 1.",
+            )),
+            (v, _) => Ok(v),
+        }
+    }
+
+    fn score_filter(&self) -> ApiResult<Option<ch::ScoreFilter>> {
+        if self.feedback.is_none() && self.min_score.is_none() && self.max_score.is_none() {
+            return Ok(None);
+        }
+        if let Some(name) = &self.feedback
+            && !feedback::valid_name(name)
+        {
+            return Err(ApiError::invalid(
+                "feedback",
+                feedback::Invalid::Name
+                    .message()
+                    .replace("`name`", "`feedback`"),
+            ));
+        }
+        for (param, value) in [("min_score", self.min_score), ("max_score", self.max_score)] {
+            if value.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
+                return Err(ApiError::invalid(
+                    param,
+                    format!("`{param}` must be a number from 0 to 1."),
+                ));
+            }
+        }
+        Ok(Some(ch::ScoreFilter {
+            name: self.feedback.clone(),
+            min: self.min_score,
+            max: self.max_score,
+        }))
     }
 }
 
@@ -935,7 +1008,7 @@ fn cost_filter(c: &str, money: &Money) -> ApiResult<String> {
         })
 }
 
-const SOURCES: [&str; 3] = ["api", "playground", "observed"];
+const SOURCES: [&str; 4] = ["api", "playground", "eval", "observed"];
 
 fn dialect_filter(field: &str, d: &str) -> ApiResult<String> {
     DialectId::ALL
@@ -974,6 +1047,19 @@ pub struct UsageView {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "The prompt a request was filled in from.")]
+pub struct LogPromptView {
+    #[doc = "The prompt's id."]
+    pub id: PromptId,
+    #[doc = "Its name when the request was made."]
+    #[schema(example = "support-reply")]
+    pub name: String,
+    #[doc = "The version filled in."]
+    #[schema(example = 3)]
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "A request log entry.")]
 pub struct LogView {
     #[doc = "The request id (also in `kaeso-request-id`)."]
@@ -999,8 +1085,8 @@ pub struct LogView {
         (`source` `playground`) and those a source reported (`observed`)."]
     pub key_id: Option<ApiKeyId>,
     #[doc = "Where the request came from: `api` (the model API, with a key),\n\
-        `playground` (the console's Playground, as the member) or `observed` (a source\n\
-        reported it; Kaeso didn't make it)."]
+        `playground` (the console's Playground, as the member), `eval` (an eval run, as\n\
+        the member who started it) or `observed` (a source reported it; Kaeso didn't make it)."]
     #[schema(example = "api")]
     pub source: String,
     #[doc = "The source that reported an observed request; `null` for the gateway's own."]
@@ -1028,6 +1114,13 @@ pub struct LogView {
         when the request named none, and for requests logged before Kaeso recorded it."]
     #[schema(example = "high")]
     pub reasoning_effort: Option<String>,
+    #[doc = "The request's feedback scores, by name."]
+    pub feedback: Vec<FeedbackView>,
+    #[doc = "The prompt of the project's library the request was filled in from; `null`\n\
+        for a request without one."]
+    pub prompt: Option<LogPromptView>,
+    #[doc = "The eval run the request was part of; `null` for every other request."]
+    pub eval_run_id: Option<EvalRunId>,
     #[doc = "Streamed."]
     pub stream: bool,
     #[doc = "The request's status: the HTTP status sent to the app; for a stream\n\
@@ -1107,6 +1200,9 @@ pub struct LogView {
         back, and the tries a step made again after a short-lived failure\n\
         (`retried`)."]
     pub fallbacks: Vec<FallbackView>,
+    #[doc = "What each `best` step of the alias's route chose for the request, in the\n\
+        order it passed them; empty for a route without one."]
+    pub route_choices: Vec<RouteChoiceView>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1189,9 +1285,9 @@ pub struct MediaView {
     pub input: u64,
     #[doc = "Units the provider made, such as images or the length of a sound or of videos."]
     pub output: u64,
-    #[doc = "The size, quality and resolution the request asked for or the provider\n\
-        reported, such as `1024x1024 high`, or the audio format or transcript form, such as\n\
-        `mp3` or `verbose_json`; empty when unknown."]
+    #[doc = "The size, quality, resolution, mode and style the request asked for or the\n\
+        provider reported, such as `1024x1024 high` or `720p pro`, or the audio format or\n\
+        transcript form, such as `mp3` or `verbose_json`; empty when unknown."]
     #[schema(example = "1024x1024 high")]
     pub detail: String,
 }
@@ -1225,6 +1321,74 @@ pub struct FallbackView {
     #[doc = "The step tried the same model again after this try, which failed for a\n\
         moment: the provider couldn't be reached, answered 5xx or was overloaded."]
     pub retried: bool,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(
+    description = "What a `best` step of an alias's route chose for a request, and by which numbers."
+)]
+pub struct RouteChoiceView {
+    #[doc = "Where the step is in the route, as in a trace."]
+    #[schema(example = "route")]
+    pub path: String,
+    #[doc = "What the step compared its branches by."]
+    pub by: kaeso_core::catalogue::route::BestBy,
+    #[doc = "The branch the request tried first, from 0."]
+    pub branch: u32,
+    #[doc = "The branch went first to be measured, not for its numbers."]
+    pub explored: bool,
+    #[doc = "Every branch in the route's order."]
+    pub branches: Vec<RouteChoiceBranchView>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(
+    description = "A branch a `best` step compared, with its number when the request arrived."
+)]
+pub struct RouteChoiceBranchView {
+    #[doc = "The first model the request reaches in the branch, as `provider/model`;\n\
+        `null` when the key may not use it."]
+    #[schema(example = "openai/gpt-5")]
+    pub model: Option<String>,
+    #[doc = "The number in the unit of `by`: for `latency` milliseconds to the first\n\
+        token of a streamed request or to the whole reply of another, for\n\
+        `throughput` output tokens per 1000 seconds, for `cost` billionths of a US\n\
+        dollar, for `least_busy` requests in flight. `null` when it wasn't known or\n\
+        the key may not use the branch's model."]
+    #[schema(example = 412)]
+    pub value: Option<u64>,
+    #[doc = "For `latency` and `throughput`: how many recent requests the number\n\
+        averaged."]
+    #[schema(example = 37)]
+    pub samples: Option<u32>,
+}
+
+fn route_choices(stored: &str) -> Vec<RouteChoiceView> {
+    if stored.is_empty() {
+        return Vec::new();
+    }
+    let read: Vec<crate::model_api::hooks::Chose> =
+        serde_json::from_str(stored).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "a request log entry's route choices cannot be read");
+            Vec::new()
+        });
+    read.into_iter()
+        .map(|c| RouteChoiceView {
+            path: c.path,
+            by: c.by,
+            branch: c.branch,
+            explored: c.explored,
+            branches: c
+                .branches
+                .into_iter()
+                .map(|b| RouteChoiceBranchView {
+                    model: b.model,
+                    value: b.value,
+                    samples: b.samples,
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 fn fallbacks(stored: &str) -> Vec<FallbackView> {
@@ -1270,6 +1434,81 @@ pub struct StreamProgressView {
     pub processing_us: Option<u32>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+#[schema(description = "A feedback score of a request.")]
+pub struct FeedbackView {
+    #[doc = "The score's name; a request has one score of each name."]
+    #[schema(example = "helpful")]
+    pub name: String,
+    #[doc = "The score from 0 to 1; `true` is 1 and `false` is 0."]
+    #[schema(example = 1.0)]
+    pub score: f64,
+    #[doc = "How the score was sent: `number` or `boolean`."]
+    #[schema(example = "boolean")]
+    pub kind: String,
+    #[doc = "The comment sent with the score; `null` without one, and for callers\n\
+        without `logs.content.view`."]
+    pub comment: Option<String>,
+    #[doc = "The app's own name for the person who gave the score; `null` without one."]
+    #[schema(example = "user-4821")]
+    pub user: Option<String>,
+    #[doc = "Who sent the score: an API key (`key`), a member (`user`) or a service\n\
+        account (`service_account`)."]
+    #[schema(example = "key")]
+    pub author_kind: String,
+    #[doc = "The id of that key, member or service account."]
+    #[schema(example = "key_01m7h88803ep3sk3rt84ynzy2c")]
+    pub author_id: String,
+    #[doc = "When the score was last set."]
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+fn feedback_view(r: &FeedbackRow, comments: bool) -> FeedbackView {
+    let none = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+    let author_id = match r.author_kind.as_str() {
+        "key" => ApiKeyId::from_uuid(r.author_id).to_string(),
+        "user" => UserId::from_uuid(r.author_id).to_string(),
+        _ => ServiceAccountId::from_uuid(r.author_id).to_string(),
+    };
+    FeedbackView {
+        name: r.name.clone(),
+        score: r.score,
+        kind: r.kind.clone(),
+        comment: none(&r.comment).filter(|_| comments),
+        user: none(&r.end_user),
+        author_kind: r.author_kind.clone(),
+        author_id,
+        updated_at: r.updated_at,
+    }
+}
+
+/// The scores of these requests, each with the uuid of the request it belongs to.
+pub(crate) async fn feedback_of(
+    clickhouse: &ClickHouse,
+    org: Uuid,
+    project: Uuid,
+    requests: &[Uuid],
+    comments: bool,
+) -> Result<Vec<(Uuid, FeedbackView)>, kaeso_store::StoreError> {
+    Ok(
+        feedback_store::of_requests(clickhouse, org, project, requests)
+            .await?
+            .iter()
+            .map(|r| (r.request_id, feedback_view(r, comments)))
+            .collect(),
+    )
+}
+
+fn scored(mut v: LogView, request: Uuid, scores: &[(Uuid, FeedbackView)]) -> LogView {
+    v.feedback = scores
+        .iter()
+        .filter(|(id, _)| *id == request)
+        .map(|(_, f)| f.clone())
+        .collect();
+    v
+}
+
 fn converted(mut v: LogView, money: &Money) -> LogView {
     if v.cost_known
         && let Ok(cost) = v.cost.parse::<rust_decimal::Decimal>()
@@ -1288,6 +1527,7 @@ fn view(r: &LogRow) -> LogView {
     };
     let none = |s: &str| (!s.is_empty()).then(|| s.to_owned());
     LogView {
+        feedback: Vec::new(),
         id: RequestId::from_uuid(r.request_id).to_string(),
         started_at: r.started_at,
         duration_ms: (r.source != "observed" || r.duration_ms > 0).then_some(r.duration_ms),
@@ -1339,6 +1579,13 @@ fn view(r: &LogRow) -> LogView {
         alias: none(&r.alias),
         line: none(&r.line),
         fallbacks: fallbacks(&r.fallbacks),
+        route_choices: route_choices(&r.route_choices),
+        prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
+            id: PromptId::from_uuid(r.prompt_id),
+            name: r.prompt_name.clone(),
+            version: r.prompt_version,
+        }),
+        eval_run_id: (!r.eval_run_id.is_nil()).then(|| EvalRunId::from_uuid(r.eval_run_id)),
         media: (!r.media_unit.is_empty()).then(|| MediaView {
             unit: r.media_unit.clone(),
             input: r.media_input,
@@ -1392,9 +1639,11 @@ pub async fn list(
 ) -> ApiResult<Json<List<LogView>>> {
     let money = Money::of(&state, &ctx.org()?.org.currency);
     let page = page.page_by(decode_cursor)?;
-    let p = &ctx.project()?.project;
+    let scope = ctx.project()?;
+    let p = &scope.project;
+    let clickhouse = log_store(&state)?;
     let rows = ch::search(
-        log_store(&state)?,
+        clickhouse,
         p.org_id,
         p.id,
         &f.filter(&money)?,
@@ -1403,8 +1652,13 @@ pub async fn list(
     )
     .await
     .map_err(unavailable)?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.request_id).collect();
+    let comments = scope.rights.contains(ProjectRight::LogsContentView);
+    let scores = feedback_of(clickhouse, p.org_id, p.id, &ids, comments)
+        .await
+        .map_err(unavailable)?;
     Ok(Json(List::from_page(&page, rows, encode_cursor, |r| {
-        converted(view(&r), &money)
+        scored(converted(view(&r), &money), r.request_id, &scores)
     })))
 }
 
@@ -1427,6 +1681,9 @@ pub struct ContentView {
     #[doc = "The reply in KPP form, including what the app's format could not show."]
     #[schema(value_type = Object)]
     pub reply: Box<RawValue>,
+    #[doc = "The values the request gave the variables of its library prompt, by name; `null` without a prompt or variables."]
+    #[schema(value_type = Object)]
+    pub prompt_variables: Box<RawValue>,
 }
 
 /// Logged JSON as it was written, so an object's keys keep their order: System One and Gemini
@@ -1445,6 +1702,7 @@ fn content_view(c: &ch::ContentRow) -> ContentView {
     ContentView {
         request: stored_json(&c.request_body),
         reply: stored_json(&c.reply),
+        prompt_variables: stored_json(&c.prompt_variables),
     }
 }
 
@@ -1572,8 +1830,12 @@ pub async fn get(
     } else {
         None
     };
+    let comments = scope.rights.contains(ProjectRight::LogsContentView);
+    let scores = feedback_of(clickhouse, p.org_id, p.id, &[row.request_id], comments)
+        .await
+        .map_err(unavailable)?;
     Ok(Json(LogEntryView {
-        log: converted(view(&row), &money),
+        log: scored(converted(view(&row), &money), row.request_id, &scores),
         content,
     }))
 }
@@ -1587,7 +1849,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -1723,6 +1985,21 @@ fn csv_line(v: &LogView, money: &Money) -> String {
                 .join("; "),
         ),
         Text(v.reasoning_effort.clone().unwrap_or_default()),
+        Text(
+            v.feedback
+                .iter()
+                .map(|f| format!("{}={}", f.name, f.score))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+        Text(
+            v.prompt
+                .as_ref()
+                .map(|p| p.name.clone())
+                .unwrap_or_default(),
+        ),
+        number(v.prompt.as_ref().map(|p| u64::from(p.version))),
+        Text(v.eval_run_id.map(|e| e.to_string()).unwrap_or_default()),
     ])
     .collect::<Vec<_>>();
     let mut line = cells
@@ -1749,6 +2026,7 @@ struct ExportState {
     filter: Filter,
     after: Option<(OffsetDateTime, Uuid)>,
     content: bool,
+    comments: bool,
     csv: bool,
     money: Money,
     done: bool,
@@ -1823,8 +2101,13 @@ async fn next_chunk(s: &mut ExportState) -> Option<Result<Bytes, std::io::Error>
     } else {
         Vec::new()
     };
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.request_id).collect();
+    let scores = match feedback_of(&s.clickhouse, s.org, s.project, &ids, s.comments).await {
+        Ok(f) => f,
+        Err(e) => return Some(Err(export_failed(s, &e))),
+    };
     for r in &rows {
-        let v = converted(view(r), &s.money);
+        let v = scored(converted(view(r), &s.money), r.request_id, &scores);
         if s.csv {
             out.push_str(&csv_line(&v, &s.money));
         } else {
@@ -1904,6 +2187,7 @@ pub async fn export(
         filter,
         after: None,
         content,
+        comments: scope.rights.contains(ProjectRight::LogsContentView),
         csv,
         money,
         done: false,
@@ -1943,6 +2227,154 @@ pub async fn export(
         resp.headers_mut().insert(header::CONTENT_DISPOSITION, v);
     }
     Ok(resp)
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "A feedback score to give a request.")]
+pub struct FeedbackSet {
+    #[doc = "The score: a number from 0 to 1, or `true` or `false`."]
+    pub score: feedback::Score,
+    #[doc = "The score's name: 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`;\n\
+        `score` when left out. A request's earlier score of this name is replaced."]
+    #[schema(example = "helpful")]
+    pub name: Option<String>,
+    #[doc = "A comment of at most 2000 characters."]
+    pub comment: Option<String>,
+    #[doc = "Your own name for the person who gave the score, at most 256 characters."]
+    #[schema(example = "user-4821")]
+    pub user: Option<String>,
+}
+
+const FEEDBACK_ARCHIVED: &str = "The project is archived; its requests cannot be scored.";
+
+fn author(ctx: &Ctx) -> ApiResult<feedback::Author> {
+    if let Some(account) = ctx.acting_service_account() {
+        return Ok(feedback::Author::ServiceAccount(account));
+    }
+    ctx.acting_user()
+        .map(|u| feedback::Author::User(u.uuid()))
+        .ok_or_else(|| {
+            ApiError::PermissionDenied("Scoring a request needs a member or a project key.".into())
+        })
+}
+
+async fn scored_request(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<feedback::Scored> {
+    let id: RequestId = id.parse().map_err(|_| ApiError::not_found("log entry"))?;
+    let p = &ctx.project()?.project;
+    feedback::request(state, log_store(state)?, p.org_id, p.id, id.uuid())
+        .await
+        .map_err(unavailable)?
+        .ok_or_else(|| ApiError::not_found("log entry"))
+}
+
+#[utoipa::path(
+    get,
+    path = "/orgs/{org}/projects/{project}/logs/{log}/feedback",
+    summary = "A request's feedback scores, by name.",
+    description = "The scores apps sent to `POST /v1/feedback` and members gave in the\n\
+    console. Comments are left out for callers without `logs.content.view`.",
+    tag = "logs",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("log" = RequestId, Path)),
+    responses((status = 200, body = List<FeedbackView>))
+)]
+pub async fn list_feedback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id)): Path<(String, String, String)>,
+) -> ApiResult<Json<List<FeedbackView>>> {
+    let of = scored_request(&state, &ctx, &id).await?;
+    let comments = ctx
+        .project()?
+        .rights
+        .contains(ProjectRight::LogsContentView);
+    let scores = feedback_of(
+        log_store(&state)?,
+        of.org_id,
+        of.project_id,
+        &[of.request_id],
+        comments,
+    )
+    .await
+    .map_err(unavailable)?;
+    Ok(Json(List::complete(
+        scores.into_iter().map(|(_, f)| f).collect(),
+    )))
+}
+
+#[utoipa::path(
+    post,
+    path = "/orgs/{org}/projects/{project}/logs/{log}/feedback",
+    summary = "Gives a request a feedback score, replacing its score of the same name.",
+    description = "A request has one score of each name, so a second score with a name\n\
+    replaces the first. The score is kept as long as the request's log entry.",
+    tag = "logs",
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("log" = RequestId, Path)),
+    request_body = FeedbackSet,
+    responses((status = 200, body = FeedbackView))
+)]
+pub async fn set_feedback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id)): Path<(String, String, String)>,
+    JsonBody(req): JsonBody<FeedbackSet>,
+) -> ApiResult<Json<FeedbackView>> {
+    super::projects::ensure_active(&ctx, FEEDBACK_ARCHIVED)?;
+    let given = feedback::check(req.score, req.name, req.comment, req.user)
+        .map_err(|e| ApiError::invalid(e.param(), e.message()))?;
+    let author = author(&ctx)?;
+    let of = scored_request(&state, &ctx, &id).await?;
+    let row = feedback::set(&state, log_store(&state)?, &of, &given, author)
+        .await
+        .map_err(unavailable)?;
+    ctx.audit(Some(ctx.org()?.id()), Action::LogsFeedbackSet)
+        .target("project", ProjectId::from_uuid(of.project_id))
+        .after(serde_json::json!({
+            "request_id": RequestId::from_uuid(of.request_id),
+            "name": row.name,
+            "score": row.score,
+        }))
+        .write(&mut *state.pg.acquire().await?)
+        .await?;
+    Ok(Json(feedback_view(&row, true)))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/orgs/{org}/projects/{project}/logs/{log}/feedback/{name}",
+    summary = "Removes a request's feedback score of this name.",
+    tag = "logs",
+    params(
+        ("org" = OrgId, Path),
+        ("project" = ProjectId, Path),
+        ("log" = RequestId, Path),
+        ("name" = String, Path, description = "The score's name.", example = "helpful"),
+    ),
+    responses((status = 204))
+)]
+pub async fn delete_feedback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_o, _p, id, name)): Path<(String, String, String, String)>,
+) -> ApiResult<StatusCode> {
+    super::projects::ensure_active(&ctx, FEEDBACK_ARCHIVED)?;
+    let author = author(&ctx)?;
+    let of = scored_request(&state, &ctx, &id).await?;
+    let removed = feedback::remove(&state, log_store(&state)?, &of, &name, author)
+        .await
+        .map_err(unavailable)?;
+    if !removed {
+        return Err(ApiError::not_found("feedback score"));
+    }
+    ctx.audit(Some(ctx.org()?.id()), Action::LogsFeedbackDelete)
+        .target("project", ProjectId::from_uuid(of.project_id))
+        .before(serde_json::json!({
+            "request_id": RequestId::from_uuid(of.request_id),
+            "name": name,
+        }))
+        .write(&mut *state.pg.acquire().await?)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

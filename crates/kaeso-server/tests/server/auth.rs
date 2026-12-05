@@ -627,6 +627,44 @@ async fn a_password_reset_retires_the_links_sent_before_it() {
 }
 
 #[tokio::test]
+async fn a_notice_that_arrives_after_a_reset_link_leaves_the_link_to_read() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let before = app.mail.to("owner@example.com").len();
+    app.post(
+        "/auth/password-reset",
+        json!({ "email": "owner@example.com" }),
+        None,
+    )
+    .await;
+    app.wait_for_mail("owner@example.com", before + 1).await;
+    common::join(
+        &app,
+        &owner,
+        json!({ "email": "ada@example.com", "role": "member" }),
+        "Ada",
+    )
+    .await;
+    app.wait_for_mail("owner@example.com", before + 2).await;
+    let notice = app.mail.to("owner@example.com").pop().unwrap();
+    assert!(
+        notice.text.contains("unsubscribe#token="),
+        "{}",
+        notice.text
+    );
+    let done = app
+        .post(
+            "/auth/password-reset/verify",
+            json!({ "token": app.last_token("owner@example.com"), "password": "a brand new passphrase" }),
+            None,
+        )
+        .await;
+    assert_eq!(done.status, StatusCode::OK, "{:?}", done.body);
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_reset_link_names_its_account_without_being_used() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;

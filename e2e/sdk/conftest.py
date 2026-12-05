@@ -68,12 +68,12 @@ def stop(process: subprocess.Popen) -> None:
 @pytest.fixture(scope="session")
 def gateway():
     subprocess.run(
-        ["cargo", "build", "--quiet", "-p", "kaeso", "-p", "kaeso-testkit", "--bins"],
+        ["cargo", "build", "--quiet", "-p", "kaeso-gateway", "-p", "kaeso-testkit", "--bins"],
         cwd=ROOT,
         check=True,
     )
     LOGS.mkdir(parents=True, exist_ok=True)
-    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso")
+    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso-gateway")
     mock_url = f"http://127.0.0.1:{free_port()}"
     port = free_port()
     url = f"http://localhost:{port}"
@@ -97,6 +97,7 @@ def gateway():
         KAESO_MASTER_KEYS=subprocess.check_output([kaeso, "master-key", "generate"], text=True).strip(),
         KAESO_MAIL_TRANSPORT="log",
         KAESO_KPMR_SYNC="false",
+        KAESO_USAGE_REPORT="off",
         KAESO_LOG_FORMAT="json",
         KAESO_PROVIDERS_OPENAI_BASE_URL=mock_url,
         KAESO_PROVIDERS_ANTHROPIC_BASE_URL=mock_url,
@@ -168,6 +169,7 @@ class Install:
             ("openai", "gpt-4o-mini-tts", None),
             ("openai", "whisper-1", None),
             ("openai", "gpt-4o-transcribe", None),
+            ("openai", "gpt-realtime-2.1", None),
             ("elevenlabs", "eleven_flash_v2_5", None),
             ("elevenlabs", "eleven_text_to_sound_v2", None),
             ("elevenlabs", "scribe_v2", None),

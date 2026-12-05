@@ -45,7 +45,7 @@ Request input items are compared by their keys instead. A message, its text and 
 
 | Wire field | KPP | Notes |
 | --- | --- | --- |
-| `model` | `model` typed | Required for `/v1/responses`; optional for `/v1/responses/input_tokens` (missing: empty KPP `model`, left out again). |
+| `model` | `model` typed | Required for `/v1/responses` unless `prompt` is set, as OpenAI takes a request whose reusable prompt names the model; optional for `/v1/responses/input_tokens`. Missing: empty KPP `model`, left out again (form `no_model`). The gateway fills it from a [prompt of the project's library](../../api/prompts.md#openai-responses) or refuses the request. |
 | `input` (string) | one `Role::User` message with one text block, typed | Form `input: "string"`. Other dialects always get an item list. |
 | `input` (items) | `system` + `messages` typed | See [input items](#input-items-inputitem). Absent `input` (allowed with `prompt`): no messages; form `unset input`. |
 | `instructions` | `system[0]` text block typed | From other dialects, a single text block becomes `instructions`; several blocks become one leading `developer` message item with `input_text` parts, which keeps the block boundaries but not the difference between `instructions` and a system message (the API treats both as developer instructions). `null`: form. |
@@ -53,10 +53,11 @@ Request input items are compared by their keys instead. A message, its text and 
 | `tools[]` `namespace` | `ToolDef::Unknown` | Same-dialect only; for targets without namespaces, its tools become function tools ([tool namespaces](cross-format.md#tool-namespaces)). |
 | `tools[]` `web_search`, `web_search_2025_08_26`, `web_search_preview`, `web_search_preview_2025_03_11` | `ToolDef::Unknown` | Same-dialect only; for Anthropic, Anthropic's web search tool; for SpaceX, xAI's; left out for Chat Completions and where only a cached search is asked for ([hosted web search](hosted-web-search.md)). |
 | `max_tool_calls` and `include` `"web_search_call.action.sources"` (request, from Anthropic) | written for Anthropic's `web_search_20250305` | `max_uses` becomes `max_tool_calls`, and the sources are asked for so the results reach the app ([hosted web search](hosted-web-search.md)). SpaceX gets `max_turns` instead. |
-| `tools[]` other types (`file_search`, `mcp`, `custom`, …) | `ToolDef::Unknown` | Same-dialect only. |
+| `tools[]` `custom` | `ToolDef::Unknown` | Same-dialect only; for targets without freeform tools, a function tool with one string argument, `input` ([freeform tools](cross-format.md#freeform-tools)). |
+| `tools[]` other types (`file_search`, `mcp`, …) | `ToolDef::Unknown` | Same-dialect only. |
 | `tool_choice` `"auto"` / `"none"` / `"required"` | `ToolChoice::Auto` / `None` / `Required` typed | |
 | `tool_choice` `{type: function, name}` | `ToolChoice::Tool(name)` typed | With other keys: `ToolChoice::Unknown`. |
-| `tool_choice` `allowed_tools`, hosted-tool, `mcp`, `custom`, other strings | `ToolChoice::Unknown` | Same-dialect only. |
+| `tool_choice` `allowed_tools`, hosted-tool, `mcp`, `custom`, other strings | `ToolChoice::Unknown` | Same-dialect only; `custom` becomes `ToolChoice::Tool(name)` where its tool becomes a function ([freeform tools](cross-format.md#freeform-tools)). |
 | `parallel_tool_calls` | `parallel_tool_calls` typed | |
 | `text.format` `{type: text}` | `output = Text` | Absent is the canonical form; an explicit `{type: text}` is form. |
 | `text.format` `{type: json_object}` | `output = JsonObject` typed | |
@@ -87,7 +88,7 @@ A body is `InvalidRequest` when it:
 
 - is not a JSON object;
 - has duplicate keys;
-- lacks `model` (for `/v1/responses`);
+- lacks `model` (for `/v1/responses`) and has no `prompt`;
 - has a known field of the wrong type.
 
 The error names the field, never a parser position, and sets `param`: `` The request body is not a valid OpenAI Responses request: `max_output_tokens` must be a non-negative integer. ``
@@ -116,7 +117,7 @@ A reasoning config from another dialect is sent as its effort: an explicit effor
 | `function_call` (`FunctionToolCall`) | `Block::ToolCall` in the current assistant message | `call_id` → `id`, `name`, `arguments` (a JSON string) → raw JSON. Blank `arguments` are `{}`, with the text in form `args_blank` ([tool call arguments](cross-format.md#tool-call-arguments)). Arguments that aren't JSON are kept as a JSON string with form `args_string`, the KPP convention; a JSON-string `arguments` value from another dialect is sent as its text. `id`, `status`: form; `namespace`, `caller`, unknown keys: extras of the block. Call ids from other dialects longer than 64 characters are shortened to their first 55 characters, `_` and 8 hexadecimal digits of an FNV-1a hash, recorded in `EgressCtx::tool_ids` and mapped back on decode. |
 | `function_call_output` (`FunctionCallOutputItemParam`) | `Block::ToolResult` in the current user message | `call_id`; an `output` string → one text block, parts → text, image and document blocks (form `parts` when a string would do). `id`, `status`: form; `name`, `namespace`, unknown keys: extras. `is_error` from other dialects is dropped. Empty content from other dialects: `output: ""`. |
 | `reasoning` (`ReasoningItem`) | `Block::Reasoning` (origin `openai_responses`) in the current assistant message | A Kaeso-invented id (`rs_kaeso_…`) is not kept (form `kaeso_id`); such an item without `encrypted_content` is not sent to the provider at all, since it would have neither an `id` nor content OpenAI can use. `id` → opaque `OpenAiReasoningItemId`, `encrypted_content` → opaque `OpenAiEncryptedReasoning`, `summary[].text` → `summary`, `content[].text` → `text`; `status` and part `type`s: form; unknown keys: extras. Replayed only to `openai_responses` with the same provider ([reasoning](reasoning.md)). An item whose `encrypted_content` is a reasoning blob (`kpp:reasoning:v1:…`, another dialect's reasoning Kaeso gave the app, see [reasoning blobs](reasoning.md#reasoning-blobs)) decodes to the original block inside it, origin included (for example Claude's signed thinking), whatever the rest of the item says. In requests Kaeso sends with `store: false` (from other dialects, see [Responses storage and ids](cross-format.md#responses-storage-and-ids)), reasoning without encrypted content is not sent, because OpenAI can't resolve the item id. |
-| `custom_tool_call`, `custom_tool_call_output`, `local_shell_call`, `local_shell_call_output` | as below; for Anthropic and Chat Completions, tool calls and results ([Codex tool history](cross-format.md#codex-tool-history)) | |
+| `custom_tool_call`, `custom_tool_call_output`, `local_shell_call`, `local_shell_call_output` | as below; for other formats, tool calls and results, and the custom items for Responses providers without freeform tools `function_call` and `function_call_output` items ([Codex tool history](cross-format.md#codex-tool-history)) | |
 | `agent_message` (Codex's messages between agents) | as below; for every provider but OpenAI, a message ([Codex agent messages](cross-format.md#codex-agent-messages)) | |
 | `item_reference` to a reasoning item (`rs_…`) or a message (`msg_…`), no other field | a `Block::Reasoning`, or an empty `Block::Text`, that stands for it in the turn of the calls that follow, form `item_reference` ([reasoning kept by the gateway](reasoning.md#reasoning-kept-by-the-gateway)) | Written back as it was; refused for other dialects. |
 | Other `item_reference` items and every other item type (server-tool calls and outputs, `compaction`, future types) | a message with one `Block::Unknown`, form `raw_item` | Role `Assistant` for types ending in `_call`, `mcp_list_tools`, `mcp_approval_request`; otherwise `User`. The role only matters to KPP validation, because these items never go to another dialect. Same-dialect only; SpaceX takes only the types it lists, and Kaeso refuses any other before sending ([SpaceX](openai-responses-providers.md#spacex)). |
@@ -157,17 +158,19 @@ The `id` and `status` of message and function call items (`msg_…`, `fc_…`) a
 | `output[]` other types (`web_search_call`, …) | `Block::Unknown` | |
 | `usage` (`ResponseUsage`) | `usage` typed | As described under [usage](cross-format.md#usage): `input_tokens` = wire `input_tokens` − `cached_tokens` − `cache_write_tokens`, since wire `input_tokens` counts cache reads and cache writes; `cache_read_tokens` = `cached_tokens`; `cache_write_tokens`; `output_tokens` (includes reasoning); `reasoning_tokens`; the object in `raw`. Encoding writes the typed fields and overlays `raw` from this dialect. `null`: form. A usage object Kaeso can't read, such as a count that is not a non-negative integer, is `ProviderError` (in a stream, an `Error` event) rather than zero usage, so a paid reply is never logged as free. |
 | completed `web_search_call` items with a `search` action, in `output` and in `response.completed` | `usage.web_searches` | The searches OpenAI bills per call; opening or finding in a page isn't billed. |
+| `usage.cost`, `cost_partial`, `cost_currency`, `cost_in_currency` | `usage.raw` when a provider wrote them; from `EncodeCtx::pricer` on encode | The request's cost, also in the usage of `response.completed` ([cost in usage](cross-format.md#cost-in-usage)). |
 | `object`, `created_at`, `completed_at`, `error: null`, echoed request parameters (`instructions`, `tools`, `tool_choice`, `text`, `reasoning`, `temperature`, `top_p`, `store`, `truncation`, `metadata`, `service_tier`, …), unknown keys | extras of the response (overrides) | Form `native` marks a response decoded from this dialect. |
 
 A reply from another dialect is written as a complete `Response` object:
 
 - `object: "response"`, `created_at` (`EncodeCtx::created_at`), `background: false`, `completed_at` (the same time when completed, otherwise `null`) and `error: null`.
 - The echoed request parameters come from the app's request (`EncodeCtx::request`, encoded the way this codec sends it), with OpenAI's defaults where unset: `instructions`, `max_output_tokens`, `max_tool_calls`, `prompt_cache_key`, `safety_identifier` and `user` are `null`, `parallel_tool_calls: true`, `reasoning: {effort, summary}` (`null` where unset), `temperature: 1.0`, `top_p: 1.0`, `top_logprobs: 0`, `text: {format: {type: text}}`, `tool_choice: "auto"`, `tools: []`, `truncation: "disabled"`, `metadata: {}`. `previous_response_id: null`, `service_tier: "default"` and `store: false` (Kaeso stores nothing) are always written.
-- Stop reasons without an equivalent (`StopSequence`, `Refusal`, `PauseTurn`, `Other`) are reported as `completed`. This loses information: an Anthropic `pause_turn` asks the app to continue, and a Responses app can't tell. Message items are `incomplete` when the response is.
+- A refusal (`Refusal`, Anthropic's `stop_reason: refusal`) is `incomplete` with the reason `content_filter`, as Chat Completions reports it with `finish_reason: content_filter`. Stop reasons without an equivalent (`StopSequence`, `PauseTurn`, `Other`) are reported as `completed`. This loses information: an Anthropic `pause_turn` asks the app to continue, and a Responses app can't tell. Message items are `incomplete` when the response is.
 - Reasoning of another dialect becomes a reasoning item with the id `rs_kaeso_…` ([reasoning blobs](reasoning.md#reasoning-blobs)). Its reasoning text is one `summary_text`, followed by its summaries, and `encrypted_content` is a reasoning blob of the original block. The blob is sent whether or not the app asked for it in `include`. Kaeso stores nothing, and the SDK agent loops send output items back as received.
+- Reasoning from a provider other than OpenAI, such as xAI, keeps its item, with a reasoning blob as its `encrypted_content` ([sealed reasoning](reasoning.md#sealed-reasoning)).
 - Reply data this dialect can't show is left out ([replies](cross-format.md#replies)): foreign `Unknown` blocks, foreign citations and extras, images, documents and tool results.
-- Anthropic web searches become `web_search_call` items ([search replies](cross-format.md#tools-left-out)), and calls of flattened namespace tools get their `namespace` back ([tool namespaces](cross-format.md#tool-namespaces)).
-- Message, function call and web search items get the ids `msg_kaeso_…`, `fc_kaeso_…` and `ws_kaeso_…`. Requests recognise these Kaeso-invented ids and never send them to a provider.
+- Anthropic web searches become `web_search_call` items ([search replies](cross-format.md#tools-left-out)), and calls of flattened namespace tools get their `namespace` back ([tool namespaces](cross-format.md#tool-namespaces)). Calls of freeform tools sent as functions become `custom_tool_call` items ([freeform tools](cross-format.md#freeform-tools)).
+- Message, function call, freeform tool call and web search items get the ids `msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…` and `ws_kaeso_…`. Requests recognise these Kaeso-invented ids and never send them to a provider.
 
 ## Input token count: `TokenCountsResource`
 
@@ -227,13 +230,13 @@ Encoding KPP events from another dialect produces the full canonical sequence:
 - the `.done` events and `content_part.done` at each `BlockStop`; a function call whose arguments stayed blank, such as Claude's call to a tool without parameters, first gets a `function_call_arguments.delta` with `{}`, so its arguments are `"{}"` ([tool call arguments](cross-format.md#tool-call-arguments));
 - `output_item.done` for a message when the next non-text block starts or the response ends;
 - `reasoning_summary_*` part events around summaries, and `content_part.*` and `reasoning_text.*` around reasoning text;
-- then `response.completed`, or `response.incomplete` for `MaxTokens` and `ContentFilter`, with every output item and the usage.
+- then `response.completed`, or `response.incomplete` for `MaxTokens`, `ContentFilter` and `Refusal`, with every output item and the usage.
 
-`sequence_number` counts from 0. Item ids are generated (`msg_kaeso_…`, `fc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` from the response id and output index). `obfuscation` is never generated. A stream without `ResponseStart` gets one, with the id `resp_kaeso_<created_at>` from `EncodeCtx::created_at`.
+`sequence_number` counts from 0. Item ids are generated (`msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` from the response id and output index). `obfuscation` is never generated. A stream without `ResponseStart` gets one, with the id `resp_kaeso_<created_at>` from `EncodeCtx::created_at`.
 
 Blocks still open at `ResponseStop` are closed first. After `ResponseStop` or `Error` the encoder refuses further lifecycle events. Foreign errors become an `error` event, with the `code` from the error kind (see [errors](#errors-errorresponse)).
 
-Reasoning blocks of other dialects become reasoning items with an `rs_kaeso_…` id ([reasoning blobs](reasoning.md#reasoning-blobs)). The reasoning text streams as `reasoning_summary_text` of summary 0, and summaries keep their index. `output_item.done` carries the reasoning blob of the whole block in `encrypted_content`.
+Reasoning blocks of other dialects become reasoning items with an `rs_kaeso_…` id ([reasoning blobs](reasoning.md#reasoning-blobs)). The reasoning text streams as `reasoning_summary_text` of summary 0, and summaries keep their index. `output_item.done` carries the reasoning blob of the whole block in `encrypted_content`. A sealed item streams as its provider sent it, and its `output_item.done` carries the blob.
 
 What another dialect sends that this dialect can't show, such as extra events like Anthropic `ping` or foreign unknown blocks, earns paced SSE comments: `: keepalive` ([keepalives](cross-format.md#keepalives)). The encoder writes one once 1,024 bytes of hidden text and extra events have built up. `StreamEncoder::keepalive` gives the gateway the same frame. There is no end-of-stream sentinel.
 

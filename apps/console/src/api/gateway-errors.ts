@@ -3,7 +3,7 @@ import { locale, t } from "~/i18n";
 import english from "~/i18n/locales/en/errors.json";
 
 type Values = Record<string, string>;
-type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "toolChoice" | "timeoutStage" | "wait";
+type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "codeOr" | "toolChoice" | "timeoutStage" | "wait";
 
 type ErrorKey = keyof typeof english;
 
@@ -94,6 +94,11 @@ const messages = (): Rule[] => [
   rule("errors.notFound.invite", () => t("errors.notFound.invite", "No such invite, or you cannot see it.")),
   rule("errors.notFound.pendingInvite", () => t("errors.notFound.pendingInvite", "No such pending invite, or you cannot see it.")),
   rule("errors.notFound.role", () => t("errors.notFound.role", "No such role, or you cannot see it.")),
+  rule("errors.notFound.dataset", () => t("errors.notFound.dataset", "No such dataset, or you cannot see it.")),
+  rule("errors.notFound.item", () => t("errors.notFound.item", "No such item, or you cannot see it.")),
+  rule("errors.notFound.prompt", () => t("errors.notFound.prompt", "No such prompt, or you cannot see it.")),
+  rule("errors.notFound.version", () => t("errors.notFound.version", "No such version, or you cannot see it.")),
+  rule("errors.notFound.label", () => t("errors.notFound.label", "No such label, or you cannot see it.")),
   rule("errors.notFound.orgRight", () => t("errors.notFound.orgRight", "No such org right, or you cannot see it.")),
   rule("errors.notFound.projectRight", () => t("errors.notFound.projectRight", "No such project right, or you cannot see it.")),
   rule("errors.notFound.key", () => t("errors.notFound.key", "No such key, or you cannot see it.")),
@@ -141,7 +146,7 @@ const messages = (): Rule[] => [
   rule("errors.confirmLinkInvalid", () => t("errors.confirmLinkInvalid", "This confirmation link is invalid, used or expired.")),
   rule("errors.accountExistsSignIn", () => t("errors.accountExistsSignIn", "An account with this address exists; sign in instead.")),
   rule("errors.alreadySetUp", () => t("errors.alreadySetUp", "Kaeso is already set up; sign in instead.")),
-  rule("errors.setupLinkInvalid", () => t("errors.setupLinkInvalid", "The setup link is invalid or expired; run `kaeso setup-link` for a new one.")),
+  rule("errors.setupLinkInvalid", () => t("errors.setupLinkInvalid", "The setup link is invalid or expired; run `kaeso-gateway setup-link` for a new one.")),
   rule("errors.inviteInvalidAskNew", () => t("errors.inviteInvalidAskNew", "This invitation is no longer valid; ask for a new one.")),
   rule("errors.inviteInvalid", () => t("errors.inviteInvalid", "This invitation is no longer valid.")),
   rule("errors.inviteForOther", (v) => t("errors.inviteForOther", "This invitation is for {email}; sign in with that address to accept it.", v)),
@@ -187,6 +192,9 @@ const messages = (): Rule[] => [
   rule("errors.addressInUse", () => t("errors.addressInUse", "Another account uses this address.")),
   rule("errors.addressInUseNow", () => t("errors.addressInUseNow", "Another account uses this address now.")),
   rule("errors.tooManyEmails", () => t("errors.tooManyEmails", "Too many emails to this address; try again later.")),
+  rule("errors.tooManyRunningWatchers", () =>
+    t("errors.tooManyRunningWatchers", "Too many consoles are watching running requests on this gateway; try again in a minute."),
+  ),
   rule("errors.transferBeforeDeleteAccount", (v) => t("errors.transferBeforeDeleteAccount", "Transfer ownership of {orgs} before you delete the account.", v)),
   rule("errors.lastOwnerLeaving", () => t("errors.lastOwnerLeaving", "You are this organization's last owner; transfer ownership before leaving.")),
   rule("errors.invalidEmail", (v) => t("errors.invalidEmail", "`{value}` is not a valid email address.", v)),
@@ -263,6 +271,18 @@ const messages = (): Rule[] => [
   rule("errors.dnsUnreadable", () => t("errors.dnsUnreadable", "The domain's DNS records couldn't be read; try again shortly.")),
   rule("errors.ssoRequiredStopFirst", () => t("errors.ssoRequiredStopFirst", "SSO is required in this organization; stop requiring it first.")),
   rule("errors.setUpSsoFirst", () => t("errors.setUpSsoFirst", "Set up an SSO connection before requiring SSO.")),
+  rule("errors.ssoProtocol", () => t("errors.ssoProtocol", "`protocol` is `oidc` or `saml`.")),
+  rule("errors.samlOnlyWithSaml", () => t("errors.samlOnlyWithSaml", "Send `saml` only with the protocol `saml`.")),
+  rule("errors.samlRequired", () => t("errors.samlRequired", "`saml` is required for a SAML connection.")),
+  rule("errors.samlNoOidcFields", () => t("errors.samlNoOidcFields", "A SAML connection takes no `issuer`, `client_id` or `client_secret`.")),
+  rule("errors.samlMetadataOne", () => t("errors.samlMetadataOne", "Send either `metadata_url` or `metadata_xml`, not both.")),
+  rule("errors.samlMetadataNeeded", () => t("errors.samlMetadataNeeded", "Send `metadata_url` or `metadata_xml` for a new SAML connection.")),
+  rule("errors.samlMetadataHttps", () => t("errors.samlMetadataHttps", "`metadata_url` must be an https URL.")),
+  rule("errors.samlMetadataUnusable", () => t("errors.samlMetadataUnusable", "The identity provider's SAML metadata can't be used.")),
+  rule("errors.samlSignedRequests", () => t("errors.samlSignedRequests", "The identity provider wants signed sign-in requests, which Kaeso doesn't send.")),
+  rule("errors.samlSignInHttps", () => t("errors.samlSignInHttps", "The identity provider's sign-in address must be an https URL.")),
+  rule("errors.samlNameIdFormat", () => t("errors.samlNameIdFormat", "`name_id_format` is `email`, `persistent` or `unspecified`.")),
+  rule("errors.samlAttributeLength", (v) => t("errors.samlAttributeLength", "`{field}` is at most 200 characters.", v)),
   rule("errors.keyLifetimeRange", () => t("errors.keyLifetimeRange", "Use 1 to 3650 days, or null for no limit.")),
   rule("errors.alreadyHasAccount", (v) => t("errors.alreadyHasAccount", "{email} already has an account.", v)),
   rule("errors.cannotDeactivateSelf", () => t("errors.cannotDeactivateSelf", "You cannot deactivate your own account here.")),
@@ -319,6 +339,129 @@ const messages = (): Rule[] => [
   rule("errors.fromOnOrBeforeTo", () => t("errors.fromOnOrBeforeTo", "`from` must be on or before `to`.")),
   rule("errors.logsUnavailable", () => t("errors.logsUnavailable", "Request logs are unavailable right now; try again shortly.")),
   rule("errors.logsOff", () => t("errors.logsOff", "Request logs are off on this install.")),
+  rule("errors.scoreRange", (v) => t("errors.scoreRange", "`{param}` must be a number from 0 to 1.", v)),
+  rule("errors.scoreValue", () => t("errors.scoreValue", "`score` must be a number from 0 to 1, `true` or `false`.")),
+  rule("errors.scoreName", (v) => t("errors.scoreName", "`{param}` must be 1 to 64 lowercase letters, digits, `.`, `_`, `:` or `-`.", v)),
+  rule("errors.scoreComment", () => t("errors.scoreComment", "`comment` must be a string of at most 2000 characters.")),
+  rule("errors.scoreUser", () => t("errors.scoreUser", "`user` must be a string of at most 256 characters.")),
+  rule("errors.feedbackArchived", () => t("errors.feedbackArchived", "The project is archived; its requests cannot be scored.")),
+  rule("errors.feedbackAuthor", () => t("errors.feedbackAuthor", "Scoring a request needs a member or a project key.")),
+  rule("errors.modelApi.feedbackUnavailable", () => t("errors.modelApi.feedbackUnavailable", "Kaeso cannot record feedback right now. Try again shortly.")),
+  rule("errors.modelApi.feedbackFields", () =>
+    t("errors.modelApi.feedbackFields", "The feedback takes only `request_id`, `score`, `name`, `comment` and `user`."),
+  ),
+  rule("errors.modelApi.feedbackRequestId", () =>
+    t("errors.modelApi.feedbackRequestId", "`request_id` must be a request id, `req_…`, from a reply's `kaeso-request-id` header."),
+  ),
+  rule("errors.modelApi.feedbackNotYet", (v) =>
+    t("errors.modelApi.feedbackNotYet", "Request `{id}` isn't in the request log of this key's project yet; send the score once its reply has ended.", v),
+  ),
+  rule("errors.modelApi.feedbackNoRequest", (v) => t("errors.modelApi.feedbackNoRequest", "Request `{id}` isn't in the request log of this key's project.", v)),
+  rule("errors.modelApi.feedbackLogsOff", () => t("errors.modelApi.feedbackLogsOff", "Request logs are off on this install, so there is no request to score.")),
+  rule("errors.prompt.noMessages", () => t("errors.prompt.noMessages", "A version needs at least one message.")),
+  rule("errors.prompt.tooManyMessages", () => t("errors.prompt.tooManyMessages", "A version holds at most 64 messages.")),
+  rule("errors.prompt.emptyMessage", () => t("errors.prompt.emptyMessage", "A message needs some text.")),
+  rule("errors.prompt.systemFirst", () => t("errors.prompt.systemFirst", "System messages come before the first user or assistant message.")),
+  rule("errors.prompt.tooMuchText", () => t("errors.prompt.tooMuchText", "A version's messages hold at most 128 KiB of text.")),
+  rule("errors.prompt.tooManyVariables", () => t("errors.prompt.tooManyVariables", "A version uses at most 64 variables.")),
+  rule("errors.prompt.unusedVariable", () => t("errors.prompt.unusedVariable", "No message uses this variable; add it to a message or leave it out.")),
+  rule("errors.prompt.variableTwice", () => t("errors.prompt.variableTwice", "Each variable is listed once.")),
+  rule("errors.prompt.defaultTooLong", () => t("errors.prompt.defaultTooLong", "A default holds at most 64 KiB.")),
+  rule("errors.prompt.model", () => t("errors.prompt.model", "Name a model of up to 200 characters.")),
+  rule("errors.prompt.temperature", () => t("errors.prompt.temperature", "`temperature` is a number from 0 to 2.")),
+  rule("errors.prompt.topP", () => t("errors.prompt.topP", "`top_p` is a number above 0 and at most 1.")),
+  rule("errors.prompt.maxOutputTokens", () => t("errors.prompt.maxOutputTokens", "`max_output_tokens` is at least 1.")),
+  rule("errors.prompt.reasoningEffort", () => t("errors.prompt.reasoningEffort", "`reasoning_effort` is none, minimal, low, medium, high, xhigh or max.")),
+  rule("errors.prompt.archived", () => t("errors.prompt.archived", "The prompt is archived and can't change.")),
+  rule("errors.prompt.tooManyVersions", () => t("errors.prompt.tooManyVersions", "A prompt holds at most 1,000 versions; add a new prompt.")),
+  rule("errors.prompt.tooManyLabels", () => t("errors.prompt.tooManyLabels", "A prompt has at most 20 labels; remove one first.")),
+  rule("errors.prompt.textTooLong", (v) => t("errors.prompt.textTooLong", "`{param}` holds at most {max} characters.", v)),
+  rule("errors.prompt.latestReserved", () => t("errors.prompt.latestReserved", "`latest` always means the newest version; choose another label.")),
+  rule("errors.prompt.label", () => t("errors.prompt.label", "A label uses lowercase letters, digits and single hyphens, up to 36 characters.")),
+  rule("errors.prompt.name", () => t("errors.prompt.name", "A name uses lowercase letters, digits and single hyphens, up to 64 characters.")),
+  rule("errors.prompt.tooMany", () => t("errors.prompt.tooMany", "A project holds at most 500 prompts; archive one first.")),
+  rule("errors.prompt.nameTaken", () => t("errors.prompt.nameTaken", "Another prompt of this project has this name.")),
+  rule("errors.prompt.noSuchVersion", () => t("errors.prompt.noSuchVersion", "The prompt has no such version.")),
+  rule("errors.prompt.rfc3339", (v) => t("errors.prompt.rfc3339", "`{param}` must be an RFC 3339 time.", v)),
+  rule("errors.prompt.usageRange", () => t("errors.prompt.usageRange", "`from` must come before `to`, at most 400 days earlier.")),
+  rule("errors.prompt.versionNeedsPrompt", () => t("errors.prompt.versionNeedsPrompt", "`prompt_version` goes with `prompt`; name the prompt too.")),
+  rule("errors.prompt.versionFromOne", () => t("errors.prompt.versionFromOne", "`prompt_version` is a version number from 1.")),
+  rule("errors.modelApi.promptHeaderAscii", (v) =>
+    t("errors.modelApi.promptHeaderAscii", "The header `{name}` holds only ASCII; write other characters as `\\u` escapes.", v),
+  ),
+  rule("errors.modelApi.promptVariablesObject", (v) => t("errors.modelApi.promptVariablesObject", "`{param}` must be a JSON object of strings.", v)),
+  rule("errors.modelApi.promptVariableString", (v) => t("errors.modelApi.promptVariableString", "The variable `{name}` needs a string value.", v)),
+  rule("errors.modelApi.promptValueTooLong", (v) => t("errors.modelApi.promptValueTooLong", "The value of `{name}` is longer than 64 KiB.", v)),
+  rule("errors.modelApi.promptVariablesAlone", () =>
+    t("errors.modelApi.promptVariablesAlone", "`kaeso-prompt-variables` goes with `kaeso-prompt`; name the prompt too."),
+  ),
+  rule("errors.modelApi.promptHeader", () => t("errors.modelApi.promptHeader", "Name a prompt in `kaeso-prompt` as `name`, `name@3` or `name@label`.")),
+  rule("errors.modelApi.promptKind", () => t("errors.modelApi.promptKind", "Prompts fill in requests that generate text; leave out `kaeso-prompt`.")),
+  rule("errors.modelApi.promptTwice", () => t("errors.modelApi.promptTwice", "Name the prompt in `prompt` or in `kaeso-prompt`, not both.")),
+  rule("errors.modelApi.promptUnknown", (v) => t("errors.modelApi.promptUnknown", "No prompt of this project is named `{name}`.", v)),
+  rule("errors.modelApi.promptVersion", () => t("errors.modelApi.promptVersion", "`prompt.version` is a version number or a label.")),
+  rule("errors.modelApi.promptsUnavailable", () => t("errors.modelApi.promptsUnavailable", "Kaeso can't read its prompts right now; try again shortly.")),
+  rule("errors.modelApi.promptNoVersions", (v) => t("errors.modelApi.promptNoVersions", "The prompt `{name}` has no versions yet.", v)),
+  rule("errors.modelApi.promptNoProduction", (v) =>
+    t("errors.modelApi.promptNoProduction", "No version of `{name}` is labelled `production`; name a version or a label.", v),
+  ),
+  rule("errors.modelApi.promptNoLabel", (v) => t("errors.modelApi.promptNoLabel", "No version of `{name}` is labelled `{label}`.", v)),
+  rule("errors.modelApi.promptNoVersion", (v) => t("errors.modelApi.promptNoVersion", "The prompt `{name}` has no such version.", v)),
+  rule("errors.modelApi.promptValueMissing", (v) => t("errors.modelApi.promptValueMissing", "The variable `{name}` of `{prompt}` needs a value.", v)),
+  rule("errors.modelApi.promptNoVariable", (v) => t("errors.modelApi.promptNoVariable", "The prompt `{prompt}` has no variable `{name}`.", v)),
+  rule("errors.dataset.tooMany", () => t("errors.dataset.tooMany", "A project holds at most 100 datasets; archive one first.")),
+  rule("errors.dataset.archived", () => t("errors.dataset.archived", "The dataset is archived and can't change.")),
+  rule("errors.dataset.inputObject", () => t("errors.dataset.inputObject", "`input` is a Chat Completions request body: a JSON object with `messages`.")),
+  rule("errors.dataset.inputModel", () => t("errors.dataset.inputModel", "Leave `model` out of `input`; each candidate of an eval names its own.")),
+  rule("errors.dataset.noMessages", () => t("errors.dataset.noMessages", "`input` needs a user or assistant message.")),
+  rule("errors.dataset.inputUnreadable", () =>
+    t("errors.dataset.inputUnreadable", "Kaeso can't read this as a Chat Completions request; check the field it names."),
+  ),
+  rule("errors.dataset.variables", () => t("errors.dataset.variables", "`variables` is a JSON object of strings, up to 64 of them.")),
+  rule("errors.dataset.metadata", () => t("errors.dataset.metadata", "`metadata` is a JSON object of up to 32 keys.")),
+  rule("errors.dataset.itemTooLarge", () => t("errors.dataset.itemTooLarge", "An item holds at most 256 KiB, its request and what it expects together.")),
+  rule("errors.dataset.tooManyItems", () => t("errors.dataset.tooManyItems", "A dataset holds at most 10,000 items; start another dataset.")),
+  rule("errors.dataset.uploadTooLarge", () => t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")),
+  rule("errors.dataset.uploadUtf8", () => t("errors.dataset.uploadUtf8", "The upload is JSON Lines in UTF-8.")),
+  rule("errors.dataset.uploadLine", () =>
+    t("errors.dataset.uploadLine", "Each line is a JSON object with `input`, and maybe `expected`, `variables` and `metadata`."),
+  ),
+  rule("errors.dataset.uploadEmpty", () => t("errors.dataset.uploadEmpty", "The upload holds no items.")),
+  rule("errors.dataset.requestIds", () => t("errors.dataset.requestIds", "`request_ids` names 1 to 1,000 requests.")),
+  rule("errors.eval.datasetInUse", () => t("errors.eval.datasetInUse", "An eval runs on this dataset; wait for it to end or cancel it.")),
+  rule("errors.eval.candidates", () => t("errors.eval.candidates", "An eval compares 1 to 8 candidates.")),
+  rule("errors.eval.scorers", () => t("errors.eval.scorers", "An eval has at most 16 scorers.")),
+  rule("errors.eval.unknownModel", () => t("errors.eval.unknownModel", "The project's catalogue holds no model of this name.")),
+  rule("errors.eval.candidateModel", () => t("errors.eval.candidateModel", "Name the candidate's model, up to 200 characters.")),
+  rule("errors.eval.unknownPrompt", () => t("errors.eval.unknownPrompt", "The project's library holds no prompt of this name.")),
+  rule("errors.eval.promptVersion", () => t("errors.eval.promptVersion", "The prompt has no such version; name one, or label one production.")),
+  rule("errors.eval.scorer", () => t("errors.eval.scorer", "A scorer is an object with a `type` Kaeso knows and that type's fields.")),
+  rule("errors.eval.noDataset", () => t("errors.eval.noDataset", "The project holds no such dataset.")),
+  rule("errors.eval.datasetArchived", () => t("errors.eval.datasetArchived", "The dataset is archived; evals run on active datasets.")),
+  rule("errors.eval.datasetEmpty", () => t("errors.eval.datasetEmpty", "The dataset holds no items; add some first.")),
+  rule("errors.eval.caller", () => t("errors.eval.caller", "Evals run as a member or a service account; use their session or key.")),
+  rule("errors.eval.concurrency", () => t("errors.eval.concurrency", "`concurrency` is from 1 to 16.")),
+  rule("errors.eval.ended", () => t("errors.eval.ended", "The eval has ended already.")),
+  rule("errors.eval.threshold", () => t("errors.eval.threshold", "A threshold is a number from 0 to 1.")),
+  rule("errors.eval.text", () => t("errors.eval.text", "`text` holds 1 to 1,000 characters.")),
+  rule("errors.eval.patternLength", () => t("errors.eval.patternLength", "A pattern holds 1 to 1,000 characters.")),
+  rule("errors.eval.pattern", () => t("errors.eval.pattern", "Kaeso can't read this pattern as a regular expression.")),
+  rule("errors.eval.schemaSize", () => t("errors.eval.schemaSize", "A schema holds at most 64 KiB.")),
+  rule("errors.eval.schema", () => t("errors.eval.schema", "Kaeso can't read this as a JSON Schema; references to other documents aren't followed.")),
+  rule("errors.eval.judgeModel", () => t("errors.eval.judgeModel", "Name the model that judges, up to 200 characters.")),
+  rule("errors.eval.rubric", () => t("errors.eval.rubric", "A rubric holds 1 to 4,000 characters.")),
+  rule("errors.eval.nothingExpected", () => t("errors.eval.nothingExpected", "The item expects nothing to compare with.")),
+  rule("errors.eval.notPattern", () => t("errors.eval.notPattern", "The pattern isn't a regular expression.")),
+  rule("errors.eval.notSchema", () => t("errors.eval.notSchema", "The schema isn't a JSON Schema.")),
+  rule("errors.eval.notJson", () => t("errors.eval.notJson", "The reply isn't JSON.")),
+  rule("errors.eval.schemaMismatch", () => t("errors.eval.schemaMismatch", "The reply doesn't match the schema.")),
+  rule("errors.eval.schemaMismatchAt", (v) => t("errors.eval.schemaMismatchAt", "The reply doesn't match the schema at `{at}`.", v)),
+  rule("errors.eval.itemRemoved", () => t("errors.eval.itemRemoved", "The item was removed from the dataset.")),
+  rule("errors.eval.cancelledInFlight", () => t("errors.eval.cancelledInFlight", "The eval was cancelled before this call ended.")),
+  rule("errors.eval.notReply", () => t("errors.eval.notReply", "The reply wasn't a Chat Completions reply Kaeso can read.")),
+  rule("errors.eval.judgeNoScore", () => t("errors.eval.judgeNoScore", "The judge's answer wasn't a score.")),
+  rule("errors.eval.cantScore", () => t("errors.eval.cantScore", "This scorer can't score.")),
+
   rule("errors.daysRangeInstall", (v) => t("errors.daysRangeInstall", "Must be 1 to {max} days on this install.", v)),
   rule("errors.orgContentLoggingOff", () => t("errors.orgContentLoggingOff", "The org has content logging off; a project cannot switch it on.")),
   rule("errors.orgKeepMediaOff", () => t("errors.orgKeepMediaOff", "The org doesn't keep media; a project cannot switch it on.")),
@@ -327,11 +470,12 @@ const messages = (): Rule[] => [
   rule("errors.storedResponsesOffInOrg", () =>
     t("errors.storedResponsesOffInOrg", "The organization doesn't allow stored responses; a project can't turn them on."),
   ),
+  rule("errors.usageCostArchived", () => t("errors.usageCostArchived", "The project is archived; its cost in replies cannot change.")),
   rule("errors.storedResponsesArchived", () => t("errors.storedResponsesArchived", "The project is archived; its stored responses setting cannot change.")),
   rule("errors.projectArchivedResponseCache", () => t("errors.projectArchivedResponseCache", "The project is archived; its response cache cannot change.")),
   rule("errors.responseCacheTtlRange", () => t("errors.responseCacheTtlRange", "Must be 60 to 604800 seconds (1 minute to 7 days).")),
   rule("errors.noProjectInOrg", () => t("errors.noProjectInOrg", "No such project in this org.")),
-  rule("errors.sourceValues", () => t("errors.sourceValues", "`source` must be `api`, `playground` or `observed`.")),
+  rule("errors.sourceValues", () => t("errors.sourceValues", "`source` must be `api`, `playground`, `eval` or `observed`.")),
   rule("errors.exportFormat", () => t("errors.exportFormat", "Use `jsonl` or `csv`.")),
   rule("errors.csvMetadataOnly", () => t("errors.csvMetadataOnly", "CSV exports carry metadata only.")),
   rule("errors.exportContentRight", () => t("errors.exportContentRight", "Exporting content needs the right `logs.content.view`.")),
@@ -392,6 +536,16 @@ const messages = (): Rule[] => [
   rule("errors.expiryPast", () => t("errors.expiryPast", "The expiry date must be in the future.")),
   rule("errors.keyMaxDays", (v) => t("errors.keyMaxDays", "Keys in this project may live at most {days} days.", v)),
   rule("errors.keyNeverNotAllowed", (v) => t("errors.keyNeverNotAllowed", 'Keys in this project must expire within {days} days; "never" is not allowed.', v)),
+  rule("errors.networksTooMany", () => t("errors.networksTooMany", "`allowed_networks` takes at most 50 networks.")),
+  rule("errors.networksForm", () => t("errors.networksForm", "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.")),
+  rule("errors.networkOutsideOrg", (v) => t("errors.networkOutsideOrg", "`{network}` is outside the organization's allowed networks.", v)),
+  rule("errors.networkOutsideProject", (v) => t("errors.networkOutsideProject", "`{network}` is outside the project's allowed networks.", v)),
+  rule("errors.keyNotAllowedFrom", (v) => t("errors.keyNotAllowedFrom", "This API key is not allowed from `{address}`; ask an admin to add it.", v)),
+  rule("errors.keyNotAllowedFromUnknown", () => t("errors.keyNotAllowedFromUnknown", "This API key is not allowed from an address Kaeso cannot read.")),
+  rule("errors.agentNotAllowedFrom", (v) => t("errors.agentNotAllowedFrom", "This agent is not allowed from `{address}` here; ask an admin to add it.", v)),
+  rule("errors.agentNotAllowedFromUnknown", () => t("errors.agentNotAllowedFromUnknown", "This agent is not allowed from an address Kaeso cannot read.")),
+  rule("errors.signInNotAllowedFrom", (v) => t("errors.signInNotAllowedFrom", "This sign-in is not allowed from `{address}`; ask an admin to add it.", v)),
+  rule("errors.signInNotAllowedFromUnknown", () => t("errors.signInNotAllowedFromUnknown", "This sign-in is not allowed from an address Kaeso cannot read.")),
   rule("errors.notActiveProject", (v) => t("errors.notActiveProject", "`{project}` is not an active project of this organization.", v)),
   rule("errors.secretLength", (v) => t("errors.secretLength", "The secret must be {min} to {max} characters.", v)),
   rule("errors.secretCharacters", () => t("errors.secretCharacters", "The secret must not contain spaces or control characters.")),
@@ -623,6 +777,16 @@ const messages = (): Rule[] => [
   rule("errors.videosUnavailable", () => t("errors.videosUnavailable", "Kaeso cannot read its videos right now; try again shortly.")),
   rule("errors.videoNotRemixable", (v) => t("errors.videoNotRemixable", "`{id}` is {status}; only a completed video can be remixed.", v)),
   rule("errors.videoPathUnserved", (v) => t("errors.videoPathUnserved", "Kaeso does not serve `{path}`; remix a video or create a new one.", v)),
+  rule("errors.videoExpiredRunning", () =>
+    t("errors.videoExpiredRunning", "Kaeso stopped waiting a day after the video started; its provider never finished it."),
+  ),
+  rule("errors.videoExpiredUnasked", () =>
+    t("errors.videoExpiredUnasked", "Kaeso stopped waiting a day after the video started; it couldn't ask its provider."),
+  ),
+  rule("errors.imageExpiredRunning", () =>
+    t("errors.imageExpiredRunning", "Kaeso stopped waiting a day after the image started; ElevenLabs never finished it."),
+  ),
+  rule("errors.imageExpiredUnasked", () => t("errors.imageExpiredUnasked", "Kaeso stopped waiting a day after the image started; it couldn't ask ElevenLabs.")),
   rule("errors.videoModelGone", (v) => t("errors.videoModelGone", "{provider} no longer serves this video's model.", v)),
   rule("errors.videoKeyReplaced", () => t("errors.videoKeyReplaced", "The provider key that started this video was replaced, so Kaeso can't reach it.")),
   rule("errors.videoStillRunning", () => t("errors.videoStillRunning", "This video is still being made; delete it once it has ended.")),
@@ -724,8 +888,33 @@ const messages = (): Rule[] => [
   rule("errors.aliasLength", () => t("errors.aliasLength", "An alias must be 1 to 200 characters.")),
   rule("errors.aliasCharacters", () => t("errors.aliasCharacters", "An alias must not contain spaces, control characters or `/`.")),
   rule("errors.aliasTaken", (v) => t("errors.aliasTaken", "The alias `{name}` exists in this project.", v)),
+  rule("errors.aliasSpelledLike", (v) =>
+    t("errors.aliasSpelledLike", "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name.", v),
+  ),
   rule("errors.aliasOnlyWithRoute", () => t("errors.aliasOnlyWithRoute", "Send `alias` only with `route`.")),
   rule("errors.routeModel", () => t("errors.routeModel", "This model is not in the project's catalogue.")),
+  rule("errors.routeSteps", () => t("errors.routeSteps", "A route has at most 32 steps.")),
+  rule("errors.routeDepth", () => t("errors.routeDepth", "A route is at most 12 steps deep.")),
+  rule("errors.routeTimeout", () => t("errors.routeTimeout", "A timeout is 1 to 3600 seconds.")),
+  rule("errors.routeRetries", () => t("errors.routeRetries", "A step tries its model again at most 3 times.")),
+  rule("errors.routeFallBackOn", () => t("errors.routeFallBackOn", "Choose when this step falls back, or remove its fallback.")),
+  rule("errors.routeRules", () => t("errors.routeRules", "A condition has 1 to 10 rules.")),
+  rule("errors.routeSplitHeader", () => t("errors.routeSplitHeader", "Name the header this split reads.")),
+  rule("errors.routeSplitHeaderOnly", () => t("errors.routeSplitHeaderOnly", "Only a split by header reads a header; remove `header`.")),
+  rule("errors.routeSplitBranches", () => t("errors.routeSplitBranches", "A split has 2 to 8 branches.")),
+  rule("errors.routeWeight", () => t("errors.routeWeight", "A branch's weight is 1 to 99 percent.")),
+  rule("errors.routeWeights", () => t("errors.routeWeights", "A split's weights add up to 100 percent.")),
+  rule("errors.routeBestBranches", () => t("errors.routeBestBranches", "A `best` step has 2 to 8 branches.")),
+  rule("errors.routeBestFallBackOn", () => t("errors.routeBestFallBackOn", "Choose when this step moves on to its next branch.")),
+  rule("errors.routeHeaderValueOnly", () => t("errors.routeHeaderValueOnly", "This rule only checks whether the header is sent; remove its value.")),
+  rule("errors.routeHeaderValue", () => t("errors.routeHeaderValue", "Give the header's value, up to 200 characters.")),
+  rule("errors.routeFormats", () => t("errors.routeFormats", "Choose each format once, at least one.")),
+  rule("errors.routeTokens", () => t("errors.routeTokens", "Tokens are 1 to 10,000,000.")),
+  rule("errors.routeTestHeaders", () => t("errors.routeTestHeaders", "Send up to 20 headers.")),
+  rule("errors.routeTestHeaderValue", () => t("errors.routeTestHeaderValue", "A header's value is up to 200 characters.")),
+  rule("errors.routeHeaderName", () => t("errors.routeHeaderName", "A header name is a lowercase HTTP token of up to 100 characters.")),
+  rule("errors.routeSecretHeader", () => t("errors.routeSecretHeader", "Routes can't read this header, since it carries credentials.")),
+  rule("errors.routeIds", () => t("errors.routeIds", "List 1 to 100 entries, each once.")),
   rule("errors.aliasModelsRemoved", (v) => t("errors.aliasModelsRemoved", "The alias `{alias}` has no model left for this request; ask a project admin.", v)),
   rule("errors.modelIdForm", () => t("errors.modelIdForm", "A model id has 1 to 200 characters and no spaces.")),
   rule("errors.modelIdDots", () => t("errors.modelIdDots", "`model_id` can't be `.` or `..`, or have either between slashes.")),
@@ -840,6 +1029,24 @@ const messages = (): Rule[] => [
     limit: "limit",
   }),
   rule(
+    "errors.mayExceedSearch.org",
+    (v) => t("errors.mayExceedSearch.org", "This request could exceed the organization's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.project",
+    (v) => t("errors.mayExceedSearch.project", "This request could exceed the project's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.member",
+    (v) => t("errors.mayExceedSearch.member", "This request could exceed the member's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule("errors.mayExceedSearch.key", (v) => t("errors.mayExceedSearch.key", "This request could exceed this key's {limit}; send it without a web search.", v), {
+    limit: "limit",
+  }),
+  rule(
     "errors.nearlyUsedUp.member",
     (v) => t("errors.nearlyUsedUp.member", "The member's {limit} is nearly used up by requests in progress; retry in a moment.", v),
     { limit: "limit" },
@@ -913,6 +1120,10 @@ const messages = (): Rule[] => [
     t("errors.unpricedFeature.member", "The member has a spend budget that can't price `{feature}`; ask an admin.", v),
   ),
   rule("errors.unpricedFeature.key", (v) => t("errors.unpricedFeature.key", "This key has a spend budget that can't price `{feature}`; ask an admin.", v)),
+  rule("errors.uncappedSearch.org", (v) => t("errors.uncappedSearch.org", "The organization has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.project", (v) => t("errors.uncappedSearch.project", "The project has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.member", (v) => t("errors.uncappedSearch.member", "The member has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.key", (v) => t("errors.uncappedSearch.key", "This key has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.hardBudgetsUnavailable", () =>
     t("errors.hardBudgetsUnavailable", "Kaeso cannot check this project's hard budgets right now; try again shortly."),
   ),
@@ -1160,6 +1371,7 @@ const messages = (): Rule[] => [
   rule("errors.guardrails.notOrgGuardrail", (v) => t("errors.guardrails.notOrgGuardrail", "`{id}` is not a guardrail of this organization.", v)),
   rule("errors.guardrails.twice", (v) => t("errors.guardrails.twice", "`{id}` is in the list twice.", v)),
   rule("errors.guardrails.testNeedsReply", () => t("errors.guardrails.testNeedsReply", "A test of the `reply` phase needs a `reply`.")),
+  rule("errors.guardrails.testReplyChat", () => t("errors.guardrails.testReplyChat", "Only chat replies are checked; test the `reply` phase with `chat`.")),
   rule("errors.guardrails.urlOnlyHttp", () => t("errors.guardrails.urlOnlyHttp", "`url` is only for guardrails of kind `http`.")),
   rule("errors.guardrails.rulesOnlyRules", () => t("errors.guardrails.rulesOnlyRules", "`rules` is only for guardrails of kind `rules`.")),
   rule("errors.guardrails.rulesNeeded", () => t("errors.guardrails.rulesNeeded", "Guardrails of kind `rules` need `rules`.")),
@@ -1204,10 +1416,16 @@ const messages = (): Rule[] => [
   ),
   rule("errors.notFound.modelLine", () => t("errors.notFound.modelLine", "No such model line, or you cannot see it.")),
   rule("errors.modelApi.noSuchModel", (v) => t("errors.modelApi.noSuchModel", "The model `{model}` does not exist or this key may not use it.", v)),
+  rule(
+    "errors.modelApi.spelledLike",
+    (v) => t("errors.modelApi.spelledLike", "The model `{model}` does not exist or this key may not use it; it could mean {aliases}.", v),
+    { aliases: "codeOr" },
+  ),
   rule("errors.modelApi.noRoute", (v) => t("errors.modelApi.noRoute", "Kaeso does not serve `{path}`.", v)),
   rule("errors.modelApi.method", (v) => t("errors.modelApi.method", "`{path}` does not accept `{method}` requests.", v)),
   rule("errors.modelApi.restarting", () => t("errors.modelApi.restarting", "Kaeso is restarting and ended this request. Send it again.")),
   rule("errors.modelApi.appClosed", () => t("errors.modelApi.appClosed", "The app closed the connection before the reply was complete.")),
+  rule("errors.modelApi.evalCancelled", () => t("errors.modelApi.evalCancelled", "The eval was cancelled before the reply was complete.")),
   rule("errors.modelApi.appStalled", () => t("errors.modelApi.appStalled", "The app stopped reading the stream for too long; Kaeso ended it.")),
   rule(
     "errors.modelApi.timeout",
@@ -1248,6 +1466,40 @@ const messages = (): Rule[] => [
   rule("errors.batches.window", () => t("errors.batches.window", "`completion_window` must be `24h`.")),
   rule("errors.batches.after", () => t("errors.batches.after", "`after` isn't a batch id.")),
   rule("errors.batches.limit", () => t("errors.batches.limit", "`limit` must be 1 to 100.")),
+  rule("errors.batches.guardrailReplies", () =>
+    t("errors.batches.guardrailReplies", "This project's guardrails check replies, which batches skip; send the requests one by one."),
+  ),
+  rule("errors.batches.guardrailsUnchecked", () =>
+    t("errors.batches.guardrailsUnchecked", "The project's guardrails haven't checked this file; upload it again so they do."),
+  ),
+  rule("errors.messageBatches.notFound", (v) => t("errors.messageBatches.notFound", "No Message Batch found with id '{id}'.", v)),
+  rule("errors.messageBatches.stillProcessing", () =>
+    t("errors.messageBatches.stillProcessing", "This batch is still processing; its results are ready once it has ended."),
+  ),
+  rule("errors.messageBatches.deleteRunning", () =>
+    t("errors.messageBatches.deleteRunning", "This batch is still processing; cancel it, then delete it once it has ended."),
+  ),
+  rule("errors.messageBatches.stillRecording", () =>
+    t("errors.messageBatches.stillRecording", "Kaeso is still recording this batch's results; try again shortly."),
+  ),
+  rule("errors.messageBatches.noModel", (v) => t("errors.messageBatches.noModel", "No model `{model}` is available to this key.", v)),
+  rule("errors.messageBatches.providerNoBatches", (v) =>
+    t("errors.messageBatches.providerNoBatches", "{provider} runs no Message Batches Kaeso can send; Kaeso runs them for Anthropic's models.", v),
+  ),
+  rule("errors.messageBatches.accountSignIn", (v) =>
+    t("errors.messageBatches.accountSignIn", "This project's {provider} key is an account sign-in, which runs no batches.", v),
+  ),
+  rule("errors.messageBatches.format", () =>
+    t("errors.messageBatches.format", "This model isn't served in Anthropic's format; Kaeso doesn't translate batches yet."),
+  ),
+  rule("errors.messageBatches.guardrails", () =>
+    t("errors.messageBatches.guardrails", "This project's guardrails can't check a batch; send its requests one by one."),
+  ),
+  rule("errors.messageBatches.noRequest", () => t("errors.messageBatches.noRequest", "`requests` holds no Messages request.")),
+  rule("errors.messageBatches.oneModel", (v) =>
+    t("errors.messageBatches.oneModel", "It names another model than the first request, `{model}`; a batch runs one model.", v),
+  ),
+  rule("errors.messageBatches.cursor", (v) => t("errors.messageBatches.cursor", "`{param}` isn't a Message Batch id.", v)),
   rule("errors.modelApi.keyRefused", () =>
     t("errors.modelApi.keyRefused", "The provider refused this project's provider key. Ask an organization admin to check it under Providers."),
   ),
@@ -1401,15 +1653,67 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.realtimeOpenRefused", () =>
     t("errors.modelApi.realtimeOpenRefused", "ElevenLabs refused to open the socket; check its query parameters."),
   ),
-  rule("errors.modelApi.realtimeUnreachable", () => t("errors.modelApi.realtimeUnreachable", "Kaeso cannot reach ElevenLabs right now; try again shortly.")),
-  rule("errors.modelApi.realtimeClosed", () => t("errors.modelApi.realtimeClosed", "ElevenLabs closed the session.")),
-  rule("errors.modelApi.realtimeBroke", () => t("errors.modelApi.realtimeBroke", "The connection to ElevenLabs broke; open a new session.")),
-  rule("errors.modelApi.realtimeEndedUnclosed", () => t("errors.modelApi.realtimeEndedUnclosed", "ElevenLabs ended the session without closing it.")),
+  rule("errors.modelApi.realtimeUnreachable", (v) =>
+    t("errors.modelApi.realtimeUnreachable", "Kaeso cannot reach {provider} right now; try again shortly.", v),
+  ),
+  rule("errors.modelApi.realtimeProviderLimited", (v) =>
+    t("errors.modelApi.realtimeProviderLimited", "{provider} is limiting this project's realtime sessions; try again shortly.", v),
+  ),
+  rule("errors.modelApi.realtimeClosed", (v) => t("errors.modelApi.realtimeClosed", "{provider} closed the session.", v)),
+  rule("errors.modelApi.realtimeBroke", (v) => t("errors.modelApi.realtimeBroke", "The connection to {provider} broke; open a new session.", v)),
+  rule("errors.modelApi.realtimeEndedUnclosed", (v) => t("errors.modelApi.realtimeEndedUnclosed", "{provider} ended the session without closing it.", v)),
   rule("errors.modelApi.realtimeIdle", () => t("errors.modelApi.realtimeIdle", "The session was idle too long; open a new one when you need it.")),
   rule("errors.modelApi.realtimeHourUp", () => t("errors.modelApi.realtimeHourUp", "The session reached Kaeso's limit of one hour; open a new one.")),
+  rule("errors.modelApi.realtimeMessageTooLarge", (v) =>
+    t("errors.modelApi.realtimeMessageTooLarge", "A message may be at most {size} MiB; send audio in smaller pieces.", v),
+  ),
+  rule("errors.modelApi.realtimeEventTooLarge", (v) =>
+    t("errors.modelApi.realtimeEventTooLarge", "An event may be at most {size} MiB; send audio in smaller pieces.", v),
+  ),
+  rule("errors.modelApi.realtimeAccount", (v) =>
+    t("errors.modelApi.realtimeAccount", "A {product} account can't open realtime sessions. Use an API key for {provider} in this project instead.", v),
+  ),
+  rule("errors.modelApi.realtimeNameModelParam", () => t("errors.modelApi.realtimeNameModelParam", "Name the model in the `model` query parameter.")),
+  rule("errors.modelApi.realtimeOpenAiOnly", (v) =>
+    t("errors.modelApi.realtimeOpenAiOnly", "`{model}` is not an OpenAI realtime model; `/v1/realtime` reaches those only.", v),
+  ),
+  rule("errors.modelApi.realtimeOpenAiRefused", (v) =>
+    t("errors.modelApi.realtimeOpenAiRefused", "OpenAI refused to open a session with `{model}`; check the model.", v),
+  ),
+  rule("errors.modelApi.realtimeKeepsModel", (v) =>
+    t("errors.modelApi.realtimeKeepsModel", "A session keeps the model it opened with; open a new one for `{model}`.", v),
+  ),
+  rule("errors.modelApi.realtimeTypeOnly", () => t("errors.modelApi.realtimeTypeOnly", "Kaeso serves sessions of type `realtime` only.")),
+  rule("errors.modelApi.realtimeNoBinary", () => t("errors.modelApi.realtimeNoBinary", "Send events as JSON text; the Realtime API takes no binary messages.")),
+  rule("errors.modelApi.realtimeUnreadable", () => t("errors.modelApi.realtimeUnreadable", "OpenAI sent an event Kaeso can't read; open a new session.")),
   rule("errors.modelApi.noProviderKey", (v) =>
     t("errors.modelApi.noProviderKey", "This project has no provider key for {provider}. Ask an organization admin to add one under Providers.", v),
   ),
+  rule("errors.feedback.schema", () => t("errors.feedback.schema", "The feedback's schema must be 1.")),
+  rule("errors.feedback.kind", () => t("errors.feedback.kind", "Choose problem, idea or other as the kind.")),
+  rule("errors.feedback.write", () => t("errors.feedback.write", "Write a message.")),
+  rule("errors.feedback.tooLong", () => t("errors.feedback.tooLong", "A message has at most 2,000 characters.")),
+  rule("errors.feedback.character", () => t("errors.feedback.character", "The message holds a character that can't be sent; remove it.")),
+  rule("errors.feedback.replyTo", () => t("errors.feedback.replyTo", "Enter an email address Kaeso can answer at, such as ada@example.com.")),
+  rule("errors.feedback.details", () => t("errors.feedback.details", "The details no longer match this gateway; open the dialog again.")),
+  rule("errors.feedback.browser", () => t("errors.feedback.browser", "The browser must be a name and a major version, such as Firefox 140.")),
+  rule("errors.feedback.system", () => t("errors.feedback.system", "The system must be iPadOS, iOS, Android, ChromeOS, Windows, macOS or Linux.")),
+  rule("errors.feedback.page", () => t("errors.feedback.page", "The page must be a console route without ids, such as /orgs/$org/logs.")),
+  rule("errors.feedback.off", () => t("errors.feedback.off", "Sending feedback is turned off on this install.")),
+  rule("errors.feedback.unreachable", (v) => t("errors.feedback.unreachable", "{host} can't be reached right now; try again later.", v)),
+  rule("errors.feedback.closed", (v) => t("errors.feedback.closed", "{host} isn't taking feedback right now; try again later.", v)),
+  rule("errors.feedback.limited", (v) => t("errors.feedback.limited", "{host} takes no more feedback from this install for now; try again in {wait}.", v), {
+    wait: "wait",
+  }),
+  rule("errors.feedback.blocked", (v) => t("errors.feedback.blocked", "{host} refuses feedback from this install.", v)),
+  rule("errors.feedback.refused", (v) => t("errors.feedback.refused", "{host} refused the feedback; try again later.", v)),
+  rule("errors.feedback.proof", () => t("errors.feedback.proof", "The proof of work didn't finish in time; try again.")),
+  rule("errors.feedback.perUser", (v) => t("errors.feedback.perUser", "You sent a lot of feedback in the last hour; try again in {wait}.", v), {
+    wait: "wait",
+  }),
+  rule("errors.feedback.perInstance", (v) => t("errors.feedback.perInstance", "This install sent a lot of feedback today; try again in {wait}.", v), {
+    wait: "wait",
+  }),
   // Entries logged before the message changed.
   rule("errors.modelApi.noCredential", (v) =>
     t(
@@ -1487,11 +1791,16 @@ const compiled = () =>
 
 const codeSpans = /^`[^`]+`( `[^`]+`)*$/;
 
+// The list is joined around placeholders, so the space between Chinese words and a code span
+// never lands inside a span that starts or ends with a Chinese character.
 function codeSpanList(value: string, type: "conjunction" | "disjunction"): string | undefined {
   const parts = value.split(", ");
   if (!parts.every((p) => codeSpans.test(p))) return undefined;
-  const joined = new Intl.ListFormat(locale(), { type }).format(parts);
-  return joined.replace(/([\u4e00-\u9fff])`/g, "$1 `").replace(/`([\u4e00-\u9fff])/g, "` $1");
+  const joined = new Intl.ListFormat(locale(), { type }).format(parts.map((_, i) => `\u{E000}${i}\u{E001}`));
+  return joined
+    .replace(/([\u4e00-\u9fff])\u{E000}/gu, "$1 \u{E000}")
+    .replace(/\u{E001}([\u4e00-\u9fff])/gu, "\u{E001} $1")
+    .replace(/\u{E000}(\d+)\u{E001}/gu, (_, i: string) => parts[Number(i)] ?? "");
 }
 
 const converters: Record<Convert, (value: string) => string | undefined> = {
@@ -1503,6 +1812,7 @@ const converters: Record<Convert, (value: string) => string | undefined> = {
   },
   codeList: (value) => codeSpanList(value, "conjunction"),
   codeChoice: (value) => codeSpanList(value, "disjunction"),
+  codeOr: (value) => codeSpanList(value.replace(/ or (`[^`]+`)$/, ", $1"), "disjunction"),
   toolChoice: (value) => apply(compiled().toolChoices, value) ?? (codeSpans.test(value) ? value : undefined),
   timeoutStage: (value) => apply(compiled().timeoutStages, value),
   number: (value) => (/^\d+(\.\d+)?$/.test(value) ? formatNumber(Number(value), { maximumFractionDigits: 9 }) : value),

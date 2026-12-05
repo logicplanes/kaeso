@@ -81,6 +81,7 @@ fn chat_request() -> GenerateRequest {
     r
 }
 
+mod batches;
 mod blocks;
 mod check;
 mod malformed;
@@ -88,4 +89,5 @@ mod profile;
 mod regressions;
 mod replies;
 mod requests;
+mod signatures;
 mod streams;

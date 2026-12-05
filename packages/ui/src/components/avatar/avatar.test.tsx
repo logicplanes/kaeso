@@ -97,4 +97,15 @@ describe("Avatar", () => {
     expect(container.querySelector("img")).toHaveClass("image-outline");
     expect(container.querySelector(".shadow-ring")).toBeNull();
   });
+
+  it("is a flat tile of its colour instead of letters, and a picture replaces the colour", () => {
+    const { rerender } = render(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" />);
+    const tile = screen.getByRole("img", { name: "Search ranking" });
+    expect(tile).toHaveTextContent("");
+    expect(tile.style.backgroundColor).toBe("var(--k-viz-1)");
+    rerender(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" src="https://example.com/picture.png" />);
+    const pictured = screen.getByRole("img", { name: "Search ranking" });
+    expect(pictured.style.backgroundColor).toBe("");
+    expect(pictured.querySelector("img")).toHaveAttribute("src", "https://example.com/picture.png");
+  });
 });

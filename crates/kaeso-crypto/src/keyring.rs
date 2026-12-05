@@ -40,7 +40,7 @@ pub struct KeyRing {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum KeyRingError {
     #[error(
-        "no master key is configured; generate one with `kaeso master-key generate` and set KAESO_MASTER_KEYS or KAESO_MASTER_KEYS_FILE"
+        "no master key is configured; generate one with `kaeso-gateway master-key generate` and set KAESO_MASTER_KEYS or KAESO_MASTER_KEYS_FILE"
     )]
     Empty,
     #[error("master key entry {position} is not of the form `id:base64key`")]

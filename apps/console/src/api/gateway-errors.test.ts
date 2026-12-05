@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { formatDate, setFormatLocale } from "@logicplanes/kaeso-ui/format";
-import { apply, load, type Locale } from "~/i18n";
+import { type Locale } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { errorFromResponse } from "./errors";
 
 const speak = async (l: Locale) => {
-  apply(await load(l));
+  await applyLanguage(l);
   setFormatLocale(l);
 };
 afterEach(() => speak("en"));
@@ -24,6 +25,42 @@ describe("a refusal that lists limits", () => {
     await speak("de");
     const message = "First lower the limits that allow more than this one: member usr_01 (1200), the moon (3).";
     expect((await errorFromResponse(refusal(message))).message).toBe(message);
+  });
+});
+
+describe("a model name several aliases spell", () => {
+  const two = "The model `Opus 5.5` does not exist or this key may not use it; it could mean `opus-5.5` or `Opus_5.5`.";
+  const three = "The model `Opus 5.5` does not exist or this key may not use it; it could mean `opus-5.5`, `Opus_5.5` or `OPUS-5.5`.";
+  const one = "The model `Opus 5.5` does not exist or this key may not use it; it could mean `opus-5.5`.";
+
+  it("names the aliases joined the person's way", async () => {
+    expect((await errorFromResponse(refusal(two))).message).toBe(two);
+    expect((await errorFromResponse(refusal(three))).message).toBe(three);
+    await speak("de");
+    expect((await errorFromResponse(refusal(two))).message).toBe(
+      "Das Modell `Opus 5.5` gibt es nicht, oder dieser Schlüssel darf es nicht nutzen; gemeint ist vielleicht `opus-5.5` oder `Opus_5.5`.",
+    );
+    expect((await errorFromResponse(refusal(one))).message).toBe(
+      "Das Modell `Opus 5.5` gibt es nicht, oder dieser Schlüssel darf es nicht nutzen; gemeint ist vielleicht `opus-5.5`.",
+    );
+    await speak("zh-CN");
+    expect((await errorFromResponse(refusal(three))).message).toBe("模型 `Opus 5.5` 不存在，或此密钥无权使用；可能是指 `opus-5.5`、`Opus_5.5` 或 `OPUS-5.5`。");
+  });
+
+  it("keeps an alias's own Chinese characters unspaced inside its code span", async () => {
+    await speak("zh-CN");
+    const message = "The model `快速 模型` does not exist or this key may not use it; it could mean `快速-模型` or `快速_模型`.";
+    expect((await errorFromResponse(refusal(message))).message).toBe("模型 `快速 模型` 不存在，或此密钥无权使用；可能是指 `快速-模型` 或 `快速_模型`。");
+  });
+
+  it("refuses a name that only differs in case, `_` or `-` in German and Chinese", async () => {
+    const message = "The alias `opus-5.5` differs from this name only in case, `_` or `-`; choose another name.";
+    await speak("de");
+    expect((await errorFromResponse(refusal(message))).message).toBe(
+      "Der Alias `opus-5.5` unterscheidet sich von diesem Namen nur in Groß- und Kleinschreibung, `_` oder `-`; wählen Sie einen anderen Namen.",
+    );
+    await speak("zh-CN");
+    expect((await errorFromResponse(refusal(message))).message).toBe("别名 `opus-5.5` 与此名称仅在大小写、`_` 或 `-` 上不同；请换一个名称。");
   });
 });
 
@@ -51,7 +88,7 @@ describe("a refusal with a budget or a rate", () => {
   it("keeps an amount that isn't a number as the gateway wrote it", async () => {
     await speak("de");
     const error = await errorFromResponse(refusal("Rate limit reached: the project's request rate of many requests per minute; retry in 3 seconds."));
-    expect(error.message).toBe("Ratenlimit des Projekts erreicht (Anfragerate von many Anfragen pro Minute); in 3 Sek. erneut versuchen.");
+    expect(error.message).toBe("Ratenlimit des Projekts erreicht (Anfragerate von many Anfragen pro Minute); in 3 Sek. erneut versuchen.");
   });
 });
 
@@ -286,7 +323,7 @@ describe("a refusal of a timeline's range or step", () => {
     await speak("de");
     expect((await errorFromResponse(refusal("Use `minute` or `hour`."))).message).toBe("`minute` oder `hour` verwenden.");
     expect((await errorFromResponse(refusal("By minute, `from` and `to` are at most 2 days apart; use `hour`."))).message).toBe(
-      "Pro Minute liegen `from` und `to` höchstens 2 Tage auseinander; `hour` verwenden.",
+      "Pro Minute liegen `from` und `to` höchstens 2 Tage auseinander; `hour` verwenden.",
     );
     await speak("zh-CN");
     expect((await errorFromResponse(refusal("By hour, `from` and `to` are at most 62 days apart; use the daily usage."))).message).toBe(

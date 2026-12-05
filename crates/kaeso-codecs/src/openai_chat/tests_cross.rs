@@ -763,3 +763,367 @@ fn chat_replies_and_streams_include_or_exclude_reasoning_according_to_openrouter
     assert!(!extra_out.contains("secret"), "{extra_out}");
     assert!(extra_out.contains(r#""content":"Hi""#), "{extra_out}");
 }
+
+fn grok_build_claude_request(extra: serde_json::Value) -> serde_json::Value {
+    let mut body = json!({
+        "model": "fable-5.2",
+        "stream": true,
+        "stream_options": { "include_usage": true },
+        "max_tokens": 128000,
+        "messages": [
+            { "role": "system", "content": "You are a coding agent." },
+            { "role": "user", "content": [{ "type": "text", "text": "Rename the helper.", "cache_control": { "type": "ephemeral" } }] }
+        ],
+        "tools": [{ "type": "function", "function": { "name": "Read", "parameters": { "type": "object", "properties": { "path": { "type": "string" } } } } }],
+        "user": "user-example",
+        "tool_choice": { "type": "auto" },
+        "output_config": { "effort": "high" }
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    body
+}
+
+fn decode_body(body: &serde_json::Value) -> Result<Request, kaeso_kpp::KppError> {
+    OpenAiChat::decode_request(
+        RequestKind::Generate,
+        &serde_json::to_vec(body).unwrap(),
+        &HeaderList::new(),
+    )
+}
+
+#[test]
+fn anthropic_tool_choice_and_effort_in_a_chat_request_mean_what_they_mean_for_claude() {
+    let req = decode_body(&grok_build_claude_request(json!({}))).unwrap();
+    let Request::Generate(g) = &req else { panic!() };
+    assert_eq!(g.tool_choice, Some(ToolChoice::Auto));
+    assert_eq!(
+        g.reasoning.as_ref().and_then(|r| r.effort.clone()),
+        Some(ReasoningEffort::High)
+    );
+    assert!(
+        !g.extras.fields.contains_key("output_config"),
+        "{:?}",
+        g.extras
+    );
+
+    let mut ctx = EgressCtx::new(&req).with_family("claude-fable");
+    crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap();
+    let enc =
+        crate::dispatch::encode_request(DialectId::AnthropicMessages, &req, &mut ctx).unwrap();
+    let claude: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    assert_eq!(claude["tool_choice"], json!({"type": "auto"}));
+    assert_eq!(claude["output_config"], json!({"effort": "high"}));
+    assert_eq!(claude["thinking"]["type"], "adaptive");
+    assert_eq!(
+        claude["messages"][0]["content"][0]["cache_control"],
+        json!({"type": "ephemeral"}),
+        "the app's breakpoint: {claude}"
+    );
+
+    let mut ctx = EgressCtx::new(&req);
+    OpenAiChat::check(&req, &ctx).unwrap();
+    let enc = OpenAiChat::encode_request(&req, &mut ctx).unwrap();
+    let chat: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    assert_eq!(chat["tool_choice"], "auto");
+    assert_eq!(chat["reasoning_effort"], "high");
+    assert!(chat.get("output_config").is_none(), "{chat}");
+    assert_eq!(
+        chat["messages"][1]["content"][0],
+        json!({"type": "text", "text": "Rename the helper.", "cache_control": {"type": "ephemeral"}}),
+        "a Chat provider such as OpenRouter gets the part as written"
+    );
+
+    for (choice, expected) in [
+        (json!({"type": "none"}), ToolChoice::None),
+        (json!({"type": "any"}), ToolChoice::Required),
+        (
+            json!({"type": "tool", "name": "Read"}),
+            ToolChoice::Tool("Read".into()),
+        ),
+    ] {
+        let req = decode_body(&grok_build_claude_request(json!({ "tool_choice": choice })));
+        let Ok(Request::Generate(g)) = req else {
+            panic!("{choice}: {req:?}")
+        };
+        assert_eq!(g.tool_choice, Some(expected), "{choice}");
+    }
+    let same = decode_body(&grok_build_claude_request(
+        json!({ "reasoning_effort": "high" }),
+    ));
+    assert!(same.is_ok(), "{same:?}");
+}
+
+#[test]
+fn a_cache_breakpoint_claude_cant_read_is_refused_for_claude() {
+    let mut body = grok_build_claude_request(json!({}));
+    body["messages"][1]["content"][0]["cache_control"] = json!({"type": "persistent"});
+    let req = decode_body(&body).unwrap();
+    let ctx = EgressCtx::new(&req);
+    let err = crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap_err();
+    assert!(err.message.contains("cache_control"), "{}", err.message);
+
+    body["messages"][1]["content"][0]["cache_control"] = json!({"type": "ephemeral", "ttl": "1h"});
+    let req = decode_body(&body).unwrap();
+    let mut ctx = EgressCtx::new(&req);
+    let enc =
+        crate::dispatch::encode_request(DialectId::AnthropicMessages, &req, &mut ctx).unwrap();
+    let claude: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    assert_eq!(
+        claude["messages"][0]["content"][0]["cache_control"],
+        json!({"type": "ephemeral", "ttl": "1h"})
+    );
+
+    let part = |ttl: &str| json!([{"type": "text", "text": "Policy.", "cache_control": {"type": "ephemeral", "ttl": ttl}}]);
+    body["messages"][0]["content"] = part("5m");
+    let req = decode_body(&body).unwrap();
+    let ctx = EgressCtx::new(&req);
+    let err = crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap_err();
+    assert_eq!(
+        err.param.as_deref(),
+        Some("messages[0].blocks[0].cache_control"),
+        "{}",
+        err.message
+    );
+    assert!(
+        err.message.contains("one-hour breakpoints first"),
+        "{}",
+        err.message
+    );
+    body["messages"][0]["content"] = part("1h");
+    body["messages"][1]["content"][0]["cache_control"] = json!({"type": "ephemeral", "ttl": "5m"});
+    let req = decode_body(&body).unwrap();
+    let ctx = EgressCtx::new(&req);
+    assert!(crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).is_ok());
+
+    // Claude takes four breakpoints and Kaeso sends the last four: a five-minute one before them
+    // never reaches Claude.
+    let hour = json!({"type": "ephemeral", "ttl": "1h"});
+    body["messages"][0]["content"] = json!([
+        {"type": "text", "text": "Policy.", "cache_control": {"type": "ephemeral", "ttl": "5m"}},
+        {"type": "text", "text": "Style.", "cache_control": hour},
+        {"type": "text", "text": "Tools.", "cache_control": hour},
+        {"type": "text", "text": "Repo.", "cache_control": hour},
+    ]);
+    body["messages"][1]["content"][0]["cache_control"] = hour.clone();
+    let req = decode_body(&body).unwrap();
+    let mut ctx = EgressCtx::new(&req);
+    crate::dispatch::check(DialectId::AnthropicMessages, &req, &ctx).unwrap();
+    let enc =
+        crate::dispatch::encode_request(DialectId::AnthropicMessages, &req, &mut ctx).unwrap();
+    let claude: serde_json::Value = serde_json::from_slice(&enc.body).unwrap();
+    let sent: Vec<_> = claude["system"]
+        .as_array()
+        .into_iter()
+        .chain(claude["messages"].as_array())
+        .flatten()
+        .flat_map(|b| {
+            b["content"]
+                .as_array()
+                .cloned()
+                .unwrap_or_else(|| vec![b.clone()])
+        })
+        .filter_map(|b| b.get("cache_control").cloned())
+        .collect();
+    assert_eq!(sent, vec![hour; 4], "{claude}");
+}
+
+#[test]
+fn anthropic_fields_a_chat_request_cant_carry_are_refused_by_name() {
+    for (extra, param, words) in [
+        (
+            json!({ "output_config": { "effort": "high", "format": { "type": "json_schema" } } }),
+            "output_config.format",
+            "may set only `output_config.effort`",
+        ),
+        (
+            json!({ "output_config": "high" }),
+            "output_config",
+            "may set only `output_config.effort`",
+        ),
+        (
+            json!({ "output_config": { "effort": 3 } }),
+            "output_config.effort",
+            "must be a string",
+        ),
+        (
+            json!({ "reasoning_effort": "low" }),
+            "output_config.effort",
+            "send only one",
+        ),
+        (
+            json!({ "reasoning": { "effort": "low" } }),
+            "output_config.effort",
+            "send only one",
+        ),
+        (
+            json!({ "reasoning": { "enabled": false } }),
+            "reasoning.enabled",
+            "cannot be combined",
+        ),
+        (
+            json!({ "tool_choice": { "type": "tool" } }),
+            "tool_choice",
+            "needs the tool's `name`",
+        ),
+        (
+            json!({ "tool_choice": { "type": "auto", "name": "Read" } }),
+            "tool_choice",
+            "takes no `name`",
+        ),
+        (
+            json!({ "tool_choice": { "type": "any", "disable_parallel_tool_use": true } }),
+            "tool_choice",
+            "holds `disable_parallel_tool_use`",
+        ),
+    ] {
+        let err = decode_body(&grok_build_claude_request(extra.clone())).unwrap_err();
+        assert_eq!(err.param.as_deref(), Some(param), "{extra}");
+        assert!(err.message.contains(words), "{extra}: {}", err.message);
+        assert!(
+            matches!(
+                err.kind,
+                kaeso_kpp::ErrorKind::InvalidRequest | kaeso_kpp::ErrorKind::Unsupported { .. }
+            ),
+            "{extra}: {:?}",
+            err.kind
+        );
+    }
+}
+
+fn chat_request(reasoning: serde_json::Value) -> Request {
+    let mut body = json!({
+        "model": "m",
+        "max_tokens": 4096,
+        "stream": true,
+        "messages": [{ "role": "user", "content": "Is 91 prime?" }]
+    });
+    for (k, v) in reasoning.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    OpenAiChat::decode_request(
+        RequestKind::Generate,
+        &serde_json::to_vec(&body).unwrap(),
+        &HeaderList::new(),
+    )
+    .unwrap()
+}
+
+fn sent_to(dialect: DialectId, req: &Request, family: Option<&str>) -> serde_json::Value {
+    let mut ctx = EgressCtx::new(req);
+    if let Some(family) = family {
+        ctx = ctx.with_family(family);
+    }
+    crate::dispatch::check(dialect, req, &ctx).unwrap();
+    let enc = crate::dispatch::encode_request(dialect, req, &mut ctx).unwrap();
+    serde_json::from_slice(&enc.body).unwrap()
+}
+
+#[test]
+fn reasoning_effort_asks_claude_for_thinking_it_can_show_and_no_one_else() {
+    let effort = chat_request(json!({ "reasoning_effort": "high" }));
+    let claude = sent_to(DialectId::AnthropicMessages, &effort, Some("claude-sonnet"));
+    assert_eq!(
+        claude["thinking"],
+        json!({"type": "adaptive", "display": "summarized"})
+    );
+    let deepseek = sent_to(
+        DialectId::AnthropicMessages,
+        &effort,
+        Some("deepseek-flash"),
+    );
+    assert_eq!(deepseek["thinking"], json!({"type": "adaptive"}));
+    let unknown = sent_to(DialectId::AnthropicMessages, &effort, None);
+    assert_eq!(unknown["thinking"], json!({"type": "adaptive"}));
+    let responses = sent_to(DialectId::OpenAiResponses, &effort, Some("gpt"));
+    assert_eq!(responses["reasoning"], json!({"effort": "high"}));
+
+    for quiet in [json!({}), json!({ "reasoning_effort": "none" })] {
+        let req = chat_request(quiet.clone());
+        let body = sent_to(DialectId::AnthropicMessages, &req, Some("claude-sonnet"));
+        assert!(body["thinking"].get("display").is_none(), "{quiet}: {body}");
+    }
+}
+
+fn anthropic_events(name: &str, ext: &str) -> (Vec<kaeso_kpp::StreamEvent>, Reply) {
+    let read = |folder: &str, ext: &str| {
+        fixtures("anthropic_messages", folder, ext)
+            .into_iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, body)| body)
+            .unwrap()
+    };
+    let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+    let mut decoder = crate::dispatch::stream_decoder(DialectId::AnthropicMessages, &ctx).unwrap();
+    let mut events = decoder.feed(&read("streams", "sse"));
+    events.extend(decoder.finish());
+    let reply = crate::dispatch::decode_response(
+        DialectId::AnthropicMessages,
+        200,
+        &HeaderList::new(),
+        &read("responses", ext),
+        &EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off),
+    )
+    .unwrap();
+    (events, reply)
+}
+
+fn reasoning_fields_for(app: &Request) -> (Vec<String>, Vec<String>) {
+    let (events, reply) = anthropic_events("thinking-enabled-budget", "json");
+    let ectx = EncodeCtx::for_request(app.clone());
+    let mut encoder = crate::dispatch::stream_encoder(DialectId::OpenAiChat, &ectx).unwrap();
+    let mut out = Vec::new();
+    for event in &events {
+        out.extend(encoder.encode(event).unwrap());
+    }
+    out.extend(encoder.finish().unwrap());
+    let mut streamed: Vec<String> = String::from_utf8(out)
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .filter_map(|d| serde_json::from_str::<serde_json::Value>(d).ok())
+        .flat_map(|c| c["choices"].as_array().cloned().unwrap_or_default())
+        .flat_map(|c| c["delta"].as_object().cloned().unwrap_or_default())
+        .map(|(k, _)| k)
+        .filter(|k| k.starts_with("reasoning"))
+        .collect();
+    streamed.dedup();
+    let mut unstreamed = EncodeCtx::for_request(app.clone());
+    unstreamed.stream = StreamMode::Off;
+    let whole = OpenAiChat::encode_response(&reply, &unstreamed).unwrap();
+    let whole: serde_json::Value = serde_json::from_slice(&whole).unwrap();
+    let kept = whole["choices"][0]["message"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| k.starts_with("reasoning"))
+        .cloned()
+        .collect();
+    (streamed, kept)
+}
+
+#[test]
+fn claudes_thinking_reaches_a_chat_app_in_the_field_its_request_asked_in() {
+    let effort = chat_request(json!({ "reasoning_effort": "high" }));
+    assert_eq!(
+        reasoning_fields_for(&effort),
+        (
+            vec!["reasoning_content".to_owned()],
+            vec!["reasoning_content".to_owned()]
+        )
+    );
+    let object = chat_request(json!({ "reasoning": { "effort": "high" } }));
+    assert_eq!(
+        reasoning_fields_for(&object),
+        (vec!["reasoning".to_owned()], vec!["reasoning".to_owned()])
+    );
+    for quiet in [
+        json!({}),
+        json!({ "reasoning_effort": "none" }),
+        json!({ "reasoning": { "effort": "high", "exclude": true } }),
+    ] {
+        let app = chat_request(quiet.clone());
+        assert_eq!(reasoning_fields_for(&app), (vec![], vec![]), "{quiet}");
+    }
+}

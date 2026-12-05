@@ -30,6 +30,9 @@ url.workspace = true
 percent-encoding.workspace = true
 ipnet.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+socket2.workspace = true
+
 [lints]
 workspace = true
 

@@ -150,7 +150,7 @@ fn the_committed_openapi_document_is_current() {
     let current = kaeso_server::platform::openapi().to_pretty_json().unwrap();
     assert!(
         committed.trim_end() == current.trim_end(),
-        "openapi.json is out of date: run `cargo run -q -p kaeso -- openapi > openapi.json`"
+        "openapi.json is out of date: run `cargo run -q -p kaeso-gateway -- openapi > openapi.json`"
     );
 }
 

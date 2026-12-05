@@ -30,6 +30,7 @@ export interface KeyValueItem {
   mono?: boolean | undefined;
   wrap?: boolean | undefined;
   span?: "row" | undefined;
+  action?: ReactNode | undefined;
 }
 
 export interface KeyValueProps {
@@ -82,6 +83,7 @@ export const KeyValue = forwardRef<HTMLDListElement, KeyValueProps>(function Key
                 <CopyButton value={it.copy} size="xs" />
               </span>
             )}
+            {it.action && <span className={cn("ms-auto flex shrink-0", layout === "columns" && "-my-2")}>{it.action}</span>}
           </dd>
         </div>
       ))}

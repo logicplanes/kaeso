@@ -12,6 +12,9 @@ auditConfig:
     - GHSA-fc5q-39xc-vjpf
 overrides:
   katex: 0.18.2
+  # GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (SAFE_FOR_TEMPLATES bypasses) are fixed only in 3.5.0; mermaid asks for ^3.4.17,
+  # which 3.5.x satisfies, so lift it to the newest 3.5 patch release.
+  dompurify@<3.5.0: 3.5.1
   # GHSA-g3hv-75wg-m249 is fixed only in 11.0.1; eslint and typescript-eslint still ask for ^10 and use only Minimatch#match, which 11 keeps.
   minimatch@>=10 <11.0.1: 11.0.3
 patchedDependencies:

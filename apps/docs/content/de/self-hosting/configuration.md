@@ -69,7 +69,7 @@ Docker rotiert das Log jedes Dienstes bei 10 MB und behält fünf Dateien.
 - **Umgebungsvariablen.** Jede Einstellung hat eine, etwa `KAESO_LOG_LEVEL`. Eine leere Variable gilt als nicht gesetzt.
 - **Eine TOML-Datei.** `KAESO_CONFIG=/etc/kaeso/kaeso.toml` liest Einstellungen aus einer Datei, mit den TOML-Schlüsseln unten; eine leere `KAESO_CONFIG` liest keine. Eine Umgebungsvariable hat Vorrang vor der Datei, und ein Schlüssel, der keine Einstellung ist, ist ein Fehler. [`kaeso.example.toml`](https://github.com/logicplanes/kaeso/releases/latest/download/kaeso.example.toml) setzt jede Einstellung außer den Secrets.
 - **Secrets aus Dateien.** Jedes Secret kann stattdessen aus der Datei kommen, die `<VARIABLE>_FILE` nennt, etwa `KAESO_MASTER_KEYS_FILE=/run/secrets/master_keys`. Ein abschließender Zeilenumbruch wird ignoriert, und beides zugleich zu setzen ist ein Fehler.
-- **Beim Start geprüft.** Fehlt eine Einstellung oder ist sie ungültig, startet das Gateway nicht. Seine Meldung nennt die Einstellung und gibt nie ein Secret aus. `kaeso config check` führt dieselben Prüfungen aus, ohne es zu starten ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). Eine `KAESO_`-Variable, die keine Einstellung benennt, wird mit einer Warnung im Log ignoriert.
+- **Beim Start geprüft.** Fehlt eine Einstellung oder ist sie ungültig, startet das Gateway nicht. Seine Meldung nennt die Einstellung und gibt nie ein Secret aus. `kaeso-gateway config check` führt dieselben Prüfungen aus, ohne es zu starten ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). Eine `KAESO_`-Variable, die keine Einstellung benennt, wird mit einer Warnung im Log ignoriert.
 
 | Typ | Werte |
 | --- | --- |
@@ -110,18 +110,27 @@ Ohne diese Einstellung sendet Kaeso keine CORS-Header. Die [Modell-API](../api/m
 | --- | --- | --- | --- |
 | `KAESO_POSTGRES_URL`<br>`postgres.url` | Text, Secret | erforderlich | Verbindungs-URL für PostgreSQL. |
 | `KAESO_POSTGRES_POOL_SIZE`<br>`postgres.pool_size` | Ganzzahl | `20` | Größe des PostgreSQL-Verbindungspools jeder Gateway-Instanz, mindestens 1. Hintergrundjobs öffnen außerhalb davon bis zu 11 eigene Verbindungen, solange sie laufen, und jede Release-Prüfung, die ein Instanz-Admin startet, eine weitere. `max_connections` von PostgreSQL muss beides für jede Instanz abdecken. |
+| `KAESO_POSTGRES_TCP_KEEPALIVE`<br>`postgres.tcp_keepalive` | Text | `0` | Wie lange eine PostgreSQL-Verbindung still sein darf, bevor das Gateway TCP-Keepalive-Proben sendet, danach eine in jedem solchen Abstand; 1s bis 1h oder `0` für keine. Für PostgreSQL mit Failover passt `10s` ([mehrere Gateways](scaling.md#bei-einem-postgresql-failover)). |
+| `KAESO_POSTGRES_TCP_USER_TIMEOUT`<br>`postgres.tcp_user_timeout` | Text | `0` | Wie lange Daten oder Keepalive-Proben, die das Gateway an PostgreSQL gesendet hat, unbeantwortet bleiben dürfen, bevor es die Verbindung schließt; 1s bis 1h oder `0` für die Grenze des Systems, etwa 15 Minuten. Eine lange Anweisung auf einem Server, der antwortet, bricht es nie ab; für PostgreSQL mit Failover passen `30s`. |
 | `KAESO_CLICKHOUSE_URL`<br>`clickhouse.url` | Text, Secret | — | HTTP-URL für ClickHouse mit Benutzer und Passwort, etwa `http://kaeso:secret@clickhouse:8123`. Nicht gesetzt oder leer schaltet die Anfrageprotokolle aus. |
 | `KAESO_CLICKHOUSE_DATABASE`<br>`clickhouse.database` | Text | `kaeso` | ClickHouse-Datenbank für die Anfrageprotokolle, aus Buchstaben, Ziffern und `_`. Das Gateway legt sie an, wenn sie fehlt. |
+| `KAESO_CLICKHOUSE_READ_TIMEOUT`<br>`clickhouse.read_timeout` | Text | `120s` | Wie lange ein Lesen der Anfrageprotokolle oder ihrer Auswertungen auf ClickHouse wartet, bevor es scheitert; 1s bis 1h. Ein ClickHouse, das nicht mehr antwortet, hält dann keine Anfrage der Konsole dauerhaft fest. Erhöhen Sie den Wert, wenn lange Auswertungszeiträume auf einer großen Installation mehr Zeit brauchen. |
 | `KAESO_VALKEY_URL`<br>`valkey.url` | Text, Secret | erforderlich | URL für Valkey (oder Redis) mit dem Passwort, etwa `redis://:secret@valkey:6379`. |
 | `KAESO_VALKEY_KEY_PREFIX`<br>`valkey.key_prefix` | Text | `kaeso:` | Präfix aller Valkey-Schlüssel und -Kanäle, um eine Valkey-Instanz zwischen Installationen zu teilen, die einander vertrauen. |
 | `KAESO_VALKEY_CA`<br>`valkey.ca` | Text | nicht gesetzt | PEM der Stelle, die das Zertifikat des Valkey-Servers signiert hat, für eine `rediss://`-URL mit privater Stelle, wie sie eine verwaltete Datenbank oft hat. |
+
+Das Gateway prüft eine PostgreSQL-Verbindung aus dem Pool vor jeder Nutzung, höchstens 2 Sekunden lang. Eine, die nicht antwortet, wie nach einem Failover, der die Verbindungen des alten Servers hängen ließ, schließt es zusammen mit jeder Verbindung, die vor ihr geöffnet wurde, und die Anfrage bekommt eine neue Verbindung: Sie wartet diese 2 Sekunden einmal, statt zu scheitern. Verbindungen werden nach 30 Minuten ersetzt, sodass ein Gateway die neue Adresse eines Servers erreicht, und nach 5 Minuten ohne Nutzung. Bricht die Verbindung ab, während eine Anfrage liest, wer angemeldet ist oder was er in einer Organisation darf, liest das Gateway noch einmal auf einer anderen Verbindung; einen Schreibvorgang sendet es nie zweimal, da PostgreSQL ihn ausgeführt haben kann, bevor die Antwort verloren ging.
+
+Nach einem Failover kann der alte Primary als Standby zurückkommen, der antwortet, aber keine Schreibvorgänge annimmt. Das Gateway behält keine neue Verbindung zu einem Server, dessen `transaction_read_only` `on` ist: Eine Anfrage wartet bis zu 5 Sekunden auf einen, der Schreibvorgänge annimmt, und bekommt dann eine 503. Der erste Schreibvorgang, den PostgreSQL als schreibgeschützt ablehnt, bekommt ebenfalls eine 503. Danach ersetzt das Gateway jede Verbindung, die vor ihm geöffnet wurde, sodass die nächsten Schreibvorgänge den neuen Primary erreichen, sobald seine Adresse es tut.
+
+Verschwindet der Host oder das Netz eines Servers, während eine Anweisung läuft, kommt nichts mehr, nicht einmal ein Fehler, und standardmäßig wartet die Anweisung dauerhaft. Sind `KAESO_POSTGRES_TCP_KEEPALIVE` und `KAESO_POSTGRES_TCP_USER_TIMEOUT` gesetzt, etwa auf `10s` und `30s`, beendet TCP diese Verbindung nach dem User-Timeout, und die Anfrage bekommt eine 503. Schalten Sie beide ein, wo PostgreSQL auf einen anderen Host umschaltet. Standardmäßig sind sie aus, weil sie jede Anweisung etwas kosten. Das Gateway öffnet dann jede PostgreSQL-Verbindung selbst und reicht sie über einen Socket im Speicher an seine Datenbankbibliothek weiter. Mit PostgreSQL auf demselben Host waren das gemessen etwa 75 bis 160 Mikrosekunden mehr je Roundtrip und unter Last die Hälfte der Anweisungen pro Sekunde. Eine Modellanfrage erreicht PostgreSQL selten, daher tragen vor allem die Konsole und die Hintergrundjobs diese Kosten. Hinter PgBouncer oder einem anderen Proxy sehen die Timeouts nur den Proxy und beenden eine Verbindung deshalb nur, wenn der Proxy selbst verschwindet. Beide gelten unter Linux, wo Kaesos Images laufen; ein für macOS oder Windows gebautes Gateway ignoriert sie.
 
 ### Hauptschlüssel
 
 | Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
 | --- | --- | --- | --- |
-| `KAESO_MASTER_KEYS`<br>`master_keys` | Text, Secret | erforderlich | Hauptschlüssel als `id:base64,…`, der aktive zuerst. `kaeso master-key generate` erzeugt einen ([Backups und Hauptschlüssel](backups.md)). |
-| `KAESO_SETUP_EMAIL`<br>`setup.email` | Text | nicht gesetzt | Solange kein Benutzer existiert, sendet jeder Start des Gateways den einmaligen Einrichtungslink an diese Adresse, für Installationen ohne Shell für `kaeso setup-link`. Jeder gesendete Link gilt, bis die Einrichtung erledigt ist oder `kaeso setup-link` einen neuen ausgibt, auch wenn mehrere Gateways zugleich starten; braucht `mail.transport` `smtp` ([der erste Start](how-it-works.md#der-erste-start)). |
+| `KAESO_MASTER_KEYS`<br>`master_keys` | Text, Secret | erforderlich | Hauptschlüssel als `id:base64,…`, der aktive zuerst. `kaeso-gateway master-key generate` erzeugt einen ([Backups und Hauptschlüssel](backups.md)). |
+| `KAESO_SETUP_EMAIL`<br>`setup.email` | Text | nicht gesetzt | Solange kein Benutzer existiert, sendet jeder Start des Gateways den einmaligen Einrichtungslink an diese Adresse, für Installationen ohne Shell für `kaeso-gateway setup-link`. Jeder gesendete Link gilt, bis die Einrichtung erledigt ist oder `kaeso-gateway setup-link` einen neuen ausgibt, auch wenn mehrere Gateways zugleich starten; braucht `mail.transport` `smtp` ([der erste Start](how-it-works.md#der-erste-start)). |
 
 ### E-Mail
 
@@ -144,7 +153,7 @@ Diese Einstellungen schalten Passwörter und Anmeldelinks für die ganze Install
 | `KAESO_AUTH_PASSWORD`<br>`auth.password` | Bool | `true` | Anmeldung mit E-Mail und Passwort erlauben. |
 | `KAESO_AUTH_MAGIC_LINK`<br>`auth.magic_link` | Bool | `true` | Anmeldung mit einem Link per E-Mail erlauben. |
 | `KAESO_AUTH_DEMO_USER`<br>`auth.demo_user` | Text | — | Macht die Installation zu einer öffentlichen, schreibgeschützten Demo: die E-Mail-Adresse eines bestehenden Benutzers, als der jeder Besucher angemeldet wird. Jeder Besucher sieht nur seine eigene Sitzung, nichts lässt sich ändern, und die Modell-API und MCP sind aus ([eine öffentliche Demo betreiben](installation.md#eine-öffentliche-demo-betreiben)). |
-| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | Bool | `false` | OIDC-Anfragen an private und Loopback-Adressen erlauben, für einen Identitätsanbieter in Ihrem eigenen Netz. Schalten Sie es nur ein, wo Admins von Organisationen Ihr internes Netz über das Gateway erreichen dürfen. Link-lokale Adressen und Metadaten-Adressen von Clouds wie `169.254.169.254` bleiben gesperrt. |
+| `KAESO_AUTH_OIDC_ALLOW_PRIVATE_NETWORKS`<br>`auth.oidc_allow_private_networks` | Bool | `false` | OIDC-Anfragen und das Lesen von SAML-Metadaten an private und Loopback-Adressen erlauben, für einen Identitätsanbieter in Ihrem eigenen Netz. Schalten Sie es nur ein, wo Admins von Organisationen Ihr internes Netz über das Gateway erreichen dürfen. Link-lokale Adressen und Metadaten-Adressen von Clouds wie `169.254.169.254` bleiben gesperrt. |
 
 ### Rechtliche Seiten
 
@@ -179,7 +188,7 @@ Das Gateway hält seine Modelldaten über [KPMR](../kpmr/index.md) aktuell, die 
 | `KAESO_KPMR_SYNC`<br>`kpmr.sync` | Bool | `true` | Die Modelldaten von KPMR abrufen, der Kaeso Provider & Model Registry. Aus für Installationen ohne Internet; dann gilt der eingebaute Snapshot. |
 | `KAESO_KPMR_URL`<br>`kpmr.url` | Text | `https://kpmr.kaeso.app/v1/catalogue` | Woher der KPMR-Katalog kommt, von KPMR oder einem Spiegel: `https`, oder `http` auf localhost; Weiterleitungen müssen auf seinem Host und bei `https` bleiben, höchstens 3. |
 | `KAESO_KPMR_INTERVAL`<br>`kpmr.interval` | Text | `auto` | Wie oft KPMR nach Änderungen gefragt wird: `auto` folgt `refresh_seconds` des Katalogs innerhalb von 5 Minuten bis 24 Stunden, oder eine Dauer von mindestens 5 Minuten wie `6h`. Eine kürzere hält das Gateway beim Start an. |
-| `KAESO_KPMR_PUBLIC_KEYS`<br>`kpmr.public_keys` | Text | — | Kommagetrennte Schlüssel, denen das Gateway neben dem eingebauten Schlüssel von KPMR vertraut, je `<key id>:<base64 Ed25519 public key>`, für eine eigene Registry; ein Katalog, dessen Signatur kein vertrauenswürdiger Schlüssel bestätigt, wird abgelehnt. |
+| `KAESO_KPMR_PUBLIC_KEYS`<br>`kpmr.public_keys` | Text | — | Kommagetrennte Schlüssel, denen das Gateway neben den eingebauten Schlüsseln von KPMR vertraut, je `<key id>:<base64 Ed25519 public key>` oder `<key id>:ml-dsa-87:<base64 ML-DSA-87 public key>`; ein Katalog braucht eine gültige Signatur jedes Algorithmus, der unter seiner Schlüssel-ID steht, der ML-DSA-87-Schlüssel von KPMR als `kpmr-2026-10:ml-dsa-87:…` macht diese Signatur also zur Pflicht. |
 
 ### Wechselkurse
 
@@ -200,6 +209,8 @@ Das Gateway holt die Referenzkurse der Europäischen Zentralbank für [Währunge
 | `KAESO_UPDATES_MODE`<br>`updates.mode` | Text | `manual` | Wie eine neue Installation Updates über den Updater erhält: `manual`, wobei ein Instanz-Admin jedes startet, oder `automatic`, im Update-Fenster. |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | Text | `https://update.kaeso.app/v1/releases.json` | Woher die Liste der Releases kommt: update.kaeso.app oder ein Spiegel, der wie die Releases-API von GitHub antwortet. |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | Text | `compose` | Wie Kaeso installiert wurde: `compose`, mit dem Installer oder Docker Compose, oder `helm`, das das [Helm-Chart](platforms/kubernetes.md) setzt. Die Seite **Updates** der Konsole zeigt die passenden Befehle. |
+| `KAESO_USAGE_REPORT`<br>`usage_report` | Bool | — | Der anonyme [Nutzungsbericht](usage-report.md), einmal am Tag nach einer Release-Suche. Nicht gesetzt, wird nichts gesendet, bis ein Instanz-Admin in der Konsole zustimmt; `on` sendet ihn ohne zu fragen, für Installationen, bei denen sich niemand anmeldet; `off` sendet ihn nie und fragt nicht. Mit `updates.check` aus wird er auch nicht gesendet. |
+| `KAESO_FEEDBACK`<br>`feedback` | Bool | `true` | **Feedback senden** im Kontomenü der Konsole anbieten; das Gateway leitet jede Nachricht signiert an den Release-Server weiter ([Feedback aus der Konsole](feedback.md)). Aus blendet es aus, ebenso `updates.check` aus. Instanz-Admins schalten es auch in der Konsole aus. |
 | `KAESO_UPDATER_URL`<br>`updater.url` | Text | `http://updater:8081` | Adresse des Updaters. |
 | `KAESO_UPDATER_TOKEN`<br>`updater.token` | Text, Secret | — | Das Token, das Gateway und Updater teilen, mindestens 32 Zeichen. Ohne es ruft das Gateway den Updater nie auf. |
 
@@ -350,6 +361,22 @@ Gecachte Antworten bleiben in Valkey, bis die Dauer ihres Projekts abläuft. Das
 | `KAESO_LOGS_BUFFER_SIZE`<br>`logs.buffer_size` | Text | `256MiB` | Speicher für Zeilen der Anfrageprotokolle, die auf ClickHouse warten. Darüber hinaus fallen die ältesten Zeilen weg. |
 | `KAESO_LOGS_FLUSH_INTERVAL`<br>`logs.flush_interval` | Text | `1s` | Wie oft das Gateway wartende Zeilen nach ClickHouse schreibt. |
 | `KAESO_LOGS_FLUSH_ROWS`<br>`logs.flush_rows` | Ganzzahl | `5000` | Wartende Zeilen schreiben, sobald so viele warten, mindestens 1. |
+
+### Nutzungs-Spool
+
+| Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
+| --- | --- | --- | --- |
+| `KAESO_USAGE_SPOOL_DIR`<br>`usage.spool_dir` | Text | `/var/lib/kaeso/spool` | Ordner, in dem das Gateway die Nutzung protokolliert, die es noch nicht nach PostgreSQL geschrieben hat, für das nächste Gateway, das nach seinem Stopp oder Abbruch startet: ein absoluter Pfad oder `off`. |
+
+Das Gateway schreibt die gezählte Nutzung alle 10 Sekunden nach PostgreSQL, und jede Sekunde, sobald es stoppt. Bis dahin kommt die Nutzung jeder Anfrage innerhalb von 50 Millisekunden zusätzlich in ein Journal in diesem Ordner, auf die Festplatte synchronisiert, in einem eigenen Ordner des Gateways, den es gesperrt hält, solange es läuft. Am Ende eines Stopps versucht es PostgreSQL bis zu 10 Sekunden lang weiter, neben dem letzten Schreiben der Anfrageprotokolle. Nutzung, die PostgreSQL dann noch nicht angenommen hat, weil es nicht erreichbar ist oder ein Schreibvorgang kollidiert, bleibt im Journal. Ein Gateway, das abgebrochen wird, durch `SIGKILL` oder weil sein Speicher ausgeht, hinterlässt sein Journal ebenfalls und verliert höchstens die Nutzung seiner letzten 50 Millisekunden. Das nächste Gateway, das mit dem Ordner startet, schreibt im Hintergrund, was nicht mehr laufende Gateways dort hinterlassen haben, und entfernt ihre Journale; das Journal eines Gateways, das noch läuft, bleibt seines. PostgreSQL behält die ID jedes Schreibvorgangs von Nutzung 30 Tage lang, sodass Nutzung, die zwei Gateways schreiben oder die ein Gateway kurz vor seinem Stopp geschrieben hat, einmal zählt. Solange PostgreSQL nicht erreichbar ist, wartet die inzwischen gezählte Nutzung als ein Schreibvorgang, sodass das Journal mit der Zahl der genutzten Projekte, Schlüssel und Modelle wächst, nicht mit der Zahl der Anfragen.
+
+| Vorlage | Spool |
+| --- | --- |
+| Compose-Paket, Coolify, Dokploy, CapRover | Das Volume `kaeso_gateway_spool` (CapRover: `<app>-gateway-spool`), das alle Gateways teilen |
+| [Kubernetes](platforms/kubernetes.md#nutzungs-spool) | Ein eigener Ordner des Pods, außer `gateway.usageSpool.existingClaim` nennt einen Claim |
+| AWS, Google Cloud, Fly.io, Render, Railway, DigitalOcean | `off`: Dort überdauert keine Festplatte die Instanz. Binden Sie ein Volume ein und richten Sie den Ordner darauf, um ihn einzuschalten |
+
+Ist der Spool aus oder kann das Gateway den Ordner nicht schreiben, geht Nutzung verloren, die PostgreSQL am Ende eines Stopps nicht angenommen hat, und ein abgebrochenes Gateway verliert die Nutzung von bis zu seinen letzten 10 Sekunden. Das Gateway protokolliert, wie viele Zeilen es sind, und zählt sie in `kaeso_usage_rows_dropped_total`, und eines, das den Ordner nicht schreiben kann, meldet das bei jedem Start in seinem Log ([Metriken](monitoring.md#metriken)). Spool-Dateien enthalten Zählungen der Nutzung mit IDs von Projekt, Schlüssel und Mitglied, nie Inhalte von Anfragen.
 
 ### Traces
 

@@ -104,6 +104,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.securityKeyPolicyManage.name", "Set key lifetime"),
     t("rights.securityKeyPolicyManage.description", "Set the organization's maximum key lifetime."),
   ],
+  "security.allowed_networks.manage": () => [
+    t("rights.securityAllowedNetworksManage.name", "Set allowed networks"),
+    t("rights.securityAllowedNetworksManage.description", "Set the networks the organization's API keys may be used from."),
+  ],
   "guardrails.view": () => [
     t("rights.guardrailsView.name", "View guardrails"),
     t("rights.guardrailsView.description", "See the organization's guardrails and the projects that use them (never their secrets)."),
@@ -234,6 +238,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.keysPlatformAccessGrant.name", "Give keys platform access"),
     t("rights.keysPlatformAccessGrant.description", "Give a new key access to the Platform API."),
   ],
+  "security.allowed_networks.project.manage": () => [
+    t("rights.securityAllowedNetworksProjectManage.name", "Set allowed networks"),
+    t("rights.securityAllowedNetworksProjectManage.description", "Set the networks the project's API keys may be used from."),
+  ],
   "security.key_policy.project.manage": () => [
     t("rights.securityKeyPolicyProjectManage.name", "Set key lifetime"),
     t("rights.securityKeyPolicyProjectManage.description", "Set the project's maximum key lifetime."),
@@ -266,6 +274,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.logsContentView.description", "See request and response bodies in the logs."),
   ],
   "logs.export": () => [t("rights.logsExport.name", "Export logs"), t("rights.logsExport.description", "Export the project's request logs.")],
+  "logs.feedback.manage": () => [
+    t("rights.logsFeedbackManage.name", "Score requests"),
+    t("rights.logsFeedbackManage.description", "Give a logged request feedback scores and remove them."),
+  ],
   "logs.content.manage": () => [
     t("rights.logsContentManage.name", "Switch content logging"),
     t("rights.logsContentManage.description", "Switch content logging and kept media on or off for this project."),
@@ -277,6 +289,34 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
   "sources.manage": () => [
     t("rights.sourcesManage.name", "Manage sources"),
     t("rights.sourcesManage.description", "Add, change, disable and archive the project's sources and replace their keys."),
+  ],
+  "prompts.view": () => [
+    t("rights.promptsView.name", "View prompts"),
+    t("rights.promptsView.description", "See the project's prompts, their versions and labels, and how each version is used."),
+  ],
+  "prompts.manage": () => [
+    t("rights.promptsManage.name", "Manage prompts"),
+    t("rights.promptsManage.description", "Add prompts and versions, move labels and archive prompts."),
+  ],
+  "datasets.view": () => [
+    t("rights.datasetsView.name", "View datasets"),
+    t("rights.datasetsView.description", "See the project's datasets and their items, which hold prompts and replies, and export them."),
+  ],
+  "datasets.manage": () => [
+    t("rights.datasetsManage.name", "Manage datasets"),
+    t("rights.datasetsManage.description", "Add, change, upload and archive datasets and their items."),
+  ],
+  "datasets.logs.add": () => [
+    t("rights.datasetsLogsAdd.name", "Add logged requests to datasets"),
+    t("rights.datasetsLogsAdd.description", "Copy logged requests and their replies into the project's datasets."),
+  ],
+  "evals.view": () => [
+    t("rights.evalsView.name", "View evals"),
+    t("rights.evalsView.description", "See the project's evals with their replies, scores and costs, and export them."),
+  ],
+  "evals.run": () => [
+    t("rights.evalsRun.name", "Run evals"),
+    t("rights.evalsRun.description", "Start and cancel evals, which call models as you and count against your limits."),
   ],
   "usage.view": () => [t("rights.usageView.name", "View usage"), t("rights.usageView.description", "See the project's usage.")],
   "costs.view": () => [t("rights.costsView.name", "View costs"), t("rights.costsView.description", "See the project's costs.")],
@@ -302,6 +342,7 @@ const categories: Readonly<Record<string, [string, () => string]>> = {
   Models: ["models", () => t("rights.category.models", "Models")],
   Tools: ["tools", () => t("rights.category.tools", "Tools")],
   "Limits & budgets": ["limits", () => t("rights.category.limits", "Limits & budgets")],
+  "Prompts & evals": ["prompts", () => t("rights.category.prompts", "Prompts & evals")],
   "Usage & costs": ["usage", () => t("rights.category.usageCosts", "Usage & costs")],
 };
 

@@ -301,11 +301,11 @@ async fn deliver(sender: &Sender, from: &Mailbox, email: &Rendered) -> Result<()
 }
 
 fn body(email: &Rendered) -> Result<MultiPart, MailError> {
-    let png = ContentType::parse("image/png").map_err(|e| MailError::Invalid(e.to_string()))?;
+    let jpeg = ContentType::parse("image/jpeg").map_err(|e| MailError::Invalid(e.to_string()))?;
     let mut related = MultiPart::related().singlepart(SinglePart::html(email.html.clone()));
     for image in &email.images {
         related = related.singlepart(
-            Attachment::new_inline(image.cid.to_owned()).body(image.png.to_vec(), png.clone()),
+            Attachment::new_inline(image.cid.to_owned()).body(image.jpeg.to_vec(), jpeg.clone()),
         );
     }
     Ok(MultiPart::alternative()

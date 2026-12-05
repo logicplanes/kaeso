@@ -37,7 +37,15 @@ function stubPages() {
     on("GET", path, page([]));
   on("GET", `${P}/logs/tool-calls`, page([]));
   on("GET", `${P}/logs/settings`, { content_logging: true, keep_media: false });
-  for (const path of [`${P}/response-cache`, `${P}/stored-responses`, `${P}/model-lifecycle`, "me/notifications", "me/agents/catalogue", "instance/updates"])
+  for (const path of [
+    `${P}/response-cache`,
+    `${P}/stored-responses`,
+    `${P}/usage-cost`,
+    `${P}/model-lifecycle`,
+    "me/notifications",
+    "me/agents/catalogue",
+    "instance/updates",
+  ])
     on("GET", path, {});
   on("GET", "orgs/:org/audit-log", page([]));
 }
@@ -94,8 +102,8 @@ describe("a route's loader on hover, focus or touch", () => {
     signedIn();
     const { router } = await start();
     await router.preloadRoute({ to: "/orgs/$org/projects/$project/settings", params: project });
-    const sections = [`${P}/logs/settings`, `${P}/response-cache`, `${P}/guardrails`, `${P}/stored-responses`, `${P}/model-lifecycle`];
-    await waitFor(() => expect(sections.map(asked)).toEqual([1, 1, 1, 1, 1]));
+    const sections = [`${P}/logs/settings`, `${P}/response-cache`, `${P}/guardrails`, `${P}/stored-responses`, `${P}/usage-cost`, `${P}/model-lifecycle`];
+    await waitFor(() => expect(sections.map(asked)).toEqual([1, 1, 1, 1, 1, 1]));
   });
 
   it("starts the organization's usage by day for its analytics", async () => {

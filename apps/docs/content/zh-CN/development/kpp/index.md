@@ -91,6 +91,7 @@ sequenceDiagram
 | `minimax_speech` | MiniMax 文本转语音（`/v1/t2a_v2`）（[MiniMax Speech](minimax-speech.md)） |
 | `elevenlabs` | ElevenLabs 的生成、转写、视频和列表端点（[ElevenLabs](elevenlabs.md)） |
 | `openai_videos` | OpenAI 的 Videos API（`/v1/videos`）以及 Together AI 的形式（[OpenAI Videos](openai-videos.md)） |
+| `openai_realtime` | OpenAI Realtime API 通过 WebSocket 传递的事件，只读取不翻译（[OpenAI Realtime](openai-realtime.md)） |
 | `xai_videos` | SpaceX 的视频 API（[SpaceX Videos](xai-videos.md)） |
 | `minimax_videos` | MiniMax 的 Hailuo 和 H3 视频 API（[MiniMax Videos](minimax-videos.md)） |
 | `zai_videos` | Z.ai 的 CogVideoX API（[Z.ai Videos](zai-videos.md)） |
@@ -295,7 +296,9 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [跨格式的决策](decisions-across-formats.md)：查阅决策请求和答案如何在各决策格式之间转换。
 - [跨格式的托管网页搜索](hosted-web-search.md)：查阅托管网页搜索工具如何在 OpenAI、SpaceX 和 Anthropic 之间转换。
 - [Anthropic Messages](anthropic-messages.md)：查找 Anthropic Messages 格式的每个字段在 KPP 中的位置。
+- [Anthropic Message Batches](anthropic-message-batches.md)：查找 Anthropic Message Batches API 的每个字段的去向。
 - [Messages 服务商](anthropic-messages-providers.md)：查看 Messages 编解码器如何适配使用该格式的每个服务商。
+- [Anthropic 模型列表](anthropic-models.md)：查找 Anthropic 模型列表的每个字段在 KPP 中的位置。
 - [OpenAI Chat Completions](openai-chat.md)：查找 Chat Completions 格式的每个字段在 KPP 中的位置。
 - [Chat Completions 服务商](openai-chat-providers.md)：了解编解码器如何适配使用 Chat Completions 的每个服务商。
 - [Chat Completions 推理云](openai-chat-inference-clouds.md)：了解托管开放模型的推理云为 Chat Completions 增加了什么。
@@ -303,6 +306,7 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [OpenAI Responses](openai-responses.md)：查找 Responses 格式的每个字段在 KPP 中的位置。
 - [Responses 服务商](openai-responses-providers.md)：查看 Responses 编解码器如何适配使用该格式的每个服务商。
 - [OpenAI Embeddings](openai-embeddings.md)：查找 Embeddings 格式的每个字段在 KPP 中的位置。
+- [OpenAI 模型列表](openai-models.md)：查找 OpenAI 模型列表的每个字段在 KPP 中的位置，适用于每个 OpenAI 编解码器。
 - [Gemini API](gemini.md)：查找 Gemini API 的每个字段在 KPP 中的位置，包括嵌入。
 - [Amazon Bedrock Converse](bedrock-converse.md)：了解生成请求如何映射到 Bedrock 的 Converse API 及其二进制流。
 - [OpenAI Images](openai-images.md)：查找 OpenAI Images API 的每个字段在 KPP 中的位置，以及各服务商如何接收它。
@@ -312,6 +316,7 @@ OpenAI Responses 把不同的写法记录为形式覆盖项，只在值未改变
 - [OpenAI Transcriptions](openai-transcriptions.md)：查找 OpenAI 转写和翻译 API 的每个字段在 KPP 中的位置。
 - [ElevenLabs](elevenlabs.md)：了解 ElevenLabs 的语音、音效、音乐、转写和视频端点如何映射到 KPP。
 - [OpenAI Videos](openai-videos.md)：查找 OpenAI Videos API 的每个字段在 KPP 中的位置。
+- [OpenAI Realtime](openai-realtime.md)：了解 Kaeso 如何读取 OpenAI Realtime API 的事件。
 - [SpaceX Videos](xai-videos.md)：了解视频任务如何映射到 SpaceX 的 Grok Imagine 视频 API。
 - [MiniMax Videos](minimax-videos.md)：了解视频任务如何映射到 MiniMax 的 Hailuo 和 H3 视频 API。
 - [Z.ai Videos](zai-videos.md)：了解视频任务如何映射到 Z.ai 的 CogVideoX API。

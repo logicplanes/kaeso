@@ -1,10 +1,10 @@
 ---
 title: API-Schlüssel
 description: Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie, was sie dürfen, und schalten Sie sie ab.
-order: 6
+order: 3
 ---
 
-Apps und Skripte rufen Kaeso mit einem API-Schlüssel auf. Ein Schlüssel gehört einem Mitglied oder einem Dienstkonto in einem Projekt und handelt dort mit dessen Rechten. Eigener Modellzugriff und eigene Limits können ihn weiter einschränken.
+Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen Sie, was er aufrufen und ausgeben darf. Ein Schlüssel gehört einem Mitglied oder einem Dienstkonto in einem Projekt und handelt dort mit dessen Rechten. Eigener Modellzugriff und eigene Limits können ihn weiter einschränken.
 
 ## Schlüssel erstellen
 
@@ -75,6 +75,32 @@ Ein Schlüssel hört auch auf zu funktionieren, wenn er abläuft, wenn sein Proj
 
 **API-Schlüssel** in Ihrem [Konto](account.md) listet Ihre eigenen Schlüssel aus allen Projekten, wo Sie sie deaktivieren, aktivieren oder archivieren können. Neue Schlüssel erstellen Sie in einem Projekt.
 
+## Erlaubte Netzwerke
+
+Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Organisation, ein Projekt, ein Schlüssel und ein Plattform-Schlüssel können je eine halten, mit bis zu 50 IPv4- oder IPv6-Netzwerken in CIDR-Schreibweise, etwa `203.0.113.0/24` oder `2001:db8::/32`. Eine einzelne Adresse zählt als Netzwerk mit einer Adresse.
+
+| Liste               | Wo Sie sie festlegen                            | Wer sie festlegt                                                                                   |
+| ------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Organisation        | **Organisationseinstellungen**, **Sicherheit**  | **Erlaubte Netzwerke festlegen**, aus einer Konsolensitzung                                         |
+| Projekt             | Die **Einstellungen** des Projekts              | **Erlaubte Netzwerke festlegen** im Projekt, aus einer Konsolensitzung                              |
+| Schlüssel           | Das Sheet des Schlüssels                        | **Alle Schlüssel verwalten**                                                                        |
+| Plattform-Schlüssel | Die Details des Plattform-Schlüssels            | **Plattform-Schlüssel erstellen** und jedes Recht der Rolle Admin, aus einer Konsolensitzung        |
+
+Eine Anfrage wird nur angenommen, wenn die Adresse des Aufrufers in jeder gesetzten Liste liegt: in der der Organisation, des Projekts und des Schlüssels. Für einen Plattform-Schlüssel gelten die Liste der Organisation und seine eigene. Eine leere Liste setzt keine eigene Grenze.
+
+Eine Liste engt die Listen über ihr nur ein, daher lehnt Kaeso ein Netzwerk außerhalb von ihnen ab: Die Netzwerke eines Projekts liegen in denen der Organisation, die eines Schlüssels in beiden. Die Organisation kann ihre eigene Liste jederzeit einengen. Was sie dabei aus einer tieferen Liste ausschließt, lässt niemanden herein, und einen solchen Schlüssel zu rotieren funktioniert weiterhin.
+
+Die Liste der Organisation, eines Projekts oder eines Plattform-Schlüssels zu ändern erfordert eine Anmeldung in den letzten 15 Minuten. API-Schlüssel können diese Listen nicht ändern, ein geleakter Schlüssel kann also nicht erweitern, von wo er funktioniert. Ein Schlüssel mit Plattformzugriff kann die Liste eines Schlüssels in seinem Projekt festlegen und einem Schlüssel, den er erstellt oder rotiert, eine Liste geben, aber nur innerhalb seiner eigenen. Ein rotierter Schlüssel behält seine Liste.
+
+Kaeso prüft jede Anfrage, die ein Schlüssel authentifiziert: die Modell-API mit ihren Dateien, Batches und Echtzeit-WebSockets, die Platform API und das MCP-Portal. Eine abgelehnte Anfrage erhält einen 403, der die Adresse des Aufrufers nennt. Das Anfrageprotokoll verzeichnet abgelehnte Modellanfragen, und `kaeso_ip_allowlist_refusals_total` zählt jede Ablehnung nach Liste ([Zustand und Metriken](../self-hosting/monitoring.md)). Eine geänderte Liste gilt auf jedem Gateway ab der nächsten Anfrage.
+
+Agenten und Anmeldungen am MCP-Portal halten Tokens, die überall funktionieren, wo ihr Client läuft, wie ein Schlüssel. Daher folgen auch sie den Listen der Organisation und des Projekts: Ein Aufruf eines Agenten in einer Organisation oder einem ihrer Projekte und jeder Aufruf einer Portal-Anmeldung kommt nur von innerhalb dieser Listen durch. Ein Client, der Kaeso von den Servern seines Herstellers aus erreicht, etwa Claude im Web, funktioniert dann nur, wenn die Listen die Adressen dieser Server enthalten. Konsolensitzungen werden nicht geprüft, eine Liste sperrt also niemanden aus der Konsole aus, in der sie sich ändern lässt. Quellschlüssel und SCIM-Tokens werden ebenfalls nicht geprüft. Bevor Sie eine Liste speichern, die Ihre eigene Adresse auslässt, fragt die Konsole nach, weil die API-Schlüssel, Agenten und Portal-Anmeldungen, die Sie von dort nutzen, dann nicht mehr funktionieren.
+
+> [!IMPORTANT]
+> Die Liste ist nur so gut wie `KAESO_TRUSTED_PROXIES`. Kaeso liest die Adresse des Aufrufers nur dann aus `X-Forwarded-For`, wenn ein vertrauenswürdiger Proxy den Header sendet, und nie aus `Forwarded` oder anderen Headern. Vertrauen Sie zu vielen, kann ein Aufrufer jede Adresse vorgeben; vertrauen Sie zu wenigen, sieht jeder Aufrufer wie Ihr Proxy aus ([Reverse-Proxys](../self-hosting/domains-and-tls.md)).
+
+Während eines Rolling Updates prüfen Gateways einer früheren Version die Listen noch nicht.
+
 ## Plattform-Schlüssel
 
 Plattform-Schlüssel sind für Skripte und Infrastruktur, die die ganze Organisation verwalten, etwa Terraform. Ein Plattform-Schlüssel beginnt mit `sk-kso-org-`. Er handelt mit den Rechten der Rolle Admin in der Organisation und jedem Projekt und ruft nie Modelle auf.
@@ -82,9 +108,9 @@ Plattform-Schlüssel sind für Skripte und Infrastruktur, die die ganze Organisa
 1. Öffnen Sie in den **Organisationseinstellungen** die Seite **Plattform-Schlüssel** und wählen Sie **Plattform-Schlüssel erstellen**.
 2. Geben Sie an, was den Schlüssel verwendet und wann er abläuft. Die Optionen und die maximale Schlüssellaufzeit der Organisation sind dieselben wie bei API-Schlüsseln.
 
-Einen Plattform-Schlüssel zu erstellen erfordert das Recht **Plattform-Schlüssel erstellen**, eine Konsolensitzung und eine kürzliche Anmeldung. Plattform-Schlüssel deaktivieren, aktivieren und archivieren Sie wie API-Schlüssel, mit dem Recht **Plattform-Schlüssel deaktivieren**; hat eine Person einen Plattform-Schlüssel deaktiviert, aktiviert ihn nur eine Person.
+Einen Plattform-Schlüssel zu erstellen erfordert das Recht **Plattform-Schlüssel erstellen**, jedes Recht der Rolle Admin, eine Konsolensitzung und eine kürzliche Anmeldung. Eine Rolle mit jedem Recht der Rolle Admin genügt, wie auch immer sie heißt; fehlt eines, bleiben **Plattform-Schlüssel erstellen**, **Rotieren** und das Bearbeiten der erlaubten Netzwerke eines Schlüssels deaktiviert und nennen den Grund. Plattform-Schlüssel deaktivieren, aktivieren und archivieren Sie wie API-Schlüssel, mit dem Recht **Plattform-Schlüssel deaktivieren**; hat eine Person einen Plattform-Schlüssel deaktiviert, aktiviert ihn nur eine Person.
 
-**Rotieren** im Menü eines Plattform-Schlüssels funktioniert wie das [Rotieren eines API-Schlüssels](#schlüssel-rotieren) und behält den Namen des Schlüssels. Es erfordert beide Rechte, eine Konsolensitzung und eine kürzliche Anmeldung.
+**Rotieren** im Menü eines Plattform-Schlüssels funktioniert wie das [Rotieren eines API-Schlüssels](#schlüssel-rotieren) und behält den Namen des Schlüssels. Es erfordert beide Rechte, jedes Recht der Rolle Admin, eine Konsolensitzung und eine kürzliche Anmeldung.
 
 Wählen Sie einen Plattform-Schlüssel, um seine Details zu öffnen: wer ihn wann erstellt hat, wann er abläuft, wann er zuletzt verwendet wurde, seine ID und die Aktionen seines Menüs. Nach einer Rotation verbinden **Ersetzt durch** und **Rotiert aus** den alten und den neuen Schlüssel, die denselben Namen tragen. Ein Plattform-Schlüssel, den das Audit-Log der Organisation nennt, öffnet dieselben Details.
 

@@ -37,7 +37,7 @@ flowchart LR
 | 网关 Deployment 和 Service | `kaeso-gateway` 镜像，2 个副本，在端口 8080 上通过 `/readyz` 判断就绪、通过 `/healthz` 判断存活。它以非 root 用户运行，根文件系统只读，不带任何 capability，也不允许提权，与 Compose 安装包的运行方式相同 |
 | 指标 Service | 只有端口 9100，因此任何 Ingress 或路由都不会触及指标。可选为 Prometheus Operator 创建 `ServiceMonitor` |
 | 控制台 Deployment 和 Service | 端口 3000 上的 `kaeso-console` 镜像，只读，并为 Caddy 提供临时目录 |
-| 迁移 Job | 作为 Helm hook 运行 `kaeso migrate`，在每次安装和升级到达网关之前执行，使网关永远不会同时迁移 |
+| 迁移 Job | 作为 Helm hook 运行 `kaeso-gateway migrate`，在每次安装和升级到达网关之前执行，使网关永远不会同时迁移 |
 | Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台 |
 | PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
@@ -94,7 +94,7 @@ flowchart LR
 4. 输出一次性设置链接并打开它。Helm 也会输出这些命令。
 
    ```bash
-   kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso setup-link
+   kubectl --namespace kaeso exec deployment/kaeso-gateway -- kaeso-gateway setup-link
    ```
 
 `helm show values oci://ghcr.io/logicplanes/charts/kaeso` 会列出每个值及其作用。chart 会按其 schema 检查 values，因此拼错的值会让安装失败，而不是被忽略。
@@ -115,7 +115,7 @@ kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-
 
 ```bash
 kubectl --namespace kaeso create secret generic kaeso-master-keys \
-  --from-literal=master-keys="$(docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
+  --from-literal=master-keys="$(docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate)"
 ```
 
 网关以 `KAESO_MASTER_KEYS_FILE` 指定的文件读取密钥，从不从环境变量读取。
@@ -143,6 +143,16 @@ chart 会把 `KAESO_UPDATES_INSTALLED_WITH` 设为 `helm`，因此控制台的**
 ## 扩缩
 
 `gateway.replicaCount` 设置网关数量，或由 `gateway.autoscaling.enabled` 按 CPU 在 `minReplicas` 和 `maxReplicas` 之间扩缩。滚动更新会先启动新网关，再停止旧网关。正在停止的网关会在 Service 将其移除期间继续接受连接 `gateway.preStopSeconds` 秒，然后在 `gateway.terminationGracePeriodSeconds`（75 秒）内结束其流（[扩缩](../scaling.md)）。
+
+## 用量暂存区
+
+每个网关会把尚未写入 PostgreSQL 的用量记录在它的[用量暂存区](../configuration.md#用量暂存区)中，挂载在 `/var/lib/kaeso/spool`，因此因内存耗尽被内核终止的网关容器最多丢失最后 50 毫秒的用量。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
+
+```yaml title="values.yaml"
+gateway:
+  usageSpool:
+    existingClaim: kaeso-usage-spool
+```
 
 ## 指标
 

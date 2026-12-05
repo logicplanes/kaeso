@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 kaeso-kpp.workspace = true
 kaeso-codecs.workspace = true
+kaeso-crypto.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -20,9 +21,7 @@ time.workspace = true
 jiff.workspace = true
 rust_decimal.workspace = true
 sha2.workspace = true
-base64.workspace = true
 bytes.workspace = true
-ed25519-dalek.workspace = true
 subtle.workspace = true
 secrecy.workspace = true
 idna.workspace = true
@@ -35,6 +34,8 @@ regex.workspace = true
 openapi = ["dep:utoipa"]
 
 [dev-dependencies]
+base64.workspace = true
+ed25519-dalek.workspace = true
 rust_decimal_macros.workspace = true
 insta.workspace = true
 proptest.workspace = true

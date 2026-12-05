@@ -1,10 +1,10 @@
 ---
 title: Request logs
 description: Find any request a project served, see what was sent and returned, export logs, and choose what is kept.
-order: 8
+order: 5
 ---
 
-Kaeso logs every model request: the model, the provider, the status, tokens, cost, timing, the key and who sent it. With content logging on, it also keeps what the app sent and what it got back. A request shows up a few seconds after it ends.
+Find any request a project served, see what it cost and why it failed, and export or delete logs. Kaeso logs every model request: the model, the provider, the status, tokens, cost, timing, the key and who sent it. With content logging on, it also keeps what the app sent and got back, and a request shows up a few seconds after it ends.
 
 > [!NOTE]
 > An install can run with request logs off ([choose how to keep request logs](../self-hosting/installation.md#choose-how-to-keep-request-logs)). Its projects have no **Request logs** page, and **Logging** says that logs are off. Usage and costs are counted the same.
@@ -13,10 +13,11 @@ Kaeso logs every model request: the model, the provider, the status, tokens, cos
 
 Open a project's **Request logs** page. It lists requests newest first, from the last hour, 24 hours, 7 days or 30 days, or a range you choose.
 
-- **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground or **Observed**, the requests that [sources](../sources/index.md) reported), **Reported by** (one source), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount. **Fell back** keeps the requests whose alias route fell back to a later step. Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile. **Tag** keeps the requests an app tagged with `kaeso-tags` ([Model API](../api/model-api.md)), offering the tags of the requests shown; a tag in a request's **Sent by** section sets it too. **Error message** keeps the requests whose error message contains the text you type, in any case. **Client** keeps the requests from one client app, named from the start of the user agent, such as Codex or the OpenAI Python SDK; a request's **Sent by** section names its client and version. **Guardrail** keeps the requests a [guardrail](guardrails.md) allowed, blocked or rewrote; the inspector lists each guardrail's verdict under **Guardrails**, and for built-in rules how many values each kind found. Built-in rules with **Mask in the request log** keep the values they find out of the stored request and reply ([built-in rules](guardrails.md#built-in-rules)).
+- **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground, an [eval](evals.md)'s calls as **Eval**, or **Observed**, the requests that [sources](../sources/index.md) reported), **Reported by** (one source), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount. **Fell back** keeps the requests whose alias route fell back to a later step. Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile. **Tag** keeps the requests an app tagged with `kaeso-tags` ([Model API](../api/model-api.md)), offering the tags of the requests shown; a tag in a request's **Sent by** section sets it too. **Error message** keeps the requests whose error message contains the text you type, in any case. **Client** keeps the requests from one client app, named from the start of the user agent, such as Codex or the OpenAI Python SDK; a request's **Sent by** section names its client and version. **Guardrail** keeps the requests a [guardrail](guardrails.md) allowed, blocked or rewrote; the inspector lists each guardrail's verdict under **Guardrails**, and for built-in rules how many values each kind found. Built-in rules with **Mask in the request log** keep the values they find out of the stored request and reply ([built-in rules](guardrails.md#built-in-rules)). **Prompt** keeps the requests filled in from one of the project's [prompts](prompts.md), and **Prompt version** one of its versions; a request's **Route** section names the prompt and version and opens it.
+- When nothing matches, the empty list says so, and **Clear filters** removes every filter at once; the time range stays.
 - **App format** and **Provider format** narrow it to one route, such as OpenAI Responses to Anthropic Messages. Caching, overhead and errors often differ between routes.
-- **Live** adds new requests as they arrive. Once you have scrolled down, a button says how many are new.
-- The display options choose the columns and the density. Besides the ones shown at first, they offer the request id, user agent, client IP, alias, formats (the app's, and the provider's after an arrow when Kaeso translated), the response cache's answer, the number of fallbacks and the provider's request id. The console remembers the choice.
+- **Live** adds new requests as they arrive, and shows the ones still running ([watch running requests](#watch-running-requests)). Once you have scrolled down, a button says how many are new.
+- The display options choose the columns and the density. Besides the ones shown at first, they offer the request id, user agent, client IP, alias, formats (the app's, and the provider's after an arrow when Kaeso translated), the response cache's answer, the number of fallbacks, the provider's request id and the [feedback scores](#score-a-request). The console remembers the choice.
 - **Open a request by id** finds the request whose `kaeso-request-id` header your app received.
 
 A request that a source reported, such as one Claude Code sent to Anthropic directly, has the **Observed** tag and names its source where a key would be. Its details say that Kaeso logged and counted it but couldn't route, limit or stop it ([sources](../concepts/sources.md)). Its duration shows a dash when its source sends no timing.
@@ -24,6 +25,17 @@ A request that a source reported, such as one Claude Code sent to Anthropic dire
 With the outcome set to **Failed**, **Most common errors** above the list shows the period's ten most frequent failures: requests with the same error kind, status, provider and message once its numbers and ids are left out, each with how many requests failed that way and the newest message. Choosing one sets those filters, with the message up to its first number or id.
 
 Reading the logs needs the right **View request logs**.
+
+## Watch running requests
+
+With **Live** on, a request appears the moment it arrives, while it still runs. Its row says **Running** where its status will be, with the time it has run so far, and what it does now: **Starting**, **Waiting for the provider**, **Streaming**, **Thinking**, **Writing a tool call**, **Trying again** or **Falling back**. A stream counts its output tokens as they arrive, with the tokens a second; the input is Kaeso's estimate of what it sent. When the request ends, its row shows its status and duration, then fills in with its log entry in the same place.
+
+- The filters that a request matches before it ends apply, such as key, member, model, provider, endpoint and tag. Filters on how a request ended, such as status, cost or duration, show no running requests.
+- Choosing a running request opens it with the time, output and tries so far; the rest appears when it ends.
+- The page shows the 100 newest running requests, also those on the other gateways of an install that runs several. It stops watching while its tab is in the background.
+- A screen reader hears how many requests are running, at most every ten seconds.
+
+The page reads them from `logs/running`, a stream of server-sent events with no content ([Platform API](../api/platform-api.md#routes)).
 
 ## Find a tool call
 
@@ -49,6 +61,8 @@ The timing keeps Kaeso's own work apart from the app's and the provider's. **Req
 A failed request shows its error kind, such as **Rate limited**, **Context too long**, **Timeout**, **Client disconnected** or **Client stalled**. Where the provider sent a message, it shows that too. A stream that broke off is logged as a failure, with how far it got.
 
 A media request shows what it sent and made, such as the images, the characters spoken or the length of the audio or video ([media in requests and replies](#media-in-requests-and-replies)). When the model has no price for what a request made, such as a video model without a price per clip, its cost shows as **Unknown**, not $0; the export's `cost_known` column says the same. A model whose prices are set to 0, such as a free model, costs a known $0. When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header; the cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)). A request Kaeso refused before sending it, or that its provider refused or failed, costs $0 and adds nothing to usage, while its log still shows what it asked for. An app that disconnects pays for what its provider was already sent, and a realtime session for what it spoke or heard before it ended. The export's `cost_basis` says what a cost rests on: `none` when nothing was billed (a refused or failed request, a response cache hit, or the start of a job that is billed when it ends), `measured`, `estimated` when Kaeso estimated the tokens, such as after the app went away, or `reported`, the provider's own usage. The inspector shows **Not billed** for `none`. Entries logged before Kaeso wrote `none` and `estimated` say `reported`.
+
+The entry's **Cost** is also what the reply told the app: the `cost` in its last usage and, when it wasn't streamed, the `kaeso-cost` header ([cost in replies](../api/model-api.md#cost-in-replies)). A cost that leaves out a part without a price is marked there with `cost_partial`.
 
 A request to an alias shows the **Alias**. When its route fell back, **Tried first** lists the steps that failed before the model that answered, each with its status and time, and the ones skipped because they had failed moments ago ([alias routes](../concepts/alias-routes.md)). The CSV export has them as `alias` and `fallbacks`. An image request shows **Images**: how many the app sent and the provider made, with the size and quality; the CSV export has them as `media_unit`, `media_input`, `media_output` and `media_detail`. A speech request shows **Speech**, the characters to speak, and a transcription **Audio**, the length of the transcribed audio, each with its format; the CSV's `media_unit` is `character` or `millisecond`. A video is logged twice: its start as `videos` or `videos/remix`, and its end as `videos/completed`, which carries the cost and the starting request's tags, client, alias and model line, so filters by them find it. Both show **Video**, the clips and their length, with the resolution; the CSV's `media_unit` is `video`, and `media_output` holds the milliseconds made. An ElevenLabs image generation is logged twice in the same way: its start as `flows/image` and its end as `flows/image/completed`, which carries the cost. A try that failed for a moment and was made again says **tried again**, also for a request that names a model.
 
@@ -80,6 +94,21 @@ A request's **Usage** also lists **Read from the cache** and, for Anthropic's fo
 
 In a project with the [response cache](response-cache.md) on, **Usage** also says what the **Response cache** did: answered the request, sent it to the provider, or passed it by. The CSV export has it as `response_cache`.
 
+## Score a request
+
+A request's **Overview** lists its feedback scores under **Feedback**. Each shows its name and value, its comment, and who set it when: the key an app sent it with, or a member or service account. A `true` or `false` score reads **Yes** or **No**. Apps send scores with [`POST /v1/feedback`](../api/model-api.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
+
+1. Open the request and choose **Score request**.
+2. Keep the name `score` or enter another.
+3. Choose **Yes**, **No** or **Number**, and for a number enter a value from 0 to 1. **Yes** counts as 1 and **No** as 0.
+4. Add a comment if you want one, and choose **Save score**.
+
+A score with a name the request already has replaces that score, and the button next to a score removes it. Both need the right **Score requests**, and the audit log records them.
+
+The display options add a **Feedback** column that lists each request's scores. The filter **Feedback** keeps the requests with a score of that name. **Score at least** and **Score at most** keep the requests with a score in that range; with **Feedback** set, only the score of that name counts. Exports hold the scores too: a `feedback` column of `name=score` pairs in CSV, such as `accuracy=0.8, helpful=1`, and a `feedback` list in JSON Lines.
+
+Scores are deleted with their request, by [retention](#retention) and by [deleting logs](#delete-logs).
+
 ## Export logs
 
 **Export** downloads the requests that match the current filters:
@@ -91,6 +120,8 @@ In a project with the [response cache](response-cache.md) on, **Usage** also say
 | JSON Lines with content | Metadata, and the stored requests and replies |
 
 Exporting needs the right **Export logs**, and with content also **View prompts and outputs**.
+
+**Add to dataset** copies the requests that match the filters, up to the newest 1,000, into a [dataset](datasets.md) for evals; the same button in a request's inspector copies that request. It needs the right **Add logged requests to datasets**.
 
 On **Tools**, **Export** downloads the tool calls that match the filters there, in the same three formats; with content, each call carries its stored arguments and result. The file is named `kaeso-tool-calls-…`.
 

@@ -1,9 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use kaeso_kpp::DialectId;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -25,11 +22,15 @@ pub const MEDIA_TYPE: &str = "application/vnd.kaeso.kpmr+json; version=1";
 
 pub const SIGNATURE_HEADER: &str = "kpmr-signature";
 
+// Every signature in the `<algorithm>=<key id>:<base64>` form, ML-DSA-87 among them. KPMR keeps
+// `kpmr-signature` exactly as older gateways and published verifiers match it.
+pub const SIGNATURES_HEADER: &str = "kpmr-signatures";
+
 pub const PRICE_UNIT: &str = "usd_per_million_tokens";
 
-pub const BUILT_IN_KEY_ID: &str = "kpmr-2026-10";
-
-pub const BUILT_IN_PUBLIC_KEY: &str = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8=";
+// The keys every gateway trusts, in the key list form: `<key id>:<base64 Ed25519 key>`, or
+// `<key id>:ml-dsa-87:<base64 key>` beside it to require KPMR's ML-DSA-87 signature too.
+pub const BUILT_IN_KEYS: &[&str] = &["kpmr-2026-10:EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8="];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Modalities {
@@ -79,10 +80,13 @@ pub struct Pricing {
     pub reasoning: Option<Decimal>,
     #[serde(default, deserialize_with = "unit_prices")]
     pub per_unit: Vec<UnitPrice>,
+    #[serde(default, deserialize_with = "strict_unit_prices")]
+    pub per_unit_strict: Vec<UnitPrice>,
 }
 
-/// A price per image, megapixel, second, minute, hour, million characters or video, for the
-/// requests whose conditions match; a condition that is `None` matches any request.
+/// A price per image, megapixel, second, minute, hour, million characters, video or million
+/// video tokens, for the requests whose conditions match; a condition that is `None` matches
+/// any request.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnitPrice {
     pub per: String,
@@ -102,8 +106,41 @@ pub struct UnitPrice {
     #[serde(default)]
     pub duration: Option<u32>,
     #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub style: Option<String>,
+    #[serde(default)]
+    pub voice_control: Option<bool>,
+    #[serde(default)]
+    pub input_video: Option<bool>,
+    #[serde(default)]
+    pub max_pixels: Option<u64>,
+    #[serde(default)]
+    pub duration_above: Option<u32>,
+    #[serde(default)]
     pub estimate: bool,
 }
+
+/// The fields of a unit price this gateway applies: a strict unit price with any other field set
+/// has a condition the gateway can't check.
+const UNIT_PRICE_FIELDS: &[&str] = &[
+    "per",
+    "of",
+    "usd",
+    "size",
+    "quality",
+    "resolution",
+    "audio",
+    "minimum_seconds",
+    "duration",
+    "mode",
+    "style",
+    "voice_control",
+    "input_video",
+    "max_pixels",
+    "duration_above",
+    "estimate",
+];
 
 fn required_price<'de, D: Deserializer<'de>>(d: D) -> Result<Decimal, D::Error> {
     price(d)?.ok_or_else(|| serde::de::Error::custom("a unit price needs `usd`"))
@@ -120,6 +157,30 @@ fn unit_prices<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<UnitPrice>, D::Err
         .into_iter()
         .filter_map(|item| serde_json::from_value(item).ok())
         .collect())
+}
+
+// One strict price this gateway can't apply, with a condition or unit it doesn't know, leaves out
+// the whole list: the others alone would bill the cases that price covers at another price.
+fn strict_unit_prices<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<UnitPrice>, D::Error> {
+    let Some(Value::Array(items)) = Option::<Value>::deserialize(d)? else {
+        return Ok(Vec::new());
+    };
+    Ok(items
+        .into_iter()
+        .map(strict_unit_price)
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default())
+}
+
+fn strict_unit_price(item: Value) -> Option<UnitPrice> {
+    let Value::Object(fields) = &item else {
+        return None;
+    };
+    let known = fields
+        .iter()
+        .all(|(k, v)| v.is_null() || UNIT_PRICE_FIELDS.contains(&k.as_str()));
+    let price: UnitPrice = serde_json::from_value(item).ok()?;
+    (known && crate::catalogue::UnitPrice::applies(&price.per, &price.of)).then_some(price)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -734,96 +795,41 @@ impl IdSetting {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TrustedKey {
-    pub id: String,
-    key: VerifyingKey,
+pub use kaeso_crypto::signature::{
+    Algorithm, KeyError, PublicKey as TrustedKey, SignatureError, Verified,
+};
+
+pub fn built_in_keys() -> Vec<TrustedKey> {
+    BUILT_IN_KEYS
+        .iter()
+        .filter_map(|k| TrustedKey::parse(k).ok())
+        .collect()
 }
 
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
-pub enum KeyError {
-    #[error("`{0}` is not `<key id>:<base64 Ed25519 public key>`")]
-    Form(String),
-    #[error("the key `{0}` is not a base64 Ed25519 public key of 32 bytes")]
-    Key(String),
-}
-
-impl TrustedKey {
-    pub fn new(id: &str, public_key: &str) -> Result<TrustedKey, KeyError> {
-        let id = id.trim();
-        if id.is_empty() || id.contains([',', ' ', '=']) {
-            return Err(KeyError::Form(format!("{id}:{public_key}")));
-        }
-        let bytes: [u8; 32] = STANDARD
-            .decode(public_key.trim())
-            .ok()
-            .and_then(|b| b.try_into().ok())
-            .ok_or_else(|| KeyError::Key(id.to_owned()))?;
-        let key = VerifyingKey::from_bytes(&bytes).map_err(|_| KeyError::Key(id.to_owned()))?;
-        Ok(TrustedKey {
-            id: id.to_owned(),
-            key,
-        })
-    }
-
-    pub fn parse(entry: &str) -> Result<TrustedKey, KeyError> {
-        let (id, key) = entry
-            .split_once(':')
-            .ok_or_else(|| KeyError::Form(entry.to_owned()))?;
-        TrustedKey::new(id, key)
-    }
-
-    pub fn built_in() -> Result<TrustedKey, KeyError> {
-        TrustedKey::new(BUILT_IN_KEY_ID, BUILT_IN_PUBLIC_KEY)
-    }
-}
-
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
-pub enum SignatureError {
-    #[error("the catalogue is not signed")]
-    Missing,
-    #[error("the signature header is not `keyid=<id>, ed25519=<base64>`")]
-    Malformed,
-    #[error("the catalogue is signed with `{0}`, a key this gateway does not trust")]
-    UnknownKey(String),
-    #[error("the signature of `{0}` does not match the catalogue")]
-    Mismatch(String),
+// The two signature headers as one signature line, for `verify`.
+pub fn signature_line(signature: Option<&str>, signatures: Option<&str>) -> Option<String> {
+    let parts: Vec<&str> = [signature, signatures]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
 }
 
 pub fn verify(
     body: &[u8],
     header: Option<&str>,
     keys: &[TrustedKey],
-) -> Result<(), SignatureError> {
+) -> Result<Verified, SignatureError> {
     let header = header.ok_or(SignatureError::Missing)?;
-    let mut key_id = None;
-    let mut signature = None;
-    for part in header.split(',') {
-        match part.trim().split_once('=') {
-            Some(("keyid", v)) => key_id = Some(v.trim()),
-            Some(("ed25519", v)) => signature = Some(v.trim()),
-            _ => {}
-        }
-    }
-    let (Some(key_id), Some(signature)) = (key_id, signature) else {
-        return Err(SignatureError::Malformed);
-    };
-    let signature: [u8; 64] = STANDARD
-        .decode(signature)
-        .ok()
-        .and_then(|b| b.try_into().ok())
-        .ok_or(SignatureError::Malformed)?;
-    let key = keys
-        .iter()
-        .find(|k| k.id == key_id)
-        .ok_or_else(|| SignatureError::UnknownKey(key_id.to_owned()))?;
-    key.key
-        .verify(body, &Signature::from_bytes(&signature))
-        .map_err(|_| SignatureError::Mismatch(key_id.to_owned()))
+    kaeso_crypto::signature::verify(body, &kaeso_crypto::signature::parse_line(header)?, keys)
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
     use ed25519_dalek::{Signer, SigningKey};
     use rust_decimal_macros::dec;
 
@@ -1289,6 +1295,135 @@ mod tests {
         assert_eq!(back, parsed.catalogue);
     }
 
+    fn strict_feed(strict: &str) -> Vec<u8> {
+        catalogue(&format!(
+            r#"{{"openai": {{"models": {{"clip": {{"id": "clip", "kind": "video", "pricing": {{
+                "unit": "usd_per_million_tokens", "input": null, "output": null,
+                "per_unit": [{{"per": "second", "of": "output", "usd": "0.5", "resolution": "1080p"}}],
+                "per_unit_strict": {strict}}}}}}}}}}}"#
+        ))
+    }
+
+    fn strict_prices(strict: &str) -> Vec<UnitPrice> {
+        parse(&strict_feed(strict), &known_ids())
+            .unwrap()
+            .catalogue
+            .model("openai", "clip")
+            .unwrap()
+            .pricing
+            .clone()
+            .unwrap()
+            .per_unit_strict
+    }
+
+    const KLING: &str = r#"[
+        {"per": "second", "of": "output", "usd": "0.042", "mode": "std", "style": null, "voice_control": null,
+         "input_video": null, "max_pixels": null, "duration_above": null, "size": null, "quality": null,
+         "resolution": null, "audio": null, "duration": null, "minimum_seconds": null, "estimate": false},
+        {"per": "second", "of": "output", "usd": "0.14", "mode": "pro", "audio": true, "voice_control": false,
+         "duration_above": 15, "max_pixels": 2610000, "input_video": true, "style": "vector_illustration"},
+        {"per": "million_video_tokens", "of": "output", "usd": "7"},
+        {"per": "second", "of": "session", "usd": "0.0008334", "a_later_condition": null}
+    ]"#;
+
+    #[test]
+    fn strict_unit_prices_are_read_with_every_condition_this_gateway_knows() {
+        let prices = strict_prices(KLING);
+        assert_eq!(prices.len(), 4);
+        assert_eq!(prices[0].mode.as_deref(), Some("std"));
+        assert_eq!(
+            prices[1],
+            UnitPrice {
+                per: "second".into(),
+                of: "output".into(),
+                usd: dec!(0.14),
+                mode: Some("pro".into()),
+                audio: Some(true),
+                voice_control: Some(false),
+                duration_above: Some(15),
+                max_pixels: Some(2_610_000),
+                input_video: Some(true),
+                style: Some("vector_illustration".into()),
+                ..UnitPrice::default()
+            }
+        );
+        assert_eq!(prices[2].per, "million_video_tokens");
+        assert_eq!(
+            prices[3].of, "session",
+            "a field that is null names no condition"
+        );
+        let model = parse(&strict_feed(KLING), &known_ids()).unwrap().catalogue;
+        let pricing = model
+            .model("openai", "clip")
+            .unwrap()
+            .pricing
+            .clone()
+            .unwrap();
+        assert_eq!(
+            pricing.per_unit.len(),
+            1,
+            "`per_unit`, what earlier gateways read, keeps only its own prices"
+        );
+    }
+
+    #[test]
+    fn one_strict_price_this_gateway_cant_apply_leaves_out_all_of_them() {
+        let later = |entry: &str| {
+            strict_prices(&format!(
+                r#"[{{"per": "second", "of": "output", "usd": "0.042", "mode": "std"}}, {entry}]"#
+            ))
+        };
+        for entry in [
+            r#"{"per": "second", "of": "output", "usd": "0.07", "mode": "pro", "a_later_condition": "on"}"#,
+            r#"{"per": "second", "of": "output", "usd": "0.07", "mode": 2}"#,
+            r#"{"per": "furlong", "of": "output", "usd": "0.07"}"#,
+            r#"{"per": "image", "of": "session", "usd": "0.07"}"#,
+            r#"{"per": "second", "of": "backwards", "usd": "0.07"}"#,
+            r#"{"per": "second", "of": "output"}"#,
+            r#""pro""#,
+        ] {
+            assert_eq!(later(entry), [], "{entry}");
+        }
+        assert_eq!(strict_prices(r#"{"per": "second"}"#), []);
+        assert_eq!(strict_prices("null"), []);
+        let doc = strict_feed(
+            r#"[{"per": "second", "of": "output", "usd": "1", "mode": "pro", "a_later_condition": "on"}]"#,
+        );
+        let parsed = parse(&doc, &known_ids()).unwrap();
+        assert!(
+            parsed.skipped.is_empty(),
+            "the model and its other prices stay"
+        );
+        let clip = parsed.catalogue.model("openai", "clip").unwrap();
+        assert_eq!(clip.pricing.as_ref().unwrap().per_unit[0].usd, dec!(0.5));
+    }
+
+    #[test]
+    fn a_gateway_that_reads_only_per_unit_finds_no_strict_price() {
+        #[derive(Deserialize)]
+        struct EarlierPricing {
+            #[serde(default, deserialize_with = "unit_prices")]
+            per_unit: Vec<UnitPrice>,
+        }
+        #[derive(Deserialize)]
+        struct EarlierModel {
+            pricing: EarlierPricing,
+        }
+        let doc: Value = serde_json::from_slice(&strict_feed(KLING)).unwrap();
+        let earlier: EarlierModel =
+            serde_json::from_value(doc["providers"]["openai"]["models"]["clip"].clone()).unwrap();
+        assert_eq!(
+            earlier
+                .pricing
+                .per_unit
+                .iter()
+                .map(|u| (u.per.as_str(), u.usd))
+                .collect::<Vec<_>>(),
+            [("second", dec!(0.5))],
+            "earlier gateways read only `per_unit`, so no strict price reaches them"
+        );
+    }
+
     #[derive(Debug, Deserialize)]
     struct Amount {
         #[serde(default, deserialize_with = "price")]
@@ -1340,12 +1475,18 @@ mod tests {
         let body = catalogue("{}");
         let sig = STANDARD.encode(key.sign(&body).to_bytes());
         let header = format!("keyid=test-1, ed25519={sig}");
-        assert_eq!(verify(&body, Some(&header), &trusted), Ok(()));
+        assert_eq!(
+            verify(&body, Some(&header), &trusted).unwrap().key_id,
+            "test-1"
+        );
         let mut changed = body.clone();
         changed.push(b' ');
         assert_eq!(
             verify(&changed, Some(&header), &trusted),
-            Err(SignatureError::Mismatch("test-1".into()))
+            Err(SignatureError::Mismatch(
+                "test-1".into(),
+                Algorithm::Ed25519
+            ))
         );
         assert_eq!(verify(&body, None, &trusted), Err(SignatureError::Missing));
         assert_eq!(
@@ -1375,16 +1516,40 @@ mod tests {
                 Some(&format!("keyid=test-1, ed25519={forged}")),
                 &trusted
             ),
-            Err(SignatureError::Mismatch("test-1".into()))
+            Err(SignatureError::Mismatch(
+                "test-1".into(),
+                Algorithm::Ed25519
+            ))
         );
     }
 
     #[test]
-    fn trusted_keys_are_an_id_and_a_32_byte_ed25519_key() {
-        assert_eq!(TrustedKey::built_in().unwrap().id, BUILT_IN_KEY_ID);
+    fn both_signature_headers_make_one_line() {
+        assert_eq!(signature_line(None, None), None);
+        assert_eq!(signature_line(Some(" "), None), None);
+        assert_eq!(
+            signature_line(Some("keyid=k, ed25519=A"), Some("ml-dsa-87=k:B")).as_deref(),
+            Some("keyid=k, ed25519=A, ml-dsa-87=k:B")
+        );
+        assert_eq!(
+            signature_line(None, Some("ed25519=k:A")).as_deref(),
+            Some("ed25519=k:A")
+        );
+    }
+
+    #[test]
+    fn every_built_in_key_parses_and_kpmrs_ed25519_key_is_one_of_them() {
+        let keys = built_in_keys();
+        assert_eq!(keys.len(), BUILT_IN_KEYS.len());
+        assert!(
+            keys.iter()
+                .any(|k| k.id() == "kpmr-2026-10" && k.algorithm() == Algorithm::Ed25519)
+        );
         let (_, public) = signing_key(3);
         assert_eq!(
-            TrustedKey::parse(&format!(" mirror :{public}")).unwrap().id,
+            TrustedKey::parse(&format!(" mirror :{public}"))
+                .unwrap()
+                .id(),
             "mirror"
         );
         assert!(matches!(
@@ -1397,7 +1562,7 @@ mod tests {
         ));
         assert!(matches!(
             TrustedKey::parse("short:AAAA"),
-            Err(KeyError::Key(_))
+            Err(KeyError::Key(..))
         ));
     }
 }

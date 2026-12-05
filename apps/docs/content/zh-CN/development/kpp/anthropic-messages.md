@@ -7,7 +7,7 @@ order: 4
 在这里查阅 Anthropic Messages 格式的任意字段：它在 KPP 中的位置，以及映射的来源。修改编解码器读写该字段的方式之前，先查看这里。
 
 - **编解码器：**`kaeso_codecs::anthropic_messages::AnthropicMessages`（`crates/kaeso-codecs/src/anthropic_messages/`）
-- **端点：**`POST /v1/messages`（JSON 和 SSE）、`POST /v1/messages/count_tokens`，以及[模型端点](#模型)
+- **端点：**`POST /v1/messages`（JSON 和 SSE）、`POST /v1/messages/count_tokens`、[模型端点](anthropic-models.md)，以及 [Message Batches](anthropic-message-batches.md) 的端点
 - **Fixture：**`crates/kaeso-codecs/fixtures/anthropic_messages/`
 
 **来源。** 这些映射依据以下来源：
@@ -60,9 +60,9 @@ Schema `CreateMessageParams` 和 `CountMessageTokensParams`。
 | `thinking.display` 及其他 `thinking` 键 | `reasoning.extras.fields` | 没有对应的 KPP 字段。`display` 在[允许列表](cross-format.md#extras)中，因此发往其他方言时会被丢弃；OpenAI Responses 会收到 `reasoning.summary: "auto"`，除非其值为 `omitted`（[可读推理与摘要](reasoning.md#可读推理与摘要)）。其他键在那里 → `Unsupported`。 |
 | `output_config.effort` | `reasoning.effort` | `low`、`medium`、`high`、`xhigh`、`max`；未知值 → `ReasoningEffort::Other`。 |
 | `output_config.format` `{type: json_schema, schema}` | `output = JsonSchema { schema }` | `name`、`description` 和 `strict` 为 `None`。`format` 的未知键 → 规范的 `extras`。其他格式类型，以及 Kaeso 无法逐字段读取的 `json_schema` 格式（没有 `schema`，或带有它无法承载的键）→ extras `output_config.format`。 |
-| 其他 `output_config` 键（例如 `task_budget`，beta） | extras `output_config.*` | 存在 `output_config` → 形式标记 `objects: ["output_config"]`；值为 `null` 的成员 → `verbatim:output_config`。`task_budget` 会在模型面前放一个倒计时，因此属于语义字段：其他方言 → `Unsupported`，并提示在 Claude Code 中设置 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1`。 |
+| 其他 `output_config` 键（例如 `task_budget`，beta） | extras `output_config.*` | 存在 `output_config` → 形式标记 `objects: ["output_config"]`；值为 `null` 的成员 → `verbatim:output_config`。`task_budget` 会在模型面前放一个倒计时，因此属于语义字段：其他方言 → `Unsupported`，并提示在 Claude Code 中设置 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1`。如果请求的 `anthropic-beta` 请求头开启了它，错误消息会以 `capability_rejected: beta_header:` 加上该值结尾，Claude Code 随后会不带该值重新发送请求（[网关协议](https://code.claude.com/docs/en/llm-gateway-protocol)，“Retry without a rejected beta value”）。 |
 | `thread`（beta `message-threads-2026-08-12`：`{type: create}` 或 `{type: continue, previous_message_id}`） | fields `thread`，`null` 除外（`anthropic_messages::asks_for_thread`） | 网关在检查请求之前就拒绝它：特性为 `thread` 的 `Unsupported`，编码器将其写成 Anthropic 的 400，`error.details` 为 `{error_code: "thread_unsupported_request", unsupported: ["thread"]}`。SDK 的工具运行器随后会不带线程地发送完整对话（[消息线程](https://platform.claude.com/docs/en/build-with-claude/message-threads)）。`null` 表示不要线程，且没有服务商记载这种写法：Kaeso 对所有服务商（包括 Anthropic）都省略它，并在 `kaeso-left-out` 中列出。 |
-| `context_management`（beta，`BetaContextManagementConfigParam`） | extras `context_management` | 其他方言：当它只包含 `edits` 且每项编辑都是 `clear_thinking_*` 时丢弃，因为它只管理 Anthropic 的思考块，而思考块从不跨方言（[推理](reasoning.md)）；Claude Code 在每个请求中都会发送带 `keep: "all"` 的 `clear_thinking_20251015`。其他编辑（`clear_tool_uses_*`、`compact_*`）会改变模型看到的内容 → `Unsupported`，并附带 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` 的提示。 |
+| `context_management`（beta，`BetaContextManagementConfigParam`） | extras `context_management` | 其他方言：当它只包含 `edits` 且每项编辑都是 `clear_thinking_*` 时丢弃，因为它只管理 Anthropic 的思考块，而思考块从不跨方言（[推理](reasoning.md)）；Claude Code 在每个请求中都会发送带 `keep: "all"` 的 `clear_thinking_20251015`。其他编辑（`clear_tool_uses_*`、`compact_*`）会改变模型看到的内容 → `Unsupported`，并附带 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` 的提示。如果请求的 `anthropic-beta` 请求头开启了它，错误消息会以 `capability_rejected: beta_header:` 加上该值结尾，Claude Code 随后会不带该值重新发送请求（[网关协议](https://code.claude.com/docs/en/llm-gateway-protocol)，“Retry without a rejected beta value”）。 |
 | `tool_choice` `auto` / `any` / `none` / `tool{name}` | `tool_choice` `Auto` / `Required` / `None` / `Tool(name)` | 其他类型、没有 `name` 的 `tool`，以及带有 `name` 的 `auto`、`any` 或 `none` → `ToolChoice::Unknown`（原始，仅限自有）。未知键 → extras `tool_choice.*`。 |
 | `tool_choice.disable_parallel_tool_use` | `parallel_tool_calls = Some(!value)` | |
 | `type` 缺失、为 `null` 或 `custom` 的 `tools[]`（`Tool`） | `ToolDef::Function` | `type` 的写法 → `verbatim`。 |
@@ -112,8 +112,9 @@ Schema `CreateMessageParams` 和 `CountMessageTokensParams`。
 |---|---|---|
 | `system` | 文本块数组形式的 `system` | 系统提示中的其他块 → `Unsupported`。 |
 | `messages[].blocks` | 数组形式的 `content` | 空文本块会被丢弃，因为 Anthropic 不接受它们。丢弃推理或空文本后变空的消息会被省略。 |
+| 空文本上的缓存提示 | 紧挨在前的文本块上的 `cache_control` | Anthropic 不接受空文本上的 `cache_control`，该文本块已有的提示保持不变。前面没有文本块时（例如在消息开头或图片之后），该提示被丢弃。 |
 | 并非来自 Anthropic 或来自另一个 Anthropic 服务商的 `Block::Reasoning` | 丢弃 | [推理](reasoning.md)。这也包括应用以推理数据块发回的其他方言的推理：它只会发往自己的服务商。 |
-| 没有非空签名的 `thinking` | 自有块（从 Anthropic Messages 读取）：按收到时的原样写出，缺失的 `signature` 保持缺失，`""`（形式标记 `empty_signature`）保持为 `""`；其他块丢弃 | 只包含这种自有块的助手轮次会保留。并非从 Anthropic Messages 读取的未签名 Anthropic 推理（由代码构建，没有 Anthropic extras）会被丢弃，因为 Anthropic 会拒绝未签名的思考块。`redacted_thinking` 会被回放。 |
+| 没有非空签名的 `thinking` | 自有块（从 Anthropic Messages 读取）：按收到时的原样写出，缺失的 `signature` 保持缺失，`""`（形式标记 `empty_signature`）保持为 `""`；其他块丢弃；Claude 模型一律不收（[Claude 拒绝的思考](reasoning.md#claude-拒绝的思考)） | 只包含这种自有块的助手轮次会保留。并非从 Anthropic Messages 读取的未签名 Anthropic 推理（由代码构建，没有 Anthropic extras）会被丢弃，因为 Anthropic 会拒绝未签名的思考块。`redacted_thinking` 会被回放。 |
 | 带 base64 `data:` URL 的 `Source::Url`（来自其他方言） | `source: {type: base64, media_type, data}` | 不是 base64 的 `data:` URL → `Unsupported`；媒体类型的检查方式与 base64 相同。 |
 | 文本、图像或文档以外的 `ToolResult` 内容（以及自有的未知块） | `Unsupported` | `RequestToolResultBlock.content`。 |
 | `Block::Refusal` | `Unsupported`（`refusal block`） | |
@@ -130,7 +131,8 @@ Schema `CreateMessageParams` 和 `CountMessageTokensParams`。
 | `reasoning.effort` `none` | 不发送 `thinking`，不发送推理强度 | 这是 Anthropic 的默认行为。因此，在没有 `thinking` 时也会思考的模型（Claude Opus 5 和 5.5、Sonnet 5 和 5.5、Haiku 5.5 以及 Fable）仍会以其默认推理强度思考。思考开启时的 `none`、`minimal` 以及未知的推理强度 → `Unsupported`。 |
 | `reasoning.budget_tokens`（没有模式） | `thinking: {type: enabled, budget_tokens}` | |
 | 没有预算的 `reasoning.mode = Enabled`；带 `Adaptive` 或 `Disabled` 的预算 | `Unsupported` | 这里不做推理强度与预算之间的转换。 |
-| 来自其他方言的请求向目录条目带有 `thinking_binding` 且支持自适应思考（`EgressCtx::adaptive_thinking` 不是 `Some(false)`）的模型回放已签名或已遮蔽的思考 | 思考为 `adaptive`，或者没有 `thinking` 且 `reasoning.effort` 不是 `none`：`thinking.block_binding.prefix_mismatch_behavior: "drop_block"`（请求没有 `thinking` 时同时发送 `thinking: {type: adaptive}`，并且不发送 `temperature`、`top_p` 和 `top_k`）以及 `anthropic-beta: thinking-binding-controls-2026-08-01` 请求头。思考为 `enabled` 或 `disabled`、effort 为 `none` 或强制选择工具时，省略恢复的思考块；若请求延续一个工具轮次，`enabled` 思考也一并省略，因为缺少开头思考块时 Anthropic 会拒绝该请求 | Anthropic 把思考块绑定到产生它的对话，而其他格式的应用无法逐字节重放该对话。前缀改变时，Anthropic 会丢弃该块，而不是拒绝请求（[preserved thinking](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking)）。会核对的模型只在 `adaptive` 思考下接受 `block_binding`，没有 `thinking` 时本来就以自适应方式运行；无法随请求发送绑定设置时，这些块会被拒绝，因此省略它们。Anthropic Messages 应用、token 计数以及没有 `thinking_binding` 的模型（包括其他使用 Anthropic 格式的提供商）保留自己的设置，也不会收到 beta 请求头。 |
+| 来自其他方言的请求向目录条目带有 `thinking_binding` 且支持自适应思考（`EgressCtx::adaptive_thinking` 不是 `Some(false)`）的模型回放已签名或已遮蔽的思考 | 思考为 `adaptive`，或者没有 `thinking` 且 `reasoning.effort` 不是 `none`：`thinking.block_binding.prefix_mismatch_behavior: "drop_block"`（请求没有 `thinking` 时同时发送 `thinking: {type: adaptive}`，并且不发送 `temperature`、`top_p` 和 `top_k`）以及 `anthropic-beta: thinking-binding-controls-2026-08-01` 请求头。思考为 `enabled` 或 `disabled`、effort 为 `none` 或强制选择工具时，省略恢复的思考块；若请求延续一个工具轮次，`enabled` 思考也一并省略，因为缺少开头思考块时 Anthropic 会拒绝该请求 | Anthropic 把思考块绑定到产生它的对话，而其他格式的应用无法逐字节重放该对话。前缀改变时，Anthropic 会丢弃该块，而不是拒绝请求（[preserved thinking](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking)）。会核对的模型只在 `adaptive` 思考下接受 `block_binding`，没有 `thinking` 时本来就以自适应方式运行；无法随请求发送绑定设置时，这些块会被拒绝，因此省略它们。token 计数以及没有 `thinking_binding` 的模型（包括其他使用 Anthropic 格式的提供商）保留自己的设置，也不会收到 beta 请求头；Anthropic Messages 应用在下一行不适用时也是如此。 |
+| Anthropic Messages 应用自己的已签名或已遮蔽思考，发往目录条目带有 `thinking_binding` 的模型，且历史中的某个 `tool_use` 块指名了 `tools` 和 `tool_addition` 块都未声明的工具（生成和 token 计数） | 在应用的 `adaptive` 或 `enabled` 思考上加 `thinking.block_binding.prefix_mismatch_behavior: "drop_block"`；应用未发送思考时改为带该设置的 `thinking: {type: adaptive}`（此时不发送 `temperature`、`top_p` 和 `top_k`，并在 `kaeso-left-out` 中列出）；beta 请求头只加一次；在 `kaeso-adapted` 中记为 `thinking`。思考为 `disabled` 或 `between_tools`，或在强制工具旁没有思考时，改为省略已签名和已遮蔽的思考块，每块都在 `kaeso-left-out` 中列出（`messages[i].content[j]`）。应用自己设置的 `block_binding` 保持不变 | Claude 会拒绝在不同 `tools` 下写出的思考块，例如智能体为生成摘要而不带工具发送对话时（[前缀检查](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)）。调用请求不再声明的工具即可证明发生了这种变化；此时 Claude 只丢弃不再匹配的块，并在 `input_transformations` 中列出。其他请求按原样发送，因为 Anthropic 要求网关不要隐藏它的 400 错误：请求中看不出的变化，例如新增工具或更改 `system`，仍会收到该错误。 |
 | 来自其他方言的 `reasoning.include_encrypted` | 丢弃 | 它只说明要返回哪些推理（Codex 总是发送它）；Anthropic 总是返回已签名的思考。 |
 | `thinking` `enabled`，且最后一条消息（不计其后的系统消息）返回工具结果，而最后一个助手轮次发起了工具调用，却没有以可回放的思考块（已签名的 `thinking` 或 `redacted_thinking`）开头（例如该轮次来自另一个服务商） | 请求不带 `thinking` 和 `output_config.effort` 发送 | Anthropic 会拒绝这样的请求（“a final assistant message must start with a thinking block”）；见[没有思考的工具轮次](reasoning.md#没有思考的工具轮次)。`adaptive` 思考会保留：自适应思考的文档说明它不需要开头的思考块。除此之外不做任何记录。这种情况很少见，因为 Claude 产生的思考会从 Responses 和 Anthropic 应用以[推理数据块](reasoning.md#推理数据块)的形式返回，从 Chat 应用则经由[网关的存储](reasoning.md#由网关保存的推理)返回，所以该轮次会以可回放的思考开头。该规则同样适用于来自 Anthropic 应用的请求。 |
 | `output = JsonObject` | 不发送 `output_config.format`；在 `system` 末尾添加一个文本块："Answer with one JSON object and nothing else: no code fence, no text before or after it." | Anthropic 没有 JSON 模式，其结构化输出无法表达开放对象，而且 Claude 5 模型拒绝 assistant 预填充。在 `kaeso-adapted` 中按应用的字段注明；Token 计数包含这句话（[结构化输出](cross-format.md#结构化输出)）。 |
@@ -180,12 +182,14 @@ Schema `Message`。
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | Anthropic 按次计费的搜索；流的最后一次用量统计该回复的所有搜索。 |
 | 整个 `usage`（含 `server_tool_use`、`service_tier`、`inference_geo`、`iterations` 和未知键） | `usage.raw`（绑定到其来源） | 对 Anthropic 回复会以相同的键和值重新写出。 |
 
+`EncodeCtx` 中有 pricer 时，编码器把请求的费用以 `cost`、`cost_partial`、`cost_currency`、`cost_in_currency` 写入 `usage`，流式回复则写入最后一个用量事件（见[用量中的费用](cross-format.md#用量中的费用)）。
+
 来自其他方言的回复（`encode_response`）会得到 `type: "message"`、`role: "assistant"`、`stop_sequence: null`（或相应的序列）以及 `stop_details: null`。用量由类型化字段构建：`cache_creation` 来自细分数据或为 `null`，已知 `reasoning_tokens` 时会写出 `output_tokens_details`。
 
 - **停止原因。** `ContentFilter` 变为 `refusal`，因为 Anthropic 没有内容过滤类的停止原因。若 `Other(s)` 是 Anthropic 文档中的值，则写为 `s`；否则 `length`、`max_output_tokens` 和 `max_completion_tokens` 变为 `max_tokens`，`function_call` 和 `tool_calls` 变为 `tool_use`，`content_filter` 变为 `refusal`，其余一律变为 `end_turn`。自有的 `Other` 值按收到时的原样写出。
 - **拒绝回复。** `Refusal` 块变为 `text` 块。
 - **不是对象的工具参数。** 对于不是有效 JSON 的工具调用参数（例如被输出上限截断），KPP 会将其保存为 JSON 字符串。其他 JSON 值保持原样。`tool_use.input` 必须是对象，而空的 `input` 会用模型从未写过的参数调用工具。因此，来自其他方言的这类回复会以 `ProviderError` 拒绝（`` The provider returned arguments for the tool call `…` that are not a JSON object, … ``）。网关仍会记录该回复及其用量。在请求中，来自其他方言的此类调用会变为对象（[工具调用参数](cross-format.md#工具调用参数)）。
-- **推理**：来自其他方言的推理会变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。其 `thinking` 先是摘要，然后是推理文本，段落之间以空行分隔。其 `signature` 是原始块的推理数据块。Anthropic 永远不会看到这个块：请求解码器会恢复原始块，而原始块只会发回它自己的服务商。
+- **推理**：来自其他方言的推理会变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。其 `thinking` 先是摘要，然后是推理文本，段落之间以空行分隔。其 `signature` 是原始块的推理数据块。Anthropic 永远不会看到这个块：请求解码器会恢复原始块，而原始块只会发回它自己的服务商。非 Claude 模型带签名的思考（例如 DeepSeek 的）保留其文本，`signature` 换成这样的推理数据块（[封存的推理](reasoning.md#封存的推理)）。
 - **省略的内容**（[回复](cross-format.md#回复)）：图像、文档、音频、视频和工具结果块，它们不属于 `Message` 的内容联合类型；以及外来的不透明数据、引用、extras 和未知块。没有签名的 Anthropic 推理也会被省略，除非它是从 Anthropic Messages 读取的：自有的未签名思考按收到时的原样写出。
 
 ## Token 计数
@@ -236,7 +240,7 @@ Schema `MessageStreamEvent`。
 - **缺少 `ResponseStart`** 时，会生成一个 ID 为空、模型为请求中模型的 `message_start`。
 - **拒绝回复**变为文本块。
 - **工具调用参数**：来自其他方言的参数一到达就作为 `input_json_delta` 写出。开头的空白文本会等到第一个非空增量再一起写出；参数始终为空的调用不会得到 `input_json_delta`，应用此时读到的是块开始时的输入 `{}`。不构成 JSON 对象的参数（例如被输出上限截断）按收到时的原样发送。Anthropic 自己流式发送被 `max_tokens` 截断的调用时也是如此，因此应用能看到模型写了什么。Anthropic 自己的流按收到时的原样回放。
-- **推理块**：来自其他方言的推理块变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。摘要和推理文本作为 `thinking_delta` 写出，各部分之间有一个空行。不透明增量被收集起来，块结束时写出一个 `signature_delta`，其中是整个块的推理数据块。
+- **推理块**：来自其他方言的推理块变为 `thinking` 块（[推理数据块](reasoning.md#推理数据块)）。摘要和推理文本作为 `thinking_delta` 写出，各部分之间有一个空行。不透明增量被收集起来，块结束时写出一个 `signature_delta`，其中是整个块的推理数据块。封存的思考按其服务商发出的样子流式输出，其 `signature_delta` 携带推理数据块。
 - **省略的内容**（[回复](cross-format.md#回复)）：外来的引用增量和未知增量、未知块以及 `Extra` 事件，与完整回复一致。在它们到达期间，编码器会按节奏写出 `event: ping` 帧（`{"type": "ping"}`，与 Anthropic 发送的相同）：隐藏文本和外来的额外事件累计满 1,024 字节写一帧（[保活消息](cross-format.md#保活消息)）。`StreamEncoder::keepalive` 会把同样的帧交给网关。
 - **停止原因：**`StopReason::Other` 的映射方式与回复相同。
 - **错误**：KPP `Error` 变为 `event: error`，其内容与[错误](#错误)中的响应体相同，但不含 `request_id`：从 Anthropic 解码的错误按收到时的原样写出，其他错误为 `{"type":"error","error":{type,message}}`。
@@ -267,73 +271,6 @@ Schema `ErrorResponse`。解码错误（无论是请求还是服务商的响应�
 - 从 Anthropic 解码的错误会以其状态码从 `raw` 重新编码，因此 Anthropic 应用看到的错误不变；其他错误则构建为 `{"type":"error","error":{"type","message"},"request_id":null}`。
 - `request_id` 在 `ErrorResponse` 中是必需字段，值为字符串或 `null`。`encode_error_for_request`（`dispatch::encode_error_for_request`）在其中写入给定的 ID，也写入从 `raw` 重新编码的响应体，替换 Anthropic 的 ID。网关传入它在 `kaeso-request-id` 中发送的 ID，并在请求日志中保留 Anthropic 的 `request-id` 响应头。`encode_error` 在它构建的响应体中写入 `null`。
 - 其他响应头（例如 `anthropic-ratelimit-*`、`request-id` 和 `x-should-retry`）不属于 `KppError`。`dispatch::encode_error` 为每种方言写出 `x-should-retry`，取自 `KppError.retry`（`helps` 为 `true`，`futile` 和 `after_reset` 为 `false`），或按 `should_retry` 的判断取自错误类型：对再试一次也不会改变结果的类型以及超过 60 秒的 `retry_after` 写 `false`，对速率限制、过载、超时、服务商错误以及以 408 或 409 发送的错误不写。Anthropic 在自己的 401 上发送 `x-should-retry: false`（`errors/authentication-invalid-key.meta.json`）；Kaeso 按自己的规则写出该响应头，不读取 Anthropic 的。Anthropic 的支出上限（带 `error.details.error_code: enforced_spend_limit_reached` 的 429）解码为 `retry: after_reset`（`errors/rate-limit-spend-cap.json`）。
-
-## 模型
-
-`GET /v1/models` 和 `GET /v1/models/{model_id}`。应用的请求带有 `anthropic-version` 时被视为 Anthropic 请求（`dispatch::models_dialect`，见[模型列表](codec-design.md#模型列表)）。
-
-- **代码：**`anthropic_messages/models.rs`
-- **Fixture：**`crates/kaeso-codecs/fixtures/anthropic_messages/models/`
-- **来源：**[列出模型](https://platform.claude.com/docs/en/api/models/list.md)和[获取模型](https://platform.claude.com/docs/en/api/models/retrieve.md)页面，SDK 的 `types/model_info.py`、`model_list_params.py`、`model_capabilities.py` 和 `model_line.py`，以及规范中的 `ModelInfo` 和 `ListResponse_ModelInfo_`
-
-规范中的结构没有 `lifecycle`、`deprecated_at`、`retires_at` 和 `line`，也没有 `lifecycle` 查询参数。以文档和 SDK 为准。编码器原本会填入默认值的每个字段都按可选字段解码，并记录其缺失（形式标记 `none`），因此两种结构都能往返。
-
-### 查询参数
-
-`decode_models_query` 将查询字符串转换为 `ModelsQuery`。
-
-| 参数 | KPP | 说明 |
-|---|---|---|
-| `limit` | `limit` | 只能是数字（不带符号），1 到 1000，只出现一次；其他情况 → `InvalidRequest`（参数 `limit`）。缺失时，网关会把文档规定的默认值 20 传给 `ModelList::page`。 |
-| `after_id`、`before_id` | `after_id`、`before_id` | 非空，各出现一次；两者同时出现 → `InvalidRequest`（参数 `before_id`）。不在经过过滤和去重的列表中的 ID → `ModelList::page` 返回 `InvalidRequest`（参数 `after_id` 或 `before_id`），而不是返回一个空页，那样会悄无声息地结束应用的分页；被 `lifecycle` 过滤掉的游标也视为未知。 |
-| `lifecycle[]`（SDK 发送的形式：`Querystring(array_format="brackets")`）、`lifecycle`（重复出现） | `lifecycle` | `active`、`deprecated`、`retired`；最多 3 个值（`maxItems: 3`）。其他任何值，包括逗号分隔的 `active,deprecated` → `InvalidRequest`（参数 `lifecycle`）。空列表 → `ModelList::page` 的默认值（`active` 和 `deprecated`）。 |
-| 任何其他参数（例如 `client.beta.models` 发送的 `beta=true`） | extras `query.<name>` | 一个字符串，重复出现时为字符串数组。 |
-
-名称和值都会进行百分号解码（`+` 表示空格）；转义格式错误或结果不是 UTF-8 → `InvalidRequest`。路径段 `{model_id}` 同样以百分号编码的形式到达；由网关的路由器解码，因为编解码器从不接触路径。请求头（`anthropic-beta`、`anthropic-workspace-id`）不属于查询。
-
-### 模型信息
-
-线路上的 `ModelInfo` 与 KPP 中的 `kaeso_kpp::ModelInfo`。
-
-| 线路字段 | KPP | KPP 没有值时编码为 |
-|---|---|---|
-| `id` | `id` | （必需） |
-| `type`（`"model"`） | 形式标记 `type`，仅在不同时 | `"model"` |
-| `display_name` | `display_name` | `id` |
-| `created_at`（RFC 3339） | `created_at`（Unix 秒） | `"1970-01-01T00:00:00Z"`：文档说明，如果发布日期未知，`created_at` 可能被设为纪元时间 |
-| `lifecycle` | `lifecycle`（文档未列出的值为 `Other(s)`） | `"active"`（文档规定的默认值） |
-| `deprecated_at`、`retires_at`（RFC 3339 或 `null`） | `deprecated_at`、`retires_at` | `null` |
-| `max_input_tokens`、`max_tokens`（或 `null`） | `context_window`、`max_output_tokens` | `null` |
-| `capabilities`（`ModelCapabilities` 或 `null`） | extras 字段 `capabilities` | `null` |
-| `line`（`ModelLine` 或 `null`） | extras 字段 `line` | `null` |
-| 未知键 | extras 字段 | |
-
-`capabilities` 和 `line` 放在 extras 中，而不是类型化的 KPP 字段。`ModelCapabilities` 是一棵庞大且增长迅速的 Anthropic 功能名称树（批处理、引用、推理强度级别、思考类型、服务器工具、上下文管理策略），在其他方言中没有对应项。`line` 是 Anthropic 的产品系列（`opus`、`sonnet` 等），文档明确说不要从 `id` 推断。KPP 只会为 Anthropic 应用透传它们，而 extras 已经逐字节地做到了这一点。
-
-**日期。** RFC 3339 的 `date-time` 会转换为 Unix 秒（应用时区偏移，截去秒的小数部分，`T` 和 `Z` 大小写均可），并写回为 `YYYY-MM-DDTHH:MM:SSZ`。如果收到的写法无法以这种方式还原（`.117Z`、`-07:00`、`t`），就保存在形式标记 `spelling` 中，只要它仍表示同一秒，就会再次写出。无法解析的日期和 1970 年之前的日期 → `ProviderError`。任何一分钟内都接受 `:60` 秒；它被视为下一分钟的第一秒，并保留其写法。`9999-12-31T23:59:59Z` 之后的 KPP 时间无法用年份为四位数的 RFC 3339 表示；当兼容 OpenAI 的 `created` 以毫秒为单位时就会出现这种情况。此时 `created_at` 取纪元时间，即文档规定的未知值，`deprecated_at` 和 `retires_at` 取 `null`。
-
-**缺失或 `null`。** 收到时缺失的字段，或在上述默认值为某个值的地方收到 `null` 的字段，会记录在形式标记 `none` 中并以同样的方式写出。这样，没有 `lifecycle` 的较旧规范结构也能往返。Anthropic 模型上缺失的 `capabilities` 和 `line` 仍保持缺失。
-
-### 模型列表
-
-线路上的 `ListResponse[ModelInfo]` 与 KPP 中的 `ModelList`。
-
-| 线路字段 | KPP | 编码为 |
-|---|---|---|
-| `data` | `models` | |
-| `has_more` | `has_more` | 未设置时为 `false`（缺失或 `null` 记录在形式标记 `none` 中） |
-| `first_id`、`last_id` | 由 `models` 推导 | 第一个和最后一个模型 ID，空页时为 `null`。收到的值若与推导出的值不同（文档示例发送的是占位符 `"first_id"` 和 `"last_id"`），会连同收到它时对应的 ID 一起保存在形式标记 `first_id` 或 `last_id` 中，并且只有当页面仍以该模型开头或结尾时才会再次写出。 |
-| 未知键 | extras 字段 | |
-
-对 Anthropic 应用有损的部分：`owned_by`（OpenAI）在这里没有对应字段，来自其他方言的 extras 会被省略（[回复](cross-format.md#回复)）。来自其他方言的模型会得到上述默认值（`display_name` 为 ID，`lifecycle: "active"`，`capabilities: null`，`line`、`max_*` 和日期为 `null`）。
-
-在出站一侧，以下函数构建请求并读取响应：
-
-- `encode_model_request` 构建带 `anthropic-version: 2023-06-01`、不带请求体的 `GET /v1/models/{model_id}`。这个请求也能解析 `claude-sonnet-4-5` 这样的别名（[获取模型](https://platform.claude.com/docs/en/api/models/retrieve.md)页面）。
-- `encode_models_request` 构建带同一请求头的 `GET /v1/models`，附带查询中的 `limit`、`after_id`、`before_id` 和 `lifecycle[]`，每个值都经过百分号编码。其他参数为 `Unsupported`。
-- `decode_models` 和 `decode_model` 接收服务商的响应。非 2xx 状态码交给 `decode_error`。
-
-解码出的 extras 带有来源 `anthropic_messages`，但没有服务商，因为这些函数不接收 `EgressCtx`。ID 为 `.` 或 `..` 时结果为 `InvalidRequest`，因为 URL 解析器即使在百分号编码后也会去掉这样的路径段。
 
 ## Anthropic 版本
 

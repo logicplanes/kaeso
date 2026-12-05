@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, Sidebar } from "@logicplanes/kaeso-ui";
-import type { ProjectView } from "~/api/generated/types";
+import { Sidebar } from "@logicplanes/kaeso-ui";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useSession } from "~/auth/session";
 import { t } from "~/i18n";
@@ -21,7 +21,7 @@ export function ProjectSwitcher({ org, project }: { org: string; project: string
     <OpensWhenReady ready={!!menus && !projects.isPending}>
       <Sidebar.Switcher
         side="bottom"
-        avatar={<Picture project={known} />}
+        avatar={<ProjectPicture org={org} project={known} />}
         label={name}
         {...(orgName ? { caption: orgName } : {})}
         aria-label={t("shell.switchProject", "Switch project")}
@@ -30,8 +30,4 @@ export function ProjectSwitcher({ org, project }: { org: string; project: string
       </Sidebar.Switcher>
     </OpensWhenReady>
   );
-}
-
-export function Picture({ project }: { project: Pick<ProjectView, "name" | "avatar_url"> | undefined }) {
-  return <Avatar name={project?.name ?? ""} {...(project?.avatar_url ? { src: project.avatar_url } : {})} kind="org" size={20} decorative />;
 }

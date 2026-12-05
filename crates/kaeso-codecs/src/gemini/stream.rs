@@ -501,6 +501,7 @@ struct Chunk {
 }
 
 pub(crate) struct Encoder {
+    pricer: Option<crate::cost::Pricer>,
     id: String,
     model: String,
     chunk: Option<Chunk>,
@@ -513,8 +514,9 @@ pub(crate) struct Encoder {
 }
 
 impl Encoder {
-    pub(crate) fn new(_ctx: &EncodeCtx) -> Self {
+    pub(crate) fn new(ctx: &EncodeCtx) -> Self {
         Encoder {
+            pricer: ctx.pricer.clone(),
             id: String::new(),
             model: String::new(),
             chunk: None,
@@ -547,6 +549,11 @@ impl Encoder {
                         self.finished = true;
                         c.insert("finishReason".into(), Value::String(f));
                     }
+                }
+                if self.pricer.is_some()
+                    && let Some(Value::Object(u)) = env.get_mut("usageMetadata")
+                {
+                    crate::cost::CAMEL.strip(u);
                 }
                 if let (Some(u), Some(e)) = (chunk.usage, env.as_object_mut())
                     && !e.contains_key("usageMetadata")
@@ -758,7 +765,17 @@ impl Encoder {
                     self.chunk().finish = Some(finish_reason(stop, &d.extras));
                 }
                 if let Some(u) = &d.usage {
-                    self.chunk().usage = Some(encode_usage(u));
+                    // Usage before the finish is a count so far that only a broken reply ends
+                    // with, and a broken reply costs nothing.
+                    let finished =
+                        self.finished || self.chunk.as_ref().is_some_and(|c| c.finish.is_some());
+                    let pricer = self.pricer.as_ref();
+                    let usage = if finished {
+                        crate::cost::priced(encode_usage(u), u, pricer, crate::cost::CAMEL)
+                    } else {
+                        crate::cost::unpriced(encode_usage(u), pricer, crate::cost::CAMEL)
+                    };
+                    self.chunk().usage = Some(usage);
                 }
             }
             StreamEvent::ResponseStop(_) => {

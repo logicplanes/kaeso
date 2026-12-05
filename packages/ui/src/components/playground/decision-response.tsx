@@ -335,12 +335,17 @@ export const DecisionResponse = forwardRef<HTMLElement, DecisionResponseProps>(f
       )}
       {(hasFooter || (status === "done" && onRetry)) && (
         <div className="flex min-h-32 min-w-0 flex-wrap items-center gap-x-4 gap-y-4">
+          {pending && hasFooter && onRetry && (
+            <span data-reply-actions="" aria-hidden className="flex items-center gap-x-4">
+              <span className="size-32" />
+            </span>
+          )}
           {status === "done" && onRetry && (
-            <span data-reply-actions="" className="flex items-center gap-x-4 transition-arrive reduced:transition-none starting:-ml-36 starting:opacity-0">
+            <span data-reply-actions="" className="flex items-center gap-x-4 transition-arrive reduced:transition-none starting:opacity-0">
               <Button size="sm" variant="quiet" icon={icons.retry} aria-label={t("responseView.retry", "Retry")} onClick={onRetry} />
             </span>
           )}
-          {hasFooter && <div className={cn("min-w-0", status === "done" && onRetry ? "px-8" : "px-12")}>{footer}</div>}
+          {hasFooter && <div className={cn("min-w-0", (pending || status === "done") && onRetry ? "px-8" : "px-12")}>{footer}</div>}
         </div>
       )}
       <span role="status" className="sr-only">

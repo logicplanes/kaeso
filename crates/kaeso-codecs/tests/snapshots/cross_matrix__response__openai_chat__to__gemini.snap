@@ -146,6 +146,29 @@ expression: outcomes
       "totalTokenCount": 180
     }
   },
+  "judge-score": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"score\": 0.8, \"reason\": \"Friendly, but it doesn't say when.\"}"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gpt-6-astra",
+    "responseId": "chatcmpl-judge0001",
+    "usageMetadata": {
+      "candidatesTokenCount": 10,
+      "promptTokenCount": 19,
+      "totalTokenCount": 29
+    }
+  },
   "logprobs-top-logprobs-doc": {
     "candidates": [
       {
@@ -6365,6 +6388,29 @@ expression: outcomes
       "candidatesTokenCount": 8,
       "promptTokenCount": 17,
       "totalTokenCount": 25
+    }
+  },
+  "usage-cost": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"answer\":\"Paris\",\"confidence\":0.99}"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gpt-4.1-mini-2025-04-14",
+    "responseId": "chatcmpl-72ER9Myq9oAqGHz1ZhPaNDVL6V7jz",
+    "usageMetadata": {
+      "candidatesTokenCount": 12,
+      "promptTokenCount": 34,
+      "totalTokenCount": 46
     }
   },
   "web-search": {

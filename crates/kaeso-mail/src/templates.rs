@@ -1,6 +1,6 @@
 use time::PrimitiveDateTime;
 
-use crate::layout::{Content, Cover, Instance, Label, Reason, never};
+use crate::layout::{Content, Cover, Instance, Label, Meter, Reason, never};
 use crate::locale::{Locale, zh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1474,6 +1474,11 @@ pub fn budget_alert(lang: Locale, to: &str, alert: &BudgetAlert<'_>, url: &str) 
         heading.clone(),
         Content::new(lang, heading, Reason::Alert)
             .sentence(sentence)
+            .meter(Meter {
+                label: Label::Used.text(lang),
+                value: p,
+                percent: *percent,
+            })
             .details(budget_details(
                 lang,
                 organization,
@@ -1496,7 +1501,7 @@ pub fn test(lang: Locale, to: &str) -> Email {
 pub enum TestFrom {
     /// The instance settings or one's own notification settings in the console.
     Settings,
-    /// `kaeso mail test` on the gateway's server.
+    /// `kaeso-gateway mail test` on the gateway's server.
     Command,
 }
 
@@ -1511,19 +1516,19 @@ pub fn test_from(lang: Locale, to: &str, from: TestFrom) -> Email {
             "This test from the instance settings arrived, so Kaeso can send email."
         }
         (Locale::En, TestFrom::Command) => {
-            "This test from the kaeso mail test command arrived, so Kaeso can send email."
+            "This test from the kaeso-gateway mail test command arrived, so Kaeso can send email."
         }
         (Locale::De, TestFrom::Settings) => {
             "Dieser Test aus den Instanzeinstellungen ist angekommen, also kann Kaeso E-Mails senden."
         }
         (Locale::De, TestFrom::Command) => {
-            "Dieser Test vom Befehl kaeso mail test ist angekommen, also kann Kaeso E-Mails senden."
+            "Dieser Test vom Befehl kaeso-gateway mail test ist angekommen, also kann Kaeso E-Mails senden."
         }
         (Locale::ZhCn, TestFrom::Settings) => {
             "这封来自实例设置的测试邮件已送达，说明 Kaeso 可以发送邮件。"
         }
         (Locale::ZhCn, TestFrom::Command) => {
-            "这封来自 kaeso mail test 命令的测试邮件已送达，说明 Kaeso 可以发送邮件。"
+            "这封来自 kaeso-gateway mail test 命令的测试邮件已送达，说明 Kaeso 可以发送邮件。"
         }
     };
     Email::new(
@@ -1985,6 +1990,7 @@ mod tests {
                         markdown: RELEASE_NOTES,
                         url: "https://github.com/logicplanes/kaeso/releases/tag/v1.4.0",
                     }),
+                    glow: None,
                 },
                 Because::Right("instance.updates.manage"),
             ),
@@ -2203,11 +2209,7 @@ mod tests {
             }
             let heads = match email.content.cover {
                 Some(cover) => vec![format!(r#"src="cid:{}""#, cover.image().cid)],
-                None => vec![
-                    r#"src="cid:wordmark-light@kaeso""#.to_owned(),
-                    r#"src="cid:wordmark-dark@kaeso""#.to_owned(),
-                    r#"alt="Kaeso""#.to_owned(),
-                ],
+                None => vec![r#"src="cid:band-"#.to_owned(), r#"alt="Kaeso""#.to_owned()],
             };
             for needle in heads {
                 assert!(r.html.contains(&needle), "{kind}: {needle}");
@@ -2271,6 +2273,60 @@ mod tests {
     }
 
     #[test]
+    fn a_release_email_opens_with_the_releases_own_glow_and_without_one_with_the_release_cover() {
+        use crate::glow::Glow;
+        use crate::layout::Cover;
+        use crate::notices::*;
+        let links = Links {
+            settings: "https://kaeso.example.com/settings".to_owned(),
+            unsubscribe: None,
+        };
+        let own = Glow {
+            seed: 2_516_674_756,
+            palette: 11,
+        };
+        let update = |change, glow| {
+            notice(
+                Locale::En,
+                TO,
+                None,
+                &Fact::InstanceUpdate {
+                    version: "1.4.0",
+                    change,
+                    notes: None,
+                    glow,
+                },
+                Because::Right("instance.updates.manage"),
+                "https://kaeso.example.com/settings/instance/updates",
+                &links,
+            )
+            .render(&instance())
+        };
+        let available = || Update::Available {
+            running: "0.5.6",
+            install: Install::FromConsole,
+        };
+        for change in [available(), Update::Finished] {
+            let drawn = update(change, Some(own));
+            assert_eq!(drawn.images.len(), 1);
+            let image = drawn.images.first().unwrap();
+            assert_eq!(image.cid, crate::assets::COVER_RELEASE.cid);
+            assert_eq!(
+                image.jpeg.as_ref(),
+                crate::glow::cover_jpeg(own).unwrap().as_slice()
+            );
+            assert!(drawn.html.contains(&format!(
+                r#"src="cid:cover-release@kaeso" width="560" height="240" alt="{}""#,
+                Cover::Glow(own).alt(Locale::En)
+            )));
+            assert!(drawn.html.contains("lit by a pink glow"));
+        }
+        let fixed = update(available(), None);
+        assert_eq!(fixed.images, vec![crate::assets::COVER_RELEASE]);
+        assert!(fixed.html.contains("lit by a blue glow"));
+    }
+
+    #[test]
     fn a_failed_update_has_no_cover_and_no_release_notes() {
         use crate::notices::*;
         let links = Links {
@@ -2289,6 +2345,7 @@ mod tests {
                         markdown: RELEASE_NOTES,
                         url: "https://github.com/logicplanes/kaeso/releases/tag/v1.4.0",
                     }),
+                    glow: None,
                 },
                 Because::Right("instance.updates.manage"),
                 "https://kaeso.example.com/settings/instance/updates",
@@ -2359,6 +2416,7 @@ mod tests {
                         install,
                     },
                     notes: Some(notes),
+                    glow: None,
                 },
                 Because::Right("instance.updates.manage"),
                 "https://kaeso.example.com/settings/instance/updates",
@@ -2399,6 +2457,10 @@ mod tests {
                 "An MCP client known by its metadata document signs in again after registration churn trimmed its registration.",
             ]
         );
+        let (items, _) = crate::notices::highlights(
+            "- Batch lines are recorded once ([#1672](https://github.com/logicplanes/kaeso/pull/1672), [#1673](https://github.com/logicplanes/kaeso/pull/1673))\n",
+        );
+        assert_eq!(items, ["Batch lines are recorded once."]);
         assert_eq!(crate::notices::highlights("No list here.\n"), (vec![], 0));
         let long = format!("- {}\n", "word ".repeat(60));
         let (items, _) = crate::notices::highlights(&long);
@@ -2407,6 +2469,22 @@ mod tests {
             "{}",
             items[0]
         );
+    }
+
+    #[test]
+    fn release_highlights_read_a_real_releases_notes_without_titles_or_pull_request_lists() {
+        let (items, more) =
+            crate::notices::highlights(include_str!("../tests/fixtures/release-notes.md"));
+        assert_eq!(
+            items,
+            [
+                "Projects keep versioned prompts that requests name, datasets of test requests, and evals that score a dataset against prompt versions or models.",
+                "Every TLS connection Kaeso opens prefers hybrid post-quantum key exchange, and KPMR and release signatures can carry ML-DSA-87.",
+                "Usage held while a gateway stops is spooled and counted once, and OpenAI-format batch lines are recorded exactly once.",
+                "In Live mode the request log shows the requests running now as rows of the log, with what each is doing (such as Starting, Streaming, Thinking or Falling…",
+            ]
+        );
+        assert_eq!(more, 14);
     }
 
     #[test]
@@ -2583,7 +2661,7 @@ mod tests {
             };
             assert_eq!(email.content.eyebrow.as_deref(), Some(scope.as_str()));
             assert!(
-                r.html.contains(&format!(">{scope}</p>")),
+                r.html.contains(&format!(">{scope}</span>")),
                 "{}",
                 email.kind.as_str()
             );
@@ -3188,8 +3266,21 @@ mod tests {
     }
 
     fn skeleton(html: &str) -> Vec<String> {
+        let unbroken = format!("span style=\"{}\">", crate::style::UNBROKEN);
+        let mut inside = false;
         html.split('<')
             .skip(1)
+            .filter(|t| {
+                if t.starts_with(&unbroken) {
+                    inside = true;
+                    return false;
+                }
+                if inside && t.starts_with("/span>") {
+                    inside = false;
+                    return false;
+                }
+                true
+            })
             .map(|t| {
                 t.split(|c: char| c.is_whitespace() || c == '>')
                     .next()
@@ -3838,7 +3929,7 @@ mod tests {
         assert!(r.html.contains(">40 USD (80\u{a0}%)</td>"));
         let labels = r
             .html
-            .matches("class=\"k-tertiary k-dt\" width=\"168\"")
+            .matches("class=\"k-tertiary k-dt\" width=\"104\"")
             .count();
         assert_eq!(labels, 6);
         let zh = budget_alert(
@@ -3889,6 +3980,76 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_project_without_spend_draws_no_bar() {
+        use crate::notices::*;
+        let links = Links {
+            settings: "https://kaeso.example.com/settings".to_owned(),
+            unsubscribe: None,
+        };
+        let project = |name: &str, cost: &str| ProjectUse {
+            organization: "Acme".to_owned(),
+            name: name.to_owned(),
+            requests: None,
+            cost: Some(Amount::new(cost, "USD")),
+        };
+        let email = notice(
+            Locale::En,
+            TO,
+            None,
+            &Fact::CostReport {
+                month: date!(2026 - 10 - 01),
+                total: &Amount::new("300.00", "USD"),
+                projects: vec![project("Checkout", "300.00"), project("Support", "0.00")],
+            },
+            Because::Right("costs.org.view"),
+            URL,
+            &links,
+        );
+        let html = email.render(&instance()).html;
+        assert_eq!(html.matches("line-height:6px;").count(), 1);
+        assert_eq!(
+            html.matches("width=\"100%\" bgcolor=\"#0a0a0a\"").count(),
+            1
+        );
+    }
+
+    #[test]
+    fn only_the_release_notes_lines_are_marked_english() {
+        for lang in [Locale::De, Locale::ZhCn] {
+            let emails = all_in(lang);
+            let email = emails
+                .iter()
+                .find(|e| e.kind == EmailKind::InstanceUpdates && !e.content.list.items.is_empty())
+                .unwrap();
+            let html = email.render(&instance()).html;
+            assert_eq!(
+                html.matches("lang=\"en\"").count(),
+                email.content.list.items.len()
+            );
+            assert!(!html.contains("<table lang=\"en\""));
+            assert!(!html.contains("border=\"0\" lang=\"en\""));
+        }
+    }
+
+    #[test]
+    fn outlook_gets_a_shape_for_each_button() {
+        for email in all_in(Locale::En) {
+            let html = email.render(&instance()).html;
+            let buttons = [
+                email.content.action.as_ref().map(|a| a.url.as_str()),
+                email.content.link.as_ref().map(|l| l.url.as_str()),
+            ];
+            for url in buttons.into_iter().flatten() {
+                assert!(html.contains(&format!("<v:roundrect xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" href=\"{url}\"")), "{url}");
+            }
+            assert_eq!(
+                html.matches("<v:roundrect").count(),
+                buttons.iter().flatten().count()
+            );
         }
     }
 

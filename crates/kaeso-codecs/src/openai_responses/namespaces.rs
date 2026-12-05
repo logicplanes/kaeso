@@ -170,19 +170,26 @@ pub(crate) fn flatten(d: &mut Draft<'_>, target: DialectId) -> Result<(), KppErr
     Ok(())
 }
 
+/// The app's names for the tool calls a reply carries: flattened namespace tools, and freeform
+/// tools a target got as function tools ([`super::freeform`]).
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Namespaces(Vec<(String, String, String)>);
+pub(crate) struct Namespaces {
+    flat: Vec<(String, String, String)>,
+    freeform: Vec<String>,
+}
 
 impl Namespaces {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+    /// Whether a reply's calls may need the app's names back: always for namespace tools, and
+    /// for freeform tools when the target got them as function tools.
+    pub(crate) fn renames_calls(&self, target_takes_custom_tools: bool) -> bool {
+        !self.flat.is_empty() || (!self.freeform.is_empty() && !target_takes_custom_tools)
     }
 
     pub(crate) fn of(req: Option<&Request>) -> Namespaces {
         let Some(Request::Generate(r) | Request::CountTokens(r)) = req else {
             return Namespaces::default();
         };
-        let mut out = Vec::new();
+        let mut flat = Vec::new();
         for t in &r.tools {
             let ToolDef::Unknown(item) = t else { continue };
             let Some(ns) = namespace_tool(item) else {
@@ -190,18 +197,26 @@ impl Namespaces {
             };
             for child in &ns.tools {
                 if let Ok(c) = serde_json::from_str::<Named>(child.get()) {
-                    out.push((flat_name(&ns.name, &c.name), ns.name.clone(), c.name));
+                    flat.push((flat_name(&ns.name, &c.name), ns.name.clone(), c.name));
                 }
             }
         }
-        Namespaces(out)
+        Namespaces {
+            flat,
+            freeform: super::freeform::names(r),
+        }
     }
 
     pub(crate) fn split(&self, name: &str) -> Option<(&str, &str)> {
-        self.0
+        self.flat
             .iter()
             .find(|(flat, _, _)| flat == name)
             .map(|(_, ns, own)| (ns.as_str(), own.as_str()))
+    }
+
+    /// Whether a call with this name answers one of the app's freeform tools.
+    pub(crate) fn is_freeform(&self, name: &str) -> bool {
+        self.freeform.iter().any(|n| n == name)
     }
 
     pub(super) fn call_item(
@@ -211,10 +226,31 @@ impl Namespaces {
         arguments: &str,
         id_status: Option<(&str, &str)>,
     ) -> Node {
+        if self.is_freeform(name) {
+            return custom_call_item(
+                call_id,
+                name,
+                &super::freeform::input_of(arguments),
+                id_status.map(|(id, _)| id),
+            );
+        }
         match self.split(name) {
             Some((ns, own)) => function_call_item(call_id, own, arguments, id_status)
                 .with(NAMESPACE, Node::str(ns)),
             None => function_call_item(call_id, name, arguments, id_status),
         }
     }
+}
+
+/// A `custom_tool_call` output item (`ResponseCustomToolCall` in the OpenAI SDKs), which has
+/// no `status`.
+pub(super) fn custom_call_item(call_id: &str, name: &str, input: &str, id: Option<&str>) -> Node {
+    let mut node = Node::obj();
+    if let Some(id) = id {
+        node.insert("id", Node::str(id));
+    }
+    node.with("type", Node::str("custom_tool_call"))
+        .with("call_id", Node::str(call_id))
+        .with("name", Node::str(name))
+        .with("input", Node::str(input))
 }

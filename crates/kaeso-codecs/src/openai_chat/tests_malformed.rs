@@ -47,7 +47,7 @@ fn chunk(choices: &Value) -> String {
 fn malformed_requests_are_invalid_requests() {
     let cases = [
         json!({"model": "m", "messages": [{"role": "user", "content": [{"type": 42, "text": "x"}]}]}),
-        json!({"model": "m", "messages": [{"role": "assistant", "content": []}]}),
+        json!({"model": "m", "messages": [{"role": "assistant", "content": 42}]}),
     ];
     for body in cases {
         let err = decode_request(&body).unwrap_err();

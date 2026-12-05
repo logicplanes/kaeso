@@ -36,6 +36,7 @@ const GROUP_NUDGE = { 20: "me-6", 24: "me-6", 28: "me-6", 32: "me-8", 40: "me-10
 export interface AvatarProps {
   name: string;
   src?: string | undefined;
+  color?: string | undefined;
   size?: keyof typeof KAESO_AVATAR_VARIANTS.size | undefined;
   kind?: keyof typeof KAESO_AVATAR_VARIANTS.kind | undefined;
   agent?: { name: string; model: string } | undefined;
@@ -76,14 +77,16 @@ const Root = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(props, ref
 Root.displayName = "Avatar";
 
 const Face = forwardRef<HTMLSpanElement, AvatarProps & { nudge?: string | undefined }>(function Face(
-  { name, src, size = 24, kind = "person", decorative, className, nudge },
+  { name, src, color, size = 24, kind = "person", decorative, className, nudge },
   ref,
 ) {
   const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
   const hydrating = useHydrating();
+  const pictured = !!src && src !== failedSrc;
   return (
     <span
       ref={ref}
+      {...(color && !pictured ? { style: { backgroundColor: color } } : {})}
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": name })}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden mark-fill font-semibold text-fg select-none forced-colors:outline forced-colors:-outline-offset-1",
@@ -93,7 +96,7 @@ const Face = forwardRef<HTMLSpanElement, AvatarProps & { nudge?: string | undefi
         className,
       )}
     >
-      {src && src !== failedSrc ? (
+      {pictured ? (
         <>
           <img
             ref={(img) => {
@@ -106,7 +109,7 @@ const Face = forwardRef<HTMLSpanElement, AvatarProps & { nudge?: string | undefi
             onError={() => setFailedSrc(src)}
           />
         </>
-      ) : nudge ? (
+      ) : color ? null : nudge ? (
         <span className={nudge}>{initials(name, size === 20 ? 1 : 2)}</span>
       ) : (
         initials(name, size === 20 ? 1 : 2)

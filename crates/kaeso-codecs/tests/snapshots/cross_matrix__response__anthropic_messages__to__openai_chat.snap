@@ -2428,6 +2428,33 @@ expression: outcomes
       "total_tokens": 27
     }
   },
+  "usage-cost": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Hello! It's nice to meet you. How can I help you today?",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "msg_01YPYNJ43PX3m1nxqjPEjfaw",
+    "model": "claude-opus-5-5",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 18,
+      "prompt_tokens": 10,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 28
+    }
+  },
   "web-search-server-tool": {
     "choices": [
       {

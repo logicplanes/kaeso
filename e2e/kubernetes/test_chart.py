@@ -102,6 +102,20 @@ def test_the_gateway_reads_secrets_only_from_secrets_and_knows_it_runs_on_helm(d
     assert "KAESO_MASTER_KEYS" not in env, "as a file, never an environment variable"
 
 
+def test_the_gateways_usage_spool_is_a_folder_of_the_pod_unless_a_claim_is_named(default):
+    def spool(docs: list[dict]) -> dict:
+        pod = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]
+        [gateway] = pod["containers"]
+        [mount] = [m for m in gateway["volumeMounts"] if m["name"] == "usage-spool"]
+        assert mount["mountPath"] == "/var/lib/kaeso/spool"
+        [volume] = [v for v in pod["volumes"] if v["name"] == "usage-spool"]
+        return {key: value for key, value in volume.items() if key != "name"}
+
+    assert spool(default) == {"emptyDir": {}}
+    claimed = render(*STORES, "--set", "gateway.usageSpool.existingClaim=kaeso-spool")
+    assert spool(claimed) == {"persistentVolumeClaim": {"claimName": "kaeso-spool"}}
+
+
 def test_without_clickhouse_the_gateway_keeps_no_request_logs():
     docs = render("--set", "postgres.existingSecret=pg", "--set", "valkey.existingSecret=vk")
     [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]

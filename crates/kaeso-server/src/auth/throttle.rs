@@ -67,6 +67,21 @@ pub const TOKENS_PER_IP: Throttle = Throttle {
     on_outage: Outage::Allow,
 };
 
+// Feedback goes out to the release server under this install's key: these keep one person, or
+// the whole install, from spending the install's share there.
+pub const FEEDBACK_PER_USER: Throttle = Throttle {
+    name: "feedback_user",
+    limit: 5,
+    window: Duration::from_secs(60 * 60),
+    on_outage: Outage::Allow,
+};
+pub const FEEDBACK_PER_INSTANCE: Throttle = Throttle {
+    name: "feedback_instance",
+    limit: 30,
+    window: Duration::from_secs(24 * 60 * 60),
+    on_outage: Outage::Allow,
+};
+
 pub const METHODS_PER_IP: Throttle = Throttle {
     name: "methods_ip",
     limit: 150,

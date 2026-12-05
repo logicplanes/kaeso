@@ -4,12 +4,12 @@ One edge per page. The components bring their own insets, so a page composed of 
 
 ## The gutter
 
-| Where                                         | Gutter                                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| The content panel, at every width             | 24px: page header, toolbar, page body, lists, tables, dialogs, sheets and the phone bar  |
-| The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in            |
-| Settings groups, inset lists and inset tables | 20px inside the group                                                                    |
-| Menus, selects and the command palette        | Their own inset (6px), with rows padded 10px; a popup is a surface, not part of the page |
+| Where                                         | Gutter                                                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| The content panel                             | 24px, and 16px below 640px: page header, toolbar, page body, lists, tables, the phone bar; dialogs and sheets keep 24px |
+| The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in                                           |
+| Settings groups, inset lists and inset tables | 20px inside the group                                                                                                   |
+| Menus, selects and the command palette        | Their own inset (6px), with rows padded 10px; a popup is a surface, not part of the page                                |
 
 ## Boxes sit on the gutter
 
@@ -20,7 +20,7 @@ Text inside a box is padded by the box: 12px in list rows, table cells, pill tab
 - **The gutter**, where every box and every piece of plain text starts: the page title, headings, labels, descriptions, chart axes.
 - **The gutter plus 12px**, where the text inside boxes starts: a row's title, a tab's label, a column's values.
 
-A surface that already pads its content by the gutter, such as a dialog, a sheet, a content page (`AppFrame.Body padding="page"`) or a settings column, is the gutter: a list or a table inside it puts its rows on that padding instead of adding 24px of its own.
+A surface that already pads its content by the gutter, such as a dialog, a sheet, a content page (`AppFrame.Body padding="page"`) or a settings column, is the gutter: a list or a table inside it puts its rows on that padding instead of adding a gutter of its own.
 
 The same holds at the right edge: the last box ends on the gutter, the last column's text 12px inside it.
 
@@ -28,8 +28,8 @@ The same holds at the right edge: the last box ends on the gutter, the last colu
 
 - **Text in running text.** A link or an inline copyable value inside a sentence keeps its 2 to 4px of hit padding around the text. It is part of the line, not a box.
 - **Controls inside a box on the gutter.** Inside a box that already sits on the gutter, such as a table's header cell, a settings group's header or a banner, a control may use that box's own padding and keep its label on the box's text line: a column's sort button keeps its label on the column's edge.
-- **Pane dividers.** Hairlines that split the panel into panes, such as the playground's columns, run from edge to edge; each pane keeps the 24px gutter inside it.
-- **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 24px gutter, and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
+- **Pane dividers.** Hairlines that split the panel into panes, such as the playground's columns, run from edge to edge; each pane keeps the gutter inside it.
+- **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 16px gutter, and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
 
 ## Vertical rhythm
 

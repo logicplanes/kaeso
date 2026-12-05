@@ -159,6 +159,9 @@ pub struct KeyView {
     pub rotated_from: Option<ApiKeyId>,
     #[doc = "The key that replaced it; it stops working at `expires_at`."]
     pub replaced_by: Option<ApiKeyId>,
+    #[doc = "The networks it may be used from, in CIDR notation, within the\n\
+        organization's and the project's; empty for no list of its own."]
+    pub allowed_networks: Vec<String>,
 }
 
 fn state_of(
@@ -227,6 +230,7 @@ impl KeyView {
             created_at: k.created_at,
             rotated_from: k.rotated_from.map(ApiKeyId::from_uuid),
             replaced_by: k.replaced_by.map(ApiKeyId::from_uuid),
+            allowed_networks: super::networks::shown(&k.allowed_networks),
         }
     }
 }
@@ -257,6 +261,9 @@ pub struct OrgKeyView {
     pub rotated_from: Option<OrgPlatformKeyId>,
     #[doc = "The platform key that replaced it; it stops working at `expires_at`."]
     pub replaced_by: Option<OrgPlatformKeyId>,
+    #[doc = "The networks it may be used from, in CIDR notation, within the\n\
+        organization's; empty for no list of its own."]
+    pub allowed_networks: Vec<String>,
 }
 
 impl OrgKeyView {
@@ -277,6 +284,7 @@ impl OrgKeyView {
             created_at: k.created_at,
             rotated_from: k.rotated_from.map(OrgPlatformKeyId::from_uuid),
             replaced_by: k.replaced_by.map(OrgPlatformKeyId::from_uuid),
+            allowed_networks: super::networks::shown(&k.allowed_networks),
         }
     }
 }

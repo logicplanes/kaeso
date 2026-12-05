@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use common::uuid;
 use kaeso_core::clock::Clock;
+use secrecy::ExposeSecret;
 
 fn base(env: &Env) -> String {
     format!("/orgs/{}/projects/{}", env.owner.org_id, env.project)
@@ -594,7 +595,10 @@ async fn a_usage_row_postgres_refuses_never_blocks_the_others() {
         kaeso_server::services::usage::flush(state).await.unwrap(),
         1
     );
-    assert!(state.usage.take().rows.is_empty());
+    assert!(
+        state.usage.is_empty(),
+        "the row PostgreSQL refused is dropped"
+    );
     let recorded = postgres(&env).await;
     let recorded = *recorded.get("anthropic/claude-haiku-4-5").unwrap();
     assert_eq!(recorded.0, 1);
@@ -635,7 +639,7 @@ fn pending_usage_saturates_instead_of_overflowing() {
     };
     let pending = batch.pending(project, &every, kaeso_core::limits::Since::Ever);
     assert_eq!((pending.tokens, pending.succeeded), (i64::MAX, 2));
-    let rows = batch.take().rows;
+    let rows = batch.take().unwrap().rows;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows.first().unwrap().input_tokens, i64::MAX);
 }
@@ -741,6 +745,281 @@ async fn usage_is_written_as_soon_as_shutdown_begins_and_while_requests_drain() 
     env.app.state.in_flight.settled().await;
     written(2).await;
     stop.cancel();
+}
+
+struct SpoolDir(std::path::PathBuf);
+
+impl SpoolDir {
+    fn new() -> SpoolDir {
+        SpoolDir(std::env::temp_dir().join(format!("kaeso-usage-spool-{}", Uuid::now_v7())))
+    }
+
+    fn path(&self) -> &str {
+        self.0.to_str().unwrap()
+    }
+
+    // The usage files in the spool and the journal folders in it.
+    fn files(&self) -> Vec<std::path::PathBuf> {
+        let mut files = Vec::new();
+        let mut dirs = vec![self.0.clone()];
+        while let Some(dir) = dirs.pop() {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                continue;
+            };
+            for path in entries.map(|e| e.unwrap().path()) {
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "jsonl") {
+                    files.push(path);
+                }
+            }
+        }
+        files.sort();
+        files
+    }
+}
+
+impl Drop for SpoolDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const HAIKU: &str = "anthropic/claude-haiku-4-5";
+
+async fn quarter_hours(env: &Env) -> i64 {
+    sqlx::query_scalar(
+        "SELECT coalesce(sum(requests), 0)::bigint FROM usage_quarter_hours WHERE project_id = $1",
+    )
+    .bind(uuid(&env.project))
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap()
+}
+
+async fn lock_waits(env: &Env) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    )
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn usage_postgres_refuses_at_shutdown_waits_in_the_spool_and_the_next_start_adds_it_once() {
+    let env = common::v1::env(None, None).await;
+    let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
+    let today = env.app.clock.now().date();
+    let spool = SpoolDir::new();
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    let old = env
+        .app
+        .second_instance_with(
+            &env.services,
+            &[
+                ("KAESO_POSTGRES_URL", pg.url.as_str()),
+                ("KAESO_USAGE_SPOOL_DIR", spool.path()),
+            ],
+        )
+        .await;
+    old.state.usage.add(usage_row(today, org, project, 7));
+    pg.cut();
+    let stopped =
+        kaeso_server::services::usage::flush_at_shutdown(&old.state, Duration::from_millis(600))
+            .await;
+    assert_eq!(
+        stopped,
+        kaeso_server::services::usage::AtShutdown {
+            written: 0,
+            spooled: 1,
+            lost: 0
+        }
+    );
+    assert!(postgres(&env).await.is_empty());
+    let [file] = &spool.files()[..] else {
+        panic!("one spool file: {:?}", spool.files());
+    };
+    let spooled = std::fs::read(file).unwrap();
+
+    let next = env
+        .app
+        .second_instance_with(&env.services, &[("KAESO_USAGE_SPOOL_DIR", spool.path())])
+        .await;
+    assert_eq!(
+        kaeso_server::services::usage::spool::replay(&next.state).await,
+        1
+    );
+    assert_eq!(postgres(&env).await.get(HAIKU), Some(&(1, 0, 7)));
+    assert_eq!(quarter_hours(&env).await, 1);
+    assert!(spool.files().is_empty(), "written, so removed");
+    assert!(next.state.usage.is_empty());
+
+    // A gateway stopped after its replay committed and before it removed the file.
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, &spooled).unwrap();
+    let after_a_crash = env
+        .app
+        .second_instance_with(&env.services, &[("KAESO_USAGE_SPOOL_DIR", spool.path())])
+        .await;
+    assert_eq!(
+        kaeso_server::services::usage::spool::replay(&after_a_crash.state).await,
+        1
+    );
+    assert_eq!(
+        postgres(&env).await.get(HAIKU),
+        Some(&(1, 0, 7)),
+        "counted once"
+    );
+    assert_eq!(quarter_hours(&env).await, 1);
+    assert!(spool.files().is_empty());
+}
+
+#[tokio::test]
+async fn a_replay_racing_the_old_gateways_write_under_way_counts_its_usage_once() {
+    let env = common::v1::env(None, None).await;
+    let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
+    let today = env.app.clock.now().date();
+    let spool = SpoolDir::new();
+    let spooling = [("KAESO_USAGE_SPOOL_DIR", spool.path())];
+    let old = env.app.second_instance_with(&env.services, &spooling).await;
+    // The test holds the day's usage row, so the old gateway's write stops right after it
+    // recorded its id and before it commits.
+    kaeso_store::pg::limits::add_usage(
+        &env.app.state.pg,
+        &[kaeso_store::pg::limits::UsageRow {
+            requests: 0,
+            ..usage_row(today, org, project, 0)
+        }],
+    )
+    .await
+    .unwrap();
+    let mut holder = env.app.state.pg.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM usage_daily WHERE project_id = $1 FOR UPDATE")
+        .bind(project)
+        .execute(&mut *holder)
+        .await
+        .unwrap();
+    old.state.usage.add(usage_row(today, org, project, 7));
+    let flusher = tokio::spawn({
+        let state = old.state.clone();
+        async move { kaeso_server::services::usage::flush(&state).await }
+    });
+    common::eventually("the old gateway's write waits", || async {
+        lock_waits(&env).await == 1
+    })
+    .await;
+    let stopped =
+        kaeso_server::services::usage::flush_at_shutdown(&old.state, Duration::from_millis(200))
+            .await;
+    assert_eq!(
+        (stopped.written, stopped.spooled),
+        (0, 1),
+        "the write under way stays in the spool under its id"
+    );
+
+    let next = env.app.second_instance_with(&env.services, &spooling).await;
+    let replay = tokio::spawn({
+        let state = next.state.clone();
+        async move { kaeso_server::services::usage::spool::replay(&state).await }
+    });
+    common::eventually("the replay waits for the old gateway's write", || async {
+        lock_waits(&env).await == 2
+    })
+    .await;
+    holder.commit().await.unwrap();
+    assert_eq!(flusher.await.unwrap().unwrap(), 1);
+    assert_eq!(replay.await.unwrap(), 1);
+    assert_eq!(postgres(&env).await.get(HAIKU), Some(&(1, 0, 7)));
+    assert_eq!(quarter_hours(&env).await, 1);
+    assert!(spool.files().is_empty(), "the replay found it written");
+    assert!(next.state.usage.is_empty());
+}
+
+#[tokio::test]
+async fn usage_the_last_flush_could_not_write_at_first_is_written_once_postgres_answers() {
+    let env = common::v1::env(None, None).await;
+    let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
+    let today = env.app.clock.now().date();
+    let spool = SpoolDir::new();
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    let old = env
+        .app
+        .second_instance_with(
+            &env.services,
+            &[
+                ("KAESO_POSTGRES_URL", pg.url.as_str()),
+                ("KAESO_USAGE_SPOOL_DIR", spool.path()),
+            ],
+        )
+        .await;
+    old.state.usage.add(usage_row(today, org, project, 7));
+    pg.cut();
+    let stopping = tokio::spawn({
+        let state = old.state.clone();
+        async move {
+            kaeso_server::services::usage::flush_at_shutdown(&state, Duration::from_secs(30)).await
+        }
+    });
+    common::eventually("PostgreSQL turned the gateway away", || async {
+        pg.turned_away() > 0
+    })
+    .await;
+    pg.restore();
+    assert_eq!(
+        stopping.await.unwrap(),
+        kaeso_server::services::usage::AtShutdown {
+            written: 1,
+            spooled: 0,
+            lost: 0
+        }
+    );
+    assert_eq!(postgres(&env).await.get(HAIKU), Some(&(1, 0, 7)));
+    assert!(spool.files().is_empty());
+}
+
+#[tokio::test]
+async fn usage_with_nowhere_to_spool_is_counted_as_lost_at_shutdown() {
+    let env = common::v1::env(None, None).await;
+    let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
+    let today = env.app.clock.now().date();
+    let spool = SpoolDir::new();
+    std::fs::write(&spool.0, b"a file, not a folder").unwrap();
+    let below_a_file = spool.0.join("spool");
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    for dir in ["off", below_a_file.to_str().unwrap()] {
+        let old = env
+            .app
+            .second_instance_with(
+                &env.services,
+                &[
+                    ("KAESO_POSTGRES_URL", pg.url.as_str()),
+                    ("KAESO_USAGE_SPOOL_DIR", dir),
+                ],
+            )
+            .await;
+        old.state.usage.add(usage_row(today, org, project, 7));
+        pg.cut();
+        let stopped = kaeso_server::services::usage::flush_at_shutdown(
+            &old.state,
+            Duration::from_millis(300),
+        )
+        .await;
+        assert_eq!(
+            stopped,
+            kaeso_server::services::usage::AtShutdown {
+                written: 0,
+                spooled: 0,
+                lost: 1
+            },
+            "{dir}"
+        );
+        pg.restore();
+    }
+    std::fs::remove_file(&spool.0).unwrap();
 }
 
 #[tokio::test]
@@ -956,5 +1235,50 @@ async fn usage_shows_what_media_requests_made_and_how_many_had_no_known_price() 
     assert_eq!(
         got["media"],
         json!({ "images": 8, "characters": 240, "audio_ms": 13000, "videos": 2, "video_ms": 16000 })
+    );
+}
+
+// PostgreSQL committed the write and failed over before its answer came: the connection stays open
+// and silent, and new connections reach the server again.
+#[tokio::test]
+async fn a_usage_write_whose_commit_is_never_answered_gives_up_and_counts_once() {
+    let env = common::v1::env(None, None).await;
+    let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
+    let today = env.app.clock.now().date();
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    let gateway = env
+        .app
+        .second_instance_with(&env.services, &[("KAESO_POSTGRES_URL", pg.url.as_str())])
+        .await;
+    gateway.state.usage.add(usage_row(today, org, project, 7));
+    pg.freeze_the_answer_to(b"COMMIT");
+    let started = std::time::Instant::now();
+    let first = tokio::time::timeout(
+        Duration::from_secs(40),
+        kaeso_server::services::usage::flush(&gateway.state),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("the usage write still waits after {:?}", started.elapsed()));
+    assert!(first.is_err(), "{first:?}");
+    assert_eq!(pg.frozen(), 1, "the commit was sent");
+    assert_eq!(
+        postgres(&env).await.get(HAIKU),
+        Some(&(1, 0, 7)),
+        "PostgreSQL took it"
+    );
+    let mut written = None;
+    for _ in 0..6 {
+        if let Ok(n) = kaeso_server::services::usage::flush(&gateway.state).await {
+            written = Some(n);
+            break;
+        }
+    }
+    assert_eq!(written, Some(0), "the write's id says it is in");
+    assert!(gateway.state.usage.is_empty());
+    assert_eq!(
+        postgres(&env).await.get(HAIKU),
+        Some(&(1, 0, 7)),
+        "counted once"
     );
 }

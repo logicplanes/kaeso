@@ -1,19 +1,120 @@
 import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { join, dirname } from "node:path";
+import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
+// the UI library's (see .vite/catalogs.json); most of those first texts are the gateway's error messages. 1.2 kB of each
+// language's ceiling are the feedback dialog's texts and the gateway's feedback messages (1.15 kB in German, 1.2 kB in Chinese).
 export const BUDGETS = [
   // Every gateway message has a rule in api/gateway-errors.ts, and the rules and the English error catalog load with
   // the entry, so the sign-in page grows a little with each new message. The entry also names each route's loader.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145 },
-  // The project overview names the sources that report observed requests among its keys, and loads the routes' loaders' names.
-  { name: "project overview", route: "src/routes/_app/orgs/$org/projects/$project/index.tsx", also: ["src/auth/route-gates.ts"], target: 180, ceiling: 217 },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 145, languages: { de: 199.2, "zh-CN": 198.2 } },
+  // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
+  // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
+  // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
+  // their icons (65 B, 72 B) and the Evals route (91 B). 0.05 kB are the names of three chunks the feedback dialog
+  // shares with pages (the Collapsible, React Query's mutations, browser names), which the entry's preload lists carry.
+  // 0.15 kB are Vite 8.4's preload helper, which loads a failed CSS file again when its import is retried
+  // (vitejs/vite#23710), and React Query 5.108.4's fixes for select and placeholder results.
+  {
+    name: "project overview",
+    route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
+    also: ["src/auth/route-gates.ts"],
+    target: 180,
+    ceiling: 219.41,
+    languages: { de: 276.7, "zh-CN": 276.2 },
+  },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 219 },
+  // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
+  // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
+  // Evals route (92 B), and 0.04 kB the names of the chunks the feedback dialog shares with pages. 0.15 kB are Vite 8.4's
+  // preload helper and React Query 5.108.4, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 221.41, languages: { de: 278.7, "zh-CN": 277.7 } },
 ];
+
+const CATALOGS = ".vite/catalogs.json";
+
+const HASH_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const HASH = /^[\w-]{6,16}$/;
+// The UI library ships prebuilt chunks with hashes of their own, which reach the console's chunk names and source maps.
+const LIBRARY_CHUNK = /(\/dist\/chunks\/[^/]*)-[\w-]{8}(\.js)$/;
+// One set of stand-ins gzips up to ~0.1 kB away from the average; the mean of 16 sets is within ~15 B of it.
+const DRAWS = 16;
+
+const withoutLibraryHash = (path) => path.replace(LIBRARY_CHUNK, "$1$2");
+
+// Drawn the way Rolldown draws a hash (`encode_hash_with_base`): a 128-bit number in base 64, most significant digit
+// first, at least 21 digits. Its first digit is mostly B, C or D, which gzip notices; uniform letters would count ~0.2 kB more.
+export function standIn(seed, length) {
+  let n = BigInt(`0x${createHash("sha256").update(seed).digest("hex").slice(0, 32)}`);
+  let digits = "";
+  for (; n > 0n; n >>= 6n) digits = HASH_CHARS[Number(n & 63n)] + digits;
+  return digits.padStart(21, HASH_CHARS[0]).slice(0, length);
+}
+
+// A chunk's content hash covers every chunk it imports, and the entry names nearly every chunk, so a change anywhere
+// renames every chunk a route loads first, and the new names gzip a little differently. Each hash is measured as a
+// stand-in of the same length that depends only on which file it names (its source, or a shared chunk's modules), so
+// a route's number moves only when the bytes it loads do. `draw` picks one of several sets of stand-ins.
+export function steadyNames(manifest, sourcesOf) {
+  const owners = new Map();
+  for (const [key, chunk] of Object.entries(manifest)) if (!owners.has(chunk.file)) owners.set(chunk.file, { key, chunk });
+  for (const [key, chunk] of Object.entries(manifest))
+    for (const kind of ["css", "assets"])
+      for (const [i, file] of (chunk[kind] ?? []).entries()) if (!owners.has(file)) owners.set(file, { key, chunk, kind, i });
+
+  const files = new Map();
+  for (const [file, { key, chunk, kind, i }] of owners) {
+    const base = basename(file);
+    const dot = base.lastIndexOf(".");
+    const stem = base.slice(0, dot);
+    // Named chunks and assets are `<name>-<hash>`, a CSS file takes its chunk's name, and a shared chunk is its hash alone.
+    const name = chunk.name ?? (kind || key.startsWith("_") ? undefined : basename(key).replace(/\.[^.]*$/, ""));
+    const prefix = name && stem.startsWith(`${name}-`) ? name : undefined;
+    const hash = prefix ? stem.slice(prefix.length + 1) : stem;
+    if (!HASH.test(hash)) throw new Error(`budget: can't tell the content hash in ${file}; teach scripts/budget.mjs the file name pattern`);
+    const library = !kind && prefix !== undefined && LIBRARY_CHUNK.test(key) && basename(key, ".js") === prefix;
+    const identity = () => {
+      if (!key.startsWith("_")) return kind ? `${withoutLibraryHash(key)}|${kind}|${i}` : withoutLibraryHash(key);
+      const modules = sourcesOf(chunk.file);
+      // Rolldown names a shared chunk after one of its modules, which may be a library chunk with its hash.
+      const named = modules.find((s) => LIBRARY_CHUNK.test(s) && basename(s, ".js") === chunk.name);
+      const own = `${named ? basename(withoutLibraryHash(named), ".js") : (chunk.name ?? "")}|${modules.map(withoutLibraryHash).sort().join("|")}`;
+      return kind ? `${own}|${kind}|${i}` : own;
+    };
+    files.set(base, { prefix, library, length: hash.length, ext: base.slice(dot), identity });
+  }
+
+  let identities;
+  const identify = () => {
+    const found = new Map();
+    const counts = new Map();
+    for (const [base, f] of files) {
+      const id = f.identity();
+      const seen = counts.get(id) ?? 0;
+      counts.set(id, seen + 1);
+      found.set(base, seen ? `${id}#${seen}` : id);
+    }
+    return found;
+  };
+  const steadyName = (base, draw) => {
+    const { prefix, library, length, ext } = files.get(base);
+    const seed = `${draw}|${(identities ??= identify()).get(base)}`;
+    const head = library ? `${prefix.slice(0, -8)}${standIn(`${seed}|library`, 8)}-` : prefix ? `${prefix}-` : "";
+    return `${head}${standIn(seed, length)}${ext}`;
+  };
+
+  return (code, draw = 0) =>
+    code.replace(/[\w.-]+/g, (token) => {
+      if (files.has(token)) return steadyName(token, draw);
+      const map = token.endsWith(".map") ? token.slice(0, -4) : undefined;
+      return map && files.has(map) ? `${steadyName(map, draw)}.map` : token;
+    });
+}
 
 export function checkBudgets({ root = ROOT, dist = join(root, "dist"), budgets = BUDGETS } = {}) {
   const manifest = JSON.parse(readFileSync(join(dist, ".vite/manifest.json"), "utf8"));
@@ -35,8 +136,27 @@ export function checkBudgets({ root = ROOT, dist = join(root, "dist"), budgets =
     for (const dep of manifest[key].imports ?? []) closure(dep, seen);
     return seen;
   };
-  const gz = (file) => gzipSync(readFileSync(join(dist, file))).length;
-  const sources = (file) => (existsSync(join(dist, `${file}.map`)) ? JSON.parse(readFileSync(join(dist, `${file}.map`), "utf8")).sources : []);
+  const maps = new Map();
+  const sources = (file) => {
+    if (!maps.has(file)) maps.set(file, existsSync(join(dist, `${file}.map`)) ? JSON.parse(readFileSync(join(dist, `${file}.map`), "utf8")).sources : []);
+    return maps.get(file);
+  };
+  let steady;
+  try {
+    steady = steadyNames(manifest, sources);
+  } catch (error) {
+    return { notes, problems: [error.message] };
+  }
+  const sizes = new Map();
+  const gz = (file) => {
+    if (!sizes.has(file)) {
+      const code = readFileSync(join(dist, file), "latin1");
+      let sum = 0;
+      for (let draw = 0; draw < DRAWS; draw++) sum += gzipSync(Buffer.from(steady(code, draw), "latin1")).length;
+      sizes.set(file, sum / DRAWS);
+    }
+    return sizes.get(file);
+  };
   const chunkOf = (src) => (manifest[src] ? src : Object.keys(manifest).find((k) => sources(manifest[k].file).some((s) => s === src || s.endsWith(`/${src}`))));
   const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
   const initial = closure(entry);
@@ -65,16 +185,50 @@ export function checkBudgets({ root = ROOT, dist = join(root, "dist"), budgets =
     }
     const keys = new Set(initial);
     for (const k of [...routeKeys, ...also.map((a) => a.key)]) closure(k, keys);
-    const bytes = [...keys]
-      .map((k) => manifest[k]?.file)
-      .filter((f) => f?.endsWith(".js"))
-      .reduce((sum, f) => sum + gz(f), 0);
+    const bytesOf = (set) =>
+      Math.round(
+        [...set]
+          .map((k) => manifest[k]?.file)
+          .filter((f) => f?.endsWith(".js"))
+          .reduce((sum, f) => sum + gz(f), 0),
+      );
+    const bytes = bytesOf(keys);
     const kb = bytes / 1024;
+    const left = Math.round(b.ceiling * 1024) - bytes;
     const target = kb <= b.target ? "within the target" : `target ${b.target} kB not met`;
-    const line = `budget: ${b.name}: ${kb.toFixed(1)} kB gzipped JS; ceiling ${b.ceiling} kB ${kb <= b.ceiling ? "ok" : "EXCEEDED"}; ${target}`;
-    (kb <= b.ceiling ? notes : problems).push(line);
+    const ceiling = left >= 0 ? `ok, ${left} B left` : `EXCEEDED by ${-left} B`;
+    (left >= 0 ? notes : problems).push(`budget: ${b.name}: ${kb.toFixed(1)} kB gzipped JS; ceiling ${b.ceiling} kB ${ceiling}; ${target}`);
+    for (const [language, limit] of Object.entries(b.languages ?? {})) {
+      const files = languageFiles(language, routeChain(b.route));
+      if (typeof files === "string") {
+        problems.push(`budget: ${b.name} (${language}): ${files}`);
+        continue;
+      }
+      const all = new Set(keys);
+      for (const k of files) closure(k, all);
+      const total = bytesOf(all);
+      const room = Math.round(limit * 1024) - total;
+      (room >= 0 ? notes : problems).push(
+        `budget: ${b.name} (${language}): ${(total / 1024).toFixed(1)} kB gzipped JS; ceiling ${limit} kB ${room >= 0 ? `ok, ${room} B left` : `EXCEEDED by ${-room} B`}`,
+      );
+    }
   }
   return { notes, problems };
+
+  // What a German or Chinese first paint loads besides the English one: the console's shell texts and those of each route
+  // on the way to the page, the code that loads them, and the UI library's texts.
+  function languageFiles(language, chain) {
+    const report = existsSync(join(dist, CATALOGS)) ? JSON.parse(readFileSync(join(dist, CATALOGS), "utf8"))[language] : undefined;
+    if (!report) return `the build has no catalogs in ${CATALOGS}`;
+    const byFile = new Map(Object.entries(manifest).map(([k, c]) => [c.file, k]));
+    const loader = "src/i18n/translated.ts";
+    const library = [...closure(loader)]
+      .flatMap((k) => manifest[k].dynamicImports ?? [])
+      .find((k) => new RegExp(`/dist/chunks/${language}-[\\w-]+\\.js$`).test(k));
+    const catalogs = [report.shell, ...chain.map((r) => report.routes[r]).filter(Boolean)].map((f) => byFile.get(f));
+    if (!manifest[loader] || !library || catalogs.some((k) => !k)) return "can't find the chunks that load its texts";
+    return [loader, library, ...catalogs];
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

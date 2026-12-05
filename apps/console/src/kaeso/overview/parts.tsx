@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
-import { Avatar, BarChart, ModelLabel, Text, TimeseriesChart, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import { BarChart, ModelLabel, Text, TimeseriesChart, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { formatPercent } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketAxisLabel, bucketLabel, partialBuckets, spansYears } from "~/format/buckets";
@@ -51,7 +52,7 @@ export function MetricChart({ o, id, height, previous = true }: { o: Overview; i
       error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
       onRetry={() => void o.daily.refetch()}
       empty={!o.daily.isPending && o.rows.length === 0}
-      emptyText={t("kaeso.usage.noRequests", "No requests in this period.")}
+      emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
       timeZone="UTC"
       {...(o.step
         ? { tickAt: "time" as const, formatTime: hourLabel, partial: { ongoing: o.live } }
@@ -90,7 +91,7 @@ export function DayContext({ o, context, metric, height }: { o: Overview; contex
       formatValue={(v) => m.format(v, o.money)}
       loading={context.query.isPending}
       empty={!context.query.isPending && days.every((d) => !d.row)}
-      emptyText={t("kaeso.usage.noRequests", "No requests in this period.")}
+      emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
     />
   );
 }
@@ -118,7 +119,7 @@ function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow
     const p = o.projectOf(key);
     return (
       <>
-        <Avatar name={p?.name ?? key} {...(p?.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />
+        <ProjectPicture org={o.org} project={p ?? { id: key, name: key }} />
         <span className="min-w-0 truncate">{p?.name ?? key}</span>
       </>
     );
@@ -132,7 +133,7 @@ export function rank(
   dim: Ranked,
   metric: MetricId,
   limit: number,
-): { items: RankItem[]; loading: boolean; count: number; failed: boolean; retry: (() => unknown) | undefined } {
+): { items: RankItem[]; loading: boolean; count: number; listed: number; failed: boolean; retry: (() => unknown) | undefined } {
   const q = o.grouped[dim];
   const before = o.groupedBefore[dim];
   const m = METRICS[metric];
@@ -149,6 +150,8 @@ export function rank(
     failed: !!q?.isError,
     retry: q?.refetch,
     count: rows.length,
+    // Every row of the grouping, as its own view lists them, whatever the metric ranks.
+    listed: q?.data?.length ?? 0,
     items: rows.slice(0, limit).map((r) => ({
       id: r.key,
       label: entityLabel(o, dim, r),

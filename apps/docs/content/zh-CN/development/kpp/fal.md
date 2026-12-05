@@ -7,10 +7,10 @@ order: 8
 在这里查阅图片请求或视频任务如何到达 fal：每个模型的哪个字段放在哪里、Kaeso 如何跟随队列，以及每项映射的来源。
 
 - **编解码器：**`kaeso_codecs::fal::Fal`（`crates/kaeso-codecs/src/fal/`）
-- **路径：**在 fal 的队列上，带 `Authorization: Key …`：`POST /{model id}`，以模型自己的输入作为请求体，之后是 fal 返回的 `status_url` 和 `response_url`
+- **路径：** 在 fal 的队列上，带 `Authorization: Key …`：`POST /{model id}`，以模型自己的输入作为请求体，之后是 fal 返回的 `status_url` 和 `response_url`
 - **Fixture：**`crates/kaeso-codecs/fixtures/fal/`，依据 fal 的文档和每个模型的 OpenAPI 文档构建，被拒绝的密钥和未知模型为实时录制
 
-**来源。**fal 的 [Queue API](https://fal.ai/docs/documentation/model-apis/inference/queue)、[模型错误](https://fal.ai/docs/documentation/model-apis/errors)、[请求错误](https://fal.ai/docs/documentation/model-apis/request-errors)、[文件输入](https://fal.ai/docs/documentation/model-apis/fal-cdn)，以及每个模型的 OpenAPI 文档（`https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=<model>`），2026-11-14 查阅。
+**来源。** fal 的 [Queue API](https://fal.ai/docs/documentation/model-apis/inference/queue)、[模型错误](https://fal.ai/docs/documentation/model-apis/errors)、[请求错误](https://fal.ai/docs/documentation/model-apis/request-errors)、[文件输入](https://fal.ai/docs/documentation/model-apis/fal-cdn)，以及每个模型的 OpenAPI 文档（`https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=<model>`），2026-11-14 查阅。
 
 ## 队列
 

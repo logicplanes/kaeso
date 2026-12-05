@@ -1,8 +1,15 @@
+#![allow(clippy::unwrap_used)]
+
 use std::time::Duration;
 
 use kaeso_store::StoreError;
 use kaeso_store::valkey::Invalidation;
 use kaeso_testkit::services::TestServices;
+
+const TCP: kaeso_store::pg::Tcp = kaeso_store::pg::Tcp {
+    keepalive: Some(Duration::from_secs(10)),
+    user_timeout: Some(Duration::from_secs(30)),
+};
 
 #[tokio::test]
 async fn postgres_migrations_are_idempotent_and_refuse_newer_databases() {
@@ -28,7 +35,7 @@ async fn postgres_migrations_are_idempotent_and_refuse_newer_databases() {
 #[tokio::test]
 async fn migrating_an_unreachable_postgres_is_an_outage_to_retry() {
     let url = secrecy::SecretString::from("postgres://kaeso:kaeso@127.0.0.1:1/kaeso");
-    let pool = kaeso_store::pg::connect(&url, 1).unwrap();
+    let pool = kaeso_store::pg::connect(&url, 1, TCP).unwrap();
     let err = kaeso_store::pg::migrate(&pool).await.unwrap_err();
     assert!(matches!(err, StoreError::Postgres(_)), "{err:?}");
     assert!(err.is_unavailable(), "{err:?}");
@@ -120,6 +127,7 @@ async fn clickhouse_migrations_create_the_log_tables_once() {
             "kaeso_migrations",
             "request_content",
             "request_content_part",
+            "request_feedback",
             "request_log",
             "tool_call_content",
             "tool_calls"
@@ -228,7 +236,7 @@ async fn timings_logged_in_whole_milliseconds_read_as_microseconds_without_rewri
 #[tokio::test]
 async fn an_abandoned_lock_holder_releases_the_lock() {
     let s = TestServices::start().await;
-    let pool = kaeso_store::pg::connect(&s.pg_url, 1).unwrap();
+    let pool = kaeso_store::pg::connect(&s.pg_url, 1, TCP).unwrap();
     let id = kaeso_store::pg::locks::JOBS_BASE + 99;
     let entered = std::sync::Arc::new(tokio::sync::Notify::new());
     let signal = entered.clone();
@@ -272,7 +280,7 @@ async fn an_abandoned_lock_holder_releases_the_lock() {
 #[tokio::test]
 async fn work_under_a_lock_can_use_the_whole_pool() {
     let s = TestServices::start().await;
-    let pool = kaeso_store::pg::connect(&s.pg_url, 1).unwrap();
+    let pool = kaeso_store::pg::connect(&s.pg_url, 1, TCP).unwrap();
     let id = kaeso_store::pg::locks::JOBS_BASE + 98;
     kaeso_store::pg::with_advisory_lock(&pool, id, || kaeso_store::pg::ping(&pool))
         .await
@@ -415,6 +423,7 @@ async fn an_sso_domain_signs_in_through_one_organization() {
     }
     let connection = |org_id| oidc::Connection {
         org_id,
+        protocol: oidc::OIDC.to_owned(),
         issuer: "https://idp.example.com".into(),
         client_id: "kaeso".into(),
         secret_ciphertext: vec![1],
@@ -992,5 +1001,191 @@ async fn a_grok_account_can_lose_its_api_access() {
             .is_err(),
         "an account stops only for a known reason"
     );
+    s.cleanup().await;
+}
+
+async fn database_of(s: &TestServices) -> (sqlx::PgConnection, String) {
+    use secrecy::ExposeSecret;
+    use sqlx::Connection;
+    let mut admin = sqlx::PgConnection::connect(s.pg_url.expose_secret())
+        .await
+        .unwrap();
+    let database = sqlx::query_scalar("SELECT current_database()")
+        .fetch_one(&mut admin)
+        .await
+        .unwrap();
+    (admin, database)
+}
+
+async fn new_sessions_read_only(admin: &mut sqlx::PgConnection, database: &str, read_only: bool) {
+    let change = if read_only {
+        "SET default_transaction_read_only = on"
+    } else {
+        "RESET default_transaction_read_only"
+    };
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "ALTER DATABASE \"{database}\" {change}"
+    )))
+    .execute(admin)
+    .await
+    .unwrap();
+}
+
+// A standby still answers, and would serve reads, until a write is refused on it.
+#[tokio::test]
+async fn a_pool_and_its_locks_keep_no_connection_to_a_server_that_takes_no_writes() {
+    let s = TestServices::start().await;
+    let (mut admin, database) = database_of(&s).await;
+    new_sessions_read_only(&mut admin, &database, true).await;
+    let pool = kaeso_store::pg::connect(&s.pg_url, 2, TCP).unwrap();
+    let err = kaeso_store::pg::ping(&pool).await.unwrap_err();
+    assert!(
+        matches!(err, StoreError::Postgres(sqlx::Error::PoolTimedOut)),
+        "{err:?}"
+    );
+    let id = kaeso_store::pg::locks::JOBS_BASE + 97;
+    let locked = kaeso_store::pg::try_with_advisory_lock(&pool, id, || async { Ok(()) })
+        .await
+        .unwrap_err();
+    assert!(locked.is_unavailable(), "{locked:?}");
+    new_sessions_read_only(&mut admin, &database, false).await;
+    sqlx::raw_sql("CREATE TABLE written (x int)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    s.cleanup().await;
+}
+
+// A refused write makes every pool in the process check its older connections, so a test that
+// expects its own first write to be refused can't overlap another test's refusal.
+static REFUSALS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[tokio::test]
+async fn a_write_refused_as_read_only_replaces_every_connection_opened_before_it() {
+    let _alone = REFUSALS.lock().await;
+    let s = TestServices::start().await;
+    let pool = kaeso_store::pg::connect(&s.pg_url, 3, TCP).unwrap();
+    let mut held = Vec::new();
+    for _ in 0..3 {
+        held.push(pool.acquire().await.unwrap());
+    }
+    for conn in &mut held {
+        sqlx::raw_sql("SET default_transaction_read_only = on")
+            .execute(&mut **conn)
+            .await
+            .unwrap();
+    }
+    drop(held);
+    let refused: StoreError = sqlx::raw_sql("CREATE TABLE refused (x int)")
+        .execute(&pool)
+        .await
+        .unwrap_err()
+        .into();
+    assert!(refused.is_unavailable(), "{refused:?}");
+    assert!(!refused.lost_connection(), "the server carried out nothing");
+    for n in 1..=3 {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE TABLE written_{n} (x int)"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap_or_else(|e| panic!("write {n} reached a read-only connection: {e}"));
+    }
+    pool.close().await;
+    s.cleanup().await;
+}
+
+async fn idle_reaches(pool: &sqlx::PgPool, n: usize) {
+    let back = tokio::time::timeout(Duration::from_secs(5), async {
+        while pool.num_idle() < n {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    assert!(back.is_ok(), "{n} connections back in the pool");
+}
+
+// Older connections may reach different servers, as when the address already led some of them
+// to the new primary before the old one came back as a standby: a writable one passing the check
+// must not leave a read-only one in the pool.
+#[tokio::test]
+async fn a_writable_older_connection_leaves_no_read_only_one_in_the_pool() {
+    let _alone = REFUSALS.lock().await;
+    let s = TestServices::start().await;
+    let pool = kaeso_store::pg::connect(&s.pg_url, 3, kaeso_store::pg::Tcp::default()).unwrap();
+    let mut standby = pool.acquire().await.unwrap();
+    let primary = pool.acquire().await.unwrap();
+    let mut also_standby = pool.acquire().await.unwrap();
+    for conn in [&mut standby, &mut also_standby] {
+        sqlx::raw_sql("SET default_transaction_read_only = on")
+            .execute(&mut **conn)
+            .await
+            .unwrap();
+    }
+    // The idle queue hands connections out in the order they came back.
+    for (n, conn) in [standby, primary, also_standby].into_iter().enumerate() {
+        drop(conn);
+        idle_reaches(&pool, n + 1).await;
+    }
+    let refused = StoreError::from(
+        sqlx::raw_sql("CREATE TABLE refused (x int)")
+            .execute(&pool)
+            .await
+            .unwrap_err(),
+    );
+    assert!(refused.is_unavailable(), "{refused:?}");
+    idle_reaches(&pool, 3).await;
+    let read: i32 = sqlx::query_scalar("SELECT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(read, 1);
+    idle_reaches(&pool, 3).await;
+    sqlx::raw_sql("CREATE TABLE written (x int)")
+        .execute(&pool)
+        .await
+        .unwrap_or_else(|e| panic!("the write reached the other read-only connection: {e}"));
+    pool.close().await;
+    s.cleanup().await;
+}
+
+// A server that stops reading what it is sent, so the statement can't be sent whole; the kernel
+// keeps it waiting for good unless the user timeout bounds it.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_statement_its_server_stops_taking_in_fails_within_the_tcp_user_timeout() {
+    use secrecy::ExposeSecret;
+    let s = TestServices::start().await;
+    let proxy =
+        kaeso_testkit::faults::FaultProxy::start(&kaeso_testkit::services::postgres_url()).await;
+    let url = secrecy::SecretString::from(proxy.url(s.pg_url.expose_secret()));
+    let tcp = kaeso_store::pg::Tcp {
+        keepalive: Some(Duration::from_secs(1)),
+        user_timeout: Some(Duration::from_secs(2)),
+    };
+    let pool = kaeso_store::pg::connect(&url, 1, tcp).unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    proxy.pause();
+    // Larger than what the kernels and the pool's socket buffer between them.
+    let long = "x".repeat(32 * 1024 * 1024);
+    let started = std::time::Instant::now();
+    let sent = tokio::time::timeout(
+        Duration::from_secs(20),
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SELECT length('{long}')"))).execute(&mut *conn),
+    )
+    .await
+    .expect("the statement its server stopped taking in ended");
+    drop(conn);
+    let err = StoreError::from(sent.unwrap_err());
+    assert!(err.lost_connection() && err.is_unavailable(), "{err:?}");
+    assert!(
+        started.elapsed() < Duration::from_secs(8),
+        "took {:?}",
+        started.elapsed()
+    );
+    proxy.pass();
+    kaeso_store::pg::ping(&pool).await.unwrap();
+    pool.close().await;
     s.cleanup().await;
 }

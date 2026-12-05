@@ -48,6 +48,9 @@ pub struct OrgView {
     pub require_sso: bool,
     #[doc = "The longest lifetime of new API keys, in days; `null` for no limit."]
     pub max_key_lifetime_days: Option<i32>,
+    #[doc = "The networks its API keys may be used from, in CIDR notation; empty for\n\
+        every address."]
+    pub allowed_networks: Vec<String>,
     #[doc = "The org preset of SSO users who arrive without an invite; `null`: invite only."]
     pub sso_default_preset: Option<String>,
     #[doc = "The picture's address, under `me/avatars`; `null` without one."]
@@ -83,6 +86,7 @@ impl OrgView {
             require_2fa: o.require_2fa,
             require_sso: o.require_sso,
             max_key_lifetime_days: o.max_key_lifetime_days,
+            allowed_networks: crate::platform::networks::shown(&o.allowed_networks),
             sso_default_preset: o.sso_default_preset.clone(),
             avatar_url: crate::platform::views::avatar_url(o.avatar.as_deref()),
             currency: o.currency.clone(),
@@ -207,6 +211,11 @@ pub async fn update(
     // Limits load with their organization's time zone, so a new one moves every window.
     if org.limits_time_zone != before.limits_time_zone {
         crate::services::limits::forget_all_of_org(&state, org.id).await?;
+    }
+    if org.currency != before.currency {
+        for p in crate::platform::response_cache::projects_of(&state, org.id).await? {
+            crate::services::response_cache::forget(&state, p).await;
+        }
     }
     for project in changed {
         match project {

@@ -1,7 +1,7 @@
 ---
 title: Account and language
 description: Keep your account secure, sign out other browsers, and choose your theme and language.
-order: 11
+order: 19
 ---
 
 Your account is under **Account**, in the menu at the foot of the sidebar. It has these pages:
@@ -65,7 +65,7 @@ A session ends after 7 days without use, and after 30 days at most.
 
 ## Manage your agents
 
-At the top, **Agents** shows the MCP server's address with the marks of Claude, Cursor and GitHub Copilot; each opens how to add the server to that client. For Claude, **Add to Claude** adds it as a custom connector to claude.ai, the desktop and mobile apps and Cowork, and a command adds it to Claude Code. Below, it lists every agent you authorized: its name and model family, a summary of its rights, the organizations it can reach, and when it was created and last used. Choose an agent to open its page, where you can:
+At the top, **Agents** shows the MCP server's address with the marks of Claude, Grok Build (formerly Cursor) and GitHub Copilot; each opens how to add the server to that client. For Claude, **Add to Claude** adds it as a custom connector to claude.ai, the desktop and mobile apps and Cowork, and a command adds it to Claude Code. Below, it lists every agent you authorized: its name and model family, a summary of its rights, the organizations it can reach, and when it was created and last used. Choose an agent to open its page, where you can:
 
 - rename it;
 - change its rights in the same editor as the consent page, then choose **Save rights**;
@@ -161,6 +161,10 @@ Under **Appearance**:
 - **Language** is automatic, English, Deutsch or 简体中文. Automatic follows your browser's language, or English when the console doesn't have it. Kaeso saves the choice to your account, so it follows you to other browsers, and emails from Kaeso use it too.
 
 Product names and model ids stay as they are in every language.
+
+## Send feedback
+
+**Send feedback**, in the same menu, tells Kaeso's maintainers about a problem or an idea. Choose **Problem**, **Idea** or **Something else**, write up to 2,000 characters, and decide whether they may answer you by email and whether to attach technical details: the version, how Kaeso runs, your browser and system, and the page without ids. **What's sent** shows the exact text before you send it. It goes through your install to `update.kaeso.app` and takes about a second; the dialog then shows its reference. Instance admins can turn it off ([feedback from the console](../self-hosting/feedback.md)).
 
 ## Leave an organization or delete your account
 

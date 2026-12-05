@@ -150,7 +150,16 @@ async fn a_repeated_request_is_answered_from_the_cache_at_no_provider_cost() {
     );
     assert_eq!(second.header("kaeso-cost"), Some("0"));
     assert_eq!(text(&second), text(&first));
-    assert_eq!(second.json()["usage"], first.json()["usage"]);
+    let (mut was, mut now) = (
+        first.json()["usage"].clone(),
+        second.json()["usage"].clone(),
+    );
+    assert!(was["cost"].as_f64().is_some_and(|c| c > 0.0), "{was}");
+    assert_eq!(now["cost"], 0, "{now}");
+    for usage in [&mut was, &mut now] {
+        usage.as_object_mut().unwrap().remove("cost");
+    }
+    assert_eq!(now, was);
     assert_eq!(env.mock.received().len(), 1, "the provider was called once");
 
     let logs = logged(&env, "").await;

@@ -144,6 +144,12 @@ async fn a_member_streams_responses_events_from_either_provider() {
     assert_eq!(o.status, 200);
     assert!(o.stream);
     assert_eq!(o.user_agent.as_deref(), Some("Kaeso console test"));
+    let logged = kaeso_server::services::usage::costed(&o).1.normalize();
+    assert_eq!(
+        done["response"]["usage"]["cost"],
+        serde_json::from_str::<Value>(&logged.to_string()).unwrap(),
+        "the playground's reply says its cost"
+    );
     assert_eq!(o.usage.unwrap().output_tokens, 18);
 
     let turn = json!({
@@ -1126,7 +1132,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
     let mut lines = csv.lines();
     assert!(
         lines.next().unwrap().ends_with(
-            ",usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort"
+            ",usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run"
         )
     );
     let row = lines.next().unwrap();
@@ -1150,6 +1156,10 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
         client_version,
         guardrails,
         reasoning_effort,
+        _feedback,
+        prompt,
+        prompt_version,
+        _eval_run,
     ] = rest.split(',').collect::<Vec<_>>()[..]
     else {
         panic!("{row}");
@@ -1177,6 +1187,7 @@ async fn playground_requests_are_charged_and_logged_as_the_members() {
         "the console's user agent is no known client: {row}"
     );
     assert_eq!(guardrails, "\"\"", "the project uses no guardrails: {row}");
+    assert_eq!((prompt, prompt_version), ("\"\"", ""), "no prompt: {row}");
     assert_eq!(
         reasoning_effort, "\"\"",
         "the request asked for no effort: {row}"

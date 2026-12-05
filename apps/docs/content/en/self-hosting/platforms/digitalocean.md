@@ -26,7 +26,7 @@ Both specs leave these values empty:
 
 | Value | What to enter |
 | --- | --- |
-| `KAESO_MASTER_KEYS` | A master key from `docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate`, also kept in a password manager |
+| `KAESO_MASTER_KEYS` | A master key from `docker run --rm --log-driver none ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate`, also kept in a password manager |
 | `KAESO_SETUP_EMAIL` | Your address; the gateway emails the setup link there |
 | `KAESO_SMTP_HOST`, `KAESO_SMTP_USER`, `KAESO_SMTP_PASSWORD`, `KAESO_SMTP_FROM` | Your SMTP server ([email](../email.md)) |
 | `KAESO_CLICKHOUSE_URL` | A ClickHouse HTTP URL with user and password for request logs, or empty to keep them off |
@@ -38,7 +38,8 @@ Both specs leave these values empty:
 1. Generate a master key, and keep it in a password manager:
 
    ```bash
-   docker run --rm ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
+   docker run --rm --log-driver none \
+     ghcr.io/logicplanes/kaeso-gateway:{{version}} master-key generate
    ```
 
 2. Open [Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/logicplanes/kaeso/tree/prod&refcode=881255e24b11). App Platform reads the spec from the branch `prod`, which holds the latest release.

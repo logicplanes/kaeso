@@ -7,7 +7,7 @@ import { Text } from "../text/text.js";
 export const KAESO_PAGE_HEADER_VARIANTS = {
   size: {
     md: {
-      classes: "min-h-52 flex-wrap gap-x-12 gap-y-8 px-24 py-10 sm:h-52 sm:flex-nowrap sm:py-0",
+      classes: "min-h-52 flex-wrap gap-x-12 gap-y-8 px-gutter py-10 sm:h-52 sm:flex-nowrap sm:py-0",
       description:
         "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); on a phone the actions sit beside a title that fits and under one that doesn't, wrap rather than run off the edge, and the tabs take a row of their own",
     },
@@ -33,8 +33,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
         <div className="flex min-w-0 flex-auto shrink-4 items-center gap-x-12 max-sm:min-w-96 sm:contents">
           {start}
           {title && (
-            // flex-initial alone would shrink the title no faster than the tabs, cutting the last tab while letters remain.
-            <Heading className="flex min-w-0 flex-auto items-center gap-8 text-title-sm font-semibold text-fg sm:flex-initial sm:shrink-1000">
+            <Heading className="flex min-w-0 flex-auto items-center gap-8 text-title-sm font-semibold text-fg sm:flex-initial">
               {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
               <Text truncate variant="title-sm" tone="inherit">
                 {title}
@@ -43,7 +42,9 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
           )}
         </div>
       )}
-      {tabs && <div className="order-last min-w-0 basis-full sm:order-none sm:ml-8 sm:basis-auto">{tabs}</div>}
+      {/* From sm up the tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
+          short to make room for a tab; they scroll from there, and only a title that would leave them under 160px gives way. */}
+      {tabs && <div className="order-last min-w-160 basis-full sm:order-none sm:ml-8 sm:flex-1">{tabs}</div>}
       <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-8">{actions}</div>
     </header>
   );

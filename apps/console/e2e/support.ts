@@ -61,16 +61,28 @@ export const OWNER = { name: "Ada Okafor", email: "owner@example.com", org: "Nor
 export const PASSWORD = "correct horse battery staple";
 export const NEW_PASSWORD = "a different horse battery";
 
+// The gateway refuses sensitive changes without a sign-in from the last 15 minutes (`RECENT_SIGN_IN`), and one
+// worker runs a whole CI part, so the owner's session is reused only while it stays that recent through the test.
+const RECENT_SIGN_IN_MS = 15 * 60_000;
+
 let ownerCookies: Cookie[] | null = null;
+
+async function signedInRecently(page: Page): Promise<boolean> {
+  const answer = await page.request.get("/platform/v1/auth/session");
+  if (!answer.ok()) return false;
+  const { session } = (await answer.json()) as { session: { signed_in_at: string } };
+  return Date.now() - Date.parse(session.signed_in_at) + test.info().timeout < RECENT_SIGN_IN_MS;
+}
 
 export async function signInAsOwner(page: Page): Promise<void> {
   if (ownerCookies) {
     await page.context().addCookies(ownerCookies);
-    await page.goto("/");
-    const shell = page.getByRole("navigation", { name: "Console" });
-    const signIn = page.getByRole("heading", { name: "Sign in", exact: true });
-    await expect(shell.or(signIn)).toBeVisible();
-    if (await shell.isVisible()) return;
+    if (await signedInRecently(page)) {
+      await page.goto("/");
+      await expectSignedIn(page);
+      return;
+    }
+    await page.context().clearCookies();
   }
   await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
   await expectSignedIn(page);

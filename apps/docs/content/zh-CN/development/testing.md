@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso -- openapi | diff - openapi.json
+cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 ```
 
 然后针对改动的部分运行：
@@ -84,7 +84,7 @@ node apps/console/scripts/stack.mjs up --e2e
 KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 ```
 
-各个 spec 前后依赖，从设置实例的 `01-public` 开始。CI 分五部分运行它们；除非 `.github/workflows/ci.yml` 中的 `PART_1`、`PART_2`、`PART_3` 或 `PART_4` 列出了新的 spec，它都会在第 5 部分运行。浏览器报告的任何错误（包括 `console.error`）都会让测试失败，所以 spec 从 `apps/console/e2e/support.ts` 导入 `test` 和 `expect`。
+各个 spec 前后依赖，从设置实例的 `01-public` 开始。CI 分五部分运行它们；除非 `.github/workflows/ci.yml` 中的 `PART_1`、`PART_2`、`PART_3` 或 `PART_4` 列出了新的 spec，它都会在第 5 部分运行。各部分的耗时应大致相同。自带数据的 spec 可以在任何部分运行，所以较长的 spec 会拆分成多个文件，并列在较短的部分中，例如手机宽度和布局偏移检查就按区域和宽度拆分。浏览器报告的任何错误（包括 `console.error`）都会让测试失败，所以 spec 从 `apps/console/e2e/support.ts` 导入 `test` 和 `expect`。
 
 ### 文档站点
 
@@ -116,7 +116,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | 每个依赖的许可证、安全公告、禁用项和来源（`deny.toml`） |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP 更严格的政策：库中不允许运行时或 HTTP crate |
 | `cargo sqlx prepare --workspace --check` | `.sqlx/` 中的离线查询数据与查询一致 |
-| `cargo run -q -p kaeso -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
+| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
 
 覆盖率命令是 `.cargo/config.toml` 中的别名，该文件也包含它们的阈值和排除的文件。需要数据库的测试在数据库不可用时会失败，而不是跳过。
 
@@ -152,6 +152,29 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `crates/kaeso-mail/src/snapshots/` | 每封邮件的文本和 HTML | |
 
 另有三个测试守护文本。`crates/kaeso-server/tests/server/error_copy.rs` 按照[错误文案规则](architecture/gateway.md#错误消息)检查 Platform API 可能发送的每条消息。`crates/xtask/tests/docs_paths.rs` 检查根目录以及 `crates/`、`deploy/`、`e2e/`、`fuzz/` 和 `.github/` 中 Markdown 文件里的每个仓库路径和相对链接都指向存在的内容。`crates/kaeso-core/tests/supported_providers.rs` 检查[支持的服务商](../concepts/supported-providers.md)在每种语言中都列出了 `PROVIDERS` 中的每个服务商及其格式和主机，因此添加服务商时要在那里添加一行。
+
+### 稳定性测试套件
+
+`crates/kaeso-server/tests/server/stability` 让长时间运行、在后台运行或跨多个网关运行的功能经受线上安装会遇到的故障：
+
+- 服务商挂起、缓慢输出、断开连接或成批拒绝；
+- PostgreSQL、ClickHouse 和 Valkey 停止应答、拒绝连接、发生故障切换或丢失应答；
+- 网关在操作中途崩溃，以及两个网关争抢同一项工作。
+
+每个场景都检查同样的内容：每个状态都在限定时间内结束，不会重复计费或漏计费，取消后不再发送任何请求，Platform API 显示的就是存储的内容。运行 `cargo test -p kaeso-server --test server stability::` 即可执行。
+
+| 工具 | 作用 |
+| --- | --- |
+| `kaeso_testkit::faults::FaultProxy` | 位于任意服务器前的 TCP 代理。它可以放行、拒绝、暂停、延迟或缓慢传递字节，断开已打开的连接，像故障切换那样冻结它们而让新连接通过，像卡住的服务器那样在某个请求之后不再接收该连接发来的数据，或者放行一个请求后丢失其应答 |
+| `Stores` 和 `env_through` | 每个存储前各有一个故障代理，网关通过它们访问存储，而测试直接读取存储 |
+| `Isolated` | 同一安装中运行在独立运行时上的另一个网关。`crash()` 会像进程被杀死那样结束它，测试据此检查另一个网关接管了什么 |
+| 模拟服务商的标记 | 让服务商在应答前或流中途挂起、缓慢输出、断开连接或成批失败（[SDK 测试套件](#sdk-测试套件)） |
+
+耗时数分钟的场景（例如包含 10,000 个条目的评估）标记为 `#[ignore = "stability: nightly"]`。每个拉取请求都会随网关测试运行其余场景。**Stability** 工作流每晚以及每次推送到 `prod` 时运行全部场景，与此命令相同：
+
+```bash
+cargo nextest run --profile stability -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'
+```
 
 ## 端到端测试
 
@@ -227,10 +250,14 @@ e2e/.venv/bin/pytest -q e2e/sdk
 | 提示中的 `[mock:delta=C]` 与 `[mock:gen=N]` | 让编造的回复中每个文本增量至少有 C 个字符，而不是 16 个 |
 | 提示中的 `[mock:events=N]` | 只发送流 fixture 的前 N 个事件并在那里结束流；与 `[mock:cut]` 一起使用时，连接在这些事件之后断开，而不是在流的一半之后 |
 | 提示中的 `[mock:tag=NAME]` | 为流命名，使 `MockProvider::closed_at(NAME)` 返回它在结束前被关闭的时间 |
+| 提示中的 `[mock:stall]` | 完整回复永不回答；流在第一个事件后停止且永不结束 |
+| 提示中的 `[mock:slow=MS]` | 在流的第一个事件之后，每个事件前等待 MS 毫秒 |
+| 提示中的 `[mock:silence=MS]` | 在流的第一个事件之后等待一次 MS 毫秒 |
 | 提示中的 `[mock:fail=MODEL FIXTURE]` | 用该错误 fixture 回答发往该模型的请求；`stall` 永不回答，第三部分以毫秒为单位时会延迟这么久再回答 |
 | 提示中的 `[mock:flaky=NAME N FIXTURE]` | 让携带它的前 N 个请求以该错误 fixture 失败（`drop` 表示连接中断），之后的请求正常回答 |
 | 提示中的 `[mock:key-fail=PART FIXTURE]` | 让服务商密钥包含 PART 的请求失败，使密钥池中的一个密钥失败而另一个正常回答 |
 | 批处理文件中的 `[mock:batch-running]`、`[mock:batch-fail]` | 让批处理保持运行，或用 400 回答该行 |
+| xAI 视频或 ElevenLabs 图片生成提示词中的 `[mock:job=running]`、`[mock:job=unanswered]` | 每次询问该任务时都回答它仍在运行，或对它的每次询问都回答 503 |
 | 以 `unserved-` 开头的模型 ID | 该格式的“模型不存在”错误 |
 | 服务商密钥中的 `[mock:gate=NAME]` | 挂起 `GET /v1/models` 和 `GET /v1/models/{id}` |
 | 服务商密钥中的 `[mock:models=absent]` | 两个模型端点都只返回一个裸 404 |
@@ -259,6 +286,8 @@ e2e/.venv/bin/pytest -q e2e/install
 
 该套件构建网关、模拟服务商、控制台和更新器的镜像，并以 `e2e/install` 中的覆盖配置从干净状态运行 `deploy/compose.yaml`。它完成首次启动设置，并用两个 SDK 调用该实例。它还检查 PostgreSQL 和 ClickHouse 没有授予网关不需要的权限，以及 Valkey 会拒绝不带密码的连接。
 
+它还用上一个版本发布的 `compose.yaml` 启动该版本，再用当前构建替换它，一次手动进行，一次通过更新器的运行器进行。第三次运行会为切换停止该版本，再回退到它，就像更新器在切换失败时所做的那样。期间任何服务都不得变为不健康，之前的会话、密钥和请求日志必须仍然可用。
+
 和真实实例一样，控制台镜像同时运行 Caddy。`KAESO_TEST_GATEWAY_IMAGE`、`KAESO_TEST_MOCK_IMAGE`、`KAESO_TEST_CONSOLE_IMAGE` 和 `KAESO_TEST_UPDATER_IMAGE` 使用已经构建好的镜像。
 
 ### Kubernetes 测试
@@ -271,7 +300,7 @@ e2e/.venv/bin/pytest -q e2e/kubernetes
 
 ## 模糊测试
 
-`fuzz/` 为每个 KPP 解码器提供一个 [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) 目标 `decode_<dialect>`，为 SSE 解析器提供目标 `sse`，为 MCP 消息提供目标 `mcp`，为音频时长探测提供目标 `audio_length`，并为图片尺寸探测提供目标 `image_size`。解码器目标检查每个解码器接受任意字节都不会 panic，并且把结果编码为每种方言时也不会 panic。`sse` 目标检查无论输入如何切分，解析器都产生相同的条目。`mcp` 目标检查 Kaeso 读取的每条消息都能完整写回（重命名其工具之后也是如此），并且请求头的值解码后与编码前一致；它的种子语料是 `crates/kaeso-mcp/fixtures`。`audio_length` 目标检查任意字节要么得出不超过一天的时长，要么没有结果，且读取从不超出其上限。`image_size` 目标检查读出的尺寸从不为零，且再次读取时保持不变。`fuzz/` 是一个独立的 Cargo 工作区，因此 `libfuzzer-sys` 永远不会进入库 crate。
+`fuzz/` 为每个 KPP 解码器提供一个 [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) 目标 `decode_<dialect>`，为 SSE 解析器提供目标 `sse`，为 MCP 消息提供目标 `mcp`，为音频时长探测提供目标 `audio_length`，并为图片尺寸探测提供目标 `image_size`。解码器目标检查每个解码器接受任意字节都不会 panic，并且把结果编码为每种方言时也不会 panic。`sse` 目标检查无论输入如何切分，解析器都产生相同的条目。`mcp` 目标检查 Kaeso 读取的每条消息都能完整写回（重命名其工具之后也是如此），并且请求头的值解码后与编码前一致；它的种子语料是 `crates/kaeso-mcp/fixtures`。`audio_length` 目标检查任意字节要么得出不超过一天的时长，要么没有结果，且读取从不超出其上限。`image_size` 目标检查读出的尺寸从不为零，且再次读取时保持不变。`decode_openai_realtime` 目标检查任意文本要么被读作实时事件，要么以 `error` 事件被拒绝，并且 `session.update` 写回后与读入时一致。`fuzz/` 是一个独立的 Cargo 工作区，因此 `libfuzzer-sys` 永远不会进入库 crate。
 
 每项变更都会检查这些目标能够构建，并且通过格式和 lint 检查：
 
@@ -331,9 +360,10 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 
 端到端分片失败时，**End-to-end console report** 或 **End-to-end showcase report** 作业会把各分片的结果合并成一份 HTML 报告，即制品 `playwright-console` 或 `playwright-showcase`。
 
-有三个工作流按计划运行：
+有四个工作流按计划运行：
 
 - **Fuzz** 每晚运行，见[模糊测试](#模糊测试)。
+- **Stability** 每晚以及每次推送到 `prod` 时运行：完整的[稳定性测试套件](#稳定性测试套件)，包括耗时数分钟的场景。
 - **Audits** 每周一运行：对工作区和 KPP 运行 `cargo deny check`，并对所有依赖（包括开发依赖）运行 `pnpm audit --audit-level high`。这样即使没有任何改动，新的安全公告也会被发现。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
 

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::ClickHouse;
+use super::{Bounded, ClickHouse};
 use crate::StoreError;
 
 /// How often at most a gateway writes a part again that it wrote before, to move its
@@ -141,6 +141,7 @@ pub async fn bodies(
         .bind(project)
         .bind(hex)
         .fetch_all::<Found>()
+        .bounded(ch)
         .await?;
     Ok(found.into_iter().map(|f| (f.hash, f.body)).collect())
 }

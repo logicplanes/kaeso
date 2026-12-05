@@ -131,9 +131,10 @@ describe("KeysPage", () => {
     projectData({ members: [projectMember()], accounts: [serviceAccount()] });
     const { user } = await renderApp(projectPath("keys?owner=user:usr_grace"));
 
-    expect(await screen.findByText("No keys for this filter")).toBeInTheDocument();
+    expect(await screen.findByText("No keys match these filters")).toBeInTheDocument();
+    expect(screen.getByText("Remove a filter or clear the search to see more keys.")).toBeInTheDocument();
     expect(keyRequests()).toContainEqual({ user: "usr_grace", include_archived: "true", limit: "100" });
-    await user.click(screen.getByRole("button", { name: "Clear filter" }));
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("No keys yet")).toBeInTheDocument();
     expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "100" });
   });
@@ -143,7 +144,7 @@ describe("KeysPage", () => {
     projectData({ accounts: [serviceAccount()] });
     await renderApp(projectPath("keys?owner=sa:sa_deploy&scope=all"));
 
-    expect(await screen.findByText("No keys for this filter")).toBeInTheDocument();
+    expect(await screen.findByText("No keys match these filters")).toBeInTheDocument();
     expect(keyRequests()).toContainEqual({ service_account: "sa_deploy", include_archived: "true", limit: "100" });
     expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
   });
@@ -228,6 +229,20 @@ describe("KeysPage", () => {
     expect(create[0]).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("holds the owner picker's place while the members load, so the sort and the search never move", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/members", () => late);
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "Whose keys" });
+    answer(listed([projectMember()]));
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/members")).toHaveLength(1));
+    expect(screen.getByRole("combobox", { name: "Whose keys" })).toBe(picker);
+  });
+
   it("hides the owner picker when members and service accounts can't be seen", async () => {
     signedIn({ projectRights: without("project.members.view", "service_accounts.view") });
     projectData({ keys: [apiKey({ principal: { kind: "user", id: "usr_grace" } })] });
@@ -296,8 +311,9 @@ describe("KeysPage", () => {
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Keys" })).getAllByRole("row")).toHaveLength(1));
     await user.clear(searchBox);
     await user.type(searchBox, "nothing");
-    expect(await screen.findByText("No keys for this filter")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear filter" }));
+    expect(await screen.findByText("No keys match “nothing”")).toBeInTheDocument();
+    expect(screen.getByText("Search by another name or the start of a key.")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("grid", { name: "Keys" })).getByRole("button", { name: "Clear search" }));
     expect(searchBox).toHaveValue("");
     await user.type(searchBox, "ci");
     await user.click(screen.getByRole("button", { name: "Clear search" }));

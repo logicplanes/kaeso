@@ -175,6 +175,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
     else setSearch({ [SEARCH_OF[id as ToolFilterId]]: v, call: undefined });
   };
   const filtered = filterDefs.some((f) => f.value !== undefined);
+  const clearFilters = () => setSearch(Object.assign({ call: undefined }, ...TOOL_FILTER_IDS.map((id) => ({ [SEARCH_OF[id]]: undefined }))));
 
   const anyReported = reported || rows.some((r) => r.source_id);
   // Built again only when what they show changes: opening a call or a live row arriving keeps the columns, so the table
@@ -285,24 +286,23 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
             error={calls.isError && !unavailable && rows.length === 0 ? t("logs.tools.loadFailed", "Tool calls couldn't load") : undefined}
             onRetry={() => void calls.refetch()}
             empty={
-              <Empty
-                size="md"
-                icon={filtered && !unavailable ? icons.search : icons.tools}
-                title={
-                  unavailable
-                    ? t("logs.unavailable", "Request logs are unavailable for now")
-                    : filtered
-                      ? t("logs.tools.noMatch", "No tool calls match these filters")
-                      : t("logs.tools.empty", "No tool calls in this range")
-                }
-                description={
-                  unavailable
-                    ? t("logs.unavailableHint", "Usage and limits still work.")
-                    : filtered
-                      ? t("logs.noMatchHint", "Remove a filter or widen the time range.")
-                      : t("logs.tools.emptyHint", "Calls appear here as clients use the project's MCP portal.")
-                }
-              />
+              unavailable ? (
+                <Empty
+                  title={t("logs.unavailable", "Request logs are unavailable for now")}
+                  description={t("logs.unavailableHint", "Usage and limits still work.")}
+                />
+              ) : filtered ? (
+                <Empty
+                  title={t("logs.tools.noMatch", "No tool calls match these filters")}
+                  description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
+                  actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+                />
+              ) : (
+                <Empty
+                  title={t("logs.tools.empty", "No tool calls in this range")}
+                  description={t("logs.tools.emptyHint", "Calls appear here as clients use the project's MCP portal.")}
+                />
+              )
             }
             hasMore={hasNextPage}
             loadingMore={calls.isFetchingNextPage}

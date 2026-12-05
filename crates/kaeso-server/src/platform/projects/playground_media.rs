@@ -385,6 +385,7 @@ async fn send_as(
         elevenlabs: call.elevenlabs,
         video: call.video,
         generation: None,
+        eval_run: None,
     };
     Ok(pipeline::serve_with(state, incoming, answer_with(ask)).await)
 }
@@ -924,6 +925,7 @@ mod tests {
             model_id: id.to_owned(),
             fields,
             transcribes_only: false,
+            family: None,
         }
     }
 

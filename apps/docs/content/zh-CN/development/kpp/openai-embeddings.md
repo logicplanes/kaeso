@@ -68,7 +68,7 @@ order: 8
 
 ## 模型
 
-`GET /v1/models` 和 `GET /v1/models/{model}` 在每个 OpenAI API 中都使用同一种结构。本编解码器使用 OpenAI Chat Completions 页面中[模型](openai-chat.md#模型)一节所述的共用实现对其编码和解码，fixture 位于 `fixtures/openai_chat/models/`。解码出的 extras 带有来源 `openai_embeddings`。
+`GET /v1/models` 和 `GET /v1/models/{model}` 在每个 OpenAI API 中都使用同一种结构。本编解码器使用 [OpenAI 模型列表](openai-models.md)所述的共用实现对其编码和解码，fixture 位于 `fixtures/openai_chat/models/`。解码出的 extras 带有来源 `openai_embeddings`。
 
 ## 使用此格式的服务商
 

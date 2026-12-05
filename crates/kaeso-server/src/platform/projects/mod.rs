@@ -2,6 +2,8 @@ pub mod access;
 pub mod aliases;
 pub mod audit;
 pub mod bounds;
+pub mod datasets;
+pub mod evals;
 pub mod keys;
 pub mod lifecycle;
 pub mod limits;
@@ -12,6 +14,7 @@ pub mod models;
 pub mod playground;
 pub mod playground_media;
 pub mod project;
+pub mod prompts;
 pub mod service_accounts;
 pub mod sources;
 pub mod tools;
@@ -46,6 +49,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::ProjectView), routes!(project::get)))
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(project::update)))
         .routes(s.route(Access::Project(R::SecurityKeyPolicyProjectManage), routes!(project::key_policy)))
+        .routes(s.route(Access::ProjectSession(R::SecurityAllowedNetworksProjectManage), routes!(project::allowed_networks)))
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(project::set_avatar, project::remove_avatar)))
         .routes(s.route(Access::Project(R::ProjectArchive), routes!(project::archive)))
         .routes(s.route(Access::Project(R::ProjectMembersView), routes!(members::list)))
@@ -64,11 +68,42 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::SourcesManage), routes!(sources::update)))
         .routes(s.route(Access::Project(R::SourcesManage), routes!(sources::rotate)))
         .routes(s.route(Access::Project(R::SourcesManage), routes!(sources::archive)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::list)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::create)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::get)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::update)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::archive)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::versions)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::create_version)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::version)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::set_label)))
+        .routes(s.route(Access::Project(R::PromptsManage), routes!(prompts::remove_label)))
+        .routes(s.route(Access::Project(R::PromptsView), routes!(prompts::usage)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::list)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::create)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::get)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::update)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::archive)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::list_items)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::create_item)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::upload)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::update_item)))
+        .routes(s.route(Access::Project(R::DatasetsManage), routes!(datasets::delete_item)))
+        .routes(s.route(Access::Project(R::DatasetsLogsAdd), routes!(datasets::from_logs)))
+        .routes(s.route(Access::Project(R::DatasetsView), routes!(datasets::export)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::list)))
+        .routes(s.route(Access::Project(R::EvalsRun), routes!(evals::create)))
+        .routes(s.route(Access::Project(R::EvalsRun), routes!(evals::estimate)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::get)))
+        .routes(s.route(Access::Project(R::EvalsRun), routes!(evals::cancel)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::results)))
+        .routes(s.route(Access::Project(R::EvalsView), routes!(evals::export)))
         .routes(s.route(Access::Project(R::KeysOwnCreate), routes!(keys::create)))
         .routes(s.route(Access::Project(R::ServiceAccountsKeysCreate), routes!(keys::create_for_service_account)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::list)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::get)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::rename)))
+        .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::allowed_networks)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::disable)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::enable)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::archive)))
@@ -128,10 +163,16 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(crate::platform::response_cache::clear)))
         .routes(s.route(Access::Project(R::ProjectView), routes!(crate::platform::stored_responses::get_project)))
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(crate::platform::stored_responses::update_project)))
+        .routes(s.route(Access::Project(R::ProjectView), routes!(crate::platform::usage_cost::get_project)))
+        .routes(s.route(Access::Project(R::ProjectUpdate), routes!(crate::platform::usage_cost::update_project)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::list)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::errors)))
+        .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::running::running)))
         .routes(s.route(Access::Project(R::LogsExport), routes!(crate::platform::logs::export)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::get)))
+        .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::list_feedback)))
+        .routes(s.route(Access::Project(R::LogsFeedbackManage), routes!(crate::platform::logs::set_feedback)))
+        .routes(s.route(Access::Project(R::LogsFeedbackManage), routes!(crate::platform::logs::delete_feedback)))
         .routes(s.route(Access::Project(R::LogsExport), routes!(crate::platform::tool_logs::export)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::tool_logs::list)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::tool_logs::get)))

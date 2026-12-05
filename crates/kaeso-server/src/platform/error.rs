@@ -23,6 +23,10 @@ pub enum ApiError {
     Authentication(String),
     #[error("{0}")]
     PermissionDenied(String),
+    // Answered as `PermissionDenied`; its own variant so a caller that hides what an address
+    // outside the allowed networks may not see tells it apart without reading the message.
+    #[error("{0}")]
+    AddressNotAllowed(String),
     #[error("{message}")]
     MissingRight {
         right: &'static str,
@@ -93,7 +97,9 @@ impl ApiError {
         match self {
             ApiError::InvalidRequest { .. } | ApiError::MethodNotAllowed(_) => "invalid_request",
             ApiError::Authentication(_) => "authentication",
-            ApiError::PermissionDenied(_) | ApiError::MissingRight { .. } => "permission_denied",
+            ApiError::PermissionDenied(_)
+            | ApiError::AddressNotAllowed(_)
+            | ApiError::MissingRight { .. } => "permission_denied",
             ApiError::RecentSignInRequired => "recent_sign_in_required",
             ApiError::OtherSignInRequired => "other_sign_in_required",
             ApiError::NotFound(_) => "not_found",
@@ -112,6 +118,7 @@ impl ApiError {
             ApiError::InvalidRequest { .. } => StatusCode::BAD_REQUEST,
             ApiError::Authentication(_) => StatusCode::UNAUTHORIZED,
             ApiError::PermissionDenied(_)
+            | ApiError::AddressNotAllowed(_)
             | ApiError::MissingRight { .. }
             | ApiError::RecentSignInRequired
             | ApiError::OtherSignInRequired => StatusCode::FORBIDDEN,
@@ -202,6 +209,7 @@ impl IntoResponse for ApiError {
             }
             ApiError::Authentication(m)
             | ApiError::PermissionDenied(m)
+            | ApiError::AddressNotAllowed(m)
             | ApiError::NotFound(m)
             | ApiError::MethodNotAllowed(m)
             | ApiError::Conflict(m)
@@ -241,7 +249,7 @@ impl From<kaeso_store::StoreError> for ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> ApiError {
-        kaeso_store::StoreError::Postgres(e).into()
+        kaeso_store::StoreError::from(e).into()
     }
 }
 
@@ -292,6 +300,18 @@ mod tests {
     fn answer(e: StoreError) -> (StatusCode, String) {
         let e = ApiError::from(e);
         (e.status(), e.to_string())
+    }
+
+    #[test]
+    fn an_address_outside_the_allowed_networks_answers_as_a_permission_refusal() {
+        let message = "This agent is not allowed from `192.0.2.1` here; ask an admin to add it.";
+        let typed = ApiError::AddressNotAllowed(message.to_owned());
+        let plain = ApiError::PermissionDenied(message.to_owned());
+        assert_eq!(
+            (typed.status(), typed.kind(), typed.to_string()),
+            (plain.status(), plain.kind(), plain.to_string())
+        );
+        assert_eq!(typed.status(), StatusCode::FORBIDDEN);
     }
 
     #[test]

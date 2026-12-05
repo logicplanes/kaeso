@@ -56,7 +56,7 @@ def edge(tmp_path_factory):
         run("up", "-d", "--wait", "--wait-timeout", "300")
         listed = run("ps", "--all", "--format", "json", capture_output=True).stdout
         health = {s["Service"]: s["Health"] for s in map(json.loads, listed.splitlines())}
-        printed = run("exec", "-T", "gateway", "kaeso", "setup-link", capture_output=True).stdout
+        printed = run("exec", "-T", "gateway", "kaeso-gateway", "setup-link", capture_output=True).stdout
         token = SETUP_LINK.search(printed).group(1)
         yield Install(url, token, env, run, health, work, console)
     finally:

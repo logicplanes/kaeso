@@ -313,6 +313,7 @@ fn flatten(prefix: &str, table: &Table, out: &mut Vec<(String, Value)>) {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::time::Duration;
 
     use secrecy::ExposeSecret;
 
@@ -1024,6 +1025,31 @@ mod tests {
     }
 
     #[test]
+    fn the_usage_spool_is_an_absolute_folder_or_off() {
+        let spool = |value: Option<&str>| {
+            let source = match value {
+                Some(v) => Map::minimal().set("KAESO_USAGE_SPOOL_DIR", v),
+                None => Map::minimal(),
+            };
+            load(&source).map(|c| c.usage.spool())
+        };
+        assert_eq!(
+            spool(None).unwrap(),
+            Some(PathBuf::from("/var/lib/kaeso/spool"))
+        );
+        assert_eq!(
+            spool(Some("/data/spool")).unwrap(),
+            Some(PathBuf::from("/data/spool"))
+        );
+        assert_eq!(spool(Some("off")).unwrap(), None);
+        let err = spool(Some("spool")).unwrap_err().to_string();
+        assert!(
+            err.starts_with("KAESO_USAGE_SPOOL_DIR (usage.spool_dir)"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn an_empty_kaeso_config_counts_as_unset() {
         let c = load(&Map::minimal().set("KAESO_CONFIG", "")).unwrap();
         assert_eq!(c.kpmr.interval, crate::config::KpmrInterval::Auto);
@@ -1047,6 +1073,64 @@ mod tests {
                 .unwrap_err()
                 .to_string();
             assert!(err.starts_with("KAESO_KPMR_URL (kpmr.url)"), "{err}");
+        }
+    }
+
+    #[test]
+    fn the_clickhouse_read_timeout_is_two_minutes_and_bounded() {
+        let c = load(&Map::minimal()).unwrap();
+        assert_eq!(c.clickhouse.read_timeout.as_secs(), 120);
+        for (ok, secs) in [("1s", 1), ("10m", 600), ("1h", 3600)] {
+            let c = load(&Map::minimal().set("KAESO_CLICKHOUSE_READ_TIMEOUT", ok)).unwrap();
+            assert_eq!(c.clickhouse.read_timeout.as_secs(), secs);
+        }
+        for bad in ["0s", "500ms", "3601s"] {
+            let err = load(&Map::minimal().set("KAESO_CLICKHOUSE_READ_TIMEOUT", bad))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.starts_with("KAESO_CLICKHOUSE_READ_TIMEOUT (clickhouse.read_timeout)"),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn postgres_connections_carry_keepalive_and_a_user_timeout_only_when_turned_on() {
+        let c = load(&Map::minimal()).unwrap();
+        assert_eq!(
+            c.postgres.tcp(),
+            kaeso_store::pg::Tcp::default(),
+            "a direct connection by default"
+        );
+        let on = load(
+            &Map::minimal()
+                .set("KAESO_POSTGRES_TCP_KEEPALIVE", "10s")
+                .set("KAESO_POSTGRES_TCP_USER_TIMEOUT", "30s"),
+        )
+        .unwrap();
+        assert_eq!(
+            on.postgres.tcp(),
+            kaeso_store::pg::Tcp {
+                keepalive: Some(Duration::from_secs(10)),
+                user_timeout: Some(Duration::from_secs(30)),
+            }
+        );
+        let zero = load(&Map::minimal().set("KAESO_POSTGRES_TCP_USER_TIMEOUT", "0s")).unwrap();
+        assert_eq!(zero.postgres.tcp(), kaeso_store::pg::Tcp::default());
+        for (env, key) in [
+            ("KAESO_POSTGRES_TCP_KEEPALIVE", "postgres.tcp_keepalive"),
+            (
+                "KAESO_POSTGRES_TCP_USER_TIMEOUT",
+                "postgres.tcp_user_timeout",
+            ),
+        ] {
+            let c = load(&Map::minimal().set(env, "1h")).unwrap();
+            assert!(c.postgres.tcp() != kaeso_store::pg::Tcp::default(), "{env}");
+            for bad in ["500ms", "3601s"] {
+                let err = load(&Map::minimal().set(env, bad)).unwrap_err().to_string();
+                assert!(err.starts_with(&format!("{env} ({key})")), "{err}");
+            }
         }
     }
 

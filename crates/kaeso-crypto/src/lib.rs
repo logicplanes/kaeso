@@ -4,8 +4,12 @@ mod envelope;
 mod keyring;
 mod mac;
 pub mod password;
+pub mod proof;
 mod random;
 mod rs256;
+pub mod signature;
+pub mod signing;
+pub mod tls;
 pub mod totp;
 
 pub use envelope::{Sealed, open, rewrap, seal};

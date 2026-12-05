@@ -173,7 +173,7 @@ const Root = forwardRef<HTMLDivElement, CompareGridProps>(function CompareGrid(
   return (
     <div ref={ref} role="group" aria-label={ariaLabel} className={cn("flex h-full min-h-0 min-w-0 flex-col", className)}>
       {(count > 1 || edges?.overflow) && (
-        <div className={cn("h-44 shrink-0 items-center gap-4 px-24 hairline-b", switcher)}>
+        <div className={cn("h-44 shrink-0 items-center gap-4 px-gutter hairline-b", switcher)}>
           <Button
             variant="ghost"
             icon={icons.chevronLeft}
@@ -324,7 +324,7 @@ const Column = forwardRef<HTMLElement, CompareColumnProps>(function CompareGridC
         className,
       )}
     >
-      <header className="flex h-52 min-w-0 items-center gap-4 px-24 hairline-b">
+      <header className="flex h-52 min-w-0 items-center gap-4 px-gutter hairline-b">
         <div className="flex min-w-0 flex-1 items-center">{header}</div>
         {actions}
         {onRemove && count > 1 && (
@@ -350,13 +350,13 @@ const Column = forwardRef<HTMLElement, CompareColumnProps>(function CompareGridC
           role="region"
           className="relative h-full min-h-0 overflow-y-auto overscroll-contain outline-none scrollbar-quiet scroll-fade-y"
         >
-          <div ref={content} className="flex min-h-full flex-col px-24 pt-16 pb-24">
+          <div ref={content} className="flex min-h-full flex-col px-gutter pt-16 pb-24">
             {children}
           </div>
         </div>
       </div>
       {footer !== undefined && footer !== null && (
-        <footer className="flex min-h-44 min-w-0 items-start px-24 pt-12 pb-12">
+        <footer className="flex min-h-44 min-w-0 items-start px-gutter pt-12 pb-12">
           <div className="min-w-0 px-12">{footer}</div>
         </footer>
       )}

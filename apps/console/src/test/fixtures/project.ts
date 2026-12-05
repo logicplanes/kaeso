@@ -66,6 +66,7 @@ export function serviceAccount(overrides: Partial<ServiceAccountView> = {}): Ser
 
 export function apiKey(overrides: Partial<KeyView> = {}): KeyView {
   return {
+    allowed_networks: [],
     id: "key_web",
     name: "checkout-web",
     redacted: "sk-kso-AbC123…wxyz",
@@ -160,6 +161,7 @@ export function alias(overrides: Partial<AliasView> = {}): AliasView {
     route: modelRoute("cm_sonnet"),
     models: [{ catalogue_model_id: "cm_sonnet", target: "anthropic/claude-sonnet-4-5" }],
     shadows_model: false,
+    spelled_like: [],
     created_at: NOW,
     updated_at: NOW,
     ...overrides,
@@ -258,6 +260,9 @@ export function failedLog(overrides: Partial<LogView> = {}): LogView {
     user_agent: "test",
     usage: { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, reasoning_tokens: 0, estimated: false },
     fallbacks: [],
+    route_choices: [],
+    prompt: null,
+    feedback: [],
     tags: [],
     guardrails: [],
     ...overrides,

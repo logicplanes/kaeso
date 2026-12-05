@@ -1,7 +1,9 @@
 pub mod auth;
 mod call;
+mod prompts;
 mod resources;
 pub mod snapshot;
+mod upstream;
 
 use std::borrow::Cow;
 use std::net::SocketAddr;
@@ -28,7 +30,9 @@ use crate::state::AppState;
 // interval, so a shorter time would only add requests.
 const LIST_TTL_MS: u64 = 300_000;
 const INSTRUCTIONS: &str = "These are the tools of the MCP servers this Kaeso project uses. Each \
-    tool's name starts with its server's handle and two underscores, as in `x__create_post`.";
+    tool's name starts with its server's handle and two underscores, as in `x__create_post`. The \
+    prompts are the project's own, from its prompt library, and the servers' own, named like \
+    their tools; the servers' resources have the handle after the scheme, as in `file://x//notes.md`.";
 
 pub fn router(state: &AppState) -> Router<AppState> {
     let limit = state.config.body_limits.platform_api.as_usize();
@@ -75,7 +79,11 @@ fn server_info() -> serde_json::Value {
 }
 
 fn capabilities() -> serde_json::Value {
-    json!({ "tools": { "listChanged": false }, "resources": { "listChanged": false } })
+    json!({
+        "tools": { "listChanged": false },
+        "resources": { "listChanged": false },
+        "prompts": { "listChanged": false },
+    })
 }
 
 fn discover() -> String {
@@ -128,10 +136,43 @@ fn list(snapshot: &PortalSnapshot, caller: &Caller, version: Version) -> String 
     if version.is_stateless() {
         out.push_str(",\"resultType\":\"complete\",\"ttlMs\":");
         out.push_str(&LIST_TTL_MS.to_string());
-        out.push_str(",\"cacheScope\":\"private\"");
+        out.push_str(",\"cacheScope\":\"private\",\"_meta\":");
+        out.push_str(&json!({ meta::SERVER_INFO: server_info() }).to_string());
     }
     out.push('}');
     out
+}
+
+// 2026-07-28 has no `initialize`, so each result names the server in `_meta`; the tools list
+// writes it itself, so the cached list is never parsed again, and a stream is passed on as it is.
+// A relayed result keeps its server's other `_meta` keys but names the portal, which the client
+// talks to, not the server behind it.
+async fn with_server_info(r: Response) -> Response {
+    let json = r
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/json"));
+    if !json {
+        return r;
+    }
+    let (parts, body) = r.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "").into_response();
+    };
+    let mut message: serde_json::Value = match serde_json::from_slice(&bytes) {
+        Ok(v) => v,
+        Err(_) => return Response::from_parts(parts, Body::from(bytes)),
+    };
+    if let Some(serde_json::Value::Object(meta)) = message
+        .get_mut("result")
+        .and_then(serde_json::Value::as_object_mut)
+        .map(|r| r.entry("_meta").or_insert_with(|| json!({})))
+    {
+        meta.insert(meta::SERVER_INFO.to_owned(), server_info());
+    }
+    let mut r = Response::from_parts(parts, Body::from(message.to_string()));
+    r.headers_mut().remove(header::CONTENT_LENGTH);
+    r
 }
 
 pub(crate) fn request_headers(headers: &HeaderMap) -> RequestHeaders<'_> {
@@ -214,14 +255,20 @@ async fn handle(
         }
     };
     let ok = |result: &str| json_bytes(StatusCode::OK, result_bytes(id, result));
-    match message.method().unwrap_or_default() {
+    let method = message.method().unwrap_or_default();
+    let stamp = version.is_stateless() && !matches!(method, "tools/list" | "server/discover");
+    let answer = match method {
         "server/discover" => ok(&discover()),
         "initialize" => ok(&initialize(&message)),
         "ping" => ok("{}"),
         "tools/list" => ok(&list(&snapshot, &caller, version)),
-        "resources/list" => ok(&resources::list(&snapshot, &caller, version)),
-        "resources/templates/list" => ok(&resources::templates(version)),
+        "resources/list" => ok(&resources::list(&state, &snapshot, &caller, version).await),
+        "resources/templates/list" => {
+            ok(&resources::templates(&state, &snapshot, &caller, version).await)
+        }
         "resources/read" => resources::read(&state, &caller, &snapshot, version, &message).await,
+        "prompts/list" => prompts::list(&state, &caller, &snapshot, version, &message).await,
+        "prompts/get" => prompts::get(&state, &caller, &snapshot, version, &message).await,
         "tools/call" => {
             call::call(
                 &state,
@@ -248,6 +295,11 @@ async fn handle(
             id,
             &RpcError::method_not_found(),
         ),
+    };
+    if stamp {
+        with_server_info(answer).await
+    } else {
+        answer
     }
 }
 
@@ -296,6 +348,7 @@ pub async fn playground_call(
         user: Some(user),
         service_account: None,
         client: Some(PLAYGROUND_CLIENT.to_owned()),
+        prompts: false,
     };
     let answer = call::call(
         state,

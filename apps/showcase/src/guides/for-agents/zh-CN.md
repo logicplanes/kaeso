@@ -17,7 +17,7 @@ description: 智能体如何使用本组件库构建 Kaeso 界面。编写界面
   @node_modules/@logicplanes/kaeso-ui/AGENTS.md
   ```
 
-- **Codex、Cursor 以及其他读取 `AGENTS.md` 的智能体：** 在项目的 `AGENTS.md` 中加入这一行：
+- **Codex、Grok Build（原 Cursor）以及其他读取 `AGENTS.md` 的智能体：** 在项目的 `AGENTS.md` 中加入这一行：
 
   ```
   Before writing interface code, read node_modules/@logicplanes/kaeso-ui/AGENTS.md and follow it.

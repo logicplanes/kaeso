@@ -258,7 +258,15 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
     .curve(curveMonotoneX);
   const lonely = (vs: number[]) =>
     vs.flatMap((v, i) => (Number.isFinite(v) && !Number.isFinite(vs[i - 1] ?? NaN) && !Number.isFinite(vs[i + 1] ?? NaN) ? [i] : []));
-  const palette = useMemo(() => seriesColors(series.map((s) => s.id)), [series]);
+  const palette = useMemo(
+    () =>
+      seriesColors(
+        series.filter((s) => !s.color).map((s) => s.id),
+        false,
+        series.flatMap((s) => (s.color ? [s.color] : [])),
+      ),
+    [series],
+  );
   const color = (s: TimeSeries) => s.color ?? palette.get(s.id)!;
   const bis = bisector((d: Date) => d.getTime()).center;
   const pointer = useChartPointer(() => setHover(null));

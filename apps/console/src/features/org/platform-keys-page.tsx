@@ -30,7 +30,8 @@ import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { expiryDetail } from "~/features/project/keys/expiry";
 import { useOrgPartyName } from "./party";
 import { useApiMutation } from "~/auth/mutation";
-import { useOrgRights } from "~/auth/session";
+import { orgRights, useOrgRights, useSession } from "~/auth/session";
+import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { asKeyState } from "~/features/project/keys/party";
@@ -44,8 +45,22 @@ import { OrgPage } from "./org-page";
 import { useNeedsRight } from "~/auth/needs-right";
 import { LastUsed } from "~/kaeso/last-used";
 
-export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: string | undefined; onOpen: (key: string | undefined) => void }) {
+// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
+// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
+const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
+void Promise.allSettled([AllowedNetworksSection.preload()]);
+
+// Beyond its own right, creating, rotating or limiting a key needs every Admin right, which a custom role can hold too:
+// the API answers that in `can_mint_platform_keys`, so never decide it by the role's name.
+function useMintRefusal(org: string): string | undefined {
   const needs = useNeedsRight(org);
+  const session = useSession();
+  if (!orgRights(session, org).has("platform_keys.create")) return needs("platform_keys.create");
+  if (session.memberships.some((m) => m.org_id === org && m.can_mint_platform_keys)) return undefined;
+  return t("org.platformKeys.needsAdminRights", "You need every right of the Admin role, which the key acts with; ask an owner or admin.");
+}
+
+export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: string | undefined; onOpen: (key: string | undefined) => void }) {
   const rights = useOrgRights(org);
   const [scope, setScope] = useState<Scope>("active");
   const keys = useQuery({ ...platformKeysQuery(org, scope !== "active"), enabled: rights.has("platform_keys.view") });
@@ -53,12 +68,12 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
   const [archiving, setArchiving] = useState<OrgKeyView | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [rotating, setRotating] = useState<OrgKeyView | null>(null);
-  const canCreate = rights.has("platform_keys.create");
+  const refusal = useMintRefusal(org);
   const canRevoke = rights.has("platform_keys.revoke");
   usePageCreateAction({
     label: t("org.platformKeys.create", "Create platform key"),
     run: () => setCreating(true),
-    disabledReason: canCreate ? undefined : needs("platform_keys.create"),
+    disabledReason: refusal,
   });
 
   const act = useApiMutation({
@@ -107,12 +122,12 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
           {!k.replaced_by && (
             <Menu.Item
               icon={icons.key}
-              disabled={!canCreate || k.state === "disabled"}
-              {...(k.state === "disabled"
-                ? { description: t("org.platformKeys.rotateDisabled", "Enable the key before you rotate it.") }
-                : canCreate
-                  ? {}
-                  : { description: needs("platform_keys.create") })}
+              disabled={!!refusal || k.state === "disabled"}
+              {...(refusal
+                ? { description: refusal }
+                : k.state === "disabled"
+                  ? { description: t("org.platformKeys.rotateDisabled", "Enable the key before you rotate it.") }
+                  : {})}
               onClick={() => setRotating(k)}
             >
               {t("org.platformKeys.rotate", "Rotate")}
@@ -155,8 +170,8 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
           size="sm"
           variant="primary"
           leadingIcon={icons.add}
-          disabled={!canCreate}
-          {...(canCreate ? {} : { disabledReason: needs("platform_keys.create") })}
+          disabled={!!refusal}
+          {...(refusal ? { disabledReason: refusal } : {})}
           onClick={() => setCreating(true)}
         >
           {t("org.platformKeys.createAction", "Create platform key")}
@@ -168,13 +183,13 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         aria-label={t("org.platformKeys.title", "Platform keys")}
         items={items}
         loading={keys.isPending}
+        ghost={!keys.isError && { meta: 1 }}
         onOpen={(item) => onOpen(item.id)}
         empty={
           keys.isError ? (
             <LoadFailed query={keys} title={t("org.platformKeys.loadFailed", "The platform keys couldn't load")} size="md" />
           ) : (
             <Empty
-              size="md"
               title={
                 scope === "all"
                   ? t("org.platformKeys.noneYet", "No platform keys yet")
@@ -386,7 +401,7 @@ function PlatformKeySheet({
         isApiError(key.error) && key.error.type === "not_found" ? (
           <Empty
             size="md"
-            icon={icons.search}
+            icon={icons.key}
             title={t("org.platformKeys.notFound", "This platform key doesn't exist or was removed.")}
             actions={<Button onClick={onClose}>{t("org.platformKeys.back", "Back to platform keys")}</Button>}
           />
@@ -403,6 +418,7 @@ function PlatformKeySheet({
 // Naming who made the key reads the organization's members and keys, so it waits for an open sheet.
 function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
   const partyName = useOrgPartyName(org);
+  const refusal = useMintRefusal(org);
   return (
     <div className="flex flex-col gap-24">
       <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} access="platform" copy />
@@ -415,6 +431,20 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
           ...(k.rotated_from ? [{ label: t("keys.rotatedFrom", "Rotated from"), value: <PlatformKeyLink org={org} keyId={k.rotated_from} /> }] : []),
           { label: t("keys.id", "Id"), value: k.id, copy: k.id, mono: true },
         ]}
+      />
+      <AllowedNetworksSection
+        networks={k.allowed_networks}
+        empty={t("org.platformKeys.networksEmpty", "No list of its own; the organization's networks apply.")}
+        hint={t("org.platformKeys.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
+        canEdit={!refusal && k.state !== "archived"}
+        disabledReason={k.state === "archived" ? undefined : refusal}
+        warnsOwnAddress
+        invalidates={[["orgs", org, "platform-keys"]]}
+        save={async (allowed_networks) =>
+          data(
+            await api.PUT("/platform/v1/orgs/{org}/platform-keys/{key}/allowed-networks", { params: { path: { org, key: k.id } }, body: { allowed_networks } }),
+          )
+        }
       />
     </div>
   );

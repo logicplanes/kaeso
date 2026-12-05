@@ -15,6 +15,7 @@ use super::wire::{
     ChatResponse, Choice, CompletionTokensDetails, PromptTokensDetails, ResponseMessage, UsageWire,
 };
 use crate::codec::{EgressCtx, EncodeCtx};
+use crate::cost::Pricer;
 use crate::cross::{ReplyPolicy, reply_policy};
 use crate::wire::{Ext, StringOr, to_body};
 
@@ -317,7 +318,22 @@ fn reply_audio(resp: &Response, created: u64) -> Result<Option<RawJson>, KppErro
 pub(crate) enum ReasoningOutput {
     Default,
     Include,
+    /// Another format's reasoning as `reasoning_content`, for an app that sent `reasoning_effort`.
+    Content,
     Exclude,
+}
+
+impl ReasoningOutput {
+    pub(crate) fn foreign_field(self) -> &'static str {
+        match self {
+            ReasoningOutput::Content => REASONING_CONTENT,
+            _ => "reasoning",
+        }
+    }
+
+    pub(crate) fn shows_foreign(self) -> bool {
+        matches!(self, ReasoningOutput::Include | ReasoningOutput::Content)
+    }
 }
 
 pub(crate) fn chat_reasoning_output(ctx: &EncodeCtx) -> ReasoningOutput {
@@ -331,6 +347,8 @@ pub(crate) fn chat_reasoning_output(ctx: &EncodeCtx) -> ReasoningOutput {
         ReasoningOutput::Exclude
     } else if super::request::is_reasoning_object(cfg) {
         ReasoningOutput::Include
+    } else if crate::cross::wants_chat_reasoning_content(cfg) {
+        ReasoningOutput::Content
     } else {
         ReasoningOutput::Default
     }
@@ -367,7 +385,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
                         joined.push_str(&thought);
                     }
                 }
-                ReasoningOutput::Include => {
+                out if out.shows_foreign() => {
                     let thought = r
                         .summary
                         .iter()
@@ -377,14 +395,16 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
                         .collect::<Vec<_>>()
                         .join("\n\n");
                     if !thought.is_empty() {
-                        let joined = reasoning.entry("reasoning".to_owned()).or_default();
+                        let joined = reasoning
+                            .entry(reasoning_out.foreign_field().to_owned())
+                            .or_default();
                         if !joined.is_empty() {
                             joined.push_str("\n\n");
                         }
                         joined.push_str(&thought);
                     }
                 }
-                ReasoningOutput::Default => {}
+                _ => {}
             },
             Block::Text(t) => {
                 if as_parts {
@@ -460,7 +480,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
             object: Some("chat.completion".to_owned()),
             model: resp.model.clone(),
             choices: Vec::new(),
-            usage: Some(to_raw(&encode_usage(&resp.usage))?),
+            usage: Some(to_raw(&priced_usage(&resp.usage, ctx.pricer.as_ref()))?),
         },
         &resp.extras,
     );
@@ -534,6 +554,27 @@ pub(crate) fn encode_finish(stop: &StopReason, own: bool) -> &str {
         },
         _ => "stop",
     }
+}
+
+pub(crate) fn priced_usage(usage: &Usage, pricer: Option<&Pricer>) -> Value {
+    crate::cost::priced(encode_usage(usage), usage, pricer, crate::cost::SNAKE)
+}
+
+/// A usage object on the wire, such as one in a chunk the decoder kept whole, with the cost of
+/// its counts; `None` when Kaeso can't read the counts.
+pub(crate) fn priced_wire_usage(wire: &Value, pricer: &Pricer) -> Option<Value> {
+    if !wire.is_object() {
+        return None;
+    }
+    let typed = serde_json::from_value::<UsageWire>(wire.clone()).ok()?;
+    let mut usage = usage_from_wire(&typed);
+    usage.raw = Some(RawUsage::new(Origin::new(DIALECT), wire.clone()));
+    Some(crate::cost::priced(
+        wire.clone(),
+        &usage,
+        Some(pricer),
+        crate::cost::SNAKE,
+    ))
 }
 
 pub(crate) fn decode_usage(raw: &kaeso_kpp::RawJson, origin: &Origin) -> Result<Usage, KppError> {

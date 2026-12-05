@@ -11,7 +11,7 @@ use kaeso_codecs::{StreamDecoder, StreamEncoder, StreamPassthrough};
 use kaeso_core::assembler::Assembler;
 use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::provider::AccountSignIn;
-use kaeso_kpp::{DialectId, KppError, Reply, RequestKind, StopReason, StreamEvent};
+use kaeso_kpp::{BlockHeader, DialectId, KppError, Reply, RequestKind, StopReason, StreamEvent};
 use kaeso_upstream::memory::AnswerMemory;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::mpsc::{Receiver, Sender};
@@ -31,6 +31,7 @@ use super::pipeline::{
     upstream_error,
 };
 use crate::services::continuity::StreamCarry;
+use crate::services::running::Phase;
 
 // A streamed image or speech reply as the request log keeps it. Its media is gathered only
 // where media is kept and while it fits the request's allowance; otherwise only the start of
@@ -750,6 +751,8 @@ fn first_of(events: &[StreamEvent]) -> Seen {
         match event {
             StreamEvent::Error(err) => return Seen::Error(err.clone()),
             StreamEvent::ResponseStart(_) | StreamEvent::Extra(_) => {}
+            // A count the provider reported so far comes before the error of a reply that breaks.
+            StreamEvent::ResponseDelta(d) if d.stop.is_none() => {}
             _ => return Seen::Output,
         }
     }
@@ -974,6 +977,7 @@ struct Pump {
     done: bool,
     initial: Option<Initial>,
     passthrough_initial: Option<PassthroughInitial>,
+    saw_output: bool,
 }
 
 impl Pump {
@@ -1074,7 +1078,40 @@ impl Pump {
             done: false,
             initial,
             passthrough_initial,
+            saw_output: false,
         }
+    }
+
+    // What the consoles watching running requests see of the stream: its output so far, and when
+    // it began. A media stream has no tokens; its first bytes to the app are its first output.
+    fn report_progress(&mut self) {
+        if self.rec.live.is_none() {
+            return;
+        }
+        let media = self.app.progress.first_byte.is_some()
+            && self.rec.outcome().kind != RequestKind::Generate;
+        let tokens = match &self.engine {
+            StreamEngine::Codec { .. } => self.tally.output_tokens(),
+            StreamEngine::Passthrough(pass) => {
+                let t = pass.tally();
+                Tally::from_counts(
+                    t.deltas,
+                    t.bytes,
+                    t.reasoning_deltas,
+                    t.reasoning_bytes,
+                    t.final_usage,
+                )
+                .output_tokens()
+            }
+        };
+        let Some(live) = self.rec.live.as_ref() else {
+            return;
+        };
+        if !self.saw_output && (tokens > 0 || media) {
+            self.saw_output = true;
+            live.first_output(Instant::now().into_std());
+        }
+        live.output_tokens(tokens);
     }
 
     fn record_event_errors(&mut self, events: &mut [StreamEvent]) -> bool {
@@ -1225,6 +1262,13 @@ impl Pump {
         };
         let mut stop = false;
         for event in &events {
+            if let (StreamEvent::BlockStart(b), Some(live)) = (event, self.rec.live.as_ref()) {
+                live.streaming(match b.block {
+                    BlockHeader::ToolCall(_) => Phase::ToolCall,
+                    BlockHeader::Reasoning(_) => Phase::Thinking,
+                    _ => Phase::Streaming,
+                });
+            }
             asm.feed(event);
             if self.output_cap.is_none() || !is_output(event) {
                 self.tally.feed(event);
@@ -1429,6 +1473,7 @@ impl Pump {
             last = chunk_last;
             stop = chunk_stop;
         }
+        self.report_progress();
         if last
             && !stop
             && !capped
@@ -1761,6 +1806,9 @@ impl Pump {
             o.usage = Some(estimate::complete(&reported, &self.tally, input));
             o.usage_estimated = true;
             count_estimate(EstimateReason::Cancelled, o.provider.unwrap_or_default());
+            if count {
+                self.rec.price_estimate_as_cached();
+            }
         }
         if self.app.stalled {
             let provider = self.rec.outcome().provider.unwrap_or_default();
@@ -2132,6 +2180,47 @@ mod tests {
         let (found, replayed) = peek_at(&stream[..cut]).await;
         assert!(found.is_none(), "{found:?}");
         assert_eq!(replayed, &stream[..cut]);
+    }
+
+    // The provider's running count, which a Chat stream that breaks reports before its error, is
+    // no output: the error still fails the attempt.
+    #[tokio::test]
+    async fn a_count_so_far_before_an_error_is_no_output() {
+        let path = kaeso_testkit::mock_provider::kpp_fixtures()
+            .join("openai_chat/streams/usage-every-chunk.sse");
+        let stream = std::fs::read_to_string(path).unwrap();
+        let first = stream.split_inclusive("\n\n").next().unwrap();
+        let sent = format!(
+            "{first}data: {{\"error\":{{\"message\":\"Overloaded.\",\"type\":\"server_error\"}}}}\n\n"
+        );
+        let ctx = kaeso_codecs::EgressCtx::for_kind(
+            RequestKind::Generate,
+            kaeso_kpp::StreamMode::on(true),
+        );
+        let decoder =
+            || kaeso_codecs::dispatch::stream_decoder(DialectId::OpenAiChat, &ctx).unwrap();
+        let lines = || {
+            kaeso_upstream::ByteStream::replay(
+                sent.as_bytes()
+                    .split_inclusive(|b| *b == b'\n')
+                    .map(Bytes::copy_from_slice)
+                    .collect(),
+            )
+        };
+        let found = peek(&mut lines(), decoder(), Duration::from_secs(15)).await;
+        assert!(found.is_some_and(|e| e.message.contains("Overloaded.")));
+        let kept = peek_keep(&mut lines(), decoder(), Duration::from_secs(15)).await;
+        assert!(matches!(kept, Err(e) if e.message.contains("Overloaded.")));
+
+        // A stream that ends with nothing but the count is put back for the pump to report.
+        let mut chunks =
+            kaeso_upstream::ByteStream::replay(vec![Bytes::copy_from_slice(first.as_bytes())]);
+        assert!(
+            peek(&mut chunks, decoder(), Duration::from_secs(15))
+                .await
+                .is_none()
+        );
+        assert_eq!(chunks.next().await.unwrap().unwrap(), first.as_bytes());
     }
 
     #[tokio::test]

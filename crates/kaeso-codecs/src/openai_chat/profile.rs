@@ -30,6 +30,10 @@ pub struct RequestProfile {
     pub top_k: bool,
     pub cache_key: bool,
     pub message_bookkeeping: bool,
+    /// Whether the provider takes an empty part array, `content: []`, as a Chat app wrote it.
+    /// OpenAI refuses one, so without this the provider gets `null` on an assistant message and
+    /// `""` on any other.
+    pub empty_content_arrays: bool,
     pub greedy_top_p: bool,
     pub stop_list: bool,
     pub partial_prefill: bool,
@@ -72,6 +76,11 @@ pub struct RequestProfile {
     /// Whether a model of the provider can't think while a tool is forced, as DeepSeek's
     /// models can't; Kaeso then sends such a request with thinking off.
     pub forced_tool_without_thinking: bool,
+    /// Whether the provider needs the reasoning of every assistant message with tool calls in
+    /// its reasoning field while it thinks, as DeepSeek does (400 "The `reasoning_content` in
+    /// the thinking mode must be passed back to the API"). A message whose reasoning it didn't
+    /// write, such as another model's after a switch or an alias fallback, gets an empty one.
+    pub reasoning_on_tool_calls: bool,
     /// Whether the provider has a JSON mode, `response_format: {"type": "json_object"}`, for
     /// models without structured output, as DeepSeek has; the gateway then serves a JSON schema
     /// for such a model as JSON mode plus the schema in the system prompt.
@@ -157,6 +166,7 @@ impl RequestProfile {
         top_k: false,
         cache_key: true,
         message_bookkeeping: false,
+        empty_content_arrays: false,
         greedy_top_p: false,
         stop_list: false,
         partial_prefill: false,
@@ -177,6 +187,7 @@ impl RequestProfile {
         stream_options: true,
         separate_reasoning: false,
         forced_tool_without_thinking: false,
+        reasoning_on_tool_calls: false,
         json_mode: false,
         option_defaults: &[],
     };
@@ -273,6 +284,12 @@ impl ChatProfile {
     #[must_use]
     pub const fn with_message_bookkeeping(mut self) -> Self {
         self.request.message_bookkeeping = true;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_empty_content_arrays(mut self) -> Self {
+        self.request.empty_content_arrays = true;
         self
     }
 
@@ -439,6 +456,14 @@ impl ChatProfile {
         self
     }
 
+    /// The provider needs reasoning on every assistant message with tool calls
+    /// ([`RequestProfile::reasoning_on_tool_calls`]).
+    #[must_use]
+    pub const fn reasoning_on_tool_calls(mut self) -> Self {
+        self.request.reasoning_on_tool_calls = true;
+        self
+    }
+
     /// The provider has a JSON mode for models without structured output
     /// ([`RequestProfile::json_mode`]).
     #[must_use]
@@ -563,11 +588,7 @@ impl ChatProfile {
         for (i, message) in req.messages.iter().enumerate() {
             for (j, block) in message.blocks.iter().enumerate() {
                 let Block::Audio(audio) = block else { continue };
-                let Some(format) = audio
-                    .source
-                    .media_type()
-                    .and_then(crate::media::chat_audio_format)
-                else {
+                let Some(format) = super::convert::written_audio_format(audio) else {
                     continue;
                 };
                 if !formats.contains(&format) {

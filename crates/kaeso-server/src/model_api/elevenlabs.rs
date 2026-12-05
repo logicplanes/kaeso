@@ -72,6 +72,7 @@ pub(super) async fn generate(
             elevenlabs: Some(call),
             video: None,
             generation: None,
+            eval_run: None,
         },
     )
     .await

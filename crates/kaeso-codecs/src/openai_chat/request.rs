@@ -1,8 +1,8 @@
 use kaeso_kpp::{
-    AudioFormat, AudioOutput, Block, Extras, FunctionTool, GenerateRequest, JsonSchemaSpec,
-    KppError, Message, Modality, Origin, OutputSpec, RawItem, RawJson, ReasoningBlock,
-    ReasoningConfig, ReasoningEffort, ReasoningMode, Request, RequestKind, Role, StreamMode,
-    ToolChoice, ToolDef, ToolResultBlock,
+    AudioFormat, AudioOutput, Block, CacheHint, Extras, FunctionTool, GenerateRequest,
+    JsonSchemaSpec, KppError, Message, Modality, Origin, OutputSpec, RawItem, RawJson,
+    ReasoningBlock, ReasoningConfig, ReasoningEffort, ReasoningMode, Request, RequestKind, Role,
+    StreamMode, ToolChoice, ToolDef, ToolResultBlock,
 };
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -33,6 +33,9 @@ pub(crate) const FORM_MESSAGE: &str = "message";
 pub(crate) const FORM_MODALITIES_EMPTY: &str = "modalities_empty";
 pub(crate) const FORM_ROLE: &str = "role";
 pub(crate) const FORM_CONTENT: &str = "content";
+// OpenAI wants at least one part, but apps replay a call-only turn as `content: []`:
+// https://github.com/langchain-ai/langchainjs/issues/11416
+pub(crate) const EMPTY_ARRAY: &str = "array-empty";
 pub(crate) const FUNCTION_ROLE: &str = "function";
 pub(crate) const FORM_REPLAYED: &str = "replayed";
 pub(crate) const FORM_REASONING_OBJECT: &str = "reasoning_object";
@@ -283,7 +286,8 @@ fn decode_generate(
         req.audio_output = Some(decode_audio_param(audio, origin)?);
     }
 
-    req.reasoning = decode_reasoning(w.reasoning_effort, w.reasoning, origin)?;
+    let effort = anthropic_effort(&mut req.extras, w.reasoning_effort, w.reasoning.as_ref())?;
+    req.reasoning = decode_reasoning(effort, w.reasoning, origin)?;
     if let Some(format) = w.response_format {
         decode_response_format(&mut req, &format, origin)?;
     }
@@ -596,6 +600,84 @@ fn decode_tool(raw: &RawJson, origin: &Origin) -> Result<ToolDef, KppError> {
     Ok(ToolDef::Function(def))
 }
 
+// Grok Build (formerly Cursor) writes Anthropic's `output_config.effort` into Chat Completions
+// requests for Claude models; it means what `reasoning_effort` means, and is checked as such.
+fn anthropic_effort(
+    extras: &mut Extras,
+    reasoning_effort: Option<String>,
+    reasoning: Option<&Ext<ReasoningParam>>,
+) -> Result<Option<String>, KppError> {
+    let Some(raw) = extras.fields.get("output_config") else {
+        return Ok(reasoning_effort);
+    };
+    let unsupported = |param: String| {
+        KppError::unsupported(
+            param.clone(),
+            format!(
+                "`{param}` is an Anthropic Messages setting that a Chat Completions request can't carry; a Chat Completions request may set only `output_config.effort`, which works as `reasoning_effort`."
+            ),
+        )
+        .with_param(param)
+    };
+    let fields = match raw.to_value() {
+        Ok(Value::Object(fields)) => fields,
+        _ => return Err(unsupported("output_config".to_owned())),
+    };
+    if let Some(key) = fields.keys().find(|k| *k != "effort") {
+        return Err(unsupported(format!("output_config.{key}")));
+    }
+    let Some(Value::String(effort)) = fields.get("effort") else {
+        return Err(
+            KppError::invalid_request("`output_config.effort` must be a string.")
+                .with_param("output_config.effort"),
+        );
+    };
+    let elsewhere = reasoning_effort
+        .as_deref()
+        .or_else(|| reasoning.and_then(|r| r.known.effort.as_deref()));
+    if elsewhere.is_some_and(|e| e != effort) {
+        return Err(KppError::invalid_request(
+            "`output_config.effort` and the request's reasoning settings differ; send only one of them.",
+        )
+        .with_param("output_config.effort"));
+    }
+    let effort = effort.clone();
+    extras.fields.shift_remove("output_config");
+    Ok(reasoning_effort.or(Some(effort)))
+}
+
+// Grok Build also writes Anthropic's tool choice shape, `{"type": "auto"}`, for Claude models.
+fn decode_anthropic_tool_choice(raw: &RawJson, tag: &str) -> Result<ToolChoice, KppError> {
+    let refused = |text: &str| {
+        KppError::invalid_request(format!(
+            "`tool_choice` {text}; send `\"auto\"`, `\"none\"`, `\"required\"` or `{{\"type\": \"function\", \"function\": {{\"name\": …}}}}`."
+        ))
+        .with_param("tool_choice")
+    };
+    let Ok(Value::Object(fields)) = raw.to_value() else {
+        return Err(refused("is not an object"));
+    };
+    let name = fields.get("name");
+    if let Some(key) = fields
+        .keys()
+        .find(|k| !matches!(k.as_str(), "type" | "name"))
+    {
+        return Err(refused(&format!(
+            "of type `{tag}` holds `{key}`, which Kaeso reads only in Anthropic Messages requests"
+        )));
+    }
+    match (tag, name) {
+        ("auto", None) => Ok(ToolChoice::Auto),
+        ("none", None) => Ok(ToolChoice::None),
+        ("any", None) => Ok(ToolChoice::Required),
+        ("tool", Some(Value::String(name))) if !name.is_empty() => {
+            Ok(ToolChoice::Tool(name.clone()))
+        }
+        ("tool", _) => Err(refused("of type `tool` needs the tool's `name`")),
+        _ => Err(refused(&format!("of type `{tag}` takes no `name`"))),
+    }
+}
+
 fn decode_tool_choice(raw: &RawJson, origin: &Origin) -> Result<ToolChoice, KppError> {
     let unknown = || ToolChoice::Unknown(RawItem::new(origin.clone(), raw.clone()));
     if let Ok(mode) = raw.parse::<String>() {
@@ -606,7 +688,11 @@ fn decode_tool_choice(raw: &RawJson, origin: &Origin) -> Result<ToolChoice, KppE
             _ => unknown(),
         });
     }
-    if type_tag(raw.as_raw()).ok().flatten().as_deref() != Some("function") {
+    let tag = type_tag(raw.as_raw()).ok().flatten();
+    if let Some(tag @ ("auto" | "none" | "any" | "tool")) = tag.as_deref() {
+        return decode_anthropic_tool_choice(raw, tag);
+    }
+    if tag.as_deref() != Some("function") {
         return Ok(unknown());
     }
     let choice: Ext<NamedToolChoice> = parse_ext(raw.as_raw(), "tool_choice", false)?;
@@ -650,6 +736,8 @@ fn decode_messages(
                         verbatim,
                         ..
                     } = msg;
+                    let mut blocks = blocks;
+                    carry_cache(message_cache(&extra), &mut blocks);
                     let mut message = Message::new(Role::System, blocks);
                     message.extras = extras_of(origin, extra, verbatim);
                     if known.role == "developer" {
@@ -673,8 +761,9 @@ fn decode_messages(
                     ..
                 } = msg;
                 let spelling = content_spelling(&known.content);
-                let blocks = decode_content(known.content, PartContext::User, origin)
+                let mut blocks = decode_content(known.content, PartContext::User, origin)
                     .map_err(|e| with_param(e, param()))?;
+                carry_cache(message_cache(&extra), &mut blocks);
                 let mut message = Message::new(Role::User, blocks);
                 message.extras = extras_of(origin, extra, verbatim);
                 mark_array(&mut message.extras, spelling);
@@ -754,17 +843,64 @@ fn with_param(err: KppError, param: String) -> KppError {
     }
 }
 
+fn empty_array_marker(extras: &Extras) -> bool {
+    extras.is_from(DIALECT)
+        && extras.form.get(FORM_CONTENT).and_then(Value::as_str) == Some(EMPTY_ARRAY)
+}
+
+fn leading_marker(block: &Block) -> Option<&serde_json::Map<String, Value>> {
+    block.extras()?.form.get(FORM_MESSAGE)?.as_object()
+}
+
+pub(crate) fn has_empty_arrays(r: &GenerateRequest) -> bool {
+    r.system
+        .iter()
+        .any(|b| leading_marker(b).and_then(|m| m.get("content")?.as_str()) == Some(EMPTY_ARRAY))
+        || r.messages.iter().any(|m| {
+            empty_array_marker(&m.extras)
+                || m.blocks
+                    .iter()
+                    .any(|b| matches!(b, Block::ToolResult(t) if empty_array_marker(&t.extras)))
+        })
+}
+
+// OpenAI refuses `content: []`, so a Chat provider without `with_empty_content_arrays()` gets the
+// empty content OpenAI documents: `null` on an assistant message, `""` on any other.
+pub(crate) fn spell_out_empty_arrays(r: &mut GenerateRequest) {
+    for block in &mut r.system {
+        if let Some(Value::Object(marker)) =
+            block_extras_mut(block).and_then(|e| e.form.get_mut(FORM_MESSAGE))
+            && marker.get("content").and_then(Value::as_str) == Some(EMPTY_ARRAY)
+        {
+            marker.insert("content".to_owned(), form_str("string"));
+        }
+    }
+    for message in &mut r.messages {
+        if empty_array_marker(&message.extras) {
+            message.extras.form.shift_remove(FORM_CONTENT);
+        }
+        for block in &mut message.blocks {
+            if let Block::ToolResult(t) = block
+                && empty_array_marker(&t.extras)
+            {
+                t.extras.form.shift_remove(FORM_CONTENT);
+            }
+        }
+    }
+}
+
 fn mark_array(extras: &mut Extras, spelling: &str) {
-    if spelling == "array" {
+    if spelling != "string" {
         extras
             .form
-            .insert(FORM_CONTENT.to_owned(), form_str("array"));
+            .insert(FORM_CONTENT.to_owned(), form_str(spelling));
     }
 }
 
 fn content_spelling<T>(content: &StringOr<T>) -> &'static str {
     match content {
         StringOr::String(_) => "string",
+        StringOr::List(parts) if parts.is_empty() => EMPTY_ARRAY,
         StringOr::List(_) => "array",
     }
 }
@@ -776,17 +912,12 @@ fn decode_content<C: AsRaw>(
 ) -> Result<Vec<Block>, KppError> {
     match content {
         StringOr::String(text) => Ok(vec![text_block(text, origin)]),
-        StringOr::List(parts) => {
-            if parts.is_empty() {
-                return Err(KppError::invalid_request(
-                    "Message `content` must be a string or a non-empty array of content parts.",
-                ));
-            }
-            parts
-                .iter()
-                .map(|p| decode_part(p.raw(), ctx, origin))
-                .collect()
-        }
+        // A message without parts says nothing, as an empty string does; the form keeps `[]`.
+        StringOr::List(parts) if parts.is_empty() => Ok(vec![text_block(String::new(), origin)]),
+        StringOr::List(parts) => parts
+            .iter()
+            .map(|p| decode_part(p.raw(), ctx, origin))
+            .collect(),
     }
 }
 
@@ -810,6 +941,7 @@ fn push_leading_system(
         ..
     } = msg;
     super::convert::nulls_to_verbatim(&mut extra, &mut verbatim);
+    carry_cache(message_cache(&extra), &mut blocks);
     if let Some(extras) = blocks.first_mut().and_then(block_extras_mut) {
         if extras.origin.is_none() {
             extras.origin = Some(origin.clone());
@@ -863,6 +995,7 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         ..
     } = msg;
     let content_absent = known.content.is_none() && !verbatim.contains_key("content");
+    let cache = message_cache(&extra);
     let mut extras = extras_of(origin, extra, verbatim);
     let mut blocks = Vec::new();
     if let Some(thought) = replayed_reasoning(&mut extras, origin) {
@@ -872,12 +1005,13 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         Some(StringOr::String(text)) => {
             blocks.push(text_block(text, origin));
         }
+        // No content, as `null` is: Grok Build replays a call-only turn as `content: []`.
+        Some(StringOr::List(parts)) if parts.is_empty() => {
+            extras
+                .form
+                .insert(FORM_CONTENT.to_owned(), form_str(EMPTY_ARRAY));
+        }
         Some(StringOr::List(parts)) => {
-            if parts.is_empty() {
-                return Err(KppError::invalid_request(
-                    "Assistant `content` must be a string, `null` or a non-empty array of content parts.",
-                ));
-            }
             for part in &parts {
                 blocks.push(decode_part(part.as_raw(), PartContext::Assistant, origin)?);
             }
@@ -922,9 +1056,41 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         note_kept_call(&mut extras, &block);
         blocks.push(block);
     }
+    carry_cache(cache, &mut blocks);
     let mut message = Message::new(Role::Assistant, blocks);
     message.extras = extras;
     Ok(message)
+}
+
+// Kilo Code and OpenCode mark Claude breakpoints as provider options, which AI SDK's
+// OpenAI-compatible provider writes onto the message or the tool call instead of a part.
+fn message_cache(extra: &indexmap::IndexMap<String, RawJson>) -> Option<CacheHint> {
+    extra
+        .get("cache_control")
+        .and_then(super::convert::cache_control_hint)
+}
+
+fn carry_cache(hint: Option<CacheHint>, blocks: &mut [Block]) {
+    let Some(hint) = hint else { return };
+    if let Some(slot) = blocks.iter_mut().rev().find_map(cache_slot)
+        && slot.is_none()
+    {
+        *slot = Some(hint);
+    }
+}
+
+fn cache_slot(block: &mut Block) -> Option<&mut Option<CacheHint>> {
+    match block {
+        Block::Text(b) => Some(&mut b.cache),
+        Block::Image(b) => Some(&mut b.cache),
+        Block::Document(b) => Some(&mut b.cache),
+        Block::Audio(b) => Some(&mut b.cache),
+        Block::Video(b) => Some(&mut b.cache),
+        Block::ToolCall(b) => Some(&mut b.cache),
+        Block::ToolResult(b) => Some(&mut b.cache),
+        Block::Json(b) => Some(&mut b.cache),
+        _ => None,
+    }
 }
 
 fn replayed_reasoning(extras: &mut Extras, origin: &Origin) -> Option<ReasoningBlock> {
@@ -987,6 +1153,7 @@ fn decode_tool_message(raw: &RawValue, origin: &Origin) -> Result<Block, KppErro
     let spelling = content_spelling(&known.content);
     let content = decode_content(known.content, PartContext::TextOnly, origin)?;
     let mut result = ToolResultBlock::new(known.tool_call_id, content);
+    result.cache = message_cache(&extra);
     result.extras = extras_of(origin, extra, verbatim);
     mark_array(&mut result.extras, spelling);
     Ok(Block::ToolResult(result))

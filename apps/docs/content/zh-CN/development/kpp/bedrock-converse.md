@@ -14,10 +14,10 @@ order: 9
 
 ## 决定
 
-- **仅用于出站。**没有应用向 Kaeso 发送 Converse；该编解码器不解码 Converse 请求，也不以它写回复。
-- **哪些模型。**KPMR 把 `bedrock_converse` 设为 Bedrock 中既不支持 Chat Completions 也不支持 Messages 的聊天模型的出站方言，例如 Amazon Nova、Meta Llama 和 Mistral Pixtral。Messages 支持的 Claude 模型仍走 Messages。
-- **密钥。**Converse 接受作为 Bearer 令牌的 Bedrock API 密钥，以及用 Signature Version 4 签名的 AWS 凭证。
-- **模型系列特有的字段暂不写入。**推理设置、JSON schema 输出格式以及其他放在 `additionalModelRequestFields` 中的字段为 `Unsupported`，绝不丢弃；JSON 模式以系统提示词中的一句话发送。提示字段 `top_k` 会被省略，并在 `kaeso-left-out` 中注明（[top K](sampling.md#top-k)）。
+- **仅用于出站。** 没有应用向 Kaeso 发送 Converse；该编解码器不解码 Converse 请求，也不以它写回复。
+- **哪些模型。** KPMR 把 `bedrock_converse` 设为 Bedrock 中既不支持 Chat Completions 也不支持 Messages 的聊天模型的出站方言，例如 Amazon Nova、Meta Llama 和 Mistral Pixtral。Messages 支持的 Claude 模型仍走 Messages。
+- **密钥。** Converse 接受作为 Bearer 令牌的 Bedrock API 密钥，以及用 Signature Version 4 签名的 AWS 凭证。
+- **模型系列特有的字段暂不写入。** 推理设置、JSON schema 输出格式以及其他放在 `additionalModelRequestFields` 中的字段为 `Unsupported`，绝不丢弃；JSON 模式以系统提示词中的一句话发送。提示字段 `top_k` 会被省略，并在 `kaeso-left-out` 中注明（[top K](sampling.md#top-k)）。
 
 ## 请求
 
@@ -25,13 +25,13 @@ order: 9
 | --- | --- |
 | `system` 中的文本块 | `system[]` `{text}` |
 | `messages[]` | `messages[]` `{role, content[]}`；同一角色的连续消息会合并，因为 Converse 要求角色交替 |
-| 文本、拒绝 | `{text}` |
+| 文本、拒绝 | `{text}`。空文本会被省略，因此变空的消息也一并省略，因为 Converse 不接受工具结果之外的空文本（"The text field in the ContentBlock object … is blank"）。 |
 | 图片，以字节或 `data:` URL 提供 | `{image: {format, source: {bytes}}}`，格式为 `png`、`jpeg`、`gif` 或 `webp` |
 | 文档 | `{document: {format, name, source}}`：字节，或文本文档的 `text`；`name` 取自标题，否则为 `Document N` |
 | 工具调用 | `{toolUse: {toolUseId, name, input}}` |
 | 工具结果 | `{toolResult: {toolUseId, content[], status}}`，内容为 `text`、`json`、`image` 或 `document`，出错时为 `status: "error"` |
 | Converse 自己的推理 | `{reasoningContent: {reasoningText: {text, signature}}}` 或 `{redactedContent}` |
-| 缓存提示 | 在带提示的块或工具之后加一个 `{cachePoint: {type: "default", ttl}}` 块，`ttl` 为 `5m` 或 `1h` |
+| 缓存提示 | 在带提示的块或工具之后加一个 `{cachePoint: {type: "default", ttl}}` 块，`ttl` 为 `5m` 或 `1h`。被省略的空文本上的提示放在同一消息中它之前的内容之后，在消息开头时则丢弃。 |
 | `max_output_tokens`、`temperature`、`top_p`、`stop` | `inferenceConfig.maxTokens`、`temperature`、`topP`、`stopSequences` |
 | 函数工具 | `toolConfig.tools[].toolSpec` `{name, description, inputSchema: {json}, strict}` |
 | `tool_choice` 为 auto、required 或某个工具 | `toolConfig.toolChoice` `{auto}`、`{any}`、`{tool: {name}}` |

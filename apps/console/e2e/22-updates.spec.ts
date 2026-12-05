@@ -54,7 +54,8 @@ test("from the console: an update is confirmed, followed and recorded", async ({
   await openUpdates(page);
   await lookNow(page);
   await expect(page.locator(`nav[aria-label="Settings"]`).getByText("New", { exact: true })).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Send the usage report" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Let people send feedback" })).toBeVisible();
   await page.getByRole("button", { name: `Update to ${versions.patch}` }).click();
   const confirm = page.getByRole("dialog", { name: `Update to Kaeso ${versions.patch}?` });
   await expect(confirm.getByText(/Back up PostgreSQL and ClickHouse first/)).toBeVisible();

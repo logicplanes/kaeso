@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
-import { apply, load } from "~/i18n";
+import { applyLanguage } from "~/test/language";
 import { exportFilters, exportRequest, exportSummary, toolExportFilters, toolExportRequest, toolExportSummary } from "./export";
 
 describe("exportSummary", () => {
@@ -23,14 +23,14 @@ describe("exportSummary", () => {
   });
 
   it("is a whole sentence in German and Chinese", async () => {
-    apply(await load("de"));
+    await applyLanguage("de");
     expect(exportSummary({ range: "1h" })).toBe("Alle Anfragen der letzten Stunde, neueste zuerst.");
-    expect(exportSummary({ range: "7d", failed: true })).toBe("Alle Anfragen der letzten 7 Tage, die diesem Filter entsprechen, neueste zuerst.");
-    expect(exportSummary({ failed: true, status: 500 })).toBe("Alle Anfragen der letzten 24 Stunden, die diesen Filtern entsprechen, neueste zuerst.");
-    apply(await load("zh-CN"));
+    expect(exportSummary({ range: "7d", failed: true })).toBe("Alle Anfragen der letzten 7 Tage, die diesem Filter entsprechen, neueste zuerst.");
+    expect(exportSummary({ failed: true, status: 500 })).toBe("Alle Anfragen der letzten 24 Stunden, die diesen Filtern entsprechen, neueste zuerst.");
+    await applyLanguage("zh-CN");
     expect(exportSummary({ from: "2026-08-14", to: "2026-08-14" })).toMatch(/的所有请求，按时间倒序。$/);
     expect(exportSummary({ range: "30d", key: "key_1" })).toBe("最近 30 天内符合这些筛选条件的所有请求，按时间倒序。");
-    apply(await load("en"));
+    await applyLanguage("en");
   });
 });
 
@@ -77,6 +77,10 @@ describe("exportFilters", () => {
     expect(exportFilters({ tag: "checkout" })).toEqual([{ label: "Tag", value: "checkout" }]);
     expect(exportFilters({ client: "codex" })).toEqual([{ label: "Client", value: "Codex" }]);
     expect(exportFilters({ error_message: "quota" })).toEqual([{ label: "Error message", value: "contains “quota”" }]);
+    expect(exportFilters({ prompt: "support-reply", prompt_version: 2 })).toEqual([
+      { label: "Prompt", value: "support-reply" },
+      { label: "Prompt version", value: "2" },
+    ]);
   });
 
   it("names observed requests and the source that reported them", () => {
@@ -119,7 +123,7 @@ describe("exportRequest", () => {
 
 describe("the tool call export", () => {
   it("names the period alone, or says the calls match the filters", async () => {
-    apply(await load("en"));
+    await applyLanguage("en");
     expect(toolExportSummary({})).toBe("Every tool call from the last 24 hours, newest first.");
     expect(toolExportSummary({ range: "1h" })).toBe("Every tool call from the last hour, newest first.");
     expect(toolExportSummary({ from: "2026-08-14", to: "2026-08-14" })).toBe("Every tool call on 14 Aug 2026, newest first.");

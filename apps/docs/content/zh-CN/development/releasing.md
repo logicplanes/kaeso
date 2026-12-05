@@ -83,7 +83,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 | `internal` | 省略 |
 | `area: gateway`、`area: kpp`、`area: console`、`area: ui library`、`area: documentation`、`area: self-hosting` | 分节中的主题。只有恰好一个领域标签时才会设置主题 |
 
-**Labels** 工作流在每次推送时按 `.github/labeler.yml` 根据改动的文件设置领域标签和 `internal`。手动设置的标签只保留到下一次推送。当标题的第一个词选不中正确的分节时，维护者会设置类型标签；当升级需要使用者做出改动时，维护者会设置 `breaking`。
+**Labels** 工作流在每次推送时按 `.github/labeler.yml` 根据改动的文件设置领域标签和 `internal`。来自 fork 的拉取请求不运行该工作流，其标签由维护者设置。手动设置的标签只保留到下一次推送。当标题的第一个词选不中正确的分节时，维护者会设置类型标签；当升级需要使用者做出改动时，维护者会设置 `breaking`。
 
 ## 制作一个版本
 
@@ -148,9 +148,22 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md` 和 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查除 `CHANGELOG.md` 外的这些修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
 
-Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由你在第 5 步完成。它还会把 `claude-plugin` 快进到版本提交，失败时在摘要中给出相应命令。每个镜像、软件包和资产都从该标签构建。
+Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由您在第 5 步完成。它还会把 `claude-plugin` 快进到版本提交，失败时在摘要中给出相应命令。每个镜像、软件包和资产都从该标签构建。
 
 `gh attestation verify` 和更新器会检查镜像和 `release.json` 的证明。这些证明指明运行开始时的提交，因为 GitHub 是为这次运行签名的；`release.json` 也指明同一个提交。每个镜像内由 BuildKit 写入的构建来源，则把标签的提交指明为来源。因此，标签的提交要么就是被证明的提交，要么是紧挨其上的版本提交，且只修改版本号和更新日志。
+
+### 为版本签名
+
+GitHub 版本作业会用 `crates/kaeso-update/data/release-keys.txt` 中的每个密钥为 `release.json` 签名，并把签名作为 `release.json.sig` 附上（`scripts/release-signature.mjs`）。列表的每一行是 `<key id>:<base64 Ed25519 key>` 或 `<key id>:ml-dsa-87:<base64 ML-DSA-87 key>`，私钥则是 release 环境的机密 `KAESO_RELEASE_SIGNING_KEYS`，格式为 PEM。只要该机密缺少某个列出密钥的私钥，作业就会停止，这样就不会有缺少更新器所需签名的版本发布出去。内置了列表中密钥的更新器，会拒绝没有每个密钥有效签名的 `release.json`；列表为空时，作业不签名。
+
+生成一对密钥，把私钥文件放在代码仓库之外，并存入机密：
+
+```bash
+node scripts/release-signature.mjs keygen kaeso-release-1 ~/kaeso-release-1.pem
+gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso < ~/kaeso-release-1.pem
+```
+
+该命令会打印两行公钥，供写入 `release-keys.txt`。请通过拉取请求加入它们，并在下一个版本之前设置好机密；首批带有这些密钥的更新器会验证该版本。
 
 ## 制作预发布版本
 

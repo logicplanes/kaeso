@@ -1,8 +1,12 @@
 pub mod cimd;
+pub mod confirm;
+pub mod meta;
 pub mod oauth;
+pub mod schema;
 pub mod server;
 pub mod stats;
 pub mod tools;
+pub mod toolsets;
 pub mod upstream;
 
 use axum::Router;

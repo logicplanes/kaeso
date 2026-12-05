@@ -17,7 +17,11 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
     const { owner, scope } = keysSearch(search);
     return { owner, archived: !!scope };
   },
-  loader: ({ context, params, deps }) => context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps))),
+  loader: ({ context, params, deps }) => {
+    // A key's sheet shows its allowed networks, split from the page.
+    void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
+    return context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps)));
+  },
   component: Keys,
 });
 

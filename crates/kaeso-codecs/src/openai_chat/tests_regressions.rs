@@ -625,3 +625,122 @@ fn stop_reasons_of_other_formats_become_chat_finish_reasons() {
         "something_new"
     );
 }
+
+const TINY_WAV: &str =
+    "UklGRjQAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+fn heard(input_audio: Value) -> Value {
+    json!({
+        "model": "qwen3-asr-flash",
+        "messages": [{"role": "user", "content": [{"type": "input_audio", "input_audio": input_audio}]}]
+    })
+}
+
+fn only_block(req: &Request) -> &Block {
+    let Request::Generate(r) = req else { panic!() };
+    let [block] = r.messages[0].blocks.as_slice() else {
+        panic!("{:?}", r.messages[0])
+    };
+    block
+}
+
+// QwenCloud's ASR models take inline audio as a data URL in `input_audio.data`, without
+// `format`: it is audio of the URL's media type, and goes back to Chat as it came.
+#[test]
+fn input_audio_as_a_data_url_is_audio_of_the_urls_media_type() {
+    let (_, body) = fixtures("openai_chat", "requests", "json")
+        .into_iter()
+        .find(|(n, _)| n == "providers/alibaba/doc-asr-data-url")
+        .unwrap();
+    let req = round_trip(&serde_json::from_slice(&body).unwrap());
+    let Block::Audio(audio) = only_block(&req) else {
+        panic!("{req:?}")
+    };
+    assert!(
+        matches!(&audio.source, Source::Base64(b) if b.media_type == "audio/wav" && b.data.starts_with(b"RIFF")),
+        "{:?}",
+        audio.source
+    );
+
+    for (input_audio, media_type) in [
+        (
+            json!({"data": format!("data:audio/mpeg;base64,{TINY_WAV}"), "format": "mp3"}),
+            "audio/mpeg",
+        ),
+        (
+            json!({"data": format!("data:audio/wav;base64,{TINY_WAV}"), "format": "mp3"}),
+            "audio/wav",
+        ),
+        (
+            json!({"data": format!("data:audio/ogg;base64,{TINY_WAV}"), "format": null}),
+            "audio/ogg",
+        ),
+        (
+            json!({"data": format!("data:audio/webm;codecs=opus;base64,{TINY_WAV}")}),
+            "audio/webm",
+        ),
+        (
+            json!({"data": format!("data:audio/x-wav;base64,{TINY_WAV}"), "x_future": 1}),
+            "audio/x-wav",
+        ),
+    ] {
+        let req = round_trip(&heard(input_audio.clone()));
+        let Block::Audio(audio) = only_block(&req) else {
+            panic!("{input_audio}: {req:?}")
+        };
+        assert_eq!(audio.source.media_type(), Some(media_type), "{input_audio}");
+    }
+
+    // A link, or a data URL of something other than audio, stays a part Kaeso can't read.
+    for input_audio in [
+        json!({"data": "https://example.com/memo.wav"}),
+        json!({"data": format!("data:text/plain;base64,{TINY_WAV}")}),
+    ] {
+        let req = round_trip(&heard(input_audio.clone()));
+        assert!(
+            matches!(only_block(&req), Block::Unknown(_)),
+            "{input_audio}: {req:?}"
+        );
+    }
+}
+
+// Other formats get such audio as audio, and a Chat provider whose `format` values are few
+// takes it without one, as it came.
+#[test]
+fn audio_sent_as_a_data_url_reaches_other_formats_and_needs_no_format_for_chat() {
+    let body = heard(json!({"data": format!("data:audio/ogg;base64,{TINY_WAV}")}));
+    let req = OpenAiChat::decode_request(
+        RequestKind::Generate,
+        &serde_json::to_vec(&body).unwrap(),
+        &HeaderList::new(),
+    )
+    .unwrap();
+    let mut ctx = EgressCtx::new(&req);
+    let out = crate::dispatch::encode_request(DialectId::Gemini, &req, &mut ctx).unwrap();
+    let sent: Value = serde_json::from_slice(&out.body).unwrap();
+    assert_eq!(
+        sent["contents"][0]["parts"][0]["inlineData"]["mimeType"], "audio/ogg",
+        "{sent}"
+    );
+
+    let qwen = super::ChatProfile::compatible("QwenCloud");
+    let mut ctx = EgressCtx::new(&req).with_chat_profile(qwen);
+    let out = OpenAiChat::encode_request(&req, &mut ctx).unwrap();
+    assert_json_eq("as it came", &serde_json::to_vec(&body).unwrap(), &out.body);
+
+    for input_audio in [
+        json!({"data": TINY_WAV, "format": "ogg"}),
+        json!({"data": format!("data:audio/ogg;base64,{TINY_WAV}"), "format": "ogg"}),
+    ] {
+        let body = serde_json::to_vec(&heard(input_audio.clone())).unwrap();
+        let req =
+            OpenAiChat::decode_request(RequestKind::Generate, &body, &HeaderList::new()).unwrap();
+        let mut ctx = EgressCtx::new(&req).with_chat_profile(qwen);
+        let err = OpenAiChat::encode_request(&req, &mut ctx).unwrap_err();
+        assert!(
+            err.message.contains("formats wav, mp3"),
+            "{input_audio}: {}",
+            err.message
+        );
+    }
+}

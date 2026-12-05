@@ -1,7 +1,7 @@
 ---
 title: Webhooks
 description: Senden Sie die Benachrichtigungen der Organisation signiert an Bereitschaftstools, Chat und Skripte.
-order: 9
+order: 12
 ---
 
 Ein Webhook sendet die betrieblichen Benachrichtigungen der Organisation, etwa eine Budgetwarnung oder einen abgelehnten Anbieter-Schlüssel, an eine Adresse Ihrer Wahl, sobald sie entstehen. Bereitschaftstools können daraus einen Vorfall eröffnen, ein Chat-Kanal kann ihn zeigen, und ein Skript kann darauf reagieren. Webhooks bekommen ihre Benachrichtigungen unabhängig davon, was jemand für seine E-Mails wählte, und auch auf einer Installation, die keine E-Mails sendet.
@@ -82,7 +82,7 @@ Eine JSON-Zustellung ist ein `POST` mit `content-type: application/json` und ein
 | `project.content_logging_changed` | `on`, `by` (wer es änderte) |
 | `mcp_server.signed_out` | `server_id`, `server` (sein Name) |
 | `mcp_server.tool_held` | `server_id`, `server`, `tool`: ein Tool, das sich änderte und auf Freigabe wartet |
-| `organization.security_changed` | `change` (`sign_in_rules`, `single_sign_on`, `agent_policy`, `key_policy`, `platform_key_created` oder `platform_key_rotated`), `platform_key` (sein Name, bei den letzten beiden), `by` |
+| `organization.security_changed` | `change` (`sign_in_rules`, `single_sign_on`, `agent_policy`, `key_policy`, `allowed_networks`, `shared_link_created`, `platform_key_created` oder `platform_key_rotated`), `platform_key` (sein Name, bei den letzten beiden), `by` |
 | `share.created` | `title` (der des Links), `audience` (`anyone` oder `members`), `by` ([Nutzung teilen](share-usage.md)) |
 | `organization.member_joined` | `person`, `sso` (ob sie über Single Sign-on kam) |
 | `organization.member_left` | `person`, `removed_by` (`null`, wenn sie selbst ging) |
