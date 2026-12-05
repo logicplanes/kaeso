@@ -66,9 +66,12 @@ pnpm --filter kaeso-docs e2e
 [Writing documentation](content/en/development/documentation.md) is the binding style guide; read it before you write a page. In short:
 
 - **Every page earns its place**: a named reader, a task, no other page that says the same, more than a paragraph's worth. Otherwise remove or merge it, and change every link to it in the same commit. Numbers only CI acts on stay in the code that enforces them.
+- **What every page does:** its first sentence names what the reader achieves; tasks are numbered steps with a working example and what the reader sees when it worked; concepts start in plain words; reference pages are scannable.
 - **One page type** (quick start, guide, concept, reference, troubleshooting) with that type's template. Guides link to the reference; the same table is never on both.
 - **Voice:** address the reader as "you" („Sie“ in German), imperative instructions, active voice, present tense, sentences under 20 words and never over 30, paragraphs of at most four sentences. No filler, marketing, hedging, exclamation points or "we".
 - **Lead with a runnable example** on every API page and app guide, within the first screen. Requests are a code group of consecutive fences with `tab="curl"`, `tab="Python"` and `tab="TypeScript"`, in that order, using the official OpenAI and Anthropic SDKs, `kaeso.example.com`, the key from `KAESO_API_KEY` and `claude-haiku-4-5`.
+- **Tables only for short facts:** at most four columns, values or a few words per cell. Settings, request fields, commands and errors that each need a description are parameter entries: a `####` heading with the name as code, a line of short facts joined by `·`, then one to three sentences. Past about 15 rows, group under `###` headings.
+- **Coding tools** get a code group with the tabs `Claude Code`, `Codex`, `Grok Build` and `OpenCode`, never mixed with the language tabs.
 - **Highlighting:** bold only for console labels and defined names, code for everything the reader types, no emphasis.
 - **Callouts:** `NOTE`, `TIP`, `IMPORTANT` or `WARNING`; at most one per section and three per page, under 50 words. No `CAUTION`.
 - **Next steps:** quick starts, guides and overviews end with `## Next steps`, a list of two to four `[Page title](page.md): One sentence.` items, shown as link cards. An overview, a folder's `index.md`, lists every page it leads to.
