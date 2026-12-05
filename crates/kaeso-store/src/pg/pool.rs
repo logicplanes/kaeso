@@ -91,7 +91,12 @@ fn read_only_server() -> sqlx::Error {
 pub(crate) async fn refuse_read_only(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
     match tokio::time::timeout(PING_WAIT, read_only(conn)).await {
         Ok(Ok(false)) => Ok(()),
-        Ok(Ok(true)) => Err(read_only_server()),
+        Ok(Ok(true)) => {
+            // A write waiting for this connection may time out without a statement ever being
+            // refused, and the pooled connections opened before it most likely reach this server.
+            saw_read_only();
+            Err(read_only_server())
+        }
         Ok(Err(e)) => Err(e),
         Err(_) => Err(gone()),
     }
@@ -104,12 +109,14 @@ async fn read_only(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {
     Ok(row.try_get::<String, _>(0)? == "on")
 }
 
-// One clock for every pool, so a write refused through any of them dates the connections of each.
+// One clock for every pool, so a server seen taking no writes through any of them dates the
+// connections of each.
 static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
 
-// When a statement last failed because its server takes no writes, in nanoseconds after EPOCH;
-// 0 while none has. The error reaches the store's callers, not the pool, so it is noted here.
-static REFUSED_WRITE_AT: AtomicU64 = AtomicU64::new(0);
+// When a server last turned out to take no writes, in nanoseconds after EPOCH; 0 while none has:
+// a statement it refused, whose error reaches the store's callers and not the pool, or a new
+// connection that found it read-only.
+static READ_ONLY_SEEN_AT: AtomicU64 = AtomicU64::new(0);
 
 fn now() -> u64 {
     nanos(EPOCH.elapsed())
@@ -121,8 +128,12 @@ fn nanos(d: Duration) -> u64 {
 
 pub(crate) fn noticed(e: &sqlx::Error) {
     if refused_write(e) {
-        REFUSED_WRITE_AT.fetch_max(now().max(1), Ordering::Relaxed);
+        saw_read_only();
     }
+}
+
+fn saw_read_only() {
+    READ_ONLY_SEEN_AT.fetch_max(now().max(1), Ordering::Relaxed);
 }
 
 fn refused_write(e: &sqlx::Error) -> bool {
@@ -151,10 +162,10 @@ impl Health {
         );
     }
 
-    fn note_read_only(&self, refused_at: u64) {
-        self.stale_at.fetch_max(refused_at, Ordering::Relaxed);
+    fn note_read_only(&self, seen_at: u64) {
+        self.stale_at.fetch_max(seen_at, Ordering::Relaxed);
         tracing::warn!(
-            "PostgreSQL refused a write because its server takes no writes, as an old primary that came back as a standby; the connections opened before it are replaced"
+            "a pooled PostgreSQL connection reaches a server that takes no writes, as an old primary that came back as a standby; the connections opened before it are replaced"
         );
     }
 
@@ -169,12 +180,12 @@ impl Health {
         stale != 0 && now.saturating_sub(nanos(age)) <= stale
     }
 
-    // A connection opened before a write was refused may reach the server that refused it, so
+    // A connection opened before a server was seen taking no writes may reach that server, so
     // each one is asked whether its server takes writes, in place of the ping. Older connections
     // can reach different servers (an address that moved before the old primary came back), so
     // one that does take writes clears only itself, never the others.
-    fn suspect(refused: u64, now: u64, age: Duration) -> bool {
-        refused != 0 && now.saturating_sub(nanos(age)) <= refused
+    fn suspect(seen: u64, now: u64, age: Duration) -> bool {
+        seen != 0 && now.saturating_sub(nanos(age)) <= seen
     }
 
     async fn check(&self, conn: &mut PgConnection, age: Duration) -> Result<bool, sqlx::Error> {
@@ -182,8 +193,8 @@ impl Health {
         if self.outlived_at(now, age) {
             return Err(gone());
         }
-        let refused = REFUSED_WRITE_AT.load(Ordering::Relaxed);
-        if !Health::suspect(refused, now, age) {
+        let seen = READ_ONLY_SEEN_AT.load(Ordering::Relaxed);
+        if !Health::suspect(seen, now, age) {
             return match tokio::time::timeout(PING_WAIT, conn.ping()).await {
                 // An error means this connection closed; the pool opens another in its place.
                 Ok(answered) => answered.map(|()| true),
@@ -196,7 +207,7 @@ impl Health {
         match tokio::time::timeout(PING_WAIT, read_only(conn)).await {
             Ok(Ok(false)) => Ok(true),
             Ok(Ok(true)) => {
-                self.note_read_only(refused);
+                self.note_read_only(seen);
                 Err(gone())
             }
             Ok(Err(e)) => Err(e),

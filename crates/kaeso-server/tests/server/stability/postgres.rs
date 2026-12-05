@@ -90,9 +90,11 @@ impl Standby {
     }
 }
 
+type Held = Vec<sqlx::pool::PoolConnection<sqlx::Postgres>>;
+
 // What the gateway's pooled connections see when the server behind their address became a
-// standby: pings and reads answer, writes are refused.
-async fn pooled_connections_turn_read_only(env: &Env) -> usize {
+// standby: pings and reads answer, writes are refused. They stay out of the pool until released.
+async fn read_only_pooled_connections(env: &Env) -> Held {
     let pool = &env.app.state.pg;
     let mut held = Vec::new();
     for _ in 0..pool.num_idle() {
@@ -104,7 +106,26 @@ async fn pooled_connections_turn_read_only(env: &Env) -> usize {
             .await
             .unwrap();
     }
-    held.len()
+    assert!(!held.is_empty());
+    held
+}
+
+// sqlx pings a released connection before it is idle again, so a request sent right after the
+// release could find none idle and open a new one in its place.
+async fn release(env: &Env, held: Held) {
+    let pool = &env.app.state.pg;
+    let count = held.len();
+    drop(held);
+    within(
+        Duration::from_secs(5),
+        "the held connections' return to the pool",
+        async {
+            while pool.num_idle() < count {
+                tokio::task::yield_now().await;
+            }
+        },
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -266,7 +287,8 @@ async fn console_writes_land_again_once_the_old_postgres_primary_is_back_as_a_st
     let env = env_through(&stores, &[]).await;
     warm(&env).await;
     let mut standby = Standby::of(&env).await;
-    assert!(pooled_connections_turn_read_only(&env).await > 0);
+    let held = read_only_pooled_connections(&env).await;
+    release(&env, held).await;
     standby.new_sessions_read_only(true).await;
     assert_eq!(
         within(
@@ -278,6 +300,41 @@ async fn console_writes_land_again_once_the_old_postgres_primary_is_back_as_a_st
         StatusCode::SERVICE_UNAVAILABLE,
         "a refused write is an outage to retry"
     );
+    standby.new_sessions_read_only(false).await;
+    for n in 1..=4 {
+        assert_eq!(
+            within(
+                Duration::from_secs(20),
+                "a write after the failover",
+                new_project(&env, &format!("After {n}"))
+            )
+            .await,
+            StatusCode::CREATED,
+            "write {n} reached a connection to the standby"
+        );
+    }
+}
+
+// A write that finds no idle connection opens new ones, which reach the standby too, so it times out
+// without a refused statement; the pooled connections opened before are checked all the same.
+#[tokio::test]
+async fn console_writes_land_again_after_one_that_only_reached_new_connections_to_the_standby() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    warm(&env).await;
+    let mut standby = Standby::of(&env).await;
+    let held = read_only_pooled_connections(&env).await;
+    standby.new_sessions_read_only(true).await;
+    assert_eq!(
+        within(
+            Duration::from_secs(20),
+            "a write while only new connections are free",
+            new_project(&env, "Timed out")
+        )
+        .await,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    release(&env, held).await;
     standby.new_sessions_read_only(false).await;
     for n in 1..=4 {
         assert_eq!(
