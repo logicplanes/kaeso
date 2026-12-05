@@ -19,11 +19,20 @@ fn sent_with(
     body: Value,
     profile: MessagesProfile,
 ) -> Result<(Value, Vec<String>), (String, String)> {
+    sent_with_headers(dialect, body, profile, &HeaderList::new())
+}
+
+fn sent_with_headers(
+    dialect: DialectId,
+    body: Value,
+    profile: MessagesProfile,
+    headers: &HeaderList,
+) -> Result<(Value, Vec<String>), (String, String)> {
     let req = crate::dispatch::decode_request(
         dialect,
         RequestKind::Generate,
         &serde_json::to_vec(&body).unwrap(),
-        &HeaderList::new(),
+        headers,
     )
     .unwrap();
     let mut ctx = EgressCtx::new(&req)
@@ -144,6 +153,28 @@ fn context_management_that_only_clears_thinking_is_left_out_and_named() {
     assert_eq!(param, "context_management");
     assert!(
         message.contains("CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1"),
+        "{message}"
+    );
+    assert!(!message.contains("capability_rejected"), "{message}");
+}
+
+#[test]
+fn a_refused_beta_field_names_the_beta_value_claude_code_sent() {
+    let tool_uses = json!({ "edits": [{ "type": "clear_tool_uses_20250919" }] });
+    let headers = HeaderList::new().with(
+        "anthropic-beta",
+        "claude-code-20250219, context-management-2025-06-27,effort-2025-11-24",
+    );
+    let (param, message) = sent_with_headers(
+        A,
+        request(json!({ "context_management": tool_uses })),
+        IGNORING,
+        &headers,
+    )
+    .unwrap_err();
+    assert_eq!(param, "context_management");
+    assert!(
+        message.ends_with(" capability_rejected: beta_header:context-management-2025-06-27"),
         "{message}"
     );
 }

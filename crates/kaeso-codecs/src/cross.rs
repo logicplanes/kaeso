@@ -519,6 +519,29 @@ pub(crate) fn claude_code_hint(origin: DialectId, scope: &str, key: &str) -> Opt
     )
 }
 
+// A 400 whose message carries this token makes Claude Code send the request again without the
+// beta value and keep it out (https://code.claude.com/docs/en/llm-gateway-protocol, "Retry
+// without a rejected beta value").
+pub(crate) fn rejected_beta(
+    origin: DialectId,
+    scope: &str,
+    key: &str,
+    extras: &Extras,
+) -> Option<String> {
+    let prefix = match (origin, scope, key) {
+        (DialectId::AnthropicMessages, "request", "context_management") => "context-management-",
+        (DialectId::AnthropicMessages, "request", "output_config.task_budget") => "task-budgets-",
+        _ => return None,
+    };
+    let (_, betas) = extras
+        .headers()
+        .find(|(name, _)| *name == "anthropic-beta")?;
+    let value = betas.split(',').map(str::trim).find(|beta| {
+        beta.starts_with(prefix) && beta.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })?;
+    Some(format!("capability_rejected: beta_header:{value}"))
+}
+
 fn file_store(dialect: DialectId) -> &'static str {
     match dialect {
         DialectId::AnthropicMessages => "anthropic",
@@ -1028,7 +1051,7 @@ fn check_extras_with(
             None if path.is_empty() => sent.to_owned(),
             None => format!("{path}.{sent}"),
         };
-        return Err(foreign(
+        let mut err = foreign(
             feature,
             origin,
             target,
@@ -1036,7 +1059,11 @@ fn check_extras_with(
             claude_code_hint(origin.dialect, scope, key).unwrap_or(
                 "Remove it, or send the request to a model served through its original format.",
             ),
-        ));
+        );
+        if let Some(token) = rejected_beta(origin.dialect, scope, key, extras) {
+            err.message = format!("{} {token}", err.message);
+        }
+        return Err(err);
     }
     Ok(())
 }
