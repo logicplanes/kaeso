@@ -84,7 +84,7 @@ Kaeso checks every limit that applies in one step: the rates and budgets of the 
 | --- | --- |
 | Over a rate | 429 with `Retry-After` |
 | Over a hard budget | 429. The message says when the budget resets |
-| Under a spend budget, with a feature it can't price | 403, naming the feature ([features a spend budget can't price](../console/limits-and-budgets.md#features-a-spend-budget-cant-price)) |
+| Under a spend budget, with a feature it can't price | 403, naming the feature ([features a spend budget can't price](limits.md#features-a-spend-budget-cant-price)) |
 | Over a soft budget | The request passes. Soft budgets only alert |
 | Valkey unreachable | 503 with `Retry-After: 5` (529 in the Anthropic format) for a request under a hard budget, logged as `overloaded`. Every other request passes unchecked |
 | The project's limits can't be loaded | 503 for every request, since Kaeso can't tell which limits apply |
