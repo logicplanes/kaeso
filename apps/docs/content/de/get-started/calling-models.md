@@ -1,7 +1,7 @@
 ---
 title: Modelle aufrufen
 description: Jedes Modell Ihres Projekts mit dem OpenAI, Anthropic oder Google Gen AI SDK oder mit curl aufrufen.
-order: 2
+order: 3
 ---
 
 Richten Sie das offizielle OpenAI oder Anthropic SDK oder Googles Gen AI SDK auf Ihre Installation, und geben Sie ihm einen API-Schlüssel von Kaeso. Jedes SDK kann jedes Chat-Modell Ihres Projekts aufrufen, gleich welcher [Anbieter](../concepts/providers.md) es bedient, das OpenAI SDK also auch Claude.

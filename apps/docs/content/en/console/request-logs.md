@@ -1,10 +1,10 @@
 ---
 title: Request logs
 description: Find any request a project served, see what was sent and returned, export logs, and choose what is kept.
-order: 8
+order: 5
 ---
 
-Kaeso logs every model request: the model, the provider, the status, tokens, cost, timing, the key and who sent it. With content logging on, it also keeps what the app sent and what it got back. A request shows up a few seconds after it ends.
+Find any request a project served, see what it cost and why it failed, and export or delete logs. Kaeso logs every model request: the model, the provider, the status, tokens, cost, timing, the key and who sent it. With content logging on, it also keeps what the app sent and got back, and a request shows up a few seconds after it ends.
 
 > [!NOTE]
 > An install can run with request logs off ([choose how to keep request logs](../self-hosting/installation.md#choose-how-to-keep-request-logs)). Its projects have no **Request logs** page, and **Logging** says that logs are off. Usage and costs are counted the same.

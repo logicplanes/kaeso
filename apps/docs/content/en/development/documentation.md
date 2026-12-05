@@ -8,6 +8,20 @@ Every page of this site is a Markdown file in `apps/docs/content`, with one fold
 
 The rules on this page are binding. A pull request that adds or changes a page follows them, and review checks them against [the checklist](#before-you-merge).
 
+## What every page does
+
+Readers arrive with a goal and scan before they read. Every page gets them to that goal:
+
+1. **It starts with what the reader achieves.** The first sentence names the result, such as "Install Kaeso on a server and send your first request through it." Background comes later, if at all.
+2. **A task is numbered steps.** Each step does one thing and shows the command, code or click path. It ends with what the reader sees when it worked. A working example comes before any options.
+3. **A concept starts in plain words.** One or two sentences say what the thing is and why it matters to the reader. A diagram or an example follows, then the details.
+4. **A reference page is scannable.** Readers find an entry by its name, in **On this page**, in search or with the browser's find. Each entry's first sentence says what it does.
+5. **Tables hold only short facts.** When each row needs a description, use [parameter entries](#parameter-entries) or grouped sections instead.
+6. **One idea per paragraph**, in the active voice, addressed to the reader as "you".
+7. **It ends with where to go next**: quick starts, guides and overviews end with [next steps](#next-steps).
+8. **Products have the names they have now.** Cursor is Grok Build (formerly Cursor), and its terminal app is the Grok Build TUI ([renamed products](translations.md#renamed-products)).
+9. **All three languages say the same.** A change to an English page changes the German and Chinese pages in the same pull request ([translating](#translating)).
+
 ## Edit a page
 
 **On GitHub:** choose **Edit on GitHub** at the foot of any page, or open the file in `apps/docs/content`, and propose the change against `dev`. GitHub renders the page much as the site does, and links between pages work there too.
@@ -90,6 +104,7 @@ The command returns once the gateway, the console and the databases are healthy.
 
 - One path, start to finish, with no choices on the way. Options and alternatives go on the guide pages the steps link to.
 - Each step is a `##` heading that starts with a verb. Under it, a sentence says what the step does, followed by one command or code group. A last sentence says what the reader sees when it worked.
+- Where readers bring different tools to the same step, the step holds one [code group](#code-groups) with a tab per tool, not a section per tool.
 - At most ten steps. The last step proves it worked, such as a first request and its reply.
 
 ### Guide
@@ -175,7 +190,7 @@ Call the model API with the OpenAI or Anthropic SDK you already use, at your ins
 ~~~
 
 - An API reference page leads with a minimal runnable request as a [code group](#code-examples), then the facts.
-- Facts are in tables: one row per endpoint, setting, field, header or error, each cell at most two short sentences.
+- Short facts that compare across a few columns, such as endpoints and their formats, are a table. Settings, fields, headers, commands and errors that each need a description are [parameter entries](#parameter-entries), grouped under `###` headings.
 - Headings name the thing (`## Endpoints`, `### Listing models`), never a task.
 
 ### Troubleshooting
@@ -305,6 +320,7 @@ console.log(response.output_text);
 - The tabs are `curl`, `Python` and `TypeScript`, in that order and spelled exactly so, because the remembered choice follows the name. Leave a tab out only when that language can't make the call.
 - Each tab does the same thing. A group holds at least two fences, and nothing but blank lines stands between them.
 - Show both SDKs where a page covers both formats: one group for the OpenAI SDK and one for the Anthropic SDK, each introduced by a sentence that names it.
+- Coding tools have tabs of their own: `Claude Code`, `Codex`, `Grok Build` and `OpenCode`, in that order, each holding that tool's settings file or command. Tools and languages never share a group.
 - A single command, a configuration file or a reply is a plain fence without `tab`.
 
 ## Callouts
@@ -333,9 +349,30 @@ GitHub's alerts, with the kind alone on the first line:
 
 - **Numbered lists** for steps the reader does in order. One action per step, starting with a verb.
 - **Bulleted lists** for three or more parallel items. Items are full sentences, or all fragments; don't mix them.
-- **Tables** for reference data with two or more attributes per item: settings, endpoints, headers, errors. The first column is the thing's name; a cell holds at most two short sentences.
+- **Tables** for short facts that readers compare across columns, such as endpoints and their formats. At most four columns; the first names the thing, and other cells hold a value or a few words. Only the last column may hold a sentence, two at most.
+- **Parameter entries** instead of a table whose rows each need a description, such as settings, request fields, commands or error codes ([parameter entries](#parameter-entries)).
+- **Groups** instead of a long table: past about 15 rows, split the rows under `###` headings by what the reader wants to do.
 - **Prose** for reasons, trade-offs and how things connect.
 - Introduce every list, table and code block with a sentence that ends in a colon or a full stop.
+
+## Parameter entries
+
+A reference page lists settings, request fields, commands and error codes as entries, not as table rows. An entry reads well at any width, has its own anchor, and is found by the browser's find and the site's search.
+
+~~~markdown
+### Listening
+
+#### `KAESO_LISTEN`
+
+`listen` · text · default `0.0.0.0:8080`
+
+The address of the model API, the Platform API and the health checks.
+~~~
+
+- The heading is `####` with the name alone, as code. Its anchor is the name as GitHub makes it, such as `#kaeso_listen`, so other pages can link to the entry.
+- The line under it holds the short facts, separated by ` · `: another name, such as the TOML key, then the type, then the default or "required", then the allowed range. Leave out what doesn't apply.
+- Then one to three sentences: what it does first, then when to change it. A longer explanation goes on a guide that the entry links to.
+- Group entries under `###` headings by what the reader wants to do, such as "Listening" or "Email", in the order a reader needs them.
 
 ## Links
 
@@ -535,6 +572,7 @@ Check every page the pull request adds or changes:
 - [ ] Code groups have the tabs `curl`, `Python` and `TypeScript` in that order, and every example runs with only the placeholders changed.
 - [ ] Sentences address the reader, in the active voice and the present tense, and none runs over 30 words.
 - [ ] Bold marks only console labels and defined names; code marks everything the reader types.
+- [ ] Tables hold only short facts; settings, fields, commands and errors with a description each are parameter entries.
 - [ ] At most one callout per section and three per page, each under 50 words.
 - [ ] Quick starts and guides end with next steps of two to four links, and overviews with one link per page; each link has one sentence.
 - [ ] Every statement matches the code on `dev`, and the version is written as `\{{version}}`.

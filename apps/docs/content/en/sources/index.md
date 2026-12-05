@@ -1,7 +1,7 @@
 ---
 title: Connecting sources
 description: Add a source to a project, connect its client and follow the requests and tool calls it reports.
-order: 4
+order: 3
 ---
 
 A source lets a client that calls its providers directly, such as Claude Code, Codex or a LiteLLM proxy, report those requests to a project. They then show in the project's request logs, usage, costs and limits, marked as observed ([sources](../concepts/sources.md) explains how Kaeso counts them). You need `sources.view` to see **Sources** and `sources.manage` to add and change sources.

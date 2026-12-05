@@ -1,7 +1,7 @@
 ---
 title: Concepts
 description: Learn the terms these pages use, and how Kaeso handles requests, formats and rights.
-order: 2
+order: 4
 ---
 
 These pages explain how Kaeso works, so you know what to expect before you rely on it. Every page of this documentation uses the terms below in the same sense.
@@ -42,6 +42,7 @@ These pages explain how Kaeso works, so you know what to expect before you rely 
 - [Request flow](request-flow.md): Follow a model request through the gateway, and learn which error it gets and what it is charged.
 - [Alias routes](alias-routes.md): Send each request that names an alias to the right model, and fall back when one fails.
 - [Format translation](format-translation.md): See what carries across when an app calls another provider's model.
+- [How limits work](limits.md): See what a running request holds against budgets and rates, and which features a spend budget refuses.
 - [Rights](rights.md): Look up every right, which roles hold it and the rules for giving it.
 - [Model lifecycle](model-lifecycle.md): See how Kaeso warns projects about retiring models and moves them to the replacement.
 - [Currencies](currencies.md): Show an organization's spend, prices and budgets in its own currency, at the ECB's daily rates.

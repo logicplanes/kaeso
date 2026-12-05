@@ -1,10 +1,10 @@
 ---
 title: Models and aliases
 description: Choose the models a project may call, adjust their values, and give them names of your own.
-order: 5
+order: 2
 ---
 
-A project's catalogue, on its **Models** page, lists the models its keys may call. Kaeso refuses a request for a model outside it. Changing models, their values and aliases needs the right **Manage models**.
+Choose the models a project's keys may call, and give them names of your own. The project's catalogue, on its **Models** page, lists those models, and Kaeso refuses a request for any other. Changing models, their values and aliases needs the right **Manage models**.
 
 ## Add models
 

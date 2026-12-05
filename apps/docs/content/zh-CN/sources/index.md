@@ -1,7 +1,7 @@
 ---
 title: 连接来源
 description: 为项目添加来源、连接其客户端，并跟踪它上报的请求和工具调用。
-order: 4
+order: 3
 ---
 
 来源让直接调用服务商的客户端（例如 Claude Code、Codex 或 LiteLLM 代理）把这些请求上报给项目。这些请求随后会出现在项目的请求日志、用量、费用和限额中，并标记为已观测（[来源](../concepts/sources.md)说明了 Kaeso 如何统计它们）。查看**来源**需要 `sources.view`，添加和更改来源需要 `sources.manage`。

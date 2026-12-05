@@ -1,10 +1,10 @@
 ---
 title: API keys
 description: Create keys for apps and scripts, limit what they can do, and turn them off.
-order: 6
+order: 3
 ---
 
-Apps and scripts call Kaeso with an API key. A key belongs to a member or a service account in one project, and acts with their rights there. Its own model access and limits can narrow it further.
+Give each app and script its own API key, and limit what it may call and spend. A key belongs to a member or a service account in one project, and acts with their rights there. Its own model access and limits can narrow it further.
 
 ## Create a key
 
