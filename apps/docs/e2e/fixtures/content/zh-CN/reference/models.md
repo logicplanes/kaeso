@@ -29,3 +29,19 @@ print(client.models.retrieve("fast"))
 | ------------------ | ----------- |
 | `claude-haiku-4-5` | 200K 个令牌 |
 | `fast`             | 200K 个令牌 |
+
+## 设置
+
+网关在启动时读取这些设置：
+
+#### `KAESO_DEFAULT_MODEL`
+
+`models.default` · 文本 · 默认 `claude-haiku-4-5`
+
+没有 `model` 字段的请求调用的模型。
+
+#### `KAESO_MODEL_REFRESH`
+
+`models.refresh` · 时长 · 默认 `1h`
+
+网关重新加载目录的频率。

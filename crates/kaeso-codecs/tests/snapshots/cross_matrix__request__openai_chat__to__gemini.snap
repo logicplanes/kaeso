@@ -1126,6 +1126,106 @@ expression: outcomes
     },
     "path": "/v1beta/models/gpt-5.4-mini:generateContent"
   },
+  "kilo-code-message-cache-control": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "\"Read hello.txt and reply with exactly: OK\""
+            },
+            {
+              "text": "\n\n<environment_details>\nMessage time: 2026-12-05T06:11:33Z\nWorking directory: /workspace/example\nWorkspace root folder: /\n</environment_details>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Reading the file."
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "filePath": "/workspace/example/hello.txt"
+                },
+                "id": "call_1",
+                "name": "read"
+              },
+              "thoughtSignature": "skip_thought_signature_validator"
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_1",
+                "name": "read",
+                "response": {
+                  "output": "<path>/workspace/example/hello.txt</path>\n<type>file</type>\n<content>\n1: hello from the example\n\n(End of file - total 1 lines)\n</content>"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 32000
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are Kilo, a coding agent. Use the tools to read and change files in the user's workspace."
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Read a file or directory from the local filesystem.",
+              "name": "read",
+              "parametersJsonSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "properties": {
+                  "filePath": {
+                    "description": "The absolute path to the file or directory to read",
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "The maximum number of lines to read (defaults to 2000)",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "The line number to start reading from (1-indexed)",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "filePath"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
+  },
   "legacy-functions": {
     "message": "`functions` comes from an OpenAI Chat Completions request and has no equivalent in Gemini API. Remove it, or send the request to a model served through its original format.",
     "param": null,

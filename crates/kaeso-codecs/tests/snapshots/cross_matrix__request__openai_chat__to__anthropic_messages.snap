@@ -1211,6 +1211,111 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "kilo-code-message-cache-control": {
+    "body": {
+      "max_tokens": 32000,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "\"Read hello.txt and reply with exactly: OK\"",
+              "type": "text"
+            },
+            {
+              "text": "\n\n<environment_details>\nMessage time: 2026-12-05T06:11:33Z\nWorking directory: /workspace/example\nWorkspace root folder: /\n</environment_details>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Reading the file.",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "id": "call_1",
+              "input": {
+                "filePath": "/workspace/example/hello.txt"
+              },
+              "name": "read",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "content": [
+                {
+                  "text": "<path>/workspace/example/hello.txt</path>\n<type>file</type>\n<content>\n1: hello from the example\n\n(End of file - total 1 lines)\n</content>",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are Kilo, a coding agent. Use the tools to read and change files in the user's workspace.",
+          "type": "text"
+        }
+      ],
+      "tool_choice": {
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Read a file or directory from the local filesystem.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "filePath": {
+                "description": "The absolute path to the file or directory to read",
+                "type": "string"
+              },
+              "limit": {
+                "description": "The maximum number of lines to read (defaults to 2000)",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "offset": {
+                "description": "The line number to start reading from (1-indexed)",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "filePath"
+            ],
+            "type": "object"
+          },
+          "name": "read"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "legacy-functions": {
     "message": "`functions` comes from an OpenAI Chat Completions request and has no equivalent in Anthropic Messages. Remove it, or send the request to a model served through its original format.",
     "param": null,

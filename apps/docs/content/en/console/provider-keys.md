@@ -4,16 +4,18 @@ description: Connect your organization's keys for model providers, and choose wh
 order: 1
 ---
 
-Provider keys are your organization's keys for the [model providers Kaeso calls](../concepts/supported-providers.md). Kaeso stores them encrypted under the install's master key and never shows them again. Apps never see them: they call Kaeso with [API keys](api-keys.md) instead.
+Connect your organization's keys for the [model providers Kaeso calls](../concepts/supported-providers.md), so its projects can call their models. Kaeso stores each key encrypted under the install's master key and never shows it again. Apps never see it: they call Kaeso with [API keys](api-keys.md) instead.
 
 ## Add a key
 
-**Providers** lists the providers your organization has keys for under **Provider keys**. Until it has one, the page explains provider keys and offers **Add provider key**. Once there are more than eight keys, a search above the list finds them by provider, key or project name. Next to it, **Custom providers** lists the servers your organization added itself ([custom providers](custom-providers.md)).
+Add a key in four steps:
 
 1. On **Providers**, choose **Add provider key**.
 2. **Which provider is the key for?** Search for the provider and choose it. Providers that already have keys come first, with their key counts.
 3. Paste the key and give it a name, such as `Production`. The dialog links the provider's page for creating keys, and [supported providers](../concepts/supported-providers.md) lists them too.
 4. If the provider already has a default key, choose whether the new key becomes the default.
+
+**Providers** lists the providers your organization has keys for under **Provider keys**. Until it has one, the page explains provider keys and offers **Add provider key**. Once there are more than eight keys, a search above the list finds them by provider, key or project name. Next to it, **Custom providers** lists the servers your organization added itself ([custom providers](custom-providers.md)).
 
 Each action on provider keys needs its own right:
 
@@ -25,7 +27,11 @@ Each action on provider keys needs its own right:
 
 Every action except deleting also needs a recent sign-in.
 
-## Add a Google Cloud service account key
+## Keys that need more than a secret
+
+Most providers take one secret. These need a location, an account or a way to sign in as well:
+
+### Add a Google Cloud service account key
 
 For Gemini Enterprise Agent Platform, a provider key is either an express mode API key or a Google Cloud service account's JSON key. An express mode key reaches only the Gemini models that express mode lists. A service account key reaches every model the platform serves to its project.
 
@@ -38,7 +44,7 @@ Kaeso checks that the file is a service account key whose `token_uri` is `https:
 
 To call another location, choose **Edit** in the key's menu. To use a new key file for the same service account, choose **Replace**. Delete the file you downloaded once Kaeso has the key.
 
-## Cloudflare AI Gateway keys
+### Cloudflare AI Gateway keys
 
 For Cloudflare AI Gateway, a provider key is a Cloudflare API token, and it names the account it calls and, optionally, the gateway its requests go through.
 
@@ -51,7 +57,7 @@ Third-party models are paid with the account's Unified Billing credits, or with 
 
 The list shows the account ID and the gateway beside the key. To move the key to another account or gateway, choose **Edit** in its menu.
 
-## Amazon Bedrock keys
+### Amazon Bedrock keys
 
 For Amazon Bedrock, a provider key names the region its requests run in, and signs in one of three ways. On **Providers**, choose **Add provider key**, then **Amazon Bedrock**, and answer **How does Kaeso sign in to Amazon Bedrock?**:
 
@@ -63,7 +69,7 @@ The key's identity needs `bedrock:InvokeModel` on the models it calls, and `bedr
 
 The list shows the region beside the key. To move the key to another region, choose **Edit** in its menu.
 
-## Azure keys
+### Azure keys
 
 For Azure, a provider key belongs to one Azure OpenAI or Foundry resource and names that resource's endpoint. It signs in with the resource's key or with a Microsoft Entra ID service principal. On **Providers**, choose **Add provider key**, then **Azure**, and answer **How does Kaeso sign in to Azure?**:
 
@@ -74,12 +80,16 @@ Kaeso calls the resource's OpenAI v1 API, `{endpoint}/openai/v1`. A request name
 
 The list shows the endpoint's host beside the key, and for a service principal its tenant and the client ID's last four characters. To move the key to another resource, choose **Edit** in its menu and give the other resource's endpoint; a new key of the same resource keeps the endpoint.
 
-## Sign in with a ChatGPT account
+## Sign in with an account
 
-For OpenAI, a provider key can also be a ChatGPT account. Its requests then use the account's ChatGPT plan instead of an OpenAI API account, within the plan's limits.
+OpenAI and SpaceX also take a personal plan instead of an API account: you sign in with a ChatGPT or Grok account, and its requests use the plan.
 
 > [!WARNING]
-> Use your own account only; sharing it breaks OpenAI's terms.
+> Use your own account only; sharing it breaks OpenAI's and SpaceX's terms. Grok accounts are experimental: xAI may change how its sign-in works.
+
+### Sign in with a ChatGPT account
+
+For OpenAI, a provider key can also be a ChatGPT account. Its requests then use the account's ChatGPT plan instead of an OpenAI API account, within the plan's limits.
 
 1. On **Providers**, choose **Add provider key**, then **OpenAI**.
 2. Choose **ChatGPT account**. If OpenAI already has a default key, choose whether the account becomes the default.
@@ -98,12 +108,9 @@ A ChatGPT account serves requests under OpenAI's rules for plan usage:
 - When the plan's usage limit is reached, apps get a `429` that links to [ChatGPT's usage settings](https://chatgpt.com/settings/usage).
 - **Check availability** offers only the models the account lists for its plan.
 
-## Sign in with a Grok account
+### Sign in with a Grok account
 
 For SpaceX, a provider key can also be a Grok account. Its requests then use the account's Grok plan instead of an xAI API account, if the plan includes API access.
-
-> [!WARNING]
-> Grok accounts are experimental: xAI may change how its sign-in works. Use your own account only; sharing it breaks SpaceX's terms.
 
 1. On **Providers**, choose **Add provider key**, then **SpaceX**.
 2. Choose **Grok account**, marked **Experimental**. If SpaceX already has a default key, choose whether the account becomes the default.
@@ -121,20 +128,24 @@ Each provider has one default key, which every project without an assigned key u
 
 To give some projects a different key, choose **Assign to projects** in that key's menu and pick the projects. They then use that key for its provider instead of the default.
 
-A project can use several keys of one provider, such as accounts whose rate limits add up or Azure resources in several regions: assign each of them to it. Each caller, by its API key, service account or member, then draws one of the project's keys and keeps it, so the provider's prompt cache keeps working; a key with a higher **Weight in** the project is drawn by more callers, in proportion to the weights, from 1 to 100. When a key is refused, signed out, out of credit or rate limited, the request moves to the project's next key before an alias falls back to another model, and the key waits: until the provider's `retry-after` for a rate limit, five minutes otherwise. Every gateway of an install sees the same draw and the same waiting keys. Video jobs, which Kaeso asks about later, use the project's first assigned key.
+A project can use several keys of one provider, such as accounts whose rate limits add up or Azure resources in several regions: assign each of them to it. Kaeso then spreads the project's requests over them:
+
+- **Each caller keeps its key.** Each caller, by its API key, service account or member, draws one of the project's keys and keeps it, so the provider's prompt cache keeps working.
+- **Weights.** A key with a higher **Weight in** the project is drawn by more callers, in proportion to the weights, from 1 to 100.
+- **Failover.** When a key is refused, signed out, out of credit or rate limited, the request moves to the project's next key before an alias falls back to another model. The key then waits: until the provider's `retry-after` for a rate limit, five minutes otherwise.
+- **The same on every gateway.** Every gateway of an install sees the same draw and the same waiting keys.
+- **Video jobs.** Kaeso asks about them later, so they use the project's first assigned key.
 
 ## Replace, rename or delete a key
 
 The list shows each key's name, its last four characters, the projects that use it, who added it and when it was last used. An account shows its email address and its product, such as **ChatGPT** or **Grok**, instead of the last four characters; a Grok account is also marked **Experimental**. A key's menu has these actions:
 
-| Action | What it does |
-| --- | --- |
-| Test key | Asks the provider whether it takes the key, by reading its model list with it: it says the provider takes the key, and how many models it lists for it, or shows the provider's refusal. Nothing is billed. A provider that lists no models where the key calls it, such as Amazon Bedrock, can't tell; only a model request confirms the key |
-| Replace | Takes a new secret for the same key, for example after you rotated it at the provider; for a service account key, a new JSON key file |
-| Sign in again | For an account: signs the same account in again, for example after it shows **Signed out** or **No API access**, and ends its previous session at OpenAI or xAI |
-| Manage usage | For a ChatGPT account: opens ChatGPT's usage settings, where its owner reviews and limits what Kaeso uses |
-| Rename | Changes the name the console shows. For a service account key it's **Edit**, which also changes the location; for a Cloudflare AI Gateway key, **Edit** also changes the account and the gateway, and for an Amazon Bedrock key the region |
-| Delete | Removes the key. Its projects without another key of the provider use the default again. For an account, Kaeso also ends its session at OpenAI or xAI |
+- **Test key.** Asks the provider whether it takes the key, by reading its model list with it: it says the provider takes the key, and how many models it lists for it, or shows the provider's refusal. Nothing is billed. A provider that lists no models where the key calls it, such as Amazon Bedrock, can't tell; only a model request confirms the key.
+- **Replace.** Takes a new secret for the same key, for example after you rotated it at the provider; for a service account key, a new JSON key file.
+- **Sign in again.** For an account: signs the same account in again, for example after it shows **Signed out** or **No API access**, and ends its previous session at OpenAI or xAI.
+- **Manage usage.** For a ChatGPT account: opens ChatGPT's usage settings, where its owner reviews and limits what Kaeso uses.
+- **Rename.** Changes the name the console shows. For a service account key it's **Edit**, which also changes the location; for a Cloudflare AI Gateway key, **Edit** also changes the account and the gateway, and for an Amazon Bedrock key the region.
+- **Delete.** Removes the key. Its projects without another key of the provider use the default again. For an account, Kaeso also ends its session at OpenAI or xAI.
 
 An account shows **Signed out** when the provider has ended its session, for example after its owner disconnected Kaeso in ChatGPT. A Grok account shows **No API access** when xAI refuses its plan. In both cases, its requests fail until someone with **Change provider keys** chooses **Sign in again**.
 

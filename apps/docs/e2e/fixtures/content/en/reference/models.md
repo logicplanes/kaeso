@@ -29,3 +29,19 @@ A window is written as `200K`, `1M`, or `2M` tokens, and `fast`, `claude-haiku-4
 | ------------------ | ----------- |
 | `claude-haiku-4-5` | 200K tokens |
 | `fast`             | 200K tokens |
+
+## Settings
+
+The gateway reads these settings at startup:
+
+#### `KAESO_DEFAULT_MODEL`
+
+`models.default` · text · default `claude-haiku-4-5`
+
+The model a request without a `model` field calls.
+
+#### `KAESO_MODEL_REFRESH`
+
+`models.refresh` · duration · default `1h`
+
+How often the gateway reloads the catalogue.
