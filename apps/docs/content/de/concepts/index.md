@@ -42,6 +42,7 @@ Diese Seiten erklären, wie Kaeso arbeitet, damit Sie wissen, was Sie erwartet, 
 - [Ablauf einer Anfrage](request-flow.md): Verfolgen Sie eine Modellanfrage durch das Gateway, und erfahren Sie, welchen Fehler sie erhält und was sie kostet.
 - [Alias-Routen](alias-routes.md): Leiten Sie jede Anfrage an einen Alias zum passenden Modell, und weichen Sie aus, wenn eines ausfällt.
 - [Formatübersetzung](format-translation.md): Sehen Sie, was erhalten bleibt, wenn eine App das Modell eines anderen Anbieters aufruft.
+- [Wie Limits arbeiten](limits.md): Sehen Sie, was eine laufende Anfrage von Budgets und Raten belegt und welche Funktionen ein Ausgabenbudget ablehnt.
 - [Rechte](rights.md): Schlagen Sie jedes Recht nach, welche Rollen es haben und nach welchen Regeln Sie es vergeben.
 - [Modell-Lebenszyklus](model-lifecycle.md): Sehen Sie, wie Kaeso Projekte vor abgeschalteten Modellen warnt und sie auf den Nachfolger umstellt.
 - [Währungen](currencies.md): Zeigen Sie Ausgaben, Preise und Budgets einer Organisation in ihrer eigenen Währung, zu den Tageskursen der EZB.

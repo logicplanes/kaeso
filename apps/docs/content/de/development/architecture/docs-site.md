@@ -27,7 +27,7 @@ flowchart TD
 | `frontmatter.ts` | Die vier Felder der Frontmatter, mit einer Meldung für jeden Fehler |
 | `slug.ts` | Die Überschriften-Anker von GitHub und die Adressen aus Dateinamen |
 | `compile.ts` | Eine Seite: der Lexer von marked mit abgeschaltetem Roh-HTML, dann das Seitenformat aus `src/markdown/ast.ts`, mit geprüften Links, Code-Gruppen aus aufeinanderfolgenden Fences mit `tab`, Link-Karten aus Listen von Seitenlinks und gesammelten Suchbegriffen |
-| `site.ts` | Eine Sprache: Adressen, die Seitenleiste, vorherige und nächste Seite, relative Links so aufgelöst wie auf GitHub, Bilder und ihre Größen |
+| `site.ts` | Eine Sprache: Adressen, die Seitenleiste, die Seiten in Lesereihenfolge, relative Links so aufgelöst wie auf GitHub, Bilder und ihre Größen |
 | `docs.ts` | Alle Sprachen und die Prüfung, dass sie dieselben Seiten in derselben Reihenfolge enthalten |
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | Die Diagramme: ihre Mermaid-Konfiguration aus den Tokens von Kaeso, ihr Zeichnen in Headless-Chromium und `pnpm --filter kaeso-docs diagrams` |
 | `plugin.ts` | Das Vite-Plugin: virtuelle Module, Neuladen in der Entwicklung, eine HTML-Datei pro Seite und Sprache, die `404.html`-Dateien und die Sitemap |
@@ -53,9 +53,18 @@ Ein `mermaid`-Block wird beim Build zu zwei statischen SVG-Dateien, sodass kein 
 
 Die Zeichnungen sind in `apps/docs/diagrams/` committet, benannt nach einem Hash aus Quelltext des Diagramms, Mermaid-Version und Konfiguration. Ein Build ohne Chromium liest sie nur. Die Seite zeigt beide mit `ThemeImage`, und die zum aktuellen Theme passende ist sichtbar.
 
+## Tabellen und Einträge
+
+`src/markdown/render.tsx` entscheidet, wie sich eine Tabelle liest, damit Autoren einfache Markdown-Tabellen schreiben:
+
+- Eine Tabelle mit drei oder mehr Spalten, deren Zeilen Fließtext tragen, wird bei jeder Breite zu einer Liste von Einträgen. Fließtext heißt: eine Spalte nach der ersten mit durchschnittlich mehr als etwa 40 Zeichen oder einer Zelle über 90; ein chinesisches Zeichen zählt doppelt.
+- In einem Eintrag ist die erste Zelle der Name, in Mono, wenn sie nur Code enthält. Überwiegend kurze Spalten stehen als Angaben daneben, der Rest ist darunter seine Beschreibung.
+- Andere Tabellen mit drei oder mehr Spalten bleiben ab 640 Pixel Breite Tabellen und werden auf Telefonen zu denselben Einträgen.
+- Eine `####`-Überschrift aus genau einem Code-Abschnitt beginnt einen Parametereintrag, der genauso gezeichnet wird. Ein Absatz direkt danach, der ` · ` enthält, ist seine Angabenzeile, und der Eintrag reicht bis zur nächsten Überschrift.
+
 ## Laden
 
-`src/router.tsx` hat einen Routenbaum pro Sprache. Sein Layout lädt das Website-Modul der Sprache, das die Seitenleiste sowie Titel und Beschreibung jeder Seite enthält, sodass die Seitenleiste mit dem Rahmen gezeichnet wird und nie springt. Jede Adresse lädt den eigenen Chunk ihrer Seite.
+`src/router.tsx` hat einen Routenbaum pro Sprache. Sein Layout lädt das Website-Modul der Sprache, das die Seitenleiste sowie Titel und Beschreibung jeder Seite enthält, sodass die Seitenleiste mit dem Rahmen gezeichnet wird und nie springt. Das Modul führt die Seiten in Lesereihenfolge, daher sind die vorherige und die nächste Seite ihre Nachbarn dort. Jede Adresse lädt den eigenen Chunk ihrer Seite.
 
 - Fährt jemand mit der Maus über einen Link oder fokussiert ihn, wird der Chunk der Seite geladen (`defaultPreload: "intent"`), sodass sich Seiten sofort öffnen.
 - Die Suche und ihr Index laden kurz nach dem ersten Zeichnen. Was jemand tippt, bevor sie geladen ist, wird zu ihrer Abfrage.

@@ -29,3 +29,19 @@ Ein Fenster wird als `200K`, `1M` oder `2M` Tokens geschrieben, und `fast`, `cla
 | ------------------ | ----------- |
 | `claude-haiku-4-5` | 200K Tokens |
 | `fast`             | 200K Tokens |
+
+## Einstellungen
+
+Diese Einstellungen liest das Gateway beim Start:
+
+#### `KAESO_DEFAULT_MODEL`
+
+`models.default` · Text · Standard `claude-haiku-4-5`
+
+Das Modell, das eine Anfrage ohne Feld `model` aufruft.
+
+#### `KAESO_MODEL_REFRESH`
+
+`models.refresh` · Dauer · Standard `1h`
+
+Wie oft das Gateway den Katalog neu lädt.

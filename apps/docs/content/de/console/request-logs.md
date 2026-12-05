@@ -4,7 +4,7 @@ description: Finden Sie jede Anfrage eines Projekts, sehen Sie Gesendetes und Er
 order: 5
 ---
 
-Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, Token, Kosten, Zeiten, den Schlüssel und wer sie gesendet hat. Mit eingeschalteter Inhaltsprotokollierung speichert es auch, was die App gesendet und zurückbekommen hat. Eine Anfrage erscheint wenige Sekunden nach ihrem Ende.
+Finden Sie jede Anfrage, die ein Projekt bedient hat, sehen Sie, was sie gekostet hat und warum sie fehlgeschlagen ist, und exportieren oder löschen Sie Protokolle. Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, Token, Kosten, Zeiten, den Schlüssel und wer sie gesendet hat. Mit eingeschalteter Inhaltsprotokollierung speichert es auch, was die App gesendet und zurückbekommen hat, und eine Anfrage erscheint wenige Sekunden nach ihrem Ende.
 
 > [!NOTE]
 > Eine Installation kann mit ausgeschalteten Anfrageprotokollen laufen ([festlegen, wie Anfrageprotokolle gespeichert werden](../self-hosting/installation.md#festlegen-wie-anfrageprotokolle-gespeichert-werden)). Ihre Projekte haben dann keine Seite **Anfrageprotokolle**, und **Protokollierung** sagt, dass die Protokolle aus sind. Nutzung und Kosten werden gleich gezählt.
