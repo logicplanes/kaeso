@@ -1,8 +1,8 @@
 use kaeso_kpp::{
-    AudioFormat, AudioOutput, Block, Extras, FunctionTool, GenerateRequest, JsonSchemaSpec,
-    KppError, Message, Modality, Origin, OutputSpec, RawItem, RawJson, ReasoningBlock,
-    ReasoningConfig, ReasoningEffort, ReasoningMode, Request, RequestKind, Role, StreamMode,
-    ToolChoice, ToolDef, ToolResultBlock,
+    AudioFormat, AudioOutput, Block, CacheHint, Extras, FunctionTool, GenerateRequest,
+    JsonSchemaSpec, KppError, Message, Modality, Origin, OutputSpec, RawItem, RawJson,
+    ReasoningBlock, ReasoningConfig, ReasoningEffort, ReasoningMode, Request, RequestKind, Role,
+    StreamMode, ToolChoice, ToolDef, ToolResultBlock,
 };
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -736,6 +736,8 @@ fn decode_messages(
                         verbatim,
                         ..
                     } = msg;
+                    let mut blocks = blocks;
+                    carry_cache(message_cache(&extra), &mut blocks);
                     let mut message = Message::new(Role::System, blocks);
                     message.extras = extras_of(origin, extra, verbatim);
                     if known.role == "developer" {
@@ -759,8 +761,9 @@ fn decode_messages(
                     ..
                 } = msg;
                 let spelling = content_spelling(&known.content);
-                let blocks = decode_content(known.content, PartContext::User, origin)
+                let mut blocks = decode_content(known.content, PartContext::User, origin)
                     .map_err(|e| with_param(e, param()))?;
+                carry_cache(message_cache(&extra), &mut blocks);
                 let mut message = Message::new(Role::User, blocks);
                 message.extras = extras_of(origin, extra, verbatim);
                 mark_array(&mut message.extras, spelling);
@@ -938,6 +941,7 @@ fn push_leading_system(
         ..
     } = msg;
     super::convert::nulls_to_verbatim(&mut extra, &mut verbatim);
+    carry_cache(message_cache(&extra), &mut blocks);
     if let Some(extras) = blocks.first_mut().and_then(block_extras_mut) {
         if extras.origin.is_none() {
             extras.origin = Some(origin.clone());
@@ -991,6 +995,7 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         ..
     } = msg;
     let content_absent = known.content.is_none() && !verbatim.contains_key("content");
+    let cache = message_cache(&extra);
     let mut extras = extras_of(origin, extra, verbatim);
     let mut blocks = Vec::new();
     if let Some(thought) = replayed_reasoning(&mut extras, origin) {
@@ -1051,9 +1056,41 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         note_kept_call(&mut extras, &block);
         blocks.push(block);
     }
+    carry_cache(cache, &mut blocks);
     let mut message = Message::new(Role::Assistant, blocks);
     message.extras = extras;
     Ok(message)
+}
+
+// Kilo Code and OpenCode mark Claude breakpoints as provider options, which AI SDK's
+// OpenAI-compatible provider writes onto the message or the tool call instead of a part.
+fn message_cache(extra: &indexmap::IndexMap<String, RawJson>) -> Option<CacheHint> {
+    extra
+        .get("cache_control")
+        .and_then(super::convert::cache_control_hint)
+}
+
+fn carry_cache(hint: Option<CacheHint>, blocks: &mut [Block]) {
+    let Some(hint) = hint else { return };
+    if let Some(slot) = blocks.iter_mut().rev().find_map(cache_slot)
+        && slot.is_none()
+    {
+        *slot = Some(hint);
+    }
+}
+
+fn cache_slot(block: &mut Block) -> Option<&mut Option<CacheHint>> {
+    match block {
+        Block::Text(b) => Some(&mut b.cache),
+        Block::Image(b) => Some(&mut b.cache),
+        Block::Document(b) => Some(&mut b.cache),
+        Block::Audio(b) => Some(&mut b.cache),
+        Block::Video(b) => Some(&mut b.cache),
+        Block::ToolCall(b) => Some(&mut b.cache),
+        Block::ToolResult(b) => Some(&mut b.cache),
+        Block::Json(b) => Some(&mut b.cache),
+        _ => None,
+    }
 }
 
 fn replayed_reasoning(extras: &mut Extras, origin: &Origin) -> Option<ReasoningBlock> {
@@ -1116,6 +1153,7 @@ fn decode_tool_message(raw: &RawValue, origin: &Origin) -> Result<Block, KppErro
     let spelling = content_spelling(&known.content);
     let content = decode_content(known.content, PartContext::TextOnly, origin)?;
     let mut result = ToolResultBlock::new(known.tool_call_id, content);
+    result.cache = message_cache(&extra);
     result.extras = extras_of(origin, extra, verbatim);
     mark_array(&mut result.extras, spelling);
     Ok(Block::ToolResult(result))
