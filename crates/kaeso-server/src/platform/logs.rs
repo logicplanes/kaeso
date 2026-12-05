@@ -1980,7 +1980,10 @@ pub async fn sessions(
 ) -> ApiResult<Json<List<ClientGroupView>>> {
     let limit = params.limit.unwrap_or(100);
     if !(1..=500).contains(&limit) {
-        return Err(ApiError::invalid("limit", "`limit` must be between 1 and 500."));
+        return Err(ApiError::invalid(
+            "limit",
+            "`limit` must be between 1 and 500.",
+        ));
     }
     let by = match params.by.as_deref() {
         None | Some("session") => ch::ClientGroupBy::Session,
