@@ -604,7 +604,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           <>
             {filters.client_session && (
               <div className="mx-16 my-12">
-                <SessionSummary org={org} project={project} filters={filters} onPick={(pick) => setSearch({ ...pick, log: undefined })} />
+                <SessionSummary
+                  org={org}
+                  project={project}
+                  session={filters.client_session}
+                  filters={filters}
+                  onPick={(pick) => setSearch({ ...pick, log: undefined })}
+                />
               </div>
             )}
             {filters.failed === true && (

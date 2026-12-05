@@ -108,13 +108,25 @@ function cost(g: ClientGroupView): string {
  * One session of a client app such as Claude Code: what it took in all, and its requests by user prompt or by agent, each a
  * click away from its requests.
  */
-export function SessionSummary({ org, project, filters, onPick }: { org: string; project: string; filters: LogFilters; onPick: (pick: SessionPick) => void }) {
+export function SessionSummary({
+  org,
+  project,
+  session: id,
+  filters,
+  onPick,
+}: {
+  org: string;
+  project: string;
+  session: string;
+  filters: LogFilters;
+  onPick: (pick: SessionPick) => void;
+}) {
   const { client_prompt: _prompt, client_agent: _agent, client_request_class: _class, ...whole } = filters;
   const session = useQuery(logSessionsQuery(org, project, whole, "session"));
   const [by, setBy] = useState<By>("prompt");
   const groups = useQuery(logSessionsQuery(org, project, whole, by, "started"));
   const all = session.data?.[0];
-  const label = t("logs.session.title", "Session {id}", { id: shortId(filters.client_session ?? "") });
+  const label = t("logs.session.title", "Session {id}", { id: shortId(id) });
   // The hint takes one short figure: a longer one runs over the title at phone width.
   const hint = all ? cost(all) : session.isPending ? <Skeleton shape="word" className="w-64" /> : undefined;
   const summary = all

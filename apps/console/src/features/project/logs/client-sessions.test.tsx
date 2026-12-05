@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { SESSION, clientGroup, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
-import { requests } from "~/test/network";
+import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { agentLabel, requestClassLabel, shortId } from "./client-sessions";
 
@@ -38,7 +38,7 @@ describe("client sessions", () => {
       sessions: {
         session: [clientGroup()],
         prompt: [
-          clientGroup({ id: PROMPT, requests: 9, cost: "1.2", converted_cost: "1.2", request_classes: ["main", "subagent"] }),
+          clientGroup({ id: PROMPT, requests: 9, cost: "1.2", converted_cost: "1.2", request_classes: ["zeta", "subagent", "alpha", "main"] }),
           clientGroup({ id: null, requests: 3, cost: "0.084", converted_cost: "0.084", first_at: "2026-10-15T11:40:00Z", request_classes: ["auxiliary"] }),
         ],
         agent: [
@@ -59,13 +59,15 @@ describe("client sessions", () => {
     const prompts = await screen.findByRole("grid", { name: "By prompt" });
     await waitFor(() => expect(within(prompts).getAllByRole("row")).toHaveLength(2));
     const [first, untied] = within(prompts).getAllByRole("row") as [HTMLElement, HTMLElement];
-    expect(first).toHaveTextContent(/Prompt 1.*9 requests.*Main conversation · Subagent.*\$1\.20/);
+    expect(first).toHaveTextContent(/Prompt 1.*9 requests.*Main conversation · Subagent · alpha · zeta.*\$1\.20/);
     expect(untied).toHaveTextContent(/Without a prompt.*Side request/);
     await user.click(within(first).getAllByRole("gridcell")[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION, client_prompt: PROMPT }));
     await waitFor(() => expect(lastQuery(LOGS)).toMatchObject({ client_session: SESSION, client_prompt: PROMPT }));
     expect(sessionQueries().every((q) => q.client_prompt === undefined)).toBe(true);
     expect(await within(prompts).findByText("Shown")).toBeInTheDocument();
+    await user.click(within(first).getAllByRole("gridcell")[0] as HTMLElement);
+    await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
 
     await user.click(screen.getByRole("radio", { name: "By agent" }));
     const agents = await screen.findByRole("grid", { name: "By agent" });
@@ -78,12 +80,29 @@ describe("client sessions", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION, client_agent: AGENT }));
     await user.click(within(explore).getAllByRole("gridcell")[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
+
+    await user.click(screen.getByRole("radio", { name: "By prompt" }));
+    expect(await screen.findByRole("grid", { name: "By prompt" })).toBeInTheDocument();
+  });
+
+  it("says when a session's breakdown couldn't load, and keeps the list of its requests", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ client_session: session })] });
+    on("GET", SESSIONS, () => apiError(500, "internal_error", "The gateway hit an error."));
+    await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    expect(await screen.findByText("The session's breakdown couldn't load.")).toBeInTheDocument();
+    expect(screen.getByText("Session 1f0c6a44")).toBeInTheDocument();
+    expect(await screen.findAllByRole("row", { name: /200 OK/ })).not.toHaveLength(0);
   });
 
   it("filters by session from the requests shown, and offers its prompts and agents once one is chosen", async () => {
     signedIn();
     projectData();
-    logsData({ rows: [logRow({ client_session: session }), logRow({ id: "req_0002", client_session: subagent })] });
+    const compaction = { ...session, prompt_id: null, request_class: "compaction" };
+    logsData({
+      rows: [logRow({ client_session: session }), logRow({ id: "req_0002", client_session: subagent }), logRow({ id: "req_0003", client_session: compaction })],
+    });
     const { user, router } = await renderApp(projectPath("logs"));
     await screen.findAllByRole("row", { name: /200 OK/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
@@ -91,6 +110,13 @@ describe("client sessions", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Session" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "1f0c6a44" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
+
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "User prompt" }));
+    const prompts = await screen.findAllByRole("menuitemradio");
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toHaveTextContent("0d6a9f6e");
+    await user.keyboard("{Escape}{Escape}");
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("menuitem", { name: "Agent" }));
@@ -105,6 +131,37 @@ describe("client sessions", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Session filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client_request_class: "compaction" }));
+  });
+
+  it("keeps a request kind from the address that Claude Code doesn't name, as it came", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ client_session: { ...session, request_class: "planning" } })] });
+    await renderApp(projectPath("logs?client_request_class=planning"));
+    await waitFor(() => expect(lastQuery(LOGS)).toMatchObject({ client_request_class: "planning" }));
+    const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
+    expect(within(toolbar).getByRole("group", { name: "Filter: Request kind" })).toHaveTextContent("planning");
+  });
+
+  it("names the main agent of a request that names only its session, and an agent without a type by its id", async () => {
+    signedIn();
+    projectData();
+    const bare = { id: SESSION, prompt_id: null, agent_id: null, parent_agent_id: null, agent_type: null, request_class: null };
+    const untyped = { ...bare, agent_id: AGENT };
+    logsData({
+      rows: [logRow({ client_session: bare }), logRow({ id: "req_0002", client_session: untyped })],
+      entries: [logEntry({ client_session: bare }), logEntry({ id: "req_0002", client_session: untyped })],
+    });
+    const { user } = await renderApp(projectPath("logs?log=req_0001"));
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByText(SESSION)).toBeInTheDocument();
+    expect(within(sheet).getByText("Main agent")).toBeInTheDocument();
+    for (const label of ["User prompt", "Request kind", "Started by"]) expect(within(sheet).queryByText(label)).not.toBeInTheDocument();
+    await user.keyboard("j");
+    const next = await screen.findByRole("dialog");
+    expect(await within(next).findByRole("button", { name: "Show only this agent's requests" })).toBeInTheDocument();
+    expect(within(next).getAllByText(AGENT).length).toBeGreaterThan(0);
+    expect(within(next).queryByText("Main agent")).not.toBeInTheDocument();
   });
 
   it("shows a request's session, prompt and agent, each narrowing the list to the requests it shares", async () => {
