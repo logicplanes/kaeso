@@ -47,7 +47,12 @@ export const ALLOWED = [
     version: "0.7.3",
     why: "a release the run of every 0.7 version measured, and an earlier run the page links to",
   },
-  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.4", why: "the release the gateway comparison measured" },
+  {
+    path: "apps/docs/content/*/self-hosting/performance.md",
+    version: "0.7.4",
+    why: "a release the run of every 0.7 version measured, and an earlier run the page links to",
+  },
+  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.5", why: "the release the gateway comparison measured" },
   { path: "apps/docs/content/*/development/architecture/updates.md", version: "0.1.0", why: "the signed release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/verify.rs", version: "0.1.0", why: "the signed images of the first release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/fixtures/*", version: "0.1.0", why: "the attestations and image indexes of the first release" },
