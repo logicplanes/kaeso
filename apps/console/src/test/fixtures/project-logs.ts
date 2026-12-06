@@ -132,6 +132,7 @@ export function clientGroup(overrides: Partial<ClientGroupView> = {}): ClientGro
     currency: "USD",
     first_at: "2026-10-15T11:20:00Z",
     last_at: "2026-10-15T11:58:30Z",
+    ended_at: "2026-10-15T11:58:42Z",
     agent_type: null,
     parent_agent_id: null,
     request_classes: ["auxiliary", "main", "subagent"],

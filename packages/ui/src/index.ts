@@ -65,6 +65,7 @@ export * from "./components/qr-code/index.js";
 export * from "./components/release-art/index.js";
 export * from "./components/collapsible/index.js";
 export * from "./components/timeline/index.js";
+export * from "./components/waterfall/index.js";
 export * from "./components/flow/index.js";
 export * from "./components/list/index.js";
 export * from "./components/data-table/index.js";

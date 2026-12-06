@@ -250,6 +250,20 @@ async fn sessions_sum_their_requests_and_split_by_prompt_and_agent() {
         span(&s["last_at"]) - span(&s["first_at"]),
         time::Duration::seconds(4)
     );
+    let ended = log
+        .iter()
+        .map(|r| {
+            span(&r["started_at"])
+                + time::Duration::milliseconds(r["duration_ms"].as_i64().unwrap())
+        })
+        .max()
+        .unwrap();
+    assert_eq!(
+        span(&s["ended_at"]),
+        ended,
+        "the last request to finish ends the session"
+    );
+    assert!(span(&s["ended_at"]) >= span(&s["last_at"]));
 
     let by_agent = data(
         &env,

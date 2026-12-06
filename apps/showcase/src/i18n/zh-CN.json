@@ -1334,5 +1334,18 @@
   "Where a list would be": "原本是列表的位置",
   "Given to the list as its empty state: faint rows of the list's own shape, the words between them.": "作为列表的空状态传入：与列表行形状相同的淡色行，文字位于其间。",
   "Centred, two fifths of the way down, under the place's own icon.": "居中，位于五分之二高度处，在该位置的图标下方。",
-  "The shape of the faint rows behind `empty`, like the real rows: a second line of text (`subtitle`, on by default), how many badges (`meta`), a date (on by default) and a picture before the title (`leading`). `false` leaves them out.": "`empty` 背后淡色行的形状，与真实行一致：第二行文字（`subtitle`，默认开启）、徽章数量（`meta`）、日期（默认开启）以及标题前的图片（`leading`）。设为 `false` 则不绘制。"
+  "The shape of the faint rows behind `empty`, like the real rows: a second line of text (`subtitle`, on by default), how many badges (`meta`), a date (on by default) and a picture before the title (`leading`). `false` leaves them out.": "`empty` 背后淡色行的形状，与真实行一致：第二行文字（`subtitle`，默认开启）、徽章数量（`meta`）、日期（默认开启）以及标题前的图片（`leading`）。设为 `false` 则不绘制。",
+  "Spans of work on one time axis, nested under the span that started them: a session's prompts or its agents.": "同一条时间轴上的工作片段，每段嵌套在启动它的片段之下：例如一个会话的提示词或智能体。",
+  "A session by agent": "按智能体查看的会话",
+  "A session by prompt": "按提示词查看的会话",
+  "Names the waterfall for screen readers, such as \"The session by agent\".": "为屏幕阅读器命名瀑布图，例如“按智能体查看的会话”。",
+  "The sentence shown when there are no spans.": "没有片段时显示的句子。",
+  "Where the axis starts, when it should start before the first span, such as at the start of the whole run.": "坐标轴的起点，用于让它在第一个片段之前开始，例如从整个运行开始时算起。",
+  "Draws skeleton rows of the waterfall's shape while its spans load.": "片段加载时显示与瀑布图形状一致的骨架行。",
+  "How many skeleton rows a loading waterfall draws; 3 when left out.": "加载中的瀑布图显示多少骨架行；省略时为 3。",
+  "Makes every row a toggle: called with the row's id, so the page can narrow its list to that span or widen it again.": "让每一行都成为切换按钮：调用时传入该行的 id，页面可据此把列表收窄到该片段，或重新放宽。",
+  "The spans in the order they show, each child right after its parent with `depth` one more. A row's bar runs from `start` to `end`; one that took no time draws as a 2px mark, and a `quiet` one draws faint, for work that came in pieces.": "按显示顺序排列的片段，每个子片段紧跟在父片段之后，`depth` 比父片段多一。每行的横条从 `start` 画到 `end`；不耗时的片段画成 2px 标记，`quiet` 片段画得较浅，表示工作是分段完成的。",
+  "How the axis counts: `elapsed` from the first start for spans of seconds or minutes, `clock` with the time of day for a run of hours.": "坐标轴的计数方式：`elapsed` 从第一个片段开始计时，适合几秒或几分钟的片段；`clock` 显示一天中的时间，适合持续数小时的运行。",
+  "The id of the row that narrows what follows; it draws filled and the other bars step back.": "用于收窄后续内容的那一行的 id；它的横条以实色绘制，其他横条退后。",
+  "Where the axis ends, when it should run past the last span.": "坐标轴的终点，用于让它延伸到最后一个片段之后。"
 }

@@ -1941,6 +1941,10 @@ pub struct ClientGroupView {
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String)]
     pub last_at: OffsetDateTime,
+    #[doc = "When the last of its requests to finish ended; `last_at` or later."]
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String)]
+    pub ended_at: OffsetDateTime,
     #[doc = "With `by=agent`, the agent's type, such as `Explore`; `null` otherwise, for the\n\
         main agent, and when the client named none."]
     #[schema(example = "Explore")]
@@ -2042,6 +2046,7 @@ pub async fn sessions(
                     currency: money.code.clone(),
                     first_at: g.first_at,
                     last_at: g.last_at,
+                    ended_at: g.ended_at,
                     agent_type: none(g.agent_type),
                     parent_agent_id: none(g.parent_agent_id),
                     request_classes: g.request_classes,

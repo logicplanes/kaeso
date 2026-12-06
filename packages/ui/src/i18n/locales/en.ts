@@ -556,5 +556,6 @@ const en: Readonly<Record<string, string>> = {
   "userMessage.prompt": "Prompt",
   "userMessage.showAll": "Show all",
   "userMessage.showLess": "Show less",
+  "waterfall.span": "Started after {offset}, took {duration}",
 };
 export default en;
