@@ -4,6 +4,66 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-06
+
+Kaeso 0.7.8 adds a native app for Mac that signs in through your browser, and Kaeso and that app now install updates by themselves where they can, with no update button. Installs set to manual updates move to automatic, while major versions and releases with steps by hand still wait for an instance admin. The gateway does less work per model request, starts with about 30% less peak memory, and spends less on request logging for long agent conversations. The request log's session summary also becomes a waterfall of prompts and agents.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.7...v0.7.8](https://github.com/logicplanes/kaeso/compare/v0.7.7...v0.7.8)
+
+### Added
+
+- Kaeso has an app for Mac (macOS 14 or later) that holds the console of every install you use in one window, with its own sidebar, menus and shortcuts, browser sign-in and updates through Sparkle. An instance selector adds an install by its address and checks that Kaeso answers there, and each instance keeps its own cookies, storage and cache. The Release workflow builds, signs and notarizes the app; without the `release-macos` environment's secrets, a release ships without it. ([#1796](https://github.com/logicplanes/kaeso/pull/1796))
+- The Mac app signs in, and confirms it's you before a sensitive action, through the default browser, where single sign-on, passkeys and password managers work. `POST auth/app-handoff` makes a one-time code for a PKCE (S256) challenge from a full console session and `POST auth/app-handoff/exchange` trades the code and its verifier for a new session cookie; each code works once within 60 seconds. With `recent`, the browser's own sign-in must be from the last 15 minutes or the gateway answers `recent_sign_in_required`, and `auth/methods` answers `app_handoff`, which is false on a read-only demo. ([#1797](https://github.com/logicplanes/kaeso/pull/1797))
+
+#### UI library
+
+- When an organization or project name in the sidebar's head is cut off, hovering it shows both names in full in a tooltip. Under a project, the organization's line is dimmed so the two names read apart when they wrap, and a name that fits shows no tooltip. ([#1792](https://github.com/logicplanes/kaeso/pull/1792))
+
+#### Documentation
+
+- The documentation build also writes every page as Markdown at its address with `.md`, an `llms.txt` for each of the three languages, and a Markdown alternate link in each page's head. Links to images and other files stay relative in the Markdown, so they do not resolve on the site, and the host has to serve `.md` and `llms.txt` files as text. ([#1799](https://github.com/logicplanes/kaeso/pull/1799))
+
+### Changed
+
+- A visitor to a read-only demo (`auth.demo_user`) is signed in as soon as the sign-in page learns it is a demo, and the Explore the demo click is gone from the first visit. Someone who just signed out stays on the page, which still offers Explore the demo. The notice banner above every page is removed, and the account menu links the installation guide on a demo. ([#1766](https://github.com/logicplanes/kaeso/pull/1766))
+- The request log's session summary opens with four numbers (cost, requests, tokens and time) and draws prompts and agents as bars on one time axis, with subagents nested under the agent that started them. Entries of `GET …/logs/sessions` carry `ended_at`, when the last of their requests to finish ended. The UI library gains a `Waterfall` component, and the request logs page of the documentation describes the new view. ([#1768](https://github.com/logicplanes/kaeso/pull/1768))
+- The gateway sets `x-robots-tag` with a header layer instead of a middleware on every response, so it no longer boxes the rest of the stack and the middleware's own future for every request. The header stays `noindex, nofollow`. ([#1784](https://github.com/logicplanes/kaeso/pull/1784))
+- Project tiles carry their project's first letter, with a letter colour per swatch for contrast. All projects and Back to app are full rows in the sidebar, the settings search sits in the search row with a clear button, and the line above your account goes away when the list is short. A menu opened from a sidebar row is at least as wide as the row. ([#1785](https://github.com/logicplanes/kaeso/pull/1785))
+- Kaeso installs every release its updater can install by itself in the update window, and the Kaeso app for Mac installs its updates by itself too, and no interface has an update button any more. Installs set to manual move to automatic and start at the next window; `updates.mode` and `KAESO_UPDATES_MODE` are skipped with a warning to remove them, and `PATCH instance/updates/settings` with `mode: manual` answers 400. A new major version, a release with steps by hand and a release whose last update rolled back still wait for an instance admin; an install with `updates.check = false` still contacts no release server, and a Helm install or one without the updater updates by hand as before. ([#1801](https://github.com/logicplanes/kaeso/pull/1801))
+
+#### Gateway
+
+- The gateway does less work per model request: about 15% less because it builds a request's work in place instead of copying it to the heap, about 3% less because a finished request's record moves as a pointer, and about 3% less because it reads a project's settings once and skips admission when no limit counts the request. A limit that counts the request is applied exactly as before. ([#1769](https://github.com/logicplanes/kaeso/pull/1769), [#1770](https://github.com/logicplanes/kaeso/pull/1770), [#1771](https://github.com/logicplanes/kaeso/pull/1771))
+- The gateway does about 2% less work per model request each because pricing borrows the recorded usage and because it writes the `Server-Timing` header and key hashes directly, and about 1% less each because provider metrics keep their series and a provider's path is joined to the parsed base URL. With JSON logs it does about 2% less because recording a span's field appends it instead of rewriting all of them. Prices, costs, the header, the hashes and log lines read the same. ([#1772](https://github.com/logicplanes/kaeso/pull/1772), [#1773](https://github.com/logicplanes/kaeso/pull/1773), [#1774](https://github.com/logicplanes/kaeso/pull/1774), [#1775](https://github.com/logicplanes/kaeso/pull/1775), [#1776](https://github.com/logicplanes/kaeso/pull/1776))
+- The gateway no longer copies a request to a model, rather than an alias, before its first try. This saves about 3% of the work on a long agent conversation. ([#1781](https://github.com/logicplanes/kaeso/pull/1781))
+- The gateway starts with about 30% less peak memory because it parses and writes KPMR data off the request threads and keeps the data it already holds. What is stored and served doesn't change. ([#1780](https://github.com/logicplanes/kaeso/pull/1780))
+- Agent requests answer sooner under load with request logs on: for a request of 16 KB or more, the log's reading yields once first, so the sources note and the reply's last write go before it. With one client the other worker is free, so a single agent sees no change. What the log keeps doesn't change. ([#1788](https://github.com/logicplanes/kaeso/pull/1788))
+- With request logs on, the gateway scans a request for media a block at a time instead of a byte at a time, which cuts the logging work on a long agent conversation by about a fifth. It also hashes a conversation with aws-lc, which is faster on CPUs without SHA extensions and cuts that work by another eighth. The hash is the same, so parts written before are found again. ([#1789](https://github.com/logicplanes/kaeso/pull/1789), [#1790](https://github.com/logicplanes/kaeso/pull/1790))
+
+#### KPP
+
+- Encoders with 32 extra keys or fewer track the keys they have written in a list instead of a hash set, which saves about 1% of the work per model request; larger objects still use the set. Checking a request for its provider writes a path only when a check fails, which saves about 4% on a long agent conversation, and an Anthropic request body is written into a buffer sized for it, which saves about 3% there. What is written and the errors reported stay the same. ([#1777](https://github.com/logicplanes/kaeso/pull/1777), [#1782](https://github.com/logicplanes/kaeso/pull/1782), [#1783](https://github.com/logicplanes/kaeso/pull/1783))
+
+#### Console
+
+- The sample data from `pnpm seed` uses current models only, so the seeded organization's overview no longer opens with a warning that projects use retiring models. The two speech requests that used `tts-1` are gone, since OpenAI has no current speech model. ([#1767](https://github.com/logicplanes/kaeso/pull/1767))
+
+#### Documentation
+
+- The Release workflow puts the disk image and `appcast.xml` for the app for Mac on the release before publishing it, since a published release takes no more files. A new job records the disk image's build provenance. If the app fails to build or isn't notarized, nothing is published. ([#1800](https://github.com/logicplanes/kaeso/pull/1800))
+
+### Fixed
+
+- The console's pages line up on laptops and phones: limits filter and sort from a toolbar under the header, and in list rows with more than one line the icon and avatar sit on the title's line while one-line rows stay centred. A sheet's subtitle, such as a request id, wraps between words, and when a tab row is cut the selected tab scrolls in whole. Slowest hours and playground recording names go through the console's date formatter, so they read day first on a 24-hour clock like other dates. ([#1787](https://github.com/logicplanes/kaeso/pull/1787))
+- The console sizes the audit log's time column from the widest time a row can show, and project settings, memberships and a member's sheet show a project's colour and letter instead of grey initials. A limit's period and scope end in an ellipsis instead of being clipped mid-letter, and a list subtitle with under 4rem of room hides its words. A toast no longer offers Try again for a refusal such as the read-only demo's or a missing right, while a conflict, a rate limit or an unreachable or failing gateway still does. ([#1793](https://github.com/logicplanes/kaeso/pull/1793))
+- Dashboards lay out their columns by their own width: two columns from 768px, three from 960px and four from 1024px, so they fit beside the sidebar and in a narrow window. A cell's title too long for its cell wraps instead of ending in an ellipsis. ([#1794](https://github.com/logicplanes/kaeso/pull/1794))
+
+#### UI library
+
+- The settings sidebar's Back to app link fills its row and truncates a long label, so it lines up with the rows under it in the settings sidebar and in the project sidebar. ([#1779](https://github.com/logicplanes/kaeso/pull/1779))
+
 ## [0.7.7] - 2026-12-05
 
 Kaeso 0.7.7 groups Claude Code requests by session, user prompt and agent in the request log, the Platform API and the console. It fixes a case where writes could still fail after a PostgreSQL failover, and the gateway does about 5% less work per model request. Dependency updates fix a timing leak in the RSA library that single sign-on uses to check ID tokens and a low-severity issue in the lint tools, which never ships.
@@ -2106,7 +2166,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.7...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.8
 [0.7.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.7
 [0.7.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.6
 [0.7.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.5
