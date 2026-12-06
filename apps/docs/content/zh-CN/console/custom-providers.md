@@ -46,8 +46,8 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 | 提供 OpenAI `POST /v1/responses` 的服务器或代理 | OpenAI Responses |
 | 提供 Anthropic `POST /v1/messages` 的服务器或代理 | Anthropic Messages |
 
-- **同时提供嵌入：** 当服务器以 OpenAI 的格式响应 `POST /v1/embeddings` 时开启。它的嵌入模型随后为 `/v1/embeddings` 提供服务。
-- **支持 Token 计数：** 只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。否则 Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。
+- **同时提供嵌入。** 当服务器以 OpenAI 的格式响应 `POST /v1/embeddings` 时开启。它的嵌入模型随后为 `/v1/embeddings` 提供服务。
+- **支持 Token 计数。** 只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。否则 Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。
 
 对于**其他服务器或代理**，Kaeso 使用原样的格式通信。它知道每个内置服务商与其格式的差异，例如 Mistral 拒绝哪些字段，但无法得知您的服务器的差异。您的服务器不接受的字段，会以您的服务器自己的错误返回。对于 Kaeso 了解的软件，它会像对内置服务商一样调整请求（[服务器软件](model-servers.md#服务器软件)）。格式无法承载的字段，Kaeso 会像对任何服务商一样拒绝（[Kaeso 拒绝的内容](../concepts/format-translation.md#kaeso-拒绝的内容)）。
 
@@ -68,11 +68,9 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 
 自定义服务商也可以做决策：回答是非题、选择题和评分题（[决策 API](../api/decisions.md)）。检测从不开启决策，因为要查明这一点就得提出一个问题，而托管服务器会为此计费。请开启**提供决策**，并说明您的服务器如何接收决策请求：
 
-| 设置 | 作用 |
-| --- | --- |
-| **决策格式** | **System One**，即 TypeSafe 的格式，包含 `state` 和 `questions` 映射；或 **OpenAI Decisions**，包含 `input` 和 `questions` 列表。 |
-| **决策路径** | Kaeso 在基础 URL 下发送决策请求的位置。初始为 `/v1/systemone` 或 `/v1/decisions`，可以使用任意路径，例如 `/decisions/v1/systemone`。 |
-| **图片** | 仅适用于 System One：**放在 assets 映射中**，与 TypeSafe 相同；**放在 state 中**，作为图片部分，与 OpenRouter 和 Perplexity 相同；**放在 images 列表中**，即顶层由 data URL 组成的 `images` 列表，与 Cloudflare、vLLM 和 llama.cpp 相同；或**不支持图片**，带图片的请求会在发送任何内容之前被拒绝。OpenAI Decisions 有自己放置图片的位置。 |
+- **决策格式。** **System One**，即 TypeSafe 的格式，包含 `state` 和 `questions` 映射；或 **OpenAI Decisions**，包含 `input` 和 `questions` 列表。
+- **决策路径。** Kaeso 在基础 URL 下发送决策请求的位置。初始为 `/v1/systemone` 或 `/v1/decisions`，可以使用任意路径，例如 `/decisions/v1/systemone`。
+- **图片。** 仅适用于 System One：**放在 assets 映射中**，与 TypeSafe 相同；**放在 state 中**，作为图片部分，与 OpenRouter 和 Perplexity 相同；**放在 images 列表中**，即顶层由 data URL 组成的 `images` 列表，与 Cloudflare、vLLM 和 llama.cpp 相同；或**不支持图片**，带图片的请求会在发送任何内容之前被拒绝。OpenAI Decisions 有自己放置图片的位置。
 
 之后，应用可以用三种格式中的任意一种调用该服务商的决策模型，地址为 `/v1/decisions`、`/v1/systemone` 或 `/v1beta/decisions`，Kaeso 会按您选择的格式写出每个请求。添加此类模型时，在**输出**下选择**决策**，并填写其输入和输入价格（[决策模型](models-and-aliases.md#决策模型)）。在决策关闭期间，此类模型无法添加，发往它的请求会返回 400：“The custom provider `…` has no Decisions API turned on; an org admin turns it on under Providers.”
 

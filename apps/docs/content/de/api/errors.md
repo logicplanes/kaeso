@@ -357,45 +357,84 @@ Die SDKs von OpenAI und Anthropic und die Coding-Agents, die auf ihnen aufbauen,
 
 ## Ursachen
 
-Die Meldung nennt die Ursache und was zu tun ist. Diese Ursachen stehen hinter jedem Status:
-
-| Status | Ursache |
-| --- | --- |
-| 400 | Kaeso kann die Anfrage nicht lesen, oder das Modell nimmt eine Einstellung oder ein Feld der Anfrage nicht an. |
-| 400 | Die Anfrage enthält mehr Nachrichten, Inhaltsblöcke in einer Nachricht, Werkzeuge oder Embedding-Eingaben, als Kaeso annimmt ([die Anfrage](../concepts/request-flow.md#die-anfrage)). |
-| 400 | Die Anfrage zählt Token, und der Anbieter des Modells hat keinen Endpunkt zum Zählen von Token. |
-| 400 | Der Kontext ist zu lang für das Modell. |
-| 400 | Mehrere Anbieter im Projekt bieten die Modell-ID an. Senden Sie stattdessen `provider/model`. |
-| 400 | Eine [Guardrail](../console/guardrails.md) des Projekts hat die Anfrage oder die Antwort des Modells blockiert. Die Meldung nennt die Guardrail und ihren Grund. |
-| 401 | Der Schlüssel fehlt, ist unbekannt, deaktiviert, archiviert oder abgelaufen. |
-| 401 | Das Mitglied oder Dienstkonto des Schlüssels ist nicht mehr aktiv, oder sein Projekt oder seine Organisation ist nicht nutzbar. |
-| 403 | Der Schlüssel hat nur Plattformzugriff, oder es ist ein Plattform-Schlüssel. Beide rufen keine Modelle auf. |
-| 403 | Dem Mitglied oder Dienstkonto des Schlüssels fehlt das Recht `api.request`. |
-| 403 | Die Adresse des Aufrufers liegt außerhalb der [erlaubten Netzwerke](../console/api-keys.md#erlaubte-netzwerke) der Organisation, des Projekts oder des Schlüssels. |
-| 403 | Ein Ausgabenbudget gilt, und die Anfrage nutzt eine Funktion, die der Anbieter über Tokens hinaus abrechnet, etwa ein Werkzeug des Anbieters oder `service_tier: priority`, oder ein Modell ohne Preis ([Wie Limits arbeiten](../concepts/limits.md#funktionen-die-ein-ausgabenbudget-nicht-bepreisen-kann)). |
-| 404 | Das Modell steht nicht im Katalog des Projekts, der Schlüssel oder sein Mitglied darf es nicht verwenden, oder der Anbieter stellt es dem Anbieter-Schlüssel des Projekts nicht bereit. Ein Modell, das der Schlüssel nicht verwenden darf, antwortet wie eines, das es nicht gibt, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. |
-| 404 | Den Pfad gibt es nicht. |
-| 405 | Der Pfad nimmt diese Methode nicht an. |
-| 410 | Der Anbieter hat das Modell abgeschaltet. Die Meldung nennt den Tag und den Nachfolger, den der Anbieter empfiehlt ([Modell-Lebenszyklus](../concepts/model-lifecycle.md#nach-der-abschaltung)). |
-| 413 | Der Body ist größer als das Limit seines Endpunkts oder wird zu mehr entpackt: `KAESO_BODY_LIMITS_MODEL_API`, standardmäßig 32 MiB, oder die Limits für Bilder, Audio und Entscheidungen ([Body-Limits](../self-hosting/configuration.md#anfrage--und-antwortkörper)). |
-| 415 | Das `Content-Encoding` des Bodys ist weder `gzip`, `x-gzip` noch `zstd`, oder es nennt mehr als eine Kodierung ([Anfragekörper](model-api.md#anfragekörper)). |
-| 429 | Ein Ratenlimit oder Budget ist erreicht, oder die Anfrage könnte mehr kosten, als davon übrig ist, und die Meldung nennt es. Bei einem aufgebrauchten Budget nennt sie, wann es zurückgesetzt wird, und `Retry-After` ebenso. |
-| 429 | Das Abo eines Kontos hat sein Nutzungslimit erreicht. Die Meldung verlinkt die Nutzungsseite des Abos. |
-| 429 | Von Ihrer Adresse kamen zu viele Anfragen mit unbekannten Schlüsseln. |
-| 500 | Kaeso kann den Anbieter-Schlüssel nicht entschlüsseln, oder der Anbieter des Modells ist in dieser Installation nicht verfügbar. |
-| 500 | Der Anbieter des Modells ist ein eigener Anbieter, und die Installation hat eigene Anbieter ausgeschaltet. |
-| 502 | Kaeso erreicht den Anbieter nicht, oder die Übertragung ist fehlgeschlagen. |
-| 502 | Ein eigener Anbieter liegt an einer Adresse, die die Installation nicht erlaubt, oder hat in einer Form geantwortet, die sein Format nicht lesen kann. |
-| 502 | Der Anbieter hat den Anbieter-Schlüssel des Projekts abgelehnt, die Anfrage damit nicht erlaubt, oder ihn aus Abrechnungs- oder Kontingentgründen abgelehnt. |
-| 502 | Das Projekt hat keinen Anbieter-Schlüssel für den Anbieter des Modells. Wie ein abgelehnter Anbieter-Schlüssel ist das ein Problem der Installation, und die Meldung verweist an einen Organisationsadmin. |
-| 503 | Kaeso kann den Katalog, die Schlüssel, die Anbieter-Schlüssel oder die Limits nicht laden, oder Kaeso startet gerade neu. Die OpenAI-Formate antworten darauf mit 500. |
-| 503 | Eine Guardrail, die bei Fehlern ablehnt, hat nicht rechtzeitig geantwortet, war nicht erreichbar oder gab kein Urteil, oder Kaeso kann die Guardrails des Projekts nicht laden. Die OpenAI-Formate antworten darauf mit 500. |
-| 503 | Der Anbieter ist überlastet, in den OpenAI-Formaten und im Gemini-Format. |
-| 504 | Der Anbieter hat nicht rechtzeitig geantwortet. |
-| 504 | Die Anfrage sendete `Cache-Control: only-if-cached`, und keine gespeicherte Antwort beantwortet sie ([Antwort-Cache](../console/response-cache.md#einzelne-anfrage-steuern)). |
-| 529 | Der Anbieter ist überlastet, im Anthropic-Format. |
-
 Hat ein Stream begonnen, kann sich sein Status nicht mehr ändern. Scheitert der Anbieter oder beendet er den Stream zu früh, endet der Stream mit einem Fehler-Event im Format Ihrer App.
+
+Die Meldung nennt die Ursache und was zu tun ist. Diese Ursachen stehen hinter jedem Status.
+
+#### 400
+
+- Kaeso kann die Anfrage nicht lesen, oder das Modell nimmt eine Einstellung oder ein Feld der Anfrage nicht an.
+- Die Anfrage enthält mehr Nachrichten, Inhaltsblöcke in einer Nachricht, Werkzeuge oder Embedding-Eingaben, als Kaeso annimmt ([die Anfrage](../concepts/request-flow.md#die-anfrage)).
+- Die Anfrage zählt Token, und der Anbieter des Modells hat keinen Endpunkt zum Zählen von Token.
+- Der Kontext ist zu lang für das Modell.
+- Mehrere Anbieter im Projekt bieten die Modell-ID an. Senden Sie stattdessen `provider/model`.
+- Eine [Guardrail](../console/guardrails.md) des Projekts hat die Anfrage oder die Antwort des Modells blockiert. Die Meldung nennt die Guardrail und ihren Grund.
+
+#### 401
+
+- Der Schlüssel fehlt, ist unbekannt, deaktiviert, archiviert oder abgelaufen.
+- Das Mitglied oder Dienstkonto des Schlüssels ist nicht mehr aktiv, oder sein Projekt oder seine Organisation ist nicht nutzbar.
+
+#### 403
+
+- Der Schlüssel hat nur Plattformzugriff, oder es ist ein Plattform-Schlüssel. Beide rufen keine Modelle auf.
+- Dem Mitglied oder Dienstkonto des Schlüssels fehlt das Recht `api.request`.
+- Die Adresse des Aufrufers liegt außerhalb der [erlaubten Netzwerke](../console/api-keys.md#erlaubte-netzwerke) der Organisation, des Projekts oder des Schlüssels.
+- Ein Ausgabenbudget gilt, und die Anfrage nutzt eine Funktion, die der Anbieter über Tokens hinaus abrechnet, etwa ein Werkzeug des Anbieters oder `service_tier: priority`, oder ein Modell ohne Preis ([Wie Limits arbeiten](../concepts/limits.md#funktionen-die-ein-ausgabenbudget-nicht-bepreisen-kann)).
+
+#### 404
+
+- Das Modell steht nicht im Katalog des Projekts, der Schlüssel oder sein Mitglied darf es nicht verwenden, oder der Anbieter stellt es dem Anbieter-Schlüssel des Projekts nicht bereit. Ein Modell, das der Schlüssel nicht verwenden darf, antwortet wie eines, das es nicht gibt, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat.
+- Den Pfad gibt es nicht.
+
+#### 405
+
+Der Pfad nimmt diese Methode nicht an.
+
+#### 410
+
+Der Anbieter hat das Modell abgeschaltet. Die Meldung nennt den Tag und den Nachfolger, den der Anbieter empfiehlt ([Modell-Lebenszyklus](../concepts/model-lifecycle.md#nach-der-abschaltung)).
+
+#### 413
+
+Der Body ist größer als das Limit seines Endpunkts oder wird zu mehr entpackt: `KAESO_BODY_LIMITS_MODEL_API`, standardmäßig 32 MiB, oder die Limits für Bilder, Audio und Entscheidungen ([Body-Limits](../self-hosting/configuration.md#anfrage--und-antwortkörper)).
+
+#### 415
+
+Das `Content-Encoding` des Bodys ist weder `gzip`, `x-gzip` noch `zstd`, oder es nennt mehr als eine Kodierung ([Anfragekörper](model-api.md#anfragekörper)).
+
+#### 429
+
+- Ein Ratenlimit oder Budget ist erreicht, oder die Anfrage könnte mehr kosten, als davon übrig ist, und die Meldung nennt es. Bei einem aufgebrauchten Budget nennt sie, wann es zurückgesetzt wird, und `Retry-After` ebenso.
+- Das Abo eines Kontos hat sein Nutzungslimit erreicht. Die Meldung verlinkt die Nutzungsseite des Abos.
+- Von Ihrer Adresse kamen zu viele Anfragen mit unbekannten Schlüsseln.
+
+#### 500
+
+- Kaeso kann den Anbieter-Schlüssel nicht entschlüsseln, oder der Anbieter des Modells ist in dieser Installation nicht verfügbar.
+- Der Anbieter des Modells ist ein eigener Anbieter, und die Installation hat eigene Anbieter ausgeschaltet.
+
+#### 502
+
+- Kaeso erreicht den Anbieter nicht, oder die Übertragung ist fehlgeschlagen.
+- Ein eigener Anbieter liegt an einer Adresse, die die Installation nicht erlaubt, oder hat in einer Form geantwortet, die sein Format nicht lesen kann.
+- Der Anbieter hat den Anbieter-Schlüssel des Projekts abgelehnt, die Anfrage damit nicht erlaubt, oder ihn aus Abrechnungs- oder Kontingentgründen abgelehnt.
+- Das Projekt hat keinen Anbieter-Schlüssel für den Anbieter des Modells. Wie ein abgelehnter Anbieter-Schlüssel ist das ein Problem der Installation, und die Meldung verweist an einen Organisationsadmin.
+
+#### 503
+
+- Kaeso kann den Katalog, die Schlüssel, die Anbieter-Schlüssel oder die Limits nicht laden, oder Kaeso startet gerade neu. Die OpenAI-Formate antworten darauf mit 500.
+- Eine Guardrail, die bei Fehlern ablehnt, hat nicht rechtzeitig geantwortet, war nicht erreichbar oder gab kein Urteil, oder Kaeso kann die Guardrails des Projekts nicht laden. Die OpenAI-Formate antworten darauf mit 500.
+- Der Anbieter ist überlastet, in den OpenAI-Formaten und im Gemini-Format.
+
+#### 504
+
+- Der Anbieter hat nicht rechtzeitig geantwortet.
+- Die Anfrage sendete `Cache-Control: only-if-cached`, und keine gespeicherte Antwort beantwortet sie ([Antwort-Cache](../console/response-cache.md#einzelne-anfrage-steuern)).
+
+#### 529
+
+Der Anbieter ist überlastet, im Anthropic-Format.
 
 ## Fehler des Anbieters
 

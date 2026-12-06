@@ -8,15 +8,13 @@ Diese Seite ist die Referenz für alle, die einen MCP-Client für Kaeso bauen od
 
 ## Protokoll
 
-| Thema | Regel |
-| --- | --- |
-| Adresse | `POST https://kaeso.example.com/mcp` |
-| Transport | Streamable HTTP mit einer JSON-RPC-Nachricht pro Anfrage, beantwortet mit JSON. `enable_toolsets` antwortet mit einem Event-Stream, der zuerst `notifications/tools/list_changed` trägt, wenn es die Liste geändert hat und der Client `text/event-stream` annimmt. In `2026-07-28` antwortet `subscriptions/listen` mit einem Stream von `notifications/tools/list_changed` für den Agenten, der nach 30 Minuten endet. `GET` und `DELETE` erhalten 405 mit `Allow: POST` |
-| Protokollversionen | `2026-07-28`, `2025-11-25`, `2025-06-18` und `2025-03-26`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call` und `resources/read` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein. Ältere Versionen beginnen mit `initialize`, das die Version des Clients erhält, wenn Kaeso sie spricht, sonst `2025-11-25`. In `2026-07-28` nennt jedes Ergebnis den Server in `_meta` als `io.modelcontextprotocol/serverInfo` |
-| Methoden | `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read` und, in `2026-07-28`, `subscriptions/listen`. Benachrichtigungen erhalten 202 |
-| Authentifizierung | `Authorization: Bearer kso_at_…` |
-| `Origin` | Optional. Wenn gesendet, muss es der Origin Ihrer Installation oder einer aus `KAESO_CORS_ALLOWED_ORIGINS` sein |
-| Body | Höchstens `KAESO_BODY_LIMITS_PLATFORM_API`, standardmäßig 1 MiB |
+- **Adresse.** `POST https://kaeso.example.com/mcp`.
+- **Transport.** Streamable HTTP mit einer JSON-RPC-Nachricht pro Anfrage, beantwortet mit JSON. `enable_toolsets` antwortet mit einem Event-Stream, der zuerst `notifications/tools/list_changed` trägt, wenn es die Liste geändert hat und der Client `text/event-stream` annimmt. In `2026-07-28` antwortet `subscriptions/listen` mit einem Stream von `notifications/tools/list_changed` für den Agenten, der nach 30 Minuten endet. `GET` und `DELETE` erhalten 405 mit `Allow: POST`.
+- **Protokollversionen.** `2026-07-28`, `2025-11-25`, `2025-06-18` und `2025-03-26`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call` und `resources/read` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein. Ältere Versionen beginnen mit `initialize`, das die Version des Clients erhält, wenn Kaeso sie spricht, sonst `2025-11-25`. In `2026-07-28` nennt jedes Ergebnis den Server in `_meta` als `io.modelcontextprotocol/serverInfo`.
+- **Methoden.** `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read` und, in `2026-07-28`, `subscriptions/listen`. Benachrichtigungen erhalten 202.
+- **Authentifizierung.** `Authorization: Bearer kso_at_…`.
+- **`Origin`.** Optional. Wenn gesendet, muss es der Origin Ihrer Installation oder einer aus `KAESO_CORS_ALLOWED_ORIGINS` sein.
+- **Body.** Höchstens `KAESO_BODY_LIMITS_PLATFORM_API`, standardmäßig 1 MiB.
 
 ## Fehler
 
@@ -49,15 +47,13 @@ Ein Agent arbeitet, bis Sie ihn widerrufen oder bis er 90 Tage ohne Anfrage blei
 
 Kaeso ist sein eigener Autorisierungsserver. Sein Issuer ist die öffentliche URL der Installation, etwa `https://kaeso.example.com` ([`KAESO_PUBLIC_URL`](../self-hosting/configuration.md#adressen)).
 
-| Endpunkt | Tut |
-| --- | --- |
-| `GET /.well-known/oauth-protected-resource/mcp` | Die Ressourcen-Metadaten: die Adresse von `/mcp`, Kaeso als Autorisierungsserver und der Scope `kaeso`. Auch unter `/.well-known/oauth-protected-resource` |
-| `GET /.well-known/oauth-protected-resource/mcp/{project}` | Das MCP-Portal eines Projekts als eigene Ressource, `/mcp/proj_…`, mit dem Scope `tools` |
-| `GET /.well-known/oauth-authorization-server` | Die Metadaten des Autorisierungsservers: die Endpunkte unten, `S256` als einzige PKCE-Methode, nur öffentliche Clients (`none`), Client-ID-Metadatendokumente und `iss` in jeder Weiterleitung (RFC 9207) |
-| `POST /oauth/register` | Registriert einen Client (RFC 7591) mit 1 bis 10 Weiterleitungs-URIs und antwortet mit seiner `client_id` (`cli_…`). Eine Weiterleitungs-URI nutzt HTTPS, eine Loopback-Adresse mit beliebigem Port oder ein privates Schema |
-| `GET /oauth/authorize` | Nimmt `response_type=code`, `client_id`, `redirect_uri`, `state` und `code_challenge` mit `code_challenge_method=S256`. `resource` ist, wenn gesendet, die Adresse von `/mcp` mit `scope` `kaeso` oder das Portal eines Projekts mit `scope` `tools`, und `state` hat höchstens 2.000 Zeichen. Eine abgelehnte Anfrage geht mit `error` an eine Loopback-Weiterleitungs-URI oder eine mit privatem Schema zurück, sobald jemand einen Agenten dieses Clients autorisiert hat. Vorher und bei einer HTTPS-URI zeigt stattdessen die Konsole den Fehler |
-| `POST /oauth/token` | Formularkodiert. `grant_type=authorization_code` mit `code`, `client_id`, `code_verifier` und, wie OAuth 2.0 es verlangt, `redirect_uri`, das dann das autorisierte sein muss (Clients nach OAuth 2.1 lassen es weg); oder `grant_type=refresh_token` mit `refresh_token` und `client_id` |
-| `POST /oauth/revoke` | Formularkodiertes `token`. Beendet die Anmeldung, zu der das Token gehört, und antwortet 200 auch für ein unbekanntes Token |
+- `GET /.well-known/oauth-protected-resource/mcp`: Die Ressourcen-Metadaten: die Adresse von `/mcp`, Kaeso als Autorisierungsserver und der Scope `kaeso`. Auch unter `/.well-known/oauth-protected-resource`.
+- `GET /.well-known/oauth-protected-resource/mcp/{project}`: Das MCP-Portal eines Projekts als eigene Ressource, `/mcp/proj_…`, mit dem Scope `tools`.
+- `GET /.well-known/oauth-authorization-server`: Die Metadaten des Autorisierungsservers: die Endpunkte unten, `S256` als einzige PKCE-Methode, nur öffentliche Clients (`none`), Client-ID-Metadatendokumente und `iss` in jeder Weiterleitung (RFC 9207).
+- `POST /oauth/register`: Registriert einen Client (RFC 7591) mit 1 bis 10 Weiterleitungs-URIs und antwortet mit seiner `client_id` (`cli_…`). Eine Weiterleitungs-URI nutzt HTTPS, eine Loopback-Adresse mit beliebigem Port oder ein privates Schema.
+- `GET /oauth/authorize`: Nimmt `response_type=code`, `client_id`, `redirect_uri`, `state` und `code_challenge` mit `code_challenge_method=S256`. `resource` ist, wenn gesendet, die Adresse von `/mcp` mit `scope` `kaeso` oder das Portal eines Projekts mit `scope` `tools`, und `state` hat höchstens 2.000 Zeichen. Eine abgelehnte Anfrage geht mit `error` an eine Loopback-Weiterleitungs-URI oder eine mit privatem Schema zurück, sobald jemand einen Agenten dieses Clients autorisiert hat. Vorher und bei einer HTTPS-URI zeigt stattdessen die Konsole den Fehler.
+- `POST /oauth/token`: Formularkodiert. `grant_type=authorization_code` mit `code`, `client_id`, `code_verifier` und, wie OAuth 2.0 es verlangt, `redirect_uri`, das dann das autorisierte sein muss (Clients nach OAuth 2.1 lassen es weg); oder `grant_type=refresh_token` mit `refresh_token` und `client_id`.
+- `POST /oauth/revoke`: Formularkodiertes `token`. Beendet die Anmeldung, zu der das Token gehört, und antwortet 200 auch für ein unbekanntes Token.
 
 Eine Loopback-Weiterleitungs-URI darf ihren Port bei jeder Anmeldung ändern, wie RFC 8252 es erlaubt. Host und Pfad müssen wie registriert bleiben.
 

@@ -12,9 +12,9 @@ Every model in the catalogue has a `lifecycle`: the days the provider announced 
 
 ## Where a retiring model shows
 
-- **Models page:** a model with a shutdown date carries **Shuts down** and the date, and its tooltip names the replacement. A banner appears when a model of the project shuts down within 90 days.
-- **Retiring tab:** every model of the project that its provider retires, soonest shutdown first. Each opens a sheet with the dates, the replacement and how its prices differ, the aliases and route steps that call the model (fallbacks and split branches included), and who called it in the last 30 days: keys, members, service accounts and client apps, by the user agent they send. Each caller links to its requests in the [request logs](../console/request-logs.md), and a chart shows the requests per day since the announcement, so you can see whether the move is happening.
-- **Organization overview:** a banner lists the projects that use retiring models, with the first shutdown of each.
+- **Models page.** A model with a shutdown date carries **Shuts down** and the date, and its tooltip names the replacement. A banner appears when a model of the project shuts down within 90 days.
+- **Retiring tab.** Every model of the project that its provider retires, soonest shutdown first. Each opens a sheet with the dates, the replacement and how its prices differ, the aliases and route steps that call the model (fallbacks and split branches included), and who called it in the last 30 days: keys, members, service accounts and client apps, by the user agent they send. Each caller links to its requests in the [request logs](../console/request-logs.md), and a chart shows the requests per day since the announcement, so you can see whether the move is happening.
+- **Organization overview.** A banner lists the projects that use retiring models, with the first shutdown of each.
 
 The callers and the chart need `usage.view`; the rest needs `models.view`.
 
@@ -46,10 +46,8 @@ In an alias, the step fails as unavailable, so the route [falls back](alias-rout
 
 Two project settings, under **Settings → Model retirement**, act on the shutdown day by themselves. Both are off by default and need `models.manage`; changing them is recorded as `project.model_lifecycle`:
 
-| Setting | What it does |
-| --- | --- |
-| **Move aliases on shutdown** | On the shutdown day, Kaeso moves the aliases and route steps that call the model to its replacement, as **Move to replacement** does, and sends a notice and a `model.moved` webhook event |
-| **Answer retired models with the replacement** | After the shutdown, a request that names the retired model is answered by the replacement instead of failing. `kaeso-model` names the model that answered, and the request log shows the retired model as a skipped step. Off by default because the price and the behaviour change |
+- **Move aliases on shutdown.** On the shutdown day, Kaeso moves the aliases and route steps that call the model to its replacement, as **Move to replacement** does, and sends a notice and a `model.moved` webhook event.
+- **Answer retired models with the replacement.** After the shutdown, a request that names the retired model is answered by the replacement instead of failing. `kaeso-model` names the model that answered, and the request log shows the retired model as a skipped step. Off by default because the price and the behaviour change.
 
 The replacement answers only when the caller may use it. Kaeso adds it to the catalogue on the shutdown day when the project doesn't have it.
 

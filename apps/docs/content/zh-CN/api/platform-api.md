@@ -105,26 +105,24 @@ docker compose exec gateway kaeso-gateway openapi > openapi.json
 
 以下操作要求近期登录：
 
-- **组织和项目中：** 在 `orgs/{org}/rights` 中带有 `recent_sign_in` 标记的权限，即 `org.delete`、`org.ownership.transfer`、`provider_credentials.create`、`provider_credentials.replace`、`providers.custom.manage`、`mcp_servers.manage`、`webhooks.manage`、`security.sso.manage`、`security.sso.require`、`security.2fa.require`、`guardrails.manage`、`platform_keys.create`、`logs.settings.manage`、`logs.delete` 和 `keys.platform_access.grant`。
-- **自己的账户中：** 更改电子邮件地址、为没有密码的账户设置密码和删除账户。设置或关闭双重验证、生成新的恢复码，以及关联或取消关联单点登录，同样需要近期登录。
-- **实例管理员：** 更改账户创建、组织创建或允许的域名，更改发布渠道、更新窗口或时区，应用更新，以及计划删除或删除组织。将某人设为实例管理员或取消其身份、删除用户、重置用户的双重验证和指定组织的所有者同样需要。选择实例管理员的单点登录也要求近期登录，且只能用密码或登录链接确认。
+- **组织和项目中。** 在 `orgs/{org}/rights` 中带有 `recent_sign_in` 标记的权限，即 `org.delete`、`org.ownership.transfer`、`provider_credentials.create`、`provider_credentials.replace`、`providers.custom.manage`、`mcp_servers.manage`、`webhooks.manage`、`security.sso.manage`、`security.sso.require`、`security.2fa.require`、`guardrails.manage`、`platform_keys.create`、`logs.settings.manage`、`logs.delete` 和 `keys.platform_access.grant`。
+- **自己的账户中。** 更改电子邮件地址、为没有密码的账户设置密码和删除账户。设置或关闭双重验证、生成新的恢复码，以及关联或取消关联单点登录，同样需要近期登录。
+- **实例管理员。** 更改账户创建、组织创建或允许的域名，更改发布渠道、更新窗口或时区，应用更新，以及计划删除或删除组织。将某人设为实例管理员或取消其身份、删除用户、重置用户的双重验证和指定组织的所有者同样需要。选择实例管理员的单点登录也要求近期登录，且只能用密码或登录链接确认。
 
 ## 约定
 
-| 主题 | 规则 |
-| --- | --- |
-| 格式 | 基于 JSON 的 REST：路径使用复数 kebab case（`service-accounts`），字段使用 `snake_case`。请求正文以 `content-type: application/json` 发送；端点不认识的字段会得到 400。 |
-| ID | 前缀加按时间排序的部分：`org_…`、`proj_…`、`usr_…`、`mem_…`、`inv_…`、`svc_…`、`key_…`、`opk_…`、`cred_…`、`model_…`、`alias_…`、`lim_…`、`role_…`、`ses_…`、`req_…`、`evt_…`、`exp_…`、`upd_…`、`agt_…`、`act_…`、`cli_…`、`mcp_…`、`conn_…`、`tool_…`、`tchg_…`、`grant_…`、`call_…`、`video_…`、`imggen_…`、`file_…`、`batch_…`、`whk_…`、`msg_…`、`grd_…`、`shl_…`。 |
-| 时间 | RFC 3339，UTC。每个响应都在 `Kaeso-Time-Zone` 中给出实例的时区，例如 `Europe/Berlin`，即控制台显示时间所用的时区。 |
-| 金额 | 十进制字符串，例如 `"0.0001"`：`cost` 以美元计，`converted_cost` 和支出预算以组织的 `currency` 计（[货币](../concepts/currencies.md#在-platform-api-中)）。价格和数额以十进制字符串或整数发送；JSON 小数（例如 `0.5`）会得到 400。 |
-| 限额数额 | 最多 10^12 个请求或 Token；支出预算最多相当于 1,000,000,000 美元。 |
-| 创建 | 对集合发送 `POST`，以 201 和新资源响应。 |
-| 更新 | 发送只含待更改字段的 `PATCH`。`PUT` 设置一个完整的值，例如图片、密钥策略或 SSO 连接。 |
-| 操作 | `POST …/archive`、`…/disable`、`…/enable`、`…/replace` 或 `…/restore`。归档会保留记录。 |
-| 删除 | `DELETE` 用于移除内容，例如服务商密钥、成员、图片或您的账户。`DELETE orgs/{org}` 则只是计划删除组织。 |
-| 审计 | 每项更改都会在同一事务中写入其所在层级的审计日志。 |
-| 请求 ID | 每个响应都带有 `kaeso-request-id`。 |
-| 压缩 | 客户端发送 `accept-encoding: gzip` 时，读取请求（`GET`）的响应以 gzip 压缩返回：JSON，以及 JSON Lines 和 CSV 下载，但服务器发送事件、媒体和范围请求除外。浏览器只有在请求来自控制台自身的源（`sec-fetch-site: same-origin`）时才会收到压缩响应；不带 Cookie 的客户端（例如使用平台密钥的客户端）总是会收到。对更改的响应不压缩。这样，只能看到加密后大小的攻击者无法猜出响应中的密钥（BREACH）。 |
+- **格式。** 基于 JSON 的 REST：路径使用复数 kebab case（`service-accounts`），字段使用 `snake_case`。请求正文以 `content-type: application/json` 发送；端点不认识的字段会得到 400。
+- **ID。** 前缀加按时间排序的部分：`org_…`、`proj_…`、`usr_…`、`mem_…`、`inv_…`、`svc_…`、`key_…`、`opk_…`、`cred_…`、`model_…`、`alias_…`、`lim_…`、`role_…`、`ses_…`、`req_…`、`evt_…`、`exp_…`、`upd_…`、`agt_…`、`act_…`、`cli_…`、`mcp_…`、`conn_…`、`tool_…`、`tchg_…`、`grant_…`、`call_…`、`video_…`、`imggen_…`、`file_…`、`batch_…`、`whk_…`、`msg_…`、`grd_…`、`shl_…`。
+- **时间。** RFC 3339，UTC。每个响应都在 `Kaeso-Time-Zone` 中给出实例的时区，例如 `Europe/Berlin`，即控制台显示时间所用的时区。
+- **金额。** 十进制字符串，例如 `"0.0001"`：`cost` 以美元计，`converted_cost` 和支出预算以组织的 `currency` 计（[货币](../concepts/currencies.md#在-platform-api-中)）。价格和数额以十进制字符串或整数发送；JSON 小数（例如 `0.5`）会得到 400。
+- **限额数额。** 最多 10^12 个请求或 Token；支出预算最多相当于 1,000,000,000 美元。
+- **创建。** 对集合发送 `POST`，以 201 和新资源响应。
+- **更新。** 发送只含待更改字段的 `PATCH`。`PUT` 设置一个完整的值，例如图片、密钥策略或 SSO 连接。
+- **操作。** `POST …/archive`、`…/disable`、`…/enable`、`…/replace` 或 `…/restore`。归档会保留记录。
+- **删除。** `DELETE` 用于移除内容，例如服务商密钥、成员、图片或您的账户。`DELETE orgs/{org}` 则只是计划删除组织。
+- **审计。** 每项更改都会在同一事务中写入其所在层级的审计日志。
+- **请求 ID。** 每个响应都带有 `kaeso-request-id`。
+- **压缩。** 客户端发送 `accept-encoding: gzip` 时，读取请求（`GET`）的响应以 gzip 压缩返回：JSON，以及 JSON Lines 和 CSV 下载，但服务器发送事件、媒体和范围请求除外。浏览器只有在请求来自控制台自身的源（`sec-fetch-site: same-origin`）时才会收到压缩响应；不带 Cookie 的客户端（例如使用平台密钥的客户端）总是会收到。对更改的响应不压缩。这样，只能看到加密后大小的攻击者无法猜出响应中的密钥（BREACH）。
 
 ### 列表
 
@@ -246,16 +244,14 @@ docker compose exec gateway kaeso-gateway openapi > openapi.json
 
 控制台的[试验场](../console/playground.md)以已登录成员的身份向项目的模型发送请求。它在 `playground/` 下的路由都需要会话和项目权限 `playground.use`。它们对密钥返回 403，因为应用在 `/v1` 上调用模型。通过 `tools/{tool}/call` 调用项目的工具需要 `playground.use` 和 `tools.use`，并且请求背后必须是一个人：会话、智能体或成员的密钥。
 
-| 路由 | 作用 |
-| --- | --- |
-| `GET orgs/{org}/projects/{project}/playground/models` | 列出成员可以调用的模型：不含嵌入、重排序和实时模型的目录，再按成员的模型访问范围收窄。每个模型都带有 `mode`（`text`、`image`、`speech`、`sound_effects`、`music`、`transcription`、`video` 或 `decision`）、名称、别名、推理强度、限额和价格，是否接受 `temperature`、项目是否有对应的服务商密钥、`max_request_bytes` 中它接受的最大请求（聊天、图片、转写和决策采用模型 API 的上限，其他提示词采用 Platform API 的上限），以及与其模式相应的图片选项、`voices`、`translations` 或 `durations`。能做决策的模型还带有 `decisions`：其服务商接受的问题类型和上限。带 `decisions` 的 `text` 模型（例如 GPT-6 Luna）也能回答问题。 |
-| `POST orgs/{org}/projects/{project}/playground/responses` | 接受带 `"stream": true` 的 OpenAI Responses 请求，并以 `/v1/responses` 发送的事件流响应，包括保活注释。 |
-| `POST orgs/{org}/projects/{project}/playground/images/generations`、`…/images/edits` | 接受 [`/v1/images/generations` 和 `/v1/images/edits`](images.md) 的请求体，并以相同方式响应。 |
-| `POST orgs/{org}/projects/{project}/playground/audio/speech`、`…/audio/transcriptions`、`…/audio/translations` | 接受[音频 API](audio.md) 的请求体，并以相同方式响应。 |
-| `POST orgs/{org}/projects/{project}/playground/sound-effects`、`…/music` | 接受 ElevenLabs [`/v1/sound-generation` 和 `/v1/music`](elevenlabs.md) 的请求体，并以音频响应。 |
-| `POST orgs/{org}/projects/{project}/playground/videos`；`GET`、`DELETE …/videos/{video}`；`GET …/videos/{video}/content` | 像 [`/v1/videos`](videos.md) 一样启动视频任务，跟踪、取消或删除它，并流式传输其文件。成员只能看到自己在试验场中启动的视频。 |
-| `POST orgs/{org}/projects/{project}/playground/decisions` | 接受 [`/v1/systemone`](decisions.md) 的请求体（JSON 或 multipart），适用于任何带 `decisions` 的模型。Kaeso 以模型服务商接受的格式发送它，并以 System One 的格式响应：每个问题的键下是其 `answers`，另附 `usage`。 |
-| `POST orgs/{org}/projects/{project}/tools/{tool}/call` | 以调用者的身份，通过项目的门户用 `arguments` 调用项目的一个工具。该工具必须已开启并已批准，调用者的工具访问范围和工具调用速率都适用，调用会以来源 `playground` 记录。响应中包含工具的 `result`，调用被拒绝时则包含 `error`。 |
+- `GET orgs/{org}/projects/{project}/playground/models`：列出成员可以调用的模型：不含嵌入、重排序和实时模型的目录，再按成员的模型访问范围收窄。每个模型都带有 `mode`（`text`、`image`、`speech`、`sound_effects`、`music`、`transcription`、`video` 或 `decision`）、名称、别名、推理强度、限额和价格，是否接受 `temperature`、项目是否有对应的服务商密钥、`max_request_bytes` 中它接受的最大请求（聊天、图片、转写和决策采用模型 API 的上限，其他提示词采用 Platform API 的上限），以及与其模式相应的图片选项、`voices`、`translations` 或 `durations`。能做决策的模型还带有 `decisions`：其服务商接受的问题类型和上限。带 `decisions` 的 `text` 模型（例如 GPT-6 Luna）也能回答问题。
+- `POST orgs/{org}/projects/{project}/playground/responses`：接受带 `"stream": true` 的 OpenAI Responses 请求，并以 `/v1/responses` 发送的事件流响应，包括保活注释。
+- `POST orgs/{org}/projects/{project}/playground/images/generations`、`…/images/edits`：接受 [`/v1/images/generations` 和 `/v1/images/edits`](images.md) 的请求体，并以相同方式响应。
+- `POST orgs/{org}/projects/{project}/playground/audio/speech`、`…/audio/transcriptions`、`…/audio/translations`：接受[音频 API](audio.md) 的请求体，并以相同方式响应。
+- `POST orgs/{org}/projects/{project}/playground/sound-effects`、`…/music`：接受 ElevenLabs [`/v1/sound-generation` 和 `/v1/music`](elevenlabs.md) 的请求体，并以音频响应。
+- `POST orgs/{org}/projects/{project}/playground/videos`；`GET`、`DELETE …/videos/{video}`；`GET …/videos/{video}/content`：像 [`/v1/videos`](videos.md) 一样启动视频任务，跟踪、取消或删除它，并流式传输其文件。成员只能看到自己在试验场中启动的视频。
+- `POST orgs/{org}/projects/{project}/playground/decisions`：接受 [`/v1/systemone`](decisions.md) 的请求体（JSON 或 multipart），适用于任何带 `decisions` 的模型。Kaeso 以模型服务商接受的格式发送它，并以 System One 的格式响应：每个问题的键下是其 `answers`，另附 `usage`。
+- `POST orgs/{org}/projects/{project}/tools/{tool}/call`：以调用者的身份，通过项目的门户用 `arguments` 调用项目的一个工具。该工具必须已开启并已批准，调用者的工具访问范围和工具调用速率都适用，调用会以来源 `playground` 记录。响应中包含工具的 `result`，调用被拒绝时则包含 `error`。
 
 请求接受 `model`、`input`（字符串或输入项）、`instructions`、`temperature`、`top_p`、`max_output_tokens`、`reasoning.effort`、`reasoning.summary`、`tools` 和必须为 `true` 的 `stream`。`tools` 包含模型可以调用的 Responses `function` 工具；它们的调用会在流中返回，Kaeso 不会执行。`headers` 像应用一样发送最多 20 个请求头，供路由的条件和分流读取，不能包含凭据。`route` 用于试用一条路由而不解析 `model`，此时 `model` 指明其别名；`alias` 指明 `route` 编辑的已保存别名。使用[会话](automation.md#改用会话)：
 

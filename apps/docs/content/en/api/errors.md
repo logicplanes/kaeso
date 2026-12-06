@@ -357,45 +357,84 @@ The OpenAI and Anthropic SDKs, and the coding agents built on them, retry a 429,
 
 ## Causes
 
-The message names the cause and what to do. These are the causes behind each status:
-
-| Status | Cause |
-| --- | --- |
-| 400 | Kaeso can't read the request, or the model doesn't take a setting or field the request uses. |
-| 400 | The request holds more messages, content blocks in one message, tools or embedding inputs than Kaeso takes ([the request](../concepts/request-flow.md#the-request)). |
-| 400 | The request counts tokens, and the model's provider has no endpoint for counting them. |
-| 400 | The context is too long for the model. |
-| 400 | Several providers in the project serve the model id. Send `provider/model` instead. |
-| 400 | A [guardrail](../console/guardrails.md) of the project blocked the request or the model's reply. The message names the guardrail and gives its reason. |
-| 401 | The key is missing, unknown, disabled, archived or expired. |
-| 401 | The key's member or service account is no longer active, or its project or organization can't be used. |
-| 403 | The key has platform access only, or it is a platform key. Neither calls models. |
-| 403 | The key's member or service account lacks the right `api.request`. |
-| 403 | The caller's address is outside the [allowed networks](../console/api-keys.md#allowed-networks) of the organization, the project or the key. |
-| 403 | A spend budget applies, and the request uses a feature the provider bills beyond tokens, such as a provider-run tool or `service_tier: priority`, or a model without a price ([how limits work](../concepts/limits.md#features-a-spend-budget-cant-price)). |
-| 404 | The model isn't in the project's catalogue, the key or its member may not use it, or the provider doesn't serve it to the project's provider key. A model the key may not use answers like one that doesn't exist, so a key can't learn which other models the project has. |
-| 404 | The path doesn't exist. |
-| 405 | The path doesn't take this method. |
-| 410 | The model's provider has retired it. The message names the day and the replacement the provider recommends ([model lifecycle](../concepts/model-lifecycle.md#after-the-shutdown)). |
-| 413 | The body is larger than its endpoint's limit, or decodes to more: `KAESO_BODY_LIMITS_MODEL_API`, 32 MiB by default, or the limits of images, audio and decisions ([body limits](../self-hosting/configuration.md#request-and-response-bodies)). |
-| 415 | The body's `Content-Encoding` is not `gzip`, `x-gzip` or `zstd`, or names more than one ([request bodies](model-api.md#request-bodies)). |
-| 429 | A rate limit or budget is reached, or the request could cost more than what's left of one, and the message names it. For a used-up budget, the message says when it resets, and so does `Retry-After`. |
-| 429 | An account's plan reached its usage limit. The message links to the plan's usage page. |
-| 429 | Too many requests with unknown keys came from your address. |
-| 500 | Kaeso can't decrypt the provider key, or the model's provider isn't available in this install. |
-| 500 | The model's provider is a custom provider, and the install turned custom providers off. |
-| 502 | Kaeso can't reach the provider, or the transfer failed. |
-| 502 | A custom provider is at an address the install doesn't allow, or answered in a form its format can't read. |
-| 502 | The provider refused the project's provider key, didn't allow the request with it, or refused it for billing or quota reasons. |
-| 502 | The project has no provider key for the model's provider. Like a refused provider key, it is the install's problem, and the message asks for an organization admin. |
-| 503 | Kaeso can't load the catalogue, the keys, the provider keys or the limits, or it is restarting. The OpenAI formats answer these with 500. |
-| 503 | A guardrail that refuses requests when it fails didn't answer in time, couldn't be reached or gave no verdict, or Kaeso can't load the project's guardrails. The OpenAI formats answer these with 500. |
-| 503 | The provider is overloaded, in the OpenAI and Gemini formats. |
-| 504 | The provider didn't answer in time. |
-| 504 | The request sent `Cache-Control: only-if-cached`, and no stored reply answers it ([response cache](../console/response-cache.md#control-a-single-request)). |
-| 529 | The provider is overloaded, in the Anthropic format. |
-
 Once a stream has started, its status can't change. If the provider fails or ends the stream early, the stream ends with an error event in your app's format.
+
+The message names the cause and what to do. These are the causes behind each status.
+
+#### 400
+
+- Kaeso can't read the request, or the model doesn't take a setting or field the request uses.
+- The request holds more messages, content blocks in one message, tools or embedding inputs than Kaeso takes ([the request](../concepts/request-flow.md#the-request)).
+- The request counts tokens, and the model's provider has no endpoint for counting them.
+- The context is too long for the model.
+- Several providers in the project serve the model id. Send `provider/model` instead.
+- A [guardrail](../console/guardrails.md) of the project blocked the request or the model's reply. The message names the guardrail and gives its reason.
+
+#### 401
+
+- The key is missing, unknown, disabled, archived or expired.
+- The key's member or service account is no longer active, or its project or organization can't be used.
+
+#### 403
+
+- The key has platform access only, or it is a platform key. Neither calls models.
+- The key's member or service account lacks the right `api.request`.
+- The caller's address is outside the [allowed networks](../console/api-keys.md#allowed-networks) of the organization, the project or the key.
+- A spend budget applies, and the request uses a feature the provider bills beyond tokens, such as a provider-run tool or `service_tier: priority`, or a model without a price ([how limits work](../concepts/limits.md#features-a-spend-budget-cant-price)).
+
+#### 404
+
+- The model isn't in the project's catalogue, the key or its member may not use it, or the provider doesn't serve it to the project's provider key. A model the key may not use answers like one that doesn't exist, so a key can't learn which other models the project has.
+- The path doesn't exist.
+
+#### 405
+
+The path doesn't take this method.
+
+#### 410
+
+The model's provider has retired it. The message names the day and the replacement the provider recommends ([model lifecycle](../concepts/model-lifecycle.md#after-the-shutdown)).
+
+#### 413
+
+The body is larger than its endpoint's limit, or decodes to more: `KAESO_BODY_LIMITS_MODEL_API`, 32 MiB by default, or the limits of images, audio and decisions ([body limits](../self-hosting/configuration.md#request-and-response-bodies)).
+
+#### 415
+
+The body's `Content-Encoding` is not `gzip`, `x-gzip` or `zstd`, or names more than one ([request bodies](model-api.md#request-bodies)).
+
+#### 429
+
+- A rate limit or budget is reached, or the request could cost more than what's left of one, and the message names it. For a used-up budget, the message says when it resets, and so does `Retry-After`.
+- An account's plan reached its usage limit. The message links to the plan's usage page.
+- Too many requests with unknown keys came from your address.
+
+#### 500
+
+- Kaeso can't decrypt the provider key, or the model's provider isn't available in this install.
+- The model's provider is a custom provider, and the install turned custom providers off.
+
+#### 502
+
+- Kaeso can't reach the provider, or the transfer failed.
+- A custom provider is at an address the install doesn't allow, or answered in a form its format can't read.
+- The provider refused the project's provider key, didn't allow the request with it, or refused it for billing or quota reasons.
+- The project has no provider key for the model's provider. Like a refused provider key, it is the install's problem, and the message asks for an organization admin.
+
+#### 503
+
+- Kaeso can't load the catalogue, the keys, the provider keys or the limits, or it is restarting. The OpenAI formats answer these with 500.
+- A guardrail that refuses requests when it fails didn't answer in time, couldn't be reached or gave no verdict, or Kaeso can't load the project's guardrails. The OpenAI formats answer these with 500.
+- The provider is overloaded, in the OpenAI and Gemini formats.
+
+#### 504
+
+- The provider didn't answer in time.
+- The request sent `Cache-Control: only-if-cached`, and no stored reply answers it ([response cache](../console/response-cache.md#control-a-single-request)).
+
+#### 529
+
+The provider is overloaded, in the Anthropic format.
 
 ## Provider errors
 

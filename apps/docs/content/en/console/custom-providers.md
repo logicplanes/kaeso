@@ -46,8 +46,8 @@ Kaeso picks the format it detects. When you change it, choose the format your se
 | A server or proxy with OpenAI's `POST /v1/responses` | OpenAI Responses |
 | A server or proxy with Anthropic's `POST /v1/messages` | Anthropic Messages |
 
-- **Also serves embeddings:** on when the server answers `POST /v1/embeddings` in OpenAI's format. Its embeddings models then serve `/v1/embeddings`.
-- **Counts tokens:** only Responses and Messages have an endpoint for token counts, `/v1/responses/input_tokens` and `/v1/messages/count_tokens`. Keep it on only when your server answers it. Otherwise Kaeso answers count requests for its models with its own estimate ([token counts](../concepts/providers.md)).
+- **Also serves embeddings.** On when the server answers `POST /v1/embeddings` in OpenAI's format. Its embeddings models then serve `/v1/embeddings`.
+- **Counts tokens.** Only Responses and Messages have an endpoint for token counts, `/v1/responses/input_tokens` and `/v1/messages/count_tokens`. Keep it on only when your server answers it. Otherwise Kaeso answers count requests for its models with its own estimate ([token counts](../concepts/providers.md)).
 
 For **Other server or proxy**, Kaeso speaks the plain format. It knows how each built-in provider differs from its format, such as fields Mistral refuses, but it can't know that of your server. A field your server doesn't take comes back as your server's own error. For the software Kaeso knows, it adapts requests as it does for a built-in provider ([server software](model-servers.md#server-software)). A field the format can't carry is refused as for any provider ([what Kaeso refuses](../concepts/format-translation.md#what-kaeso-refuses)).
 
@@ -68,11 +68,9 @@ A new provider for server software Kaeso knows starts with the APIs that softwar
 
 A custom provider can also make decisions: answer yes/no, choice and score questions ([Decisions API](../api/decisions.md)). Detection never turns decisions on, because finding out means asking a question, which a hosted server bills. Turn on **Serves decisions** and say how your server takes them:
 
-| Setting | What it sets |
-| --- | --- |
-| **Decisions format** | **System One**, TypeSafe's format with a `state` and a map of `questions`, or **OpenAI Decisions**, with an `input` and a list of `questions`. |
-| **Decisions path** | Where under the base URL Kaeso sends them. It starts as `/v1/systemone` or `/v1/decisions`, and any path works, such as `/decisions/v1/systemone`. |
-| **Images** | For System One only: **In an assets map**, as TypeSafe takes them; **In the state**, as image parts, as OpenRouter and Perplexity take them; **In an images list**, a top-level `images` list of data URLs, as Cloudflare, vLLM and llama.cpp take them; or **No images**, which refuses requests with images before anything is sent. OpenAI Decisions has its own place for images. |
+- **Decisions format.** **System One**, TypeSafe's format with a `state` and a map of `questions`, or **OpenAI Decisions**, with an `input` and a list of `questions`.
+- **Decisions path.** Where under the base URL Kaeso sends them. It starts as `/v1/systemone` or `/v1/decisions`, and any path works, such as `/decisions/v1/systemone`.
+- **Images.** For System One only: **In an assets map**, as TypeSafe takes them; **In the state**, as image parts, as OpenRouter and Perplexity take them; **In an images list**, a top-level `images` list of data URLs, as Cloudflare, vLLM and llama.cpp take them; or **No images**, which refuses requests with images before anything is sent. OpenAI Decisions has its own place for images.
 
 Apps then call the provider's decision models in any of the three formats, at `/v1/decisions`, `/v1/systemone` or `/v1beta/decisions`, and Kaeso writes each request in the format you chose. Add such a model with **Decisions** under **Outputs**, its inputs and its input price ([decision models](models-and-aliases.md#decision-models)). While decisions are off, such a model can't be added, and requests for one fail with 400: "The custom provider `…` has no Decisions API turned on; an org admin turns it on under Providers."
 

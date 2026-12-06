@@ -12,9 +12,9 @@ Jedes Modell im Katalog hat einen `lifecycle`: die Tage, an denen der Anbieter d
 
 ## Wo ein auslaufendes Modell erscheint
 
-- **Modelle:** Ein Modell mit Abschaltdatum trägt **Abschaltung** und den Tag, und sein Tooltip nennt den Nachfolger. Ein Hinweis erscheint, wenn ein Modell des Projekts innerhalb von 90 Tagen abgeschaltet wird.
-- **Tab „Läuft aus“:** Jedes Modell des Projekts, das sein Anbieter abschaltet, die nächste Abschaltung zuerst. Jedes öffnet ein Panel mit den Daten, dem Nachfolger und dem Preisunterschied, den Aliassen und Routenschritten, die das Modell aufrufen (Fallbacks und Zweige von Aufteilungen eingeschlossen), und wer es in den letzten 30 Tagen aufgerufen hat: Schlüssel, Mitglieder, Dienstkonten und Client-Apps anhand des User-Agents, den sie senden. Jeder Aufrufer führt zu seinen Anfragen im [Anfrageprotokoll](../console/request-logs.md), und ein Diagramm zeigt die Anfragen pro Tag seit der Ankündigung, sodass Sie sehen, ob die Umstellung vorankommt.
-- **Übersicht der Organisation:** Ein Hinweis listet die Projekte, die auslaufende Modelle nutzen, mit der ersten Abschaltung jedes Projekts.
+- **Modelle.** Ein Modell mit Abschaltdatum trägt **Abschaltung** und den Tag, und sein Tooltip nennt den Nachfolger. Ein Hinweis erscheint, wenn ein Modell des Projekts innerhalb von 90 Tagen abgeschaltet wird.
+- **Tab „Läuft aus“.** Jedes Modell des Projekts, das sein Anbieter abschaltet, die nächste Abschaltung zuerst. Jedes öffnet ein Panel mit den Daten, dem Nachfolger und dem Preisunterschied, den Aliassen und Routenschritten, die das Modell aufrufen (Fallbacks und Zweige von Aufteilungen eingeschlossen), und wer es in den letzten 30 Tagen aufgerufen hat: Schlüssel, Mitglieder, Dienstkonten und Client-Apps anhand des User-Agents, den sie senden. Jeder Aufrufer führt zu seinen Anfragen im [Anfrageprotokoll](../console/request-logs.md), und ein Diagramm zeigt die Anfragen pro Tag seit der Ankündigung, sodass Sie sehen, ob die Umstellung vorankommt.
+- **Übersicht der Organisation.** Ein Hinweis listet die Projekte, die auslaufende Modelle nutzen, mit der ersten Abschaltung jedes Projekts.
 
 Aufrufer und Diagramm brauchen `usage.view`, der Rest `models.view`.
 
@@ -46,10 +46,8 @@ In einem Alias scheitert der Schritt als nicht verfügbar, sodass die Route auf 
 
 Zwei Projekteinstellungen unter **Einstellungen → Modellabschaltung** handeln am Abschalttag von selbst. Beide sind standardmäßig aus und brauchen `models.manage`; eine Änderung wird als `project.model_lifecycle` festgehalten:
 
-| Einstellung | Was sie bewirkt |
-| --- | --- |
-| **Aliasse bei Abschaltung umstellen** | Am Abschalttag stellt Kaeso die Aliasse und Routenschritte, die das Modell aufrufen, auf seinen Nachfolger um, wie **Auf Nachfolger umstellen**, und sendet eine Benachrichtigung und ein Webhook-Ereignis `model.moved` |
-| **Abgeschaltete Modelle mit dem Nachfolger beantworten** | Nach der Abschaltung beantwortet der Nachfolger eine Anfrage, die das abgeschaltete Modell nennt, statt dass sie scheitert. `kaeso-model` nennt das Modell, das geantwortet hat, und das Anfrageprotokoll zeigt das abgeschaltete Modell als übersprungenen Schritt. Standardmäßig aus, weil sich Preis und Verhalten ändern |
+- **Aliasse bei Abschaltung umstellen.** Am Abschalttag stellt Kaeso die Aliasse und Routenschritte, die das Modell aufrufen, auf seinen Nachfolger um, wie **Auf Nachfolger umstellen**, und sendet eine Benachrichtigung und ein Webhook-Ereignis `model.moved`.
+- **Abgeschaltete Modelle mit dem Nachfolger beantworten.** Nach der Abschaltung beantwortet der Nachfolger eine Anfrage, die das abgeschaltete Modell nennt, statt dass sie scheitert. `kaeso-model` nennt das Modell, das geantwortet hat, und das Anfrageprotokoll zeigt das abgeschaltete Modell als übersprungenen Schritt. Standardmäßig aus, weil sich Preis und Verhalten ändern.
 
 Der Nachfolger antwortet nur, wenn der Aufrufer ihn nutzen darf. Kaeso fügt ihn am Abschalttag zum Katalog hinzu, wenn das Projekt ihn nicht hat.
 
