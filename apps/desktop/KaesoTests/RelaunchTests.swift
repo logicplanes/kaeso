@@ -35,13 +35,14 @@ final class RelaunchTests: XCTestCase {
         before.show(1)
         before.evaluate("history.pushState({}, '', '/settings/instance/updates?tab=history')")
         let screen = try XCTUnwrap(NSScreen.main).visibleFrame
-        let frame = NSRect(x: screen.minX + 70, y: screen.minY + 40, width: 1100, height: 700)
+        let frame = NSRect(x: screen.minX + 70, y: screen.minY + 40, width: min(1100, screen.width - 140), height: min(700, screen.height - 80))
         before.window.setFrame(frame, display: false)
+        XCTAssertEqual(before.window.frame, frame)
         before.controller.prepareForRelaunch()
         let contoso = before.store.instances[1]
         let saved = suite.defaults.string(forKey: WindowFrameKeeper.key(before.controller.frameKeeper.name))
         XCTAssertEqual(saved, before.window.frameDescriptor)
-        XCTAssertTrue(saved?.hasPrefix("\(Int(frame.minX)) \(Int(frame.minY)) 1100 700") ?? false, saved ?? "")
+        XCTAssertTrue(saved?.hasPrefix("\(Int(frame.minX)) \(Int(frame.minY)) \(Int(frame.width)) \(Int(frame.height))") ?? false, saved ?? "")
 
         let after = launch()
         XCTAssertEqual(after.store.location, .instance(contoso.id))
