@@ -48,7 +48,7 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [Organisationen und Projekte](organizations-and-projects.md): Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
 - [Single Sign-on](single-sign-on.md): Verbinden Sie Ihren Identitätsanbieter, verifizieren Sie Domains, legen Sie Mitglieder an und verlangen Sie Single Sign-on.
 - [Mitglieder und Rollen](members-and-roles.md): Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten.
-- [Nutzung lesen und teilen](share-usage.md): Lesen Sie Anfragen, Token und Kosten über die Zeit, und teilen Sie schreibgeschützte Links mit Personen ohne Konto.
+- [Nutzung ablesen und teilen](share-usage.md): Lesen Sie Anfragen, Token und Kosten über die Zeit, und teilen Sie schreibgeschützte Links mit Personen ohne Konto.
 - [Konto und Sprache](account.md): Schützen Sie Ihr Konto und wählen Sie Design und Sprache.
 - [Instanzverwaltung](instance-administration.md): Verwalten Sie Benutzer, Organisationen, Einstellungen und Updates der Installation.
 - [Kaeso-App für den Mac](desktop-app.md): Nutzen Sie die Konsole in einem eigenen Mac-Fenster und wechseln Sie zwischen Ihren Installationen.

@@ -14,7 +14,7 @@ Dasselbe Menü listet Ihre Organisationen und wechselt zwischen ihnen. Wer Kaeso
 
 ## Nutzung ablesen
 
-Die **Übersicht** und die **Analysen** der Organisation und jedes Projekts zeigen Anfragen, Token, Kosten und Fehler über die Zeit. [Nutzung lesen und teilen](share-usage.md) erklärt jede Ansicht und wie Sie sie mit Personen ohne Konto teilen.
+Die **Übersicht** und die **Analysen** der Organisation und jedes Projekts zeigen Anfragen, Token, Kosten und Fehler über die Zeit. [Nutzung ablesen und teilen](share-usage.md) erklärt jede Ansicht und wie Sie sie mit Personen ohne Konto teilen.
 
 ## Organisationseinstellungen ändern
 
@@ -28,7 +28,7 @@ Die **Übersicht** und die **Analysen** der Organisation und jedes Projekts zeig
 | Guardrails | Dienste und eingebaute Regeln, die Anfragen und Antworten prüfen ([Guardrails](guardrails.md)) |
 | Plattform-Schlüssel | Schlüssel für Skripte, die die Organisation verwalten ([Plattform-Schlüssel](api-keys.md#plattform-schlüssel)) |
 | Webhooks | Wohin die Benachrichtigungen der Organisation signiert gehen, etwa an Bereitschaftstools und Chat ([Webhooks](webhooks.md)) |
-| Geteilte Links | Die schreibgeschützten Links der Organisation und wer sie öffnen darf ([Nutzung lesen und teilen](share-usage.md)) |
+| Geteilte Links | Die schreibgeschützten Links der Organisation und wer sie öffnen darf ([Nutzung ablesen und teilen](share-usage.md)) |
 | Protokollierung | Inhaltsprotokollierung, Aufbewahrung, Speicher und das Löschen von Protokollen ([Anfrageprotokolle](log-retention.md#aufbewahrung)), der [Antwort-Cache](response-cache.md) und [gespeicherte Antworten](#gespeicherte-antworten) |
 | Audit-Log | Jede Änderung in der Organisation ([Audit-Log](#audit-log-lesen)) |
 
