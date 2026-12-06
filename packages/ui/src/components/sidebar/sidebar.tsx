@@ -853,12 +853,12 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
   const [stored, setStored] = useStoredState(storageKey && id ? `${storageKey}:group:${id}` : undefined, defaultOpen);
   // The group that holds the current page is open from its first paint, whatever was remembered, until the person
   // closes it; leaving it brings back what they chose.
-  const [here, setHere] = useState({ current, closed: false });
-  if (here.current !== current) setHere({ current, closed: false });
-  const open = current && !here.closed ? true : stored;
+  const [here, setHere] = useState([current, false]);
+  if (here[0] !== current) setHere([current, false]);
+  const open = (current && !here[1]) || stored;
   const setOpen = (o: boolean) => {
     setStored(o);
-    if (current) setHere({ current, closed: !o });
+    setHere([current, !o]);
   };
   const labelId = useId();
   if (!label || !collapsible || rail) {

@@ -28,13 +28,14 @@ export const BUDGETS = [
   // on it, the quiet up link with its rail tooltip, the settings filter row, menus as wide as their row, and the watch
   // that drops the scroll lines when the rows change. 0.1 kB are the app for Mac's bridge in the shell (its appearance and
   // the Switch item in the account menu) and the sidebar head's tooltip with a cut name. 0.2 kB (0.4 kB in German) are the
-  // app's browser sign-in in the shell and the gateway's messages about it.
+  // app's browser sign-in in the shell and the gateway's messages about it. 0.05 kB are sidebar groups that can open
+  // around the current page (the docs site's sidebar).
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.55,
+    ceiling: 220.6,
     languages: { de: 278.05, "zh-CN": 277.15 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
