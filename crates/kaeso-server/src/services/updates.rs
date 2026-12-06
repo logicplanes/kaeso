@@ -10,7 +10,7 @@ use kaeso_update::Version;
 use kaeso_update::manifest::{self, Manifest};
 use kaeso_update::policy::{self, Channel, Plan, Release};
 use kaeso_update::protocol::{JobState, Reason, StartRequest};
-use kaeso_update::schedule::{self, Frequency, Mode, Schedule, Weekday};
+use kaeso_update::schedule::{self, Frequency, Schedule, Weekday};
 use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, ETAG, IF_NONE_MATCH, LINK, RETRY_AFTER};
 use serde::{Deserialize, Serialize};
@@ -85,10 +85,8 @@ pub fn running() -> Version {
 }
 
 pub fn defaults(config: &crate::config::Config) -> Choices {
-    let u = &config.updates;
     Choices {
-        channel: u.channel.as_str().to_owned(),
-        mode: u.mode.as_str().to_owned(),
+        channel: config.updates.channel.as_str().to_owned(),
     }
 }
 
@@ -152,10 +150,6 @@ pub fn plan<'a>(settings: &Settings, releases: &'a [Known]) -> Option<Plan<'a, K
     policy::plan(&running(), channel(settings), releases)
 }
 
-pub fn mode(settings: &Settings) -> Mode {
-    Mode::parse(&settings.mode).unwrap_or(Mode::Manual)
-}
-
 pub fn schedule(settings: &Settings, timezone: &str) -> Schedule {
     Schedule {
         frequency: Frequency::parse(&settings.auto_frequency).unwrap_or(Frequency::Daily),
@@ -170,9 +164,6 @@ pub fn next_auto_update(
     timezone: &str,
     now: OffsetDateTime,
 ) -> Option<OffsetDateTime> {
-    if mode(settings) != Mode::Automatic {
-        return None;
-    }
     let plan = schedule(settings, timezone);
     let after = settings
         .auto_window_at
@@ -903,7 +894,6 @@ pub async fn dispatch(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Auto {
-    Off,
     NotDue,
     UpToDate,
     Manual,
@@ -918,7 +908,6 @@ pub enum Auto {
 impl Auto {
     pub fn summary(&self) -> String {
         match self {
-            Auto::Off => "automatic updates off".to_owned(),
             Auto::NotDue => "no update window".to_owned(),
             Auto::UpToDate => "update window: up to date".to_owned(),
             Auto::Manual => "update window: the release needs steps by hand".to_owned(),
@@ -945,9 +934,6 @@ fn broke(state: &str) -> bool {
 
 pub async fn auto_update(state: &AppState) -> Result<Auto, StoreError> {
     let settings = updates::settings(&state.pg).await?;
-    if mode(&settings) != Mode::Automatic {
-        return Ok(Auto::Off);
-    }
     let now = state.clock.now();
     let timezone = kaeso_store::pg::instance::time_zone(&state.pg).await?;
     let Some(start) = schedule(&settings, &timezone).window(now) else {
@@ -1191,7 +1177,6 @@ mod tests {
     fn checked(at: OffsetDateTime, next: OffsetDateTime, blocked: OffsetDateTime) -> Settings {
         Settings {
             channel: "stable".into(),
-            mode: "manual".into(),
             etag: None,
             etag_version: None,
             last_checked_at: Some(at),

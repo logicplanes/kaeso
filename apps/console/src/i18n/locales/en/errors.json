@@ -1126,6 +1126,7 @@
   "errors.unpricedFeature.org": "The organization has a spend budget that can't price `{feature}`; ask an admin.",
   "errors.unpricedFeature.project": "The project has a spend budget that can't price `{feature}`; ask an admin.",
   "errors.updates.alreadyRunning": "An update is already running; wait for it to finish.",
+  "errors.updates.alwaysAutomatic": "Updates always install by themselves; `mode` takes only `automatic`.",
   "errors.updates.hourRange": "Choose an hour from 0 to 23.",
   "errors.updates.manualSteps": "This release needs steps by hand; follow the upgrade guide.",
   "errors.updates.noUpdater": "The updater isn't installed; update this install by hand.",

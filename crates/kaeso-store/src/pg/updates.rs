@@ -7,7 +7,6 @@ use crate::StoreError;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub channel: String,
-    pub mode: String,
     pub etag: Option<String>,
     pub etag_version: Option<String>,
     pub last_checked_at: Option<OffsetDateTime>,
@@ -24,7 +23,6 @@ pub struct Settings {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Choices {
     pub channel: String,
-    pub mode: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,10 +34,8 @@ pub struct Window {
 
 pub async fn seed(db: impl PgExecutor<'_>, defaults: &Choices) -> Result<(), StoreError> {
     sqlx::query!(
-        "INSERT INTO update_settings (id, channel, mode) \
-         VALUES (1, $1, $2) ON CONFLICT (id) DO NOTHING",
+        "INSERT INTO update_settings (id, channel) VALUES (1, $1) ON CONFLICT (id) DO NOTHING",
         defaults.channel,
-        defaults.mode,
     )
     .execute(db)
     .await?;
@@ -49,7 +45,7 @@ pub async fn seed(db: impl PgExecutor<'_>, defaults: &Choices) -> Result<(), Sto
 pub async fn settings(db: impl PgExecutor<'_>) -> Result<Settings, StoreError> {
     sqlx::query_as!(
         Settings,
-        "SELECT channel, mode, etag, etag_version, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
+        "SELECT channel, etag, etag_version, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
          auto_frequency, auto_weekday, auto_hour, auto_window_at \
          FROM update_settings WHERE id = 1"
     )
@@ -61,7 +57,7 @@ pub async fn settings(db: impl PgExecutor<'_>) -> Result<Settings, StoreError> {
 pub async fn settings_for_update(db: &mut sqlx::PgConnection) -> Result<Settings, StoreError> {
     sqlx::query_as!(
         Settings,
-        "SELECT channel, mode, etag, etag_version, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
+        "SELECT channel, etag, etag_version, last_checked_at, last_success_at, last_error, next_check_at, blocked_until, \
          auto_frequency, auto_weekday, auto_hour, auto_window_at \
          FROM update_settings WHERE id = 1 FOR NO KEY UPDATE"
     )
@@ -78,11 +74,10 @@ pub async fn choose(
 ) -> Result<(), StoreError> {
     sqlx::query!(
         "UPDATE update_settings SET channel = $1, \
-         auto_window_at = CASE WHEN mode <> $2 OR auto_frequency <> $3 OR auto_weekday <> $4 OR auto_hour <> $5 \
-         THEN $6 ELSE auto_window_at END, \
-         mode = $2, auto_frequency = $3, auto_weekday = $4, auto_hour = $5, updated_at = now() WHERE id = 1",
+         auto_window_at = CASE WHEN auto_frequency <> $2 OR auto_weekday <> $3 OR auto_hour <> $4 \
+         THEN $5 ELSE auto_window_at END, \
+         auto_frequency = $2, auto_weekday = $3, auto_hour = $4, updated_at = now() WHERE id = 1",
         choices.channel,
-        choices.mode,
         window.frequency,
         window.weekday,
         window.hour,
