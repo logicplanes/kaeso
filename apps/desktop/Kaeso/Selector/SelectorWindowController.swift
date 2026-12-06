@@ -4,18 +4,22 @@ import SwiftUI
 @MainActor
 final class SelectorWindowController: NSWindowController, NSWindowDelegate {
     let model: SelectorModel
+    let hostingView: NSHostingView<SelectorView>
     var onDismiss: () -> Void = {}
-    private var height: CGFloat = 200
-    private static let cornerRadius: CGFloat = 22
+    private(set) var contentHeight: CGFloat = 0
+
+    static let resizeDuration: TimeInterval = 0.24
+    private static let margin: CGFloat = 8
 
     init(model: SelectorModel, store: InstanceStore) {
         self.model = model
         let window = SelectorWindow(
-            contentRect: NSRect(x: 0, y: 0, width: SelectorLayout.width, height: height),
-            styleMask: [.borderless, .fullSizeContentView],
+            contentRect: NSRect(x: 0, y: 0, width: SelectorLayout.width, height: SelectorLayout.fieldHeight + 1 + SelectorLayout.footerHeight),
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
+        hostingView = NSHostingView(rootView: SelectorView(model: model, store: store))
         super.init(window: window)
         window.title = String(localized: "Instances")
         window.isOpaque = false
@@ -27,25 +31,47 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.isExcludedFromWindowsMenu = false
         window.delegate = self
+        window.escape = { [weak self] in self?.escape() }
         window.dismiss = { [weak self] in self?.dismiss() }
 
-        let content = NSHostingView(rootView: SelectorView(model: model, store: store).onPreferenceChange(SelectorHeightKey.self) { [weak self] value in
-            MainActor.assumeIsolated { self?.fit(value) }
-        })
-        content.sizingOptions = []
-        window.contentView = Self.material(around: content)
-        window.setContentSize(NSSize(width: SelectorLayout.width, height: height))
+        hostingView.rootView = SelectorView(
+            model: model,
+            store: store,
+            onHeightChange: { [weak self] height in self?.fit(height) },
+            onEscape: { [weak self] in self?.escape() }
+        )
+        // The window follows the content's height itself, from its top edge; letting the hosting view size the window would grow it from the bottom.
+        hostingView.sizingOptions = []
+        window.contentView = Self.panel(around: hostingView)
+        hostingView.layoutSubtreeIfNeeded()
         window.center()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // The window's frame view clips only to the window's square, and in the active window the glass draws its own shadow past its rounded edge,
+    // which showed as a square behind the corners. Clipping the whole panel to its shape leaves nothing outside it, so the window's shadow,
+    // taken from what is drawn, follows the corners too.
+    private static func panel(around content: NSView) -> NSView {
+        let panel = NSView()
+        panel.wantsLayer = true
+        // The glass's edge is soft and reaches a little past its radius; a circular curve this much tighter lies just outside it and never shaves the rim.
+        panel.layer?.cornerRadius = SelectorLayout.clipRadius
+        panel.layer?.cornerCurve = .circular
+        panel.layer?.masksToBounds = true
+        let material = material(around: content)
+        material.frame = panel.bounds
+        material.autoresizingMask = [.width, .height]
+        panel.addSubview(material)
+        return panel
+    }
+
     // Liquid Glass where the system has it, the popover material before; either way the panel reads as one surface over what lies behind.
     private static func material(around content: NSView) -> NSView {
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
-            glass.cornerRadius = cornerRadius
+            glass.cornerRadius = SelectorLayout.cornerRadius
             glass.style = .regular
             glass.contentView = content
             return glass
@@ -54,58 +80,103 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = cornerRadius
-        effect.layer?.cornerCurve = .continuous
-        effect.layer?.masksToBounds = true
-        content.translatesAutoresizingMaskIntoConstraints = false
+        // The window server draws a behind-window material, and only the view's mask image, not a layer mask, shapes that blur.
+        effect.maskImage = roundedMask(radius: SelectorLayout.cornerRadius)
+        content.frame = effect.bounds
+        content.autoresizingMask = [.width, .height]
         effect.addSubview(content)
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            content.topAnchor.constraint(equalTo: effect.topAnchor),
-            content.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
-        ])
         return effect
+    }
+
+    static func roundedMask(radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 
     var isShown: Bool { window?.isVisible ?? false }
 
     // The panel grows and shrinks from its top edge, as Spotlight does, so the field stays under the pointer.
-    private func fit(_ value: CGFloat) {
-        guard let window, value > 0, abs(value - height) > 0.5 else { return }
-        height = value.rounded(.up)
-        var frame = window.frame
-        frame.origin.y += frame.height - height
-        frame.size.height = height
-        window.setFrame(frame, display: true, animate: false)
-        window.invalidateShadow()
+    private func fit(_ height: CGFloat) {
+        guard let window, height > 0 else { return }
+        contentHeight = height
+        let target = Self.frame(height: height, keepingTopOf: window.frame)
+        guard target != window.frame else { return }
+        guard window.isVisible, window.screen != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            window.setFrame(target, display: window.isVisible)
+            window.invalidateShadow()
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.resizeDuration
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.25, 1)
+            window.animator().setFrame(target, display: true)
+        } completionHandler: { [weak window] in
+            MainActor.assumeIsolated { window?.invalidateShadow() }
+        }
+    }
+
+    static func frame(height: CGFloat, keepingTopOf frame: NSRect) -> NSRect {
+        let height = height.rounded(.up)
+        return NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
     }
 
     // Over an instance the panel sits in the upper part of its window; alone it takes the upper third of the screen.
+    // Either way it keeps room below to grow into the longest list without leaving the screen.
+    static func origin(for size: NSSize, over area: NSRect, within screen: NSRect?) -> NSPoint {
+        var x = area.midX - size.width / 2
+        var top = area.maxY - area.height * 0.22
+        if let screen {
+            x = min(max(x, screen.minX + margin), screen.maxX - size.width - margin)
+            top = max(top, screen.minY + margin + max(size.height, SelectorLayout.tallest))
+            top = min(top, screen.maxY - margin)
+        }
+        return NSPoint(x: x.rounded(), y: (top - size.height).rounded())
+    }
+
     func present(over frame: NSRect?) {
         guard let window else { return }
         if !window.isVisible {
-            let area = frame ?? (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero
-            var origin = NSPoint(x: area.midX - window.frame.width / 2, y: area.maxY - area.height * 0.22 - window.frame.height)
-            if let screen = NSScreen.screens.first(where: { $0.frame.intersects(area) })?.visibleFrame {
-                origin.x = min(max(origin.x, screen.minX + 8), screen.maxX - window.frame.width - 8)
-                origin.y = min(max(origin.y, screen.minY + 8), screen.maxY - window.frame.height - 8)
-            }
-            window.setFrameOrigin(NSPoint(x: origin.x.rounded(), y: origin.y.rounded()))
+            hostingView.layoutSubtreeIfNeeded()
+            let screen = frame.flatMap(Self.screen(showing:)) ?? NSScreen.main ?? NSScreen.screens.first
+            let area = frame ?? screen?.visibleFrame ?? .zero
+            window.setFrameOrigin(Self.origin(for: window.frame.size, over: area, within: screen?.visibleFrame))
         }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.async { [weak window] in window?.invalidateShadow() }
+    }
+
+    private static func screen(showing frame: NSRect) -> NSScreen? {
+        NSScreen.screens
+            .map { ($0, $0.frame.intersection(frame)) }
+            .filter { !$0.1.isNull }
+            .max { $0.1.width * $0.1.height < $1.1.width * $1.1.height }?
+            .0
     }
 
     func hide() {
         window?.orderOut(nil)
     }
 
+    private func escape() {
+        if !model.cancel() { dismiss() }
+    }
+
     private func dismiss() {
         guard isShown else { return }
         window?.orderOut(nil)
         onDismiss()
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        window?.invalidateShadow()
     }
 
     // Clicking back into the instance closes the list, as a popover would; with nothing to return to it stays.
@@ -119,13 +190,14 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
 }
 
 private final class SelectorWindow: NSWindow {
+    var escape: () -> Void = {}
     var dismiss: () -> Void = {}
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
     override func cancelOperation(_ sender: Any?) {
-        dismiss()
+        escape()
     }
 
     override func performClose(_ sender: Any?) {

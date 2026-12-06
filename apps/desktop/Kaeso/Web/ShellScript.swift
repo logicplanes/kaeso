@@ -32,6 +32,7 @@ enum ShellMessage: Equatable, Sendable {
     case frame(ShellFrame)
     case switchInstance
     case appearance(sidebar: String?, transparency: Double?)
+    case browserSignIn
 
     init?(_ body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return nil }
@@ -54,6 +55,7 @@ enum ShellMessage: Equatable, Sendable {
             let amount = (body["transparency"] as? NSNumber).map(\.doubleValue).flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
             guard sidebar != nil || amount != nil else { return nil }
             self = .appearance(sidebar: sidebar, transparency: amount)
+        case "browser-sign-in": self = .browserSignIn
         default: return nil
         }
     }
@@ -62,7 +64,7 @@ enum ShellMessage: Equatable, Sendable {
     var needsInstanceOrigin: Bool {
         switch self {
         case .drag, .theme: false
-        case .frame, .switchInstance, .appearance: true
+        case .frame, .switchInstance, .appearance, .browserSignIn: true
         }
     }
 }

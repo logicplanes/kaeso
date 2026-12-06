@@ -18,6 +18,7 @@ enum InstanceAddress {
         let scheme = hasScheme ? (parts.scheme ?? "").lowercased() : (local ? "http" : "https")
         guard scheme == "https" || scheme == "http" else { throw .invalid }
         guard scheme == "https" || local else { throw .insecure }
+        if let port = parts.port, !(1...65_535).contains(port) { throw .invalid }
         parts.scheme = scheme
         parts.host = host
         parts.user = nil
@@ -31,7 +32,8 @@ enum InstanceAddress {
     }
 
     static func label(for url: URL) -> String {
-        guard let host = url.host() else { return url.absoluteString }
+        guard let bare = url.host() else { return url.absoluteString }
+        let host = bare.contains(":") ? "[\(bare)]" : bare
         if let port = url.port, port != defaultPort(url.scheme ?? "") { return "\(host):\(port)" }
         return host
     }

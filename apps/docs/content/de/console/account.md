@@ -16,7 +16,7 @@ Ihr Konto finden Sie unter **Konto** im Menü am Fuß der Seitenleiste. Es hat d
 | Mitgliedschaften | Ihre Organisationen und deren Projekte mit Ihren Rollen sowie das Verlassen einer Organisation |
 | Verbindungen | Ihre eigenen Konten bei MCP-Servern, bei denen sich jede Person anmeldet, und wann jedes zuletzt genutzt wurde ([MCP-Portal](../concepts/mcp-portal.md#verbindungen)) |
 | Benachrichtigungen | Welche E-Mails Sie erhalten, und wann |
-| Darstellung | Design und Sprache |
+| Darstellung | Design und Sprache, und die Seitenleiste der Kaeso-App für den Mac |
 
 ## E-Mail-Adresse ändern
 
@@ -161,6 +161,8 @@ Unter **Darstellung**:
 - **Sprache** ist automatisch, English, Deutsch oder 简体中文. Automatisch folgt der Sprache Ihres Browsers, oder Englisch, wenn die Konsole sie nicht hat. Kaeso speichert die Wahl in Ihrem Konto, sodass sie Ihnen in andere Browser folgt, und auch E-Mails von Kaeso verwenden sie.
 
 Produktnamen und Modell-IDs bleiben in jeder Sprache, wie sie sind.
+
+In der Kaeso-App für den Mac wählt **Darstellung** auch das Aussehen der Seitenleiste der App ([Aussehen der Seitenleiste wählen](desktop-app.md#aussehen-der-seitenleiste-wählen)).
 
 ## Feedback senden
 

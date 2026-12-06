@@ -9,6 +9,7 @@ protocol InstancePageDelegate: AnyObject {
     func pageDidChange(_ page: InstancePage)
     func pageRequestsSwitch(_ page: InstancePage)
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?)
+    func pageRequestsBrowserSignIn(_ page: InstancePage)
 }
 
 @MainActor
@@ -16,7 +17,8 @@ final class PageStatus: ObservableObject {
     enum Phase: Equatable {
         case loading
         case ready
-        case failed(String)
+        case failed(PageProblem)
+        case retrying(PageProblem)
     }
 
     @Published var phase: Phase = .loading
@@ -27,6 +29,7 @@ final class InstancePage: NSView {
     let instance: Instance
     let webView: ShellWebView
     let status = PageStatus()
+    let recovery = PageRecovery()
     weak var delegate: InstancePageDelegate?
 
     enum Mode: Equatable {
@@ -43,16 +46,19 @@ final class InstancePage: NSView {
     var sidebarWidth: CGFloat { hasFrame && !shellFrame.collapsed ? CGFloat(shellFrame.sidebarWidth) * webView.pageZoom : 0 }
     var panelColor: NSColor? { CSSColor.parse(shellFrame.panel) }
     private(set) var theme: String?
-    private var revealed = false
+    var revealed = false
     private var webTop: NSLayoutConstraint!
     private var observations: [NSKeyValueObservation] = []
     private var popups: [PopupWindowController] = []
     private let downloads = DownloadCoordinator()
     private let bridge = ScriptBridge()
     private var overlay: NSHostingView<PageOverlay>!
+    private let methodsReader: AuthMethodsReader
+    private var methods: Task<AuthMethods?, Never>?
 
-    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance) {
+    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance, methods: AuthMethodsReader = AuthMethodsReader()) {
         self.instance = instance
+        methodsReader = methods
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: instance.id)
         configuration.applicationNameForUserAgent = UserAgent.applicationName
@@ -77,7 +83,7 @@ final class InstancePage: NSView {
         webView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(webView)
 
-        overlay = NSHostingView(rootView: PageOverlay(status: status, host: instance.host, retry: { [weak self] in self?.retry() }, switchInstance: { [weak self] in
+        overlay = NSHostingView(rootView: PageOverlay(status: status, host: instance.host, retry: { [weak self] in self?.retryAfterProblem() }, switchInstance: { [weak self] in
             guard let self else { return }
             self.delegate?.pageRequestsSwitch(self)
         }))
@@ -103,6 +109,7 @@ final class InstancePage: NSView {
             webView.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.urlChanged() } },
         ]
         webView.load(URLRequest(url: instance.url))
+        readMethods()
     }
 
     @available(*, unavailable)
@@ -162,11 +169,30 @@ final class InstancePage: NSView {
     func reload(fromOrigin: Bool = false) {
         if webView.url == nil { return retry() }
         if fromOrigin { webView.reloadFromOrigin() } else { webView.reload() }
+        readMethods()
     }
 
     func retry() {
         status.phase = .loading
         webView.load(URLRequest(url: webView.url.flatMap { instance.owns($0) ? $0 : nil } ?? instance.url))
+        readMethods()
+    }
+
+    func finishBrowserSignIn(at page: URL) {
+        guard instance.owns(page) else { return }
+        webView.load(URLRequest(url: page))
+    }
+
+    private func readMethods() {
+        methods?.cancel()
+        let reader = methodsReader
+        let origin = instance.url
+        methods = Task { await reader.read(origin) }
+    }
+
+    private func appHandoff() async -> Bool {
+        guard let methods else { return false }
+        return await methods.value?.appHandoff ?? false
     }
 
     func zoom(by step: Int?) {
@@ -183,9 +209,10 @@ final class InstancePage: NSView {
 
     private func changed() { delegate?.pageDidChange(self) }
 
-    private func reveal() {
+    func reveal() {
         guard !revealed else { return }
         revealed = true
+        recovered()
         status.phase = .ready
         NSAnimationContext.runAnimationGroup { context in
             context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22
@@ -211,6 +238,8 @@ final class InstancePage: NSView {
             delegate?.page(self, choosesSidebar: sidebar, transparency: transparency)
         case .switchInstance:
             delegate?.pageRequestsSwitch(self)
+        case .browserSignIn:
+            delegate?.pageRequestsBrowserSignIn(self)
         }
     }
 }
@@ -219,22 +248,34 @@ extension InstancePage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
         Log.web.debug("navigation \(action.navigationType.rawValue) to \(action.request.url?.absoluteString ?? "", privacy: .private)")
         if action.shouldPerformDownload { return (.download, preferences) }
+        if opensInBrowser(action, newWindow: action.targetFrame == nil) { return (.cancel, preferences) }
+        let target = action.request.url
+        let page = webView.url
+        let isMainFrame = action.targetFrame?.isMainFrame ?? true
+        let clickedLink = action.navigationType == .linkActivated
+        let leaving = NavigationPolicy.leavesSignIn(to: target, from: page, instance: instance.url, isMainFrame: isMainFrame, clickedLink: clickedLink)
         let decision = NavigationPolicy.navigation(
-            to: action.request.url,
+            to: target,
+            from: page,
             instance: instance.url,
-            isMainFrame: action.targetFrame?.isMainFrame ?? true,
-            clickedLink: action.navigationType == .linkActivated
+            isMainFrame: isMainFrame,
+            clickedLink: clickedLink,
+            appHandoff: leaving ? await appHandoff() : false
         )
         switch decision {
         case .allow:
             return (.allow, preferences)
         case .openExternally:
-            if let url = action.request.url { NSWorkspace.shared.open(url) }
+            if let target { NSWorkspace.shared.open(target) }
+            return (.cancel, preferences)
+        case .signInInBrowser:
+            delegate?.pageRequestsBrowserSignIn(self)
             return (.cancel, preferences)
         }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if failsAtGateway(response) { return .cancel }
         if !response.canShowMIMEType { return .download }
         if let http = response.response as? HTTPURLResponse,
            http.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true {
@@ -253,34 +294,26 @@ extension InstancePage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if !revealed { status.phase = .ready }
-        // The console reports its frame as it mounts; a sign-in page or an older install has none, so it shows on load.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.reveal() }
+        revealAfterLoad()
         changed()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        fail(error)
+        recordFailure(error, provisional: true)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        fail(error)
+        recordFailure(error, provisional: false)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
-    }
-
-    private func fail(_ error: Error) {
-        let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
-        if nsError.domain == "WebKitErrorDomain" && (nsError.code == 102 || nsError.code == 204) { return }
-        guard !revealed || webView.url == nil else { return }
-        status.phase = .failed(nsError.localizedDescription)
+        contentProcessDidTerminate()
     }
 }
 
 extension InstancePage: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if opensInBrowser(action, newWindow: true) { return nil }
         let decision = NavigationPolicy.newWindow(for: action.request.url, instance: instance.url, clickedLink: action.navigationType == .linkActivated)
         if decision == .openExternally {
             if let url = action.request.url { NSWorkspace.shared.open(url) }
@@ -347,6 +380,7 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
 
 enum Log {
     static let web = Logger(subsystem: "app.kaeso.desktop", category: "web")
+    static let auth = Logger(subsystem: "app.kaeso.desktop", category: "auth")
 }
 
 enum UserAgent {
@@ -366,12 +400,18 @@ enum Zoom {
         return levels[max(0, min(levels.count - 1, index + delta))]
     }
 
-    static func level(for id: UUID) -> CGFloat {
-        let saved = UserDefaults.standard.double(forKey: "zoom.\(id.uuidString)")
+    static func level(for id: UUID, in defaults: UserDefaults = .standard) -> CGFloat {
+        let saved = defaults.double(forKey: key(id))
         return saved > 0 ? saved : 1
     }
 
-    static func save(_ level: CGFloat, for id: UUID) {
-        UserDefaults.standard.set(level, forKey: "zoom.\(id.uuidString)")
+    static func save(_ level: CGFloat, for id: UUID, in defaults: UserDefaults = .standard) {
+        defaults.set(level, forKey: key(id))
     }
+
+    static func forget(_ id: UUID, in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key(id))
+    }
+
+    private static func key(_ id: UUID) -> String { "zoom.\(id.uuidString)" }
 }

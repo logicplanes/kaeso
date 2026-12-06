@@ -9,79 +9,150 @@ enum MainMenu {
         return item
     }
 
-    static func build(target: AnyObject, instances: NSMenu) -> NSMenu {
+    // Commands for the app go to the app delegate and commands for the page to the window, so both work whatever holds the
+    // focus; editing commands go to whatever holds it.
+    static func build(app: AnyObject, window: AnyObject, instances: NSMenu) -> NSMenu {
         let bar = NSMenu()
+        add(appMenu(app, window), titled: "Kaeso", to: bar)
+        add(fileMenu(app, window), to: bar)
+        add(editMenu(window), to: bar)
+        add(viewMenu(window), to: bar)
+        add(historyMenu(window), to: bar)
+        add(instances, to: bar)
+        add(windowMenu(), to: bar)
+        add(helpMenu(app), to: bar)
+        return bar
+    }
 
-        let app = NSMenu()
-        app.addItem(item(String(localized: "About Kaeso"), #selector(AppDelegate.showAbout(_:)), target: target))
-        app.addItem(.separator())
-        let services = NSMenu()
+    private static func appMenu(_ app: AnyObject, _ window: AnyObject) -> NSMenu {
+        let menu = NSMenu(title: "Kaeso")
+        menu.addItem(item(String(localized: "About Kaeso"), #selector(AppDelegate.showAbout(_:)), target: app))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Settings…"), #selector(MainWindowController.openSettings(_:)), ",", target: window))
+        menu.addItem(.separator())
+        let services = NSMenu(title: String(localized: "Services"))
         let servicesItem = item(String(localized: "Services"), nil)
         servicesItem.submenu = services
         NSApp.servicesMenu = services
-        app.addItem(servicesItem)
-        app.addItem(.separator())
-        app.addItem(item(String(localized: "Hide Kaeso"), #selector(NSApplication.hide(_:)), "h"))
-        app.addItem(item(String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
-        app.addItem(item(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:))))
-        app.addItem(.separator())
-        app.addItem(item(String(localized: "Quit Kaeso"), #selector(NSApplication.terminate(_:)), "q"))
-        add(app, titled: "Kaeso", to: bar)
+        menu.addItem(servicesItem)
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Hide Kaeso"), #selector(NSApplication.hide(_:)), "h"))
+        menu.addItem(item(String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
+        menu.addItem(item(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Quit Kaeso"), #selector(NSApplication.terminate(_:)), "q"))
+        return menu
+    }
 
-        let file = NSMenu(title: String(localized: "File"))
-        file.addItem(item(String(localized: "Add Instance…"), #selector(AppDelegate.addInstance(_:)), "n", [.command, .shift], target: target))
-        file.addItem(item(String(localized: "Switch Instance…"), #selector(AppDelegate.showInstanceSelector(_:)), "o", [.command, .shift], target: target))
-        file.addItem(.separator())
-        file.addItem(item(String(localized: "Close Window"), #selector(NSWindow.performClose(_:)), "w"))
-        add(file, to: bar)
+    private static func fileMenu(_ app: AnyObject, _ window: AnyObject) -> NSMenu {
+        let menu = NSMenu(title: String(localized: "File"))
+        menu.addItem(item(String(localized: "Add Instance…"), #selector(AppDelegate.addInstance(_:)), "n", [.command, .shift], target: app))
+        menu.addItem(item(String(localized: "Switch Instance…"), #selector(AppDelegate.showInstanceSelector(_:)), "o", [.command, .shift], target: app))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Close Window"), #selector(NSWindow.performClose(_:)), "w"))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Print…"), #selector(MainWindowController.printPage(_:)), "p", target: window))
+        return menu
+    }
 
-        let edit = NSMenu(title: String(localized: "Edit"))
-        edit.addItem(item(String(localized: "Undo"), Selector(("undo:")), "z"))
-        edit.addItem(item(String(localized: "Redo"), Selector(("redo:")), "z", [.command, .shift]))
-        edit.addItem(.separator())
-        edit.addItem(item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"))
-        edit.addItem(item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"))
-        edit.addItem(item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"))
-        edit.addItem(item(String(localized: "Paste and Match Style"), #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .shift, .option]))
-        edit.addItem(item(String(localized: "Delete"), #selector(NSText.delete(_:))))
-        edit.addItem(item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"))
-        add(edit, to: bar)
+    private static func editMenu(_ window: AnyObject) -> NSMenu {
+        let menu = NSMenu(title: String(localized: "Edit"))
+        menu.addItem(item(String(localized: "Undo"), Selector(("undo:")), "z"))
+        menu.addItem(item(String(localized: "Redo"), Selector(("redo:")), "z", [.command, .shift]))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"))
+        menu.addItem(item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"))
+        menu.addItem(item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"))
+        menu.addItem(item(String(localized: "Paste and Match Style"), #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .shift, .option]))
+        menu.addItem(item(String(localized: "Delete"), #selector(NSText.delete(_:))))
+        menu.addItem(item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"))
+        menu.addItem(.separator())
+        menu.addItem(submenu(String(localized: "Find"), [
+            item(String(localized: "Find…"), #selector(MainWindowController.showFind(_:)), "f", target: window),
+            item(String(localized: "Find Next"), #selector(MainWindowController.findNext(_:)), "g", target: window),
+            item(String(localized: "Find Previous"), #selector(MainWindowController.findPrevious(_:)), "g", [.command, .shift], target: window),
+            item(String(localized: "Use Selection for Find"), #selector(MainWindowController.useSelectionForFind(_:)), "e", target: window),
+        ]))
+        menu.addItem(submenu(String(localized: "Spelling and Grammar"), [
+            item(String(localized: "Show Spelling and Grammar"), #selector(NSText.showGuessPanel(_:)), ":"),
+            item(String(localized: "Check Document Now"), #selector(NSText.checkSpelling(_:)), ";"),
+            .separator(),
+            item(String(localized: "Check Spelling While Typing"), #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+            item(String(localized: "Check Grammar With Spelling"), #selector(NSTextView.toggleGrammarChecking(_:))),
+            item(String(localized: "Correct Spelling Automatically"), #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))),
+        ]))
+        menu.addItem(submenu(String(localized: "Substitutions"), [
+            item(String(localized: "Show Substitutions"), #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
+            .separator(),
+            item(String(localized: "Smart Copy/Paste"), #selector(NSTextView.toggleSmartInsertDelete(_:))),
+            item(String(localized: "Smart Quotes"), #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
+            item(String(localized: "Smart Dashes"), #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
+            item(String(localized: "Smart Links"), #selector(NSTextView.toggleAutomaticLinkDetection(_:))),
+            item(String(localized: "Text Replacement"), #selector(NSTextView.toggleAutomaticTextReplacement(_:))),
+        ]))
+        menu.addItem(submenu(String(localized: "Transformations"), [
+            item(String(localized: "Make Upper Case"), #selector(NSResponder.uppercaseWord(_:))),
+            item(String(localized: "Make Lower Case"), #selector(NSResponder.lowercaseWord(_:))),
+            item(String(localized: "Capitalize"), #selector(NSResponder.capitalizeWord(_:))),
+        ]))
+        menu.addItem(submenu(String(localized: "Speech"), [
+            item(String(localized: "Start Speaking"), #selector(NSTextView.startSpeaking(_:))),
+            item(String(localized: "Stop Speaking"), #selector(NSTextView.stopSpeaking(_:))),
+        ]))
+        return menu
+    }
 
-        let view = NSMenu(title: String(localized: "View"))
-        view.addItem(item(String(localized: "Show Sidebar"), #selector(AppDelegate.toggleSidebar(_:)), "s", [.command, .control], target: target))
-        view.addItem(.separator())
-        view.addItem(item(String(localized: "Reload Page"), #selector(AppDelegate.reloadPage(_:)), "r", target: target))
-        view.addItem(item(String(localized: "Reload from the Instance"), #selector(AppDelegate.reloadPageFromOrigin(_:)), "r", [.command, .shift], target: target))
-        view.addItem(.separator())
-        view.addItem(item(String(localized: "Actual Size"), #selector(AppDelegate.actualSize(_:)), "0", target: target))
-        view.addItem(item(String(localized: "Zoom In"), #selector(AppDelegate.zoomIn(_:)), "+", target: target))
-        view.addItem(item(String(localized: "Zoom Out"), #selector(AppDelegate.zoomOut(_:)), "-", target: target))
-        view.addItem(.separator())
-        view.addItem(item(String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
-        add(view, to: bar)
+    private static func viewMenu(_ window: AnyObject) -> NSMenu {
+        let menu = NSMenu(title: String(localized: "View"))
+        menu.addItem(item(String(localized: "Show Sidebar"), #selector(MainWindowController.toggleSidebar(_:)), "s", [.command, .control], target: window))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Actual Size"), #selector(MainWindowController.actualSize(_:)), "0", target: window))
+        menu.addItem(item(String(localized: "Zoom In"), #selector(MainWindowController.zoomIn(_:)), "+", target: window))
+        // ⌘+ needs Shift on most keyboards; Safari takes ⌘= for it too, without showing a second item.
+        let zoomInWithoutShift = item(String(localized: "Zoom In"), #selector(MainWindowController.zoomIn(_:)), "=", target: window)
+        zoomInWithoutShift.isHidden = true
+        zoomInWithoutShift.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(zoomInWithoutShift)
+        menu.addItem(item(String(localized: "Zoom Out"), #selector(MainWindowController.zoomOut(_:)), "-", target: window))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
+        return menu
+    }
 
-        let go = NSMenu(title: String(localized: "Go"))
-        go.addItem(item(String(localized: "Back"), #selector(AppDelegate.goBack(_:)), "[", target: target))
-        go.addItem(item(String(localized: "Forward"), #selector(AppDelegate.goForward(_:)), "]", target: target))
-        add(go, to: bar)
+    private static func historyMenu(_ window: AnyObject) -> NSMenu {
+        let menu = NSMenu(title: String(localized: "History"))
+        menu.addItem(item(String(localized: "Back"), #selector(MainWindowController.goBack(_:)), "[", target: window))
+        menu.addItem(item(String(localized: "Forward"), #selector(MainWindowController.goForward(_:)), "]", target: window))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Reload Page"), #selector(MainWindowController.reloadPage(_:)), "r", target: window))
+        menu.addItem(item(String(localized: "Reload from the Instance"), #selector(MainWindowController.reloadPageFromOrigin(_:)), "r", [.command, .shift], target: window))
+        return menu
+    }
 
-        add(instances, to: bar)
+    private static func windowMenu() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "Window"))
+        menu.addItem(item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"))
+        menu.addItem(item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Bring All to Front"), #selector(NSApplication.arrangeInFront(_:))))
+        NSApp.windowsMenu = menu
+        return menu
+    }
 
-        let window = NSMenu(title: String(localized: "Window"))
-        window.addItem(item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"))
-        window.addItem(item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))))
-        window.addItem(.separator())
-        window.addItem(item(String(localized: "Bring All to Front"), #selector(NSApplication.arrangeInFront(_:))))
-        NSApp.windowsMenu = window
-        add(window, to: bar)
+    private static func helpMenu(_ app: AnyObject) -> NSMenu {
+        let menu = NSMenu(title: String(localized: "Help"))
+        menu.addItem(item(String(localized: "Kaeso Help"), #selector(AppDelegate.openDocumentation(_:)), "?", target: app))
+        menu.addItem(item(String(localized: "Kaeso on GitHub"), #selector(AppDelegate.openRepository(_:)), target: app))
+        NSApp.helpMenu = menu
+        return menu
+    }
 
-        let help = NSMenu(title: String(localized: "Help"))
-        help.addItem(item(String(localized: "Kaeso Desktop Help"), #selector(AppDelegate.openDocumentation(_:)), "?", target: target))
-        help.addItem(item(String(localized: "Kaeso on GitHub"), #selector(AppDelegate.openRepository(_:)), target: target))
-        NSApp.helpMenu = help
-        add(help, to: bar)
-
-        return bar
+    private static func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let menu = NSMenu(title: title)
+        items.forEach(menu.addItem)
+        let parent = item(title, nil)
+        parent.submenu = menu
+        return parent
     }
 
     private static func add(_ menu: NSMenu, titled title: String? = nil, to bar: NSMenu) {

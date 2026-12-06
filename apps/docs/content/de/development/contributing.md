@@ -86,7 +86,7 @@ Jede Änderung folgt diesen Regeln, und CI prüft die meisten davon:
 
 Das Gateway hat eigene Regeln, etwa keine Panics und keine Gleitkommazahlen für Geld ([Regeln des Gateways](architecture/gateway.md#regeln)). KPP ebenso ([Entwurfsprinzipien](kpp/index.md#entwurfsprinzipien)).
 
-Das Wurzelverzeichnis des Repositorys sowie `crates`, `packages`, `apps/console`, `apps/docs` und `apps/showcase` haben je eine `AGENTS.md`. Jede fasst die Regeln und Prüfungen ihres Teils zusammen, für Coding-Agents und für Menschen. `packages/ui/AGENTS.md` enthält die Regeln für Apps, die Oberflächen mit der UI-Bibliothek bauen, und wird in deren npm-Paket ausgeliefert.
+Das Wurzelverzeichnis des Repositorys sowie `crates`, `packages`, `apps/console`, `apps/docs`, `apps/showcase` und `apps/desktop` haben je eine `AGENTS.md`. Jede fasst die Regeln und Prüfungen ihres Teils zusammen, für Coding-Agents und für Menschen. `packages/ui/AGENTS.md` enthält die Regeln für Apps, die Oberflächen mit der UI-Bibliothek bauen, und wird in deren npm-Paket ausgeliefert.
 
 ## Abhängigkeit hinzufügen
 

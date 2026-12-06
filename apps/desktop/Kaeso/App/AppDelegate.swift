@@ -11,9 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         instancesMenu.delegate = self
-        NSApp.mainMenu = MainMenu.build(target: self, instances: instancesMenu)
         main = MainWindowController(store: store, appearance: appearance)
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instancesMenu)
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
+        main.onOpenInstance = { [weak self] id in self?.open(id) }
         selectorModel.open = { [weak self] id in self?.open(id) }
         selector = SelectorWindowController(model: selectorModel, store: store)
         selector.onDismiss = { [weak self] in self?.selectorDismissed() }
@@ -82,17 +83,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             menu.addItem(item)
         }
         if !store.instances.isEmpty { menu.addItem(.separator()) }
-        menu.addItem(MainMenu.item(String(localized: "Open in Browser"), #selector(openInBrowser(_:)), "o", [.command, .option], target: self))
-        menu.addItem(MainMenu.item(String(localized: "Copy Address"), #selector(copyAddress(_:)), "c", [.command, .shift, .option], target: self))
+        menu.addItem(MainMenu.item(String(localized: "Open in Browser"), #selector(MainWindowController.openInBrowser(_:)), "o", [.command, .option], target: main))
+        menu.addItem(MainMenu.item(String(localized: "Copy Address"), #selector(MainWindowController.copyAddress(_:)), "c", [.command, .shift, .option], target: main))
     }
 
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard let main else { return false }
-        switch item.action {
-        case #selector(openInstance(_:)), #selector(showInstanceSelector(_:)), #selector(addInstance(_:)): return true
-        default: return main.validate(item)
-        }
-    }
+    func validateMenuItem(_ item: NSMenuItem) -> Bool { main != nil }
 
     @objc func openInstance(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID else { return }
@@ -107,17 +102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     @objc func addInstance(_ sender: Any?) {
         showInstanceSelector(sender)
     }
-
-    @objc func openInBrowser(_ sender: Any?) { main.openInBrowser(sender) }
-    @objc func copyAddress(_ sender: Any?) { main.copyAddress(sender) }
-    @objc func toggleSidebar(_ sender: Any?) { main.toggleSidebar(sender) }
-    @objc func goBack(_ sender: Any?) { main.goBack(sender) }
-    @objc func goForward(_ sender: Any?) { main.goForward(sender) }
-    @objc func reloadPage(_ sender: Any?) { main.reloadPage(sender) }
-    @objc func reloadPageFromOrigin(_ sender: Any?) { main.reloadPageFromOrigin(sender) }
-    @objc func zoomIn(_ sender: Any?) { main.zoomIn(sender) }
-    @objc func zoomOut(_ sender: Any?) { main.zoomOut(sender) }
-    @objc func actualSize(_ sender: Any?) { main.actualSize(sender) }
 
     @objc func openDocumentation(_ sender: Any?) {
         NSWorkspace.shared.open(URL(string: "https://docs.kaeso.app/console/desktop-app")!)

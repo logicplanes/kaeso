@@ -46,3 +46,4 @@ The page ends with links to the website, the documentation, the changelog and th
 - [Share usage](share-usage.md): Share read-only links to usage, member stats and budgets with people without an account.
 - [Account and language](account.md): Secure your account, and choose your theme and language.
 - [Instance administration](instance-administration.md): Manage the users, organizations, settings and updates of the install.
+- [Kaeso app for Mac](desktop-app.md): Use the console in a Mac window of its own, and switch between your installs.

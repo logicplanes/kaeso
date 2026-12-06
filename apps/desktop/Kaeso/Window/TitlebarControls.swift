@@ -13,19 +13,22 @@ enum Titlebar {
 final class TitlebarButton: NSButton {
     private var hovering = false { didSet { needsDisplay = true } }
     private var tracking: NSTrackingArea?
+    private var shortcut = ""
+    // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
+    var historyMenu: (() -> NSMenu?)?
 
-    convenience init(symbol: String, label: String, target: AnyObject?, action: Selector) {
+    convenience init(symbol: String, label: String, shortcut: String, target: AnyObject?, action: Selector) {
         self.init(frame: NSRect(x: 0, y: 0, width: Titlebar.buttonSize, height: Titlebar.buttonSize))
         self.target = target
         self.action = action
+        self.shortcut = shortcut
         isBordered = false
         bezelStyle = .regularSquare
         imagePosition = .imageOnly
         setButtonType(.momentaryChange)
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14.5, weight: .regular))
-        toolTip = label
-        setAccessibilityLabel(label)
+        relabel(label)
         focusRingType = .none
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -34,9 +37,44 @@ final class TitlebarButton: NSButton {
         ])
     }
 
+    func relabel(_ text: String) {
+        guard accessibilityLabel() != text else { return }
+        toolTip = shortcut.isEmpty ? text : "\(text) (\(shortcut))"
+        setAccessibilityLabel(text)
+        setAccessibilityHelp(toolTip)
+    }
+
     override var mouseDownCanMoveWindow: Bool { false }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override var isEnabled: Bool { didSet { needsDisplay = true } }
+
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled, historyMenu != nil, let window else { return super.mouseDown(with: event) }
+        isHighlighted = true
+        let held = Date().addingTimeInterval(0.45)
+        while true {
+            guard let next = window.nextEvent(matching: [.leftMouseUp, .leftMouseDragged], until: held, inMode: .eventTracking, dequeue: true) else {
+                isHighlighted = false
+                return showHistory()
+            }
+            guard next.type == .leftMouseUp else { continue }
+            isHighlighted = false
+            if bounds.contains(convert(next.locationInWindow, from: nil)) { sendAction(action, to: target) }
+            return
+        }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard isEnabled, historyMenu != nil else { return super.rightMouseDown(with: event) }
+        showHistory()
+    }
+
+    private func showHistory() {
+        guard let menu = historyMenu?(), menu.numberOfItems > 0 else { return }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

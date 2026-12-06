@@ -8,17 +8,20 @@
   --shell-fill-1: rgb(0 0 0 / 0.045);
   --shell-fill-2: rgb(0 0 0 / 0.08);
   --shell-edge: rgb(0 0 0 / 0.09);
+  --shell-edge-strong: rgb(0 0 0 / 0.12);
 }
 :root[data-shell][data-theme="dark"] {
   --shell-fill-1: rgb(255 255 255 / 0.06);
   --shell-fill-2: rgb(255 255 255 / 0.1);
   --shell-edge: rgb(255 255 255 / 0.09);
+  --shell-edge-strong: rgb(255 255 255 / 0.13);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-shell]:not([data-theme="light"]) {
     --shell-fill-1: rgb(255 255 255 / 0.06);
     --shell-fill-2: rgb(255 255 255 / 0.1);
     --shell-edge: rgb(255 255 255 / 0.09);
+    --shell-edge-strong: rgb(255 255 255 / 0.13);
   }
 }
 
@@ -33,16 +36,16 @@
   padding-right: 12px !important;
   gap: 0 !important;
 }
-:root[data-shell] [data-sidebar-root] > div:has([data-sidebar-collapse]) > span:first-child > a {
-  flex: 1 1 0%;
-}
 
-/* Translucent and glass: the sidebar lies on the window's material, and the page meets it with a hairline. */
+/* Translucent and glass: the sidebar lies on the window's material, and the page meets it with a hairline. Its fills and
+   lines are translucent too, or the line over the account would vanish into the material's grey. */
 :root[data-shell]:not([data-shell-sidebar="solid"]) .sidebar-motion [data-sidebar-root] {
   background-color: transparent !important;
   box-shadow: none !important;
   --k-fill-1: var(--shell-fill-1);
   --k-fill-2: var(--shell-fill-2);
+  --k-line: var(--shell-edge);
+  --k-line-strong: var(--shell-edge-strong);
 }
 :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
   padding-top: 0 !important;

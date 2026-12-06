@@ -28,6 +28,7 @@ final class SelectorModel: ObservableObject {
             cancelCheck()
             problem = nil
             selection = rows.first?.id
+            anchorPointer()
         }
     }
     @Published var selection: String?
@@ -43,7 +44,9 @@ final class SelectorModel: ObservableObject {
     let store: InstanceStore
     var probe = InstanceProbe()
     var open: (UUID) -> Void = { _ in }
+    var pointerLocation: () -> NSPoint = { NSEvent.mouseLocation }
     private var check: Task<Void, Never>?
+    private var pointer: NSPoint?
 
     init(store: InstanceStore) {
         self.store = store
@@ -56,6 +59,7 @@ final class SelectorModel: ObservableObject {
         returnTo = id.flatMap { store[$0] }?.id
         let recent = store.instances.max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
         selection = (returnTo ?? recent?.id)?.uuidString ?? rows.first?.id
+        anchorPointer()
     }
 
     var rows: [Row] {
@@ -65,8 +69,10 @@ final class SelectorModel: ObservableObject {
         }
         let matches = store.instances.filter { $0.name.localizedCaseInsensitiveContains(text) || $0.host.localizedCaseInsensitiveContains(text) }
         var rows = matches.map(Row.instance)
-        if let url = try? InstanceAddress.normalize(text), store.instance(for: url) == nil,
-           matches.isEmpty || text.contains(where: { ".:/".contains($0) }) {
+        guard let url = try? InstanceAddress.normalize(text) else { return rows }
+        if let known = store.instance(for: url) {
+            if !matches.contains(where: { $0.id == known.id }) { rows.insert(.instance(known), at: 0) }
+        } else if matches.isEmpty || text.contains(where: { ".:/".contains($0) }) {
             rows.append(.add(url))
         }
         return rows
@@ -76,11 +82,39 @@ final class SelectorModel: ObservableObject {
         !store.instances.isEmpty && store.instance(for: Self.demo) == nil
     }
 
+    var selectedRow: Row? {
+        rows.first { $0.id == selection }
+    }
+
     func move(_ delta: Int) {
         let list = rows
         guard !list.isEmpty else { return }
         let index = list.firstIndex { $0.id == selection } ?? (delta > 0 ? -1 : list.count)
         selection = list[max(0, min(list.count - 1, index + delta))].id
+        anchorPointer()
+    }
+
+    // Rows slide under a resting pointer when the list changes or the panel resizes; only a pointer that moved takes the selection from the keyboard.
+    func point(at row: Row) {
+        let location = pointerLocation()
+        guard location != pointer else { return }
+        pointer = location
+        selection = row.id
+    }
+
+    private func anchorPointer() {
+        pointer = pointerLocation()
+    }
+
+    // Escape steps back one thing at a time, as in Spotlight: a running check, then the typed text; false when there is nothing left but to close.
+    func cancel() -> Bool {
+        if checking != nil {
+            cancelCheck()
+            return true
+        }
+        guard !query.isEmpty else { return false }
+        query = ""
+        return true
     }
 
     func activateSelection() {
@@ -149,11 +183,23 @@ final class SelectorModel: ObservableObject {
         checking = nil
     }
 
-    var problemText: String? {
+    var problemTitle: String? {
         switch problem {
         case nil: nil
         case .notKaeso: String(localized: "No Kaeso install answers at this address.")
-        case .unreachable(let reason): String(localized: "Can't reach this address: \(reason)")
+        case .unreachable: String(localized: "Can't reach this address.")
         }
+    }
+
+    var problemDetail: String? {
+        switch problem {
+        case nil: nil
+        case .notKaeso: String(localized: "Check the address, or add it anyway.")
+        case .unreachable(let reason): reason.isEmpty ? nil : reason
+        }
+    }
+
+    var problemSymbol: String {
+        if case .unreachable = problem { "exclamationmark.triangle" } else { "questionmark.circle" }
     }
 }
