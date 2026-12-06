@@ -14,7 +14,7 @@ use super::node::{Node, entries_of};
 use super::overrides::{Overrides, apply};
 use super::wire;
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
-use crate::cross::{Setting, app_field, check_foreign};
+use crate::cross::{Setting, app_field, at, check_foreign};
 use crate::inline_media::Media;
 use crate::wire::{StringOr, to_body, type_tag};
 
@@ -783,7 +783,10 @@ fn check_generate(r: &GenerateRequest) -> Result<(), KppError> {
     }
     for (mi, m) in r.messages.iter().enumerate() {
         for (bi, b) in m.blocks.iter().enumerate() {
-            check_block(b, &format!("messages[{mi}].blocks[{bi}]"))?;
+            at(
+                |param| check_block(b, param),
+                || format!("messages[{mi}].blocks[{bi}]"),
+            )?;
         }
     }
     Ok(())
@@ -793,7 +796,7 @@ fn check_block(block: &Block, path: &str) -> Result<(), KppError> {
     match block {
         Block::ToolResult(res) => {
             for (i, b) in res.content.iter().enumerate() {
-                check_block(b, &format!("{path}.content[{i}]"))?;
+                at(|p| check_block(b, p), || format!("{path}.content[{i}]"))?;
             }
             Ok(())
         }

@@ -5,7 +5,7 @@ use kaeso_kpp::{
 
 use super::common::{D, is_data_url, parse_base64_data_url, request_kind_name};
 use super::profile::MessagesProfile;
-use crate::cross::{Setting, app_field, check_foreign};
+use crate::cross::{Setting, app_field, at, check_foreign};
 
 const IMAGE_MEDIA_TYPES: [&str; 4] = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -55,7 +55,10 @@ pub(crate) fn check(
     }
     for (mi, m) in r.messages.iter().enumerate() {
         for (bi, b) in m.blocks.iter().enumerate() {
-            check_block(b, &format!("messages[{mi}].blocks[{bi}]"), profile)?;
+            at(
+                |param| check_block(b, param, profile),
+                || format!("messages[{mi}].blocks[{bi}]"),
+            )?;
         }
     }
     for (i, t) in r.tools.iter().enumerate() {
@@ -256,24 +259,34 @@ fn check_block(block: &Block, param: &str, profile: &MessagesProfile) -> Result<
         ),
         Block::ToolResult(t) => {
             for (i, b) in t.content.iter().enumerate() {
-                let param = format!("{param}.content[{i}]");
-                if !matches!(
-                    b,
-                    Block::Text(_) | Block::Image(_) | Block::Document(_) | Block::Unknown(_)
-                ) {
-                    return Err(KppError::unsupported_by(
-                        format!("{} block in a tool result", b.kind()),
-                        D,
-                        "Anthropic tool results hold text, images and documents.",
-                    )
-                    .with_param(param));
-                }
-                check_block(b, &param, profile)?;
+                at(
+                    |p| check_result_block(b, p, profile),
+                    || format!("{param}.content[{i}]"),
+                )?;
             }
             Ok(())
         }
         _ => Ok(()),
     }
+}
+
+fn check_result_block(
+    block: &Block,
+    param: &str,
+    profile: &MessagesProfile,
+) -> Result<(), KppError> {
+    if !matches!(
+        block,
+        Block::Text(_) | Block::Image(_) | Block::Document(_) | Block::Unknown(_)
+    ) {
+        return Err(KppError::unsupported_by(
+            format!("{} block in a tool result", block.kind()),
+            D,
+            "Anthropic tool results hold text, images and documents.",
+        )
+        .with_param(param));
+    }
+    check_block(block, param, profile)
 }
 
 // Anthropic takes one-hour cache breakpoints before five-minute ones in tools, system and

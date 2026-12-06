@@ -305,6 +305,48 @@ fn check_refuses_content_anthropic_cannot_carry() {
 }
 
 #[test]
+fn a_refused_part_deep_in_a_conversation_is_named_by_its_whole_path() {
+    let param = |r: GenerateRequest| {
+        AnthropicMessages::check(&Request::Generate(r), &crate::test_support::egress())
+            .unwrap_err()
+            .param
+    };
+    let mut r = chat_request();
+    r.messages.push(Message::new(
+        Role::Assistant,
+        vec![
+            Block::text("one"),
+            Block::text("two"),
+            Block::Unknown(kaeso_kpp::RawItem::new(
+                CHAT,
+                raw(r#"{"type":"input_audio"}"#),
+            )),
+        ],
+    ));
+    assert_eq!(param(r).as_deref(), Some("messages[1].blocks[2]"));
+
+    let mut r = chat_request();
+    r.messages.push(Message::new(
+        Role::User,
+        vec![
+            Block::text("see"),
+            Block::tool_result(
+                "c",
+                vec![
+                    Block::text("a"),
+                    Block::image(Source::base64("image/tiff", "AA").unwrap()),
+                ],
+                false,
+            ),
+        ],
+    ));
+    assert_eq!(
+        param(r).as_deref(),
+        Some("messages[1].blocks[1].content[1]")
+    );
+}
+
+#[test]
 fn check_accepts_every_request_fixture_except_documented_ones() {
     for (name, body) in fixtures(DIALECT, "requests", "json") {
         let req = decode(RequestKind::Generate, &body);

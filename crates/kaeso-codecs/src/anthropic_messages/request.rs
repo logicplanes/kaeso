@@ -184,13 +184,11 @@ pub(crate) fn decode_request(
         extra,
         verbatim,
     } = w;
-    let invalid = |param: String| {
-        move |e: String| {
-            KppError::invalid_request(format!(
-                "The request body is not a valid Anthropic Messages request: {e}."
-            ))
-            .with_param(param)
-        }
+    let invalid = |e: String, param: String| {
+        KppError::invalid_request(format!(
+            "The request body is not a valid Anthropic Messages request: {e}."
+        ))
+        .with_param(param)
     };
     let dec = Dec::new(&origin, None);
     if kind == RequestKind::Generate && w.max_tokens.is_none() {
@@ -221,7 +219,7 @@ pub(crate) fn decode_request(
             }
             for (i, b) in list.iter().enumerate() {
                 req.system
-                    .push(decode_block(b, dec).map_err(invalid(format!("system[{i}]")))?);
+                    .push(decode_block(b, dec).map_err(|e| invalid(e, format!("system[{i}]")))?);
             }
         }
     }
@@ -240,7 +238,7 @@ pub(crate) fn decode_request(
         };
         let mut extras = extras_from(&origin, m.extra, m.verbatim);
         let blocks = decode_content(m.known.content, dec, &mut extras, "")
-            .map_err(invalid(format!("messages[{i}].content")))?;
+            .map_err(|e| invalid(e, format!("messages[{i}].content")))?;
         let mut message = Message::new(role, blocks);
         message.extras = extras;
         req.messages.push(message);
