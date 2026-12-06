@@ -58,6 +58,7 @@ pub struct Inner {
     pub google_tokens: crate::services::google_auth::GoogleTokens,
     pub azure_tokens: crate::services::azure_auth::AzureTokens,
     pub github_stars: crate::services::updates::GitHubStars,
+    pub provider_series: crate::metrics::ProviderSeries,
     clickhouse_migrated: AtomicBool,
 }
 
@@ -180,6 +181,7 @@ impl AppState {
             google_tokens: crate::services::google_auth::GoogleTokens::default(),
             azure_tokens: crate::services::azure_auth::AzureTokens::default(),
             github_stars: crate::services::updates::GitHubStars::default(),
+            provider_series: crate::metrics::ProviderSeries::default(),
             clickhouse_migrated: AtomicBool::new(false),
         }))
     }
