@@ -30,6 +30,7 @@ flowchart TD
 | `site.ts` | 单种语言：地址、侧边栏、按阅读顺序排列的页面、按 GitHub 方式解析的相对链接、图片及其尺寸 |
 | `docs.ts` | 所有语言，并检查各语言包含相同的页面、顺序也相同 |
 | `diagram.ts`、`mermaid.ts`、`diagrams.ts` | 图示：基于 Kaeso 令牌的 Mermaid 配置、在无头 Chromium 中的绘制，以及 `pnpm --filter kaeso-docs diagrams` |
+| `agents.ts` | 页面的 Markdown 版本（链接指向其他页面的 Markdown），以及 `llms.txt` |
 | `plugin.ts` | Vite 插件：虚拟模块、开发时的重新加载、每个页面每种语言一个 HTML 文件、`404.html` 文件和站点地图 |
 | `github.ts` | 从 GitHub API 读取 logicplanes/kaeso 的星标数，每次构建读取一次，设置了 `GITHUB_TOKEN` 时使用它；侧边栏从 100 起在**在 GitHub 上加星标**旁显示该数字，无法访问 GitHub 的构建不显示数字 |
 | `check.ts` | `pnpm --filter kaeso-docs check:content`：不构建应用、执行相同的检查 |
@@ -76,6 +77,6 @@ flowchart TD
 
 ## 构建产物
 
-`pnpm --filter kaeso-docs build` 写出 `apps/docs/dist`：每种语言的每个页面一个 HTML 文件，带有供搜索引擎和链接预览使用的头部。旁边还有每种语言一个 `404.html`、`sitemap.xml`、`robots.txt`，以及写在 `csp.txt` 和 `_headers` 中的站点[内容安全策略](../releasing.md#内容安全策略)。
+`pnpm --filter kaeso-docs build` 写出 `apps/docs/dist`：每种语言的每个页面一个 HTML 文件，带有供搜索引擎和链接预览使用的头部。每个页面还会以 Markdown 写在其地址加 `.md` 处，每种语言一个 `llms.txt` 为编程智能体和 AI 搜索列出这些文件。旁边还有每种语言一个 `404.html`、`sitemap.xml`、`robots.txt`，以及写在 `csp.txt` 和 `_headers` 中的站点[内容安全策略](../releasing.md#内容安全策略)。
 
 构建以两项检查结束。`scripts/budget.ts` 根据打包预算检查框架和每个页面，`scripts/check-site.mjs` 检查站点地图和每个页面的头部。随后 `pnpm --filter kaeso-docs licenses:check` 检查构建中每个包的许可证。

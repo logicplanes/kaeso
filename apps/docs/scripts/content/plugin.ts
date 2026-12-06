@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE, LOCALES, homePath, isLocale, localeOfPath, pathWithinLo
 import { MESSAGES } from "../../src/i18n/messages/index.ts";
 import type { Block, Inline, PageContent, PageMeta } from "../../src/markdown/ast.ts";
 import { documentTitle } from "../../src/page/document-title.ts";
+import { llmsIndex, markdownFile, markdownUrl, pageMarkdown } from "./agents.ts";
 import { DIAGRAM_COMMAND } from "./diagram.ts";
 import { browserRender, missingDiagrams, syncDiagrams, type Render } from "./diagrams.ts";
 import { buildDocs, type Docs } from "./docs.ts";
@@ -28,6 +29,7 @@ export interface PageHead {
   siteName: string;
   url: string;
   alternates: { hreflang: string; href: string }[];
+  markdown: string;
   preloads: string[];
   image: string;
   indexed: boolean;
@@ -64,6 +66,7 @@ export function pageHtml(template: string, head: PageHead): string {
     ...(head.indexed ? [] : [meta("name", "robots", "noindex")]),
     ...(head.url ? [`<link rel="canonical" href="${escapeHtml(head.url)}" />`, meta("property", "og:url", head.url)] : []),
     ...head.alternates.map((a) => `<link rel="alternate" hreflang="${a.hreflang}" href="${escapeHtml(a.href)}" />`),
+    ...(head.markdown ? [`<link rel="alternate" type="text/markdown" href="${escapeHtml(head.markdown)}" />`] : []),
     meta("property", "og:locale", OG_LOCALES[head.lang]),
     ...LOCALES.filter((l) => l !== head.lang).map((l) => meta("property", "og:locale:alternate", OG_LOCALES[l])),
     meta("property", "og:image", head.image),
@@ -231,10 +234,10 @@ function preloads(bundle: Rollup.OutputBundle): { locale: (locale: Locale) => st
   };
 }
 
-function writeHtml(outDir: string, file: string, html: string) {
+function writeOut(outDir: string, file: string, text: string) {
   const target = join(outDir, file);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, html);
+  writeFileSync(target, text);
 }
 
 export function htmlFiles(path: string, isFolderIndex: boolean): string[] {
@@ -348,6 +351,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
           siteName,
           url: path === null ? "" : absoluteUrl(options.siteUrl, path),
           alternates: path === null ? [] : alternatesFor(options.siteUrl, path),
+          markdown: path === null ? "" : markdownUrl(options.siteUrl, path),
           preloads: [...new Set([...shared, ...extra])],
           image: absoluteUrl(options.siteUrl, OG_IMAGE.path),
           indexed: path !== null,
@@ -357,14 +361,12 @@ export function kaesoDocs(options: DocsOptions): Plugin {
         for (const meta of site.metas) {
           const page = site.pages.find((p) => p.path === meta.path);
           const html = pageHtml(template, head(meta.path, meta.title, meta.description, preload.page(meta.path)));
-          for (const file of htmlFiles(meta.path, page?.local.endsWith("index.md") ?? false)) writeHtml(outDir, file, html);
+          for (const file of htmlFiles(meta.path, page?.local.endsWith("index.md") ?? false)) writeOut(outDir, file, html);
+          if (page) writeOut(outDir, markdownFile(meta.path), pageMarkdown(site, page, options.siteUrl));
         }
         const folder = locale === DEFAULT_LOCALE ? "" : `${locale}/`;
-        writeHtml(
-          outDir,
-          `${folder}404.html`,
-          pageHtml(template, head(null, MESSAGES[locale]["notFound.title"], MESSAGES[locale]["notFound.description"], [])),
-        );
+        writeOut(outDir, `${folder}llms.txt`, llmsIndex(site, siteName, options.siteUrl));
+        writeOut(outDir, `${folder}404.html`, pageHtml(template, head(null, MESSAGES[locale]["notFound.title"], MESSAGES[locale]["notFound.description"], [])));
       }
       writeFileSync(join(outDir, "sitemap.xml"), sitemap(d, options.siteUrl));
     },
