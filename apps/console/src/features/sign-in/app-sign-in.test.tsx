@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ORG, signedIn, signedOut } from "~/test/fixtures";
+import { ORG, signedIn, signedOut, user as account, whoAmI } from "~/test/fixtures";
+import { notifications } from "~/test/fixtures/org";
 import { methods, signedInReply, ssoStart } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -83,6 +84,14 @@ describe("the sign-in page in the Kaeso app", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
+  it("goes back to the browser from the email step", async () => {
+    on("GET", "auth/methods", methods({ app_handoff: true }));
+    const { user } = await renderApp("/sign-in");
+    await user.click(await screen.findByRole("link", { name: "Sign in with a password instead" }));
+    await user.click(await screen.findByRole("link", { name: "Continue in browser instead" }));
+    expect(posted).toEqual([{ type: "browser-sign-in" }]);
+  });
+
   it("signs in inside the app on an install that can't hand a sign-in over", async () => {
     on("GET", "auth/methods", methods({ app_handoff: false }));
     await renderApp("/sign-in");
@@ -108,6 +117,22 @@ describe("confirming the app's sign-in in the browser", () => {
     expect(await screen.findByRole("heading", { name: "This sign-in link can't be used" })).toBeInTheDocument();
     expect(screen.getByText("Start again from the Kaeso app; it opens this page with its request.")).toBeInTheDocument();
     expect(window.location.hash).toBe("");
+  });
+
+  it.each([
+    ["without its state", `challenge=${CHALLENGE}`],
+    ["with a state too short to be the app's", `challenge=${CHALLENGE}&state=short`],
+  ])("can't use a link %s", async (_, fragment) => {
+    signedIn();
+    await renderApp(`/sign-in/app#${fragment}`);
+    expect(await screen.findByRole("heading", { name: "This sign-in link can't be used" })).toBeInTheDocument();
+  });
+
+  it("can't use a kept request that isn't the app's", async () => {
+    signedIn();
+    window.sessionStorage.setItem("kaeso:app-sign-in", JSON.stringify({ state: STATE }));
+    await renderApp("/sign-in/app");
+    expect(await screen.findByRole("heading", { name: "This sign-in link can't be used" })).toBeInTheDocument();
   });
 
   it("keeps the request while the person signs in", async () => {
@@ -168,6 +193,19 @@ describe("confirming the app's sign-in in the browser", () => {
     expect(await screen.findByRole("heading", { name: "Open the Kaeso app as Ada Okafor?" })).toBeInTheDocument();
   });
 
+  it("picks up a kept request to confirm it's you", async () => {
+    signedIn();
+    window.sessionStorage.setItem("kaeso:app-sign-in", JSON.stringify({ challenge: CHALLENGE, state: STATE, recent: true }));
+    await renderApp("/sign-in/app");
+    expect(await screen.findByRole("heading", { name: "Confirm it's you for the Kaeso app" })).toBeInTheDocument();
+  });
+
+  it("asks only whether the person started it when the account has no email address", async () => {
+    signedIn({ session: whoAmI({ user: account({ email: null }) }) });
+    await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}`);
+    expect(await screen.findByText("Continue only if you started this in the Kaeso app.")).toBeInTheDocument();
+  });
+
   it("says the tab can close when the person cancels", async () => {
     signedIn();
     const { user } = await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}`);
@@ -185,6 +223,15 @@ describe("confirming the app's sign-in in the browser", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(requests("POST", "auth/logout")).toHaveLength(1);
     expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE, recent: false });
+  });
+  it("stays with the request when signing out fails", async () => {
+    signedIn();
+    on("POST", "auth/logout", apiError(409, "conflict", "Your session changed; reload the page."));
+    const { user } = await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}`);
+    await user.click(await screen.findByRole("link", { name: "Use another account" }));
+    expect((await notifications().findAllByText("Your session changed; reload the page.")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Open the Kaeso app as Ada Okafor?" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/sign-in/app");
   });
 });
 
@@ -213,6 +260,30 @@ describe("the app's return from the browser", () => {
     expect(window.location.hash).toBe("");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(posted).toEqual([{ type: "browser-sign-in" }]);
+  });
+
+  it("opens the console's start when it kept no page to return to", async () => {
+    signedIn();
+    on("POST", "auth/app-handoff/exchange", signedInReply());
+    await renderApp("/sign-in/app-callback#code=hnd_code&verifier=the-verifier");
+    await waitFor(() => expect(window.location.pathname).toBe(`/orgs/${ORG}`));
+  });
+
+  it("says when the gateway's answer can't be read", async () => {
+    signedOut();
+    on("POST", "auth/app-handoff/exchange", () => new Response("{", { status: 200, headers: { "content-type": "application/json" } }));
+    await renderApp("/sign-in/app-callback#code=hnd_code&verifier=the-verifier");
+    expect(await screen.findByText("Can't reach the gateway; try again.")).toBeInTheDocument();
+  });
+
+  it("starts again from the sign-in page when it isn't in the app", async () => {
+    Reflect.deleteProperty(window, "kaesoShell");
+    signedOut();
+    on("POST", "auth/app-handoff/exchange", apiError(400, "invalid_request", ENDED));
+    const { user } = await renderApp("/sign-in/app-callback#code=hnd_used&verifier=the-verifier");
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
+    expect(posted).toEqual([]);
   });
 
   it("asks to start again when the app opens it without a code", async () => {

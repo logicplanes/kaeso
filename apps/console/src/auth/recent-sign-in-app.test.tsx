@@ -103,6 +103,35 @@ describe("signing in again in the Kaeso app", () => {
     expect(requests("PUT", "me/notifications")).toHaveLength(1);
   });
 
+  it("trades one code at a time and leaves events that aren't the app's alone", async () => {
+    needsRecentSignIn();
+    let answer!: () => void;
+    on("POST", "auth/app-handoff/exchange", () => new Promise((resolve) => (answer = () => resolve(signedInReply()))));
+    const { user } = await renderApp(PATH);
+    const box = await toggle(user);
+    await user.click(await within(box).findByRole("button", { name: "Continue in browser" }));
+    act(() => {
+      window.dispatchEvent(new Event("kaeso:shell"));
+      window.dispatchEvent(new CustomEvent("kaeso:shell"));
+    });
+    handBack();
+    handBack();
+    await waitFor(() => expect(requests("POST", "auth/app-handoff/exchange")).toHaveLength(1));
+    answer();
+    expect(await (await notifications()).findByText("Notifications saved")).toBeInTheDocument();
+    expect(requests("POST", "auth/app-handoff/exchange")).toHaveLength(1);
+  });
+
+  it("says when the gateway's answer to the code can't be read", async () => {
+    needsRecentSignIn();
+    on("POST", "auth/app-handoff/exchange", () => new Response("{", { status: 200, headers: { "content-type": "application/json" } }));
+    const { user } = await renderApp(PATH);
+    const box = await toggle(user);
+    await user.click(await within(box).findByRole("button", { name: "Continue in browser" }));
+    handBack();
+    expect(await within(box).findByText("Can't reach the gateway; try again.")).toBeInTheDocument();
+  });
+
   it("ignores a code while no dialog waits for one", async () => {
     needsRecentSignIn();
     const { user } = await renderApp(PATH);
