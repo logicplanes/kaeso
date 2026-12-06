@@ -131,20 +131,47 @@ describe("the email step", () => {
 });
 
 describe("a read-only demo", () => {
-  it("signs a visitor in with one button and opens the console", async () => {
+  const demoMethods = () => methods({ demo: true, password: false, magic_link: false });
+
+  it("signs a visitor straight in and opens the page they came for", async () => {
     signedOut();
-    on("GET", "auth/methods", methods({ demo: true, password: false, magic_link: false }));
+    on("GET", "auth/methods", demoMethods());
     on("POST", "auth/demo", () => {
       signedIn();
       return signedInReply();
     });
-    const { user } = await renderApp(`/sign-in?next=/orgs/${ORG}`);
+    await renderApp(`/sign-in?next=/orgs/${ORG}`);
+    await waitFor(() => expect(window.location.pathname).toMatch(new RegExp(`^/orgs/${ORG}`)));
+    expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
+    expect(requests("POST", "auth/demo")).toHaveLength(1);
+    expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
+  });
+
+  it("leaves someone who just signed out on the demo's page until they enter again", async () => {
+    signedOut();
+    on("GET", "auth/methods", demoMethods());
+    on("POST", "auth/demo", () => {
+      signedIn();
+      return signedInReply();
+    });
+    const { user } = await renderApp("/sign-in?done=signed-out");
     expect(await screen.findByRole("heading", { name: "Kaeso demo" })).toBeInTheDocument();
     expect(screen.getByText("A read-only console with sample data; install Kaeso to connect your own providers.")).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
+    expect(await (await notifications()).findByText("You're signed out")).toBeInTheDocument();
+    expect(requests("POST", "auth/demo")).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Explore the demo" }));
     await waitFor(() => expect(window.location.pathname).toMatch(new RegExp(`^/orgs/${ORG}`)));
     expect(requests("POST", "auth/demo")).toHaveLength(1);
+  });
+
+  it("offers the button again when entering fails", async () => {
+    signedOut();
+    on("GET", "auth/methods", demoMethods());
+    on("POST", "auth/demo", apiError(429, "rate_limited", "Too many sign-ins from this address; try again in a minute."));
+    await renderApp("/sign-in");
+    expect(await (await notifications()).findByText("Too many sign-ins from this address; try again in a minute.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Explore the demo" })).toBeEnabled();
+    expect(window.location.pathname).toBe("/sign-in");
   });
 });
 
@@ -154,7 +181,7 @@ describe("the operator's legal pages", () => {
   it("are linked at the foot of the demo's sign-in page when the install sets them", async () => {
     signedOut();
     on("GET", "auth/methods", methods({ demo: true, password: false, magic_link: false, legal }));
-    await renderApp("/sign-in");
+    await renderApp("/sign-in?done=signed-out");
     expect(await screen.findByRole("heading", { name: "Kaeso demo" })).toBeInTheDocument();
     const links = await screen.findByRole("navigation", { name: "Legal" });
     expect(within(links).getByRole("link", { name: /^Legal notice/ })).toHaveAttribute("href", legal.imprint_url);

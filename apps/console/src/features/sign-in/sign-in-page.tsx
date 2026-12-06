@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button, Input } from "@logicplanes/kaeso-ui";
@@ -101,6 +101,17 @@ export function SignInPage({
       setBusy(null);
     }
   };
+  const enterDemo = () => run("demo", async () => (await signInToDemo(), await done()));
+  // Someone who just signed out stays here; signing them straight back in would make signing out impossible.
+  const demoEntered = useRef(!!notice);
+  const enterDemoOnce = useEffectEvent(() => {
+    if (demoEntered.current) return;
+    demoEntered.current = true;
+    void enterDemo();
+  });
+  useEffect(() => {
+    if (page?.demo) enterDemoOnce();
+  }, [page?.demo]);
   const toProvider = async (email: string) => {
     window.location.assign(await startSso({ email, ...(next ? { next } : {}) }));
   };
@@ -201,14 +212,7 @@ export function SignInPage({
         title={t("signIn.demoTitle", "Kaeso demo")}
         description={t("signIn.demoDescription", "A read-only console with sample data; install Kaeso to connect your own providers.")}
       >
-        <Button
-          variant="primary"
-          size="xl"
-          fullWidth
-          autoFocus
-          loading={busy === "demo"}
-          onClick={() => void run("demo", async () => (await signInToDemo(), await done()))}
-        >
+        <Button variant="primary" size="xl" fullWidth autoFocus loading={busy === "demo"} onClick={() => void enterDemo()}>
           {t("signIn.demo", "Explore the demo")}
         </Button>
       </PublicPage>
