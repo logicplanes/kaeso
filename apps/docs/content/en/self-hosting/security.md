@@ -50,7 +50,7 @@ Allow a network only where every organization admin may reach the servers in it 
 
 ## Keep request content only as needed
 
-Each organization chooses whether its request logs keep the bodies of requests and replies, and for how long. By default it keeps them for 30 days and the rest of each entry for 90 ([retention](../console/request-logs.md#retention)). The install sets the defaults for new organizations and the longest retention one may choose.
+Each organization chooses whether its request logs keep the bodies of requests and replies, and for how long. By default it keeps them for 30 days and the rest of each entry for 90 ([retention](../console/log-retention.md#retention)). The install sets the defaults for new organizations and the longest retention one may choose.
 
 ## Stay current and watch
 
