@@ -1,7 +1,7 @@
 ---
 title: 单点登录
 description: 让成员通过您的身份提供商以 OpenID Connect 或 SAML 登录，并要求使用单点登录。
-order: 20
+order: 21
 ---
 
 让成员通过组织的身份提供商登录而不是使用密码，从身份提供商为他们开通账户，并要求使用单点登录或双重验证。[SAML 单点登录](../self-hosting/sign-in-saml.md)包含 Okta、Entra ID 和 Google Workspace 的步骤。

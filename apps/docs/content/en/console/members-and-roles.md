@@ -1,7 +1,7 @@
 ---
 title: Members and roles
 description: Invite people, give them roles and rights, and create service accounts for software.
-order: 21
+order: 22
 ---
 
 Everyone in an organization has an organization role, and a project role in each project they belong to. A role is a set of rights, and you can also add or remove single rights for a member. [Rights](../concepts/rights.md) lists every right and the roles that hold it.
