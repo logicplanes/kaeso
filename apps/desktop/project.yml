@@ -6,6 +6,11 @@ options:
   developmentLanguage: en
   createIntermediateGroups: true
   groupSortPosition: top
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    # Pinned exactly: scripts/appcast.sh signs updates with sign_update from the same release.
+    exactVersion: 2.10.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -14,6 +19,9 @@ settings:
     KAESO_BUILD: "1"
     MARKETING_VERSION: $(KAESO_VERSION)
     CURRENT_PROJECT_VERSION: $(KAESO_BUILD)
+    # Only the Release workflow passes the updater's public key; without it the app never checks for updates.
+    KAESO_SPARKLE_PUBLIC_KEY: ""
+    KAESO_SPARKLE_FEED_URL: https://github.com/logicplanes/kaeso/releases/latest/download/appcast.xml
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
@@ -33,6 +41,8 @@ targets:
       - path: Kaeso/Resources/AppIcon.icon
         type: file
         buildPhase: resources
+    dependencies:
+      - package: Sparkle
     settings:
       base:
         PRODUCT_NAME: Kaeso

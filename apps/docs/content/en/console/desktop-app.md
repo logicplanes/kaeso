@@ -10,37 +10,34 @@ The Kaeso app for Mac shows the console of every install you use in a native win
 ## Before you begin
 
 - A Mac with macOS 14 Sonoma or later. The Liquid Glass sidebar needs macOS 26 Tahoe or later.
-- Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen), to build the app.
 - The address of a Kaeso install, such as `kaeso.example.com`. Without one, try the demo.
 
 ## Install the app
 
-Build the app from Kaeso's repository on the Mac you use it on. Install XcodeGen with Homebrew and get the code of this release:
+1. Download `Kaeso-{{version}}.dmg` from the assets of [Kaeso's latest release](https://github.com/logicplanes/kaeso/releases/latest) on GitHub.
+2. Open it and drag **Kaeso** onto **Applications**.
+3. Open Kaeso from your Applications folder.
+
+The app opens with the instance selector. Apple has notarized it, so macOS opens it without a warning.
+
+### Build the app yourself
+
+To change the app, build it from Kaeso's repository instead. You need Xcode 26 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Python 3.11 or later. Install XcodeGen and Python with Homebrew and get the code of this release:
 
 ```bash
-brew install xcodegen
+brew install xcodegen python
 git clone --depth 1 --branch v{{version}} \
   https://github.com/logicplanes/kaeso.git
-cd kaeso/apps/desktop
+cd kaeso
 ```
 
-Generate the Xcode project and build the app:
+Build the app and pack it into a disk image. The script signs the app for this Mac only and prints the disk image's path, such as `apps/desktop/build/release/Kaeso-{{version}}.dmg`:
 
 ```bash
-xcodegen generate
-xcodebuild -project Kaeso.xcodeproj -scheme Kaeso \
-  -configuration Release -derivedDataPath build \
-  KAESO_VERSION={{version}} build
+apps/desktop/scripts/package.sh
 ```
 
-Copy it into your Applications folder and open it:
-
-```bash
-cp -R build/Build/Products/Release/Kaeso.app /Applications/
-open /Applications/Kaeso.app
-```
-
-The app opens with the instance selector.
+Open the disk image and drag **Kaeso** onto **Applications**, as above. An app you built yourself never checks for updates, so build each new release the same way.
 
 ## Add an instance
 
@@ -123,6 +120,14 @@ In the app, **Account** › **Appearance** has two more rows, which browsers don
 
 Press ⌘, to open the page. The app keeps both on this Mac for every instance. The window follows the console's **Theme**, and **System** follows macOS.
 
+## Update the app
+
+At its second launch, the app asks whether to check for updates automatically. Choose **Check Automatically**, and it looks for a new version once a day. Also tick **Automatically download and install updates**, and it downloads new versions in the background and installs them when you quit the app.
+
+To check now, choose **Kaeso** › **Check for Updates…**. When a new version is out, the app shows it beside yours. Choose **Install Update**, and the app restarts in the new version.
+
+The app takes updates only from Kaeso's stable releases on GitHub, and only with Kaeso's signature. It never offers a pre-release.
+
 ## Keyboard shortcuts
 
 The console's own shortcuts, such as ⌘K, work in the app too ([find your way around the console](index.md#find-your-way-around-the-console)).
@@ -175,7 +180,7 @@ Each instance keeps its own cookies, storage and cache, apart from the other ins
 
 Removing an instance deletes its cookies and storage, and the app forgets its address. The install and your account don't change. The app's session stays under **Account** › **Sessions** until it expires; end it there to sign it out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 
-The app connects only to the instances you add. Only an instance's own pages may use the microphone, to record a prompt in the playground, after macOS asks you.
+The app connects only to the instances you add, and to GitHub to check for updates. Only an instance's own pages may use the microphone, to record a prompt in the playground, after macOS asks you.
 
 ## Fix problems
 

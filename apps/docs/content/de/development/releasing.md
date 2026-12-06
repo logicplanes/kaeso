@@ -70,7 +70,7 @@ Ein Entwurf, der nach einer Korrektur noch scheitert, fällt auf die Titel zurü
 
 ### Prüfung vor dem Tag
 
-Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release` und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
+Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
 
 **Tag** wartet danach auf Ihre Freigabe, lesen Sie also zuerst die Zusammenfassung. Stimmt darin etwas nicht, lehnen Sie **Tag** ab, beheben Sie die Ursache auf `dev` und starten Sie Release erneut.
 
@@ -132,7 +132,7 @@ Ein Release veröffentlicht:
 
 | Wo | Was |
 | --- | --- |
-| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs und den `.crate`-Dateien |
+| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien und der [App für den Mac](#die-app-für-den-mac) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` und `kaeso-updater` für `linux/amd64` und `linux/arm64`, mit Build-Provenienz und einer Software-Stückliste (SBOM), und das Helm-Chart als `charts/kaeso` mit Build-Provenienz ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` und `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens` |
@@ -164,6 +164,75 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 Der Befehl gibt die beiden Zeilen der öffentlichen Schlüssel für `release-keys.txt` aus. Fügen Sie sie per Pull Request hinzu und setzen Sie das Secret vor dem nächsten Release, das die ersten Updater mit den Schlüsseln dann prüfen.
+
+## Die App für den Mac
+
+Der Job **App for Mac** des Release-Workflows baut die [Kaeso-App für den Mac](../console/desktop-app.md) aus dem Tag auf einem macOS-Runner, mit `apps/desktop/scripts/package.sh`. Er signiert die App mit einer Developer ID und der gehärteten Laufzeitumgebung, lässt sie von Apple notarisieren und heftet das Ticket an die App und an `Kaeso-X.Y.Z.dmg`. Bei einem stabilen Release signiert `apps/desktop/scripts/appcast.sh` danach das Disk-Image für Sparkle, den Updater der App, und schreibt `appcast.xml`. **App for Mac on the release** hängt beides an das GitHub-Release an, mit Build-Provenienz für das Disk-Image.
+
+Installierte Apps lesen `appcast.xml` aus dem neuesten Release, und das ist nie eine Vorabversion. Eine Vorabversion bekommt ihr Disk-Image ohne `appcast.xml`, daher bietet keine App sie als Update an.
+
+Der Job läuft in der Umgebung `release-macos`. Solange ein Secret oder die Variable unten fehlt, nennt er sie nur in seiner Zusammenfassung, und das Release erscheint ohne die App.
+
+### Release der App einrichten
+
+Das tun Sie einmal, auf einem Mac mit dem Zertifikat „Developer ID Application“ des Apple-Developer-Teams:
+
+1. Legen Sie in den **Settings** › **Environments** des Repositorys `release-macos` an, mit Ihnen als nötigem Prüfer und `prod` als einzigem Deployment-Branch.
+2. Exportieren Sie das Zertifikat mit seinem privaten Schlüssel aus der Schlüsselbundverwaltung als `.p12`-Datei mit Passwort. Speichern Sie Datei und Passwort und löschen Sie dann die Datei:
+
+   ```bash
+   base64 -i developer-id.p12 | gh secret set MACOS_CERTIFICATE_P12 --env release-macos --repo logicplanes/kaeso
+   gh secret set MACOS_CERTIFICATE_PASSWORD --env release-macos --repo logicplanes/kaeso
+   rm developer-id.p12
+   ```
+
+3. Legen Sie in App Store Connect unter **Benutzer und Zugriff** › **Integrationen** einen Team-API-Schlüssel mit der Rolle **Entwickler** an. Speichern Sie die heruntergeladene `.p8`-Datei, ihre Schlüssel-ID und die Aussteller-ID über der Liste der Schlüssel:
+
+   ```bash
+   base64 -i AuthKey_ABC123DEF4.p8 | gh secret set APPLE_API_KEY_P8 --env release-macos --repo logicplanes/kaeso
+   gh secret set APPLE_API_KEY_ID --env release-macos --repo logicplanes/kaeso --body ABC123DEF4
+   gh secret set APPLE_API_ISSUER_ID --env release-macos --repo logicplanes/kaeso
+   ```
+
+4. Laden Sie das Sparkle-Release, das `exactVersion` in `apps/desktop/project.yml` nennt, aus den [Releases von Sparkle](https://github.com/sparkle-project/Sparkle/releases) und entpacken Sie es. Erzeugen Sie in seinem Ordner das Schlüsselpaar für Updates. `generate_keys` behält den privaten Schlüssel in Ihrem Anmeldeschlüsselbund und gibt den öffentlichen Schlüssel aus:
+
+   ```bash
+   ./bin/generate_keys --account kaeso
+   ```
+
+5. Speichern Sie den privaten Schlüssel als Secret und den öffentlichen als Variable des Repositorys, der jede danach gebaute App vertraut:
+
+   ```bash
+   ./bin/generate_keys --account kaeso -x sparkle-private-key
+   gh secret set SPARKLE_PRIVATE_KEY --env release-macos --repo logicplanes/kaeso < sparkle-private-key
+   rm sparkle-private-key
+   ./bin/generate_keys --account kaeso -p | gh variable set KAESO_SPARKLE_PUBLIC_KEY --repo logicplanes/kaeso
+   ```
+
+> [!IMPORTANT]
+> Sichern Sie den privaten Schlüssel aus Ihrem Schlüsselbund. Installierte Apps nehmen nur Updates an, die mit ihm signiert sind: Ohne ihn bleibt jede Kopie auf ihrer Version, bis die Leute die App neu laden.
+
+`appcast.sh` schreibt kein `appcast.xml`, wenn sich die Signatur nicht mit `KAESO_SPARKLE_PUBLIC_KEY` prüfen lässt. Ein Schlüsselpaar, das nicht zusammenpasst, stoppt also den Job, statt installierte Apps zu erreichen.
+
+### Disk-Image eines Release prüfen
+
+Laden Sie das Disk-Image herunter und prüfen Sie, dass Gatekeeper es annimmt, dass sein Notarisierungsticket angeheftet ist und dass dieser Workflow es gebaut hat:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'Kaeso-*.dmg'
+spctl -a -vv -t open --context context:primary-signature Kaeso-0.2.0.dmg
+xcrun stapler validate Kaeso-0.2.0.dmg
+gh attestation verify Kaeso-0.2.0.dmg --repo logicplanes/kaeso
+```
+
+`spctl` antwortet mit `accepted` und `source=Notarized Developer ID`. Öffnen Sie das Disk-Image und prüfen Sie die App darin auf dieselbe Weise:
+
+```bash
+spctl -a -vv /Volumes/Kaeso/Kaeso.app
+xcrun stapler validate /Volumes/Kaeso/Kaeso.app
+```
+
+`apps/desktop/scripts/package.sh` ohne Einstellungen baut dasselbe Disk-Image auf Ihrem Mac, ad hoc signiert und nicht notarisiert, und `--help` listet seine Einstellungen.
 
 ## Vorabversion erstellen
 

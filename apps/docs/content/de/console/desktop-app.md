@@ -10,37 +10,34 @@ Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen,
 ## Bevor Sie beginnen
 
 - Ein Mac mit macOS 14 Sonoma oder neuer. Die Seitenleiste in Liquid Glass braucht macOS 26 Tahoe oder neuer.
-- Xcode 26 oder neuer und [XcodeGen](https://github.com/yonaskolb/XcodeGen), um die App zu bauen.
 - Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
 
 ## App installieren
 
-Bauen Sie die App aus dem Repository von Kaeso auf dem Mac, auf dem Sie sie nutzen. Installieren Sie XcodeGen mit Homebrew und holen Sie den Code dieses Release:
+1. Laden Sie `Kaeso-{{version}}.dmg` aus den Dateien des [neuesten Release von Kaeso](https://github.com/logicplanes/kaeso/releases/latest) auf GitHub herunter.
+2. Öffnen Sie die Datei und ziehen Sie **Kaeso** auf **Applications**.
+3. Öffnen Sie Kaeso aus Ihrem Programme-Ordner.
+
+Die App öffnet sich mit der Instanzauswahl. Apple hat sie notarisiert, daher öffnet macOS sie ohne Warnung.
+
+### App selbst bauen
+
+Um die App zu ändern, bauen Sie sie stattdessen aus dem Repository von Kaeso. Sie brauchen Xcode 26 oder neuer, [XcodeGen](https://github.com/yonaskolb/XcodeGen) und Python 3.11 oder neuer. Installieren Sie XcodeGen und Python mit Homebrew und holen Sie den Code dieses Release:
 
 ```bash
-brew install xcodegen
+brew install xcodegen python
 git clone --depth 1 --branch v{{version}} \
   https://github.com/logicplanes/kaeso.git
-cd kaeso/apps/desktop
+cd kaeso
 ```
 
-Erzeugen Sie das Xcode-Projekt und bauen Sie die App:
+Bauen Sie die App und packen Sie sie in ein Disk-Image. Das Skript signiert die App nur für diesen Mac und gibt den Pfad des Disk-Images aus, etwa `apps/desktop/build/release/Kaeso-{{version}}.dmg`:
 
 ```bash
-xcodegen generate
-xcodebuild -project Kaeso.xcodeproj -scheme Kaeso \
-  -configuration Release -derivedDataPath build \
-  KAESO_VERSION={{version}} build
+apps/desktop/scripts/package.sh
 ```
 
-Kopieren Sie sie in Ihren Programme-Ordner und öffnen Sie sie:
-
-```bash
-cp -R build/Build/Products/Release/Kaeso.app /Applications/
-open /Applications/Kaeso.app
-```
-
-Die App öffnet sich mit der Instanzauswahl.
+Öffnen Sie das Disk-Image und ziehen Sie **Kaeso** auf **Applications**, wie oben. Eine selbst gebaute App sucht nie nach Updates, bauen Sie also jedes neue Release auf dieselbe Weise.
 
 ## Instanz hinzufügen
 
@@ -123,6 +120,14 @@ In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser ni
 
 Mit ⌘, öffnen Sie die Seite. Die App speichert beides auf diesem Mac für jede Instanz. Das Fenster folgt dem **Design** der Konsole, und **System** folgt macOS.
 
+## App aktualisieren
+
+Beim zweiten Start fragt die App, ob sie automatisch nach Updates suchen soll. Wählen Sie **Automatisch suchen**, dann sucht sie einmal am Tag nach einer neuen Version. Kreuzen Sie auch **Updates automatisch laden und installieren** an, dann lädt sie neue Versionen im Hintergrund und installiert sie, wenn Sie die App beenden.
+
+Um sofort zu suchen, wählen Sie **Kaeso** › **Nach Updates suchen …**. Gibt es eine neue Version, zeigt die App sie neben Ihrer an. Wählen Sie **Installieren**, dann startet die App in der neuen Version neu.
+
+Die App nimmt Updates nur aus den stabilen Releases von Kaeso auf GitHub an, und nur mit der Signatur von Kaeso. Eine Vorabversion bietet sie nie an.
+
 ## Tastenkürzel
 
 Die eigenen Tastenkürzel der Konsole, etwa ⌘K, funktionieren auch in der App ([In der Konsole zurechtfinden](index.md#in-der-konsole-zurechtfinden)).
@@ -175,7 +180,7 @@ Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den an
 
 Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 
-Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen. Nur die eigenen Seiten einer Instanz dürfen das Mikrofon nutzen, um im Playground einen Prompt aufzunehmen, nachdem macOS Sie gefragt hat.
+Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Nur die eigenen Seiten einer Instanz dürfen das Mikrofon nutzen, um im Playground einen Prompt aufzunehmen, nachdem macOS Sie gefragt hat.
 
 ## Probleme beheben
 

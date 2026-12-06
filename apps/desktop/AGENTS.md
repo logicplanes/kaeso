@@ -8,7 +8,7 @@ The **Kaeso app for Mac**: a native window around the [console](../console) of e
 
 - **Is:** an AppKit app, with SwiftUI for the instance selector and the page's problem screen, sandboxed and signed with the hardened runtime. Each instance is one `WKWebView` with a website data store of its own (`WKWebsiteDataStore(forIdentifier:)`), so cookies and storage never cross between installs.
 - **Is not:** a second console. Every screen of an install is the console's own page; the app adds the window, the selector and what the bridge below carries. A feature people see in the console belongs in `apps/console`, with the app's part in the same pull request.
-- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the last page's look and the sidebar's appearance.
+- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `appcast.xml` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the last page's look and the sidebar's appearance.
 
 ## Setup and commands
 
@@ -24,11 +24,17 @@ xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=ma
 
 `xcodegen generate` writes `Kaeso.xcodeproj` from `project.yml`; run it again after adding, moving or removing a file. `test` builds the app and runs `KaesoTests` inside it, as the **App for Mac** job in CI does on the newest macOS runner whenever `apps/desktop` changes. To run a build beside a copy of the app you use, give it its own bundle identifier and folder, such as `PRODUCT_BUNDLE_IDENTIFIER=app.kaeso.desktop.dev` and `-derivedDataPath build/dev`: the sandbox then gives it its own instances, cookies and settings. `KAESO_VERSION=<version>` and `KAESO_BUILD=<number>` set the version About shows.
 
+## Updates and releases
+
+Release builds update themselves with [Sparkle](https://sparkle-project.org) 2, pinned exactly in `project.yml`. `Updates` starts `SPUStandardUpdaterController` and the app menu shows **Check for Updates…** only when the build has the updater's public key, `KAESO_SPARKLE_PUBLIC_KEY`, which only the Release workflow passes; every other build has no updater. The feed is `appcast.xml` of the latest GitHub release, which a pre-release never is. The app is sandboxed, so Sparkle installs through its Installer XPC service: `SUEnableInstallerLauncherService` in `Info.plist` and the `-spks` and `-spki` mach-lookup entitlement.
+
+The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds Release, signs Sparkle's helpers and the app inside out with the hardened runtime, and notarizes and staples the app and `Kaeso-<version>.dmg`. For a stable release, `scripts/appcast.sh` then signs the disk image with Sparkle's `sign_update` and writes `appcast.xml`. Both take the build number Sparkle compares from the version (`scripts/build-number.sh`): `1.4.2` is 1040299 and `1.4.2-rc.3` is 1040203, so every release counts higher than the one before without a counter that could restart. Run `scripts/package.sh` without settings for an ad hoc signed disk image of your own; `--help` lists the settings. An ad hoc signature names no team, so the script turns library validation off for it, and a Release build from `xcodebuild` alone can't load Sparkle. [Releasing](https://docs.kaeso.app/development/releasing#the-app-for-mac) has the secrets and keys.
+
 ## Where things are
 
 | Path               | Holds                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Kaeso/App/`       | The entry point, the app delegate, the menu bar, the Instance menu and the Dock menu                                                                                |
+| `Kaeso/App/`       | The entry point, the app delegate, the menu bar, the Instance menu, the Dock menu and the updater                                                                   |
 | `Kaeso/Auth/`      | The install's sign-in methods and the browser sign-in: PKCE, `ASWebAuthenticationSession`, the `kaeso://` callback                                                  |
 | `Kaeso/Instances/` | An instance, how an address is read (`https` by default, `http` only for this Mac and the local network), the probe and the store                                   |
 | `Kaeso/Selector/`  | The instance selector: its model, its view and its window                                                                                                           |
@@ -37,6 +43,7 @@ xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=ma
 | `Kaeso/Resources/` | The Icon Composer icon, `Localizable.xcstrings` and `InfoPlist.xcstrings`                                                                                           |
 | `KaesoTests/`      | The unit tests, one file per area                                                                                                                                   |
 | `project.yml`      | The XcodeGen project: targets, build settings and the Kaeso scheme                                                                                                  |
+| `scripts/`         | `package.sh` and `appcast.sh`, which the Release workflow runs, and the disk image's window in `dmg/`                                                               |
 
 ## Rules
 
@@ -66,7 +73,8 @@ The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `wind
 
 - `geometry`, with `titlebar` and `leading`, when the window's chrome changes;
 - `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
-- `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button.
+- `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
+- `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below).
 
 ### What the page may send
 
@@ -79,13 +87,15 @@ The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` 
 | `frame`           | `present`, `collapsed`, `width`, `panel` | The instance, main frame |
 | `switch-instance` |                                          | The instance, main frame |
 | `appearance`      | `sidebar`, `transparency`                | The instance, main frame |
-| `browser-sign-in` |                                          | The instance, main frame |
+| `browser-sign-in` | `recent`: `true` for a recent sign-in    | The instance, main frame |
 
 `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in.
 
 ### Sign-in through the browser
 
 When `auth/methods` says `app_handoff: true`, the console's sign-in page posts `browser-sign-in`. The app opens `/sign-in/app#challenge=…&state=…` in an `ASWebAuthenticationSession` with the `kaeso` callback scheme, checks the returned `state` in constant time, and loads `/sign-in/app-callback#code=…&verifier=…` in the instance's own web view, where the console trades the one-time code for the app's session. On such installs a sign-in page that heads for another site starts the browser sign-in instead (`NavigationPolicy`), so single sign-on never runs inside the app.
+
+Before a sensitive action the console asks for a recent sign-in. In the app its dialog posts `browser-sign-in` with `recent: true`. The app opens `/sign-in/app#…&recent=1`, where the browser confirms the person if its own sign-in is older than the install allows. The app doesn't navigate when the code comes back. It sends a `sign-in-code` event to the page, and only while the page is still on the instance's origin. The waiting dialog trades the code itself and carries on with the action, so the person keeps their page. A request of the other kind replaces a pending sign-in. A second request of the same kind brings the open browser tab forward.
 
 ### Selectors that depend on the library
 

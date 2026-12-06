@@ -1292,6 +1292,8 @@ jobs:
             echo "::error::Remove apps/desktop/Kaeso.xcodeproj from the repository: xcodegen generate writes it from project.yml."
             exit 1
           fi
+      - name: Build numbers grow with every release
+        run: scripts/build-number.test.sh
       - name: XcodeGen
         run: |
           set -euo pipefail

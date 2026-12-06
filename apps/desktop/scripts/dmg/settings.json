@@ -1,0 +1,17 @@
+{
+  "title": "Kaeso",
+  "icon": "Kaeso.app/Contents/Resources/AppIcon.icns",
+  "background": "background.png",
+  "icon-size": 128,
+  "text-size": 13,
+  "window": {
+    "position": { "x": 400, "y": 360 },
+    "size": { "width": 640, "height": 400 }
+  },
+  "format": "ULFO",
+  "filesystem": "HFS+",
+  "contents": [
+    { "x": 170, "y": 168, "type": "file", "path": "Kaeso.app" },
+    { "x": 470, "y": 168, "type": "link", "path": "/Applications" }
+  ]
+}

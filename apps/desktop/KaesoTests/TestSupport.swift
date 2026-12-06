@@ -7,8 +7,11 @@ struct DefaultsSuite: Sendable {
 
     var defaults: UserDefaults { UserDefaults(suiteName: name)! }
 
+    // Removing the domain leaves an empty file behind; without deleting it every run adds a hundred of them.
     func remove() {
         UserDefaults.standard.removePersistentDomain(forName: name)
+        CFPreferencesAppSynchronize(name as CFString)
+        try? FileManager.default.removeItem(at: URL.libraryDirectory.appending(path: "Preferences/\(name).plist"))
     }
 }
 

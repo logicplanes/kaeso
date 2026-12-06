@@ -4,6 +4,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     private let store = InstanceStore()
     private let appearance = AppearanceSettings()
+    private let updates = Updates()
     private lazy var selectorModel = SelectorModel(store: store)
     private var main: MainWindowController!
     private var selector: SelectorWindowController!
@@ -12,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     func applicationDidFinishLaunching(_ notification: Notification) {
         instancesMenu.delegate = self
         main = MainWindowController(store: store, appearance: appearance)
-        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instancesMenu)
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instancesMenu, updater: updates.controller)
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
         main.onOpenInstance = { [weak self] id in self?.open(id) }
         selectorModel.open = { [weak self] id in self?.open(id) }

@@ -10,37 +10,34 @@ Mac 版 Kaeso 应用在原生窗口中显示您使用的每个实例的控制台
 ## 准备工作
 
 - 一台运行 macOS 14 Sonoma 或更高版本的 Mac。Liquid Glass 侧边栏需要 macOS 26 Tahoe 或更高版本。
-- 构建应用需要 Xcode 26 或更高版本以及 [XcodeGen](https://github.com/yonaskolb/XcodeGen)。
 - 一个 Kaeso 实例的地址，例如 `kaeso.example.com`。没有实例时，可以试用演示。
 
 ## 安装应用
 
-在要使用应用的 Mac 上，从 Kaeso 的代码仓库构建应用。用 Homebrew 安装 XcodeGen，并获取此版本的代码：
+1. 从 GitHub 上 [Kaeso 最新版本](https://github.com/logicplanes/kaeso/releases/latest)的附件中下载 `Kaeso-{{version}}.dmg`。
+2. 打开它，将 **Kaeso** 拖到 **Applications** 上。
+3. 从“应用程序”文件夹打开 Kaeso。
+
+应用打开后会显示实例选择器。应用已经过 Apple 公证，因此 macOS 打开它时不会显示警告。
+
+### 自行构建应用
+
+如需修改应用，请改为从 Kaeso 的代码仓库构建。您需要 Xcode 26 或更高版本、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 以及 Python 3.11 或更高版本。用 Homebrew 安装 XcodeGen 和 Python，并获取此版本的代码：
 
 ```bash
-brew install xcodegen
+brew install xcodegen python
 git clone --depth 1 --branch v{{version}} \
   https://github.com/logicplanes/kaeso.git
-cd kaeso/apps/desktop
+cd kaeso
 ```
 
-生成 Xcode 项目并构建应用：
+构建应用并将其打包为磁盘映像。脚本只为这台 Mac 签名应用，并输出磁盘映像的路径，例如 `apps/desktop/build/release/Kaeso-{{version}}.dmg`：
 
 ```bash
-xcodegen generate
-xcodebuild -project Kaeso.xcodeproj -scheme Kaeso \
-  -configuration Release -derivedDataPath build \
-  KAESO_VERSION={{version}} build
+apps/desktop/scripts/package.sh
 ```
 
-将它拷贝到“应用程序”文件夹并打开：
-
-```bash
-cp -R build/Build/Products/Release/Kaeso.app /Applications/
-open /Applications/Kaeso.app
-```
-
-应用打开后会显示实例选择器。
+打开磁盘映像，像上面一样将 **Kaeso** 拖到 **Applications** 上。自行构建的应用从不检查更新，因此每个新版本都请用同样的方式构建。
 
 ## 添加实例
 
@@ -123,6 +120,14 @@ sequenceDiagram
 
 按 ⌘, 即可打开此页面。应用会在这台 Mac 上为所有实例保存这两项设置。窗口跟随控制台的**主题**，选择**系统**时跟随 macOS。
 
+## 更新应用
+
+应用第二次启动时，会询问是否自动检查更新。选择**自动检查**后，它每天检查一次新版本。如果同时勾选**自动下载并安装更新**，它会在后台下载新版本，并在您退出应用时安装。
+
+要立即检查，请选择 **Kaeso** › **检查更新…**。有新版本时，应用会将它与您当前的版本一起显示。选择**安装更新**后，应用会以新版本重新启动。
+
+应用只接受来自 Kaeso 在 GitHub 上的稳定版本、且带有 Kaeso 签名的更新，从不提供预发布版本。
+
 ## 键盘快捷键
 
 控制台自己的快捷键，例如 ⌘K，在应用中同样可用（见[熟悉控制台](index.md#熟悉控制台)）。
@@ -175,7 +180,7 @@ sequenceDiagram
 
 移除实例会删除其 Cookie 和存储，应用也会忘记其地址。实例本身和您的账户不受影响。应用的会话会保留在**账户** › **会话**中直到过期；在那里结束会话即可立即让它退出登录（见[退出其他浏览器的登录](account.md#退出其他浏览器的登录)）。
 
-应用只连接您添加的实例。只有实例自己的页面可以使用麦克风，用于在试验场中录制提示词，并且 macOS 会先征求您的同意。
+应用只连接您添加的实例，以及用于检查更新的 GitHub。只有实例自己的页面可以使用麦克风，用于在试验场中录制提示词，并且 macOS 会先征求您的同意。
 
 ## 解决问题
 
