@@ -1,8 +1,11 @@
 import { browserSignIn, desktopShell } from "~/shell/desktop";
 import { readStored, readStoredJson, writeStored } from "~/storage";
 import { internalPath } from "./next";
-import { APP_RETURN_KEY, APP_SIGN_IN_KEY } from "./user-data";
 import type { SignInMethods } from "./sign-in-api";
+
+// Kept here, not with the rest of the user data, so the sign-in page doesn't load the shell that user data names.
+export const APP_SIGN_IN_KEY = "kaeso:app-sign-in";
+export const APP_RETURN_KEY = "kaeso:app-return";
 
 export interface AppSignInRequest {
   challenge: string;

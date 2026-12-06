@@ -2,11 +2,10 @@ import { LAST_PLACE_KEY } from "~/shell/last";
 import { RECENT_KEY } from "~/shell/recent";
 import { forget } from "~/shell/session-memory";
 import { writeStored } from "~/storage";
+import { APP_RETURN_KEY, APP_SIGN_IN_KEY } from "./app-sign-in";
 
 export const INVITE_KEY = "kaeso:invite";
 export const AGENT_REQUEST_KEY = "kaeso:agent-request";
-export const APP_SIGN_IN_KEY = "kaeso:app-sign-in";
-export const APP_RETURN_KEY = "kaeso:app-return";
 
 const DRAFT_PREFIX = "kaeso:playground-draft:";
 
