@@ -25,7 +25,7 @@ Wählen Sie unter **Sicherheit** **Identitätsanbieter verbinden** und dann **SA
 1. **Wo ist Ihr Identitätsanbieter?** Kopieren Sie die **ACS-URL** und die **Entitäts-ID** in die App Ihres Anbieters.
 2. **Wo sind die Metadaten des Anbieters?** Geben Sie die Metadaten-URL der App ein oder fügen Sie ihr Metadaten-XML ein.
 3. **Welche Werte benennen die Person?** Wählen Sie das Name-ID-Format und die Attribute wie unten.
-4. Die E-Mail-Domains, die Rolle für neue Mitglieder und die Schaltfläche der Anmeldung, wie bei OpenID Connect ([Single Sign-on](../console/organizations-and-projects.md#single-sign-on)).
+4. Die E-Mail-Domains, die Rolle für neue Mitglieder und die Schaltfläche der Anmeldung, wie bei OpenID Connect ([Single Sign-on](../console/single-sign-on.md)).
 
 Wählen Sie beim Anbieter dasselbe Name-ID-Format wie in Kaeso. Kaeso nennt sein Format in jeder Anfrage, und Okta und Google Workspace weisen eine Anfrage ab, deren Format nicht zur App passt.
 
@@ -35,7 +35,7 @@ Wählen Sie beim Anbieter dasselbe Name-ID-Format wie in Kaeso. Kaeso nennt sein
 | **Dauerhafte ID** | der Anbieter eine ID hat, die sich nie ändert. Nennen Sie dann auch das E-Mail-Attribut. |
 | **Nicht festgelegt** | der Anbieter eine andere Art von Name-ID sendet. |
 
-Die Attribute sind optional. **E-Mail-Attribut** nennt, woher die Adresse kommt; leer ist die Name-ID die Adresse. **Namensattribut** gibt einem neuen Konto seinen Anzeigenamen. **Gruppenattribut** speist die [Gruppenregeln](../console/organizations-and-projects.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters); leer liest Kaeso das Attribut, das wie der Claim der Regeln heißt.
+Die Attribute sind optional. **E-Mail-Attribut** nennt, woher die Adresse kommt; leer ist die Name-ID die Adresse. **Namensattribut** gibt einem neuen Konto seinen Anzeigenamen. **Gruppenattribut** speist die [Gruppenregeln](../console/single-sign-on.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters); leer liest Kaeso das Attribut, das wie der Claim der Regeln heißt.
 
 Kaeso verknüpft ein Konto mit der Entitäts-ID des Anbieters und der Name-ID der Person, nicht mit der Adresse. Eine transiente Name-ID ändert sich bei jeder Anmeldung, daher weist Kaeso sie ab. Wechselt das Format später, ändern sich alle Name-IDs, und Mitglieder verknüpfen ihre Konten neu. Ein Wechsel zwischen OpenID Connect und SAML oder zu einer anderen Entitäts-ID wirkt ebenso und beendet die Sitzungen, die die alte Verbindung angemeldet hat.
 

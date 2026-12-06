@@ -9,7 +9,7 @@ Personen melden sich an der Konsole mit einem Passwort an, mit einem Anmeldelink
 
 ## Die Anmeldeseite
 
-Die Anmeldeseite fragt immer zuerst nach der E-Mail-Adresse. Dann bietet sie an, was für diese Adresse funktioniert: ein Passwort, einen Anmeldelink und Single Sign-on. Single Sign-on funktioniert für eine Adresse an einer bestätigten E-Mail-Domain einer Organisation mit Identitätsanbieter ([E-Mail-Domains bestätigen](../console/organizations-and-projects.md#e-mail-domains-bestätigen)). Einer Adresse an einer anderen Domain oder an einer Domain, die ihre Organisation noch nicht bestätigt hat, bietet die Seite nie Single Sign-on an.
+Die Anmeldeseite fragt immer zuerst nach der E-Mail-Adresse. Dann bietet sie an, was für diese Adresse funktioniert: ein Passwort, einen Anmeldelink und Single Sign-on. Single Sign-on funktioniert für eine Adresse an einer bestätigten E-Mail-Domain einer Organisation mit Identitätsanbieter ([E-Mail-Domains bestätigen](../console/single-sign-on.md#e-mail-domains-bestätigen)). Einer Adresse an einer anderen Domain oder an einer Domain, die ihre Organisation noch nicht bestätigt hat, bietet die Seite nie Single Sign-on an.
 
 Auf dem Button steht **Weiter mit** und der Name, den der Admin dem Anbieter gegeben hat, ohne Namen **Weiter mit SSO**. Ist Single Sign-on der einzige Weg hinein für die Adresse und hat die Verbindung **Ohne Klick starten** eingeschaltet, überspringt die Seite den Button. Sie geht gleich nach der Adresse zum Anbieter weiter. Nach einer Abmeldung oder wenn der Anbieter eine Anmeldung abgelehnt hat, fragt die Seite erneut nach der Adresse und zeigt den Grund.
 
@@ -63,7 +63,7 @@ Einzuschalten ist nichts: Die App fragt `GET /platform/v1/auth/methods` und meld
 
 ## Wer sich über Single Sign-on anmeldet
 
-- Nur Adressen unter den bestätigten E-Mail-Domains der Verbindung ([E-Mail-Domains bestätigen](../console/organizations-and-projects.md#e-mail-domains-bestätigen)). Jede Domain bestätigt auf einer Installation eine Organisation.
+- Nur Adressen unter den bestätigten E-Mail-Domains der Verbindung ([E-Mail-Domains bestätigen](../console/single-sign-on.md#e-mail-domains-bestätigen)). Jede Domain bestätigt auf einer Installation eine Organisation.
 - Per OpenID Connect nur Adressen, die der Anbieter mit `email_verified` als bestätigt kennzeichnet. Für einen Anbieter, der den Claim nie sendet, kann eine Verbindung **Bestätigte Adressen verlangen** abschalten; eine als unbestätigt gekennzeichnete Adresse bleibt abgewiesen.
 - Wer neu bei Kaeso ist, tritt der Organisation mit einer Einladung an seine Adresse bei oder mit der Rolle, die die Verbindung Personen ohne Einladung gibt. Ohne beides erhält er keinen Zugang. Kaeso legt das Konto auch an, wo die [Einstellung zur Kontoerstellung](../console/instance-administration.md#installationseinstellungen-ändern) keine Registrierungen erlaubt, denn der Anbieter der Organisation bürgt für die Person.
 - Kaeso verknüpft jedes Konto mit seiner Identität beim Anbieter: dem Aussteller und dem Subjekt, oder per SAML der Entitäts-ID und der Name-ID. Spätere Anmeldungen folgen dieser Verknüpfung, nicht der E-Mail-Adresse.
@@ -97,7 +97,7 @@ Kaeso übernimmt nie eine Adresse, die ein anderes Konto hat, und der Anbieter e
 
 Der Identitätsanbieter der Organisation kann die Konten, die sie verwaltet, auch über SCIM hinzufügen und entfernen, sodass Mitgliedschaft und Schlüssel einer Person enden, wenn der Anbieter sie deaktiviert. SCIM berührt nie einen Gast ([SCIM-Bereitstellung](../api/scim.md)).
 
-Eine Organisation kann Rolle und Projektmitgliedschaften der Konten, die sie verwaltet, auch nach den Gruppen ihres Anbieters setzen, bei jeder Anmeldung darüber ([Rollen und Projekte aus den Gruppen Ihres Anbieters](../console/organizations-and-projects.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters)). Gäste melden sich nie darüber an, also ändern Regeln sie nie.
+Eine Organisation kann Rolle und Projektmitgliedschaften der Konten, die sie verwaltet, auch nach den Gruppen ihres Anbieters setzen, bei jeder Anmeldung darüber ([Rollen und Projekte aus den Gruppen Ihres Anbieters](../console/single-sign-on.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters)). Gäste melden sich nie darüber an, also ändern Regeln sie nie.
 
 ### Single Sign-on verlangen
 

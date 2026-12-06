@@ -25,7 +25,7 @@ Under **Security**, choose **Connect an identity provider**, then **SAML 2.0**:
 1. **Where is your identity provider?** Copy the **ACS URL** and the **Entity id** into your provider's app.
 2. **Where is the provider's metadata?** Enter the app's metadata URL, or paste its metadata XML.
 3. **Which values name the person?** Choose the name id format and the attributes, as below.
-4. The email domains, the role for new members and the sign-in button, as for OpenID Connect ([single sign-on](../console/organizations-and-projects.md#single-sign-on)).
+4. The email domains, the role for new members and the sign-in button, as for OpenID Connect ([single sign-on](../console/single-sign-on.md)).
 
 Choose the same name id format at the provider as in Kaeso. Kaeso names its format in each request, and Okta and Google Workspace refuse a request whose format differs from the app's.
 
@@ -35,7 +35,7 @@ Choose the same name id format at the provider as in Kaeso. Kaeso names its form
 | **Persistent id** | The provider has an id that never changes. Name the email attribute too. |
 | **Unspecified** | The provider sends another kind of name id. |
 
-The attributes are optional. **Email attribute** names where the address comes from; left empty, the name id is the address. **Name attribute** gives a new account its display name. **Groups attribute** feeds the [group rules](../console/organizations-and-projects.md#roles-and-projects-from-your-providers-groups); left empty, Kaeso reads the attribute named like the rules' claim.
+The attributes are optional. **Email attribute** names where the address comes from; left empty, the name id is the address. **Name attribute** gives a new account its display name. **Groups attribute** feeds the [group rules](../console/single-sign-on.md#roles-and-projects-from-your-providers-groups); left empty, Kaeso reads the attribute named like the rules' claim.
 
 Kaeso links an account to the provider's entity id and the person's name id, not to the address. A transient name id changes at every sign-in, so Kaeso refuses it. Changing the format later changes everyone's name id, so members link their accounts again. Switching between OpenID Connect and SAML, or to another entity id, does the same and ends the sessions the old connection signed in.
 

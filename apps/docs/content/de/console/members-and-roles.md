@@ -1,7 +1,7 @@
 ---
 title: Mitglieder und Rollen
 description: Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten für Software.
-order: 20
+order: 21
 ---
 
 Jede Person in einer Organisation hat eine Organisationsrolle und in jedem Projekt, dem sie angehört, eine Projektrolle. Eine Rolle ist eine Menge von Rechten, und Sie können einem Mitglied zusätzlich einzelne Rechte geben oder nehmen. [Rechte](../concepts/rights.md) listet jedes Recht und die Rollen, die es enthalten.
@@ -20,7 +20,7 @@ Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die 
 
 Sobald jemand eine Einladung annimmt, widerruft Kaeso seine anderen offenen Einladungen in die Organisation. Eine Einladung ändert nie die Rollen von jemandem, der schon Mitglied ist. Unter **Mitglieder** suchen Sie nach Name oder E-Mail-Adresse oder wählen eine Rolle, um zu sehen, wer sie hat.
 
-Eine Organisation mit [Single Sign-on](organizations-and-projects.md#single-sign-on) kann Personen ihrer E-Mail-Domains auch ohne Einladung beitreten lassen. Das gilt nur für Personen, die neu bei Kaeso sind. Wer schon ein Konto hat, braucht eine Einladung und verknüpft das Konto unter **Konto** mit dem Identitätsanbieter.
+Eine Organisation mit [Single Sign-on](single-sign-on.md) kann Personen ihrer E-Mail-Domains auch ohne Einladung beitreten lassen. Das gilt nur für Personen, die neu bei Kaeso sind. Wer schon ein Konto hat, braucht eine Einladung und verknüpft das Konto unter **Konto** mit dem Identitätsanbieter.
 
 In einer Organisation mit Single Sign-on kennzeichnet **Mitglieder** jedes Mitglied, dessen Adresse nicht zu einer ihrer bestätigten Domains gehört, als **Gast**. Die Konten der übrigen Mitglieder verwaltet die Organisation, und **Single Sign-on verlangen** gilt nur für sie; Gäste behalten ihren eigenen Weg der Anmeldung ([verwaltete Konten](../self-hosting/sign-in.md#verwaltete-konten)).
 
@@ -41,11 +41,11 @@ Wählen Sie unter **Mitglieder** ein Mitglied, um sein Sheet zu öffnen:
 - **Rolle** zeigt seine Rolle. **Anpassen** gibt oder nimmt einzelne Rechte. Ein Recht, das ein anderes seiner Rechte voraussetzt, kommt und geht mit diesem.
 - **Zugriff** listet jedes Recht des Mitglieds und die Rolle oder das Recht, aus dem es stammt.
 - Unter seinen Projekten steht seine Rolle in jedem Projekt.
-- Unter **Nutzung** erstellt **Teilen** einen schreibgeschützten Link zu seiner Nutzung der letzten 30 Tage ([Nutzung teilen](share-usage.md)).
+- Unter **Nutzung** erstellt **Teilen** einen schreibgeschützten Link zu seiner Nutzung der letzten 30 Tage ([Nutzung lesen und teilen](share-usage.md)).
 - **Inhaberschaft übertragen**, für Inhaber, macht das Mitglied zum Inhaber und Sie zum Admin.
 - **Aus der Organisation entfernen** nimmt es aus jedem Projekt und archiviert seine Schlüssel in der Organisation. In Ihrem eigenen Sheet heißt das **Organisation verlassen**.
 
-Mit Gruppenregeln kann auch eine Anmeldung über Ihren Identitätsanbieter Rolle und Projektmitgliedschaften setzen. Eine Änderung von Hand bleibt: **Abgleichen** nimmt nur weg, was eine Regel gab ([Rollen und Projekte aus den Gruppen Ihres Anbieters](organizations-and-projects.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters)).
+Mit Gruppenregeln kann auch eine Anmeldung über Ihren Identitätsanbieter Rolle und Projektmitgliedschaften setzen. Eine Änderung von Hand bleibt: **Abgleichen** nimmt nur weg, was eine Regel gab ([Rollen und Projekte aus den Gruppen Ihres Anbieters](single-sign-on.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters)).
 
 ## Eigene Rolle erstellen
 

@@ -26,7 +26,7 @@ Behind a proxy of your own, let it terminate TLS, and publish the gateway and th
 
 ## Choose how people sign in
 
-- **Per organization.** An organization can require single sign-on or two-factor authentication of its members ([require single sign-on or two-factor authentication](../console/organizations-and-projects.md#require-single-sign-on-or-two-factor-authentication)).
+- **Per organization.** An organization can require single sign-on or two-factor authentication of its members ([require single sign-on or two-factor authentication](../console/single-sign-on.md#require-single-sign-on-or-two-factor-authentication)).
 - **For the whole install.** To sign in only through identity providers, turn passwords and sign-in links off ([run without passwords or sign-in links](sign-in.md#run-without-passwords-or-sign-in-links)).
 - **For yourself.** Turn on two-factor authentication for your own account ([account](../console/account.md#turn-on-two-factor-authentication)).
 - **When nothing works.** A one-time sign-in link printed on the server gets an admin back in, and the audit log records it ([get back in](sign-in.md#get-back-in)).

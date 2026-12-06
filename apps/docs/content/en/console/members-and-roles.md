@@ -1,7 +1,7 @@
 ---
 title: Members and roles
 description: Invite people, give them roles and rights, and create service accounts for software.
-order: 20
+order: 21
 ---
 
 Everyone in an organization has an organization role, and a project role in each project they belong to. A role is a set of rights, and you can also add or remove single rights for a member. [Rights](../concepts/rights.md) lists every right and the roles that hold it.
@@ -20,7 +20,7 @@ Open **Organization settings** › **Members** and choose **Invite members**. Th
 
 Once someone accepts an invitation, Kaeso revokes their other pending invitations to the organization. An invitation never changes the roles of someone who is already a member. On **Members**, search by name or email address, or choose a role to see who holds it.
 
-An organization with [single sign-on](organizations-and-projects.md#single-sign-on) can also let people from its email domains join without an invitation. That works only for people new to Kaeso. Someone who already has an account needs an invitation, and links the account to the identity provider from their **Account**.
+An organization with [single sign-on](single-sign-on.md) can also let people from its email domains join without an invitation. That works only for people new to Kaeso. Someone who already has an account needs an invitation, and links the account to the identity provider from their **Account**.
 
 In an organization with single sign-on, **Members** marks each member whose address isn't at one of its verified domains as **Guest**. The organization manages the other members' accounts, and **Require single sign-on** applies to those alone; guests keep their own way of signing in ([managed accounts](../self-hosting/sign-in.md#managed-accounts)).
 
@@ -45,7 +45,7 @@ Choose a member on **Members** to open their sheet:
 - **Transfer ownership**, for owners, makes the member an owner and you an admin.
 - **Remove from organization** takes them out of every project and archives their keys in the organization. On your own sheet, this is **Leave organization**.
 
-With group rules, a sign-in through your identity provider may set the role and project memberships too. A change by hand stays: **Keep in sync** takes away only what a rule gave ([roles and projects from your provider's groups](organizations-and-projects.md#roles-and-projects-from-your-providers-groups)).
+With group rules, a sign-in through your identity provider may set the role and project memberships too. A change by hand stays: **Keep in sync** takes away only what a rule gave ([roles and projects from your provider's groups](single-sign-on.md#roles-and-projects-from-your-providers-groups)).
 
 ## Create a custom role
 
