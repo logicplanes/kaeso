@@ -270,6 +270,73 @@ async fn a_large_request_is_logged_as_a_small_one_is_with_or_without_its_media()
     assert_eq!(logged_image(&env, &kept).await, url.as_str());
 }
 
+#[tokio::test]
+async fn a_long_request_is_read_for_the_log_after_its_reply_and_logged_whole() {
+    let env = common::v1::env(
+        Some(std::sync::Arc::new(common::v1::Capture::default())),
+        None,
+    )
+    .await;
+    let state = &env.app.state;
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&state.pg)
+        .await
+        .unwrap();
+    let file = "the build reads every file in the workspace before it writes the log ".repeat(400);
+    let long = json!({
+        "model": "claude-haiku-4-5",
+        "max_tokens": 64,
+        "system": file,
+        "messages": [
+            { "role": "user", "content": format!("Read this file.\n{file}") },
+            { "role": "assistant", "content": "Done." },
+            { "role": "user", "content": "Summarize it." },
+        ],
+    });
+    let short = json!({
+        "model": "claude-haiku-4-5",
+        "max_tokens": 64,
+        "messages": [{ "role": "user", "content": "Say hello." }],
+    });
+    for body in [long.clone(), short] {
+        let r = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+    let outcomes = env.outcomes().await;
+    assert_eq!(outcomes.len(), 2);
+    let (long_one, short_one) = (outcomes.first().unwrap(), outcomes.last().unwrap());
+
+    let mut logging = std::pin::pin!(kaeso_server::services::logs::record(state, short_one));
+    assert!(
+        futures::poll!(logging.as_mut()).is_ready(),
+        "a short request is logged in one step"
+    );
+    assert_eq!(state.logs.len(), 1);
+    let mut logging = std::pin::pin!(kaeso_server::services::logs::record(state, long_one));
+    assert!(
+        futures::poll!(logging.as_mut()).is_pending(),
+        "a long one lets the reply end first"
+    );
+    assert_eq!(state.logs.len(), 1, "nothing of the long one is queued yet");
+    logging.await;
+    kaeso_server::services::logs::flush_all(state, Duration::from_secs(10)).await;
+
+    let one = env
+        .app
+        .get(
+            &format!("{}/logs/{}", base(&env), long_one.request_id),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(one.status, StatusCode::OK, "{:?}", one.body);
+    let logged = &one.body["content"]["request"];
+    assert_eq!(logged["system"], long["system"]);
+    assert_eq!(logged["messages"], long["messages"]);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_large_request_that_fails_to_decode_or_is_cancelled_is_logged_without_its_media() {
     use axum::body::Body;

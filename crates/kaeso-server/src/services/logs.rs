@@ -1131,6 +1131,10 @@ fn is_text(block: &kaeso_kpp::Block) -> bool {
     )
 }
 
+// Reading this much for the log takes longer than a reply's last write gains by waiting for the
+// request's other finishing work (#1521).
+const READ_AFTER_REPLY_BYTES: usize = 16 << 10;
+
 pub async fn record(state: &AppState, o: &Outcome) {
     record_with(state, o, o.request_body.clone()).await;
 }
@@ -1160,6 +1164,13 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
     } else {
         Keep::nothing()
     };
+    // The reply's last write waits for the request's sources note, which runs on this worker only
+    // once this task yields, so a long request is read for the log after the reply has ended.
+    let reading =
+        body.as_ref().map_or(0, Bytes::len) + o.media_reply_logged.as_ref().map_or(0, String::len);
+    if content && reading >= READ_AFTER_REPLY_BYTES {
+        tokio::task::yield_now().await;
+    }
     let (request_body, mut reply) = if content {
         logged_content(o, body, keep).await
     } else {
