@@ -1,6 +1,6 @@
 ---
 title: Was ist Kaeso
-description: Kaeso ist ein Open-Source-KI-Gateway, das Sie auf Ihren eigenen Servern betreiben, zwischen Ihren Apps und jedem Modellanbieter.
+description: Kaeso ist ein Open-Source-KI-Gateway, das Sie auf Ihren eigenen Servern betreiben – zwischen Ihren Apps und jedem Modellanbieter.
 ---
 
 Kaeso ist ein Gateway zwischen Ihren Apps und Modellanbietern wie OpenAI, Anthropic und Groq. Sie betreiben es auf Ihrem eigenen Server. Ihre Apps und Coding-Tools behalten die SDKs, die sie schon nutzen, und ändern zwei Einstellungen: die Basis-URL und den Schlüssel.
@@ -63,7 +63,7 @@ Diese Dokumentation beschreibt Kaeso {{version}}.
 - **Namen, die Modelle überdauern.** Ein Alias wie `fast` zeigt auf die Modelle dahinter, mit Fallbacks und Aufteilungen ([Alias-Routen](concepts/alias-routes.md)).
 - **Sicherheitsprüfungen.** Guardrails prüfen Anfragen, bevor ein Modell sie erhält, und Antworten, bevor Ihre Apps sie erhalten ([Guardrails](console/guardrails.md)).
 
-Kaeso liefert außerdem Bilder, Videos, Sprache und Transkription, verwaltet versionierte Prompts und Evals und bietet die Tools Ihrer MCP-Server KI-Clients an. Die Seitenleiste listet jede Anleitung.
+Kaeso liefert außerdem Bilder, Videos, Sprache und Transkription, verwaltet versionierte Prompts und Evals und bietet KI-Clients die Tools Ihrer MCP-Server an. Die Seitenleiste listet jede Anleitung.
 
 ## Wie die Teile zusammenspielen
 

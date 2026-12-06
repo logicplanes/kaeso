@@ -1,6 +1,6 @@
 ---
 title: Platform API
-description: Authentifizieren, Listen durchblättern, Fehler behandeln und die Routen finden, um eine Installation über HTTP zu verwalten.
+description: Eine Installation über HTTP verwalten: authentifizieren, in Listen blättern, Fehler behandeln und die Routen finden.
 order: 8
 ---
 

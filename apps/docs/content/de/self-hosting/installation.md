@@ -27,7 +27,7 @@ Diese Optionen ändern, was es tut:
 
 | Option | Wirkung |
 | --- | --- |
-| `--domain <domain>` | Die Domain, unter der Kaeso antwortet; standardmäßig `localhost`. Ein Port wie `:80` liefert reines HTTP hinter [einem anderen Proxy](domains-and-tls.md) |
+| `--domain <domain>` | Die Domain, unter der Kaeso antwortet; standardmäßig `localhost`. Mit einem Port wie `:80` läuft reines HTTP hinter [einem anderen Proxy](domains-and-tls.md) |
 | `--public-url <url>` | Die Adresse, die Menschen öffnen, wenn sie nicht `https://` und die Domain ist |
 | `--dir <folder>` | Der Ordner für die Installation statt `./kaeso` |
 | `--version <version>` | Ein anderes Release als das neueste stabile ([ein bestimmtes Release](#ein-bestimmtes-release-installieren)) |
@@ -37,9 +37,9 @@ Diese Optionen ändern, was es tut:
 | `--no-updater` | Lässt den [Updater](upgrades.md#der-updater) aus, sodass Kaeso nur von Hand aktualisiert wird |
 | `--update` | Aktualisiert eine bestehende Installation ([Upgrades](upgrades.md)) |
 
-Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen und den Hauptschlüssel und lässt das Gateway die Einstellungen prüfen, bevor es Kaeso startet. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
+Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen und den Hauptschlüssel und lässt das Gateway die Einstellungen prüfen, bevor es startet. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
 
-Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, solange Sie es unter **Instanz** › **Updates** nicht ändern. Bis Sie [Ihren SMTP-Server eintragen](email.md), schreibt das Gateway seine E-Mails nur in sein Log, Anmeldelinks und Einladungen kommen also nicht an.
+Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern. Bis Sie [Ihren SMTP-Server eintragen](email.md), schreibt das Gateway seine E-Mails nur in sein Log; Anmeldelinks und Einladungen kommen also nicht an.
 
 ## Von Hand installieren
 
