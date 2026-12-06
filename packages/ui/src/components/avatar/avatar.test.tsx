@@ -98,10 +98,11 @@ describe("Avatar", () => {
     expect(container.querySelector(".shadow-ring")).toBeNull();
   });
 
-  it("is a flat tile of its colour instead of letters, and a picture replaces the colour", () => {
-    const { rerender } = render(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" />);
+  it("is a flat tile of its colour marked with the first letter, and a picture replaces the colour", () => {
+    const { rerender } = render(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" size={28} />);
     const tile = screen.getByRole("img", { name: "Search ranking" });
-    expect(tile).toHaveTextContent("");
+    expect(tile.textContent).toBe("S");
+    expect(tile).toHaveClass("text-on-ink", "text-body");
     expect(tile.style.backgroundColor).toBe("var(--k-viz-1)");
     rerender(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" src="https://example.com/picture.png" />);
     const pictured = screen.getByRole("img", { name: "Search ranking" });

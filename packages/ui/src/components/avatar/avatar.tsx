@@ -29,6 +29,8 @@ export function initials(name: string, max: 1 | 2 = 2): string {
   return (max === 1 || parts.length < 2 ? first : first + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
 }
 
+// A colour tile carries one letter, a step larger than two would be, so it reads as the tile's mark.
+const GLYPH = { 20: "text-caption", 24: "text-caption", 28: "text-body", 32: "text-body", 40: "text-title-sm" } as const;
 // Initials move toward the part of the face a cut leaves whole, so the cut never takes a letter.
 const BADGE_NUDGE = { 20: "me-2 mb-2", 24: "me-4 mb-4", 28: "me-4 mb-4", 32: "me-4 mb-4", 40: "me-6 mb-6" } as const;
 const GROUP_NUDGE = { 20: "me-6", 24: "me-6", 28: "me-6", 32: "me-8", 40: "me-10" } as const;
@@ -93,6 +95,7 @@ const Face = forwardRef<HTMLSpanElement, AvatarProps & { nudge?: string | undefi
         KAESO_AVATAR_VARIANTS.size[size].classes,
         KAESO_AVATAR_VARIANTS.kind[kind].classes,
         size <= 24 && kind === "org" && "rounded-avatar",
+        color && !pictured && cn("text-on-ink", GLYPH[size]),
         className,
       )}
     >
@@ -109,7 +112,9 @@ const Face = forwardRef<HTMLSpanElement, AvatarProps & { nudge?: string | undefi
             onError={() => setFailedSrc(src)}
           />
         </>
-      ) : color ? null : nudge ? (
+      ) : color ? (
+        initials(name, 1)
+      ) : nudge ? (
         <span className={nudge}>{initials(name, size === 20 ? 1 : 2)}</span>
       ) : (
         initials(name, size === 20 ? 1 : 2)

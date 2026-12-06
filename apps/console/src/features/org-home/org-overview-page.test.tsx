@@ -247,13 +247,9 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() =>
-      expect(
-        within(list)
-          .getAllByRole("button")
-          .map((b) => b.textContent),
-      ).toEqual(["Checkout assistant", "Support triage"]),
-    );
+    expect(await within(list).findByRole("button", { name: "Checkout assistant" })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Support triage" })).toBeInTheDocument();
+    expect(within(list).getAllByRole("button")).toHaveLength(2);
     expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
   });

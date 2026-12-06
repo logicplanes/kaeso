@@ -79,7 +79,7 @@ describe("the sidebar in a project", () => {
         .map((link) => link.textContent),
     ).toEqual(["Limits"]);
     expect(within(nav).getByRole("group", { name: "Administration" })).toHaveTextContent("Settings");
-    expect(within(nav).getByRole("link", { name: "All projects" }).parentElement).not.toContainElement(gateway);
+    expect(within(nav).getByRole("link", { name: "All projects" }).nextElementSibling).toBe(gateway);
   });
 
   it("switches to another project on the same page", async () => {

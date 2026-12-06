@@ -33,6 +33,7 @@ export const KAESO_MENU_VARIANTS = {
   width: {
     auto: { classes: "", description: "220–360px, from its content (default)" },
     trigger: { classes: "w-anchor", description: "As wide as its trigger" },
+    row: { classes: "min-w-menu-anchor", description: "At least as wide as the full-width row that opens it, and 220px" },
   },
   description: {
     secondary: { classes: "text-fg-secondary", description: "The second line of a rich item (default)" },
@@ -115,7 +116,8 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
   ref,
 ) {
   const trigger = useContext(TriggerContext);
-  const triggerWidth = useLayoutWidth(trigger ?? NO_TRIGGER, width === "trigger" && !!trigger);
+  const anchored = width === "trigger" || width === "row";
+  const triggerWidth = useLayoutWidth(trigger ?? NO_TRIGGER, anchored && !!trigger);
   const popup = useRef<HTMLDivElement | null>(null);
   return (
     <BaseMenu.Portal container={usePortalContainer()}>
@@ -142,7 +144,7 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
           }}
           tabIndex={0}
           className={cn(MENU_POPUP, KAESO_MENU_VARIANTS.width[width].classes, className)}
-          style={width === "trigger" ? anchorWidthStyle(triggerWidth) : undefined}
+          style={anchored ? anchorWidthStyle(triggerWidth) : undefined}
           {...(header || footer ? { render: framed(header, footer) } : {})}
         >
           {children}
@@ -203,8 +205,8 @@ function ItemContent({
       )}
       {description ? (
         <span className="flex min-w-0 flex-1 flex-col gap-2 py-8">
-          <span className="text-pretty wrap-break-word">{children}</span>
-          <span className={cn("text-small font-regular whitespace-normal", KAESO_MENU_VARIANTS.description[descriptionTone].classes)}>{description}</span>
+          <span className="font-medium text-pretty wrap-break-word">{children}</span>
+          <span className={cn("text-small whitespace-normal", KAESO_MENU_VARIANTS.description[descriptionTone].classes)}>{description}</span>
         </span>
       ) : (
         <span className="min-w-0 flex-1 py-6 text-pretty wrap-break-word">{children}</span>

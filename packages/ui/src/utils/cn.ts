@@ -131,7 +131,7 @@ export function kaesoMergeConfig() {
       ml: [{ ml: margin }],
       size: [{ size: sizing }],
       w: [{ w: ["screen", "anchor", ...sizing] }],
-      "min-w": [{ "min-w": ["screen", "none", "anchor", ...sizing] }],
+      "min-w": [{ "min-w": ["screen", "none", "anchor", "menu-anchor", ...sizing] }],
       "max-w": [{ "max-w": ["screen", "none", "prose", "summary", "menu", ...sizing] }],
       h: [{ h: ["screen", "lh", ...sizing] }],
       "min-h": [{ "min-h": ["screen", "lh", "none", ...sizing] }],

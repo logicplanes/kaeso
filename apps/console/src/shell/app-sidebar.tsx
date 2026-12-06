@@ -80,10 +80,8 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const lead = first && !first.group.label ? first : undefined;
   return (
     <>
-      <div className="flex flex-col gap-4">
-        <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
-        {lead && <Sidebar.Group>{list(lead.own)}</Sidebar.Group>}
-      </div>
+      <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
+      {lead && <Sidebar.Group>{list(lead.own)}</Sidebar.Group>}
       {(lead ? rest : groups).map(({ group, own }) => (
         <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
           {list(own)}
