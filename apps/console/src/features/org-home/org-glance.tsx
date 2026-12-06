@@ -108,7 +108,7 @@ function ProjectsCell({ org }: { org: string }) {
       title={canUsage ? t("orgHome.projectsRequests", "Projects, requests in the last 14 days") : t("common.projects", "Projects")}
       {...(canUsage ? { href: `${orgPath(org)}/analytics/projects` } : {})}
       actions={
-        <Button size="sm" variant="ghost" href={`${orgPath(org)}/projects`}>
+        <Button size="sm" variant="quiet" href={`${orgPath(org)}/projects`}>
           {total > PROJECT_ROWS ? t("orgHome.allCount", "All {count}", { count: total }) : t("orgHome.allProjects", "All projects")}
         </Button>
       }
@@ -159,7 +159,7 @@ function ProvidersCell({ org }: { org: string }) {
       className="lg:col-span-1"
       title={t("orgHome.home.providerKeys", "{count, plural, one {# provider key} other {# provider keys}}", { count: list.length })}
       actions={
-        <Button size="sm" variant="ghost" href={`${orgPath(org)}/providers`}>
+        <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers`}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -209,7 +209,7 @@ function McpCell({ org }: { org: string }) {
       className="lg:col-span-1"
       title={t("orgHome.mcpCount", "{count, plural, one {# MCP server} other {# MCP servers}}", { count: list.length })}
       actions={
-        <Button size="sm" variant="ghost" href={`${orgPath(org)}/mcp-servers`}>
+        <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers`}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -254,7 +254,7 @@ function MembersCell({ org }: { org: string }) {
           : t("project.home.members", "{count, plural, one {# member} other {# members}}", { count: list.length })
       }
       actions={
-        <Button size="sm" variant="ghost" href={href}>
+        <Button size="sm" variant="quiet" href={href}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -294,7 +294,7 @@ function ChangesCell({ org }: { org: string }) {
       className="lg:col-span-1"
       title={t("kaeso.home.recentChanges", "Recent changes")}
       actions={
-        <Button size="sm" variant="ghost" href={href}>
+        <Button size="sm" variant="quiet" href={href}>
           {t("project.home.auditLog", "Audit log")}
         </Button>
       }

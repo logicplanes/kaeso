@@ -285,4 +285,16 @@ describe("Sheet as an inspector", () => {
     expect(title).not.toHaveClass("truncate");
     expect(screen.getByText("req_01JAR4X2KQZ8M3N7P5V6W9Y2T4")).not.toHaveClass("truncate");
   });
+
+  it("puts the subtitle under the title and its actions, wrapping between words, so an id keeps the header's width", () => {
+    render(
+      <Sheet inline title="Claude Haiku 5.5" subtitle="messages · req_01m8zra5n6fhgsmrpqbmp6npnj">
+        <p>Body</p>
+      </Sheet>,
+    );
+    const subtitle = screen.getByText("messages · req_01m8zra5n6fhgsmrpqbmp6npnj");
+    expect(subtitle).toHaveClass("wrap-break-word", "basis-full");
+    expect(subtitle).not.toHaveClass("wrap-anywhere");
+    expect(screen.getByRole("heading", { name: "Claude Haiku 5.5" }).parentElement, "under the actions too, not beside them").not.toContainElement(subtitle);
+  });
 });

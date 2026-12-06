@@ -101,7 +101,7 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
       className="lg:col-span-1"
       title={title}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
+        <Button size="sm" variant="quiet" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
           {/* The count is what the view lists, every row of the period, not only those the metric ranks. It sits in a slot
               two figures wide, loading or not, so the button keeps its width when the rows arrive. */}
           {tRich("kaeso.overview.showAllCount", "Show all {count}", {

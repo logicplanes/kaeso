@@ -307,6 +307,10 @@ describe("KeysPage", () => {
     await user.keyboard("/");
     const searchBox = screen.getByRole("searchbox", { name: "Search keys" });
     expect(searchBox).toHaveFocus();
+    expect(
+      searchBox.compareDocumentPosition(screen.getByRole("combobox", { name: "Sort" })) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "filters, then the search, then the sort, as on the projects list",
+    ).toBeTruthy();
     await user.keyboard("zzzz");
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Keys" })).getAllByRole("row")).toHaveLength(1));
     await user.clear(searchBox);

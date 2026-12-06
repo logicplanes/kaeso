@@ -35,6 +35,15 @@ describe("project settings", () => {
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
   });
 
+  it("starts its column on the page's edge, under the title, rather than centring it away from the title", async () => {
+    setUp();
+    await renderApp(projectPath("settings"));
+
+    const column = (await screen.findByRole("textbox", { name: "Project name" })).closest(".max-w-720");
+    expect(column).toBeInTheDocument();
+    expect(column?.className).not.toMatch(/mx-auto/);
+  });
+
   it("renames the project with the trimmed name on Enter", async () => {
     setUp();
     on("PATCH", PROJECT_URL, ({ body }: { body: { name: string } }) => project({ name: body.name }));

@@ -65,7 +65,7 @@ function ModelsCell({ org, project }: { org: string; project: string }) {
       title={t("project.home.models", "{count, plural, one {# model} other {# models}}", { count: list.length })}
       href={`${base}/analytics/models`}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/models`}>
+        <Button size="sm" variant="quiet" href={`${base}/models`}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -110,7 +110,7 @@ function KeysCell({ org, project }: { org: string; project: string }) {
       title={t("project.home.keys", "{count, plural, one {# API key} other {# API keys}}", { count: list.length })}
       href={`${base}/analytics/keys`}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/keys`}>
+        <Button size="sm" variant="quiet" href={`${base}/keys`}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -146,7 +146,7 @@ function MembersCell({ org, project }: { org: string; project: string }) {
       title={t("project.home.members", "{count, plural, one {# member} other {# members}}", { count: list.length })}
       href={`${base}/analytics/members`}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/members`}>
+        <Button size="sm" variant="quiet" href={`${base}/members`}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -187,7 +187,7 @@ function LimitsCell({ org, project, className }: { org: string; project: string;
       className={className}
       title={t("project.overview.limits", "Limits")}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/limits`}>
+        <Button size="sm" variant="quiet" href={`${base}/limits`}>
           {t("project.home.manage", "Manage")}
         </Button>
       }
@@ -258,7 +258,7 @@ function LiveCell({ org, project, className }: { org: string; project: string; c
       className={className}
       title={t("project.home.latest", "Latest requests")}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/logs`}>
+        <Button size="sm" variant="quiet" href={`${base}/logs`}>
           {t("project.home.requestLogs", "Request logs")}
         </Button>
       }
@@ -289,7 +289,7 @@ function ChangesCell({ org, project, className }: { org: string; project: string
       className={className}
       title={t("kaeso.home.recentChanges", "Recent changes")}
       actions={
-        <Button size="sm" variant="ghost" href={`${base}/audit-log`}>
+        <Button size="sm" variant="quiet" href={`${base}/audit-log`}>
           {t("project.home.auditLog", "Audit log")}
         </Button>
       }

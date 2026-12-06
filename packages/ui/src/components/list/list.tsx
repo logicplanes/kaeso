@@ -682,8 +682,12 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             <span className="absolute top-1/2 left-6 h-1 w-10 bg-line-strong forced-line" />
           </span>
         )}
-        {item.glyph && <span className={cn("flex size-16 shrink-0 items-center justify-center", off && "opacity-50")}>{item.glyph}</span>}
-        {item.leading && <span className={cn("-mr-4 flex shrink-0", stacked && "self-start", off && "opacity-50")}>{item.leading}</span>}
+        {item.glyph && (
+          <span className={cn("flex size-16 shrink-0 items-center justify-center", (stacked || lines) && "mt-2 self-start", off && "opacity-50")}>
+            {item.glyph}
+          </span>
+        )}
+        {item.leading && <span className={cn("-mr-4 flex shrink-0", (stacked || lines) && "self-start", off && "opacity-50")}>{item.leading}</span>}
         {item.displayId && (
           <TruncatedText
             className={cn(

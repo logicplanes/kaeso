@@ -102,7 +102,7 @@ function MoreModels({ org, project, models, className }: { org: string; project:
       className={className}
       title={t("kaeso.home.moreModels", "More new models")}
       actions={
-        <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        <Button size="sm" variant="quiet" onClick={() => setOpen(true)}>
           {t("kaeso.home.seeAll", "See all {count}", { count: list.length })}
         </Button>
       }

@@ -17,6 +17,7 @@ import {
   Select,
   StepDialog,
   Text,
+  Toolbar,
   Tooltip,
   icons,
   type ListGroup,
@@ -261,31 +262,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           </Tabs>
         }
         actions={
-          <span className="flex flex-wrap items-center justify-end gap-8">
-            {!bare && scoped.length > 1 && (
-              <ProviderPicker
-                appearance="select"
-                size="sm"
-                aria-label={t("limits.provider", "Provider")}
-                allLabel={t("limits.allProviders", "All providers")}
-                providers={scoped}
-                value={search.provider ?? null}
-                onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
-              />
-            )}
-            {!bare && (
-              <Select
-                aria-label={t("limits.sort", "Sort")}
-                size="sm"
-                icon={icons.sort}
-                value={search.sort ?? "level"}
-                onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
-                options={[
-                  { value: "level", label: t("limits.sortLevel", "Level") },
-                  { value: "used", label: t("limits.sortUsed", "Most used") },
-                ]}
-              />
-            )}
+          <span className="flex items-center gap-8">
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
             {!bare && (
               <Button
@@ -302,6 +279,33 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           </span>
         }
       />
+      {!bare && (
+        <Toolbar aria-label={t("limits.filter", "Filter limits")}>
+          {scoped.length > 1 && (
+            <ProviderPicker
+              appearance="select"
+              size="sm"
+              aria-label={t("limits.provider", "Provider")}
+              allLabel={t("limits.allProviders", "All providers")}
+              providers={scoped}
+              value={search.provider ?? null}
+              onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
+            />
+          )}
+          <Toolbar.Spacer />
+          <Select
+            aria-label={t("limits.sort", "Sort")}
+            size="sm"
+            icon={icons.sort}
+            value={search.sort ?? "level"}
+            onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
+            options={[
+              { value: "level", label: t("limits.sortLevel", "Level") },
+              { value: "used", label: t("limits.sortUsed", "Most used") },
+            ]}
+          />
+        </Toolbar>
+      )}
       <AppFrame.Body padding="list">
         {limits.isError || forProvider.isError ? (
           <LoadFailed query={limits.isError ? limits : forProvider} title={t("limits.loadFailed", "The limits couldn't load")} size="md" />

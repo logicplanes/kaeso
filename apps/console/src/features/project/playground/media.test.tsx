@@ -312,7 +312,7 @@ describe("Playground media", () => {
     expect(stopRecording).toHaveAttribute("aria-pressed", "true");
     await user.click(stopRecording);
     const waiting = await within(composer()).findByRole("list", { name: "Attachments" });
-    expect(within(waiting).getByText(/^Recording /)).toBeInTheDocument();
+    expect(within(waiting).getByText(/^Recording \d{2}:\d{2}:\d{2}(?!\s?[AP]M)/)).toBeInTheDocument();
     expect(stop).toHaveBeenCalled();
 
     getUserMedia.mockRejectedValueOnce(new Error("denied"));

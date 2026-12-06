@@ -87,13 +87,16 @@ describe("LimitsPage", () => {
     expect(screen.getAllByText(/reported by sources/)).toHaveLength(1);
   });
 
-  it("wraps its header's sort, share and add actions on a narrow screen instead of pushing them past the edge", async () => {
+  it("keeps only sharing and adding in its header, so a phone fits them beside the title, and sorts from the toolbar under it", async () => {
     signedIn();
     stubProject();
     await renderApp(projectPath("limits"), { locale: "de" });
 
     const add = await screen.findByRole("button", { name: "Limit hinzufügen" });
-    expect(add.parentElement).toHaveClass("flex-wrap", "justify-end");
+    const actions = add.parentElement as HTMLElement;
+    expect(within(actions).getAllByRole("button")).toHaveLength(2);
+    expect(actions).not.toContainElement(screen.getByRole("combobox", { name: "Sortieren" }));
+    expect(screen.getByRole("toolbar", { name: "Limits filtern" })).toContainElement(screen.getByRole("combobox", { name: "Sortieren" }));
   });
 
   it("lines the meters up on one edge and lets a longer figure or reset text grow away from its meter", async () => {
@@ -327,6 +330,38 @@ describe("LimitsPage", () => {
       within(dialog).getByRole("button", { name: "Add limit" }),
       "Higher than the organization's monthly spend budget of 200 USD; a lower level can't be higher than the one above it",
     );
+  });
+
+  it("puts the organization's fullest limit first under Most used", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    const orgLimit = (id: string, kind: "spend_budget" | "request_rate", amount: string, used: string) => ({
+      id,
+      kind,
+      models: [],
+      providers: [],
+      projects: [],
+      period: kind === "spend_budget" ? "month" : "minute",
+      amount,
+      currency: kind === "spend_budget" ? "USD" : null,
+      hard: true,
+      alert_thresholds: [],
+      used,
+      observed: null,
+      resets_at: null,
+      description: id,
+      created_at: "2026-10-01T10:00:00Z",
+      updated_at: "2026-10-01T10:00:00Z",
+      revision: 1,
+    });
+    on("GET", "orgs/:org/limits", () => page([orgLimit("lim_org", "spend_budget", "200", "20"), orgLimit("lim_org_rate", "request_rate", "60", "54")]));
+    await renderApp(projectPath("limits?sort=used"));
+
+    const grid = await screen.findByRole("grid", { name: "Limits" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell").length).toBeGreaterThan(2));
+    expect(within(grid).getAllByRole("gridcell")[0]).toHaveTextContent("Organization2");
+    expect(within(grid).getAllByRole("gridcell")[1]).toHaveTextContent(/^Request rateHard/);
+    expect(within(grid).getAllByRole("gridcell")[2]).toHaveTextContent(/^Spend budgetHard/);
   });
 
   it("adds a member rate limit for one model and refuses a budget above the project's", async () => {
@@ -858,6 +893,10 @@ describe("LimitsPage", () => {
 
     const picker = await screen.findByRole("button", { description: "Provider" });
     expect(picker).toHaveTextContent("All providers");
+    const filters = screen.getByRole("toolbar", { name: "Filter limits" });
+    expect(filters, "the filters sit in a toolbar under the header, as on every other list").toContainElement(picker);
+    expect(within(filters).getByRole("combobox", { name: "Sort" })).toBeInTheDocument();
+    expect(within(filters).queryByRole("button", { name: "Add limit" })).not.toBeInTheDocument();
     await user.click(picker);
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await waitFor(() => expect(router.state.location.search).toEqual({ provider: "anthropic" }));
