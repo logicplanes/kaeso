@@ -2,7 +2,7 @@
 title: 登录和单点登录
 nav: 登录和 SSO
 description: 选择用户的登录方式，让实例不用密码运行，并在其他方式都失效时重新登录。
-order: 7
+order: 8
 ---
 
 用户可以用密码、邮件中的登录链接，或通过所在组织的身份提供商（OpenID Connect 或 SAML 2.0，见 [SAML 单点登录](sign-in-saml.md)）登录控制台。两项[登录设置](configuration.md#登录)为整个实例开启或关闭密码和登录链接。单点登录按组织设置，而不是按实例设置：任何组织的管理员都可以在组织的**安全**页面上连接其身份提供商（[组织和项目](../console/organizations-and-projects.md)）。

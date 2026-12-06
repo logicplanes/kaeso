@@ -1,7 +1,7 @@
 ---
 title: Verwaltete Plattformen
 description: Kaeso mit Vorlagen auf Render, Railway, DigitalOcean, Fly.io, AWS, Azure, Google Cloud, Coolify, Dokploy, CapRover oder Kubernetes.
-order: 12
+order: 4
 ---
 
 Das Compose-Paket betreibt Kaeso auf einem Server, den Sie verwalten. Die Vorlagen im Repository betreiben dasselbe Release stattdessen auf einer verwalteten Plattform, die TLS terminiert, die Datenbanken hält und neue Versionen ausrollt. Andere betreiben es auf einer Plattform wie Coolify auf Ihrem eigenen Server.

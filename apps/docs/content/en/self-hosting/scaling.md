@@ -1,7 +1,7 @@
 ---
 title: Several gateways
 description: Run more than one gateway behind Caddy or a load balancer, and know what they share.
-order: 13
+order: 15
 ---
 
 One gateway serves thousands of connections. When one isn't enough, or one must keep serving while another restarts, run several. They share everything a request depends on, so any gateway can answer any request.

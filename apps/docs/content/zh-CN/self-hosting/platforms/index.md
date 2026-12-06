@@ -1,7 +1,7 @@
 ---
 title: 托管平台
 description: 用仓库中的模板在 Render、Railway、DigitalOcean、Fly.io、AWS、Azure、Google Cloud、Coolify、Dokploy、CapRover 或 Kubernetes 上运行 Kaeso。
-order: 12
+order: 4
 ---
 
 Compose 软件包在您自己管理的一台服务器上运行 Kaeso。仓库中的模板则把同一个版本放到托管平台上运行：由平台终结 TLS、保存数据库并推出新版本。另一些模板在您自己服务器上的 Coolify 等平台中运行它。

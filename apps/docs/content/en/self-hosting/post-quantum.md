@@ -1,7 +1,7 @@
 ---
 title: Post-quantum cryptography
 description: What protects an install against a quantum computer, what depends on others, and how to check it.
-order: 12
+order: 17
 ---
 
 A quantum computer large enough to break RSA and elliptic-curve cryptography would break two things on today's internet. Traffic recorded now could be decrypted then, since its key exchange used X25519 or another curve: "harvest now, decrypt later". And signatures made with RSA, ECDSA or Ed25519 could be forged, so a forged update or model catalogue would look genuine.

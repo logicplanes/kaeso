@@ -2,7 +2,7 @@
 title: Anmeldung und Single Sign-on
 nav: Anmeldung und SSO
 description: Legen Sie Anmeldemethoden fest, betreiben Sie Kaeso ohne Passwörter und kommen Sie wieder hinein, wenn nichts geht.
-order: 7
+order: 8
 ---
 
 Personen melden sich an der Konsole mit einem Passwort an, mit einem Anmeldelink per E-Mail oder über den Identitätsanbieter ihrer Organisation per OpenID Connect oder SAML 2.0 ([SAML-Single-Sign-on](sign-in-saml.md)). Zwei [Einstellungen zur Anmeldung](configuration.md#anmeldung) schalten Passwörter und Anmeldelinks für die ganze Installation ein oder aus. Single Sign-on richtet jede Organisation selbst ein, nicht die Installation: Der Admin jeder Organisation kann ihren Identitätsanbieter auf der Seite **Sicherheit** der Organisation verbinden ([Organisationen und Projekte](../console/organizations-and-projects.md)).

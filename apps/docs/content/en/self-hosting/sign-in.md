@@ -2,7 +2,7 @@
 title: Sign-in and single sign-on
 nav: Sign-in and SSO
 description: Choose how people sign in, run an install without passwords, and get back in when nothing else works.
-order: 7
+order: 8
 ---
 
 People sign in to the console with a password, with a sign-in link sent by email, or through their organization's identity provider over OpenID Connect or SAML 2.0 ([SAML single sign-on](sign-in-saml.md)). Two [sign-in settings](configuration.md#sign-in) turn passwords and sign-in links on or off for the whole install. Single sign-on is per organization, not for the install: any organization's admin can connect its identity provider on the organization's **Security** page ([organizations and projects](../console/organizations-and-projects.md)).
