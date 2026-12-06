@@ -36,6 +36,8 @@ describe("the sidebar in a project", () => {
     expect(within(nav).getByRole("link", { name: "Limits" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
     expect(within(nav).getByRole("link", { name: "All projects" })).not.toHaveAttribute("aria-current");
+    // A row of the pages' own list, so it takes their height and spacing instead of a link's of its own.
+    expect(within(nav).getByRole("link", { name: "All projects" }).closest("ul")).toBe(within(nav).getByRole("link", { name: "Overview" }).closest("ul"));
     expect(within(nav).queryByRole("link", { name: "API keys" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
     expect(await within(nav).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" })).toBeInTheDocument();
@@ -79,7 +81,12 @@ describe("the sidebar in a project", () => {
         .map((link) => link.textContent),
     ).toEqual(["Limits"]);
     expect(within(nav).getByRole("group", { name: "Administration" })).toHaveTextContent("Settings");
-    expect(within(nav).getByRole("link", { name: "All projects" }).nextElementSibling).toBe(gateway);
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent)
+        .slice(0, 2),
+    ).toEqual(["All projects", "Limits"]);
   });
 
   it("switches to another project on the same page", async () => {

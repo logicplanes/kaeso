@@ -927,14 +927,13 @@ const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactN
       ref={ref}
       href={href}
       className={cn(
-        "group/back flex h-32 w-full min-w-0 flex-1 items-center gap-8 rounded-sidebar px-16 text-small font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44",
+        "group/back flex h-36 w-full min-w-0 flex-1 items-center gap-8 rounded-sidebar px-16 text-body font-medium transition-control focus-ring-inset coarse:h-44",
+        KAESO_SIDEBAR_VARIANTS.item.default.classes,
         rail && "justify-center px-0",
         className,
       )}
     >
-      <span className="flex size-18 shrink-0 items-center justify-center">
-        <Icon icon={icons.chevronLeft} size="xs" className="text-fg-tertiary transition-control group-hover/back:text-fg" />
-      </span>
+      <Icon icon={icons.chevronLeft} size="md" className="text-fg-secondary transition-control group-hover/back:text-fg" />
       <span className={rail ? "sr-only" : "min-w-0 truncate"}>{label}</span>
     </LinkComp>
   );

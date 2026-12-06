@@ -489,15 +489,25 @@ describe("Sidebar head and links", () => {
     expect(ref.current).toHaveClass("flex-col", "h-auto");
   });
 
-  it("goes up a level from a quiet link apart from the items, named by a tooltip in the rail", () => {
+  it("goes up a level from a row the size of the items, its arrow in their icon column, named by a tooltip in the rail", () => {
     const { unmount } = render(
       <Sidebar.Provider shortcut={false}>
         <Sidebar.BackLink href="/orgs/northwind/projects">All projects</Sidebar.BackLink>
+        <Sidebar.Group>
+          <Sidebar.Item icon={icons.overview} href="/orgs/northwind">
+            Overview
+          </Sidebar.Item>
+        </Sidebar.Group>
       </Sidebar.Provider>,
     );
     const link = screen.getByRole("link", { name: "All projects" });
-    expect(link).toHaveClass("h-32", "text-small", "text-fg-secondary");
-    expect(link.querySelector("svg")).toBeInTheDocument();
+    const item = screen.getByRole("link", { name: "Overview" });
+    for (const shared of ["h-36", "px-16", "gap-8", "text-body", "font-medium", "text-fg-secondary", "hover:bg-fill-1"]) {
+      expect(link).toHaveClass(shared);
+      expect(item).toHaveClass(shared);
+    }
+    expect(link.querySelector("svg")).toHaveClass("size-18");
+    expect(item.querySelector("svg")).toHaveClass("size-18");
     unmount();
     render(
       <Sidebar.Provider shortcut={false} defaultRail>
