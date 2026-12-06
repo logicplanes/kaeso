@@ -857,6 +857,7 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     const search = screen.getByRole("searchbox", { name: "Open a request by id" });
+    expect(search.closest(".md\\:block"), "narrower beside the sidebar, so the filters keep one line on a laptop").toHaveClass("lg:w-160", "xl:w-200");
     await user.type(search, "{Enter}");
     expect(router.state.location.search).toEqual({});
     await user.type(search, "  req_9999 {Enter}");

@@ -158,14 +158,6 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 />
               </div>
             )}
-            <Select
-              aria-label={t("keys.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={search.sort ?? "name"}
-              onValueChange={(v) => setSearch({ sort: isKeySort(v) ? v : undefined })}
-              options={keySortOptions()}
-            />
             <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
               <Input
                 type="search"
@@ -177,6 +169,14 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 onClear={() => setQuery("")}
               />
             </div>
+            <Select
+              aria-label={t("keys.sort", "Sort")}
+              size="sm"
+              icon={icons.sort}
+              value={search.sort ?? "name"}
+              onValueChange={(v) => setSearch({ sort: isKeySort(v) ? v : undefined })}
+              options={keySortOptions()}
+            />
           </FilterRow>
         )}
         {keys.isError ? (

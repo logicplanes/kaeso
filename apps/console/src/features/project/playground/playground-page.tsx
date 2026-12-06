@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Button, Empty, Menu, Sheet, Text, icons } from "@logicplanes/kaeso-ui";
 import { CompareGrid, Composer, ModelPicker, ParameterPanel, QuestionEditor, type DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
+import { dateFormatter } from "@logicplanes/kaeso-ui/format";
 import { playgroundModelsQuery, type PlaygroundModel } from "~/api/queries/playground";
 import { projectQuery } from "~/api/queries/projects";
 import { useProjectRights } from "~/auth/rights";
@@ -20,7 +21,7 @@ import Thread from "./thread";
 import { isLive, type Turn } from "./responses";
 import { columnsOf, conversationJson, conversationMarkdown, exportName, saveText, type Conversation as Exported } from "./export";
 import { useThreads, type Thread as ThreadState } from "./use-threads";
-import { locale, t } from "~/i18n";
+import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { PLAYGROUND_CONVERSATION } from "~/auth/user-data";
 import { readDraft, writeDraft } from "./draft";
@@ -307,7 +308,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
       void attach(
         [file],
         t("playground.recordingName", "Recording {time}", {
-          time: new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          time: dateFormatter({ hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })(new Date()),
         }),
       ),
     () => toast.error(t("playground.microphoneRefused", "The microphone isn't available; allow it in the browser.")),

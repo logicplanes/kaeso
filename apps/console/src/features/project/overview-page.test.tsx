@@ -202,6 +202,9 @@ describe("the project overview", () => {
       projectPath("keys"),
       projectPath("members"),
     ]);
+    for (const link of screen.getAllByRole("link", { name: "Manage" })) {
+      expect(link, "a cell's link reads quieter than the cell's title").toHaveClass("text-fg-secondary");
+    }
   });
 
   it("draws the spend budget once, beside the month's spend, and leaves it out of the limits", async () => {

@@ -186,7 +186,7 @@ export function LiveButton({ live, onChange }: { live: boolean; onChange: (live:
 export function IdSearch({ label, placeholder, onOpen }: { label: string; placeholder: string; onOpen: (id: string) => void }) {
   const [value, setValue] = useState("");
   return (
-    <div className="hidden w-200 md:block">
+    <div className="hidden w-200 md:block lg:w-160 xl:w-200">
       <Input
         type="search"
         size="sm"

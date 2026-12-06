@@ -87,13 +87,16 @@ describe("LimitsPage", () => {
     expect(screen.getAllByText(/reported by sources/)).toHaveLength(1);
   });
 
-  it("wraps its header's sort, share and add actions on a narrow screen instead of pushing them past the edge", async () => {
+  it("keeps only sharing and adding in its header, so a phone fits them beside the title, and sorts from the toolbar under it", async () => {
     signedIn();
     stubProject();
     await renderApp(projectPath("limits"), { locale: "de" });
 
     const add = await screen.findByRole("button", { name: "Limit hinzufügen" });
-    expect(add.parentElement).toHaveClass("flex-wrap", "justify-end");
+    const actions = add.parentElement as HTMLElement;
+    expect(within(actions).getAllByRole("button")).toHaveLength(2);
+    expect(actions).not.toContainElement(screen.getByRole("combobox", { name: "Sortieren" }));
+    expect(screen.getByRole("toolbar", { name: "Limits filtern" })).toContainElement(screen.getByRole("combobox", { name: "Sortieren" }));
   });
 
   it("lines the meters up on one edge and lets a longer figure or reset text grow away from its meter", async () => {
@@ -858,6 +861,10 @@ describe("LimitsPage", () => {
 
     const picker = await screen.findByRole("button", { description: "Provider" });
     expect(picker).toHaveTextContent("All providers");
+    const filters = screen.getByRole("toolbar", { name: "Filter limits" });
+    expect(filters, "the filters sit in a toolbar under the header, as on every other list").toContainElement(picker);
+    expect(within(filters).getByRole("combobox", { name: "Sort" })).toBeInTheDocument();
+    expect(within(filters).queryByRole("button", { name: "Add limit" })).not.toBeInTheDocument();
     await user.click(picker);
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await waitFor(() => expect(router.state.location.search).toEqual({ provider: "anthropic" }));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatLocale } from "@logicplanes/kaeso-ui/format";
+import { dateFormatter } from "@logicplanes/kaeso-ui/format";
 import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import type { TimelineStep } from "~/api/queries/usage";
 
@@ -48,16 +48,7 @@ export function useMinute(): number {
   return now;
 }
 
-const formats = new Map<string, Intl.DateTimeFormat>();
-
 export function utcTimeFormat(options: Intl.DateTimeFormatOptions): (d: Date) => string {
-  return (d) => {
-    const key = `${formatLocale()}|${JSON.stringify(options)}`;
-    let f = formats.get(key);
-    if (!f) {
-      f = new Intl.DateTimeFormat(formatLocale(), { ...options, timeZone: "UTC" });
-      formats.set(key, f);
-    }
-    return f.format(d);
-  };
+  const zoned: Intl.DateTimeFormatOptions = { ...options, ...(options.hour ? { hourCycle: "h23" } : {}), timeZone: "UTC" };
+  return (d) => dateFormatter(zoned)(d);
 }

@@ -13,6 +13,7 @@
   "limits.emptyKey": "Add a spend budget or a rate limit for one key.",
   "limits.emptyMember": "Add a spend budget or a rate limit for a member or a service account.",
   "limits.emptyProject": "Add a spend budget or a rate limit for the whole project.",
+  "limits.filter": "Filter limits",
   "limits.hard": "Hard",
   "limits.hardHint": "Refuses requests once it is used up.",
   "limits.key": "Key",

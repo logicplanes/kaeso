@@ -433,7 +433,7 @@ function ModelMeta({ m, prices, shutdown }: { m: CatalogueModelView; prices: Pri
         ) : (
           overridden > 0 && <Badge>{t("models.overriddenCount", "Overridden {count}", { count: overridden })}</Badge>
         )}
-        <span className="hidden lg:contents">
+        <span className="hidden xl:contents">
           {m.aliases.slice(0, 2).map((a) => (
             <Tag key={a} size="sm" className="max-w-160">
               {a}

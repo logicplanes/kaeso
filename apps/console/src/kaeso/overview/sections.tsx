@@ -253,7 +253,7 @@ function ForecastCell({ o }: { o: Overview }) {
       actions={
         o.project &&
         o.can("limits.view") && (
-          <Button size="sm" variant="ghost" href={`${projectPath(o.org, o.project)}/limits`}>
+          <Button size="sm" variant="quiet" href={`${projectPath(o.org, o.project)}/limits`}>
             {t("kaeso.overview.limits", "Limits")}
           </Button>
         )

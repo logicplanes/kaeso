@@ -9,6 +9,7 @@
   "limits.emptyKey": "为单个密钥添加支出预算或速率限制。",
   "limits.emptyMember": "为成员或服务账号添加支出预算或速率限制。",
   "limits.emptyProject": "为整个项目添加支出预算或速率限制。",
+  "limits.filter": "筛选限额",
   "limits.hard": "硬性",
   "limits.key": "密钥",
   "limits.keyArchived": "密钥已归档",

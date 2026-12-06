@@ -342,7 +342,10 @@ describe("the analytics control room", () => {
     const kinds = within(cell("Failures by kind")).getAllByRole("button");
     await waitFor(() => expect(kinds.map((b) => b.textContent)).toEqual(["Rate limited83%5", "Other failures17%1"]));
     const slowest = within(cell("Slowest hours, 95th percentile")).getAllByRole("button");
-    expect(slowest.map((b) => b.textContent)).toEqual([expect.stringMatching(/Oct 12.*12 requests8\.1 s/), expect.stringMatching(/Oct 13.*30 requests2\.4 s/)]);
+    expect(
+      slowest.map((b) => b.textContent),
+      "day first, on a 24-hour clock, as every other date",
+    ).toEqual([expect.stringMatching(/^12 Oct\D+22:00(?! ?[AP]M)12 requests8\.1 s/), expect.stringMatching(/^13 Oct\D+09:00(?! ?[AP]M)30 requests2\.4 s/)]);
 
     await user.click(kinds[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.searchStr).toBe("?failed=true&error=rate_limited&from=2026-10-01&to=2026-10-14&utc=true"));
@@ -350,7 +353,7 @@ describe("the analytics control room", () => {
     await user.click(await within(await screen.findByRole("list", { name: "Failures by kind" })).findByRole("button", { name: /Other failures/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
     await router.navigate({ href: projectPath(`analytics/reliability?${PERIOD}`) });
-    await user.click(await within(await screen.findByRole("list", { name: "Slowest hours, 95th percentile" })).findByRole("button", { name: /Oct 12/ }));
+    await user.click(await within(await screen.findByRole("list", { name: "Slowest hours, 95th percentile" })).findByRole("button", { name: /12 Oct/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8100"));
   });
 
@@ -365,7 +368,7 @@ describe("the analytics control room", () => {
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
     await view("Reliability");
-    await waitFor(() => expect(within(cell("Slowest hours, 95th percentile")).getByRole("button")).toHaveTextContent(/Oct 11.*2 requests1 min/));
+    await waitFor(() => expect(within(cell("Slowest hours, 95th percentile")).getByRole("button")).toHaveTextContent(/11 Oct.*2 requests1 min/));
     expect(cell("Failures by kind")).toHaveTextContent("No failed requests");
     await view("Cost and efficiency");
     await waitFor(() => expect(cell("Cache hit")).toHaveTextContent(/%↑\d+% better.*500 input tokens from cache/));
@@ -530,7 +533,7 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(cell("Failures by kind")).toHaveTextContent(/Provider error100%3/));
     expect(within(cell("Failures by kind")).queryByRole("button")).not.toBeInTheDocument();
     expect(within(cell("Slowest hours, 95th percentile")).queryByRole("button")).not.toBeInTheDocument();
-    expect(cell("Slowest hours, 95th percentile")).toHaveTextContent(/Oct 13.*30 requests/);
+    expect(cell("Slowest hours, 95th percentile")).toHaveTextContent(/13 Oct.*30 requests/);
   });
 });
 

@@ -86,6 +86,8 @@ describe("ModelsPage", () => {
     ]);
     expect(screen.getByRole("tab", { name: /Catalogue/ })).toHaveTextContent("4");
     expect(await screen.findByRole("tab", { name: /Aliases/ })).toHaveTextContent("1");
+    // Beside the sidebar, a laptop's window leaves the list less room than a tablet's: the aliases wait for a wide one, so a model's name never gives way to them.
+    expect(screen.getByText("fast").closest(".xl\\:contents")).toHaveClass("hidden");
   });
 
   it("shows a missing price as a dash and a format it doesn't know by its id", async () => {
