@@ -86,6 +86,8 @@ test("a page names its language, its preview image and what it is", async ({ req
 test("the sidebar opens pages in place, with their title and contents", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Documentation" });
+  await expect(nav.getByRole("link", { name: "Keys and limits" })).toBeHidden();
+  await nav.getByRole("button", { name: "Guides" }).click();
   await nav.getByRole("link", { name: "Keys and limits" }).click();
   await expect(page).toHaveURL("/guides/keys-and-limits");
   await expect(page.getByRole("heading", { level: 1, name: "Keys and limits" })).toBeVisible();
@@ -94,6 +96,33 @@ test("the sidebar opens pages in place, with their title and contents", async ({
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.getByRole("link")).toHaveText(["Create a key", "From an SDK", "Limits", "Rate limits", "Budgets", "Checklist", "Notes", "Next steps"]);
   await expect(page.getByRole("heading", { name: "Keys and limits" })).toHaveCount(1);
+});
+
+test("the sidebar opens the group of the page you're on and keeps the others closed", async ({ page }) => {
+  await page.goto("/reference/models");
+  const nav = page.getByRole("navigation", { name: "Documentation" });
+  await expect(nav.getByRole("button", { name: "Reference" })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "false");
+  await nav.getByRole("button", { name: "Guides" }).click();
+  await nav.getByRole("link", { name: "Keys and limits" }).click();
+  await expect(page).toHaveURL("/guides/keys-and-limits");
+  await expect(nav.getByRole("button", { name: "Reference" })).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(nav.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("from 1280 px the page's contents stand beside the text, scrolling by themselves when they are taller than the window", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 360 });
+  await page.goto("/guides/keys-and-limits");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc).toBeVisible();
+  const list = toc.getByRole("list");
+  const box = await list.evaluate((el) => ({ scrolls: el.scrollHeight > el.clientHeight, bottom: el.getBoundingClientRect().bottom }));
+  expect(box.scrolls).toBe(true);
+  expect(box.bottom).toBeLessThanOrEqual(360);
+  await page.getByRole("heading", { level: 2, name: "Next steps" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await expect(toc.getByRole("link", { name: "Next steps" })).toHaveAttribute("aria-current", "location");
+  await expect(toc.getByRole("link", { name: "Next steps" })).toBeInViewport();
 });
 
 test("a relative link between two Markdown files opens the page at its heading", async ({ page }) => {
@@ -356,13 +385,13 @@ test.describe("on a phone", () => {
 
   test("the navigation is a sheet that closes when a page opens", async ({ page }) => {
     await page.goto("/guides/keys-and-limits");
-    await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
     const toggle = page.getByRole("button", { name: "Open navigation" });
     await toggle.click();
     const sheet = page.getByRole("dialog", { name: "Navigation" });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
     await expect(sheet.getByRole("button", { name: "Language: English" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Reference" }).click();
     await sheet.getByRole("link", { name: "Models" }).click();
     await expect(page).toHaveURL("/reference/models");
     await expect(sheet).toBeHidden();
@@ -390,6 +419,25 @@ test.describe("on a phone", () => {
       await page.getByRole("option", { name: option }).first().click();
       await expect(input).toBeHidden();
       await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/^Kaeso/);
+    });
+  }
+
+  for (const [path, contents, heading] of [
+    ["/guides/keys-and-limits", "On this page", "Rate limits"],
+    ["/de/guides/keys-and-limits", "Auf dieser Seite", "Ratenlimits"],
+    ["/zh-CN/guides/keys-and-limits", "本页内容", "速率限制"],
+  ] as const) {
+    test(`a page's contents fold under its description, and open at a heading from there, at ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const toc = page.getByRole("navigation", { name: contents });
+      const title = toc.getByRole("button", { name: contents });
+      await expect(title).toHaveAttribute("aria-expanded", "false");
+      const [description, folded] = [await page.locator("header p").boundingBox(), await title.boundingBox()];
+      expect(description && folded && folded.y > description.y).toBe(true);
+      await title.click();
+      await toc.getByRole("link", { name: heading }).click();
+      await expect(page.getByRole("heading", { level: 3, name: heading })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     });
   }
 
