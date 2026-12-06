@@ -174,27 +174,33 @@ const BASE64_CLASSES: [u8; 256] = {
     table
 };
 
+fn class_of(b: u8) -> u8 {
+    BASE64_CLASSES
+        .get(usize::from(b))
+        .copied()
+        .unwrap_or(NOT_BASE64)
+}
+
+// Counts only grow, so a text is decided once a block takes it past a limit; a block this
+// small still reads as one loop without a branch.
+const BLOCK: usize = 64;
+
 // Base64 as apps really send it: also wrapped into lines, as `base64(1)`, Ruby's `encode64`
 // and Python's `encodebytes` write it, or with a stray space. Returns it without the
 // whitespace. Prose made of letters and spaces is not base64: it has far more spaces.
 fn base64_of(text: &str) -> Option<Cow<'_, str>> {
+    let most_spaces = text.len() / 20;
     let mut spaces = 0usize;
-    for block in text.as_bytes().chunks(4096) {
+    for block in text.as_bytes().chunks(BLOCK) {
         let mut seen = IN_BASE64;
         for &b in block {
-            let class = BASE64_CLASSES
-                .get(usize::from(b))
-                .copied()
-                .unwrap_or(NOT_BASE64);
+            let class = class_of(b);
             seen |= class;
             spaces += usize::from(class & WRAPS_BASE64);
         }
-        if seen & NOT_BASE64 != 0 {
+        if seen & NOT_BASE64 != 0 || spaces > most_spaces {
             return None;
         }
-    }
-    if spaces.saturating_mul(20) > text.len() {
-        return None;
     }
     let compact = if spaces == 0 {
         Cow::Borrowed(text)
@@ -212,15 +218,19 @@ fn blob_like(text: &str) -> bool {
     if text.len() < BLOB_MIN_CHARS {
         return false;
     }
+    let (most_spaces, most_other) = (text.len() / 20, text.len() / 33);
     let (mut spaces, mut other) = (0usize, 0usize);
-    for b in text.bytes() {
-        if wraps(b) {
-            spaces += 1;
-        } else if !base64_byte(b) && b != b'=' {
-            other += 1;
+    for block in text.as_bytes().chunks(BLOCK) {
+        for &b in block {
+            let class = class_of(b);
+            spaces += usize::from(class == WRAPS_BASE64);
+            other += usize::from(class == NOT_BASE64);
+        }
+        if spaces > most_spaces || other > most_other {
+            return false;
         }
     }
-    spaces.saturating_mul(20) <= text.len() && other.saturating_mul(33) <= text.len()
+    true
 }
 
 fn all_hex(text: &str) -> bool {
@@ -837,16 +847,12 @@ fn contains_mark(text: &str, mark: &str) -> bool {
     let Some(last) = mark.as_bytes().last().copied() else {
         return false;
     };
-    text.as_bytes()
-        .iter()
-        .enumerate()
-        .filter(|(_, b)| **b == last)
-        .any(|(at, _)| {
-            (at + 1)
-                .checked_sub(mark.len())
-                .and_then(|from| text.get(from..=at))
-                .is_some_and(|found| found.eq_ignore_ascii_case(mark))
-        })
+    memchr::memchr_iter(last, text.as_bytes()).any(|at| {
+        (at + 1)
+            .checked_sub(mark.len())
+            .and_then(|from| text.get(from..=at))
+            .is_some_and(|found| found.eq_ignore_ascii_case(mark))
+    })
 }
 
 fn note_type<'a>(frame: &mut Frame<'a>, key: &str, text: Cow<'a, str>) {
@@ -920,6 +926,21 @@ fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Ve
     }
 }
 
+fn string_end(bytes: &[u8], from: usize) -> (usize, bool) {
+    let mut at = from;
+    while let Some(found) = bytes
+        .get(at..)
+        .and_then(|rest| memchr::memchr2(b'"', b'\\', rest))
+    {
+        at += found;
+        if bytes.get(at) == Some(&b'"') {
+            return (at, true);
+        }
+        at += 2;
+    }
+    (bytes.len(), false)
+}
+
 struct TooDeep;
 
 // Reads JSON's strings without parsing it, so a body a parser refuses (cut off, with a lone
@@ -946,16 +967,7 @@ fn find(text: &str) -> Result<Vec<Finding>, TooDeep> {
                 i += 1;
             }
             b'"' => {
-                let mut end = i + 1;
-                let closed = loop {
-                    match bytes.get(end) {
-                        Some(b'\\') => end += 2,
-                        Some(b'"') => break true,
-                        Some(_) => end += 1,
-                        None => break false,
-                    }
-                };
-                let inner_end = end.min(bytes.len());
+                let (inner_end, closed) = string_end(bytes, i + 1);
                 let token = Token {
                     start: i,
                     inner_end,
