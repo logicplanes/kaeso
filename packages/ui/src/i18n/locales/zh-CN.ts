@@ -556,5 +556,6 @@ const zhCN: Readonly<Record<string, string>> = {
   "userMessage.prompt": "提示词",
   "userMessage.showAll": "显示全部",
   "userMessage.showLess": "收起",
+  "waterfall.span": "在 {offset} 后开始，用时 {duration}",
 };
 export default zhCN;

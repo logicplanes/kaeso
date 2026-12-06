@@ -36539,6 +36539,7 @@
           "currency",
           "first_at",
           "last_at",
+          "ended_at",
           "request_classes",
           "models"
         ],
@@ -36586,6 +36587,10 @@
             "type": "string",
             "description": "The organization's currency, which `converted_cost` is in.",
             "example": "EUR"
+          },
+          "ended_at": {
+            "type": "string",
+            "description": "When the last of its requests to finish ended; `last_at` or later."
           },
           "failed": {
             "type": "integer",
@@ -43952,6 +43957,7 @@
                 "currency",
                 "first_at",
                 "last_at",
+                "ended_at",
                 "request_classes",
                 "models"
               ],
@@ -43999,6 +44005,10 @@
                   "type": "string",
                   "description": "The organization's currency, which `converted_cost` is in.",
                   "example": "EUR"
+                },
+                "ended_at": {
+                  "type": "string",
+                  "description": "When the last of its requests to finish ended; `last_at` or later."
                 },
                 "failed": {
                   "type": "integer",

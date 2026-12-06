@@ -676,6 +676,9 @@ pub struct ClientGroup {
     pub first_at: OffsetDateTime,
     #[serde(with = "clickhouse::serde::time::datetime64::millis")]
     pub last_at: OffsetDateTime,
+    /// When its last request to finish ended: the latest start plus duration.
+    #[serde(with = "clickhouse::serde::time::datetime64::millis")]
+    pub ended_at: OffsetDateTime,
     /// The agent's type, such as `Explore`; empty for other groups and agents without one.
     pub agent_type: String,
     /// The agent that started the agent; empty for other groups and agents not nested.
@@ -719,7 +722,8 @@ pub async fn client_groups(
          sum(cache_read_tokens) AS cache_read_tokens, sum(cache_write_tokens) AS cache_write_tokens, \
          sum(reasoning_tokens) AS reasoning_tokens, sum(cost) AS cost, \
          countIf(NOT cost_known) AS cost_unknown, min(started_at) AS first_at, \
-         max(started_at) AS last_at, {agent_type} AS agent_type, {parent} AS parent_agent_id, \
+         max(started_at) AS last_at, max(started_at + toIntervalMillisecond(duration_ms)) AS ended_at, \
+         {agent_type} AS agent_type, {parent} AS parent_agent_id, \
          arraySort(groupUniqArrayIf(client_request_class, client_request_class != '')) AS request_classes, \
          arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models \
          FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''"

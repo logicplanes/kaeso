@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Collapsible, List, Segmented, Skeleton, Text, type FilterChipChoice, type ListItemData } from "@logicplanes/kaeso-ui";
-import { formatDate, formatDuration, formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { Badge, Collapsible, Segmented, Stat, StatGroup, Text, Waterfall, type FilterChipChoice, type WaterfallRow } from "@logicplanes/kaeso-ui";
+import { formatDate, formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ClientGroupView, LogView } from "~/api/generated/types";
 import { logSessionsQuery, type LogFilters } from "~/api/queries/logs";
 import { shownCost } from "~/format/currency";
 import { t } from "~/i18n";
+import { common } from "~/i18n/common";
 import type { SearchPatch } from "~/search";
 
 /** The request kinds Claude Code names; a client may send others, which show as they came. */
@@ -38,11 +39,12 @@ function byKind(a: string, b: string): number {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX = /^[0-9a-f]{12,}$/i;
 const LONGEST = 24;
 
-/** A client's id as short as it stays recognizable: a UUID's first block, any other id cut at 24 characters. */
+/** A client's id as short as it stays recognizable: the first 8 characters of a UUID or a long hex id, any other id cut at 24. */
 export function shortId(id: string): string {
-  if (UUID.test(id)) return id.slice(0, 8);
+  if (UUID.test(id) || HEX.test(id)) return id.slice(0, 8);
   return id.length > LONGEST ? `${id.slice(0, LONGEST - 1)}…` : id;
 }
 
@@ -83,19 +85,16 @@ type By = "prompt" | "agent";
 /** What a row of the session's breakdown narrows the list to; choosing the shown one again widens it back. */
 export type SessionPick = SearchPatch<Pick<LogFilters, "client_prompt" | "client_agent">>;
 
-const ROWS = 3;
-const LOADING: ListItemData[] = Array.from({ length: ROWS }, (_, i) => ({
-  id: `loading-${i}`,
-  textValue: "",
-  title: <Skeleton shape="line" className="w-160 max-w-full" />,
-  subtitle: <Skeleton shape="line" className="w-240 max-w-full" />,
-  meta: <Skeleton shape="word" className="w-64" />,
-}));
+const NONE = "";
+// Past this span, ticks that count seconds from the start stop helping; the time of day reads better.
+const CLOCK_FROM = 2 * 60 * 60 * 1000;
+
+const tokensOf = (g: ClientGroupView) => g.input_tokens + g.cache_read_tokens + g.cache_write_tokens + g.output_tokens;
 
 function totals(g: ClientGroupView): string {
   return t("logs.session.totals", "{requests, plural, one {# request} other {# requests}} · {tokens} tokens", {
     requests: g.requests,
-    tokens: formatTokens(g.input_tokens + g.cache_read_tokens + g.cache_write_tokens + g.output_tokens),
+    tokens: formatTokens(tokensOf(g)),
   });
 }
 
@@ -104,8 +103,138 @@ function cost(g: ClientGroupView): string {
   return g.cost_unknown > 0 ? t("logs.session.costAtLeast", "At least {cost}", { cost: money.cost(amount) }) : money.cost(amount);
 }
 
+const amountOf = (g: ClientGroupView) => Number(shownCost(g).amount);
+
+function failed(g: ClientGroupView) {
+  return g.failed > 0 ? <Badge tone="danger">{t("logs.session.failedCount", "{count} failed", { count: formatNumber(g.failed) })}</Badge> : undefined;
+}
+
+function span(g: ClientGroupView): Pick<WaterfallRow, "start" | "end"> {
+  return { start: Date.parse(g.first_at), end: Date.parse(g.ended_at) };
+}
+
+function share(g: ClientGroupView, whole: number): number | undefined {
+  return whole > 0 ? amountOf(g) / whole : undefined;
+}
+
+/** The session's prompts in the order they were typed, then its requests of no prompt, faint, as they came apart rather than in one run. */
+export function promptRows(groups: readonly ClientGroupView[], whole: number): WaterfallRow[] {
+  let n = 0;
+  return [...groups.filter((g) => g.id), ...groups.filter((g) => !g.id)].map((g) => {
+    const label = g.id ? t("logs.session.promptNumber", "Prompt {n}", { n: formatNumber(++n) }) : t("logs.session.noPrompt", "Without a prompt");
+    const kinds = [...g.request_classes].sort(byKind).map(requestClassLabel);
+    return {
+      id: g.id ?? NONE,
+      label,
+      textValue: label,
+      badges: failed(g),
+      detail: g.id || kinds.length === 0 ? totals(g) : t("logs.session.withKinds", "{totals} · {kinds}", { totals: totals(g), kinds: kinds.join(", ") }),
+      ...span(g),
+      quiet: !g.id,
+      value: cost(g),
+      share: share(g, whole),
+    };
+  });
+}
+
 /**
- * One session of a client app such as Claude Code: what it took in all, and its requests by user prompt or by agent, each a
+ * The session's agents as the tree they ran in: the main agent first, each subagent under the agent that started it (the main
+ * agent unless the client named another), siblings in the order they started.
+ */
+export function agentRows(groups: readonly ClientGroupView[], whole: number): WaterfallRow[] {
+  const main = groups.find((g) => !g.id);
+  const known = new Set(groups.flatMap((g) => (g.id ? [g.id] : [])));
+  const parentOf = (g: ClientGroupView): string | null => {
+    if (!g.id) return null;
+    if (g.parent_agent_id && g.parent_agent_id !== g.id && known.has(g.parent_agent_id)) return g.parent_agent_id;
+    return main ? NONE : null;
+  };
+  const children = new Map<string | null, ClientGroupView[]>();
+  for (const g of groups) {
+    if (g === main) continue;
+    const p = parentOf(g);
+    children.set(p, [...(children.get(p) ?? []), g]);
+  }
+  const rows: WaterfallRow[] = [];
+  const seen = new Set<ClientGroupView>();
+  const visit = (g: ClientGroupView, depth: number) => {
+    if (seen.has(g)) return;
+    seen.add(g);
+    const label = g.id ? (g.agent_type ?? shortId(g.id)) : t("logs.session.mainAgent", "Main agent");
+    const facts = [totals(g), ...(g.models.length > 0 ? [g.models.join(", ")] : []), ...(g.id && g.agent_type ? [shortId(g.id)] : [])];
+    rows.push({
+      id: g.id ?? NONE,
+      label,
+      textValue: label,
+      badges: failed(g),
+      detail: facts.join(" · "),
+      ...span(g),
+      value: cost(g),
+      share: share(g, whole),
+      depth,
+    });
+    for (const c of children.get(g.id ?? NONE) ?? []) visit(c, depth + 1);
+  };
+  if (main) visit(main, 0);
+  for (const g of children.get(null) ?? []) visit(g, 0);
+  for (const g of groups) visit(g, 0);
+  return rows;
+}
+
+function SessionStats({ all, prompts, agents }: { all: ClientGroupView | undefined; prompts: number | undefined; agents: number | undefined }) {
+  const loading = !all;
+  const input = all ? all.input_tokens + all.cache_read_tokens + all.cache_write_tokens : 0;
+  const counts =
+    prompts !== undefined && agents !== undefined
+      ? t("logs.session.counts", "{prompts, plural, one {# prompt} other {# prompts}} · {agents, plural, one {# agent} other {# agents}}", {
+          prompts,
+          agents,
+        })
+      : undefined;
+  return (
+    <StatGroup aria-label={t("logs.session.stats", "The session in numbers")}>
+      <Stat
+        variant="tile"
+        label={common.cost()}
+        loading={loading}
+        value={all ? cost(all) : ""}
+        detail={
+          all && all.cost_unknown > 0
+            ? t("logs.session.unpriced", "{count, plural, one {# request has no price} other {# requests have no price}}", { count: all.cost_unknown })
+            : undefined
+        }
+      />
+      <Stat
+        variant="tile"
+        label={common.requests()}
+        loading={loading}
+        value={all ? formatNumber(all.requests) : ""}
+        detail={all && all.failed > 0 ? t("logs.session.failedCount", "{count} failed", { count: formatNumber(all.failed) }) : counts}
+      />
+      <Stat
+        variant="tile"
+        label={common.tokens()}
+        loading={loading}
+        value={all ? formatTokens(tokensOf(all)) : ""}
+        detail={
+          all && input > 0 && all.cache_read_tokens > 0
+            ? t("logs.session.fromCache", "{share} of input read from the cache", { share: formatPercent(all.cache_read_tokens / input, 0) })
+            : undefined
+        }
+      />
+      <Stat
+        variant="tile"
+        label={t("logs.session.time", "Time")}
+        loading={loading}
+        value={all ? formatDuration(Date.parse(all.ended_at) - Date.parse(all.first_at)) : ""}
+        detail={all ? t("logs.session.startedAt", "Started {date}", { date: formatDate(all.first_at, { time: true }) }) : undefined}
+      />
+    </StatGroup>
+  );
+}
+
+/**
+ * One session of a client app such as Claude Code: what it took in all, and its prompts or its agents on one time axis, each a
  * click away from its requests.
  */
 export function SessionSummary({
@@ -123,82 +252,55 @@ export function SessionSummary({
 }) {
   const { client_prompt: _prompt, client_agent: _agent, client_request_class: _class, ...whole } = filters;
   const session = useQuery(logSessionsQuery(org, project, whole, "session"));
-  const [by, setBy] = useState<By>("prompt");
-  const groups = useQuery(logSessionsQuery(org, project, whole, by, "started"));
+  const prompts = useQuery(logSessionsQuery(org, project, whole, "prompt", "started"));
+  const agents = useQuery(logSessionsQuery(org, project, whole, "agent", "started"));
+  const [by, setBy] = useState<By>(filters.client_agent ? "agent" : "prompt");
   const all = session.data?.[0];
+  const sum = all ? amountOf(all) : 0;
+  const groups = by === "agent" ? agents : prompts;
+  const rows = groups.data ? (by === "agent" ? agentRows(groups.data, sum) : promptRows(groups.data, sum)) : [];
+  const chosen = by === "agent" ? filters.client_agent : filters.client_prompt;
   const label = t("logs.session.title", "Session {id}", { id: shortId(id) });
-  // The hint takes one short figure: a longer one runs over the title at phone width.
-  const hint = all ? cost(all) : session.isPending ? <Skeleton shape="word" className="w-64" /> : undefined;
-  const summary = all
-    ? t("logs.session.summary", "{totals} over {duration}", {
-        totals: totals(all),
-        duration: formatDuration(Date.parse(all.last_at) - Date.parse(all.first_at)),
-      })
-    : undefined;
-  let prompt = 0;
-  const items: ListItemData[] = (groups.data ?? []).map((g, i) => {
-    const title =
-      by === "agent"
-        ? agentLabel(g.id, g.agent_type)
-        : g.id
-          ? t("logs.session.promptNumber", "Prompt {n}", { n: formatNumber(++prompt) })
-          : t("logs.session.noPrompt", "Without a prompt");
-    const chosen = by === "agent" ? filters.client_agent === (g.id ?? undefined) && !!g.id : filters.client_prompt === g.id;
-    const parent = by === "agent" && g.parent_agent_id ? groups.data?.find((p) => p.id === g.parent_agent_id) : undefined;
-    const startedBy =
-      by === "agent" && g.parent_agent_id
-        ? [t("logs.session.startedBy", "Started by {agent}", { agent: agentLabel(g.parent_agent_id, parent?.agent_type) })]
-        : [];
-    return {
-      id: String(i),
-      textValue: title,
-      title: (
-        <span className="flex min-w-0 items-center gap-8">
-          <Text truncate>{title}</Text>
-          {chosen && <Badge>{t("logs.session.shown", "Shown")}</Badge>}
-        </span>
-      ),
-      subtitle: [totals(g), formatDate(g.first_at, { time: true }), ...startedBy, ...[...g.request_classes].sort(byKind).map(requestClassLabel)].join(" · "),
-      meta: cost(g),
-    };
-  });
-  const pick = (g: ClientGroupView) => {
-    if (by === "agent") onPick({ client_agent: g.id && filters.client_agent !== g.id ? g.id : undefined, client_prompt: undefined });
-    else onPick({ client_prompt: g.id && filters.client_prompt !== g.id ? g.id : undefined, client_agent: undefined });
+  const from = all ? Date.parse(all.first_at) : undefined;
+  const to = all ? Date.parse(all.ended_at) : undefined;
+  const pick = (row: string) => {
+    const next = row && chosen !== row ? row : undefined;
+    onPick(by === "agent" ? { client_agent: next, client_prompt: undefined } : { client_prompt: next, client_agent: undefined });
   };
   return (
-    <Collapsible defaultOpen title={label} hint={hint}>
-      <div className="flex flex-col gap-8">
-        {summary ? (
-          <Text as="p" variant="small" tone="secondary">
-            {summary}
-          </Text>
-        ) : (
-          session.isPending && <Skeleton shape="line" className="w-240 max-w-full" />
-        )}
-        <Segmented
-          size="sm"
-          aria-label={t("logs.session.groupBy", "Group the session's requests")}
-          value={by}
-          onValueChange={(v) => setBy(v === "agent" ? "agent" : "prompt")}
-          options={[
-            { value: "prompt", label: t("logs.session.byPrompt", "By prompt") },
-            { value: "agent", label: t("logs.session.byAgent", "By agent") },
-          ]}
-        />
-        {groups.isError ? (
-          <Text as="p" variant="small" tone="secondary">
-            {t("logs.session.failed", "The session's breakdown couldn't load.")}
-          </Text>
-        ) : (
-          <List
-            aria-label={by === "agent" ? t("logs.session.byAgent", "By agent") : t("logs.session.byPrompt", "By prompt")}
-            loading={groups.isPending}
-            items={groups.isPending ? LOADING : items}
-            empty={<Text tone="secondary">{t("logs.session.none", "No requests of this session in this range")}</Text>}
-            {...(groups.data ? { onOpen: (item: ListItemData) => pick(groups.data[Number(item.id)] as ClientGroupView) } : {})}
+    <Collapsible defaultOpen title={label} hint={all ? cost(all) : undefined}>
+      <div className="flex flex-col gap-16">
+        <SessionStats all={all} prompts={prompts.data?.filter((g) => g.id).length} agents={agents.data?.length} />
+        <div className="flex flex-col gap-8">
+          <Segmented
+            className="self-start"
+            size="sm"
+            aria-label={t("logs.session.groupBy", "Group the session's requests")}
+            value={by}
+            onValueChange={(v) => setBy(v === "agent" ? "agent" : "prompt")}
+            options={[
+              { value: "prompt", label: t("logs.session.byPrompt", "By prompt") },
+              { value: "agent", label: t("logs.session.byAgent", "By agent") },
+            ]}
           />
-        )}
+          {groups.isError ? (
+            <Text as="p" variant="small" tone="secondary">
+              {t("logs.session.failed", "The session's breakdown couldn't load.")}
+            </Text>
+          ) : (
+            <Waterfall
+              aria-label={by === "agent" ? t("logs.session.byAgent", "By agent") : t("logs.session.byPrompt", "By prompt")}
+              rows={rows}
+              loading={groups.isPending}
+              scale={from !== undefined && to !== undefined && to - from > CLOCK_FROM ? "clock" : "elapsed"}
+              from={from}
+              to={to}
+              selected={chosen ?? undefined}
+              onOpen={pick}
+              empty={t("logs.session.none", "No requests of this session in this range")}
+            />
+          )}
+        </div>
       </div>
     </Collapsible>
   );
