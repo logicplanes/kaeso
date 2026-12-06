@@ -23,13 +23,14 @@ export const BUDGETS = [
   // log's client session filters, which its address takes, and the gateway's messages about them. 0.8 kB are the
   // sidebar's head and foot: switchers with a 28px picture, a letter on each project's tile in the ink that keeps 4.5:1
   // on it, the quiet up link with its rail tooltip, the settings filter row, menus as wide as their row, and the watch
-  // that drops the scroll lines when the rows change.
+  // that drops the scroll lines when the rows change. 0.1 kB are the app for Mac's bridge in the shell (its appearance and
+  // the Switch item in the account menu) and the sidebar head's tooltip with a cut name.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.25,
+    ceiling: 220.35,
     languages: { de: 277.5, "zh-CN": 277 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
@@ -37,8 +38,9 @@ export const BUDGETS = [
   // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
   // Evals route (92 B), and 0.04 kB the names of the chunks the feedback dialog shares with pages. 0.15 kB are Vite 8.4's
   // preload helper and React Query 5.108.4, and 0.04 kB the request log's client session filters, as on the project overview.
-  // 0.6 kB are the sidebar's head and foot, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.05, languages: { de: 279.3, "zh-CN": 278.3 } },
+  // 0.6 kB are the sidebar's head and foot, and 0.05 kB the app for Mac's bridge and the head's tooltip, as on the project
+  // overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.1, languages: { de: 279.3, "zh-CN": 278.3 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
