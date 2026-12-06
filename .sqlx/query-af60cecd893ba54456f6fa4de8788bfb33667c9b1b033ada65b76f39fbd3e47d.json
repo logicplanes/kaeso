@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO kpmr_snapshot (id, fetched_at, source_url, content_hash, etag, format, data, model_count, last_attempt_at) VALUES (1, $1, $2, $3, $4, $5, ($6::text)::jsonb, $7, $1) ON CONFLICT (id) DO UPDATE SET fetched_at = $1, source_url = $2, content_hash = $3, etag = $4, format = $5, data = EXCLUDED.data, model_count = $7, last_attempt_at = $1, last_error = NULL, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Text",
+        "Bytea",
+        "Text",
+        "Bytea",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af60cecd893ba54456f6fa4de8788bfb33667c9b1b033ada65b76f39fbd3e47d"
+}
