@@ -43,6 +43,7 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [Tools](tools.md): Wählen Sie die MCP-Tools, die das Portal eines Projekts anbietet, wer sie aufruft, und verbinden Sie Clients.
 - [MCP-Server der Organisation](mcp-servers.md): Fügen Sie die MCP-Server der Organisation hinzu, melden Sie sich an und prüfen Sie die Tools, die sie ändern.
 - [Eigene Anbieter](custom-providers.md): Fügen Sie einen eigenen Server, etwa ein selbst betriebenes vLLM oder einen internen Proxy, als Anbieter hinzu.
+- [Selbst betriebene Modellserver](model-servers.md): Sehen Sie, was Kaeso über Ollama, vLLM, llama.cpp und andere Server weiß, und erreichen Sie einen neben dem Gateway.
 - [Organisationen und Projekte](organizations-and-projects.md): Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
 - [Mitglieder und Rollen](members-and-roles.md): Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten.
 - [Nutzung teilen](share-usage.md): Teilen Sie schreibgeschützte Links zu Nutzung, Mitgliedsstatistiken und Budgets mit Personen ohne Konto.

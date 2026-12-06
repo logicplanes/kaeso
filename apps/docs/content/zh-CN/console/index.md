@@ -43,6 +43,7 @@ order: 2
 - [工具](tools.md)：选择项目门户提供的 MCP 工具，决定谁可以调用它们，并连接客户端。
 - [组织的 MCP 服务器](mcp-servers.md)：添加组织的 MCP 服务器，登录这些服务器，并审核它们变更的工具。
 - [自定义服务商](custom-providers.md)：将您自己的服务器，例如自托管的 vLLM 或内部代理，添加为服务商。
+- [自托管模型服务器](model-servers.md)：了解 Kaeso 对 Ollama、vLLM、llama.cpp 等服务器的支持，并访问网关所在机器上的服务器。
 - [组织和项目](organizations-and-projects.md)：创建组织和项目，连接单点登录，并管理它们的设置。
 - [成员和角色](members-and-roles.md)：邀请成员，为其分配角色和权限，并创建服务账号。
 - [分享用量](share-usage.md)：与没有账户的人分享用量、成员统计和预算的只读链接。

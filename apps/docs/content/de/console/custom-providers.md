@@ -9,7 +9,7 @@ Ein eigener Anbieter ist ein Server, den Ihre Organisation selbst hinzufügt, et
 ## Eigenen Anbieter hinzufügen
 
 1. Öffnen Sie unter **Anbieter** den Reiter **Eigene Anbieter** und wählen Sie **Eigenen Anbieter hinzufügen**.
-2. Wählen Sie, was auf dem Server läuft, etwa **vLLM**, **Ollama** oder **LM Studio** ([Server-Software](#server-software)), oder **Anderer Server oder Proxy**, und wählen Sie **Weiter**.
+2. Wählen Sie, was auf dem Server läuft, etwa **vLLM**, **Ollama** oder **LM Studio** ([Server-Software](model-servers.md#server-software)), oder **Anderer Server oder Proxy**, und wählen Sie **Weiter**.
 3. Geben Sie die **Basis-URL** des Servers ein, etwa `https://vllm.example.com/v1`, und seinen **API-Schlüssel**. Lassen Sie den Schlüssel leer für einen Server, der keinen nimmt.
 4. Wählen Sie **Einstellungen erkennen**. Kaeso fragt den Server, wie es ihn aufruft ([was Kaeso erkennt](#was-kaeso-erkennt)).
 5. Prüfen Sie, was Kaeso gefunden hat: den **Name**, die **ID**, die **Basis-URL**, den **Server**, das **API-Format**, ob er **Liefert auch Embeddings** oder **Zählt Tokens** und wie er seinen **Schlüssel** nimmt. Ändern Sie, was nicht stimmt.
@@ -49,7 +49,7 @@ Kaeso wählt das Format, das es erkennt. Wenn Sie es ändern, wählen Sie das Fo
 - **Liefert auch Embeddings:** an, wenn der Server `POST /v1/embeddings` im Format von OpenAI beantwortet. Seine Embedding-Modelle bedienen dann `/v1/embeddings`.
 - **Zählt Tokens:** Nur Responses und Messages haben einen Endpunkt für Token-Zählungen, `/v1/responses/input_tokens` und `/v1/messages/count_tokens`. Lassen Sie es nur an, wenn Ihr Server ihn beantwortet. Sonst beantwortet Kaeso Zählanfragen für seine Modelle mit einer eigenen Schätzung ([Token-Zählung](../concepts/providers.md)).
 
-Bei **Anderer Server oder Proxy** spricht Kaeso das reine Format. Es weiß, wie jeder eingebaute Anbieter von seinem Format abweicht, etwa welche Felder Mistral ablehnt, aber das kann es von Ihrem Server nicht wissen. Ein Feld, das Ihr Server nicht annimmt, kommt als Fehler Ihres Servers zurück. Bei Software, die Kaeso kennt, passt es Anfragen an wie bei einem eingebauten Anbieter ([Server-Software](#server-software)). Ein Feld, das das Format nicht tragen kann, lehnt Kaeso ab wie bei jedem Anbieter ([was Kaeso ablehnt](../concepts/format-translation.md#was-kaeso-ablehnt)).
+Bei **Anderer Server oder Proxy** spricht Kaeso das reine Format. Es weiß, wie jeder eingebaute Anbieter von seinem Format abweicht, etwa welche Felder Mistral ablehnt, aber das kann es von Ihrem Server nicht wissen. Ein Feld, das Ihr Server nicht annimmt, kommt als Fehler Ihres Servers zurück. Bei Software, die Kaeso kennt, passt es Anfragen an wie bei einem eingebauten Anbieter ([Server-Software](model-servers.md#server-software)). Ein Feld, das das Format nicht tragen kann, lehnt Kaeso ab wie bei jedem Anbieter ([was Kaeso ablehnt](../concepts/format-translation.md#was-kaeso-ablehnt)).
 
 ## Medien-APIs
 
@@ -90,60 +90,13 @@ Eine Zeile mit **Keine Bilder** steht für einen Server, dessen Platz für Bilde
 
 ## Server-Software
 
-Kaeso weiß, wie die Inferenz-Server unten von dem Format abweichen, das sie sprechen. Ein eigener Anbieter, der seinen **Server** nennt, erhält diese Anpassungen bei jeder Anfrage, und die Konsole zeigt das Zeichen der Software überall, wo der Anbieter erscheint (SGLang und MLX LM zeigen stattdessen das Anbietersymbol):
-
-- `developer`-Nachrichten kommen als `system`-Nachrichten an, denn die Chat-Vorlage eines Modells kennt oft nur `system`. Die Vorlagen von Qwen verwerfen eine `developer`-Nachricht kommentarlos.
-- Das Ausgabelimit einer App geht als `max_tokens`, das jeder von ihnen liest; Ollama ignoriert `max_completion_tokens`.
-- Die ID des Endnutzers bleibt draußen, ebenso ein Prompt-Cache-Schlüssel von Codex, den diese Server nicht nutzen.
-- Das Reasoning eines Modells, in dem Feld, in das die Software es schreibt, erreicht Apps in jedem Format: Claude Code sieht es als Thinking-Blöcke, und Kaeso schickt es in späteren Runden im selben Feld zurück.
-- Ein Prompt, der länger ist als der Kontext des Modells, erreicht Apps als zu langer Prompt, sodass Claude Code das Gespräch komprimiert und eine [Alias-Route](../concepts/alias-routes.md) auf ein Modell mit größerem Kontext ausweichen kann. Kaeso kennt die Meldung von vLLM, SGLang, llama.cpp, LMDeploy und den Servern, die auf ihnen aufbauen.
-
-| Server | Erkannt an | Lauscht auf | Hinweise |
-| --- | --- | --- | --- |
-| Docker Model Runner | Besitzer `docker` | `12434`, unter `/engines` | Geben Sie die Basis-URL mit `/engines` an, etwa `http://host.docker.internal:12434/engines`. |
-| Jan | Besitzer `llama.cpp`, `mlx` oder `remote` | `1337` | Schalten Sie den lokalen API-Server in den Einstellungen von Jan ein; für jede Adresse außer `127.0.0.1` braucht er einen Schlüssel. |
-| KoboldCpp | Besitzer `koboldcpp` | `5001` | `--password` setzt einen Schlüssel. |
-| llama.cpp | Header `server: llama.cpp`, Besitzer `llamacpp` | `9931` seit v0.7.0, `8080` in llamafile | `--host 0.0.0.0` für andere Rechner, `--api-key` für einen Schlüssel. Reasoning ist standardmäßig an. |
-| LM Studio | Besitzer `organization_owner` | `1234` | Schalten Sie **Serve on Local Network** für andere Rechner ein und **Require Authentication** für einen Schlüssel. |
-| LMDeploy | Besitzer `lmdeploy` | `23333` | `--api-keys` setzt Schlüssel, `--reasoning-parser` und `--tool-call-parser` schalten Reasoning und Tools ein. |
-| LocalAI | `/version` | `8080` | `LOCALAI_API_KEY` setzt einen Schlüssel. |
-| MLX LM | nicht erkennbar | `8080` | `mlx_lm.server` bietet nur Chat Completions. |
-| NVIDIA NIM | nicht erkennbar | `8000` | Wählen Sie es von Hand. Die gehostete API von NVIDIA ist der eingebaute Anbieter [NVIDIA](../concepts/supported-providers.md). |
-| Ollama | `/api/version` | `11434` | `OLLAMA_HOST=0.0.0.0` für andere Rechner. Ollama nimmt keinen Schlüssel, wählen Sie also **Kein Schlüssel**. Kaeso lehnt `logit_bias` ab, das Ollama ignoriert. |
-| SGLang | Besitzer `sglang` | `30000` | `--api-key` setzt einen Schlüssel, `--reasoning-parser` und `--tool-call-parser` schalten Reasoning und Tools ein. |
-| TabbyAPI | Besitzer `tabbyAPI` | `5000` | Braucht einen Schlüssel aus `api_tokens.yml`, außer `disable_auth` ist gesetzt. |
-| Text Generation Inference | `/info` | `3000`, `80` in seinem Image | Nur Chat Completions, ohne Reasoning. Kaeso lehnt `logit_bias` ab, das es ignoriert. Hugging Face entwickelt es nicht mehr weiter. |
-| vLLM | Besitzer `vllm` | `8000` | `--api-key` setzt einen Schlüssel, `--reasoning-parser` schaltet Reasoning ein, `--enable-auto-tool-choice --tool-call-parser <parser>` schaltet Tools ein. Nimmt Videos als `video_url`. |
-| Xinference | Besitzer `xinference` | `9997` | Verlangt einen Schlüssel, außer `XINFERENCE_AUTH_ADVANCED=false`. |
-
-Ein Server, der sich nicht erkennen lässt, oder einer hinter einem Proxy erhält seine Software, wenn Sie sie im ersten Schritt oder unter **Bearbeiten** wählen. Andere Software ändert, wie Kaeso mit dem Server spricht, nie, wohin es Anfragen sendet.
-
-### Einen Server auf dem Rechner des Gateways erreichen
-
-Das Gateway läuft in einem Container, in dem `localhost` der Container selbst ist. Ein Server auf demselben Rechner ist unter `host.docker.internal` erreichbar, etwa `http://host.docker.internal:11434` für Ollama, und muss auf mehr als der Loopback-Adresse lauschen. Docker Desktop kennt diesen Namen; unter Linux fügen Sie ihn dem Gateway in `compose.override.yaml` hinzu:
-
-```yaml title="compose.override.yaml"
-services:
-  gateway:
-    extra_hosts:
-      - host.docker.internal:host-gateway
-    environment:
-      KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS: 172.17.0.1/32
-```
-
-Die Adresse gehört zu einem privaten Netz, also muss die Installation sie erlauben ([Adressen, die Kaeso erreicht](#adressen-die-kaeso-erreicht)). Dieser Befehl gibt die Adresse aus, die `host.docker.internal` für das Gateway hat:
-
-```bash
-docker run --rm --add-host host.docker.internal:host-gateway alpine getent hosts host.docker.internal
-```
-
-Tragen Sie diese Adresse mit `/32` in `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS` ein und übernehmen Sie die Änderung mit `docker compose up -d --wait`.
+Ein eigener Anbieter, der seinen **Server** nennt, etwa Ollama, vLLM oder llama.cpp, bekommt die Eigenheiten dieser Software bei jeder Anfrage berücksichtigt. [Selbst betriebene Modellserver](model-servers.md) listet die Server, die Kaeso kennt, ihre Ports und Schlüssel, und wie Sie einen Server auf dem Rechner des Gateways erreichen.
 
 ## Was Kaeso nicht wissen kann
 
 KPMR kennt Ihren Server nicht, und eine Modellliste nennt nur wenige Werte eines Modells. Wenn Sie ein Modell hinzufügen, trägt Kaeso ein, was es findet, und Sie geben den Rest an:
 
-- **Preise.** Ein- und Ausgabepreis, und Cache-Preise, wenn der Server zwischengespeicherte Tokens meldet. Bei einem Anbieter, der seine [Server-Software](#server-software) nennt, beginnen sie bei `0`, denn die Software berechnet nichts pro Token; setzen Sie eigene, um Budgets mit der Hardware zu belasten. Sonst trägt Kaeso sie nie ein, denn ein Preis in KPMR ist der eines anderen Anbieters. Es berechnet jede Anfrage zu diesen Preisen und hält Budgets an ihnen fest ([Limits und Budgets](limits-and-budgets.md)). Setzen Sie `0` für einen Server, den Sie nicht pro Token bezahlen.
+- **Preise.** Ein- und Ausgabepreis, und Cache-Preise, wenn der Server zwischengespeicherte Tokens meldet. Bei einem Anbieter, der seine [Server-Software](model-servers.md#server-software) nennt, beginnen sie bei `0`, denn die Software berechnet nichts pro Token; setzen Sie eigene, um Budgets mit der Hardware zu belasten. Sonst trägt Kaeso sie nie ein, denn ein Preis in KPMR ist der eines anderen Anbieters. Es berechnet jede Anfrage zu diesen Preisen und hält Budgets an ihnen fest ([Limits und Budgets](limits-and-budgets.md)). Setzen Sie `0` für einen Server, den Sie nicht pro Token bezahlen.
 - **Limits.** Das Kontextfenster und das Ausgabelimit, aus der Modellliste oder sonst vom gleichnamigen Modell in KPMR. Die Liste nennt das Kontextfenster so, wie vLLM, SGLang und TabbyAPI es schreiben (`max_model_len`), wie llama.cpp (`meta.n_ctx`, der Kontext, mit dem der Server läuft) und wie Docker Model Runner (`dmr.context_window`). Kaeso nutzt sie für Budgets und um das Ausgabelimit zu ergänzen, das Messages verlangt.
 - **Fähigkeiten.** Eingaben, Ausgaben, Tool-Aufrufe, Reasoning, strukturierte Ausgabe, Temperatur und Aufwandsstufen, vom gleichnamigen Modell in KPMR. Eine Anfrage, die eine Fähigkeit braucht, die das Modell nicht hat, lehnt Kaeso ab, bevor es Ihren Server aufruft.
 

@@ -43,6 +43,7 @@ The page ends with links to the website, the documentation, the changelog and th
 - [Tools](tools.md): Choose the MCP tools a project's portal offers, decide who may call them, and connect clients.
 - [Organization MCP servers](mcp-servers.md): Add the organization's MCP servers, sign in to them and review the tools they change.
 - [Custom providers](custom-providers.md): Add a server of your own, such as a self-hosted vLLM or an internal proxy, as a provider.
+- [Self-hosted model servers](model-servers.md): See what Kaeso knows about Ollama, vLLM, llama.cpp and other servers, and reach one beside the gateway.
 - [Organizations and projects](organizations-and-projects.md): Create organizations and projects, connect single sign-on, and manage their settings.
 - [Members and roles](members-and-roles.md): Invite people, give them roles and rights, and create service accounts.
 - [Share usage](share-usage.md): Share read-only links to usage, member stats and budgets with people without an account.
