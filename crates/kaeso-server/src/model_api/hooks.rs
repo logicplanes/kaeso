@@ -163,6 +163,12 @@ pub struct Refusal {
 }
 
 pub trait Limits: Send + Sync + std::fmt::Debug {
+    // Whether a request still needs admission when none of its project's limits, as loaded at its
+    // start, counts it: a limiter that keeps limits of its own, as a test's may, needs it.
+    fn admits_unlimited(&self) -> bool {
+        true
+    }
+
     fn admit<'a>(
         &'a self,
         state: &'a AppState,
@@ -183,6 +189,10 @@ pub trait Limits: Send + Sync + std::fmt::Debug {
 pub struct NoLimits;
 
 impl Limits for NoLimits {
+    fn admits_unlimited(&self) -> bool {
+        false
+    }
+
     fn admit<'a>(
         &'a self,
         _state: &'a AppState,

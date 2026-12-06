@@ -693,32 +693,42 @@ pub const COST_HEADER: &str = "kaeso-cost";
 
 // What a reply's usage object says the request cost: the provider's own figure never reaches an
 // app, and Kaeso's goes to whoever may see the project's costs, unless the project turned it off.
-async fn shown_cost(
+fn shown_cost(
     state: &AppState,
+    settings: &response_cache::Settings,
     outcome: &Outcome,
     cached: bool,
 ) -> Option<crate::services::usage::ShownCost> {
     use crate::services::exchange_rates::Money;
     let sees = outcome.source.from_console() || outcome.sees_cost;
-    let caller = outcome.caller.as_ref().filter(|_| sees)?;
-    let currency = response_cache::usage_cost_currency(state, caller.project_id).await?;
-    let local = Some(Money::of(state, &currency)).filter(|m| !m.is_usd());
+    outcome.caller.as_ref().filter(|_| sees)?;
+    let currency = settings.usage_cost_currency()?;
+    let local = Some(Money::of(state, currency)).filter(|m| !m.is_usd());
     crate::services::usage::ShownCost::of(outcome, cached, local)
 }
 
 // A whole reply says what its request log records, so it is priced once the usage is recorded,
 // from the usage the log prices: Kaeso's estimate where the provider left counts out, with the
 // searches it held.
-async fn reply_pricer(state: &AppState, outcome: &Outcome, cached: bool) -> kaeso_codecs::Pricer {
-    let shown = shown_cost(state, outcome, cached).await;
+fn reply_pricer(
+    state: &AppState,
+    settings: &response_cache::Settings,
+    outcome: &Outcome,
+    cached: bool,
+) -> kaeso_codecs::Pricer {
+    let shown = shown_cost(state, settings, outcome, cached);
     let usage = crate::services::usage::costed(outcome).0;
     kaeso_codecs::Pricer::fixed(shown.and_then(|s| s.cost(&usage)))
 }
 
 // A stream's cost follows the usage it ends with; a stream without one leaves the cost out, as
 // Kaeso estimates its counts only after the app has the end.
-async fn stream_pricer(state: &AppState, outcome: &Outcome) -> kaeso_codecs::Pricer {
-    match shown_cost(state, outcome, false).await {
+fn stream_pricer(
+    state: &AppState,
+    settings: &response_cache::Settings,
+    outcome: &Outcome,
+) -> kaeso_codecs::Pricer {
+    match shown_cost(state, settings, outcome, false) {
         Some(shown) => kaeso_codecs::Pricer::new(move |usage| shown.cost(usage)),
         None => kaeso_codecs::Pricer::fixed(None),
     }
@@ -1398,7 +1408,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             .is_some_and(|ct| kaeso_codecs::multipart::form_boundary(ct).is_ok());
     let limit = max_body;
     let reading = Instant::now();
-    let ((read, upload), ()) = tokio::join!(
+    let ((read, upload), mut pre) = tokio::join!(
         async {
             let read = crate::http::body::read(body, limit).await;
             (read, reading.elapsed())
@@ -1412,7 +1422,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         .or(caller.user_id)
         .or(caller.service_account_id)
         .unwrap_or(caller.project_id);
-    let kept = crate::services::logs::keeps(state, caller.project_id).await;
+    let kept = pre.kept;
     // `kaeso-log-content: off` keeps one request's content out of a project that logs it; it
     // never turns content on.
     let (keep_content, keep_media) = if content_off(&headers).map_err(at(Stage::Request))? {
@@ -1652,14 +1662,21 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
 
     let timeout = requested_timeout(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
 
-    let models = project_models(
-        state,
-        caller.project_id,
-        caller.key_id,
-        caller.service_account_id,
-    )
-    .await
-    .map_err(|e| Failure::new(e, Stage::Catalogue))?;
+    let models = match pre
+        .models
+        .take()
+        .filter(|m| m.knows(caller.key_id, caller.service_account_id))
+    {
+        Some(m) => m,
+        None => project_models(
+            state,
+            caller.project_id,
+            caller.key_id,
+            caller.service_account_id,
+        )
+        .await
+        .map_err(|e| Failure::new(e, Stage::Catalogue))?,
+    };
     let target = match &alias {
         Some(a) => Resolved::Alias(a),
         None => models
@@ -1700,8 +1717,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         && let Request::Generate(g) | Request::CountTokens(g) = &mut req
         && kaeso_codecs::openai_responses::has_message_reference(g)
     {
-        let keeps_text =
-            crate::services::response_cache::stores_responses(state, caller.project_id).await;
+        let keeps_text = pre.responses.stores_responses();
         let resolved = if keeps_text {
             continuity::resolve_messages(state, caller.key_id, g).await
         } else {
@@ -1747,6 +1763,8 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         timeout,
         guards: guards.as_ref(),
         restored_text,
+        limits: pre.limits.as_ref(),
+        responses: &pre.responses,
     };
     match target {
         Resolved::Model(entry, _) => {
@@ -1776,16 +1794,31 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
 // wait for each load in turn. Each one is looked up beside the others while the body arrives, so
 // a load runs for every entry that ran out, and one still cached costs a look in memory; the
 // steps below then find them, and report a load that failed as they always did.
-async fn preload(state: &AppState, org: Uuid, project: Uuid) {
+// What a request reads of its project, loaded together while its body arrives and read from here
+// after, so that each is looked up once.
+struct Preloaded {
+    kept: crate::services::logs::Kept,
+    models: Option<Arc<ProjectModels>>,
+    limits: Option<crate::services::limits::Applying>,
+    responses: response_cache::Settings,
+}
+
+async fn preload(state: &AppState, org: Uuid, project: Uuid) -> Preloaded {
     Box::pin(async {
-        let _ = tokio::join!(
+        let (kept, models, limits, responses) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project),
-            response_cache::active(state, project),
+            response_cache::settings_of(state, project),
         );
+        Preloaded {
+            kept,
+            models: models.ok(),
+            limits: limits.ok(),
+            responses,
+        }
     })
-    .await;
+    .await
 }
 
 // The request phase: the project's guardrails see the decoded request once, before the response
@@ -1908,6 +1941,9 @@ struct Shared<'a> {
     guards: Option<&'a Guards>,
     // The bytes of text put back for references before the guardrails, which the provider bills.
     restored_text: usize,
+    // The project's limits as loaded when the request started; none when they couldn't be read.
+    limits: Option<&'a crate::services::limits::Applying>,
+    responses: &'a response_cache::Settings,
 }
 
 // A project's guardrails and what they are told about the request, for the reply phase.
@@ -2472,6 +2508,7 @@ async fn attempt(
         keep_content,
         request_bytes,
         timeout,
+        responses,
         ..
     } = *sh;
     let retained = |copies: u64| sh.retained(copies);
@@ -2739,8 +2776,7 @@ async fn attempt(
     let streams_upstream = chatgpt.is_some() || output_cap.is_some();
 
     // Whether to keep reasoning follows what the app sent: Kaeso itself may send `store: false`.
-    let keeps_text = ingress == DialectId::OpenAiResponses
-        && crate::services::response_cache::stores_responses(state, caller.project_id).await;
+    let keeps_text = ingress == DialectId::OpenAiResponses && responses.stores_responses();
     let carry = continuity::carry(
         state,
         caller.key_id,
@@ -2780,62 +2816,75 @@ async fn attempt(
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
     let searches = provider_run.as_ref().map_or(0, |run| run.searches);
     rec.outcome().searches_held = searches;
-    let worst = WorstCase::running(
-        &req,
-        request_bytes,
-        keeping
-            .as_ref()
-            .map_or(
-                0,
-                crate::services::stored_responses::Keeping::earlier_tokens,
-            )
-            .saturating_add(restored_tokens),
-        &eff.fields,
-        &eff.provider,
-        provider_run.clone().unwrap_or_default(),
-    );
-    let (worst, spend_bounded) = match &req {
-        Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
-        _ => (worst, worst.bounded),
-    };
-    let admission = Admission {
-        request_id: rec.outcome().request_id,
-        caller: caller.clone(),
-        catalogue_model_id: entry.id,
-        model_id: eff.model_id.clone(),
-        provider: super::hooks::Serving::of(&eff.provider),
-        kind,
-        at: rec.outcome().started_at,
-        timeout: timeouts.request,
-        worst,
-        spend_bounded,
-        unpriced: kaeso_core::cost::unpriced_model(
-            &eff.fields,
-            &entry.overrides,
-            if heard {
-                RequestKind::Transcription
-            } else {
-                kind
-            },
-            &eff.model_id,
-        )
-        .or(provider_run.err()),
-        sends_audio: match &req {
-            Request::Transcription(_) => true,
-            Request::Speech(s) => s.audio.is_some(),
-            Request::Generate(_) => heard,
-            _ => false,
-        },
-        runs_searches: searches > 0,
-    };
     if !rec.admitted {
-        rec.reservation = match state.limits.admit(state, &admission).await {
-            Ok(held) => held,
-            Err(refusal) => {
-                rec.found_limits(refusal.left.as_slice());
-                return Err(fail(Stage::Limits)(limited(refusal)));
-            }
-        };
+        // Admission has nothing to check when none of the project's limits counts the request, so
+        // the worst case it would hold is not worked out.
+        let unlimited = !state.limits.admits_unlimited()
+            && sh.limits.is_some_and(|all| {
+                all.admitting(
+                    caller,
+                    kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id()),
+                    timeouts.request,
+                )
+                .is_empty()
+            });
+        if !unlimited {
+            let worst = WorstCase::running(
+                &req,
+                request_bytes,
+                keeping
+                    .as_ref()
+                    .map_or(
+                        0,
+                        crate::services::stored_responses::Keeping::earlier_tokens,
+                    )
+                    .saturating_add(restored_tokens),
+                &eff.fields,
+                &eff.provider,
+                provider_run.clone().unwrap_or_default(),
+            );
+            let (worst, spend_bounded) = match &req {
+                Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
+                _ => (worst, worst.bounded),
+            };
+            let admission = Admission {
+                request_id: rec.outcome().request_id,
+                caller: caller.clone(),
+                catalogue_model_id: entry.id,
+                model_id: eff.model_id.clone(),
+                provider: super::hooks::Serving::of(&eff.provider),
+                kind,
+                at: rec.outcome().started_at,
+                timeout: timeouts.request,
+                worst,
+                spend_bounded,
+                unpriced: kaeso_core::cost::unpriced_model(
+                    &eff.fields,
+                    &entry.overrides,
+                    if heard {
+                        RequestKind::Transcription
+                    } else {
+                        kind
+                    },
+                    &eff.model_id,
+                )
+                .or(provider_run.err()),
+                sends_audio: match &req {
+                    Request::Transcription(_) => true,
+                    Request::Speech(s) => s.audio.is_some(),
+                    Request::Generate(_) => heard,
+                    _ => false,
+                },
+                runs_searches: searches > 0,
+            };
+            rec.reservation = match state.limits.admit(state, &admission).await {
+                Ok(held) => held,
+                Err(refusal) => {
+                    rec.found_limits(refusal.left.as_slice());
+                    return Err(fail(Stage::Limits)(limited(refusal)));
+                }
+            };
+        }
         rec.admitted = true;
         let left = std::mem::take(&mut rec.reservation.left);
         rec.found_limits(&left);
@@ -3029,11 +3078,7 @@ async fn attempt(
     // A retry or a stored response goes to its provider, which an answer from the cache would
     // skip; a stored one is counted as passing the cache by.
     let cached = if again.is_some() || keeping.is_some() {
-        if keeping.is_some()
-            && response_cache::active(state, caller.project_id)
-                .await
-                .is_some()
-        {
+        if keeping.is_some() && responses.active(state).is_some() {
             rec.outcome().response_cache = Some(Verdict::Bypass);
             response_cache::count_lookup(Verdict::Bypass);
         }
@@ -3043,17 +3088,20 @@ async fn attempt(
             state,
             rec,
             headers,
-            response_cache::Request {
-                org: caller.org_id,
-                project: caller.project_id,
-                kind,
-                dialect: plan.dialect,
-                provider: eff.provider.id(),
-                entry: entry.id,
-                model: &eff.model_id,
-                encoded: &encoded,
-                cut: cut_key.as_deref(),
-            },
+            (
+                response_cache::Request {
+                    org: caller.org_id,
+                    project: caller.project_id,
+                    kind,
+                    dialect: plan.dialect,
+                    provider: eff.provider.id(),
+                    entry: entry.id,
+                    model: &eff.model_id,
+                    encoded: &encoded,
+                    cut: cut_key.as_deref(),
+                },
+                responses.active(state),
+            ),
             stream,
         )
         .await
@@ -3078,7 +3126,7 @@ async fn attempt(
                 .with_created_at(
                     u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
                 )
-                .with_pricer(reply_pricer(state, rec.outcome(), true).await);
+                .with_pricer(reply_pricer(state, responses, rec.outcome(), true));
             return replay(state, rec, stored, &encode_ctx, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply));
@@ -3381,7 +3429,7 @@ async fn attempt(
             {
                 r.usage = usage.clone();
             }
-            encode_ctx.pricer = Some(reply_pricer(state, rec.outcome(), false).await);
+            encode_ctx.pricer = Some(reply_pricer(state, responses, rec.outcome(), false));
             let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
             keep_and_answer(state, rec, reply, out, carry, &served)
                 .await
@@ -3389,7 +3437,7 @@ async fn attempt(
         }
         ResponseBody::Stream(mut chunks) if success => {
             ectx.preserve_wire = ingress == plan.dialect;
-            encode_ctx.pricer = Some(stream_pricer(state, rec.outcome()).await);
+            encode_ctx.pricer = Some(stream_pricer(state, responses, rec.outcome()));
             let media_type = dispatch::stream_media_type(ingress, &encode_ctx);
             let is_sse = media_type.starts_with("text/event-stream");
             let checks_replies = kind == RequestKind::Generate
@@ -3814,7 +3862,7 @@ async fn attempt(
                 g.restore(&mut reply);
             }
             record_usage(rec, &reply, counter).await;
-            encode_ctx.pricer = Some(reply_pricer(state, rec.outcome(), false).await);
+            encode_ctx.pricer = Some(reply_pricer(state, responses, rec.outcome(), false));
             let (reply, out, media_type) = off_thread(size, move || {
                 let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
                 let media_type = dispatch::response_media_type(ingress, &reply, &encode_ctx);
@@ -4470,7 +4518,7 @@ async fn consult_cache(
     state: &AppState,
     rec: &mut Recording,
     headers: &HeaderMap,
-    request: response_cache::Request<'_>,
+    (request, active): (response_cache::Request<'_>, Option<response_cache::Active>),
     stream: bool,
 ) -> Consulted {
     let directive = response_cache::directive(headers);
@@ -4479,7 +4527,7 @@ async fn consult_cache(
     } else {
         Consulted::Skip
     };
-    let Some(active) = response_cache::active(state, request.project).await else {
+    let Some(active) = active else {
         return skip;
     };
     let decided = |rec: &mut Recording, v: Verdict| {
