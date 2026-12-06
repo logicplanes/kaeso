@@ -232,3 +232,20 @@ test("the command line writes the manifest from the digest files, the migrations
     rmSync(repo.dir, { recursive: true, force: true });
   }
 });
+
+test("the app for Mac goes on the GitHub release before it is published, since a published release takes no more files", () => {
+  const workflow = readFileSync(join(here, "..", ".github", "workflows", "release.yml"), "utf8");
+  const release = workflow.slice(workflow.indexOf("\n  github-release:"), workflow.indexOf("\n  app-for-mac:"));
+  assert.match(release, /\n {4}needs: \[[^\]]*\bapp-for-mac\b[^\]]*\]\n/);
+  assert.match(release, /name: app-for-mac\n/);
+  assert.match(release, /subject-path: \$\{\{ runner\.temp \}\}\/app\/Kaeso-\$\{\{ needs\.validate\.outputs\.version \}\}\.dmg/);
+  const collect = release.indexOf('cp "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" "$assets/"');
+  const publish = release.indexOf("--draft=false");
+  assert.ok(collect > 0 && publish > collect, "the disk image is collected before the release is published");
+  // A draft made by hand keeps its appcast.xml instead of the latest release's.
+  assert.ok(release.indexOf("grep -qxF appcast.xml") < release.indexOf("gh release download --repo"));
+  // Only the GitHub release job writes to the release, so nothing uploads after it is published.
+  const uploads = workflow.split("\n").filter((line) => line.includes("gh release upload"));
+  assert.equal(uploads.length, 1);
+  assert.ok(release.includes(uploads[0]));
+});
