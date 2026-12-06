@@ -302,7 +302,7 @@ function Latest({ u, latest }: { u: UpdatesView; latest: ReleaseView }) {
             collapseAfter={0}
           />
         ) : (
-          (u.updater.state === "outdated" || skipped(u)) && (
+          (u.updater.state === "outdated" || skipped(u) || !installsByItself(u)) && (
             <CodeBlock
               title={t("instance.updates.updateOnceTitle", "Update once with the installer, in the install's folder")}
               lang="bash"

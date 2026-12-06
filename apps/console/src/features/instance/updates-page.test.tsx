@@ -453,6 +453,22 @@ describe("instance updates page", () => {
     expect(screen.getByText("When updates install by themselves, in UTC time.")).toBeInTheDocument();
   });
 
+  it("leaves a release found before checks were turned off to an admin, with the installer command that updates once", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ settings: updateSettings({ check: false, next_auto_update_at: null }) }));
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("40.4.3 available")).toBeInTheDocument();
+    expect(screen.queryByText("40.4.3 installs next")).not.toBeInTheDocument();
+    expect(screen.getByText("Checking is off in the gateway's configuration.")).toBeInTheDocument();
+    expect(screen.getByText("Update once with the installer, in the install's folder")).toBeInTheDocument();
+    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 40.4.3");
+    const nav = await screen.findByRole("navigation", { name: "Settings" }).catch(() => screen.findByRole("complementary", { name: "Settings" }));
+    const link = await within(nav).findByRole("link", { name: /Updates/ });
+    await waitFor(() => expect(within(link).getByText("New")).toBeInTheDocument());
+    expect(requests("POST", "instance/updates/apply")).toHaveLength(0);
+  });
+
   it("shows what's new in the running version again", async () => {
     signedIn();
     on("GET", "instance/updates", updates());

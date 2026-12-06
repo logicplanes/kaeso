@@ -11,7 +11,7 @@ export function skipped(u: UpdatesView): boolean {
 }
 
 export function waitsForAdmin(u: UpdatesView): boolean {
-  return !!u.latest && u.job?.state !== "running" && (!u.can_apply || skipped(u));
+  return !!u.latest && u.job?.state !== "running" && (!u.can_apply || skipped(u) || !installsByItself(u));
 }
 
 export function installsByItself(u: UpdatesView): boolean {

@@ -189,6 +189,10 @@ describe("the About page for instance admins", () => {
     await waitFor(() => expect(status()).toHaveTextContent(/^StatusKaeso is up to date$/));
     queryClient.setQueryData(updatesQuery.queryKey, updates({ settings: updateSettings({ check: false }) }));
     await waitFor(() => expect(status(), "with checks off nothing installs by itself").toHaveTextContent(/^StatusKaeso is up to date$/));
+    queryClient.setQueryData(updatesQuery.queryKey, available({ settings: updateSettings({ check: false, next_auto_update_at: null }) }));
+    await waitFor(() =>
+      expect(status(), "a release found before checks were turned off waits for an admin").toHaveTextContent(/^StatusKaeso 40\.4\.3 is available New$/),
+    );
   });
 
   it("says when Kaeso is up to date, hasn't looked yet, or is updating", async () => {
