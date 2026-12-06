@@ -4,6 +4,8 @@ use tracing_subscriber::fmt::format::FmtSpan;
 
 use crate::config::{LogConfig, LogFormat};
 
+mod span_fields;
+
 #[derive(Debug, thiserror::Error)]
 pub enum TelemetryError {
     #[error("KAESO_LOG_LEVEL (log.level) is not a valid filter: {0}")]
@@ -28,6 +30,7 @@ pub fn init_logging(config: &LogConfig) -> Result<(), TelemetryError> {
             .flatten_event(true)
             .with_current_span(true)
             .with_span_list(false)
+            .fmt_fields(span_fields::SpanFields)
             .try_init(),
         LogFormat::Text => builder.try_init(),
     };
