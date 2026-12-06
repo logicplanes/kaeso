@@ -53,7 +53,7 @@ At the foot of the selector, **Try the demo** adds Kaeso's read-only demo, and *
 
 ## Switch between instances
 
-Press ⇧⌘O, or choose **Switch instance…** in the menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Return. Esc takes you back to the instance you came from, which the list marks **Current**.
+Press ⇧⌘O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Return. Esc takes you back to the instance you came from, which the list marks **Current**.
 
 You can also open an instance from the **Instance** menu, from the Kaeso icon's menu in the Dock, or with ⌘1 to ⌘9 for the first nine.
 

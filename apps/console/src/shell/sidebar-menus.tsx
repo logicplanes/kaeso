@@ -162,8 +162,8 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
       <LegalMenuItems legal={session.legal} />
       <Menu.Separator />
       {desktopShell() && (
-        <Menu.Item icon={icons.swap} shortcut={["shift", "mod", "o"]} onClick={switchInstance}>
-          {t("shell.switchInstance", "Switch instance…")}
+        <Menu.Item icon={icons.swap} onClick={switchInstance}>
+          {t("shell.switchInstance", "Switch")}
         </Menu.Item>
       )}
       <Menu.Item icon={icons.signOut} onClick={() => void signOut()}>

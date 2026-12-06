@@ -326,8 +326,8 @@ describe("the account switcher", () => {
       await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
       const menu = await screen.findByRole("menu");
       const items = within(menu).getAllByRole("menuitem").map((i) => i.textContent);
-      expect(items.slice(-2)).toEqual([expect.stringContaining("Switch instance…"), "Sign out"]);
-      await user.click(within(menu).getByRole("menuitem", { name: /Switch instance…/ }));
+      expect(items.slice(-2)).toEqual(["Switch", "Sign out"]);
+      await user.click(within(menu).getByRole("menuitem", { name: "Switch" }));
       expect(posted).toEqual([{ type: "switch-instance" }]);
     } finally {
       Reflect.deleteProperty(window, "kaesoShell");
@@ -339,7 +339,7 @@ describe("the account switcher", () => {
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
     const menu = await screen.findByRole("menu");
-    expect(within(menu).queryByRole("menuitem", { name: /Switch instance/ })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: "Switch" })).not.toBeInTheDocument();
   });
 
   it("leaves out the instance for a person who doesn't run it", async () => {

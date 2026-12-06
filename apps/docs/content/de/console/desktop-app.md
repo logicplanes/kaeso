@@ -53,7 +53,7 @@ Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von 
 
 ## Zwischen Instanzen wechseln
 
-Drücken Sie ⇧⌘O oder wählen Sie **Instanz wechseln …** im Menü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
+Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
 
 Sie können eine Instanz auch im Menü **Instanz** öffnen, im Menü des Kaeso-Symbols im Dock oder mit ⌘1 bis ⌘9 für die ersten neun.
 
