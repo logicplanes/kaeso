@@ -20,7 +20,7 @@ Eine Liste, etwa der API-Schlüssel oder Mitglieder, ist ein einziger Tab-Stopp.
 
 **Info**, die letzte Seite der Einstellungen, steht allen offen. Sie zeigt die Version, die Ihre Installation ausführt, ob es eine Vorabversion ist und wann sie erschienen ist. **Neu in Kaeso** zeigt dort die Hinweise dieses Releases noch einmal.
 
-**Für einen Fehlerbericht** nennt die Version, die eigene Version der Konsole sowie Ihren Browser und Ihr System; Instanz-Admins sehen auch, womit Kaeso installiert wurde. **Angaben kopieren** kopiert sie für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Instanz-Admins sehen außerdem, wann Kaeso zuletzt aktualisiert wurde, wann sich das nächste Update-Fenster öffnet und ob ein Release auf sie wartet.
+**Für einen Fehlerbericht** nennt sie die eigene Version der Konsole sowie Ihren Browser und Ihr System; Instanz-Admins sehen auch, womit Kaeso installiert wurde. **Angaben kopieren** kopiert sie für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Instanz-Admins sehen außerdem, wann Kaeso zuletzt aktualisiert wurde, wann sich das nächste Update-Fenster öffnet und ob ein Release auf sie wartet.
 
 Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotokoll und den Quellcode sowie Lizenz, Hinweise und Sicherheitsrichtlinie.
 
@@ -28,6 +28,7 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 
 - [Anbieter-Schlüssel](provider-keys.md): Verbinden Sie Ihre Schlüssel für Modellanbieter und wählen Sie, welche Projekte welchen nutzen.
 - [Modelle und Aliasse](models-and-aliases.md): Wählen Sie die Modelle, die ein Projekt aufrufen darf, und geben Sie ihnen eigene Namen.
+- [Aliasse und Modellnamen](aliases.md): Geben Sie Modellen eigene Namen, mit Routen, Fallbacks und Modelllinien.
 - [API-Schlüssel](api-keys.md): Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie sie und schalten Sie sie ab.
 - [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.
 - [Anfrageprotokolle](request-logs.md): Finden Sie jede Anfrage, exportieren Sie Protokolle und wählen Sie, was bleibt.

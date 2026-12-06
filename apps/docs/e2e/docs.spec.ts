@@ -123,7 +123,9 @@ for (const [path, meta] of [
     await expect(facts).toBeVisible();
     const [top, below] = await Promise.all([name.boundingBox(), facts.boundingBox()]);
     expect(below && top && below.y >= top.y - 4).toBe(true);
-    await expect(page.getByRole("navigation", { name: /On this page|Auf dieser Seite|本页内容/ }).getByRole("link", { name: "KAESO_MODEL_REFRESH" })).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: /On this page|Auf dieser Seite|本页内容/ }).getByRole("link", { name: "KAESO_MODEL_REFRESH" }),
+    ).toHaveCount(0);
   });
 }
 
@@ -200,6 +202,49 @@ test("search finds pages and headings, and says when nothing matches", async ({ 
   await input.fill("alias");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/reference/models");
+});
+
+test("a search result names its page and shows a line of the text that matched, the searched words marked", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByPlaceholder("Search the documentation").fill("rate limit");
+  const result = page.getByRole("option", { name: /^Rate limits ?, Keys and limits ?, A request over a rate limit/ });
+  await expect(result).toBeVisible();
+  const marked = await result.locator(".font-semibold").allTextContents();
+  expect(marked.map((m) => m.toLowerCase())).toEqual(expect.arrayContaining(["rate", "limit"]));
+  const lines = await result.evaluate((el) => [...el.querySelectorAll(".truncate")].map((line) => line.getBoundingClientRect().top));
+  expect(lines.at(-1)).toBeGreaterThan(lines[0] ?? 0);
+});
+
+for (const [path, name] of [
+  ["/", "KAESO_MODEL_REFRESH"],
+  ["/zh-CN", "KAESO_MODEL_REFRESH"],
+] as const) {
+  test(`the search finds a parameter entry by its name and opens the page at it, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByPlaceholder(/Search the documentation|搜索文档/).fill(name.toLowerCase());
+    await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/reference/models#${name.toLowerCase()}$`));
+    await expect(page.getByRole("heading", { level: 4, name })).toBeInViewport();
+  });
+}
+
+test("a page loads the search's index only once someone reaches for the search", async ({ page }) => {
+  const indexes: string[] = [];
+  page.on("response", async (r) => {
+    if (!r.url().endsWith(".js")) return;
+    const body = await r.text().catch(() => "");
+    if (/^var \w+=\[\{path:/.test(body) && body.includes("sections:[")) indexes.push(r.url());
+  });
+  await page.goto("/guides/keys-and-limits");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.waitForTimeout(2500);
+  expect(indexes).toEqual([]);
+  await page.getByRole("button", { name: "Search" }).hover();
+  await expect.poll(() => indexes.length).toBe(1);
 });
 
 test("what is typed right after ⌘K, before the search has loaded, becomes its query", async ({ page }) => {
@@ -293,13 +338,15 @@ test.describe("on a phone", () => {
     const found = await lines.evaluateAll((all) => {
       const ruler = document.createElement("canvas").getContext("2d");
       if (!ruler) return [];
-      return all.filter((line) => line.checkVisibility()).map((line) => {
-        const cs = getComputedStyle(line);
-        ruler.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-        const room = line.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        const fits = ruler.measureText(line.textContent ?? "").width <= room - 1;
-        return { text: line.textContent, fits, lines: Math.round(line.getBoundingClientRect().height / parseFloat(cs.lineHeight)) };
-      });
+      return all
+        .filter((line) => line.checkVisibility())
+        .map((line) => {
+          const cs = getComputedStyle(line);
+          ruler.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const room = line.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          const fits = ruler.measureText(line.textContent ?? "").width <= room - 1;
+          return { text: line.textContent, fits, lines: Math.round(line.getBoundingClientRect().height / parseFloat(cs.lineHeight)) };
+        });
     });
     // Without lines too long for a phone the measure could be off unnoticed; `request,` is a word alone on its line.
     expect(found.some((l) => l.fits) && found.some((l) => !l.fits)).toBe(true);

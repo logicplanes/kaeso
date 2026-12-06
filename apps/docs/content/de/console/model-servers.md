@@ -1,7 +1,7 @@
 ---
 title: Selbst betriebene Modellserver
 description: Was Kaeso über Ollama, vLLM, llama.cpp, LM Studio und andere Inferenzserver weiß, und wie Sie einen neben dem Gateway erreichen.
-order: 18
+order: 19
 ---
 
 Fügen Sie Ihren eigenen Inferenzserver, etwa Ollama, vLLM oder llama.cpp, als [eigenen Anbieter](custom-providers.md) hinzu. Diese Seite listet die Server, die Kaeso kennt, mit ihren Ports und Schlüsseln, und zeigt, wie Sie einen Server auf dem Rechner des Gateways erreichen.

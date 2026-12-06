@@ -86,7 +86,7 @@ Every time comes as percentiles over all requests or chunks of a run:
 | Number | Means |
 | --- | --- |
 | Requests/s | Non-streamed requests the gateway answered per second, the mock's time included |
-| Overhead | Kaeso's own time before it called the provider, from the `kaeso` entry of the [`server-timing` header](../api/model-api.md#response-headers). It starts when the request reaches Kaeso's handler and leaves out the time the client took to send the body |
+| Overhead | Kaeso's own time before it called the provider, from the `kaeso` entry of the [`server-timing` header](../api/replies.md#response-headers). It starts when the request reaches Kaeso's handler and leaves out the time the client took to send the body |
 | Added latency | A percentile of the client's time for a non-streamed request through Kaeso, minus the same percentile for the same requests over as many connections to the mock alone. It is what calling a provider through Kaeso adds, the extra connection included |
 | Latency | The client's time for a whole non-streamed request |
 | Gateway CPU per request | The CPU time, user and system, the gateway process used during the baseline divided by its requests, its background work included. It is what each request costs the machine that runs Kaeso, without the clients and the mock |

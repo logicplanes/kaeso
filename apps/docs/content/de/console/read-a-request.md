@@ -1,7 +1,7 @@
 ---
 title: Eine Anfrage lesen
 description: Sehen Sie, was eine protokollierte Anfrage gesendet und erhalten hat, wohin Zeit und Kosten gingen und wie sie den Cache nutzte.
-order: 6
+order: 7
 ---
 
 Öffnen Sie eine Anfrage aus den **Anfrageprotokollen** eines Projekts, um zu sehen, was die App gesendet und zurückbekommen hat, wohin die Zeit ging und was sie gekostet hat. Inhalte zu lesen erfordert das Recht **Prompts und Ausgaben ansehen**.
@@ -29,7 +29,7 @@ Eine fehlgeschlagene Anfrage zeigt ihre Fehlerart, etwa **Ratenlimit erreicht**,
 
 Eine Medienanfrage zeigt, was sie gesendet und erzeugt hat, etwa die Bilder, die gesprochenen Zeichen oder die Länge des Audios oder Videos ([Medien in Anfragen und Antworten](log-retention.md#medien-in-anfragen-und-antworten)). Hat das Modell keinen Preis für das, was eine Anfrage erzeugt hat, etwa ein Videomodell ohne Preis pro Clip, zeigen ihre Kosten **Unbekannt**, nicht 0 $; die Spalte `cost_known` des Exports sagt dasselbe. Ein Modell, dessen Preise auf 0 stehen, etwa ein kostenloses Modell, kostet bekannte 0 $. Rechnet ein Anbieter Audio nach seiner Länge ab, meldet aber keine, liest Kaeso die Länge aus dem Header der Datei; die Kosten sagen das dann, und `cost_basis` im Export ist `measured` ([Audio](../api/audio.md#kosten-und-logs)). Eine Anfrage, die Kaeso vor dem Senden abgelehnt hat oder die ihr Anbieter abgelehnt hat oder an der er gescheitert ist, kostet 0 $ und zählt nicht zur Nutzung; ihr Log zeigt trotzdem, was sie angefragt hat. Eine App, die die Verbindung trennt, zahlt für das, was ihr Anbieter schon erhalten hat, und eine Echtzeitsitzung für das, was sie bis zu ihrem Ende gesprochen oder gehört hat. `cost_basis` im Export sagt, worauf die Kosten beruhen: `none`, wenn nichts abgerechnet wurde (eine abgelehnte oder gescheiterte Anfrage, ein Treffer im Antwort-Cache oder der Start eines Jobs, der bei seinem Ende abgerechnet wird), `measured`, `estimated`, wenn Kaeso die Tokens geschätzt hat, etwa nachdem die App gegangen war, oder `reported`, die Nutzung des Anbieters selbst. Der Inspektor zeigt für `none` **Nicht abgerechnet**. Einträge, die protokolliert wurden, bevor Kaeso `none` und `estimated` schrieb, sagen `reported`.
 
-Die **Kosten** des Eintrags sind auch, was die Antwort der App mitgeteilt hat: `cost` in ihrer letzten Nutzung und, wenn sie nicht gestreamt wurde, der Header `kaeso-cost` ([Kosten in Antworten](../api/model-api.md#kosten-in-antworten)). Kosten, denen ein Teil ohne Preis fehlt, sind dort mit `cost_partial` markiert.
+Die **Kosten** des Eintrags sind auch, was die Antwort der App mitgeteilt hat: `cost` in ihrer letzten Nutzung und, wenn sie nicht gestreamt wurde, der Header `kaeso-cost` ([Kosten in Antworten](../api/replies.md#kosten-in-antworten)). Kosten, denen ein Teil ohne Preis fehlt, sind dort mit `cost_partial` markiert.
 
 ### Aliasse und Medien
 

@@ -54,10 +54,10 @@ Die Seite eines Anbieters auf kpmr.kaeso.app zeigt jede Linie mit dem Modell, au
 
 ## Wie Projekte einer Linie folgen
 
-Ein Projekt fügt eine Linie wie ein Modell unter **Modelle hinzufügen** hinzu, und Apps rufen sie als `anthropic/claude-opus-latest` auf. Das Projekt wählt, wie es den Wechseln von KPMR folgt: sofort, nach Rückfrage, nach 1 bis 30 Tagen oder gar nicht. Eine Linie wechselt nie zu einem Modell, das das Projekt nicht aufrufen kann ([Modelllinien](../console/models-and-aliases.md#modelllinien)).
+Ein Projekt fügt eine Linie wie ein Modell unter **Modelle hinzufügen** hinzu, und Apps rufen sie als `anthropic/claude-opus-latest` auf. Das Projekt wählt, wie es den Wechseln von KPMR folgt: sofort, nach Rückfrage, nach 1 bis 30 Tagen oder gar nicht. Eine Linie wechselt nie zu einem Modell, das das Projekt nicht aufrufen kann ([Modelllinien](../console/aliases.md#modelllinien)).
 
 ## Nächste Schritte
 
 - [Modell-Lebenszyklus](../concepts/model-lifecycle.md): Sehen Sie, wie Kaeso Projekte vor auslaufenden Modellen warnt und sie auf den Nachfolger umstellt.
-- [Modelle und Aliasse](../console/models-and-aliases.md#modelllinien): Fügen Sie einem Projekt eine Modelllinie hinzu und wählen Sie, wie sie folgt.
+- [Modelle und Aliasse](../console/aliases.md#modelllinien): Fügen Sie einem Projekt eine Modelllinie hinzu und wählen Sie, wie sie folgt.
 - [Katalogformat](catalogue.md#lebenszyklus): Schlagen Sie die Felder für Lebenszyklus und Linien nach.

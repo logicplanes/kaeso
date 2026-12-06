@@ -1,7 +1,7 @@
 ---
 title: Request logs
 description: Find any request a project served, watch the ones still running, follow a coding session and score replies.
-order: 5
+order: 6
 ---
 
 Find any request a project served, see what it cost and why it failed, and export or delete logs. Kaeso logs every model request: the model, the provider, the status, tokens, cost, timing, the key and who sent it. With content logging on, it also keeps what the app sent and got back, and a request shows up a few seconds after it ends.
@@ -69,7 +69,7 @@ Choose a request to open it. Its **Overview** shows the outcome, the route, who 
 
 ## Score a request
 
-A request's **Overview** lists its feedback scores under **Feedback**. Each shows its name and value, its comment, and who set it when: the key an app sent it with, or a member or service account. A `true` or `false` score reads **Yes** or **No**. Apps send scores with [`POST /v1/feedback`](../api/model-api.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
+A request's **Overview** lists its feedback scores under **Feedback**. Each shows its name and value, its comment, and who set it when: the key an app sent it with, or a member or service account. A `true` or `false` score reads **Yes** or **No**. Apps send scores with [`POST /v1/feedback`](../api/replies.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
 
 1. Open the request and choose **Score request**.
 2. Keep the name `score` or enter another.

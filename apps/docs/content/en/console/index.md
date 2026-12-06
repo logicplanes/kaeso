@@ -28,6 +28,7 @@ The page ends with links to the website, the documentation, the changelog and th
 
 - [Provider keys](provider-keys.md): Connect your keys for model providers, and choose which projects use each one.
 - [Models and aliases](models-and-aliases.md): Choose the models a project may call, and give them names of your own.
+- [Aliases and model names](aliases.md): Give models names of your own, with routes, fallbacks and model lines.
 - [API keys](api-keys.md): Create keys for apps and scripts, limit them, and turn them off.
 - [Limits and budgets](limits-and-budgets.md): Cap the requests, tokens and spending of a project, a member or a key.
 - [Request logs](request-logs.md): Find any request, export logs, and choose what is kept.

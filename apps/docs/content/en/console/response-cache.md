@@ -1,7 +1,7 @@
 ---
 title: Response cache
 description: Answer repeated identical requests from a stored reply, at no provider cost, and choose how long replies are kept.
-order: 13
+order: 14
 ---
 
 The response cache answers a request the project has already sent, byte for byte, with the reply the provider gave the first time. The app gets it in milliseconds, and the provider charges nothing. It suits evaluation suites that rerun the same cases, support bots with recurring questions, and retries after a timeout.
@@ -112,4 +112,4 @@ Operators can turn the cache off for the whole install, or tune it, with [the re
 
 - [Request logs](request-logs.md): See which requests the cache answered.
 - [Limits and budgets](limits-and-budgets.md): Cap what a project may spend.
-- [Model API](../api/model-api.md#response-headers): Read every header Kaeso adds to its answers.
+- [Model API](../api/replies.md#response-headers): Read every header Kaeso adds to its answers.

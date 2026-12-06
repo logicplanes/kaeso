@@ -1,7 +1,7 @@
 ---
 title: Antwort-Cache
 description: Beantworten Sie wiederholte, gleiche Anfragen ohne Anbieterkosten aus einer gespeicherten Antwort und wählen Sie, wie lange sie bleibt.
-order: 13
+order: 14
 ---
 
 Der Antwort-Cache beantwortet eine Anfrage, die das Projekt Byte für Byte schon einmal gesendet hat, mit der Antwort, die der Anbieter beim ersten Mal gab. Die App erhält sie in Millisekunden, und der Anbieter berechnet nichts. Das passt zu Evaluierungen, die dieselben Fälle erneut ausführen, zu Support-Bots mit wiederkehrenden Fragen und zu Wiederholungen nach einem Timeout.
@@ -112,4 +112,4 @@ Betreiber können den Cache für die ganze Installation ausschalten oder ihn abs
 
 - [Anfrageprotokolle](request-logs.md): Sehen Sie, welche Anfragen der Cache beantwortet hat.
 - [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie, was ein Projekt ausgeben darf.
-- [Modell-API](../api/model-api.md#antwort-header): Lesen Sie jeden Header, den Kaeso seinen Antworten hinzufügt.
+- [Modell-API](../api/replies.md#antwort-header): Lesen Sie jeden Header, den Kaeso seinen Antworten hinzufügt.

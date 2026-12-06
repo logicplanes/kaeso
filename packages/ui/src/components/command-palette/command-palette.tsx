@@ -25,6 +25,8 @@ export interface CommandItem {
   hint?: string | undefined;
   shortcut?: string[] | string[][] | undefined;
   keywords?: string[] | undefined;
+  description?: string | undefined;
+  highlight?: readonly string[] | undefined;
   onSelect?: (() => void) | undefined;
   children?: CommandGroup[] | undefined;
 }
@@ -48,6 +50,7 @@ export interface CommandPaletteProps {
   defaultQuery?: string | undefined;
   query?: string | undefined;
   counts?: boolean | undefined;
+  filter?: boolean | undefined;
 }
 
 const ID = /^[a-z]+_[0-9A-Za-z]+$/;
@@ -62,6 +65,32 @@ function matches(item: CommandListItem, q: string) {
     : 0;
 }
 
+const everything = () => 1;
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The words a search matched, in semibold at full strength; the rest keeps the row's own weight and colour.
+function Marked({ text, terms }: { text: string; terms: readonly string[] | undefined }) {
+  const words = (terms ?? []).filter((w) => w.trim());
+  if (!words.length) return <>{text}</>;
+  // A Latin word is marked where a word starts with it, as a search matches it; other scripts anywhere.
+  const pattern = words.map((w) => (/^[\p{Script=Latin}\p{N}]/u.test(w) ? `(?<![\\p{L}\\p{N}])${escapeRegExp(w)}` : escapeRegExp(w)));
+  const parts = text.split(new RegExp(`(${pattern.join("|")})`, "giu"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 ? (
+          <span key={i} className="font-semibold text-fg forced-colors:text-current">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 function Palette({
   groups,
   keyHints,
@@ -73,6 +102,7 @@ function Palette({
   defaultQuery = "",
   query: controlledQuery,
   counts,
+  filter = true,
   rootRef,
 }: CommandPaletteProps & { close: () => void; rootRef?: Ref<HTMLDivElement> | undefined }) {
   const t = useUiText();
@@ -109,11 +139,39 @@ function Palette({
           value: item.id,
           label: item.label,
           keywords: [item.hint ?? "", ...(item.keywords ?? [])],
+          ...(item.description ? { lines: 2 as const } : {}),
           render: ({ active }: CommandListRowState) => (
             <>
               {item.icon && <Icon icon={item.icon} size="md" className={cn(active ? "text-fg" : "text-fg-secondary", "forced-colors:text-current")} />}
-              <span className="min-w-0 truncate">{item.label}</span>
-              {item.hint && (
+              {item.description ? (
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex min-w-0 items-center gap-12">
+                    <span className="min-w-0 truncate">
+                      <Marked text={item.label} terms={item.highlight} />
+                    </span>
+                    {item.hint && (
+                      <span
+                        className={cn(
+                          "ml-auto max-w-1/2 shrink-0 truncate text-body font-regular forced-colors:text-current",
+                          active ? "text-fg-secondary" : "text-fg-tertiary",
+                        )}
+                      >
+                        <span className="sr-only">, </span>
+                        {item.hint}
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0 truncate text-small font-regular text-fg-secondary forced-colors:text-current">
+                    <span className="sr-only">, </span>
+                    <Marked text={item.description} terms={item.highlight} />
+                  </span>
+                </span>
+              ) : (
+                <span className="min-w-0 truncate">
+                  <Marked text={item.label} terms={item.highlight} />
+                </span>
+              )}
+              {item.hint && !item.description && (
                 <span
                   className={cn(
                     "max-w-1/2 shrink-0 truncate font-regular",
@@ -175,7 +233,7 @@ function Palette({
         aria-label={t("commandPalette.results", "Results")}
         size="lg"
         height="fill"
-        match={matches}
+        match={filter ? matches : everything}
         counts={counts}
         inputProps={{ "data-palette-input": "" }}
         autoFocus

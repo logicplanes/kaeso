@@ -80,11 +80,18 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+export interface SearchSection {
+  id: string;
+  label: string;
+  level: number;
+  text: string;
+  more: string;
+}
+
 export interface SearchEntry {
   path: string;
   title: string;
   section?: string;
   description: string;
-  headings: { id: string; label: string }[];
-  words: string;
+  sections: SearchSection[];
 }

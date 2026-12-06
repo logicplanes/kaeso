@@ -1,7 +1,7 @@
 ---
 title: Anfrageprotokolle
 description: Finden Sie jede Anfrage eines Projekts, beobachten Sie laufende, folgen Sie einer Coding-Sitzung und bewerten Sie Antworten.
-order: 5
+order: 6
 ---
 
 Finden Sie jede Anfrage, die ein Projekt bedient hat, sehen Sie, was sie gekostet hat und warum sie fehlgeschlagen ist, und exportieren oder löschen Sie Protokolle. Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, Token, Kosten, Zeiten, den Schlüssel und wer sie gesendet hat. Mit eingeschalteter Inhaltsprotokollierung speichert es auch, was die App gesendet und zurückbekommen hat, und eine Anfrage erscheint wenige Sekunden nach ihrem Ende.
@@ -70,7 +70,7 @@ Wählen Sie eine Anfrage, um sie zu öffnen. Ihre **Übersicht** zeigt das Ergeb
 
 ## Eine Anfrage bewerten
 
-Die **Übersicht** einer Anfrage listet unter **Feedback** ihre Feedback-Bewertungen auf. Jede zeigt ihren Namen und Wert, ihren Kommentar und wer sie wann gesetzt hat: den Schlüssel, mit dem eine App sie gesendet hat, oder ein Mitglied oder Dienstkonto. Eine Bewertung `true` oder `false` steht als **Ja** oder **Nein** da. Apps senden Bewertungen mit [`POST /v1/feedback`](../api/model-api.md#feedback-bewertungen). Kommentare erscheinen nur mit dem Recht **Prompts und Ausgaben ansehen**.
+Die **Übersicht** einer Anfrage listet unter **Feedback** ihre Feedback-Bewertungen auf. Jede zeigt ihren Namen und Wert, ihren Kommentar und wer sie wann gesetzt hat: den Schlüssel, mit dem eine App sie gesendet hat, oder ein Mitglied oder Dienstkonto. Eine Bewertung `true` oder `false` steht als **Ja** oder **Nein** da. Apps senden Bewertungen mit [`POST /v1/feedback`](../api/replies.md#feedback-bewertungen). Kommentare erscheinen nur mit dem Recht **Prompts und Ausgaben ansehen**.
 
 1. Öffnen Sie die Anfrage und wählen Sie **Anfrage bewerten**.
 2. Behalten Sie den Namen `score` oder geben Sie einen anderen ein.

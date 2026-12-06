@@ -1,7 +1,7 @@
 ---
 title: Read a request
 description: Open a logged request to see what it sent and got back, where its time and cost went, and how it used the cache.
-order: 6
+order: 7
 ---
 
 Open a request from a project's **Request logs** to see what the app sent and got back, where the time went and what it cost. Reading content needs the right **View prompts and outputs**.
@@ -29,7 +29,7 @@ A failed request shows its error kind, such as **Rate limited**, **Context too l
 
 A media request shows what it sent and made, such as the images, the characters spoken or the length of the audio or video ([media in requests and replies](log-retention.md#media-in-requests-and-replies)). When the model has no price for what a request made, such as a video model without a price per clip, its cost shows as **Unknown**, not $0; the export's `cost_known` column says the same. A model whose prices are set to 0, such as a free model, costs a known $0. When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header; the cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)). A request Kaeso refused before sending it, or that its provider refused or failed, costs $0 and adds nothing to usage, while its log still shows what it asked for. An app that disconnects pays for what its provider was already sent, and a realtime session for what it spoke or heard before it ended. The export's `cost_basis` says what a cost rests on: `none` when nothing was billed (a refused or failed request, a response cache hit, or the start of a job that is billed when it ends), `measured`, `estimated` when Kaeso estimated the tokens, such as after the app went away, or `reported`, the provider's own usage. The inspector shows **Not billed** for `none`. Entries logged before Kaeso wrote `none` and `estimated` say `reported`.
 
-The entry's **Cost** is also what the reply told the app: the `cost` in its last usage and, when it wasn't streamed, the `kaeso-cost` header ([cost in replies](../api/model-api.md#cost-in-replies)). A cost that leaves out a part without a price is marked there with `cost_partial`.
+The entry's **Cost** is also what the reply told the app: the `cost` in its last usage and, when it wasn't streamed, the `kaeso-cost` header ([cost in replies](../api/replies.md#cost-in-replies)). A cost that leaves out a part without a price is marked there with `cost_partial`.
 
 ### Aliases and media
 

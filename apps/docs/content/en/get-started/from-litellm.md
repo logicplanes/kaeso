@@ -57,7 +57,7 @@ Apps that call LiteLLM's `/anthropic` or `/gemini` routes use Kaeso's own [Anthr
 | --- | --- |
 | A `model_list` entry | A model in the project's [catalogue](../console/models-and-aliases.md) |
 | `litellm_params.api_key` | A [provider key](../console/provider-keys.md) |
-| `model_name` | An [alias](../console/models-and-aliases.md#create-an-alias), or the model's own name |
+| `model_name` | An [alias](../console/aliases.md#create-an-alias), or the model's own name |
 | Several deployments under one `model_name` | An alias with a split or a best step |
 | `routing_strategy` | A split by weight, or a best step by `cost`, `latency`, `throughput` or `least_busy` |
 | `fallbacks`, `context_window_fallbacks` | A step's fallback ([alias routes](../concepts/alias-routes.md#fallbacks)) |

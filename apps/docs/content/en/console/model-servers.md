@@ -1,7 +1,7 @@
 ---
 title: Self-hosted model servers
 description: What Kaeso knows about Ollama, vLLM, llama.cpp, LM Studio and other inference servers, and how to reach one beside the gateway.
-order: 18
+order: 19
 ---
 
 Add your own inference server, such as Ollama, vLLM or llama.cpp, as a [custom provider](custom-providers.md). This page lists the servers Kaeso knows, with their ports and keys, and shows how to reach a server that runs on the gateway's machine.

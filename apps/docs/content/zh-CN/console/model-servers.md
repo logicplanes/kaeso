@@ -1,7 +1,7 @@
 ---
 title: 自托管模型服务器
 description: Kaeso 对 Ollama、vLLM、llama.cpp、LM Studio 等推理服务器的了解，以及如何访问网关所在机器上的服务器。
-order: 18
+order: 19
 ---
 
 把您自己的推理服务器（例如 Ollama、vLLM 或 llama.cpp）添加为[自定义服务商](custom-providers.md)。本页列出 Kaeso 了解的服务器及其端口和密钥，并说明如何访问运行在网关所在机器上的服务器。

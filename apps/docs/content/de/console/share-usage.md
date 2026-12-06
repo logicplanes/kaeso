@@ -1,7 +1,7 @@
 ---
 title: Nutzung teilen
 description: Teilen Sie schreibgeschützte Links zu Nutzung, Mitgliedsstatistiken oder Budgets mit Personen ohne Konto.
-order: 21
+order: 22
 ---
 
 Ein geteilter Link zeigt die Zahlen einer Seite Personen ohne Kaeso-Konto, etwa der Buchhaltung oder einer Führungskraft. Er bleibt aktuell oder behält die Zahlen des Tages, an dem er entstand, und funktioniert nicht mehr, wenn er abläuft oder Sie ihn widerrufen.

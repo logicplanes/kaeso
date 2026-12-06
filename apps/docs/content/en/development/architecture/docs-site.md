@@ -26,7 +26,7 @@ flowchart TD
 | --- | --- |
 | `frontmatter.ts` | The four frontmatter fields, with a message for each mistake |
 | `slug.ts` | GitHub's heading anchors and the addresses made from file names |
-| `compile.ts` | One page: marked's lexer with raw HTML off, then the page format of `src/markdown/ast.ts`, with links checked, code groups made from consecutive fences with a `tab`, link cards made from lists of page links, and search words collected |
+| `compile.ts` | One page: marked's lexer with raw HTML off, then the page format of `src/markdown/ast.ts`, with links checked, code groups made from consecutive fences with a `tab`, link cards made from lists of page links, and each section's text for the search |
 | `site.ts` | One language: addresses, the sidebar, the pages in reading order, relative links resolved as GitHub resolves them, images and their sizes |
 | `docs.ts` | Every language, and the check that they hold the same pages in the same order |
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | The diagrams: their Mermaid configuration from Kaeso's tokens, their drawing in headless Chromium, and `pnpm --filter kaeso-docs diagrams` |
@@ -68,7 +68,8 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 `src/router.tsx` has one route tree per language. Its layout loads the language's site module, which holds the sidebar and every page's title and description, so the sidebar paints with the frame and never shifts. The module lists the pages in reading order, so a page's previous and next are its neighbours there. Every address loads its page's own chunk.
 
 - Hovering or focusing a link loads the page's chunk (`defaultPreload: "intent"`), so pages open at once.
-- The search and its index load a moment after the first paint. What someone types before it has loaded becomes its query.
+- The search's code loads a moment after the first paint. Its index, the opening text of every section, loads when someone points at or focuses the search button, or opens the search. What someone types before it has loaded becomes its query.
+- The search ranks pages whose title holds every word first, then headings, then sections whose text does, and shows a line of that text with the words marked. A plural also finds its singular, and with nothing found it allows one typo in a longer word.
 - Every page's HTML preloads the chunks of its language and of the page itself.
 - `vite.config.ts` rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entries (`uiEntryImports`), as the console's does.
 - The site fetches nothing but its own chunks, which the router's loaders keep, so it needs no TanStack Query.

@@ -210,18 +210,18 @@ describe("search", () => {
     await waitFor(() => expect(screen.queryByPlaceholderText("Search the documentation")).toBeNull());
   });
 
-  it("keeps everything typed after ⌘K while the search is still loading", async () => {
+  it("opens the search field while its index still loads, keeping everything typed, and shows results once it has", async () => {
     const user = userEvent.setup();
     const release = holdSearch();
     app("/");
     await screen.findByRole("heading", { level: 1, name: "Kaeso documentation" });
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("rat");
-    expect(screen.queryByPlaceholderText("Search the documentation")).toBeNull();
     await user.keyboard("x{Backspace}");
-    release();
     const input = await screen.findByPlaceholderText("Search the documentation");
     expect(input).toHaveValue("rat");
+    expect(screen.queryByRole("option")).toBeNull();
+    release();
     await user.keyboard("e");
     expect(input).toHaveValue("rate");
     expect(await screen.findByRole("option", { name: /Rate limits/ })).toBeInTheDocument();
@@ -240,7 +240,7 @@ describe("search", () => {
     input.focus();
     await user.keyboard("as");
     expect(input).toHaveValue("alias");
-    expect(await screen.findByRole("option", { name: /^Aliases/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toContainEqual(expect.stringMatching(/^Aliases/)));
   });
 
   it.each([
