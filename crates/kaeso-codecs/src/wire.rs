@@ -614,15 +614,31 @@ impl<T: Serialize> Serialize for Ext<T> {
             return self.known.serialize(serializer);
         }
         let mut map = serializer.serialize_map(None)?;
-        let mut written: HashSet<&str> = write_into(&self.known, &mut map)?.into_iter().collect();
-        for (key, value) in self.verbatim.iter().chain(&self.extra) {
-            if written.insert(key) {
-                map.serialize_entry(key, value)?;
+        let known = write_into(&self.known, &mut map)?;
+        let rest = self.verbatim.iter().chain(&self.extra);
+        // A reply's few keys are found sooner by comparing them than by hashing each one; a
+        // payload with many unknown keys keeps the set, so it never compares every pair.
+        if known.len() + self.verbatim.len() + self.extra.len() <= COMPARED_KEYS {
+            let mut written: Vec<&str> = known;
+            for (key, value) in rest {
+                if !written.contains(&key.as_str()) {
+                    written.push(key);
+                    map.serialize_entry(key, value)?;
+                }
+            }
+        } else {
+            let mut written: HashSet<&str> = known.into_iter().collect();
+            for (key, value) in rest {
+                if written.insert(key) {
+                    map.serialize_entry(key, value)?;
+                }
             }
         }
         map.end()
     }
 }
+
+const COMPARED_KEYS: usize = 32;
 
 fn carriable(key: &str) -> bool {
     !key.contains('.') && !key.starts_with(HEADER_PREFIX)
@@ -1204,6 +1220,31 @@ mod tests {
         let b: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(a, b, "{out}");
         (parsed, out)
+    }
+
+    #[test]
+    fn every_key_is_written_once_however_many_there_are() {
+        for unknown in [2, COMPARED_KEYS * 3] {
+            let mut ext = Ext::new(Block {
+                ty: "text".into(),
+                ..Block::default()
+            });
+            let raw = |n: usize| RawJson::from_string(n.to_string()).unwrap();
+            for i in 0..unknown {
+                ext.extra.insert(format!("k{i}"), raw(i));
+                if i % 2 == 0 {
+                    ext.verbatim.insert(format!("k{}", i / 2), raw(i + 1000));
+                }
+            }
+            ext.extra.insert("type".into(), raw(0));
+            let out = serde_json::to_string(&ext).unwrap();
+            let keys = out.matches("\"k").count() + out.matches("\"type\"").count();
+            let object: serde_json::Map<String, Value> = serde_json::from_str(&out).unwrap();
+            assert_eq!(keys, object.len(), "{out}");
+            assert_eq!(object.len(), unknown + 1, "{out}");
+            assert_eq!(object["type"], "text");
+            assert_eq!(object["k0"], 1000, "the verbatim value comes first: {out}");
+        }
     }
 
     #[test]
