@@ -1,7 +1,7 @@
 ---
 title: Evals
 description: Send a dataset to models and prompt versions, score their replies, and compare them before you change what apps get.
-order: 10
+order: 12
 ---
 
 An eval sends each item of a [dataset](datasets.md) to each candidate, a model with an optional [prompt](prompts.md) version, and scores the replies. Its results show, per candidate, how many replies passed each scorer, the mean score, the cost and the time, and per item every candidate's reply side by side.
