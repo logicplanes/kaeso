@@ -34,7 +34,7 @@ import { InstancePage } from "./instance-page";
 import { UsageReportSettings } from "./usage-report-settings";
 import { FeedbackSettings } from "./feedback-settings";
 import { checkErrorText, jobResult, reasonText, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
-import { outcomeShown, skipped, waitsForAdmin, windowText } from "./update-status";
+import { installsByItself, outcomeShown, skipped, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
 import { showWhatsNew } from "~/shell/whats-new-request";
@@ -48,7 +48,11 @@ export function InstanceUpdatesPage() {
   return (
     <InstancePage
       title={t("instance.updates.title", "Updates")}
-      description={t("instance.updates.hint", "The version this install runs; new releases install by themselves.")}
+      description={
+        u && !installsByItself(u)
+          ? t("instance.updates.hintByHand", "The version this install runs, and how to update it.")
+          : t("instance.updates.hint", "The version this install runs; new releases install by themselves.")
+      }
       actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}
     >
       {updates.isError && !u ? (
@@ -110,9 +114,14 @@ function stateText(u: UpdatesView): ReactNode {
   const latest = u.latest;
   if (u.installed_with === "helm") return t("instance.updates.helmInstall", "This install runs on Kubernetes; update it with Helm.");
   if (latest && u.manual)
-    return u.manual === "major"
-      ? t("instance.updates.waitsMajor", "Kaeso {version} is a new major version; it waits for you.", { version: latest.version })
-      : t("instance.updates.waitsSteps", "Kaeso {version} needs steps by hand; it waits for you.", { version: latest.version });
+    switch (u.manual) {
+      case "major":
+        return t("instance.updates.waitsMajor", "Kaeso {version} is a new major version; it waits for you.", { version: latest.version });
+      case "manual_steps":
+        return t("instance.updates.waitsSteps", "Kaeso {version} needs steps by hand; it waits for you.", { version: latest.version });
+      default:
+        return t("instance.updates.waitsUnprepared", "The updater can't install Kaeso {version}; it waits for you.", { version: latest.version });
+    }
   const updater = updaterText(u);
   if (updater) return updater;
   if (latest && skipped(u)) return t("instance.updates.skipped", "Kaeso {version} failed, so the update window skips it.", { version: latest.version });
@@ -216,7 +225,7 @@ function manualReason(u: UpdatesView, version: string): string {
     case "manual_steps":
       return t("instance.updates.manualSteps", "A release on the way asks for steps of its own: follow the upgrade guide, then update with the installer.");
     default:
-      return t("instance.updates.manualUnprepared", "This release can't be applied from here: update with the installer.");
+      return t("instance.updates.manualUnprepared", "The updater can't install this release: update with the installer.");
   }
 }
 

@@ -193,7 +193,7 @@ pub struct UpdateSettingsView {
     pub mode: UpdateMode,
     #[doc = "When the update window opens."]
     pub schedule: UpdateScheduleView,
-    #[doc = "When the next update window opens."]
+    #[doc = "When the next update window opens; `null` where nothing installs by itself: with checks off, on Helm, or without the updater."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub next_auto_update_at: Option<OffsetDateTime>,
 }
@@ -386,7 +386,9 @@ async fn overview(state: &AppState) -> ApiResult<UpdatesView> {
                 hour: plan_of_auto.hour,
                 timezone: timezone.clone(),
             },
-            next_auto_update_at: service::next_auto_update(&settings, &timezone, state.clock.now()),
+            next_auto_update_at: service::installs_by_itself(state)
+                .then(|| service::next_auto_update(&settings, &timezone, state.clock.now()))
+                .flatten(),
         },
         check: UpdateCheckView {
             last_checked_at: settings.last_checked_at,

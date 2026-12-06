@@ -40,11 +40,16 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     };
     updates::report_available(&state).await;
     let auto = updates::auto_update(&state).await?;
-    worked |= !matches!(auto, Auto::NotDue | Auto::UpToDate);
-    Ok(Ran::of(
-        format!("{job}{checked}{reported}; {}", auto.summary()),
-        worked,
-    ))
+    // A release that waits for an admin is found again every minute of the window; once is news.
+    worked |= !matches!(
+        auto,
+        Auto::Off | Auto::NotDue | Auto::UpToDate | Auto::Manual | Auto::BrokeBefore(_)
+    );
+    let summary = match auto {
+        Auto::Off => format!("{job}{checked}{reported}"),
+        auto => format!("{job}{checked}{reported}; {}", auto.summary()),
+    };
+    Ok(Ran::of(summary, worked))
 }
 
 // Right after a check that reached the release server, over the same connection.

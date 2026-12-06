@@ -311,6 +311,8 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("This install runs on Kubernetes; update it with Helm.")).toBeInTheDocument();
+    expect(screen.getByText("The version this install runs, and how to update it.")).toBeInTheDocument();
+    expect(screen.queryByText("The version this install runs; new releases install by themselves.")).not.toBeInTheDocument();
     expect(screen.getByText("Update with Helm, with your release's name and namespace")).toBeInTheDocument();
     expect(document.body.textContent).toContain(
       "helm upgrade kaeso oci://ghcr.io/logicplanes/charts/kaeso --namespace kaeso --version 40.4.3 --reset-then-reuse-values",
@@ -379,7 +381,8 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", available({ manual: "not_prepared", can_apply: false, releases: [release({ notes: " ", prerelease: true })] }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByText("This release can't be applied from here: update with the installer.")).toBeInTheDocument();
+    expect(await screen.findByText("The updater can't install this release: update with the installer.")).toBeInTheDocument();
+    expect(screen.getByText("The updater can't install Kaeso 40.4.3; it waits for you.")).toBeInTheDocument();
     expect(screen.getByText("This release has no notes.")).toBeInTheDocument();
     expect(screen.getByText("Pre-release")).toBeInTheDocument();
   });
@@ -443,6 +446,7 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Checking is off in the gateway's configuration.")).toBeInTheDocument();
+    expect(screen.getByText("The version this install runs, and how to update it."), "with checks off nothing installs by itself").toBeInTheDocument();
     expect(screen.queryByText("Up to date")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Releases" })).toBeEnabled();
     expect(screen.getByRole("combobox", { name: "How often" })).toBeEnabled();

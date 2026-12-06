@@ -894,6 +894,7 @@ pub async fn dispatch(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Auto {
+    Off,
     NotDue,
     UpToDate,
     Manual,
@@ -908,6 +909,7 @@ pub enum Auto {
 impl Auto {
     pub fn summary(&self) -> String {
         match self {
+            Auto::Off => "updates don't install by themselves here".to_owned(),
             Auto::NotDue => "no update window".to_owned(),
             Auto::UpToDate => "update window: up to date".to_owned(),
             Auto::Manual => "update window: the release needs steps by hand".to_owned(),
@@ -932,7 +934,18 @@ fn broke(state: &str) -> bool {
     )
 }
 
+// An install with checks off talks to no release server, not even in the window; a Helm install or
+// one without the updater updates by hand.
+pub fn installs_by_itself(state: &AppState) -> bool {
+    state.config.updates.check
+        && state.config.updates.installed_with == crate::config::InstalledWith::Compose
+        && updater::of(state).is_some()
+}
+
 pub async fn auto_update(state: &AppState) -> Result<Auto, StoreError> {
+    if !installs_by_itself(state) {
+        return Ok(Auto::Off);
+    }
     let settings = updates::settings(&state.pg).await?;
     let now = state.clock.now();
     let timezone = kaeso_store::pg::instance::time_zone(&state.pg).await?;

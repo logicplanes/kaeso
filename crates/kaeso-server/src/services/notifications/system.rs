@@ -467,7 +467,7 @@ async fn available(state: &AppState, version: &str) -> ApiResult<usize> {
     let timezone = kaeso_store::pg::instance::time_zone(&state.pg).await?;
     let zone = crate::time_zone::or_utc(&timezone);
     let zone_name = zone.iana_name().unwrap_or("UTC");
-    let by_itself = manual.is_none() && crate::services::updater::of(state).is_some();
+    let by_itself = manual.is_none() && updates::installs_by_itself(state);
     let install = match updates::next_auto_update(&settings, &timezone, state.clock.now()) {
         Some(at) if by_itself => Install::Window {
             at: local(at, &zone),

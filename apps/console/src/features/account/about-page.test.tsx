@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import license from "../../../../../LICENSE?raw";
 import { version as consoleVersion } from "../../../package.json";
 import { signedIn, user as person, whoAmI } from "~/test/fixtures";
-import { available, release, updateJob, updates } from "~/test/fixtures/instance-account";
+import { available, release, updateJob, updates, updateSettings } from "~/test/fixtures/instance-account";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp, renderUi } from "~/test/render";
 import { queryClient } from "~/query";
@@ -187,6 +187,8 @@ describe("the About page for instance admins", () => {
     );
     queryClient.setQueryData(updatesQuery.queryKey, updates({ updater: { state: "not_installed", version: null } }));
     await waitFor(() => expect(status()).toHaveTextContent(/^StatusKaeso is up to date$/));
+    queryClient.setQueryData(updatesQuery.queryKey, updates({ settings: updateSettings({ check: false }) }));
+    await waitFor(() => expect(status(), "with checks off nothing installs by itself").toHaveTextContent(/^StatusKaeso is up to date$/));
   });
 
   it("says when Kaeso is up to date, hasn't looked yet, or is updating", async () => {

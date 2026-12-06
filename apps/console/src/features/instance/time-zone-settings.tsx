@@ -28,7 +28,7 @@ export function TimeZoneSettings({ settings }: { settings: SettingsView }) {
     <Section
       spacing="settings"
       title={t("instance.timeZone", "Time zone")}
-      description={t("instance.timeZoneHint", "Every time in the console and the automatic update window follow it.")}
+      description={t("instance.timeZoneHint", "Every time in the console and the update window follow it.")}
     >
       <SettingsGroup>
         <SettingsRow

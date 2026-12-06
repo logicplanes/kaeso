@@ -350,7 +350,11 @@ async fn checking_finds_newer_releases_with_their_notes_and_asks_github_conditio
         settings["schedule"],
         json!({ "frequency": "daily", "weekday": "monday", "hour": 3, "timezone": "UTC" })
     );
-    assert!(settings["next_auto_update_at"].is_string(), "{settings}");
+    assert_eq!(
+        settings["next_auto_update_at"],
+        Value::Null,
+        "with checks off and no updater nothing installs by itself"
+    );
     assert_eq!(before.body["can_apply"], false);
     assert_eq!(
         before.body["upgrade_guide"],
@@ -699,10 +703,7 @@ async fn failed_checks_are_recorded_and_retried_when_the_feed_allows_not_at_once
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(
-        summary,
-        Ran::worked("release list fetched; no update window")
-    );
+    assert_eq!(summary, Ran::worked("release list fetched"));
     let r = app.get("/instance/updates", &owner.cookie).await;
     assert_eq!(r.body["check"]["error"], Value::Null);
     assert_eq!(r.body["state"], "available");
@@ -722,13 +723,13 @@ async fn failed_checks_are_recorded_and_retried_when_the_feed_allows_not_at_once
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(summary, Ran::idle("check not due; no update window"));
+    assert_eq!(summary, Ran::idle("check not due"));
     app.clock.advance(time::Duration::minutes(6));
     let summary = kaeso_server::jobs::run_once(&app.state, job)
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(summary, Ran::idle("releases unchanged; no update window"));
+    assert_eq!(summary, Ran::idle("releases unchanged"));
     assert_eq!(job.every, std::time::Duration::from_secs(60));
     s.cleanup().await;
 }
@@ -1179,7 +1180,7 @@ async fn a_feed_that_asks_to_wait_for_ages_holds_checks_back_an_hour_and_an_admi
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(summary, Ran::worked("check failed; no update window"));
+    assert_eq!(summary, Ran::worked("check failed"));
     let first = app.get("/instance/updates", &owner.cookie).await;
     let error = first.body["check"]["error"].as_str().unwrap();
     assert!(error.contains("refused more requests"), "{error}");
@@ -1214,7 +1215,7 @@ async fn a_feed_that_asks_to_wait_for_ages_holds_checks_back_an_hour_and_an_admi
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(summary, Ran::idle("check not due; no update window"));
+    assert_eq!(summary, Ran::idle("check not due"));
     let after = app
         .post("/instance/updates/check", json!({}), Some(&owner.cookie))
         .await;
@@ -1262,17 +1263,14 @@ async fn a_wait_stored_by_an_older_version_holds_checks_back_an_hour_at_most() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(summary, Ran::idle("check not due; no update window"));
+    assert_eq!(summary, Ran::idle("check not due"));
     app.clock
         .advance(time::Duration::hours(1) + time::Duration::minutes(1));
     let summary = kaeso_server::jobs::run_once(&app.state, job)
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(
-        summary,
-        Ran::worked("release list fetched; no update window")
-    );
+    assert_eq!(summary, Ran::worked("release list fetched"));
     assert_eq!(gh.lock().unwrap().requests.len(), 1);
     s.cleanup().await;
 }
@@ -1502,7 +1500,17 @@ async fn update_settings(app: &App, owner: &Owner, body: Value) -> common::Resp 
 async fn updates_install_in_a_window_in_the_instance_time_zone() {
     let s = TestServices::start().await;
     let (_, url) = github(stable()).await;
-    let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
+    let (_, updater_url) = updater().await;
+    let app = App::start_with(
+        &s,
+        &[
+            ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
+            ("KAESO_UPDATER_URL", updater_url.as_str()),
+            ("KAESO_UPDATER_TOKEN", token()),
+        ],
+    )
+    .await;
     let owner = app.setup().await;
 
     let fresh = app.get("/instance/updates", &owner.cookie).await;
@@ -1613,6 +1621,7 @@ async fn the_gateway_updates_by_itself_in_the_window_and_only_once() {
         &s,
         &[
             ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_UPDATER_URL", updater_url.as_str()),
             ("KAESO_UPDATER_TOKEN", token()),
         ],
@@ -1698,6 +1707,7 @@ async fn a_major_release_waits_for_an_admin_even_in_the_window() {
         &s,
         &[
             ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_UPDATER_URL", updater_url.as_str()),
             ("KAESO_UPDATER_TOKEN", token()),
         ],
@@ -1725,38 +1735,73 @@ async fn a_major_release_waits_for_an_admin_even_in_the_window() {
         summary.ends_with("update window: the release needs steps by hand"),
         "{summary}"
     );
+    app.clock.advance(time::Duration::minutes(1));
+    let again = run_update_check(&app).await;
+    assert!(
+        again.idle,
+        "a release that waits for an admin isn't news every minute: {}",
+        again.summary
+    );
     assert!(updater.lock().unwrap().started.is_empty());
     s.cleanup().await;
 }
 
 #[tokio::test]
-async fn without_the_updater_the_window_passes_quietly() {
-    let s = TestServices::start().await;
-    let (_, url) = github(stable()).await;
-    let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
-    let owner = app.setup().await;
-    let window = next_hour(&app);
-    update_settings(
-        &app,
-        &owner,
-        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
-    )
-    .await;
-    app.clock.set(window + time::Duration::minutes(1));
-    let job = kaeso_server::jobs::all()
-        .into_iter()
-        .find(|j| j.name == "update_check")
-        .unwrap();
-    let summary = kaeso_server::jobs::run_once(&app.state, job)
+async fn where_nothing_installs_by_itself_the_window_does_nothing() {
+    let (gh, url) = github(stable()).await;
+    let (updater, updater_url) = updater().await;
+    for extra in [
+        vec![("KAESO_UPDATES_CHECK", "true")],
+        vec![
+            ("KAESO_UPDATES_CHECK", "true"),
+            ("KAESO_UPDATES_INSTALLED_WITH", "helm"),
+            ("KAESO_UPDATER_URL", updater_url.as_str()),
+            ("KAESO_UPDATER_TOKEN", token()),
+        ],
+        vec![
+            ("KAESO_UPDATES_CHECK", "false"),
+            ("KAESO_UPDATER_URL", updater_url.as_str()),
+            ("KAESO_UPDATER_TOKEN", token()),
+        ],
+    ] {
+        let s = TestServices::start().await;
+        let mut env = vec![("KAESO_UPDATES_RELEASES_URL", url.as_str())];
+        env.extend(extra.iter().copied());
+        let app = App::start_with(&s, &env).await;
+        let owner = app.setup().await;
+        let view = app.get("/instance/updates", &owner.cookie).await;
+        assert_eq!(
+            view.body["settings"]["next_auto_update_at"],
+            Value::Null,
+            "{extra:?}"
+        );
+        let window = next_hour(&app);
+        update_settings(
+            &app,
+            &owner,
+            json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
+        )
         .await
-        .unwrap()
-        .unwrap()
-        .summary;
-    assert!(
-        summary.ends_with("update window: the updater isn't ready"),
-        "{summary}"
-    );
-    s.cleanup().await;
+        .expect_status(StatusCode::OK);
+        let asked = gh.lock().unwrap().requests.len();
+        app.clock.set(window + time::Duration::minutes(1));
+        let ran = run_update_check(&app).await;
+        assert!(
+            !ran.summary.contains("update window"),
+            "{extra:?}: {}",
+            ran.summary
+        );
+        if extra.contains(&("KAESO_UPDATES_CHECK", "false")) {
+            assert!(ran.idle, "{}", ran.summary);
+            assert_eq!(
+                gh.lock().unwrap().requests.len(),
+                asked,
+                "with checks off the gateway talks to no release server, not even in the window"
+            );
+        }
+        assert!(updater.lock().unwrap().started.is_empty(), "{extra:?}");
+        s.cleanup().await;
+    }
 }
 
 async fn automatic_in_the_next_hour(
@@ -1776,6 +1821,7 @@ async fn automatic_in_the_next_hour(
         &s,
         &[
             ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_UPDATER_URL", updater_url.as_str()),
             ("KAESO_UPDATER_TOKEN", token()),
         ],
@@ -1917,8 +1963,8 @@ async fn a_release_that_rolled_back_is_left_to_an_admin_until_a_newer_one_comes(
     app.clock.set(window + day + minute);
     let next_day = run_update_check(&app).await;
     assert!(
-        !next_day.idle && next_day.summary.ends_with(&skipped),
-        "{next_day:?}"
+        next_day.idle && next_day.summary.ends_with(&skipped),
+        "the rollback was news when it happened: {next_day:?}"
     );
     assert_eq!(updater.lock().unwrap().started.len(), 1);
 
@@ -1950,10 +1996,7 @@ async fn a_release_that_rolled_back_is_left_to_an_admin_until_a_newer_one_comes(
     );
     app.clock.set(window + day * 2 + minute);
     let still = run_update_check(&app).await;
-    assert!(
-        !still.idle && still.summary.ends_with(&skipped),
-        "{still:?}"
-    );
+    assert!(still.idle && still.summary.ends_with(&skipped), "{still:?}");
     assert_eq!(updater.lock().unwrap().started.len(), 2);
 
     let v = semver::Version::parse(RUNNING).unwrap();

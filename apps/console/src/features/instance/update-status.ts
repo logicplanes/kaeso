@@ -15,7 +15,7 @@ export function waitsForAdmin(u: UpdatesView): boolean {
 }
 
 export function installsByItself(u: UpdatesView): boolean {
-  return u.installed_with !== "helm" && u.updater.state !== "not_installed";
+  return u.settings.check && u.installed_with !== "helm" && u.updater.state !== "not_installed";
 }
 
 export function windowText(u: UpdatesView): string | null {

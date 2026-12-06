@@ -200,7 +200,7 @@ The gateway fetches the European Central Bank's reference rates for [currencies]
 
 ### Updates
 
-`updates.channel` only seeds a new install. After that, instance admins change it under **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With the updater, new releases always install by themselves in the update window. The gateway skips `updates.mode` and `KAESO_UPDATES_MODE`, which earlier releases read, and logs a warning to remove them.
+`updates.channel` only seeds a new install. After that, instance admins change it under **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With the updater and `updates.check` on, new releases always install by themselves in the update window; with it off, the gateway talks to no release server and installs nothing by itself. The gateway skips `updates.mode` and `KAESO_UPDATES_MODE`, which earlier releases read, and logs a warning to remove them.
 
 | Variable<br>TOML key | Type | Default | What it does |
 | --- | --- | --- | --- |

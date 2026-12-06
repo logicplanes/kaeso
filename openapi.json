@@ -62642,7 +62642,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When the next update window opens."
+            "description": "When the next update window opens; `null` where nothing installs by itself: with checks off, on Helm, or without the updater."
           },
           "schedule": {
             "$ref": "#/components/schemas/UpdateScheduleView",

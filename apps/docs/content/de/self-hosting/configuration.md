@@ -200,7 +200,7 @@ Das Gateway holt die Referenzkurse der Europäischen Zentralbank für [Währunge
 
 ### Updates
 
-`updates.channel` legt nur den Anfangswert einer neuen Installation fest. Danach ändern Instanz-Admins ihn unter **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Mit dem Updater installieren sich neue Releases immer im Update-Fenster selbst. Das Gateway überspringt `updates.mode` und `KAESO_UPDATES_MODE`, die frühere Releases lasen, und schreibt eine Warnung ins Log, sie zu entfernen.
+`updates.channel` legt nur den Anfangswert einer neuen Installation fest. Danach ändern Instanz-Admins ihn unter **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Mit dem Updater und eingeschaltetem `updates.check` installieren sich neue Releases immer im Update-Fenster selbst; ist es aus, fragt das Gateway keinen Release-Server und installiert nichts von selbst. Das Gateway überspringt `updates.mode` und `KAESO_UPDATES_MODE`, die frühere Releases lasen, und schreibt eine Warnung ins Log, sie zu entfernen.
 
 | Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
 | --- | --- | --- | --- |
