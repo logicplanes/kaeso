@@ -290,8 +290,25 @@ describe("Sidebar parts", () => {
     );
     expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Back to Northwind" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to app" })).toHaveClass("w-full", "flex-1");
     expect(document.querySelectorAll("[aria-busy] > div")).toHaveLength(2);
     expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
+  });
+
+  it("lets a back link in the brand row run to the row's buttons, as the items under it do", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Settings" resizable={false}>
+          <Sidebar.Brand lead={<Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>}>
+            <Sidebar.CollapseToggle />
+          </Sidebar.Brand>
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const link = screen.getByRole("link", { name: "Back to app" });
+    expect(link).toHaveClass("w-full", "min-w-0", "flex-1");
+    expect(link.parentElement).toHaveClass("flex-1");
+    expect(link.querySelector("span")).toHaveClass("truncate");
   });
 
   it("gives defaults outside a provider", () => {
