@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var instanceMenu: InstanceMenu!
     private let launched = Date()
     private var relaunch: Relaunch?
+    private var lastUsed: String?
+    private var activations: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         main = MainWindowController(store: store, appearance: appearance)
@@ -25,8 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         selectorModel.open = { [weak self] id in self?.open(id) }
         selector = SelectorWindowController(model: selectorModel, store: store)
         selector.onDismiss = { [weak self] in self?.selectorDismissed() }
-        relaunch = Relaunch.take(at: Date(), idle: QuietInstaller.secondsSinceInput(), from: .standard)
-        if relaunch == nil { main.forgetRelaunch() }
+        watchActivations()
+        let now = Date()
+        let note = Relaunch.take(at: now, from: .standard)
+        if note == nil { main.forgetRelaunch() }
+        relaunch = note.flatMap { Relaunch.isUntouched(since: $0.at, at: now, idle: QuietInstaller.secondsSinceInput()) ? $0 : nil }
         let look = relaunch?.look
         switch store.location {
         case .instance(let id): open(id, showing: look != .closed)
@@ -44,14 +49,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidBecomeActive(_ notification: Notification) {
         settleAfterRelaunch()
         Relaunch.forget(in: .standard)
-        main.forgetRelaunch()
+        main?.forgetRelaunch()
+    }
+
+    private func watchActivations() {
+        activated(NSWorkspace.shared.frontmostApplication)
+        activations = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.activated(app) }
+        }
+    }
+
+    private func activated(_ app: NSRunningApplication?) {
+        guard let app else { return }
+        lastUsed = Relaunch.lastUsed(after: lastUsed, activated: app.bundleIdentifier, regular: app.activationPolicy == .regular, isSelf: app == .current)
     }
 
     private func prepareForRelaunch() {
         main.prepareForRelaunch()
         let window = store.current == nil ? selector.window : main.window
-        let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0.bundleIdentifier }
-        Relaunch.remember(Relaunch(look: .of(appHidden: NSApp.isHidden, window: window), at: Date(), front: front), in: .standard)
+        Relaunch.remember(Relaunch(look: .of(appHidden: NSApp.isHidden, window: window), at: Date(), front: lastUsed), in: .standard)
     }
 
     // Sparkle opens the relaunched app in front, which unhides it too. With nobody at the Mac that was no one choosing the
@@ -60,10 +77,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let relaunch else { return }
         self.relaunch = nil
         guard Relaunch.isUntouched(since: launched, at: Date(), idle: QuietInstaller.secondsSinceInput()) else { return }
+        if let front = relaunch.front, let app = NSRunningApplication.runningApplications(withBundleIdentifier: front).first {
+            NSApp.yieldActivation(to: app)
+            _ = app.activate(from: .current, options: [])
+        }
+        // Hiding first would let AppKit pick the next app in front itself.
         if relaunch.look == .hidden { NSApp.hide(nil) }
-        guard let front = relaunch.front, let app = NSRunningApplication.runningApplications(withBundleIdentifier: front).first else { return }
-        NSApp.yieldActivation(to: app)
-        _ = app.activate(from: .current, options: [])
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

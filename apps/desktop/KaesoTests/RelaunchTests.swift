@@ -144,7 +144,7 @@ final class RelaunchTests: XCTestCase {
         XCTAssertEqual(RelaunchLook.of(appHidden: false, window: window), .shown)
     }
 
-    func testTheLookCountsOnlyForTheLaunchRightAfterTheUpdate() {
+    func testThePageComesBackOnAnyLaunchSoonAfterTheUpdateAndTheLookOnlyWithNobodyAtTheMac() {
         let clock = SteppingClock()
         func remember(_ look: RelaunchLook) -> Relaunch {
             let note = Relaunch(look: look, at: clock.now, front: "com.example.editor")
@@ -153,25 +153,27 @@ final class RelaunchTests: XCTestCase {
         }
         let closed = remember(.closed)
         clock.advance(by: 30)
-        XCTAssertEqual(Relaunch.take(at: clock.now, idle: 45, from: suite.defaults), closed)
-        XCTAssertNil(Relaunch.take(at: clock.now, idle: 45, from: suite.defaults), "once")
+        XCTAssertEqual(Relaunch.take(at: clock.now, from: suite.defaults), closed)
+        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults), "once")
+        XCTAssertTrue(Relaunch.isUntouched(since: closed.at, at: clock.now, idle: 45))
 
-        _ = remember(.hidden)
+        let hidden = remember(.hidden)
         clock.advance(by: 30)
-        XCTAssertNil(Relaunch.take(at: clock.now, idle: 5, from: suite.defaults), "someone at the Mac since may have opened the app, and wants to see it")
+        XCTAssertEqual(Relaunch.take(at: clock.now, from: suite.defaults), hidden, "the page someone was on comes back however the app opened")
+        XCTAssertFalse(Relaunch.isUntouched(since: hidden.at, at: clock.now, idle: 5), "someone at the Mac since may have opened the app, and wants to see it")
 
         _ = remember(.hidden)
         clock.advance(by: Relaunch.lasts + 1)
-        XCTAssertNil(Relaunch.take(at: clock.now, idle: .infinity, from: suite.defaults), "an update that never relaunched the app leaves nothing for a later launch")
+        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults), "an update that never relaunched the app leaves nothing for a later launch")
 
         _ = remember(.hidden)
-        XCTAssertNil(Relaunch.take(at: clock.now - 60, idle: .infinity, from: suite.defaults), "a clock set back doesn't count")
+        XCTAssertNil(Relaunch.take(at: clock.now - 60, from: suite.defaults), "a clock set back doesn't count")
         suite.defaults.set(Data("not json".utf8), forKey: "relaunch")
-        XCTAssertNil(Relaunch.take(at: clock.now, idle: .infinity, from: suite.defaults))
+        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults))
 
         _ = remember(.minimized)
         Relaunch.forget(in: suite.defaults)
-        XCTAssertNil(Relaunch.take(at: clock.now, idle: .infinity, from: suite.defaults), "coming back to the app forgets it")
+        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults), "coming back to the app forgets it")
     }
 
     func testTheKeyboardGoesBackOnlyWhileNobodyHasTouchedTheMacSinceTheLaunch() {
@@ -180,5 +182,19 @@ final class RelaunchTests: XCTestCase {
         XCTAssertFalse(Relaunch.isUntouched(since: launch, at: launch + 20, idle: 3), "someone clicked the app and chose it")
         XCTAssertFalse(Relaunch.isUntouched(since: launch, at: launch + Relaunch.lasts + 1, idle: .infinity))
         XCTAssertFalse(Relaunch.isUntouched(since: launch, at: launch - 1, idle: .infinity))
+    }
+
+    func testTheKeyboardGoesBackToTheAppUsedLastNotTheScreenSaverOrTheLoginWindow() {
+        var last = Relaunch.lastUsed(after: nil, activated: "com.example.editor", regular: true, isSelf: false)
+        XCTAssertEqual(last, "com.example.editor")
+        last = Relaunch.lastUsed(after: last, activated: "com.apple.ScreenSaver.Engine", regular: false, isSelf: false)
+        last = Relaunch.lastUsed(after: last, activated: "com.apple.loginwindow", regular: false, isSelf: false)
+        XCTAssertEqual(last, "com.example.editor")
+        last = Relaunch.lastUsed(after: last, activated: "app.kaeso.desktop", regular: true, isSelf: true)
+        XCTAssertNil(last, "someone who used the app last keeps it")
+        last = Relaunch.lastUsed(after: last, activated: "com.apple.ScreenSaver.Engine", regular: false, isSelf: false)
+        XCTAssertNil(last)
+        last = Relaunch.lastUsed(after: "com.example.editor", activated: nil, regular: true, isSelf: false)
+        XCTAssertEqual(last, "com.example.editor", "an app without a bundle identifier can't be found again")
     }
 }

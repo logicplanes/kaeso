@@ -29,12 +29,10 @@ struct Relaunch: Codable, Equatable, Sendable {
         defaults.set(data, forKey: key)
     }
 
-    // A note is the relaunch's only while nobody has touched the Mac since it was written; anyone who did may have opened
-    // the app themselves.
-    static func take(at now: Date, idle: TimeInterval, from defaults: UserDefaults) -> Relaunch? {
+    static func take(at now: Date, from defaults: UserDefaults) -> Relaunch? {
         let saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Relaunch.self, from: $0) }
         forget(in: defaults)
-        guard let saved, now >= saved.at, now.timeIntervalSince(saved.at) <= lasts, idle >= now.timeIntervalSince(saved.at) else { return nil }
+        guard let saved, now >= saved.at, now.timeIntervalSince(saved.at) <= lasts else { return nil }
         return saved
     }
 
@@ -42,8 +40,17 @@ struct Relaunch: Codable, Equatable, Sendable {
         defaults.removeObject(forKey: key)
     }
 
-    // The same holds for the activation that comes with the launch: with no input since, it was Sparkle's, not someone's.
-    static func isUntouched(since launch: Date, at now: Date, idle: TimeInterval) -> Bool {
-        now >= launch && now.timeIntervalSince(launch) <= lasts && idle >= now.timeIntervalSince(launch)
+    // The page comes back on any launch soon after the note. How the app looked, and the activation that comes with the
+    // launch, count only while nobody has touched the Mac since: anyone who did may have opened the app to see it.
+    static func isUntouched(since moment: Date, at now: Date, idle: TimeInterval) -> Bool {
+        now >= moment && now.timeIntervalSince(moment) <= lasts && idle >= now.timeIntervalSince(moment)
+    }
+
+    // The screen saver and the login window come in front of a Mac nobody is at, so the keyboard belongs to the app
+    // before them; while the app itself was in use, to no other.
+    static func lastUsed(after last: String?, activated bundleIdentifier: String?, regular: Bool, isSelf: Bool) -> String? {
+        if isSelf { return nil }
+        guard regular, let bundleIdentifier else { return last }
+        return bundleIdentifier
     }
 }
