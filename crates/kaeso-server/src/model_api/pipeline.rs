@@ -693,12 +693,12 @@ pub const COST_HEADER: &str = "kaeso-cost";
 
 // What a reply's usage object says the request cost: the provider's own figure never reaches an
 // app, and Kaeso's goes to whoever may see the project's costs, unless the project turned it off.
-fn shown_cost(
+fn shown_cost<'a>(
     state: &AppState,
     settings: &response_cache::Settings,
-    outcome: &Outcome,
+    outcome: &'a Outcome,
     cached: bool,
-) -> Option<crate::services::usage::ShownCost> {
+) -> Option<crate::services::usage::ShownCost<'a>> {
     use crate::services::exchange_rates::Money;
     let sees = outcome.source.from_console() || outcome.sees_cost;
     outcome.caller.as_ref().filter(|_| sees)?;
@@ -729,7 +729,10 @@ fn stream_pricer(
     outcome: &Outcome,
 ) -> kaeso_codecs::Pricer {
     match shown_cost(state, settings, outcome, false) {
-        Some(shown) => kaeso_codecs::Pricer::new(move |usage| shown.cost(usage)),
+        Some(shown) => {
+            let shown = shown.into_owned();
+            kaeso_codecs::Pricer::new(move |usage| shown.cost(usage))
+        }
         None => kaeso_codecs::Pricer::fixed(None),
     }
 }
