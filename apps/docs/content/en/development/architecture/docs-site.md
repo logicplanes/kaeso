@@ -78,6 +78,6 @@ The first visit to an English address follows the browser's languages and moves 
 
 ## Output
 
-`pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
+`pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. **Copy page**, under every page's description, copies that file; its menu opens it, or asks ChatGPT or Claude to read it. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
 
 The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
