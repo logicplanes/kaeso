@@ -86,7 +86,7 @@ ulimit -n 65536
 | 数字 | 含义 |
 | --- | --- |
 | Requests/s | 网关每秒应答的非流式请求数，包含模拟服务商的时间 |
-| Overhead | Kaeso 调用服务商之前自身花费的时间，取自 [`server-timing` 响应头](../api/model-api.md#响应头)中的 `kaeso` 项。从请求到达 Kaeso 的处理程序时开始计时，不含客户端发送请求体的时间 |
+| Overhead | Kaeso 调用服务商之前自身花费的时间，取自 [`server-timing` 响应头](../api/replies.md#响应头)中的 `kaeso` 项。从请求到达 Kaeso 的处理程序时开始计时，不含客户端发送请求体的时间 |
 | Added latency | 客户端经由 Kaeso 完成非流式请求时间的某个百分位数，减去以同样多的连接直接向模拟服务商发送相同请求时的同一百分位数。这是经由 Kaeso 调用服务商所增加的时间，包含多出的一段连接 |
 | Latency | 客户端完成一个非流式请求的时间 |
 | Gateway CPU per request | 网关进程在基准测试期间使用的 CPU 时间（用户态与内核态），除以其请求数，包含其后台工作。这是每个请求在运行 Kaeso 的机器上的开销，不含客户端和模拟服务商 |

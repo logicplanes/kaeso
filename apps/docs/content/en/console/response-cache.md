@@ -112,4 +112,4 @@ Operators can turn the cache off for the whole install, or tune it, with [the re
 
 - [Request logs](request-logs.md): See which requests the cache answered.
 - [Limits and budgets](limits-and-budgets.md): Cap what a project may spend.
-- [Model API](../api/model-api.md#response-headers): Read every header Kaeso adds to its answers.
+- [Model API](../api/replies.md#response-headers): Read every header Kaeso adds to its answers.

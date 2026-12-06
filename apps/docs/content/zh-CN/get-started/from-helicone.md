@@ -73,7 +73,7 @@ console.log(completion.choices[0].message.content);
 | `Helicone-User-Id` | 每个成员或服务账号一个密钥 |
 | `Helicone-Omit-Request`、`Helicone-Omit-Response` | `kaeso-log-content: off`，两者同时生效 |
 | 回复中的 `Helicone-Id` | `kaeso-request-id` |
-| 反馈和评分 | `POST /v1/feedback`（[反馈评分](../api/model-api.md#反馈评分)） |
+| 反馈和评分 | `POST /v1/feedback`（[反馈评分](../api/replies.md#反馈评分)） |
 | 导出到其他工具 | [OpenTelemetry 追踪](../self-hosting/monitoring.md#追踪) |
 
 Kaeso 的标签是值，不是带值的名称。标签由 1 到 64 个小写字母、数字、`.`、`_`、`:` 和 `-` 组成，因此用 `team:checkout` 代替 `Helicone-Property-Team: checkout`。带其他标签的请求会被 Kaeso 以 400 拒绝。

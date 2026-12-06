@@ -9,6 +9,8 @@ order: 5
 ## 下一步
 
 - [模型 API](model-api.md)：用 OpenAI、Anthropic 和 Google Gen AI 的 SDK 调用模型，并查阅端点、请求头和模型名称。
+- [费用、响应头和反馈](replies.md)：了解 Kaeso 为每个回复附加的费用和响应头，并发送反馈评分。
+- [实时会话](realtime.md)：通过 WebSocket 与 OpenAI 的实时模型对话，并受限额、日志和费用管理。
 - [请求中的提示词](prompts.md)：按名称把项目库中的提示词填入任意模型请求。
 - [图片 API](images.md)：使用 OpenAI 的 Images API，在所有能生成图片的服务商上生成和编辑图片。
 - [音频 API](audio.md)：使用 OpenAI 的音频 API，在所有提供该功能的服务商上生成语音、转写或翻译音频。

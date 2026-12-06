@@ -290,7 +290,7 @@ docker compose exec gateway kaeso-gateway setup-link
 应用的变化：
 
 - **永不结束的视频和图片生成。** 启动一天后仍未结束的视频或 ElevenLabs 图片生成会以 `failed` 结束，错误代码为 `expired`，或 ElevenLabs 的 `failure_reason` 为 `timeout`，按服务商最后的说法计费，并释放所占用的预算（见[视频](../api/videos.md#费用和日志)）。旧版本已停止询问的任务会在升级后网关第一次处理其任务时结束，请求日志把每次结束显示为 `videos/expired` 或 `flows/image/expired`。
-- **回复中的费用。** 对 Playground 以及所有者拥有 `costs.view` 的密钥，回复的用量对象默认带有 `cost`（见[回复中的费用](../api/model-api.md#回复中的费用)）。如果项目的应用会拒绝不认识的字段，请在项目设置中关闭**回复中的费用**。
+- **回复中的费用。** 对 Playground 以及所有者拥有 `costs.view` 的密钥，回复的用量对象默认带有 `cost`（见[回复中的费用](../api/replies.md#回复中的费用)）。如果项目的应用会拒绝不认识的字段，请在项目设置中关闭**回复中的费用**。
 - **重试。** 再试一次也无法解决的错误带有 `x-should-retry: false`。已用尽的预算会发送 `Retry-After`，值为距重置的秒数；在 OpenAI 格式中，它是 429 `insufficient_quota`，而不是速率限制（见[重试](../api/errors.md#重试)）。
 - **防护规则拒绝**在新检查的端点上，按应用的格式返回 400，在 Cohere 重排序格式中返回 498；ElevenLabs 和 Deepgram 应用以前收到 500 的拒绝，现在收到 400。
 - **Chat Completions 流中的用量。** 使用 `stream_options.include_usage` 时，用量只出现一次，位于最后一个 `choices: []` 的块中，之前的每个块都带有 `usage: null`，与 OpenAI 的发送方式一致。

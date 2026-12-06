@@ -69,7 +69,7 @@ Choose a request to open it. Its **Overview** shows the outcome, the route, who 
 
 ## Score a request
 
-A request's **Overview** lists its feedback scores under **Feedback**. Each shows its name and value, its comment, and who set it when: the key an app sent it with, or a member or service account. A `true` or `false` score reads **Yes** or **No**. Apps send scores with [`POST /v1/feedback`](../api/model-api.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
+A request's **Overview** lists its feedback scores under **Feedback**. Each shows its name and value, its comment, and who set it when: the key an app sent it with, or a member or service account. A `true` or `false` score reads **Yes** or **No**. Apps send scores with [`POST /v1/feedback`](../api/replies.md#feedback-scores). Comments show only with the right **View prompts and outputs**.
 
 1. Open the request and choose **Score request**.
 2. Keep the name `score` or enter another.
