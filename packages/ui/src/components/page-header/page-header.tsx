@@ -29,8 +29,9 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
   return (
     <header ref={ref} className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}>
       {(start || title) && (
-        // From sm up this box steps aside (contents), so the start keeps its width and only the heading gives way.
-        <div className="flex min-w-0 flex-auto shrink-4 items-center gap-x-12 max-sm:min-w-96 sm:contents">
+        // From sm up this box steps aside (contents), so the start keeps its width and only the heading gives way. On a phone it
+        // keeps the height of the actions' buttons, so a title stands at the same height on a page without them.
+        <div className="flex min-w-0 flex-auto shrink-4 items-center gap-x-12 max-sm:min-h-32 max-sm:min-w-96 sm:contents">
           {start}
           {title && (
             <Heading className="flex min-w-0 flex-auto items-center gap-8 text-title-sm font-semibold text-fg sm:flex-initial">
