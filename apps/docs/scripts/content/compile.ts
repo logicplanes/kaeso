@@ -1,6 +1,6 @@
 import { Lexer, Tokenizer, type Token, type Tokens } from "marked";
 import { resolveCodeLang, type CodeLang } from "@logicplanes/kaeso-ui/code-block";
-import type { Block, CalloutKind, Inline, LinkCard, ListItem, SearchSection, TocEntry } from "../../src/markdown/ast.ts";
+import type { Block, CalloutKind, Inline, LinkCard, ListItem, SearchSection } from "../../src/markdown/ast.ts";
 import { DIAGRAM_LANG, DIAGRAM_ROLES, diagramText } from "./diagram.ts";
 import { Slugger } from "./slug.ts";
 
@@ -427,7 +427,6 @@ function blocks(tokens: Token[], ctx: Ctx, state: { headings: Heading[]; next: n
 
 export interface Compiled {
   blocks: Block[];
-  toc: TocEntry[];
   sections: SearchSection[];
   problems: string[];
 }
@@ -500,8 +499,5 @@ export function compile(page: Lexed, resolver: Resolver): Compiled {
   const first = page.tokens.find((t) => t.type !== "space");
   const tokens = page.h1 !== undefined ? page.tokens.filter((t) => t !== first) : page.tokens;
   const out = blocks(tokens, ctx, { headings: page.headings, next: 0 });
-  const toc: TocEntry[] = page.headings
-    .filter((h) => !h.nested && (h.level === 2 || h.level === 3))
-    .map((h) => ({ id: h.id, label: h.text, depth: h.level === 2 ? 0 : 1 }));
-  return { blocks: out, toc, sections: sectionsOf(out, ctx.labels), problems: ctx.problems };
+  return { blocks: out, sections: sectionsOf(out, ctx.labels), problems: ctx.problems };
 }

@@ -65,7 +65,7 @@ Die Zeichnungen sind in `apps/docs/diagrams/` committet, benannt nach einem Hash
 
 ## Laden
 
-`src/router.tsx` hat einen Routenbaum pro Sprache. Sein Layout lädt das Website-Modul der Sprache, das die Seitenleiste sowie Titel und Beschreibung jeder Seite enthält, sodass die Seitenleiste mit dem Rahmen gezeichnet wird und nie springt. Das Modul führt die Seiten in Lesereihenfolge, daher sind die vorherige und die nächste Seite ihre Nachbarn dort. Jede Adresse lädt den eigenen Chunk ihrer Seite.
+`src/router.tsx` hat einen Routenbaum pro Sprache. Sein Layout lädt das Website-Modul der Sprache, das die Seitenleiste sowie Adresse und Titel jeder Seite enthält, sodass die Seitenleiste mit dem Rahmen gezeichnet wird und nie springt. Beschreibung und Datei einer Seite stecken in ihrem eigenen Chunk, und **Auf dieser Seite** entsteht aus ihren Überschriften, denn nur eine geöffnete Seite zeigt sie. Das Modul führt die Seiten in Lesereihenfolge, daher sind die vorherige und die nächste Seite ihre Nachbarn dort. Jede Adresse lädt den eigenen Chunk ihrer Seite.
 
 - Fährt jemand mit der Maus über einen Link oder fokussiert ihn, wird der Chunk der Seite geladen (`defaultPreload: "intent"`), sodass sich Seiten sofort öffnen.
 - Der Code der Suche lädt kurz nach dem ersten Zeichnen. Ihr Index, der Anfangstext jedes Abschnitts, lädt, sobald jemand auf die Suchschaltfläche zeigt, sie fokussiert oder die Suche öffnet. Was jemand tippt, bevor sie geladen ist, wird zu ihrer Abfrage.

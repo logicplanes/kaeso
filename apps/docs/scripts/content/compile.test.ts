@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Inline } from "../../src/markdown/ast.ts";
+import { tocOf } from "../../src/markdown/plain.ts";
 import { SECTION_TEXT, compile, fenceInfo, lex, safeExternal, type DiagramTarget, type Resolver, type Target } from "./compile.ts";
 
 function md(body: string, targets: Record<string, Target> = {}) {
@@ -145,15 +146,16 @@ describe("links", () => {
 });
 
 describe("blocks", () => {
-  it("gives headings GitHub's anchors and a table of contents of ## and ###", () => {
-    const out = md("## Create a key\n\n### From an SDK\n\n#### Python\n\n## Limits\n\n## Limits");
-    expect(out.toc).toEqual([
+  it("gives headings GitHub's anchors, from which On this page lists ## and ###", () => {
+    const out = md("## Create a key\n\n### From an SDK\n\n#### Python\n\n## Limits\n\n## Limits\n\n- A list\n\n  ## Inside it");
+    expect(tocOf(out.blocks)).toEqual([
       { id: "create-a-key", label: "Create a key", depth: 0 },
       { id: "from-an-sdk", label: "From an SDK", depth: 1 },
       { id: "limits", label: "Limits", depth: 0 },
       { id: "limits-1", label: "Limits", depth: 0 },
     ]);
     expect(out.blocks.filter((b) => b.t === "heading").map((b) => (b.t === "heading" ? b.level : 0))).toEqual([2, 3, 4, 2, 2]);
+    expect(tocOf(md("## `KAESO_LISTEN` and [keys](#limits)\n\n## Limits").blocks)[0]?.label).toBe("KAESO_LISTEN and keys");
   });
 
   it("drops a leading # heading (the title comes from the frontmatter) and reports any other", () => {

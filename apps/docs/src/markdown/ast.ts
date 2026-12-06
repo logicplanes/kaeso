@@ -50,9 +50,11 @@ export interface TocEntry {
   depth: 0 | 1;
 }
 
+// A page's own chunk: its blocks, and what only an open page shows, which the site module leaves out.
 export interface PageContent {
   blocks: Block[];
-  toc: TocEntry[];
+  description: string;
+  file: string;
 }
 
 export interface PageMeta {

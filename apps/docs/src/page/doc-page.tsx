@@ -8,7 +8,7 @@ import { usePageTitle } from "~/shell/title";
 import type { LoadedPage } from "./load";
 import { PageActions } from "./page-actions";
 
-export function DocPage({ meta, content, editBase, prev, next }: LoadedPage) {
+export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage) {
   usePageTitle(meta.title);
   useEffect(() => {
     const id = decodeURIComponent(location.hash.slice(1));
@@ -32,13 +32,23 @@ export function DocPage({ meta, content, editBase, prev, next }: LoadedPage) {
           {content.blocks.length > 0 && <Markdown blocks={content.blocks} className="mt-32" />}
           <PageFooter meta={meta} editBase={editBase} prev={prev} next={next} />
         </article>
-        <div className="hidden w-200 shrink-0 xl:block">{content.toc.length > 1 && <TableOfContents items={content.toc} className="sticky top-64" />}</div>
+        <div className="hidden w-200 shrink-0 xl:block">{toc.length > 1 && <TableOfContents items={toc} className="sticky top-64" />}</div>
       </div>
     </AppFrame.Body>
   );
 }
 
-function PageFooter({ meta, editBase, prev, next }: { meta: PageMeta; editBase: string; prev?: PageLink | undefined; next?: PageLink | undefined }) {
+function PageFooter({
+  meta,
+  editBase,
+  prev,
+  next,
+}: {
+  meta: Omit<PageMeta, "label">;
+  editBase: string;
+  prev?: PageLink | undefined;
+  next?: PageLink | undefined;
+}) {
   const t = useText();
   return (
     <footer className="mt-80 flex flex-col gap-40">
