@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type HTMLAttributes,
+  type InputHTMLAttributes,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -35,6 +36,7 @@ import { whenIdle } from "../../utils/when-idle.js";
 import { HandedTrigger, triggerPropsStore } from "../tooltip/trigger-props.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useUiText } from "../../i18n/context.js";
+import { focusInputOnPress } from "../../utils/field-press.js";
 
 const strong = (text: string) =>
   text.split("**").map((part, i) =>
@@ -399,7 +401,7 @@ const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBran
   const { rail } = useLayout();
   if (lead) {
     return (
-      <Header ref={ref} className={cn(rail ? "justify-center" : "gap-2 pr-8 pl-12", className)}>
+      <Header ref={ref} className={cn(rail ? (children ? "h-auto min-h-52 flex-col justify-center py-6" : "justify-center") : "gap-4 px-12", className)}>
         <span className={cn("flex min-w-0", !rail && "flex-1")}>{lead}</span>
         {children && <span className="flex shrink-0 items-center">{children}</span>}
       </Header>
@@ -580,7 +582,8 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
             {...(named ? { "aria-describedby": purpose.id } : { "aria-label": hint })}
             {...(force ? { "data-force": force } : {})}
             className={cn(
-              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-1 active:bg-fill-2 open:bg-fill-2 focus-ring-inset coarse:h-44",
+              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-1 active:bg-fill-2 open:bg-fill-1 focus-ring-inset coarse:h-44",
+              hasCaption && !rail && "h-44",
               rail && "justify-center px-0",
               className,
             )}
@@ -732,9 +735,21 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
     };
     check();
     el.addEventListener("scroll", check, { passive: true });
-    const stop = observeResize([el, ...el.children], check);
+    let stop = observeResize([el, ...el.children], check);
+    // The rows change with the place and as data loads while the scroller keeps its size, so the rows in it now are
+    // the ones to watch; otherwise a short list keeps the lines a long one before it needed.
+    const rows =
+      typeof MutationObserver === "undefined"
+        ? null
+        : new MutationObserver(() => {
+            stop();
+            stop = observeResize([el, ...el.children], check);
+            check();
+          });
+    rows?.observe(el, { childList: true });
     return () => {
       el.removeEventListener("scroll", check);
+      rows?.disconnect();
       stop();
       root.removeAttribute("data-scrolled-under");
       root.removeAttribute("data-scrolled-over");
@@ -903,20 +918,31 @@ const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactN
   { href, children, className },
   ref,
 ) {
+  const { rail } = useLayout();
   const LinkComp = useLinkComponent();
   const t = useUiText();
-  return (
+  const label = children ?? t("sidebar.backToApp", "Back to app");
+  const link = (
     <LinkComp
       ref={ref}
       href={href}
       className={cn(
-        "flex h-36 w-full min-w-0 flex-1 items-center gap-8 rounded-sidebar px-16 text-body font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44",
+        "group/back flex h-36 w-full min-w-0 flex-1 items-center gap-8 rounded-sidebar px-16 text-body font-medium transition-control focus-ring-inset coarse:h-44",
+        KAESO_SIDEBAR_VARIANTS.item.default.classes,
+        rail && "justify-center px-0",
         className,
       )}
     >
-      <Icon icon={icons.chevronLeft} size="md" className="shrink-0" />
-      <span className="min-w-0 truncate">{children ?? t("sidebar.backToApp", "Back to app")}</span>
+      <Icon icon={icons.chevronLeft} size="md" className="text-fg-secondary transition-control group-hover/back:text-fg" />
+      <span className={rail ? "sr-only" : "min-w-0 truncate"}>{label}</span>
     </LinkComp>
+  );
+  return rail ? (
+    <Tooltip content={label} side="right">
+      {link}
+    </Tooltip>
+  ) : (
+    link
   );
 });
 BackLink.displayName = "Sidebar.BackLink";
@@ -993,11 +1019,11 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
           if (sheet && !sheet.peek) sheet.close();
         }}
         className={cn(
-          "flex h-32 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar bg-fill-1 pr-8 pl-16 text-left text-body text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
+          "flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44",
           className,
         )}
       >
-        <Icon icon={icons.search} size="sm" className="size-18 shrink-0" />
+        <Icon icon={icons.search} size="md" className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {shortcut && (
           <span aria-hidden className="flex shrink-0 coarse:hidden">
@@ -1009,6 +1035,68 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
   );
 });
 Search.displayName = "Sidebar.Search";
+
+export interface SidebarFilterProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type" | "placeholder" | "className"> {
+  /** What the field filters, read by screen readers and shown while it is empty, such as "Search settings". */
+  label: string;
+  /** Empties the field: Escape does it too, and a clear button shows while it holds text. */
+  onClear?: (() => void) | undefined;
+  className?: string | undefined;
+}
+
+const Filter = forwardRef<HTMLInputElement, SidebarFilterProps>(function SidebarFilter({ label, onClear, value, onKeyDown, className, ...props }, ref) {
+  const { rail } = useLayout();
+  const t = useUiText();
+  const input = useRef<HTMLInputElement | null>(null);
+  const refs = useMemo(() => mergeRefs(input, ref), [ref]);
+  if (rail) return null;
+  const filled = value !== undefined && String(value) !== "";
+  return (
+    <div className="shrink-0 px-12 pb-8">
+      <div
+        onMouseDown={focusInputOnPress}
+        className={cn(
+          "flex h-36 w-full min-w-0 cursor-text items-center gap-8 rounded-sidebar pr-6 pl-16 text-body text-fg-secondary transition-control hover:bg-fill-1 has-focus-visible:bg-fill-1 has-focus-visible:text-fg has-focus-visible:shadow-control-selected coarse:h-44",
+          className,
+        )}
+      >
+        <Icon icon={icons.search} size="md" className="pointer-events-none shrink-0" />
+        <input
+          ref={refs}
+          type="search"
+          aria-label={label}
+          placeholder={label}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && filled && onClear) {
+              e.stopPropagation();
+              onClear();
+            }
+            onKeyDown?.(e);
+          }}
+          className="min-w-0 flex-1 bg-transparent font-medium text-ellipsis text-fg outline-none placeholder:text-fg-secondary"
+          {...props}
+        />
+        {filled && onClear && (
+          <button
+            type="button"
+            aria-label={t("searchInput.clear", "Clear search")}
+            onClick={() => {
+              onClear();
+              input.current?.focus();
+            }}
+            className="relative inline-flex size-24 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary transition-control tap-target hover:bg-fill-2 hover:text-fg focus-ring"
+          >
+            <Icon icon={icons.close} size="xs" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+Filter.displayName = "Sidebar.Filter";
 
 const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarCollapseToggle({ className }, ref) {
   const { collapsed, setCollapsed, shortcut } = useSidebar();
@@ -1084,6 +1172,7 @@ export const Sidebar = Object.assign(Root, {
   BackLink,
   Action,
   Search,
+  Filter,
   Loading,
   RailToggle,
   CollapseToggle,

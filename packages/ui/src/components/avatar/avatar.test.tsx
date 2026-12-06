@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
+import { swatchInk as inks, swatches } from "@logicplanes/kaeso-tokens";
 import { Avatar, initials } from "./avatar.js";
+import { SWATCHES, swatchInk } from "./swatches.js";
 
 describe("Avatar", () => {
   let loaded: ReturnType<typeof vi.spyOn> | undefined;
@@ -98,14 +100,26 @@ describe("Avatar", () => {
     expect(container.querySelector(".shadow-ring")).toBeNull();
   });
 
-  it("is a flat tile of its colour instead of letters, and a picture replaces the colour", () => {
-    const { rerender } = render(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" />);
+  it("is a flat tile of its colour marked with the first letter, and a picture replaces the colour", () => {
+    const { rerender } = render(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" size={28} />);
     const tile = screen.getByRole("img", { name: "Search ranking" });
-    expect(tile).toHaveTextContent("");
+    expect(tile.textContent).toBe("S");
+    expect(tile).toHaveClass("text-on-ink", "text-body");
+    expect(tile.style.color).toBe("");
     expect(tile.style.backgroundColor).toBe("var(--k-viz-1)");
     rerender(<Avatar name="Search ranking" kind="org" color="var(--k-viz-1)" src="https://example.com/picture.png" />);
     const pictured = screen.getByRole("img", { name: "Search ranking" });
     expect(pictured.style.backgroundColor).toBe("");
     expect(pictured.querySelector("img")).toHaveAttribute("src", "https://example.com/picture.png");
+  });
+
+  it("letters a swatch's tile in the colour that keeps 4.5:1 on that swatch", () => {
+    render(<Avatar name="Support triage" kind="org" color={SWATCHES[1]} size={28} />);
+    const tile = screen.getByRole("img", { name: "Support triage" });
+    expect(tile.style.backgroundColor).toBe("var(--k-swatch-2)");
+    expect(tile.style.color).toBe("var(--k-swatch-2-ink)");
+    expect(SWATCHES.map(swatchInk)).toEqual(swatches.map((_, i) => `var(--k-swatch-${i + 1}-ink)`));
+    expect(inks).toHaveLength(SWATCHES.length);
+    expect(swatchInk("var(--k-viz-1)")).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { Badge, Input, Sidebar, Text } from "@logicplanes/kaeso-ui";
+import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
 import { useMemberships, useOrgRights, useSession } from "~/auth/session";
@@ -63,18 +63,14 @@ export function SettingsSidebar() {
       <Sidebar.Brand lead={<Sidebar.BackLink href={back}>{t("shell.backToApp", "Back to app")}</Sidebar.BackLink>}>
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
+      <Sidebar.Filter
+        label={t("shell.searchSettings", "Search settings")}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onClear={() => setQuery("")}
+        onKeyDown={(e) => e.key === "Enter" && query.trim() && matches[0] && void navigate({ href: matches[0] })}
+      />
       <Sidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
-        <div className="flex flex-col gap-8">
-          <Input
-            type="search"
-            aria-label={t("shell.searchSettings", "Search settings")}
-            placeholder={t("shell.searchSettings", "Search settings")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && query.trim() && matches[0] && void navigate({ href: matches[0] })}
-            size="sm"
-          />
-        </div>
         {group(t("shell.account", "Account"), "/settings/account", ACCOUNT_PAGES)}
         {org && group(orgName, `/settings/orgs/${org}`, orgPages)}
         {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}

@@ -637,6 +637,10 @@
 @utility w-anchor {
   width: var(--k-anchor-width, var(--anchor-width));
 }
+/* A menu from a sidebar row spans the row, so the two read as one piece; a rail's narrow button keeps the usual 220px. */
+@utility min-w-menu-anchor {
+  min-width: max(var(--spacing-220), var(--k-anchor-width, var(--anchor-width, 0px)));
+}
 /* Popups grow from their trigger (Base UI's --transform-origin), never from nothing; opened or closed from the
    keyboard, or a tooltip right after another (data-instant), they appear and go at once. */
 @utility popup-motion {

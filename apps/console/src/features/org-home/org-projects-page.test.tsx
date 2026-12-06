@@ -15,10 +15,16 @@ const PATH = `/orgs/${ORG}/projects`;
 const PROJECTS = "orgs/:org/projects";
 
 const list = () => screen.findByRole("grid", { name: "Projects" });
+// A cell's words as a screen reader reads them, without the letter on the project's picture.
+const spoken = (cell: Element) => {
+  const copy = cell.cloneNode(true) as Element;
+  copy.querySelectorAll("[aria-hidden]").forEach((hidden) => hidden.remove());
+  return copy.textContent;
+};
 const titles = async () =>
   within(await list())
     .getAllByRole("gridcell")
-    .map((c) => c.textContent);
+    .map(spoken);
 
 describe("organization projects", () => {
   it("lists the projects by name, each with no actions of its own", async () => {
@@ -233,7 +239,7 @@ describe("organization projects", () => {
       project({ id: "proj_c", name: "Charlie" }),
       project({ id: "proj_d", name: "Delta", archived_at: "2026-09-01T00:00:00Z" }),
     ];
-    const names = async () => (await titles()).map((t) => t?.replace(/^D(?=Delta)|(\d[\d,]* requests?|No requests) in 30 days.*$/g, ""));
+    const names = async () => (await titles()).map((t) => t?.replace(/(\d[\d,]* requests?|No requests) in 30 days.*$/g, ""));
 
     function usage() {
       on("GET", PROJECTS, page(FOUR));

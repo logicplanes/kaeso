@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
-import { Sidebar } from "@logicplanes/kaeso-ui";
+import { Sidebar, icons } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
@@ -80,10 +80,12 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const lead = first && !first.group.label ? first : undefined;
   return (
     <>
-      <div className="flex flex-col gap-4">
-        <Sidebar.BackLink href={`${orgPath(org)}/projects`}>{t("shell.allProjects", "All projects")}</Sidebar.BackLink>
-        {lead && <Sidebar.Group>{list(lead.own)}</Sidebar.Group>}
-      </div>
+      <Sidebar.Group>
+        <Sidebar.Item icon={icons.chevronLeft} href={`${orgPath(org)}/projects`}>
+          {t("shell.allProjects", "All projects")}
+        </Sidebar.Item>
+        {lead && list(lead.own)}
+      </Sidebar.Group>
       {(lead ? rest : groups).map(({ group, own }) => (
         <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
           {list(own)}

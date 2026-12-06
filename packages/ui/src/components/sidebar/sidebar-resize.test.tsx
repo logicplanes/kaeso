@@ -308,7 +308,7 @@ describe("Sidebar parts", () => {
     const link = screen.getByRole("link", { name: "Back to app" });
     expect(link).toHaveClass("w-full", "min-w-0", "flex-1");
     expect(link.parentElement).toHaveClass("flex-1");
-    expect(link.querySelector("span")).toHaveClass("truncate");
+    expect(screen.getByText("Back to app")).toHaveClass("truncate");
   });
 
   it("gives defaults outside a provider", () => {

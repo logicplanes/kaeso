@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { code, dangerFill, diff, neutral, providerMark, semantic, shadow, swatches, viz } from "./tokens.js";
+import { code, dangerFill, diff, neutral, providerMark, semantic, shadow, swatchInk, swatches, viz } from "./tokens.js";
 
 type Rgb = readonly [number, number, number];
 type Mode = "light" | "dark";
@@ -147,6 +147,11 @@ describe.each(MODES)("contrast in %s mode", (mode) => {
     expect(ratio(colour[mode], neutral["bg-panel"][mode])).toBeGreaterThanOrEqual(3);
     expect(ratio(colour[mode], neutral["fill-1"][mode])).toBeGreaterThanOrEqual(3);
     expect(ratio(colour[mode], neutral["bg-chrome"][mode])).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(swatches.map((v, i) => [v.name, v, swatchInk[i]] as const))("the letter on %s tiles keeps 4.5:1", (_, colour, ink) => {
+    expect(ink).toBeDefined();
+    expect(ratio(ink![mode], colour[mode])).toBeGreaterThanOrEqual(4.5);
   });
 });
 

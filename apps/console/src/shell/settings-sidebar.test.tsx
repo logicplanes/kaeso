@@ -130,6 +130,25 @@ describe("the settings sidebar", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/sessions"));
   });
 
+  it("empties the search from its clear button or with Escape, which brings every page back", async () => {
+    signedIn();
+    on("GET", "me", me());
+    const { user } = await renderApp(PROFILE);
+    const nav = await sidebar();
+    const all = links(nav);
+    const search = within(nav).getByRole("searchbox", { name: "Search settings" });
+    await user.type(search, "sess");
+    expect(links(nav)).toEqual(["Back to app", "Sessions"]);
+    await user.click(within(nav).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(links(nav)).toEqual(all);
+    await user.type(search, "sess");
+    await user.keyboard("{Escape}");
+    expect(search).toHaveValue("");
+    expect(links(nav)).toEqual(all);
+  });
+
   it("prefetches a page's data when the pointer rests on its link", async () => {
     signedIn();
     on("GET", "me", me());

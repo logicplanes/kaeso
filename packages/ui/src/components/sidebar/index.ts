@@ -2,6 +2,7 @@ export { KAESO_SIDEBAR_DEFAULT_VARIANTS, KAESO_SIDEBAR_VARIANTS, Sidebar, useSid
 export type {
   SidebarActionProps,
   SidebarBrandProps,
+  SidebarFilterProps,
   SidebarGroupProps,
   SidebarItemProps,
   SidebarPlaceProps,

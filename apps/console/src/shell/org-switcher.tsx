@@ -47,7 +47,7 @@ export function AccountSwitcher() {
   return (
     <OpensWhenReady ready={!!menus}>
       <Sidebar.Switcher
-        avatar={<Avatar name={session.user.name} {...picture} size={24} decorative />}
+        avatar={<Avatar name={session.user.name} {...picture} size={20} decorative />}
         label={session.user.name}
         aria-label={t("shell.orgSwitcher.personDescription", "Account and sign out")}
         header={

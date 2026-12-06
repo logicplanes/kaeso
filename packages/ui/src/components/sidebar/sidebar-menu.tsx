@@ -21,7 +21,7 @@ export function SidebarMenuRoot({ open, onOpenChange, triggerProps, side, header
       <Menu.Trigger>
         <HandOver store={triggerProps} />
       </Menu.Trigger>
-      <Menu.Content side={side} align="start" {...(header ? { header } : {})} {...(footer ? { footer } : {})}>
+      <Menu.Content side={side} align="start" width="row" {...(header ? { header } : {})} {...(footer ? { footer } : {})}>
         {children}
       </Menu.Content>
     </Menu>

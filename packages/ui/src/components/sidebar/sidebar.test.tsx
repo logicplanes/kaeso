@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createRef, forwardRef } from "react";
+import { createRef, forwardRef, useState } from "react";
 import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider.js";
 import { Menu } from "../menu/menu.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -44,6 +44,39 @@ describe("Sidebar", () => {
     content.scrollTop = 300;
     fireEvent.scroll(content);
     expect(root).not.toHaveAttribute("data-scrolled-under");
+  });
+  it("drops the lines once a long list gives way to a short one, without waiting for a scroll", async () => {
+    const rows = (count: number) => Array.from({ length: count }, (_, i) => <Sidebar.Group key={`${count}-${i}`}>{null}</Sidebar.Group>);
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "content" ? this.children.length * 400 : 0;
+    });
+    const visible = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => 600);
+    const page = (count: number, top = 0) => (
+      <Sidebar.Provider>
+        <Sidebar aria-label="Console">
+          <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = top))}>
+            {rows(count)}
+          </Sidebar.Content>
+          <Sidebar.Footer />
+        </Sidebar>
+      </Sidebar.Provider>
+    );
+    try {
+      const { rerender } = render(page(3));
+      const root = screen.getByRole("navigation", { name: "Console" });
+      expect(root).toHaveAttribute("data-scrolled-under");
+      rerender(page(3, 200));
+      fireEvent.scroll(screen.getByTestId("content"));
+      expect(root).toHaveAttribute("data-scrolled-over");
+      rerender(page(1, 0));
+      await waitFor(() => expect(root).not.toHaveAttribute("data-scrolled-under"));
+      expect(root).not.toHaveAttribute("data-scrolled-over");
+      rerender(page(4));
+      await waitFor(() => expect(root).toHaveAttribute("data-scrolled-under"));
+    } finally {
+      height.mockRestore();
+      visible.mockRestore();
+    }
   });
   it("[ collapses and expands the page's sidebar", () => {
     render(
@@ -176,6 +209,28 @@ describe("Sidebar", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
     await waitFor(() => expect(screen.getByRole("menuitem", { name: "Organization settings" })).toBeInTheDocument());
+  });
+  it("opens the switcher's menu at least as wide as the switcher, so the two never leave a ragged edge", async () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Console" resizable={false}>
+          <Sidebar.Brand
+            lead={
+              <Sidebar.Switcher avatar={null} label="Checkout assistant" caption="Northwind Labs" side="bottom">
+                <Menu.Item>Support triage</Menu.Item>
+              </Sidebar.Switcher>
+            }
+          />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const button = screen.getByRole("button", { name: "Checkout assistant Northwind Labs" });
+    expect(button).toHaveClass("h-44");
+    fireEvent.click(button);
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveClass("min-w-menu-anchor");
+    expect(menu).not.toHaveClass("min-w-220");
+    expect(button).toHaveClass("open:bg-fill-1");
   });
   it("shows a caption under the switcher's label in the caption's tone, and reads it with the label", () => {
     render(
@@ -370,7 +425,7 @@ describe("Sidebar part refs", () => {
     expect(rail.current).toBe(screen.getByRole("button", { name: "Icons only", pressed: false }));
   });
 
-  it("marks its switcher as one with a chevron and puts search in a full-width row with its shortcut", () => {
+  it("marks its switcher as one with a chevron and puts search in a row like the items under it, with its shortcut", () => {
     const onClick = vi.fn();
     render(
       <Sidebar.Provider shortcut={false}>
@@ -382,9 +437,120 @@ describe("Sidebar part refs", () => {
     );
     expect(screen.getByRole("button", { name: "Northwind Labs" }).querySelector("svg")).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
-    expect(search).toHaveClass("w-full");
+    expect(search).toHaveClass("w-full", "h-36", "hover:bg-fill-1");
+    expect(search).not.toHaveClass("bg-fill-1");
     expect(search).toHaveTextContent(/Search.*K$/);
     fireEvent.click(search);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Sidebar head and links", () => {
+  it("sets the head's picture in the items' icon column, with its text where theirs starts", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Switcher avatar={<span data-testid="head" />} label="Search ranking" caption="Northwind Labs">
+          <Menu.Item>Project settings</Menu.Item>
+        </Sidebar.Switcher>
+        <Sidebar.Item icon={icons.overview} href="/">
+          Overview
+        </Sidebar.Item>
+      </Sidebar.Provider>,
+    );
+    const head = screen.getByRole("button", { name: "Search ranking Northwind Labs" });
+    const item = screen.getByRole("link", { name: "Overview" });
+    expect(head).toHaveClass("pl-16", "gap-8", "h-44");
+    expect(item).toHaveClass("px-16", "gap-8");
+    expect(screen.getByTestId("head").parentElement).toHaveClass("size-18");
+  });
+
+  it("centres the head's picture in the rail", () => {
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar.Switcher avatar={<span />} label="Search ranking">
+          <Menu.Item>Project settings</Menu.Item>
+        </Sidebar.Switcher>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Search ranking" })).toHaveClass("justify-center", "px-0");
+  });
+
+  it("stacks the head's switcher over the row's buttons in the rail, so neither covers the other", () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar aria-label="Main" resizable={false}>
+          <Sidebar.Brand ref={ref} lead={<span>Northwind Labs</span>}>
+            <Sidebar.RailToggle />
+          </Sidebar.Brand>
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    expect(ref.current).toHaveClass("flex-col", "h-auto");
+  });
+
+  it("goes up a level from a row the size of the items, its arrow in their icon column, named by a tooltip in the rail", () => {
+    const { unmount } = render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.BackLink href="/orgs/northwind/projects">All projects</Sidebar.BackLink>
+        <Sidebar.Group>
+          <Sidebar.Item icon={icons.overview} href="/orgs/northwind">
+            Overview
+          </Sidebar.Item>
+        </Sidebar.Group>
+      </Sidebar.Provider>,
+    );
+    const link = screen.getByRole("link", { name: "All projects" });
+    const item = screen.getByRole("link", { name: "Overview" });
+    for (const shared of ["h-36", "px-16", "gap-8", "text-body", "font-medium", "text-fg-secondary", "hover:bg-fill-1"]) {
+      expect(link).toHaveClass(shared);
+      expect(item).toHaveClass(shared);
+    }
+    expect(link.querySelector("svg")).toHaveClass("size-18");
+    expect(item.querySelector("svg")).toHaveClass("size-18");
+    unmount();
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar.BackLink href="/orgs/northwind/projects">All projects</Sidebar.BackLink>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("link", { name: "All projects" })).toHaveClass("justify-center");
+    expect(screen.getByText("All projects")).toHaveClass("sr-only");
+  });
+
+  it("filters the sidebar from a field in the search row's place, cleared by its button or Escape", () => {
+    const onKeyDown = vi.fn();
+    function Filter() {
+      const [query, setQuery] = useState("");
+      return (
+        <Sidebar.Filter label="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} onKeyDown={onKeyDown} />
+      );
+    }
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Filter />
+      </Sidebar.Provider>,
+    );
+    const field = screen.getByRole("searchbox", { name: "Search settings" });
+    expect(field).toHaveAttribute("placeholder", "Search settings");
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+    fireEvent.change(field, { target: { value: "key" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "key" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(field).toHaveValue("");
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(onKeyDown).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the filter out of the rail, which has no room to type", () => {
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar.Filter label="Search settings" value="" onChange={() => undefined} />
+      </Sidebar.Provider>,
+    );
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 });
