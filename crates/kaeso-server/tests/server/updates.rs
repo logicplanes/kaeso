@@ -1862,7 +1862,7 @@ async fn a_window_that_couldnt_start_an_update_tries_again_until_it_closes() {
     app.clock.set(window + time::Duration::minutes(5));
     let waiting = run_update_check(&app).await;
     assert!(
-        !waiting.idle
+        waiting.idle
             && waiting
                 .summary
                 .ends_with("update window: releases couldn't be fetched"),

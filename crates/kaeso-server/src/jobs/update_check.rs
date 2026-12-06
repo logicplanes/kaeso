@@ -40,10 +40,15 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     };
     updates::report_available(&state).await;
     let auto = updates::auto_update(&state).await?;
-    // A release that waits for an admin is found again every minute of the window; once is news.
+    // A release that waits for an admin is found again every minute of the window, and a failed check warns by itself.
     worked |= !matches!(
         auto,
-        Auto::Off | Auto::NotDue | Auto::UpToDate | Auto::Manual | Auto::BrokeBefore(_)
+        Auto::Off
+            | Auto::NotDue
+            | Auto::UpToDate
+            | Auto::Manual
+            | Auto::BrokeBefore(_)
+            | Auto::CheckFailed
     );
     let summary = match auto {
         Auto::Off => format!("{job}{checked}{reported}"),
