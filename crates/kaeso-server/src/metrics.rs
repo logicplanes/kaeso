@@ -4,6 +4,92 @@ use axum::routing::get;
 use metrics::{Unit, describe_counter, describe_gauge, describe_histogram};
 use metrics_exporter_prometheus::PrometheusHandle;
 
+// A provider's series, registered on first use: registering one looks its name and labels up in
+// the recorder each time, which every finished request did for each of these. Each handle is made
+// when it is first counted, so a series nothing counted stays out of the scrape as before.
+#[derive(Default)]
+pub struct ProviderSeries {
+    by_provider: std::sync::RwLock<std::collections::HashMap<&'static str, std::sync::Arc<Series>>>,
+}
+
+impl std::fmt::Debug for ProviderSeries {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderSeries").finish_non_exhaustive()
+    }
+}
+
+const TOKEN_KINDS: [&str; 5] = ["input", "output", "cache_read", "cache_write", "reasoning"];
+
+#[derive(Default)]
+pub struct Series {
+    provider: &'static str,
+    tokens: [std::sync::OnceLock<metrics::Counter>; TOKEN_KINDS.len()],
+    cost: std::sync::OnceLock<metrics::Counter>,
+    first_byte: std::sync::OnceLock<metrics::Histogram>,
+    overhead: std::sync::OnceLock<metrics::Histogram>,
+    upload: std::sync::OnceLock<metrics::Histogram>,
+}
+
+impl ProviderSeries {
+    pub fn of(&self, provider: &'static str) -> std::sync::Arc<Series> {
+        let known = self
+            .by_provider
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(provider)
+            .cloned();
+        known.unwrap_or_else(|| {
+            std::sync::Arc::clone(
+                self.by_provider
+                    .write()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .entry(provider)
+                    .or_insert_with(|| {
+                        std::sync::Arc::new(Series {
+                            provider,
+                            ..Series::default()
+                        })
+                    }),
+            )
+        })
+    }
+}
+
+impl Series {
+    pub fn tokens(&self, kind: usize, n: u64) {
+        let (Some(handle), Some(&name)) = (self.tokens.get(kind), TOKEN_KINDS.get(kind)) else {
+            return;
+        };
+        handle
+            .get_or_init(|| metrics::counter!(TOKENS, "provider" => self.provider, "kind" => name))
+            .increment(n);
+    }
+
+    pub fn cost(&self, micro_usd: u64) {
+        self.cost
+            .get_or_init(|| metrics::counter!(COST, "provider" => self.provider))
+            .increment(micro_usd);
+    }
+
+    pub fn first_byte(&self, secs: f64) {
+        self.first_byte
+            .get_or_init(|| metrics::histogram!(TIME_TO_FIRST_BYTE, "provider" => self.provider))
+            .record(secs);
+    }
+
+    pub fn overhead(&self, secs: f64) {
+        self.overhead
+            .get_or_init(|| metrics::histogram!(GATEWAY_OVERHEAD, "provider" => self.provider))
+            .record(secs);
+    }
+
+    pub fn upload(&self, secs: f64) {
+        self.upload
+            .get_or_init(|| metrics::histogram!(REQUEST_UPLOAD, "provider" => self.provider))
+            .record(secs);
+    }
+}
+
 pub const REQUESTS: &str = "kaeso_requests_total";
 pub const REQUEST_DURATION: &str = "kaeso_request_duration_seconds";
 pub const TIME_TO_FIRST_BYTE: &str = "kaeso_time_to_first_byte_seconds";
@@ -300,4 +386,39 @@ pub fn router(handle: PrometheusHandle) -> Router {
 
 async fn render(State(handle): State<PrometheusHandle>) -> String {
     handle.render()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProviderSeries;
+
+    #[test]
+    fn a_providers_series_counts_what_it_was_given_and_registers_nothing_else() {
+        let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+        let handle = recorder.handle();
+        metrics::with_local_recorder(&recorder, || {
+            let series = ProviderSeries::default();
+            series.of("anthropic").tokens(1, 7);
+            series.of("anthropic").tokens(1, 3);
+            series.of("anthropic").first_byte(0.2);
+            series.of("openai").cost(5);
+            series.of("openai").tokens(9, 1);
+        });
+        let text = handle.render();
+        for needle in [
+            "kaeso_tokens_total{provider=\"anthropic\",kind=\"output\"} 10",
+            "kaeso_cost_microusd_total{provider=\"openai\"} 5",
+            "kaeso_time_to_first_byte_seconds_count{provider=\"anthropic\"} 1",
+        ] {
+            assert!(text.contains(needle), "{needle} in {text}");
+        }
+        for absent in [
+            "kind=\"input\"",
+            "kaeso_tokens_total{provider=\"openai\"",
+            "kaeso_cost_microusd_total{provider=\"anthropic\"}",
+            "kaeso_gateway_overhead_seconds",
+        ] {
+            assert!(!text.contains(absent), "{absent} in {text}");
+        }
+    }
 }

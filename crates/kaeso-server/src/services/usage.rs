@@ -1228,7 +1228,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         let (Some(entry), Some(provider)) = (outcome.catalogue_model_id, outcome.provider) else {
             return;
         };
-        provider_metrics(outcome, provider, &usage, c);
+        provider_metrics(state, outcome, provider, &usage, c);
         entry
     };
     let request_id = outcome.request_id.to_string();
@@ -1343,33 +1343,36 @@ fn after_charge(
     }
 }
 
-fn provider_metrics(outcome: &Outcome, provider: &'static str, usage: &Usage, c: Decimal) {
-    for (kind, n) in [
-        ("input", usage.input_tokens),
-        ("output", usage.output_tokens),
-        ("cache_read", usage.cache_read_tokens),
-        ("cache_write", usage.cache_write_tokens),
-        ("reasoning", usage.reasoning_tokens.unwrap_or(0)),
-    ] {
+fn provider_metrics(
+    state: &AppState,
+    outcome: &Outcome,
+    provider: &'static str,
+    usage: &Usage,
+    c: Decimal,
+) {
+    let series = state.provider_series.of(provider);
+    let counts = [
+        usage.input_tokens,
+        usage.output_tokens,
+        usage.cache_read_tokens,
+        usage.cache_write_tokens,
+        usage.reasoning_tokens.unwrap_or(0),
+    ];
+    for (kind, n) in counts.into_iter().enumerate() {
         if n > 0 {
-            metrics::counter!(crate::metrics::TOKENS, "provider" => provider, "kind" => kind)
-                .increment(n);
+            series.tokens(kind, n);
         }
     }
     let micro = (c * Decimal::from(1_000_000)).round();
-    metrics::counter!(crate::metrics::COST, "provider" => provider)
-        .increment(rust_decimal::prelude::ToPrimitive::to_u64(&micro).unwrap_or(0));
+    series.cost(rust_decimal::prelude::ToPrimitive::to_u64(&micro).unwrap_or(0));
     if let Some(t) = outcome.ttfb {
-        metrics::histogram!(crate::metrics::TIME_TO_FIRST_BYTE, "provider" => provider)
-            .record(t.as_secs_f64());
+        series.first_byte(t.as_secs_f64());
     }
     if let Some(t) = outcome.overhead {
-        metrics::histogram!(crate::metrics::GATEWAY_OVERHEAD, "provider" => provider)
-            .record(t.as_secs_f64());
+        series.overhead(t.as_secs_f64());
     }
     if let Some(t) = outcome.upload {
-        metrics::histogram!(crate::metrics::REQUEST_UPLOAD, "provider" => provider)
-            .record(t.as_secs_f64());
+        series.upload(t.as_secs_f64());
     }
 }
 
