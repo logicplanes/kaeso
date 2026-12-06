@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 import { Outlet } from "@tanstack/react-router";
 import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { homePath, type Locale } from "~/i18n/locales";
@@ -6,61 +6,36 @@ import { useText } from "~/i18n/text";
 import type { NavGroup, SearchEntry } from "~/markdown/ast";
 import { loadSearchIndex } from "~/site/data";
 import { DocsSidebar, SearchButton } from "./docs-sidebar";
+import { loadSearchComponent, type SearchComponent } from "./search-load";
 import { listenForSearchKey, setSearchOpen, useSearchOpen } from "./search-store";
 import { toast } from "./toast";
-
-type SearchComponent = ComponentType<{ index: SearchEntry[] }>;
-
-interface LoadedSearch {
-  Search: SearchComponent;
-  index: SearchEntry[];
-}
-
-let searchModule: Promise<SearchComponent> | null = null;
-
-function loadSearchComponent(): Promise<SearchComponent> {
-  searchModule ??= import("./search").then(
-    (m) => m.default,
-    (error: unknown) => {
-      searchModule = null;
-      throw error;
-    },
-  );
-  return searchModule;
-}
-
-async function loadSearch(locale: Locale): Promise<LoadedSearch> {
-  const [Search, index] = await Promise.all([loadSearchComponent(), loadSearchIndex(locale)]);
-  return { Search, index };
-}
 
 const SEARCH_PRELOAD_DELAY = 1500;
 
 export function DocsShell({ locale, nav, stars }: { locale: Locale; nav: NavGroup[]; stars: number | null }) {
   const t = useText();
   const searchOpen = useSearchOpen();
-  const [search, setSearch] = useState<LoadedSearch | null>(null);
+  const [Search, setSearch] = useState<{ component: SearchComponent } | null>(null);
+  const [index, setIndex] = useState<{ locale: Locale; entries: SearchEntry[] } | null>(null);
   useEffect(listenForSearchKey, []);
   useEffect(() => {
-    const id = setTimeout(() => void loadSearch(locale).catch(() => undefined), SEARCH_PRELOAD_DELAY);
+    const id = setTimeout(() => void loadSearchComponent().catch(() => undefined), SEARCH_PRELOAD_DELAY);
     return () => clearTimeout(id);
-  }, [locale]);
+  }, []);
   useEffect(() => {
-    if (!searchOpen || search) return;
+    if (!searchOpen) return;
     let current = true;
-    loadSearch(locale).then(
-      (loaded) => {
-        if (current) setSearch(loaded);
-      },
-      () => {
-        setSearchOpen(false);
-        toast.error(t("search.loadFailed"), { id: "search-load" });
-      },
-    );
+    const failed = () => {
+      if (!current) return;
+      setSearchOpen(false);
+      toast.error(t("search.loadFailed"), { id: "search-load" });
+    };
+    if (!Search) loadSearchComponent().then((component) => current && setSearch({ component }), failed);
+    if (index?.locale !== locale) loadSearchIndex(locale).then((entries) => current && setIndex({ locale, entries }), failed);
     return () => {
       current = false;
     };
-  }, [searchOpen, search, locale, t]);
+  }, [searchOpen, Search, index, locale, t]);
   return (
     <TooltipProvider>
       <Sidebar.Provider storageKey="kaeso-docs:sidebar">
@@ -73,7 +48,7 @@ export function DocsShell({ locale, nav, stars }: { locale: Locale; nav: NavGrou
           <Outlet />
         </AppFrame>
       </Sidebar.Provider>
-      {search && <search.Search index={search.index} />}
+      {Search && <Search.component index={index?.locale === locale ? index.entries : null} />}
     </TooltipProvider>
   );
 }

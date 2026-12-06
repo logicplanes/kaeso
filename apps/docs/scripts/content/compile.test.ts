@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Inline } from "../../src/markdown/ast.ts";
-import { compile, fenceInfo, lex, safeExternal, type DiagramTarget, type Resolver, type Target } from "./compile.ts";
+import { SECTION_TEXT, compile, fenceInfo, lex, safeExternal, type DiagramTarget, type Resolver, type Target } from "./compile.ts";
 
 function md(body: string, targets: Record<string, Target> = {}) {
   const lexed = lex(body);
@@ -188,8 +188,17 @@ describe("blocks", () => {
     expect(code).toEqual({ t: "code", code: "print(1)", lang: "python", title: "client.py" });
   });
 
-  it("collects the page's words for the search", () => {
-    expect(md("## Rate limits\n\nRequests per **minute**.").words).toEqual(["rate", "limits", "requests", "per", "minute"]);
+  it("collects each section's opening prose and other words for the search, Chinese characters counting twice", () => {
+    const long = "Requests are counted per key. ".repeat(20).trim();
+    const out = md(
+      `Every key has limits.\n\n## Rate limits\n\nRequests per **minute**.\n\n\`\`\`bash\ncurl https://kaeso.example.com/v1/models\n\`\`\`\n\n### Long\n\n${long} Burst windows apply.\n\n## 限制\n\n${"密钥".repeat(200)}`,
+    );
+    expect(out.sections[0]).toEqual({ id: "", label: "", level: 1, text: "Every key has limits.", more: "" });
+    expect(out.sections[1]).toMatchObject({ id: "rate-limits", label: "Rate limits", level: 2, text: "Requests per minute." });
+    expect(out.sections[1]?.more.split(" ")).toEqual(expect.arrayContaining(["curl", "kaeso", "models"]));
+    expect(out.sections[2]?.text).toHaveLength(SECTION_TEXT);
+    expect(out.sections[2]?.more).toBe("burst windows apply");
+    expect(out.sections[3]?.text).toHaveLength(SECTION_TEXT / 2);
   });
 });
 
@@ -229,8 +238,9 @@ describe("diagrams", () => {
     expect(out.seen).toEqual([
       { code: "flowchart LR\n  accTitle: Route of a request\n  accDescr: An app calls Kaeso.\n  app[App] --> kaeso[Kaeso gateway]", line: 8 },
     ]);
-    expect(out.words).toEqual(expect.arrayContaining(["route", "request", "app", "calls", "kaeso", "gateway"]));
-    expect(out.words).not.toContain("flowchart");
+    const words = out.sections.map((x) => `${x.text} ${x.more}`).join(" ");
+    expect(words).toMatch(/Route of a request.*An app calls Kaeso.*Kaeso gateway/);
+    expect(words).not.toContain("flowchart");
   });
 
   it("finds the line of every diagram, in lists and after an identical one", () => {
@@ -342,7 +352,7 @@ describe("code groups", () => {
         ],
       },
     ]);
-    expect(out.words).toEqual(expect.arrayContaining(["curl", "print", "console"]));
+    expect(out.sections[0]?.more.split(" ")).toEqual(expect.arrayContaining(["curl", "print", "console"]));
   });
 
   it("starts a new group after anything but a blank line, and leaves fences without a tab alone", () => {
@@ -405,7 +415,8 @@ describe("link cards", () => {
         ],
       },
     ]);
-    expect(out.words).toEqual(expect.arrayContaining(["calling", "openai", "限制密钥"]));
+    expect(out.sections[0]?.text).toContain("Calling models: Call models with the OpenAI SDK.");
+    expect(out.sections[0]?.text).toContain("限制密钥");
   });
 
   it("keeps lists that mix in other items, number their items, link elsewhere or check tasks", () => {

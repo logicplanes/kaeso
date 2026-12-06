@@ -1,6 +1,6 @@
 import { Lexer, Tokenizer, type Token, type Tokens } from "marked";
 import { resolveCodeLang, type CodeLang } from "@logicplanes/kaeso-ui/code-block";
-import type { Block, CalloutKind, Inline, LinkCard, ListItem, TocEntry } from "../../src/markdown/ast.ts";
+import type { Block, CalloutKind, Inline, LinkCard, ListItem, SearchSection, TocEntry } from "../../src/markdown/ast.ts";
 import { DIAGRAM_LANG, DIAGRAM_ROLES, diagramText } from "./diagram.ts";
 import { Slugger } from "./slug.ts";
 
@@ -428,31 +428,71 @@ function blocks(tokens: Token[], ctx: Ctx, state: { headings: Heading[]; next: n
 export interface Compiled {
   blocks: Block[];
   toc: TocEntry[];
-  words: string[];
+  sections: SearchSection[];
   problems: string[];
 }
 
-function words(bs: Block[], into: Set<string>, labels: Map<Block, string[]> = new Map()): void {
-  const add = (s: string) => {
-    for (const w of s.toLowerCase().split(/[^\p{L}\p{N}_]+/u)) if (w.length >= 2) into.add(w);
-  };
-  const inl = (xs: Inline[]) => {
-    for (const x of xs) {
-      if (x.t === "text" || x.t === "code") add(x.v);
-      else if (x.t === "img") add(x.alt);
-      else if ("c" in x) inl(x.c);
-    }
+const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/u;
+// The search keeps each section's opening prose for its snippet, and the rest of its words, shortened, for finding it.
+// A Chinese character counts as two, about what it weighs gzipped next to Latin letters.
+export const SECTION_TEXT = 300;
+export const SECTION_MORE = 120;
+
+function clip(s: string, room: number): string {
+  let used = 0;
+  let i = 0;
+  for (const ch of s) {
+    used += WIDE.test(ch) ? 2 : 1;
+    if (used > room) return s.slice(0, i);
+    i += ch.length;
+  }
+  return s;
+}
+
+const inlineText = (xs: Inline[]): string =>
+  xs.map((x) => (x.t === "text" || x.t === "code" ? x.v : x.t === "img" ? x.alt : x.t === "br" ? " " : "c" in x ? inlineText(x.c) : "")).join("");
+
+function prose(bs: Block[], labels: Map<Block, string[]>, into: string[], code: string[]): void {
+  for (const b of bs) {
+    if (b.t === "paragraph") into.push(inlineText(b.c));
+    else if (b.t === "list") for (const i of b.items) prose(i.c, labels, into, code);
+    else if (b.t === "quote" || b.t === "callout") prose(b.c, labels, into, code);
+    else if (b.t === "table") into.push(...b.rows.map((row) => row.map(inlineText).join(" · ")));
+    else if (b.t === "links") into.push(...b.items.map((card) => `${inlineText(card.title)}: ${inlineText(card.description)}`));
+    else if (b.t === "diagram") into.push(b.title, b.description ?? "", ...(labels.get(b) ?? []));
+    else if (b.t === "code" && b.code.length < 2000) code.push(b.code);
+    else if (b.t === "codegroup") code.push(...b.tabs.filter((tab) => tab.code.length < 2000).map((tab) => tab.code));
+  }
+}
+
+const tokens = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}_]+/u)
+    .filter((w) => w.length >= 2);
+
+// One entry per heading, and one for the text before the first: its opening prose and the other words in it.
+function sectionsOf(bs: Block[], labels: Map<Block, string[]>): SearchSection[] {
+  const out: SearchSection[] = [];
+  let current: { id: string; label: string; level: number; body: Block[] } = { id: "", label: "", level: 1, body: [] };
+  const close = () => {
+    const parts: string[] = [];
+    const code: string[] = [];
+    prose(current.body, labels, parts, code);
+    const all = parts.join(" ").replace(/\s+/g, " ").trim();
+    const text = clip(all, SECTION_TEXT);
+    const seen = new Set(tokens(`${current.label} ${text}`));
+    const more = [...new Set(tokens(`${all.slice(text.length)} ${code.join(" ")}`))].filter((w) => !seen.has(w)).join(" ");
+    if (current.label || text) out.push({ id: current.id, label: current.label, level: current.level, text, more: clip(more, SECTION_MORE) });
   };
   for (const b of bs) {
-    if (b.t === "heading" || b.t === "paragraph") inl(b.c);
-    else if (b.t === "list") for (const i of b.items) words(i.c, into, labels);
-    else if (b.t === "quote" || b.t === "callout") words(b.c, into, labels);
-    else if (b.t === "diagram") [b.title, b.description ?? "", ...(labels.get(b) ?? [])].forEach(add);
-    else if (b.t === "table") [...b.head, ...b.rows.flat()].forEach(inl);
-    else if (b.t === "code" && b.code.length < 2000) add(b.code);
-    else if (b.t === "codegroup") b.tabs.filter((tab) => tab.code.length < 2000).forEach((tab) => add(tab.code));
-    else if (b.t === "links") b.items.forEach((card) => inl([...card.title, ...card.description]));
+    if (b.t === "heading") {
+      close();
+      current = { id: b.id, label: inlineText(b.c), level: b.level, body: [] };
+    } else current.body.push(b);
   }
+  close();
+  return out;
 }
 
 export function compile(page: Lexed, resolver: Resolver): Compiled {
@@ -463,7 +503,5 @@ export function compile(page: Lexed, resolver: Resolver): Compiled {
   const toc: TocEntry[] = page.headings
     .filter((h) => !h.nested && (h.level === 2 || h.level === 3))
     .map((h) => ({ id: h.id, label: h.text, depth: h.level === 2 ? 0 : 1 }));
-  const set = new Set<string>();
-  words(out, set, ctx.labels);
-  return { blocks: out, toc, words: [...set], problems: ctx.problems };
+  return { blocks: out, toc, sections: sectionsOf(out, ctx.labels), problems: ctx.problems };
 }

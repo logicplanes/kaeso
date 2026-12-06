@@ -40,11 +40,12 @@ export const KAESO_COMMAND_LIST_VARIANTS = {
 } as const;
 
 const SIZES = {
-  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, item: "", render: "gap-8", caption: "px-16" },
+  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, row2: 52, item: "", render: "gap-8", caption: "px-16" },
   lg: {
     search: "h-56 gap-12 px-18",
     input: "text-body-lg font-regular",
     row: 40,
+    row2: 60,
     item: "rounded-palette-item gap-12 px-12",
     render: "gap-12",
     caption: "px-18",
@@ -67,6 +68,7 @@ export interface CommandListItem {
   meta?: ReactNode | undefined;
   render?: ((state: CommandListRowState) => ReactNode) | undefined;
   disabled?: boolean | undefined;
+  lines?: 1 | 2 | undefined;
 }
 
 export interface CommandListGroup {
@@ -150,12 +152,16 @@ function buildRows(shown: { group: CommandListGroup; items: { item: CommandListI
   return { rows, options, spans };
 }
 
-const sizeOf = (row: Row | undefined, rowHeight: number) => (row?.kind === "header" ? HEADER : rowHeight);
+interface Heights {
+  one: number;
+  two: number;
+}
+const sizeOf = (row: Row | undefined, h: Heights) => (row?.kind === "header" ? HEADER : row?.kind === "item" && row.item.lines === 2 ? h.two : h.one);
 const gapAfter = (rows: Row[], i: number) => (rows[i + 1]?.kind === "header" ? GROUP_GAP : 0);
 
-function rowOffsets(rows: Row[], rowHeight: number) {
+function rowOffsets(rows: Row[], h: Heights) {
   const out = [EDGE];
-  rows.forEach((row, i) => out.push((out[i] ?? EDGE) + sizeOf(row, rowHeight) + gapAfter(rows, i)));
+  rows.forEach((row, i) => out.push((out[i] ?? EDGE) + sizeOf(row, h) + gapAfter(rows, i)));
   return out;
 }
 
@@ -219,6 +225,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const coarse = useSyncExternalStore(subscribeCoarse, isCoarse, () => false);
   const look = SIZES[size];
   const rowHeight = coarse ? Math.max(44, look.row) : look.row;
+  const heights = useMemo(() => ({ one: rowHeight, two: look.row2 }), [rowHeight, look.row2]);
   const commands = value === undefined && !multiple;
   const checks = !multiple && !commands;
   const selected = useMemo(() => new Set(value == null ? [] : typeof value === "string" ? [value] : value), [value]);
@@ -230,10 +237,10 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const unfiltered = useMemo(() => {
     if (!fits) return 0;
     const all = buildRows(visibleGroups(groups, "", match)).rows;
-    return (rowOffsets(all, rowHeight)[all.length] ?? EDGE) - EDGE;
-  }, [fits, groups, match, rowHeight]);
+    return (rowOffsets(all, heights)[all.length] ?? EDGE) - EDGE;
+  }, [fits, groups, match, heights]);
   const fitted = fits ? { height: SEARCH[size] + 2 * EDGE + Math.max(unfiltered, EMPTY) } : undefined;
-  const offsets = useMemo(() => rowOffsets(rows, rowHeight), [rows, rowHeight]);
+  const offsets = useMemo(() => rowOffsets(rows, heights), [rows, heights]);
 
   const firstEnabled = useCallback(
     (from: number, step: 1 | -1) => {
@@ -263,7 +270,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     count: rows.length,
     getScrollElement: () => scroller.current,
     initialOffset: () => scroller.current?.scrollTop ?? 0,
-    estimateSize: (i) => sizeOf(rows[i], rowHeight) + gapAfter(rows, i),
+    estimateSize: (i) => sizeOf(rows[i], heights) + gapAfter(rows, i),
     overscan: 4,
     useFlushSync: false,
     paddingStart: EDGE,
@@ -403,7 +410,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         onMouseMove={() => !isActive && !item.disabled && setActive(i)}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => choose(i)}
-        className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item)}
+        className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item, item.lines === 2 && "py-8")}
       >
         {multiple && <OptionCheckbox />}
         {item.leading}
@@ -517,7 +524,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
               const group = shown[gi]?.group;
               if (!span || !group) return null;
               const top = offsets[span.first] ?? 0;
-              const bottom = (offsets[span.last] ?? top) + sizeOf(rows[span.last], rowHeight);
+              const bottom = (offsets[span.last] ?? top) + sizeOf(rows[span.last], heights);
               return (
                 <div
                   key={group.id}
@@ -534,7 +541,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
                         key={index}
                         role="presentation"
                         className="absolute left-0 w-full"
-                        style={{ top: (offsets[index] ?? 0) - top, height: sizeOf(row, rowHeight) }}
+                        style={{ top: (offsets[index] ?? 0) - top, height: sizeOf(row, heights) }}
                       >
                         {row.kind === "item" ? (
                           option(row)

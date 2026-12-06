@@ -26,7 +26,7 @@ flowchart TD
 | --- | --- |
 | `frontmatter.ts` | Die vier Felder der Frontmatter, mit einer Meldung für jeden Fehler |
 | `slug.ts` | Die Überschriften-Anker von GitHub und die Adressen aus Dateinamen |
-| `compile.ts` | Eine Seite: der Lexer von marked mit abgeschaltetem Roh-HTML, dann das Seitenformat aus `src/markdown/ast.ts`, mit geprüften Links, Code-Gruppen aus aufeinanderfolgenden Fences mit `tab`, Link-Karten aus Listen von Seitenlinks und gesammelten Suchbegriffen |
+| `compile.ts` | Eine Seite: der Lexer von marked mit abgeschaltetem Roh-HTML, dann das Seitenformat aus `src/markdown/ast.ts`, mit geprüften Links, Code-Gruppen aus aufeinanderfolgenden Fences mit `tab`, Link-Karten aus Listen von Seitenlinks und dem Text jedes Abschnitts für die Suche |
 | `site.ts` | Eine Sprache: Adressen, die Seitenleiste, die Seiten in Lesereihenfolge, relative Links so aufgelöst wie auf GitHub, Bilder und ihre Größen |
 | `docs.ts` | Alle Sprachen und die Prüfung, dass sie dieselben Seiten in derselben Reihenfolge enthalten |
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | Die Diagramme: ihre Mermaid-Konfiguration aus den Tokens von Kaeso, ihr Zeichnen in Headless-Chromium und `pnpm --filter kaeso-docs diagrams` |
@@ -68,7 +68,8 @@ Die Zeichnungen sind in `apps/docs/diagrams/` committet, benannt nach einem Hash
 `src/router.tsx` hat einen Routenbaum pro Sprache. Sein Layout lädt das Website-Modul der Sprache, das die Seitenleiste sowie Titel und Beschreibung jeder Seite enthält, sodass die Seitenleiste mit dem Rahmen gezeichnet wird und nie springt. Das Modul führt die Seiten in Lesereihenfolge, daher sind die vorherige und die nächste Seite ihre Nachbarn dort. Jede Adresse lädt den eigenen Chunk ihrer Seite.
 
 - Fährt jemand mit der Maus über einen Link oder fokussiert ihn, wird der Chunk der Seite geladen (`defaultPreload: "intent"`), sodass sich Seiten sofort öffnen.
-- Die Suche und ihr Index laden kurz nach dem ersten Zeichnen. Was jemand tippt, bevor sie geladen ist, wird zu ihrer Abfrage.
+- Der Code der Suche lädt kurz nach dem ersten Zeichnen. Ihr Index, der Anfangstext jedes Abschnitts, lädt, sobald jemand auf die Suchschaltfläche zeigt, sie fokussiert oder die Suche öffnet. Was jemand tippt, bevor sie geladen ist, wird zu ihrer Abfrage.
+- Die Suche nennt zuerst Seiten, deren Titel jedes Wort enthält, dann Überschriften, dann Abschnitte, deren Text es enthält, und zeigt eine Zeile dieses Textes mit den markierten Wörtern. Ein Plural findet auch den Singular, und findet sie nichts, erlaubt sie einen Tippfehler in einem längeren Wort.
 - Das HTML jeder Seite lädt die Chunks ihrer Sprache und der Seite selbst vorab.
 - `vite.config.ts` schreibt Importe aus `@logicplanes/kaeso-ui` auf die Einstiegspunkte der einzelnen Komponenten um (`uiEntryImports`), wie in der Konsole.
 - Die Website lädt nichts außer ihren eigenen Chunks, die die Loader des Routers behalten, und braucht daher kein TanStack Query.
