@@ -32,6 +32,8 @@ The page ends with links to the website, the documentation, the changelog and th
 - [API keys](api-keys.md): Create keys for apps and scripts, limit them, and turn them off.
 - [Limits and budgets](limits-and-budgets.md): Cap the requests, tokens and spending of a project, a member or a key.
 - [Request logs](request-logs.md): Find any request, export logs, and choose what is kept.
+- [Read a request](read-a-request.md): See what a request sent and got back, where its time and cost went, and how it used the cache.
+- [Keep, export and delete logs](log-retention.md): Choose what is kept and for how long, export logs and delete them.
 - [Playground](playground.md): Compare up to four models side by side.
 - [Guardrails](guardrails.md): Have services of your own check requests before a model gets them, and the replies before apps do.
 - [Prompts](prompts.md): Keep a project's prompts in versions and label the one apps get.

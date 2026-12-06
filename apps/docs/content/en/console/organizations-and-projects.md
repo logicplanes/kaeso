@@ -1,7 +1,7 @@
 ---
 title: Organizations and projects
 description: Create organizations and projects, connect single sign-on, and manage their settings.
-order: 17
+order: 19
 ---
 
 An organization holds members, provider keys and projects. A project holds a model catalogue, API keys, service accounts, limits and request logs. People join an organization with an organization role, and each of its projects with a project role.
@@ -41,7 +41,7 @@ In an organization, open **Organization settings** in the menu at the top of the
 | Platform keys | Keys for scripts that manage the organization ([platform keys](api-keys.md#platform-keys)) |
 | Webhooks | Where the organization's notices go, signed, such as on-call tools and chat ([webhooks](webhooks.md)) |
 | Shared links | The organization's read-only links and who may open them ([share usage](share-usage.md)) |
-| Logging | Content logging, retention, storage and log deletion ([request logs](request-logs.md#retention)), the [response cache](response-cache.md) and [stored responses](#stored-responses) |
+| Logging | Content logging, retention, storage and log deletion ([request logs](log-retention.md#retention)), the [response cache](response-cache.md) and [stored responses](#stored-responses) |
 | Audit log | Every change in the organization ([audit log](#read-the-audit-log)) |
 
 A picture is a PNG, JPEG or WebP image, and the console crops it to a square.
@@ -168,7 +168,7 @@ A project's **Settings** page holds these settings:
 | Project id | The id the Platform API uses |
 | Maximum key lifetime | **Use the organization's limit**, or a shorter maximum for new keys in this project |
 | Content logging | Whether request and reply bodies are kept with their log entries. It can't be on while the organization has it off |
-| Keep media | Whether logged content keeps its images, audio and files ([request logs](request-logs.md#media-in-requests-and-replies)). It can't be on while the organization keeps none |
+| Keep media | Whether logged content keeps its images, audio and files ([request logs](log-retention.md#media-in-requests-and-replies)). It can't be on while the organization keeps none |
 | Retries | How many times, from **Never** to 3, a request that names a model, or an alias step without its own, tries the model again after a dropped connection, a 5xx or an overloaded provider ([alias routes](../concepts/alias-routes.md#fallbacks)) |
 | Response cache | Whether repeated identical requests get a stored reply, and for how long ([response cache](response-cache.md#turn-the-cache-on)) |
 | Guardrails | The organization's guardrails this project's requests pass, in order ([guardrails](guardrails.md#choose-the-projects)) |

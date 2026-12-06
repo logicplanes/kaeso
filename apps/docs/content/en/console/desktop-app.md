@@ -2,7 +2,7 @@
 title: Kaeso app for Mac
 nav: App for Mac
 description: Use the console in a Mac window of its own, switch between your Kaeso installs, and sign in through your browser.
-order: 22
+order: 24
 ---
 
 The Kaeso app for Mac shows the console of every install you use in a native window, with its own sidebar, menus and keyboard shortcuts. Add your installs once, then switch between them with ⇧⌘O.

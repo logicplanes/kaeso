@@ -1,7 +1,7 @@
 ---
 title: Webhooks
 description: Senden Sie die Benachrichtigungen der Organisation signiert an Bereitschaftstools, Chat und Skripte.
-order: 13
+order: 15
 ---
 
 Ein Webhook sendet die betrieblichen Benachrichtigungen der Organisation, etwa eine Budgetwarnung oder einen abgelehnten Anbieter-Schlüssel, an eine Adresse Ihrer Wahl, sobald sie entstehen. Bereitschaftstools können daraus einen Vorfall eröffnen, ein Chat-Kanal kann ihn zeigen, und ein Skript kann darauf reagieren. Webhooks bekommen ihre Benachrichtigungen unabhängig davon, was jemand für seine E-Mails wählte, und auch auf einer Installation, die keine E-Mails sendet.

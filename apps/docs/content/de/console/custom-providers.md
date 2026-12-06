@@ -1,7 +1,7 @@
 ---
 title: Eigene Anbieter
 description: Fügen Sie einen eigenen Server, etwa ein selbst betriebenes vLLM oder einen internen Proxy, als Anbieter Ihrer Organisation hinzu.
-order: 16
+order: 18
 ---
 
 Ein eigener Anbieter ist ein Server, den Ihre Organisation selbst hinzufügt, etwa ein selbst betriebenes vLLM, Ollama, LM Studio, TGI oder SGLang oder ein interner Proxy. Kaeso ruft ihn in einem API-Format auf, das es schon übersetzt. Apps erreichen seine Modelle wie die jedes [unterstützten Anbieters](../concepts/supported-providers.md), aus jedem Format und nach denselben Regeln.

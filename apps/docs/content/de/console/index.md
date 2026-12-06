@@ -32,6 +32,8 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [API-Schlüssel](api-keys.md): Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie sie und schalten Sie sie ab.
 - [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie Anfragen, Token und Ausgaben eines Projekts, eines Mitglieds oder eines Schlüssels.
 - [Anfrageprotokolle](request-logs.md): Finden Sie jede Anfrage, exportieren Sie Protokolle und wählen Sie, was bleibt.
+- [Eine Anfrage lesen](read-a-request.md): Sehen Sie, was eine Anfrage gesendet und zurückbekommen hat, wohin ihre Zeit und ihre Kosten gingen und wie sie den Cache genutzt hat.
+- [Protokolle aufbewahren, exportieren und löschen](log-retention.md): Legen Sie fest, was wie lange bleibt, exportieren Sie Protokolle und löschen Sie sie.
 - [Playground](playground.md): Vergleichen Sie bis zu vier Modelle nebeneinander.
 - [Guardrails](guardrails.md): Lassen Sie eigene Dienste Anfragen prüfen, bevor ein Modell sie erhält, und Antworten, bevor Apps sie erhalten.
 - [Prompts](prompts.md): Bewahren Sie die Prompts eines Projekts in Versionen auf und labeln Sie die, die Apps erhalten.

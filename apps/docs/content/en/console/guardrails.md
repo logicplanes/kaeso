@@ -1,7 +1,7 @@
 ---
 title: Guardrails
 description: Have services of your own check requests before a model gets them, and the replies before apps do.
-order: 8
+order: 10
 ---
 
 A guardrail is an HTTP service of your organization that Kaeso asks before a request goes to a model and, if you choose, before the model's reply goes back. It can let the request through, block it or rewrite its text. [Built-in rules](#built-in-rules) do the most common checks inside Kaeso, without a service of yours. Kaeso knows which key, member and project sent each request, and the request log keeps every verdict.

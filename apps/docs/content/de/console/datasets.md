@@ -1,7 +1,7 @@
 ---
 title: Datensätze
 description: Sammeln Sie Testanfragen mit dem, was eine gute Antwort enthält, von Hand, aus einer JSON-Lines-Datei oder aus dem Anfrageprotokoll.
-order: 10
+order: 12
 ---
 
 Der Reiter **Datensätze** der Seite **Evals** eines Projekts bewahrt Sammlungen von Testanfragen auf. Jeder Eintrag ist eine Anfrage und optional das, was eine gute Antwort enthält. So kann ein Eval dieselben Anfragen mit Modellen und Prompt-Versionen ausführen und ihre Antworten bewerten.

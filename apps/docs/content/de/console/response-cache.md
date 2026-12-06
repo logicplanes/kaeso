@@ -1,7 +1,7 @@
 ---
 title: Antwort-Cache
 description: Beantworten Sie wiederholte, gleiche Anfragen ohne Anbieterkosten aus einer gespeicherten Antwort und wählen Sie, wie lange sie bleibt.
-order: 12
+order: 14
 ---
 
 Der Antwort-Cache beantwortet eine Anfrage, die das Projekt Byte für Byte schon einmal gesendet hat, mit der Antwort, die der Anbieter beim ersten Mal gab. Die App erhält sie in Millisekunden, und der Anbieter berechnet nichts. Das passt zu Evaluierungen, die dieselben Fälle erneut ausführen, zu Support-Bots mit wiederkehrenden Fragen und zu Wiederholungen nach einem Timeout.

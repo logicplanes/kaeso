@@ -1,7 +1,7 @@
 ---
 title: Mitglieder und Rollen
 description: Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten für Software.
-order: 18
+order: 20
 ---
 
 Jede Person in einer Organisation hat eine Organisationsrolle und in jedem Projekt, dem sie angehört, eine Projektrolle. Eine Rolle ist eine Menge von Rechten, und Sie können einem Mitglied zusätzlich einzelne Rechte geben oder nehmen. [Rechte](../concepts/rights.md) listet jedes Recht und die Rollen, die es enthalten.

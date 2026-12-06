@@ -1,7 +1,7 @@
 ---
 title: Prompts
 description: Keep a project's prompts in versions, label the version apps get, and compare how the versions do.
-order: 9
+order: 11
 ---
 
 A project's **Prompts** page keeps the prompts its apps use. Each prompt has numbered versions that never change and labels such as `production` that point at one version each. Apps name a prompt in their requests ([prompts in requests](../api/prompts.md)), so moving a label changes what they get without a deploy.

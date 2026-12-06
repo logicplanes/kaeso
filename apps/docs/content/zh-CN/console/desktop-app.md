@@ -2,7 +2,7 @@
 title: Mac 版 Kaeso 应用
 nav: Mac 版应用
 description: 在独立的 Mac 窗口中使用控制台，在多个 Kaeso 实例之间切换，并通过浏览器登录。
-order: 22
+order: 24
 ---
 
 Mac 版 Kaeso 应用在原生窗口中显示您使用的每个实例的控制台，带有自己的侧边栏、菜单和键盘快捷键。只需添加一次实例，之后按 ⇧⌘O 即可在它们之间切换。

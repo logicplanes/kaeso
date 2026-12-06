@@ -1,7 +1,7 @@
 ---
 title: Organisationen und Projekte
 description: Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
-order: 17
+order: 19
 ---
 
 Eine Organisation umfasst Mitglieder, Anbieter-Schlüssel und Projekte. Ein Projekt umfasst einen Modellkatalog, API-Schlüssel, Dienstkonten, Limits und Anfrageprotokolle. Personen gehören einer Organisation mit einer Organisationsrolle an und jedem ihrer Projekte mit einer Projektrolle.
@@ -41,7 +41,7 @@ Eine Route ist das Format der App, das Format, in dem Kaeso den Anbieter aufrief
 | Plattform-Schlüssel | Schlüssel für Skripte, die die Organisation verwalten ([Plattform-Schlüssel](api-keys.md#plattform-schlüssel)) |
 | Webhooks | Wohin die Benachrichtigungen der Organisation signiert gehen, etwa an Bereitschaftstools und Chat ([Webhooks](webhooks.md)) |
 | Geteilte Links | Die schreibgeschützten Links der Organisation und wer sie öffnen darf ([Nutzung teilen](share-usage.md)) |
-| Protokollierung | Inhaltsprotokollierung, Aufbewahrung, Speicher und das Löschen von Protokollen ([Anfrageprotokolle](request-logs.md#aufbewahrung)), der [Antwort-Cache](response-cache.md) und [gespeicherte Antworten](#gespeicherte-antworten) |
+| Protokollierung | Inhaltsprotokollierung, Aufbewahrung, Speicher und das Löschen von Protokollen ([Anfrageprotokolle](log-retention.md#aufbewahrung)), der [Antwort-Cache](response-cache.md) und [gespeicherte Antworten](#gespeicherte-antworten) |
 | Audit-Log | Jede Änderung in der Organisation ([Audit-Log](#audit-log-lesen)) |
 
 Ein Bild ist eine PNG-, JPEG- oder WebP-Datei, die die Konsole quadratisch zuschneidet.
@@ -168,7 +168,7 @@ Die Seite **Einstellungen** eines Projekts enthält diese Einstellungen:
 | Projekt-ID | Die ID, die die Platform API verwendet |
 | Maximale Schlüssellaufzeit | **Vorgabe der Organisation verwenden** oder ein kürzeres Maximum für neue Schlüssel dieses Projekts |
 | Inhaltsprotokollierung | Ob Anfragen und Antworten mit ihren Protokolleinträgen gespeichert werden. Lässt sich nicht einschalten, solange die Organisation sie ausgeschaltet hat |
-| Medien aufbewahren | Ob protokollierte Inhalte ihre Bilder, Audios und Dateien behalten ([Anfrageprotokolle](request-logs.md#medien-in-anfragen-und-antworten)). Lässt sich nicht einschalten, solange die Organisation keine aufbewahrt |
+| Medien aufbewahren | Ob protokollierte Inhalte ihre Bilder, Audios und Dateien behalten ([Anfrageprotokolle](log-retention.md#medien-in-anfragen-und-antworten)). Lässt sich nicht einschalten, solange die Organisation keine aufbewahrt |
 | Wiederholungen | Wie oft, von **Nie** bis 3, eine Anfrage, die ein Modell nennt, oder ein Alias-Schritt ohne eigene Einstellung das Modell nach einer abgebrochenen Verbindung, einem 5xx oder einem überlasteten Anbieter erneut versucht ([Alias-Routen](../concepts/alias-routes.md#fallbacks)) |
 | Antwort-Cache | Ob wiederholte identische Anfragen eine gespeicherte Antwort bekommen, und wie lange ([Antwort-Cache](response-cache.md#cache-einschalten)) |
 | Guardrails | Die Guardrails der Organisation, die die Anfragen dieses Projekts der Reihe nach durchlaufen ([Guardrails](guardrails.md#die-projekte-wählen)) |

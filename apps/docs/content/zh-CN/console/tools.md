@@ -1,7 +1,7 @@
 ---
 title: 工具
 description: 选择项目门户提供的 MCP 工具，决定谁可以调用它们，并连接客户端。
-order: 14
+order: 16
 ---
 
 项目中的**工具**决定其门户提供哪些 MCP 服务器和工具，并把 claude.ai 等客户端连接到门户。查看此页面需要 `tools.view`，更改需要 `tools.manage`，调用工具需要 `tools.use`（[MCP 门户](../concepts/mcp-portal.md)解释了各个部分）。
