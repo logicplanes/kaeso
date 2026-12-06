@@ -8,30 +8,28 @@ Diese Seiten erklären, wie Kaeso arbeitet, damit Sie wissen, was Sie erwartet, 
 
 ## Begriffe
 
-| Begriff | Bedeutung |
-| --- | --- |
-| Installation | Eine Kaeso-Bereitstellung: Gateway, Konsole und ihre Datenbanken unter einer Domain ([Selbst hosten](../self-hosting/index.md)) |
-| Instanz-Admin | Ein Benutzer, der die Installation betreibt: ihre Benutzer, Organisationen und Einstellungen. Das gibt keine Rechte in Organisationen ([Instanzverwaltung](../console/instance-administration.md)) |
-| Organisation | Enthält Mitglieder, Anbieter-Schlüssel, Plattform-Schlüssel und Projekte ([Organisationen und Projekte](../console/organizations-and-projects.md)) |
-| Projekt | Enthält einen Modellkatalog, API-Schlüssel, Dienstkonten, Limits und Anfrageprotokolle. Die Projekte einer Organisation sind alle gleich, und eine neue Organisation hat keines |
-| Mitglied | Eine Person in einer Organisation. Ein Mitglied hat eine Organisationsrolle und in jedem seiner Projekte eine Projektrolle |
-| Dienstkonto | Ein Projektmitglied für Software, etwa ein Deployment oder einen Job. Seine Schlüssel funktionieren weiter, wenn die Personen gehen, die sie erstellt haben |
-| Recht, Rolle | Ein Recht erlaubt eine Art von Aktion, etwa `keys.all.view`. Eine Rolle ist eine benannte Menge von Rechten ([Rechte](rights.md)) |
-| API-Schlüssel | `sk-kso-…`, der Schlüssel eines Mitglieds oder Dienstkontos in einem Projekt. Mit Inferenzzugriff ruft er Modelle auf, mit Plattformzugriff verwaltet er das Projekt ([API-Schlüssel](../console/api-keys.md)) |
-| Plattform-Schlüssel | `sk-kso-org-…`, ein Schlüssel, der eine ganze Organisation über die Platform API verwaltet. Er ruft nie Modelle auf |
-| Anbieter | Ein Unternehmen, dessen Modelle Kaeso aufruft, etwa OpenAI, Anthropic oder Groq. Seine ID, etwa `groq`, bezeichnet es in Modellnamen und Einstellungen ([Anbieter](providers.md)) |
-| Anbieter-Schlüssel | Der Schlüssel der Organisation für einen Modellanbieter wie OpenAI oder Anthropic, mit dem Kaeso den Anbieter aufruft. Apps sehen ihn nie ([Anbieter-Schlüssel](../console/provider-keys.md)) |
-| Hauptschlüssel | Der eigene Schlüssel der Installation, der die gespeicherten Secrets verschlüsselt, etwa Anbieter-Schlüssel ([Backups und Hauptschlüssel](../self-hosting/backups.md)) |
-| Katalog | Die Modelle, die ein Projekt aufrufen darf, mit ihren Preisen, Limits und Fähigkeiten. Sie kommen aus [KPMR](../kpmr/index.md), und ein Projekt kann eigene Modelle hinzufügen oder Felder überschreiben ([Modelle und Aliasse](../console/models-and-aliases.md)) |
-| KPMR | Die Kaeso Provider & Model Registry, die jede Installation mit von Logicplanes geprüften Modelldaten versorgt ([KPMR](../kpmr/index.md)) |
-| Alias | Ein eigener Name eines Projekts für ein Modell seines Katalogs, etwa `fast`, mit einer Route, die auf andere Modelle ausweichen kann ([Alias-Routen](alias-routes.md)) |
-| Limit | Eine Anfrage- oder Token-Rate oder ein Token- oder Ausgabenbudget, für ein Projekt, ein Mitglied oder einen Schlüssel. Ein hartes Budget lehnt Anfragen ab, ein weiches warnt nur ([Limits und Budgets](../console/limits-and-budgets.md)) |
-| Anfrageprotokoll | Der Eintrag zu einer Modellanfrage: Status, Token, Kosten, Zeiten und, wo aufbewahrt, ihr Inhalt ([Anfrageprotokolle](../console/request-logs.md)) |
-| API-Format | Die Form einer Anfrage und ihrer Antwort: OpenAI Chat Completions, Responses oder Embeddings, Anthropic Messages, Gemini oder eine Medien-API wie die Images API von OpenAI oder die von ElevenLabs ([APIs nach Anbieter](provider-apis.md)) |
-| KPP | Das Kaeso Provider Protocol, das eine Format, in das und aus dem das Gateway jedes API-Format übersetzt ([Formatübersetzung](format-translation.md)) |
-| Modell-API, Platform API | Die beiden APIs einer Installation. Apps rufen Modelle über `/v1`, `/v1beta` und `/v2` auf, Konsole und Skripte verwalten die Installation über `/platform/v1` ([API](../api/index.md)) |
-| Quelle | Ein Client, der Anbieter ohne Kaeso aufruft, etwa Claude Code, und seine Anfragen an ein Projekt meldet, wo sie als beobachtet protokolliert und gezählt werden ([Quellen](sources.md)) |
-| MCP-Server, MCP-Portal | Ein MCP-Server bietet Tools an, etwa das Posten auf X. Jedes Projekt hat unter `/mcp/<Projekt-ID>` ein MCP-Portal, das die Tools seiner Server Clients wie claude.ai anbietet ([MCP-Portal](mcp-portal.md)) |
+- **Installation.** Eine Kaeso-Bereitstellung: Gateway, Konsole und ihre Datenbanken unter einer Domain ([Betrieb](../self-hosting/index.md)).
+- **Instanz-Admin.** Ein Benutzer, der die Installation betreibt: ihre Benutzer, Organisationen und Einstellungen. Das gibt keine Rechte in Organisationen ([Instanzverwaltung](../console/instance-administration.md)).
+- **Organisation.** Enthält Mitglieder, Anbieter-Schlüssel, Plattform-Schlüssel und Projekte ([Organisationen und Projekte](../console/organizations-and-projects.md)).
+- **Projekt.** Enthält einen Modellkatalog, API-Schlüssel, Dienstkonten, Limits und Anfrageprotokolle. Die Projekte einer Organisation sind alle gleich, und eine neue Organisation hat keines.
+- **Mitglied.** Eine Person in einer Organisation. Ein Mitglied hat eine Organisationsrolle und in jedem seiner Projekte eine Projektrolle.
+- **Dienstkonto.** Ein Projektmitglied für Software, etwa ein Deployment oder einen Job. Seine Schlüssel funktionieren weiter, wenn die Personen gehen, die sie erstellt haben.
+- **Recht, Rolle.** Ein Recht erlaubt eine Art von Aktion, etwa `keys.all.view`. Eine Rolle ist eine benannte Menge von Rechten ([Rechte](rights.md)).
+- **API-Schlüssel.** `sk-kso-…`, der Schlüssel eines Mitglieds oder Dienstkontos in einem Projekt. Mit Inferenzzugriff ruft er Modelle auf, mit Plattformzugriff verwaltet er das Projekt ([API-Schlüssel](../console/api-keys.md)).
+- **Plattform-Schlüssel.** `sk-kso-org-…`, ein Schlüssel, der eine ganze Organisation über die Platform API verwaltet. Er ruft nie Modelle auf.
+- **Anbieter.** Ein Unternehmen, dessen Modelle Kaeso aufruft, etwa OpenAI, Anthropic oder Groq. Seine ID, etwa `groq`, bezeichnet es in Modellnamen und Einstellungen ([Anbieter](providers.md)).
+- **Anbieter-Schlüssel.** Der Schlüssel der Organisation für einen Modellanbieter wie OpenAI oder Anthropic, mit dem Kaeso den Anbieter aufruft. Apps sehen ihn nie ([Anbieter-Schlüssel](../console/provider-keys.md)).
+- **Hauptschlüssel.** Der eigene Schlüssel der Installation, der die gespeicherten Secrets verschlüsselt, etwa Anbieter-Schlüssel ([Backups und Hauptschlüssel](../self-hosting/backups.md)).
+- **Katalog.** Die Modelle, die ein Projekt aufrufen darf, mit ihren Preisen, Limits und Fähigkeiten. Sie kommen aus [KPMR](../kpmr/index.md), und ein Projekt kann eigene Modelle hinzufügen oder Felder überschreiben ([Modelle und Aliasse](../console/models-and-aliases.md)).
+- **KPMR.** Die Kaeso Provider & Model Registry, die jede Installation mit von Logicplanes geprüften Modelldaten versorgt ([KPMR](../kpmr/index.md)).
+- **Alias.** Ein eigener Name eines Projekts für ein Modell seines Katalogs, etwa `fast`, mit einer Route, die auf andere Modelle ausweichen kann ([Alias-Routen](alias-routes.md)).
+- **Limit.** Eine Anfrage- oder Token-Rate oder ein Token- oder Ausgabenbudget, für ein Projekt, ein Mitglied oder einen Schlüssel. Ein hartes Budget lehnt Anfragen ab, ein weiches warnt nur ([Limits und Budgets](../console/limits-and-budgets.md)).
+- **Anfrageprotokoll.** Der Eintrag zu einer Modellanfrage: Status, Token, Kosten, Zeiten und, wo aufbewahrt, ihr Inhalt ([Anfrageprotokolle](../console/request-logs.md)).
+- **API-Format.** Die Form einer Anfrage und ihrer Antwort: OpenAI Chat Completions, Responses oder Embeddings, Anthropic Messages, Gemini oder eine Medien-API wie die Images API von OpenAI oder die von ElevenLabs ([APIs nach Anbieter](provider-apis.md)).
+- **KPP.** Das Kaeso Provider Protocol, das eine Format, in das und aus dem das Gateway jedes API-Format übersetzt ([Formatübersetzung](format-translation.md)).
+- **Modell-API, Platform API.** Die beiden APIs einer Installation. Apps rufen Modelle über `/v1`, `/v1beta` und `/v2` auf, Konsole und Skripte verwalten die Installation über `/platform/v1` ([API](../api/index.md)).
+- **Quelle.** Ein Client, der Anbieter ohne Kaeso aufruft, etwa Claude Code, und seine Anfragen an ein Projekt meldet, wo sie als beobachtet protokolliert und gezählt werden ([Quellen](sources.md)).
+- **MCP-Server, MCP-Portal.** Ein MCP-Server bietet Tools an, etwa das Posten auf X. Jedes Projekt hat unter `/mcp/<Projekt-ID>` ein MCP-Portal, das die Tools seiner Server Clients wie claude.ai anbietet ([MCP-Portal](mcp-portal.md)).
 
 ## Nächste Schritte
 
