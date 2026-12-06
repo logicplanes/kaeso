@@ -1,0 +1,98 @@
+:root[data-shell]:not([data-shell-sidebar="solid"]):has([data-app-frame="screen"]),
+:root[data-shell]:not([data-shell-sidebar="solid"]):has([data-app-frame="screen"]) body,
+:root[data-shell]:not([data-shell-sidebar="solid"]) [data-app-frame="screen"] {
+  background-color: transparent !important;
+}
+
+:root[data-shell] {
+  --shell-fill-1: rgb(0 0 0 / 0.045);
+  --shell-fill-2: rgb(0 0 0 / 0.08);
+  --shell-edge: rgb(0 0 0 / 0.09);
+}
+:root[data-shell][data-theme="dark"] {
+  --shell-fill-1: rgb(255 255 255 / 0.06);
+  --shell-fill-2: rgb(255 255 255 / 0.1);
+  --shell-edge: rgb(255 255 255 / 0.09);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-shell]:not([data-theme="light"]) {
+    --shell-fill-1: rgb(255 255 255 / 0.06);
+    --shell-fill-2: rgb(255 255 255 / 0.1);
+    --shell-edge: rgb(255 255 255 / 0.09);
+  }
+}
+
+/* The docked sidebar leaves its top band to the window buttons; the console's own collapse button gives way to the window's. */
+:root[data-shell] .sidebar-motion [data-sidebar-root] {
+  padding-top: calc(var(--k-shell-titlebar, 52px) - 8px);
+}
+:root[data-shell] [data-sidebar-collapse] {
+  display: none !important;
+}
+:root[data-shell] [data-sidebar-root] > div:has([data-sidebar-collapse]) {
+  padding-right: 12px !important;
+  gap: 0 !important;
+}
+:root[data-shell] [data-sidebar-root] > div:has([data-sidebar-collapse]) > span:first-child > a {
+  flex: 1 1 0%;
+}
+
+/* Translucent and glass: the sidebar lies on the window's material, and the page meets it with a hairline. */
+:root[data-shell]:not([data-shell-sidebar="solid"]) .sidebar-motion [data-sidebar-root] {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  --k-fill-1: var(--shell-fill-1);
+  --k-fill-2: var(--shell-fill-2);
+}
+:root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
+  padding-top: 0 !important;
+}
+:root[data-shell][data-shell-sidebar="translucent"] [data-app-frame="screen"] > [data-sidebar-follows] {
+  box-shadow: -1px 0 0 var(--shell-edge);
+}
+
+/* Glass: the sidebar is a pane floating 8px inside the window and the page a card beside it, both over the window's material. */
+:root[data-shell][data-shell-sidebar="glass"] .sidebar-motion [data-sidebar-root] {
+  padding-left: 6px;
+  padding-right: 6px;
+  padding-bottom: 8px;
+}
+@media (min-width: 64rem) {
+  :root[data-shell][data-shell-sidebar="glass"] [data-app-frame="screen"] > [data-sidebar-follows] {
+    margin: 8px 8px 8px 0;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 0.5px var(--shell-edge),
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 6px 20px rgb(0 0 0 / 0.05);
+  }
+  :root[data-shell][data-shell-sidebar="glass"] [data-app-frame="screen"]:has(.sidebar-motion[data-collapsed]) > [data-sidebar-follows] {
+    margin-left: 8px;
+  }
+}
+
+/* With the sidebar collapsed the window's own buttons stand where the expand button was; it keeps their room. */
+:root[data-shell] [data-sidebar-expand] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+:root[data-shell] header > [data-sidebar-expand],
+:root[data-shell] header > div > [data-sidebar-expand] {
+  width: calc(var(--k-shell-leading, 194px) - 36px) !important;
+  min-width: calc(var(--k-shell-leading, 194px) - 36px) !important;
+}
+
+/* Narrow windows show the console's phone bar; the window buttons stand at its start. */
+:root[data-shell] [data-phone-bar] > div {
+  margin-top: 0 !important;
+  height: var(--k-shell-titlebar, 52px) !important;
+  padding-left: var(--k-shell-leading, 194px) !important;
+}
+:root[data-shell] [data-phone-bar] button[aria-haspopup="dialog"] {
+  display: none !important;
+}
+
+/* Sign-in pages: the window already says Kaeso and names the instance in its title bar. */
+:root[data-shell] .min-h-dvh > .absolute.top-0.left-0:first-child {
+  display: none !important;
+}

@@ -1,0 +1,76 @@
+import AppKit
+import WebKit
+
+@MainActor
+final class PopupWindowController: NSWindowController, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate {
+    let webView: WKWebView
+    var onClose: (() -> Void)?
+    private let instance: Instance
+    private var children: [PopupWindowController] = []
+    private var titleObservation: NSKeyValueObservation?
+
+    init(configuration: WKWebViewConfiguration, features: WKWindowFeatures, parent: NSWindow?, instance: Instance) {
+        self.instance = instance
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        let size = NSSize(width: features.width.map { CGFloat($0.doubleValue) } ?? 960, height: features.height.map { CGFloat($0.doubleValue) } ?? 720)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.contentMinSize = NSSize(width: 420, height: 360)
+        super.init(window: window)
+        window.delegate = self
+        window.contentView = webView
+        webView.uiDelegate = self
+        webView.navigationDelegate = self
+        webView.isInspectable = true
+        if let parent {
+            let frame = parent.frame
+            window.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
+        } else {
+            window.center()
+        }
+        window.title = instance.name
+        titleObservation = webView.observe(\.title) { [weak self] view, _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let title = view.title ?? ""
+                self.window?.title = title.isEmpty ? self.instance.name : title
+            }
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func windowWillClose(_ notification: Notification) {
+        children.forEach { $0.close() }
+        onClose?()
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        close()
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
+        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return (.allow, preferences) }
+        if ["http", "https", "about", "blob", "data"].contains(scheme) { return (.allow, preferences) }
+        NSWorkspace.shared.open(url)
+        return (.cancel, preferences)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        let child = PopupWindowController(configuration: configuration, features: windowFeatures, parent: window, instance: instance)
+        child.onClose = { [weak self, weak child] in self?.children.removeAll { $0 === child } }
+        children.append(child)
+        child.showWindow(nil)
+        return child.webView
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        await Dialogs.alert(message, in: window)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        await Dialogs.confirm(message, in: window)
+    }
+}

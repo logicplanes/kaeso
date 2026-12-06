@@ -123,6 +123,7 @@
   "shell.shortcuts.title": "键盘快捷键",
   "shell.sidebar": "控制台",
   "shell.signOut": "退出登录",
+  "shell.switchInstance": "切换实例…",
   "shell.switchProject": "切换项目",
   "shell.unreachable.description": "控制台通过此域名连接网关，请检查网关是否在运行。",
   "shell.unreachable.title": "Kaeso 无响应",

@@ -71,3 +71,71 @@ describe("appearance", () => {
     expect(screen.getByRole("combobox", { name: "Language" })).toHaveTextContent("Automatic (English)");
   });
 });
+
+describe("appearance in the Kaeso app for Mac", () => {
+  function inTheApp(appearance: { sidebar: string; transparency: number; styles: string[] }) {
+    const posted: Record<string, unknown>[] = [];
+    let current = appearance;
+    Object.defineProperty(window, "kaesoShell", {
+      configurable: true,
+      value: {
+        platform: "macos",
+        post: (message: Record<string, unknown>) => posted.push(message),
+        get appearance() {
+          return current;
+        },
+      },
+    });
+    const change = (next: typeof appearance) => {
+      current = next;
+      window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "appearance", ...next } }));
+    };
+    return { posted, change };
+  }
+  const leave = () => Reflect.deleteProperty(window, "kaesoShell");
+
+  it("sets how the app's sidebar looks and how much of the desktop shows through it", async () => {
+    const app = inTheApp({ sidebar: "translucent", transparency: 0.5, styles: ["translucent", "glass", "solid"] });
+    try {
+      signedIn();
+      const { user } = await renderApp(PATH);
+      const sidebar = await screen.findByRole("combobox", { name: "Sidebar" });
+      expect(sidebar).toHaveTextContent("Translucent");
+      expect(screen.getByText("How the sidebar looks in the Kaeso app for Mac.")).toBeInTheDocument();
+      await user.click(sidebar);
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Translucent", "Liquid Glass", "Solid"]);
+      await user.click(screen.getByRole("option", { name: "Liquid Glass" }));
+      expect(app.posted).toEqual([{ type: "appearance", sidebar: "glass" }]);
+      app.change({ sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"] });
+      await waitFor(() => expect(screen.getByRole("combobox", { name: "Sidebar" })).toHaveTextContent("Liquid Glass"));
+      const transparency = screen.getByRole("slider", { name: "Transparency" });
+      expect(transparency).toHaveAttribute("aria-valuenow", "50");
+      transparency.focus();
+      await user.keyboard("{ArrowRight}");
+      expect(app.posted.at(-1)).toEqual({ type: "appearance", transparency: 0.55 });
+    } finally {
+      leave();
+    }
+  });
+
+  it("holds the transparency while the sidebar is solid, and offers only the looks this Mac can show", async () => {
+    inTheApp({ sidebar: "solid", transparency: 0.3, styles: ["translucent", "solid"] });
+    try {
+      signedIn();
+      const { user } = await renderApp(PATH);
+      expect(await screen.findByRole("slider", { name: "Transparency" })).toBeDisabled();
+      await user.click(screen.getByRole("combobox", { name: "Sidebar" }));
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Translucent", "Solid"]);
+    } finally {
+      leave();
+    }
+  });
+
+  it("leaves the app's settings out of the page in a browser", async () => {
+    signedIn();
+    await renderApp(PATH);
+    await screen.findByRole("combobox", { name: "Theme" });
+    expect(screen.queryByRole("combobox", { name: "Sidebar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Transparency" })).not.toBeInTheDocument();
+  });
+});

@@ -192,6 +192,7 @@ export function placeholders(message) {
 }
 
 export const SAME_AS_ENGLISH = new Set([
+  "account.sidebarGlass",
   "format.audit.kind.kpmr",
   "kaeso.audit.jsonLines",
   "kaeso.createKey.limit",

@@ -1,0 +1,66 @@
+name: Kaeso
+options:
+  bundleIdPrefix: app.kaeso
+  deploymentTarget:
+    macOS: "14.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Releases pass the repository's version and the CI run number; a local build without them says so in About.
+    KAESO_VERSION: "0.0"
+    KAESO_BUILD: "1"
+    MARKETING_VERSION: $(KAESO_VERSION)
+    CURRENT_PROJECT_VERSION: $(KAESO_BUILD)
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEAD_CODE_STRIPPING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  Kaeso:
+    type: application
+    platform: macOS
+    sources:
+      - path: Kaeso
+        excludes:
+          - Resources/AppIcon.icon/**
+      - path: Kaeso/Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Kaeso
+        PRODUCT_BUNDLE_IDENTIFIER: app.kaeso.desktop
+        INFOPLIST_FILE: Kaeso/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Kaeso/Kaeso.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+  KaesoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: KaesoTests
+    dependencies:
+      - target: Kaeso
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.kaeso.desktop.tests
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Kaeso.app/Contents/MacOS/Kaeso
+schemes:
+  Kaeso:
+    build:
+      targets:
+        Kaeso: all
+        KaesoTests: [test]
+    test:
+      targets:
+        - KaesoTests
+      language: en
