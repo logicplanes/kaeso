@@ -42,9 +42,11 @@ final class WindowPointerTests: XCTestCase {
         for style in SidebarStyle.allCases {
             let harness = WindowHarness(style: style)
             others.append(harness)
-            for size in sizes {
-                harness.resize(to: size)
+            for wanted in sizes {
+                harness.resize(to: wanted)
                 let page = harness.show()
+                // A small display, like a CI runner's, keeps the window smaller than asked: probe the window it got.
+                let size = harness.window.frame.size
                 let buttons = buttonFrames(in: harness)
                 var misses: [String] = []
                 // The outermost points and the rounded corners are the window's resize edge, which belongs to the window in every app.
@@ -58,7 +60,7 @@ final class WindowPointerTests: XCTestCase {
                         if !isWebView(hit, of: page) { misses.append("\(Int(x)),\(Int(y)) \(hit.map { String(describing: type(of: $0)) } ?? "nothing")") }
                     }
                 }
-                XCTAssertEqual(misses.count, 0, "\(style) at \(Int(size.width)): \(misses.prefix(12).joined(separator: "; "))")
+                XCTAssertEqual(misses.count, 0, "\(style) at \(Int(wanted.width)) (\(Int(size.width))×\(Int(size.height))): \(misses.prefix(12).joined(separator: "; "))")
             }
             harness.window.orderOut(nil)
         }

@@ -93,7 +93,10 @@ final class WindowStateTests: XCTestCase {
         defer { suite.remove() }
         let screen = try XCTUnwrap(NSScreen.main).visibleFrame
         let frame = NSRect(x: screen.minX + 60, y: screen.minY + 50, width: 880, height: 600)
-        suite.defaults.set("\(Int(frame.minX)) \(Int(frame.minY)) \(Int(frame.width)) \(Int(frame.height)) \(Int(screen.minX)) \(Int(screen.minY)) \(Int(screen.width)) \(Int(screen.height)) ", forKey: WindowFrameKeeper.key("Main"))
+        // Written by AppKit itself, as those versions did: its screen part isn't the visible frame when the Dock is at the bottom.
+        let earlier = NSWindow(contentRect: frame, styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+        earlier.setFrame(frame, display: false)
+        suite.defaults.set(earlier.frameDescriptor, forKey: WindowFrameKeeper.key("Main"))
         let controller = MainWindowController(store: InstanceStore(defaults: suite.defaults), appearance: AppearanceSettings(defaults: suite.defaults, reduceTransparency: { false }), defaults: suite.defaults)
         XCTAssertEqual(controller.window?.frame, frame)
     }
