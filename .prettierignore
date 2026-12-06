@@ -25,3 +25,5 @@ apps/console/src/routeTree.gen.ts
 apps/docs/content
 apps/docs/e2e/fixtures/content
 .terraform
+# Icon Composer writes it in its own format.
+apps/desktop/Kaeso/Resources/AppIcon.icon

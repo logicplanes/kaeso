@@ -86,7 +86,7 @@ export function AppearancePage() {
                   size="sm"
                   value={desktop.sidebar}
                   onValueChange={(v) => chooseSidebar(v)}
-                  options={desktop.styles.filter((s) => s in sidebarLabels).map((s) => ({ value: s, label: sidebarLabels[s] ?? s }))}
+                  options={desktop.styles.flatMap((s) => (sidebarLabels[s] ? [{ value: s, label: sidebarLabels[s] }] : []))}
                 />
               }
             />
@@ -106,7 +106,7 @@ export function AppearancePage() {
                   value={dragging ?? Math.round(desktop.transparency * 100)}
                   formatValue={(v) => formatPercent(v / 100, 0)}
                   onValueChange={(v) => {
-                    const amount = Array.isArray(v) ? (v[0] ?? 0) : v;
+                    const amount = [v].flat()[0] ?? 0;
                     setDragging(amount);
                     chooseTransparency(amount / 100);
                   }}

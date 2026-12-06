@@ -325,7 +325,9 @@ describe("the account switcher", () => {
       const { user } = await renderApp(`/orgs/${ORG}/projects`);
       await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
       const menu = await screen.findByRole("menu");
-      const items = within(menu).getAllByRole("menuitem").map((i) => i.textContent);
+      const items = within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent);
       expect(items.slice(-2)).toEqual(["Switch", "Sign out"]);
       await user.click(within(menu).getByRole("menuitem", { name: "Switch" }));
       expect(posted).toEqual([{ type: "switch-instance" }]);

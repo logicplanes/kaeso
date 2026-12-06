@@ -21,7 +21,6 @@ declare global {
 }
 
 export function desktopShell(): DesktopShell | undefined {
-  if (typeof window === "undefined") return undefined;
   const shell = window.kaesoShell;
   return shell && typeof shell.post === "function" ? shell : undefined;
 }
@@ -44,9 +43,5 @@ function subscribe(change: () => void) {
 }
 
 export function useDesktopAppearance(): DesktopAppearance | undefined {
-  return useSyncExternalStore(
-    subscribe,
-    () => desktopShell()?.appearance,
-    () => undefined,
-  );
+  return useSyncExternalStore(subscribe, () => desktopShell()?.appearance);
 }

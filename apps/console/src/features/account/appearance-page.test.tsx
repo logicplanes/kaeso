@@ -118,8 +118,8 @@ describe("appearance in the Kaeso app for Mac", () => {
     }
   });
 
-  it("holds the transparency while the sidebar is solid, and offers only the looks this Mac can show", async () => {
-    inTheApp({ sidebar: "solid", transparency: 0.3, styles: ["translucent", "solid"] });
+  it("holds the transparency while the sidebar is solid, and offers only the looks this Mac can show and the console can name", async () => {
+    inTheApp({ sidebar: "solid", transparency: 0.3, styles: ["translucent", "solid", "frosted"] });
     try {
       signedIn();
       const { user } = await renderApp(PATH);
