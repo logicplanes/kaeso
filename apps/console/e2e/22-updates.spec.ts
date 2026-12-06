@@ -15,8 +15,21 @@ async function scenario(s: Scenario): Promise<{ running: string; versions: { pat
   return (await res.json()) as { running: string; versions: { patch: string; minor: string; major: string } };
 }
 
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+
+// At least a day away in any time zone, and days since the last one: no update window opens while the suite runs.
+function farWeekday(daysAhead: 3 | 4): (typeof WEEKDAYS)[number] {
+  return WEEKDAYS[(new Date().getUTCDay() + daysAhead) % 7];
+}
+
+// The stack's gateway installs releases by itself like any install, so each test starts with the window days away.
 async function openUpdates(page: Page): Promise<void> {
   await signInAsOwner(page);
+  const res = await page.request.patch("/platform/v1/instance/updates/settings", {
+    headers: { origin: CONSOLE_URL },
+    data: { channel: "stable", schedule: { frequency: "weekly", weekday: farWeekday(3), hour: 3 } },
+  });
+  expect(res.ok()).toBe(true);
   await page.goto("/settings/instance/updates");
   await expect(page.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
 }
@@ -146,7 +159,8 @@ test("settings: pre-releases are offered and the update window moves", async ({ 
   await lookNow(page);
   await expect(page.getByText("Pre-release", { exact: true })).toBeVisible();
   await expect(page.getByText("Update window", { exact: true })).toBeVisible();
-  await choose(page, "How often", "Weekly");
+  const day = farWeekday(4);
+  await choose(page, "Day", day.charAt(0).toUpperCase() + day.slice(1));
   await expect(toastText(page, "Update window saved")).toBeVisible();
   await choose(page, "Time", "05:00");
   await expect(page.getByRole("combobox", { name: "Time" })).toHaveText("05:00");

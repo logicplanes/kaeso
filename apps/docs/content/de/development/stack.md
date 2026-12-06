@@ -53,7 +53,7 @@ docker compose -f deploy/compose.dev.yaml up -d --wait
 
 ## Update-Szenario wählen
 
-Die Mock-Releases antworten so, als gäbe es ein Patch-Release und als funktioniere der Updater. Um einen anderen Zustand auf der Seite **Updates** zu sehen, senden Sie ein Szenario:
+Das Gateway des Stacks sucht alle 5 Minuten nach Releases und installiert sie in seinem Update-Fenster, wie jede Installation. Damit es von sich aus nichts zu installieren hat, antworten die Mock-Releases so, als gäbe es kein neueres Release und als funktioniere der Updater. Um einen anderen Zustand auf der Seite **Updates** zu sehen, senden Sie ein Szenario:
 
 ```bash
 curl -X POST http://127.0.0.1:18092/__scenario \
@@ -64,7 +64,7 @@ Felder, die Sie weglassen, kehren zu ihrem Standard zurück:
 
 | Feld | Werte |
 | --- | --- |
-| `releases` | `patch` (Standard), `major`, `manual`, `none`, `error` |
+| `releases` | `none` (Standard), `patch`, `major`, `manual`, `error` |
 | `updater` | `ready` (Standard), `down` |
 | `outcome` | `succeeded` (Standard), `rolled_back`, `needs_attention` |
 

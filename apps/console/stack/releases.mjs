@@ -14,7 +14,7 @@ const VERSIONS = {
   major: `${major + 1}.0.0`,
 };
 
-const initial = () => ({ releases: "patch", updater: "ready", outcome: "succeeded", stars: 1234, jobs: new Map() });
+const initial = () => ({ releases: "none", updater: "ready", outcome: "succeeded", stars: 1234, jobs: new Map() });
 let scenario = initial();
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
