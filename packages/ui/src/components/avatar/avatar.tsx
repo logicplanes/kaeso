@@ -5,6 +5,7 @@ import { useUiText } from "../../i18n/context.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { AGENT_TILE, AgentBadge, AgentGlyph } from "./agent.js";
 import { modelName } from "./model-name.js";
+import { swatchInk } from "./swatches.js";
 
 export const KAESO_AVATAR_VARIANTS = {
   size: {
@@ -29,6 +30,11 @@ export function initials(name: string, max: 1 | 2 = 2): string {
   return (max === 1 || parts.length < 2 ? first : first + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
 }
 
+// A swatch's tile takes the letter colour that keeps 4.5:1 on it; any other colour keeps the ink's.
+const tile = (color: string): CSSProperties => {
+  const ink = swatchInk(color);
+  return ink ? { backgroundColor: color, color: ink } : { backgroundColor: color };
+};
 // A colour tile carries one letter, a step larger than two would be, so it reads as the tile's mark.
 const GLYPH = { 20: "text-caption", 24: "text-caption", 28: "text-body", 32: "text-body", 40: "text-title-sm" } as const;
 // Initials move toward the part of the face a cut leaves whole, so the cut never takes a letter.
@@ -88,7 +94,7 @@ const Face = forwardRef<HTMLSpanElement, AvatarProps & { nudge?: string | undefi
   return (
     <span
       ref={ref}
-      {...(color && !pictured ? { style: { backgroundColor: color } } : {})}
+      {...(color && !pictured ? { style: tile(color) } : {})}
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": name })}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden mark-fill font-semibold text-fg select-none forced-colors:outline forced-colors:-outline-offset-1",

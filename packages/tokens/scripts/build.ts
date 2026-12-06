@@ -36,6 +36,7 @@ t.viz.forEach((v, i) => {
   both(`viz-thin-${i + 1}`, { light: v.thin, dark: v.dark });
 });
 t.swatches.forEach((v, i) => both(`swatch-${i + 1}`, { light: v.light, dark: v.dark }));
+t.swatchInk.forEach((m, i) => both(`swatch-${i + 1}-ink`, m));
 for (const [role, m] of Object.entries(t.releaseAccent)) {
   const [ll, lc, la] = m.light;
   const [dl, dc, da] = m.dark;
@@ -225,6 +226,7 @@ writeFileSync(
       dangerFill: t.dangerFill,
       viz: t.viz,
       swatches: t.swatches,
+      swatchInk: t.swatchInk,
       releaseAccent: t.releaseAccent,
       providerMark: resolve(t.providerMark),
       tokenKindSeries: t.tokenKindSeries,

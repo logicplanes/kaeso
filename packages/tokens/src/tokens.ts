@@ -249,6 +249,24 @@ export const swatches = [
   { name: "green", light: "#16a34a", dark: "#86efac" },
 ] as const;
 
+// WCAG 2 relative luminance of a #rrggbb colour.
+function luminance(hex: string): number {
+  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a: string, b: string) => {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+};
+const white = brand.color.light.onStrong;
+const black = brand.color.dark.onStrong;
+const inkOn = (swatch: string) => (contrast(swatch, white) >= contrast(swatch, black) ? white : black);
+
+// The letter on a swatch's tile: white or black, whichever stands out more from the swatch, so it keeps 4.5:1 in
+// both modes. The swatches keep the colours people know; only the letter changes with them.
+export const swatchInk = swatches.map((s) => mode(inkOn(s.light), inkOn(s.dark)));
+
 // A release's accent: one hue per release (from its artwork's light), drawn at these OKLCH lightness and chroma
 // values, with an alpha where it lies over the surface. Light mode tints a light card; dark mode lights a dark one.
 export const releaseAccent = {
