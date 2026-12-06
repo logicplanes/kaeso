@@ -1,7 +1,7 @@
 ---
 title: What Kaeso sends home
 description: The anonymous daily usage report, field by field, how an install agrees to it, what is kept and how to turn it off.
-order: 8
+order: 18
 ---
 
 Once a day, the gateway sends `update.kaeso.app` a short anonymous report: which version runs, how it runs and roughly how much it's used. Kaeso's maintainers use it to see which versions are still in use, so they know how long older ones need fixes. It never holds names, addresses or content, and nothing is sent until an instance admin or the configuration agrees to it.

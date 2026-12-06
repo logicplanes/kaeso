@@ -1,7 +1,7 @@
 ---
 title: Feedback from the console
 description: What Send feedback sends, how the gateway signs it, what update.kaeso.app keeps and how to turn it off.
-order: 8
+order: 19
 ---
 
 Everyone signed in to the console can tell Kaeso's maintainers about a problem or an idea: **Send feedback** in the account menu, under your name. The console hands the message to your gateway, and the gateway forwards it to `update.kaeso.app`. Nothing goes out until the person presses **Send feedback**, and the dialog shows them the exact text first.

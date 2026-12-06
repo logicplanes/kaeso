@@ -1,131 +1,10 @@
 ---
 title: 升级
 description: 了解 Kaeso 如何自行安装新版本、何时需要手动更新，以及更新期间会发生什么。
-order: 8
+order: 10
 ---
 
-每个版本为 Kaeso 的所有组成部分使用同一个版本号，并遵循语义化版本规范。版本的 `compose.yaml` 把每个镜像固定到版本和摘要。安装脚本会开启[更新器](#更新器)，有了它，新版本会在[更新窗口](#更新窗口)内自行安装；只有当某个版本等待您处理时，才需要手动更新。
-
-## 手动更新
-
-新的主版本、需要手动步骤的版本，以及未开启更新器的实例，都需要手动更新。在 Kubernetes 上，Helm chart 改用 `helm upgrade` 更新（[Kubernetes](platforms/kubernetes.md#升级)）。
-
-1. 阅读发布说明，看是否有需要您处理的事项。发布说明位于[版本页面](https://github.com/logicplanes/kaeso/releases)，以及**实例** › **更新**中。如果使用自己的反向代理，请检查它是否转发了网关提供的每个路径，见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)中的列表；新增路径的版本（例如 `/v1beta/` 和 `/v2/`）会在发布说明中写明。
-2. [备份](backups.md) PostgreSQL，以及保存请求日志的 ClickHouse，以便在需要时[回退](#降级)。
-3. 在实例文件夹中，带上 `--update` 和要更新到的版本运行安装脚本。它会下载该版本的 `compose.yaml` 和 `release.json`，只有当 `compose.yaml` 的哈希与 `release.json` 中写明的一致时，才会替换实例的 `compose.yaml`。它会把旧文件保留为 `compose.yaml.previous`，绝不会退回到更旧的版本，然后拉取镜像并启动它们。不带 `--version` 时，它会安装最新的稳定版本。
-
-```bash
-curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}}
-```
-
-4. 如需同时自行检查 Kaeso 发布工作流的签名，请改用以下命令代替安装脚本。把 `version` 设为要更新到的版本，然后下载、检查并启动它。这些命令会把 `compose.yaml` 和 `release.json` 下载到一个临时文件夹，并借助已登录的 [GitHub CLI](https://cli.github.com) 和 `jq` 检查：
-   - `release.json` 上 Kaeso Release 工作流的签名；
-   - `release.json` 写明的 `compose.yaml` 哈希，进而检查每个 Kaeso 镜像的摘要；
-   - `release.json` 写明的版本号。
-
-   只有全部通过后，它们才会把这两个文件移到实例文件夹、拉取镜像并启动。`.env`、`master-keys` 和 `compose.override.yaml` 保持不变。
-
-```bash
-version={{version}}
-(
-  set -euo pipefail
-  dir="$(mktemp -d)"
-  url="https://github.com/logicplanes/kaeso/releases/download/v$version"
-  curl -fsSL -o "$dir/compose.yaml" "$url/compose.yaml"
-  curl -fsSL -o "$dir/release.json" "$url/release.json"
-  gh attestation verify "$dir/release.json" --repo logicplanes/kaeso \
-    --signer-workflow logicplanes/kaeso/.github/workflows/release.yml \
-    --source-ref refs/heads/prod
-  sum="$(jq -r .compose.sha256 "$dir/release.json")"
-  echo "$sum  $dir/compose.yaml" | sha256sum -c -
-  jq -e --arg version "$version" '.version == $version' "$dir/release.json"
-  mv "$dir/compose.yaml" "$dir/release.json" .
-  rmdir "$dir"
-  docker compose pull
-  docker compose up -d --wait
-)
-```
-
-这些命令会在第一条失败的命令处停下，实例保持原样。Docker 会按 `compose.yaml` 中的摘要检查拉取的每个镜像。新的网关和控制台都健康后，最后一条命令才会返回；任一不健康时命令失败。
-
-网关启动时会迁移数据库。迁移只会向前、按顺序执行，因此可以跨版本升级。
-
-更新器无法安装某个版本时，控制台会显示带有确切版本号的安装脚本命令。
-
-## 网关的命令是 `kaeso-gateway`
-
-网关镜像中的命令是 `kaeso-gateway`，位于 `/usr/local/bin/kaeso-gateway`。您在其容器中运行的命令都以它开头：
-
-```bash
-docker compose exec gateway kaeso-gateway setup-link
-```
-
-旧名称 `kaeso` 仍会运行同一个命令，至少保留到 0.8 系列版本结束。它会在标准错误输出中加一条提示；标准输出和退出码保持不变。移除它的版本会在发布说明中写明。
-
-- **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。
-- **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
-- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称。
-
-## 升级到 0.7.5
-
-> [!IMPORTANT]
-> **升级前**，请检查四件事：不通过 Kaeso 的 Compose 包或 Helm chart 运行的网关需要一个用量暂存区文件夹；您自己的反向代理必须放行 WebSocket 升级并以不缓冲的方式传输 `/platform/`；不在 UTC 时区的实例上的预算会改为按其时区计算；允许的网络现在也约束智能体和 MCP 门户登录，列表不包含网页版 Claude 的地址时，它将无法使用。
-
-安装实例的变化：
-
-- **用量暂存区。** 每个网关会在 `/var/lib/kaeso/spool` 中记录尚未写入 PostgreSQL 的用量，因此网关停止时 PostgreSQL 无法接收的用量，以及被终止或内存耗尽的网关的用量都会暂存在那里，下一个启动的网关会将其计入一次（见[用量暂存区](configuration.md#用量暂存区)）。被终止的网关最多丢失最后 50 毫秒的用量；暂存区设为 `off` 时，最多丢失最后 10 秒的用量。Compose 包、Coolify、Dokploy 和 CapRover 将其放在新的卷 `kaeso_gateway_spool` 上，Helm chart 放在 pod 自己的文件夹中，其他平台模板将其设为 `off`。以其他方式运行的网关会把暂存数据写入自己的容器，而新容器不会保留它：请在该路径挂载一个卷，或将 `KAESO_USAGE_SPOOL_DIR` 设为 `off`。
-- **您自己的反向代理。** 位于 `/v1/realtime` 的 OpenAI Realtime API 是 WebSocket，请求日志通过 `/platform/` 下的事件流显示运行中的请求。请在 `/v1/` 上放行 WebSocket 升级，并关闭您转发给网关的每个路径的响应缓冲（见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)）。Compose 包中的 Caddy 两者都已做到。
-- **按时区计算的预算。** 每小时、每日、每周和每月预算按组织的时区计算；在管理员选择其他时区之前，使用实例的时区（见[窗口](../console/limits-and-budgets.md#窗口)）。实例时区为 UTC 时没有任何变化。否则，现有的每日和每月预算现在在该时区的午夜和每月 1 日重置，而不是按 UTC。
-- **PostgreSQL 故障切换。** 连接池中通往已消失服务器的连接（例如故障切换之后）不再让控制台请求得到 503：网关在使用每个连接前最多检查 2 秒，并更换在它之前打开的连接，连接也会在 30 分钟后更换。网关也不再保留通往以备库身份重新上线的旧主库的连接。对会故障切换的 PostgreSQL，请开启新设置 `KAESO_POSTGRES_TCP_KEEPALIVE` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT`，这样服务器中途消失的语句会在 30 秒后失败，而不是一直等待。这两项会让每条语句多花一些时间，默认关闭（见[数据库](configuration.md#数据库)）。
-- **防护规则检查所有带文本的请求。** 项目的请求防护规则现在还会检查嵌入、重排序、决策、图像、视频、语音、音效和音乐的提示词、Token 计数以及批处理文件（见 [Kaeso 检查哪些请求](../console/guardrails.md#kaeso-检查哪些请求)）。防护规则服务会收到这些请求，可通过新字段 `endpoint` 区分它们，这些请求会等待它的回答。
-- **批处理与防护规则。** 带有回复防护规则的项目不能再上传批处理文件或创建批处理。在带有请求防护规则的项目中，批处理只接受上传时经过这些规则检查的文件，因此请重新上传升级前的文件（见[批处理](../api/batches.md#kaeso-检查什么)）。
-- **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。
-- **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
-- **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
-- **匿名使用报告。** 网关每天一次告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围，不带任何标识；从不发送名称、地址或内容。在您同意之前它保持关闭：控制台会询问实例管理员一次，展示确切的报告并提供两个同等的回答，得到同意之前不会发送任何内容。无人登录的实例只有在 `.env` 中设置 `KAESO_USAGE_REPORT=on` 时才会发送；设置为 `off` 则从不发送，也不会询问（[Kaeso 回传的数据](usage-report.md)）。
-- **发送反馈。** 所有登录控制台的人都能在账户菜单中找到**发送反馈**。网关用首次反馈时生成的密钥签名后，把他们写的内容转发给 `update.kaeso.app`；关闭使用报告不会关闭它。若要隐藏，请在 `.env` 中添加 `KAESO_FEEDBACK=off`，或在**实例** › **更新**中关闭（[来自控制台的反馈](feedback.md)）。
-- **发往 Kaeso 服务的请求不含版本号。** 版本检查、[模型数据](../kpmr/sync.md)获取、使用报告和反馈都发送不含网关版本号的 `User-Agent: kaeso-gateway`。版本号只会通过实例管理员同意的使用报告，以及发送者附上技术细节的反馈，到达 `update.kaeso.app`。
-
-应用的变化：
-
-- **永不结束的视频和图片生成。** 启动一天后仍未结束的视频或 ElevenLabs 图片生成会以 `failed` 结束，错误代码为 `expired`，或 ElevenLabs 的 `failure_reason` 为 `timeout`，按服务商最后的说法计费，并释放所占用的预算（见[视频](../api/videos.md#费用和日志)）。旧版本已停止询问的任务会在升级后网关第一次处理其任务时结束，请求日志把每次结束显示为 `videos/expired` 或 `flows/image/expired`。
-- **回复中的费用。** 对 Playground 以及所有者拥有 `costs.view` 的密钥，回复的用量对象默认带有 `cost`（见[回复中的费用](../api/model-api.md#回复中的费用)）。如果项目的应用会拒绝不认识的字段，请在项目设置中关闭**回复中的费用**。
-- **重试。** 再试一次也无法解决的错误带有 `x-should-retry: false`。已用尽的预算会发送 `Retry-After`，值为距重置的秒数；在 OpenAI 格式中，它是 429 `insufficient_quota`，而不是速率限制（见[重试](../api/errors.md#重试)）。
-- **防护规则拒绝**在新检查的端点上，按应用的格式返回 400，在 Cohere 重排序格式中返回 498；ElevenLabs 和 Deepgram 应用以前收到 500 的拒绝，现在收到 400。
-- **Chat Completions 流中的用量。** 使用 `stream_options.include_usage` 时，用量只出现一次，位于最后一个 `choices: []` 的块中，之前的每个块都带有 `usage: null`，与 OpenAI 的发送方式一致。
-- **Token 计数**：对服务商无法计数的模型，返回 Kaeso 的估算值并标记 `kaeso-adapted: count_estimated`，而不再返回 400。
-- **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
-- **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
-- **允许的网络约束智能体和门户登录。** 这可能使目前正常工作的智能体无法使用。在设有[允许的网络](../console/api-keys.md#允许的网络)的组织或项目中，连接到 Kaeso MCP 服务器的智能体和登录到 MCP 门户的客户端只能在这些网络之内使用，与 API 密钥相同。网页版 Claude 以及其他从开发商服务器访问 Kaeso 的客户端，在列表不包含这些服务器地址时将无法在那里使用。控制台会话不受影响。
-- **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。旧名称已弃用：在 0.7.x 中用旧名称调用仍然有效，从下一个次版本起将不再有效。工具列表只显示新名称，因此按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）现在就需要改用新名称（[工具](../api/mcp.md#工具)）。
-- **MCP 工具集。** 连接到 Kaeso MCP 服务器的智能体从核心工具开始：组织和项目、用量、请求日志和正在运行的请求，以及项目的模型、别名和密钥。每次调用模型都发送所有已列出工具的客户端（例如 Codex 和 Gemini CLI）发送的内容因此约为之前的十分之一。智能体通过 `search_tools`、`describe_tools` 和 `call_tool` 使用其他所有工具，并通过 `enable_toolsets` 把工具集加入其列表。如需像以前一样列出全部工具，请在服务器地址后加上 `?toolsets=all`（[工具集](../api/mcp.md#工具集)）。
-
-当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
-
-## 升级到 0.7.0
-
-> [!IMPORTANT]
-> **升级前**，请检查三项 0.6.0 接受、而 0.7.0 会在启动时拒绝的设置。请在 `.env`、`compose.override.yaml`、`KAESO_CONFIG` 指向的文件或您所用平台的变量中查看：
->
-> - `KAESO_KPMR_INTERVAL`（`kpmr.interval`）低于 `5m`：请设为 `5m` 或更长，或将其删除以使用 `auto`。
-> - `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`）低于 `1m`：请设为 `1m` 或更长，或将其删除。
-> - 设置了 `KAESO_SMTP_USER`（`smtp.user`）但没有 `KAESO_SMTP_PASSWORD`（`smtp.password`）：请补上密码；对于无需身份验证的服务器，请删除该用户名。
-
-| 设置 | 0.6.0 | 0.7.0 |
-| --- | --- | --- |
-| `KAESO_KPMR_INTERVAL`（`kpmr.interval`） | 接受任何大于零的时长，最多每 5 分钟同步一次 | `auto`，或至少 `5m` |
-| `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`） | 把更短的间隔提高到一分钟 | 至少 `1m` |
-| `KAESO_SMTP_USER`（`smtp.user`） | 未设置密码时，不经身份验证发送邮件 | 需要 `KAESO_SMTP_PASSWORD`；对于无需身份验证的服务器，请删除该用户名 |
-
-带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso-gateway config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
-
-- **通过更新器更新：** 更新会在切换任何内容之前停止，放回 `compose.yaml`，0.6.0 继续运行。**实例** › **更新**将这次更新列为**未安装**，原因是您的 Compose 文件包含更新器无法应用的修改；`GET /platform/v1/instance/updates/jobs` 和 `docker compose logs updater` 会显示写出该设置的拒绝信息。请更正该设置，并用 `docker compose up -d --wait` 使其生效；下一个更新窗口会重试。如果 `KAESO_CONFIG` 指向更新器无法从安装目录读取的文件，例如位于命名卷中的文件，更新也会这样停止：此时请改用安装脚本更新。
-- **使用安装脚本：** 它会在停止旧网关之前用新网关检查设置，输出错误，放回 `compose.yaml`，并让 0.6.0 继续运行。如果某次更新在 0.7.0 启动之前就中断了（例如镜像下载失败），再次运行安装脚本时，它会在启动 0.7.0 之前再次检查设置。
-- **手动更新或在平台上：** 新网关会在启动时停止。请更正该设置并运行 `docker compose up -d --wait`，或重新部署。
-
-在 0.7.0 中，空的 `KAESO_CONFIG` 与其他变量一样视为未设置，而 0.6.0 会因此停止。
-
-在先启动新网关、再停止旧网关的平台上，例如 Render、Railway 或 DigitalOcean App Platform，新网关迁移数据库后，旧网关无法再把最后的请求计入每日用量汇总。**分析**和支出预算会缺少这些请求；请求日志仍会保留它们。
+让实例始终运行最新版本。安装脚本会开启[更新器](#更新器)，有了它，新版本会在[更新窗口](#更新窗口)内自行安装；只有当某个版本等待您处理时，才需要手动更新。每个版本为 Kaeso 的所有组成部分使用同一个版本号，遵循语义化版本规范，其 `compose.yaml` 把每个镜像固定到版本和摘要。
 
 ## 新版本
 
@@ -302,6 +181,52 @@ flowchart TD
 
 代理无法检查新容器要求什么，例如特权或宿主机设备。它还允许更新器读取任何容器的设置，包括其环境变量中的数据库密码。更新器会检查它自己创建的每个容器，但修改 `compose.yaml` 的版本可以设定实例配置的任何部分，`KAESO_DIR` 之外的绑定挂载除外。信任由 Kaeso 发布工作流签名的版本，就是信任这一点。没有 `updater` profile（配置集）时，Kaeso 中没有任何部分能访问 Docker。
 
+## 手动更新
+
+新的主版本、需要手动步骤的版本，以及未开启更新器的实例，都需要手动更新。在 Kubernetes 上，Helm chart 改用 `helm upgrade` 更新（[Kubernetes](platforms/kubernetes.md#升级)）。
+
+1. 阅读发布说明，看是否有需要您处理的事项。发布说明位于[版本页面](https://github.com/logicplanes/kaeso/releases)，以及**实例** › **更新**中。如果使用自己的反向代理，请检查它是否转发了网关提供的每个路径，见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)中的列表；新增路径的版本（例如 `/v1beta/` 和 `/v2/`）会在发布说明中写明。
+2. [备份](backups.md) PostgreSQL，以及保存请求日志的 ClickHouse，以便在需要时[回退](#降级)。
+3. 在实例文件夹中，带上 `--update` 和要更新到的版本运行安装脚本。它会下载该版本的 `compose.yaml` 和 `release.json`，只有当 `compose.yaml` 的哈希与 `release.json` 中写明的一致时，才会替换实例的 `compose.yaml`。它会把旧文件保留为 `compose.yaml.previous`，绝不会退回到更旧的版本，然后拉取镜像并启动它们。不带 `--version` 时，它会安装最新的稳定版本。
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}}
+```
+
+4. 如需同时自行检查 Kaeso 发布工作流的签名，请改用以下命令代替安装脚本。把 `version` 设为要更新到的版本，然后下载、检查并启动它。这些命令会把 `compose.yaml` 和 `release.json` 下载到一个临时文件夹，并借助已登录的 [GitHub CLI](https://cli.github.com) 和 `jq` 检查：
+   - `release.json` 上 Kaeso Release 工作流的签名；
+   - `release.json` 写明的 `compose.yaml` 哈希，进而检查每个 Kaeso 镜像的摘要；
+   - `release.json` 写明的版本号。
+
+   只有全部通过后，它们才会把这两个文件移到实例文件夹、拉取镜像并启动。`.env`、`master-keys` 和 `compose.override.yaml` 保持不变。
+
+```bash
+version={{version}}
+(
+  set -euo pipefail
+  dir="$(mktemp -d)"
+  url="https://github.com/logicplanes/kaeso/releases/download/v$version"
+  curl -fsSL -o "$dir/compose.yaml" "$url/compose.yaml"
+  curl -fsSL -o "$dir/release.json" "$url/release.json"
+  gh attestation verify "$dir/release.json" --repo logicplanes/kaeso \
+    --signer-workflow logicplanes/kaeso/.github/workflows/release.yml \
+    --source-ref refs/heads/prod
+  sum="$(jq -r .compose.sha256 "$dir/release.json")"
+  echo "$sum  $dir/compose.yaml" | sha256sum -c -
+  jq -e --arg version "$version" '.version == $version' "$dir/release.json"
+  mv "$dir/compose.yaml" "$dir/release.json" .
+  rmdir "$dir"
+  docker compose pull
+  docker compose up -d --wait
+)
+```
+
+这些命令会在第一条失败的命令处停下，实例保持原样。Docker 会按 `compose.yaml` 中的摘要检查拉取的每个镜像。新的网关和控制台都健康后，最后一条命令才会返回；任一不健康时命令失败。
+
+网关启动时会迁移数据库。迁移只会向前、按顺序执行，因此可以跨版本升级。
+
+更新器无法安装某个版本时，控制台会显示带有确切版本号的安装脚本命令。
+
 ## Kaeso 更新期间
 
 在更新器切换版本时，或网关、控制台没有响应时，Caddy 会代为响应：
@@ -327,6 +252,81 @@ flowchart TD
 1. 恢复升级前的 PostgreSQL 备份（[备份](backups.md#恢复-postgresql)）。
 2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
+
+## 网关的命令是 `kaeso-gateway`
+
+网关镜像中的命令是 `kaeso-gateway`，位于 `/usr/local/bin/kaeso-gateway`。您在其容器中运行的命令都以它开头：
+
+```bash
+docker compose exec gateway kaeso-gateway setup-link
+```
+
+旧名称 `kaeso` 仍会运行同一个命令，至少保留到 0.8 系列版本结束。它会在标准错误输出中加一条提示；标准输出和退出码保持不变。移除它的版本会在发布说明中写明。
+
+- **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。
+- **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
+- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称。
+
+## 升级到 0.7.5
+
+> [!IMPORTANT]
+> **升级前**，请检查四件事：不通过 Kaeso 的 Compose 包或 Helm chart 运行的网关需要一个用量暂存区文件夹；您自己的反向代理必须放行 WebSocket 升级并以不缓冲的方式传输 `/platform/`；不在 UTC 时区的实例上的预算会改为按其时区计算；允许的网络现在也约束智能体和 MCP 门户登录，列表不包含网页版 Claude 的地址时，它将无法使用。
+
+安装实例的变化：
+
+- **用量暂存区。** 每个网关会在 `/var/lib/kaeso/spool` 中记录尚未写入 PostgreSQL 的用量，因此网关停止时 PostgreSQL 无法接收的用量，以及被终止或内存耗尽的网关的用量都会暂存在那里，下一个启动的网关会将其计入一次（见[用量暂存区](configuration.md#用量暂存区)）。被终止的网关最多丢失最后 50 毫秒的用量；暂存区设为 `off` 时，最多丢失最后 10 秒的用量。Compose 包、Coolify、Dokploy 和 CapRover 将其放在新的卷 `kaeso_gateway_spool` 上，Helm chart 放在 pod 自己的文件夹中，其他平台模板将其设为 `off`。以其他方式运行的网关会把暂存数据写入自己的容器，而新容器不会保留它：请在该路径挂载一个卷，或将 `KAESO_USAGE_SPOOL_DIR` 设为 `off`。
+- **您自己的反向代理。** 位于 `/v1/realtime` 的 OpenAI Realtime API 是 WebSocket，请求日志通过 `/platform/` 下的事件流显示运行中的请求。请在 `/v1/` 上放行 WebSocket 升级，并关闭您转发给网关的每个路径的响应缓冲（见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)）。Compose 包中的 Caddy 两者都已做到。
+- **按时区计算的预算。** 每小时、每日、每周和每月预算按组织的时区计算；在管理员选择其他时区之前，使用实例的时区（见[窗口](../console/limits-and-budgets.md#窗口)）。实例时区为 UTC 时没有任何变化。否则，现有的每日和每月预算现在在该时区的午夜和每月 1 日重置，而不是按 UTC。
+- **PostgreSQL 故障切换。** 连接池中通往已消失服务器的连接（例如故障切换之后）不再让控制台请求得到 503：网关在使用每个连接前最多检查 2 秒，并更换在它之前打开的连接，连接也会在 30 分钟后更换。网关也不再保留通往以备库身份重新上线的旧主库的连接。对会故障切换的 PostgreSQL，请开启新设置 `KAESO_POSTGRES_TCP_KEEPALIVE` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT`，这样服务器中途消失的语句会在 30 秒后失败，而不是一直等待。这两项会让每条语句多花一些时间，默认关闭（见[数据库](configuration.md#数据库)）。
+- **防护规则检查所有带文本的请求。** 项目的请求防护规则现在还会检查嵌入、重排序、决策、图像、视频、语音、音效和音乐的提示词、Token 计数以及批处理文件（见 [Kaeso 检查哪些请求](../console/guardrails.md#kaeso-检查哪些请求)）。防护规则服务会收到这些请求，可通过新字段 `endpoint` 区分它们，这些请求会等待它的回答。
+- **批处理与防护规则。** 带有回复防护规则的项目不能再上传批处理文件或创建批处理。在带有请求防护规则的项目中，批处理只接受上传时经过这些规则检查的文件，因此请重新上传升级前的文件（见[批处理](../api/batches.md#kaeso-检查什么)）。
+- **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。
+- **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
+- **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
+- **匿名使用报告。** 网关每天一次告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围，不带任何标识；从不发送名称、地址或内容。在您同意之前它保持关闭：控制台会询问实例管理员一次，展示确切的报告并提供两个同等的回答，得到同意之前不会发送任何内容。无人登录的实例只有在 `.env` 中设置 `KAESO_USAGE_REPORT=on` 时才会发送；设置为 `off` 则从不发送，也不会询问（[Kaeso 回传的数据](usage-report.md)）。
+- **发送反馈。** 所有登录控制台的人都能在账户菜单中找到**发送反馈**。网关用首次反馈时生成的密钥签名后，把他们写的内容转发给 `update.kaeso.app`；关闭使用报告不会关闭它。若要隐藏，请在 `.env` 中添加 `KAESO_FEEDBACK=off`，或在**实例** › **更新**中关闭（[来自控制台的反馈](feedback.md)）。
+- **发往 Kaeso 服务的请求不含版本号。** 版本检查、[模型数据](../kpmr/sync.md)获取、使用报告和反馈都发送不含网关版本号的 `User-Agent: kaeso-gateway`。版本号只会通过实例管理员同意的使用报告，以及发送者附上技术细节的反馈，到达 `update.kaeso.app`。
+
+应用的变化：
+
+- **永不结束的视频和图片生成。** 启动一天后仍未结束的视频或 ElevenLabs 图片生成会以 `failed` 结束，错误代码为 `expired`，或 ElevenLabs 的 `failure_reason` 为 `timeout`，按服务商最后的说法计费，并释放所占用的预算（见[视频](../api/videos.md#费用和日志)）。旧版本已停止询问的任务会在升级后网关第一次处理其任务时结束，请求日志把每次结束显示为 `videos/expired` 或 `flows/image/expired`。
+- **回复中的费用。** 对 Playground 以及所有者拥有 `costs.view` 的密钥，回复的用量对象默认带有 `cost`（见[回复中的费用](../api/model-api.md#回复中的费用)）。如果项目的应用会拒绝不认识的字段，请在项目设置中关闭**回复中的费用**。
+- **重试。** 再试一次也无法解决的错误带有 `x-should-retry: false`。已用尽的预算会发送 `Retry-After`，值为距重置的秒数；在 OpenAI 格式中，它是 429 `insufficient_quota`，而不是速率限制（见[重试](../api/errors.md#重试)）。
+- **防护规则拒绝**在新检查的端点上，按应用的格式返回 400，在 Cohere 重排序格式中返回 498；ElevenLabs 和 Deepgram 应用以前收到 500 的拒绝，现在收到 400。
+- **Chat Completions 流中的用量。** 使用 `stream_options.include_usage` 时，用量只出现一次，位于最后一个 `choices: []` 的块中，之前的每个块都带有 `usage: null`，与 OpenAI 的发送方式一致。
+- **Token 计数**：对服务商无法计数的模型，返回 Kaeso 的估算值并标记 `kaeso-adapted: count_estimated`，而不再返回 400。
+- **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
+- **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
+- **允许的网络约束智能体和门户登录。** 这可能使目前正常工作的智能体无法使用。在设有[允许的网络](../console/api-keys.md#允许的网络)的组织或项目中，连接到 Kaeso MCP 服务器的智能体和登录到 MCP 门户的客户端只能在这些网络之内使用，与 API 密钥相同。网页版 Claude 以及其他从开发商服务器访问 Kaeso 的客户端，在列表不包含这些服务器地址时将无法在那里使用。控制台会话不受影响。
+- **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。旧名称已弃用：在 0.7.x 中用旧名称调用仍然有效，从下一个次版本起将不再有效。工具列表只显示新名称，因此按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）现在就需要改用新名称（[工具](../api/mcp.md#工具)）。
+- **MCP 工具集。** 连接到 Kaeso MCP 服务器的智能体从核心工具开始：组织和项目、用量、请求日志和正在运行的请求，以及项目的模型、别名和密钥。每次调用模型都发送所有已列出工具的客户端（例如 Codex 和 Gemini CLI）发送的内容因此约为之前的十分之一。智能体通过 `search_tools`、`describe_tools` 和 `call_tool` 使用其他所有工具，并通过 `enable_toolsets` 把工具集加入其列表。如需像以前一样列出全部工具，请在服务器地址后加上 `?toolsets=all`（[工具集](../api/mcp.md#工具集)）。
+
+当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
+
+## 升级到 0.7.0
+
+> [!IMPORTANT]
+> **升级前**，请检查三项 0.6.0 接受、而 0.7.0 会在启动时拒绝的设置。请在 `.env`、`compose.override.yaml`、`KAESO_CONFIG` 指向的文件或您所用平台的变量中查看：
+>
+> - `KAESO_KPMR_INTERVAL`（`kpmr.interval`）低于 `5m`：请设为 `5m` 或更长，或将其删除以使用 `auto`。
+> - `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`）低于 `1m`：请设为 `1m` 或更长，或将其删除。
+> - 设置了 `KAESO_SMTP_USER`（`smtp.user`）但没有 `KAESO_SMTP_PASSWORD`（`smtp.password`）：请补上密码；对于无需身份验证的服务器，请删除该用户名。
+
+| 设置 | 0.6.0 | 0.7.0 |
+| --- | --- | --- |
+| `KAESO_KPMR_INTERVAL`（`kpmr.interval`） | 接受任何大于零的时长，最多每 5 分钟同步一次 | `auto`，或至少 `5m` |
+| `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`） | 把更短的间隔提高到一分钟 | 至少 `1m` |
+| `KAESO_SMTP_USER`（`smtp.user`） | 未设置密码时，不经身份验证发送邮件 | 需要 `KAESO_SMTP_PASSWORD`；对于无需身份验证的服务器，请删除该用户名 |
+
+带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso-gateway config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
+
+- **通过更新器更新：** 更新会在切换任何内容之前停止，放回 `compose.yaml`，0.6.0 继续运行。**实例** › **更新**将这次更新列为**未安装**，原因是您的 Compose 文件包含更新器无法应用的修改；`GET /platform/v1/instance/updates/jobs` 和 `docker compose logs updater` 会显示写出该设置的拒绝信息。请更正该设置，并用 `docker compose up -d --wait` 使其生效；下一个更新窗口会重试。如果 `KAESO_CONFIG` 指向更新器无法从安装目录读取的文件，例如位于命名卷中的文件，更新也会这样停止：此时请改用安装脚本更新。
+- **使用安装脚本：** 它会在停止旧网关之前用新网关检查设置，输出错误，放回 `compose.yaml`，并让 0.6.0 继续运行。如果某次更新在 0.7.0 启动之前就中断了（例如镜像下载失败），再次运行安装脚本时，它会在启动 0.7.0 之前再次检查设置。
+- **手动更新或在平台上：** 新网关会在启动时停止。请更正该设置并运行 `docker compose up -d --wait`，或重新部署。
+
+在 0.7.0 中，空的 `KAESO_CONFIG` 与其他变量一样视为未设置，而 0.6.0 会因此停止。
+
+在先启动新网关、再停止旧网关的平台上，例如 Render、Railway 或 DigitalOcean App Platform，新网关迁移数据库后，旧网关无法再把最后的请求计入每日用量汇总。**分析**和支出预算会缺少这些请求；请求日志仍会保留它们。
 
 ## 下一步
 

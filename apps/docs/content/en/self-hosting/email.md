@@ -1,7 +1,7 @@
 ---
 title: Email
 description: Connect an SMTP server, test it, and see which emails Kaeso sends and in which language.
-order: 6
+order: 7
 ---
 
 The gateway sends every email itself, over SMTP: sign-in links, invitations, password resets, security notices, and notifications about what each person is responsible for. It doesn't start until it has an SMTP server, unless you tell it to only log emails.
