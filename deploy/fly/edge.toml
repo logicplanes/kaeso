@@ -4,7 +4,7 @@
 primary_region = "fra"
 
 [build]
-  image = "ghcr.io/logicplanes/kaeso-console:0.7.7"
+  image = "ghcr.io/logicplanes/kaeso-console:0.7.8"
 
 [experimental]
   cmd = ["kaeso-edge"]
