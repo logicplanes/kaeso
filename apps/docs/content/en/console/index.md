@@ -44,8 +44,9 @@ The page ends with links to the website, the documentation, the changelog and th
 - [Organization MCP servers](mcp-servers.md): Add the organization's MCP servers, sign in to them and review the tools they change.
 - [Custom providers](custom-providers.md): Add a server of your own, such as a self-hosted vLLM or an internal proxy, as a provider.
 - [Organizations and projects](organizations-and-projects.md): Create organizations and projects, connect single sign-on, and manage their settings.
+- [Single sign-on](single-sign-on.md): Connect your identity provider, verify domains, provision members and require single sign-on.
 - [Members and roles](members-and-roles.md): Invite people, give them roles and rights, and create service accounts.
-- [Share usage](share-usage.md): Share read-only links to usage, member stats and budgets with people without an account.
+- [Read and share usage](share-usage.md): Read requests, tokens and costs over time, and share read-only links with people without an account.
 - [Account and language](account.md): Secure your account, and choose your theme and language.
 - [Instance administration](instance-administration.md): Manage the users, organizations, settings and updates of the install.
 - [Kaeso app for Mac](desktop-app.md): Use the console in a Mac window of its own, and switch between your installs.

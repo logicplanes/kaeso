@@ -9,7 +9,7 @@ People sign in to the console with a password, with a sign-in link sent by email
 
 ## The sign-in page
 
-The sign-in page always asks for the email address first. It then offers what works for that address: a password, a sign-in link, and single sign-on. Single sign-on works for an address at a verified email domain of an organization with an identity provider ([verify your email domains](../console/organizations-and-projects.md#verify-your-email-domains)). The page never offers single sign-on to an address at any other domain, or at a domain its organization hasn't verified yet.
+The sign-in page always asks for the email address first. It then offers what works for that address: a password, a sign-in link, and single sign-on. Single sign-on works for an address at a verified email domain of an organization with an identity provider ([verify your email domains](../console/single-sign-on.md#verify-your-email-domains)). The page never offers single sign-on to an address at any other domain, or at a domain its organization hasn't verified yet.
 
 The button says **Continue with** and the name the admin gave the provider, or **Continue with SSO** without one. If single sign-on is the address's only way in and the connection has **Start without a click** on, the page skips the button. It goes on to the provider right after the address. After someone signs out, or when the provider refused a sign-in, the page asks for the address again and shows the reason.
 
@@ -63,7 +63,7 @@ Nothing needs turning on: the app asks `GET /platform/v1/auth/methods` and signs
 
 ## Who signs in through single sign-on
 
-- Only addresses at the connection's verified email domains ([verify your email domains](../console/organizations-and-projects.md#verify-your-email-domains)). One organization on an install verifies each domain.
+- Only addresses at the connection's verified email domains ([verify your email domains](../console/single-sign-on.md#verify-your-email-domains)). One organization on an install verifies each domain.
 - Over OpenID Connect, only addresses the provider marks as verified with `email_verified`. For a provider that never sends the claim, a connection can turn off **Require verified addresses**; an address marked unverified is still refused.
 - Someone new to Kaeso joins the organization with an invitation to their address, or with the connection's role for people without one. Without either, they get no access. Kaeso creates their account even where the [account creation setting](../console/instance-administration.md#change-install-settings) allows no sign-ups, because the organization's provider vouches for them.
 - Kaeso links each account to its identity at the provider: the issuer and subject, or over SAML the entity id and name id. Later sign-ins follow that link, not the email address.
@@ -97,7 +97,7 @@ Kaeso never takes an address that another account holds, and the provider of an 
 
 The organization's identity provider can also add and remove the accounts it manages through SCIM, so a leaver's membership and keys end when the provider deactivates them. SCIM never touches a guest ([SCIM provisioning](../api/scim.md)).
 
-An organization can also set the role and project memberships of the accounts it manages from its provider's groups, at each sign-in through it ([roles and projects from your provider's groups](../console/organizations-and-projects.md#roles-and-projects-from-your-providers-groups)). Guests never sign in through it, so rules never change them.
+An organization can also set the role and project memberships of the accounts it manages from its provider's groups, at each sign-in through it ([roles and projects from your provider's groups](../console/single-sign-on.md#roles-and-projects-from-your-providers-groups)). Guests never sign in through it, so rules never change them.
 
 ### Require single sign-on
 
