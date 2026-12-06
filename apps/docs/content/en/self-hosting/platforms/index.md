@@ -1,7 +1,7 @@
 ---
 title: Managed platforms
 description: Templates for Render, Railway, DigitalOcean, Fly.io, AWS, Azure, Google Cloud, Coolify, Dokploy, CapRover and Kubernetes.
-order: 12
+order: 4
 ---
 
 The Compose package runs Kaeso on one server you manage. The templates in the repository run the same release on a managed platform instead, where the platform terminates TLS, keeps the databases and rolls out new versions. Others run it on a platform such as Coolify on your own server.

@@ -1,7 +1,7 @@
 ---
 title: E-Mail
 description: Verbinden Sie einen SMTP-Server, testen Sie ihn und sehen Sie, welche E-Mails Kaeso in welcher Sprache sendet.
-order: 6
+order: 7
 ---
 
 Das Gateway sendet jede E-Mail selbst, über SMTP: Anmeldelinks, Einladungen, Passwort-Resets, Sicherheitshinweise und Benachrichtigungen zu dem, wofür jede Person verantwortlich ist. Ohne SMTP-Server startet es nicht, außer Sie lassen E-Mails nur protokollieren.

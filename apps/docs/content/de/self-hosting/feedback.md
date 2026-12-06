@@ -1,7 +1,7 @@
 ---
 title: Feedback aus der Konsole
 description: Was Feedback senden überträgt, wie das Gateway es signiert, was update.kaeso.app aufbewahrt und wie Sie es ausschalten.
-order: 8
+order: 19
 ---
 
 Jede angemeldete Person kann Kaesos Entwicklern in der Konsole ein Problem oder eine Idee schicken: **Feedback senden** im Kontomenü unter ihrem Namen. Die Konsole gibt die Nachricht an Ihr Gateway, und das Gateway leitet sie an `update.kaeso.app` weiter. Nichts geht hinaus, bevor die Person **Feedback senden** drückt, und der Dialog zeigt ihr vorher den genauen Text.

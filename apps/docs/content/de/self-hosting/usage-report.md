@@ -1,7 +1,7 @@
 ---
 title: Was Kaeso nach Hause sendet
 description: Der anonyme tägliche Nutzungsbericht, Feld für Feld, wie eine Installation ihm zustimmt, was gespeichert bleibt und wie Sie ihn ausschalten.
-order: 8
+order: 18
 ---
 
 Einmal am Tag sendet das Gateway `update.kaeso.app` einen kurzen anonymen Bericht: welche Version läuft, wie sie läuft und wie viel sie ungefähr genutzt wird. Die Entwickler von Kaeso sehen daran, welche Versionen noch im Einsatz sind, und wissen so, wie lange ältere Versionen Korrekturen brauchen. Er enthält nie Namen, Adressen oder Inhalte, und nichts wird gesendet, bevor ein Instanz-Admin oder die Konfiguration zustimmt.
